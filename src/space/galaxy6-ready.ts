@@ -2,12 +2,12 @@
 // photograph is made in. The map's view takes them from here (galaxy6-view.ts), and every other picture
 // (galaxy6-final.ts).
 import { type Card6, doJobs, guessMakeCosts, type MakeJob, type MakeKind, type MakePart, type Pic } from './galaxy6-card.ts';
-import { freeLifted, type Lifted6, liftedMap, liftedRoom, liftJobs, metJobs } from './galaxy6-lifted.ts';
+import { freeLifted, type Lifted6, liftedMap, liftedRoom, liftJobs, metJobs, veilOf } from './galaxy6-lifted.ts';
 import { type Born6, type Fine6, hazeJobs, lightJob } from './galaxy6-make.ts';
 import { faintestYoung } from './galaxy6-light.ts';
 import { Making6, type Staged6 } from './galaxy6-making.ts';
 import { Near6, nearPrograms, pieceWork } from './galaxy6-near.ts';
-import { addedJob, deepIn, emptyJob, type Eye6, eyeValues, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
+import { addedJob, aroundJobs, atUsual, deepIn, emptyJob, type Eye6, eyeValues, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
@@ -52,6 +52,8 @@ let saved: { /** What its foundation and births hang on (groundKey). */ key: str
 /** Stars counted for a view (`at`: a moving view's, and all that lie in it), so faint (`deep`). */
 export interface Sets6 { stars: Stars6; at: Eye6 | null; deep: string }
 
+/** The soft picture's even gas hides less than the finished one's threads, the more so from the side: its exposure is measured with so many times the dust (METERED's heights), and comes out as the finished one's (D3021: within some hundredths; edge on a tenth). */
+const SOFT_DUST = [3.5, 2, 1.5, 1.4, 1.3, 1.2] as const;
 /** A galaxy on the card, got ready for its pictures. */
 export class Ready6 {
   readonly h: Held6; readonly fine: Fine6 | null = null;
@@ -67,13 +69,13 @@ export class Ready6 {
   /** Close in: the finer pieces of the gas; the haze without the fainter stars drawn there (for how many steps nearer), and the next one being made. */
   near: Near6 | null; private mist: { step: number; pic: Pic; faintest: number } | null = null; private misting: { list: Jobs6; at: { n: number }; pic: Pic } | null = null;
   /** The gas above the layer being made, and its picture (some 100 MB). */
-  private lifting: { list: Jobs6; at: { n: number } } | null = null; private body: Lifted6 | null = null;
+  private lifting: { list: Jobs6; at: { n: number } } | null = null; private body: Lifted6 | null = null; private veil: Lifted6 | null = null;
   constructor(card: Card6, m: Staged6, s: Plan6['s'], fine: Fine6 | null, soft: boolean, ground: Kept6 | null, unit: (k: Kind6) => number) {
     const gl = card.gl, h = heldOf(m.made!, s);
-    this.card = card; this.making = m; this.h = h; this.faint = !fine; this.s = s; if (fine) this.fine = fine;
+    this.card = card; this.making = m; this.h = h; this.faint = !fine; this.s = s; if (fine) this.fine = fine; else this.veil = h.lifted = veilOf(card, s, h.gas);
     for (let n = h.gas.w / 2; n >= 256 && this.coarse.length < 3; n /= 2) this.coarse.push({ ...h, gas: card.pic(n, n, gl.RGBA16F, true) });
     this.sky = new Sky6(card, h.facts); this.near = m.made!.close && ground && fine?.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces, !!fine.wides) : null;
-    if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true)]) card.ahead(vs, fs); }
+    if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true, !!s.own)]) card.ahead(vs, fs); }
   }
   private set(): Sets6 { return { stars: new Stars6(this.card, this.h), at: null, deep: '' }; }
   get moving(): Sets6 { return (this.few ??= this.set()); }
@@ -93,17 +95,19 @@ export class Ready6 {
   /** The exposure from some of the heights, each from a small picture with all the light smooth. */
   private meterAt(which: readonly number[]): PhotoJob[] {
     if (!which.length) return [];
-    const { card, h } = this, gl = card.gl, by = this.faint ? 4 : 1, w = Math.round(479 / by), high = 280 / by, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false), rays = this.coarse[1] ?? this.coarse[0] ?? h;
+    const { card, h } = this, gl = card.gl, rays = atUsual(this.coarse[1] ?? this.coarse[0] ?? h);
     const smooth = { ...leftOf({ old: 9, aged: 9, young: h.faintest }, 0, h.facts.thrown) };
     return [
       ...which.flatMap((i) => {
         this.met.add(i);
+        // (the soft picture's from a smaller one; but not edge on: the disc would be a pixel thick there and taken for twice as bright, and the picture come out dark)
+        const by = this.faint && METERED[i] ? 4 : 1, w = Math.round(479 / by), high = 280 / by, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false);
         return [
-          raysJob(card, rays, longLens(METERED[i], -60, 0, w, high), PLAIN_LOOK, smooth, { light, through }),
+          raysJob(card, rays, longLens(METERED[i], -60, 0, w, high), this.faint ? { ...PLAIN_LOOK, dust: SOFT_DUST[i] } : PLAIN_LOOK, smooth, { light, through }),
           ...card.back(light, (a) => { const m = measured(a, w, high, h.facts.print, by, burstIn(h.facts.burst, METERED[i], high)); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
+          once(() => card.free(light, through)),
         ];
       }),
-      once(() => card.free(light, through)),
     ];
   }
   /** The same gas and stars with other smooth lights (`s`; `lights`: its foundation's): a dial of the middle's light turned (D3020). */
@@ -156,15 +160,15 @@ export class Ready6 {
    * pixel its rays (`from` to `to` of so many), every star, the sky (`big`: how large what counts in pixels is drawn there).
    */
   light(f: Light6, h: Held6, e: Eye6, look: Look6, o: { lifted: boolean; from?: number; to?: number; of?: number; big?: number }): PhotoJob[] {
-    const { card } = this, d = deepIn(h, e), set = this.resting, key = eyeKey(e), seen = [key, d.young].join(), { from = 0, to = 1, of = SAMPLES.length } = o, lifted = o.lifted && h.lifted ? 'still' : null, met = lifted ? metJobs(card, h.lifted!, e, eyeValues(e), h.facts.warp, key) : [], left = leftOf(d, look.stars, h.facts.thrown);
+    const { card } = this, d = deepIn(h, e), set = this.resting, key = eyeKey(e), seen = [key, d.young].join(), { from = 0, to = 1, of = SAMPLES.length } = o, lifted = o.lifted && h.lifted ? 'still' : null, met = lifted ? metJobs(card, h.lifted!, e, eyeValues(e), h.facts.warp, key, h.facts.own?.side) : [], left = leftOf(d, look.stars, h.facts.thrown);
     const first = from ? [] : [
       ...(set.deep === seen ? [] : [once(() => { set.deep = ''; }), ...set.stars.count(h, e, d), once(() => { set.deep = seen; })]),
       raysJob(card, h, e, look, left, { light: f.smooth, through: f.through }, { lifted }), emptyJob(card, f.points), emptyJob(card, f.heaven),
-      ...set.stars.draw(h, e, look, d, f.points, { lifted }), this.sky.draw(e, f.through, 1, f.heaven, o.big),
+      ...set.stars.draw(h, e, look, d, f.points, { lifted }), ...aroundJobs(card, h, e, f.through, f.points), this.sky.draw(e, f.through, 1, f.heaven, o.big),
     ];
     return [...met, ...first, ...samplesOf(of).slice(Math.max(from, 1), to).flatMap(([x, y], i) => { const n = Math.max(from, 1) + i; return [raysJob(card, h, eyeMoved(e, x, y), look, left, { light: f.one, through: f.through }, { shift: n / of, lifted }), addedJob(card, f.one, f.smooth, 1 / (n + 1))]; })];
   }
-  free(): void { this.rest(); this.near?.free(); this.sky.free(); freeLifted(this.card, this.body); this.card.free(this.mist?.pic, this.misting?.pic, ...this.coarse.map((c) => c.gas)); this.making.dispose(); }
+  free(): void { this.rest(); this.near?.free(); this.sky.free(); freeLifted(this.card, this.body); this.card.free(this.veil?.body, this.mist?.pic, this.misting?.pic, ...this.coarse.map((c) => c.gas)); this.making.dispose(); }
 }
 
 /** How far a galaxy is to be made: its soft picture (the studio's, D3020), the draft, the finished one. */

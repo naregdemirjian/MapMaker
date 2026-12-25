@@ -9,7 +9,8 @@ import { type Card6, doJobs, type Pic } from './galaxy6-card.ts';
 import { liftPrograms } from './galaxy6-lifted.ts';
 import { makePrograms } from './galaxy6-make.ts';
 import { along } from './galaxy6-light.ts';
-import { deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf, type Left6, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, raysJob, showsLifted } from './galaxy6-photo.ts';
+import { AROUND_PROGRAM } from './galaxy6-around.ts';
+import { aroundJobs, deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf, type Left6, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, raysJob, showsLifted } from './galaxy6-photo.ts';
 import { SAME_FS, WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { FROM_AFAR, youngShare } from './galaxy6-photo-stars.ts';
 import { curveOf, tonePrograms } from './galaxy6-photo-tone.ts';
@@ -80,6 +81,8 @@ export class View6 {
   /** The picture shown and the one before it, while that passes into it. */
   private is: Shown6 | null = null; private was: Shown6 | null = null; private spare: Pic | null = null; private since = 0; private lasts = 0;
   private job: Job6 | null = null; private wish: Wish6 | null = null; private changed = 0; private quick: Quick6 = QUICK[QUICK.length - 1];
+  /** The programs of what a galaxy may have of its own (galaxy6-own.ts) were begun: for one that has it, and in the studio, where a dial may ask for it, as soon as something is shown. */
+  private owns = false;
   /** How far the far sky slides in a 60th of a second (pixels), lately; when it was last looked at. */
   private slides = 0; private looked = 0; private away: ReturnType<typeof setTimeout> | undefined;
   constructor(card: Card6, canvas: OffscreenCanvas, host: Host6, soft: boolean) {
@@ -157,6 +160,7 @@ export class View6 {
       if (this.parked && (g.done > 1 && !g.whole || now - this.asked > AWAY_MS)) { this.parked.release(); this.parked = null; }
     }
     if (g.error) { if (this.is) this.dropPictures(); return null; }
+    if (!this.owns && !this.soft && (g.plan.s.own || (studio && this.is))) { this.owns = true; for (const [vs, fs] of [...photoPrograms(false, true), ...liftPrograms(true), AROUND_PROGRAM]) this.card.ahead(vs, fs); }
     const full = eyeOf(view, k, g.plan.ly), cap = Math.min(1, Math.sqrt(MOST_PIXELS / (full.eye.width * full.eye.height))), eye = eyeAt(full.eye, cap), dials: Look6 = { ...look, background: alpha ? 0 : look.background };
     // (what its light depends on; and what the developing alone does)
     const lit = [look.dust, look.gas, look.young, look.core, look.stars].join(','), seen = `${eyeKey(eye)}|${lit}`, wish: Wish6 = { key: `${g.key}|${seen}`, seen, tone: [dials.exposure, dials.background, dials.glow].join(','), eye, look: { ...look, exposure: 1, background: 1, glow: 1 }, dials };
@@ -204,7 +208,11 @@ export class View6 {
     if (!g.now) return null;
     if (!is || is.key !== w.key || (g.now.faint && is.of !== g.now)) return this.quickJob(g.now, w);
     if (held) return is.tone !== w.tone ? this.toneJob(is, w) : null;
-    if (!moving && g.next) { g.finish(); return this.restJob(g.now, w, FINISH_MS); }
+    if (!moving && g.next) {
+      // (from the side the gas above the layer is made first (D3021): or the dust standing there would go, and come again with the next picture)
+      g.finish(); const r = g.now; if (showsLifted(w.eye) && !r.h.lifted) { const l = r.lift(); return this.jobOf('lift', w, l.list, l.at); }
+      return this.restJob(r, w, FINISH_MS);
+    }
     if (is.tone !== w.tone) return this.toneJob(is, w);
     if (moving) return null;
     // (without a graphics card the picture at rest takes its time: the far sky is there again before it)
@@ -213,7 +221,7 @@ export class View6 {
     const r = g.now, side = showsLifted(w.eye);
     if (side && !r.h.lifted) { const l = r.lift(); return this.jobOf('lift', w, l.list, l.at); }
     if (!side && r.h.lifted && Math.abs(w.eye.forward[2]) > 0.6) r.settle();
-    if (!is.samples || is.of !== r || (side && !is.lifted)) return this.restJob(r, w, FADE_MS);
+    if (!is.samples || is.of !== r || (side && !is.lifted)) return this.restJob(r, w, is.of !== r ? FINISH_MS : FADE_MS);
     // close in: a picture as soon as coarser pieces cover it, then with all of them; a whole view has all its rays first (its own cells are as fine), then the pieces for whole views
     const far = r.far(w.eye), all = is.samples >= SAMPLES.length; if (far > is.far && far >= 2) return this.restJob(r, w, FINISH_MS, all);
     if (far < ALL && (all || !r.whole(w.eye))) { const n = r.nearer(w.eye); if (n) return this.jobOf('near', w, n.list, n.at); is.far = ALL; }
@@ -267,11 +275,11 @@ export class View6 {
   private quickJob(r: Ready6, w: Wish6, full?: number, q = this.quick): Job6 {
     const card = this.card, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, veil = lifted ? 'moving' : null, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.heldFor(w.eye, q.by * perPixel(e));
     const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = r.metering(w.eye), set = r.moving;
-    if (!r.faint && (set.deep !== deep || !set.at || !shownIn(e, set.at))) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), once(() => { set.at = wide; set.deep = deep; })); }
+    if (!r.faint && (set.deep !== deep || !set.at || !shownIn(e, set.at, r.h.facts.own ? 6 : 1))) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), once(() => { set.at = wide; set.deep = deep; })); }
     const grown = (from: Pic, into: Pic): PhotoJob => card.pass<PhotoKind>('tone', into, WHOLE_VS, GROWN_FS, () => ({ u_from: from, u_size: [f.w, f.h], u_by: q.by }), 1.5);
     return this.jobOf('quick', w, [
       ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, r.faint ? 0 : w.look.stars), few, { lifted: veil }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
-      ...(r.faint ? [] : set.stars.draw(h, e, w.look, d, f.points, { lifted: veil })), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
+      ...(r.faint ? [] : set.stars.draw(h, e, w.look, d, f.points, { lifted: veil })), ...aroundJobs(card, h, e, f.through, f.points, 1 / q.scale), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
       ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, this.is?.samples || full ? FADE_MS : 0)),
     ]);
   }

@@ -3,6 +3,19 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1084. Clouds with height switched off until their whiteness on Windows is mended (25 December 2026)
+
+**Why.** On Windows (Direct3D, run 51696913861) the check's invented planet, seen from afar, is far too white with the
+clouds' height on: 27 % of the picture pale where the check before (run 51645510933) had 7.6 %, land and sea hidden.
+Seen side by side by the main session (`weather.png` of both runs). In the test browser here the two look alike, so the
+fault is Direct3D's side of it: the weather's picture with two layers, or its reading from afar. **The cause is not found.**
+
+**What.** `CLOUD_HEIGHT_DEFAULT` is false: an invented planet's clouds are made and drawn as before step 3d, and no twin
+is prepared. The code stays, behind the switch. The Windows check looks at the height only where the app draws it.
+
+**To switch it on again**: the cause found, and the check's planet from afar as pale with the height as without it, on
+Windows. The check's old rule (clouds there, enough sky covered) did not see this: it needs a most as well as a least.
+
 ### D1111. Many bodies drawn in a trial, outside the app: suns, moons, shadows, neighbours' light (25 December 2026)
 
 **Why.** Step 5a, point B: before 5b and 5c build it, see whether it is worth having, and what it costs.
@@ -86,8 +99,20 @@ loop). The made weather's seven stills and two of an invented planet's: the same
 change. What is shown while the card prepares (the kit's `NO_TWIN=1`; three views looked at): the clouds with
 D1061's shapes, sound, a little thicker than before the step. Pace, a third run (now over before the step): the
 Earth 0.95 to 1.02; an invented planet on the move 1.03, 0.93, 1.11 (looking down from 2,500 km; 1.05 and 1.15
-before), at rest 1.02, 0.99, 1.33. Type check, the tests, the build. **On Windows**: the check `globe` is asked for on
-this state; its result is written here when it is read.
+before), at rest 1.02, 0.99, 1.33. Type check, the tests, the build. **On Windows** (the check `globe`, run
+51696913861 on 5939cb51: passed): ready after 2.8 s (11.8 s at the run before, 8.9 s before the step); to prepare
+alone, the Earth's scene 1.7 s, an invented planet's 2.0 s, a hot world's 2.4 s (2.1, 2.6, 3.2 s at run 51645510933;
+the weather's numbers were reckoned in 3.8 s in both, so the machines kept the same pace); the twin 6.0 s, drawn
+9.4 s after the eye came close.
+
+**Found by that run, and open.** (1) Its close picture showed the heaps as stacked arcs, like scales: the clouds'
+rows drawn at some 1 km a dot, where the small heaps along them are too small to show. Seen here too with the
+check's own weather; mended after the run (`cloudLow`: rows whole at ten dots apart, none under four; the kinds' own
+programs are untouched), looked at in three stills, **not yet through Windows**. (2) **From afar the check's planet
+is far whiter on Windows with the height on: 27 % of the picture pale as cloud, 7.6 % before the step**, with
+blocky holes. Here the same weather, with and without height, looks alike from afar (`kit/clouds/earth-trial.mjs`
+with the check's weather): so it is Direct3D's, in the weather's picture with layers or in how it is read from
+afar. Not found. Until it is, the height should not be on for Windows (`CLOUD_HEIGHT_DEFAULT`).
 
 **A guess.** How the change-over looks on a real card: the clouds close in change once, some seconds after the eye
 first comes close to an invented planet's clouds (in the test browser the card cannot say when a program is

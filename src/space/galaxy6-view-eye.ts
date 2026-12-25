@@ -83,7 +83,7 @@ function shownPart(e: Eye6, high = 1): V3[] {
   }));
 }
 /** Whether all that a view shows of the galaxy lies in the picture of another one as well. */
-export const shownIn = (now: Eye6, then: Eye6): boolean => shownPart(now).every((p) => { const [x, y] = placeIn(then, p); return x >= 0 && y >= 0 && x <= then.width && y <= then.height; });
+export const shownIn = (now: Eye6, then: Eye6, high?: number): boolean => shownPart(now, high).every((p) => { const [x, y] = placeIn(then, p); return x >= 0 && y >= 0 && x <= then.width && y <= then.height; });
 
 /** The heights over the disc (degrees) at which a galaxy's exposure is measured, and what is found there: the arms' broad light, and how far the bright middle is held back (galaxy6-photo-tone.ts). */
 export const METERED = [0, 5, 12, 28, 50, 90] as const;

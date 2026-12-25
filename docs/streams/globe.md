@@ -333,8 +333,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   2,500 km** (at the mark of a tenth, not clearly inside it); at rest 1.02 to 1.05, 0.89 to 1.01, 1.24 to 1.35.
   **On Windows** the clouds' height made the card three times as long at preparing the scenes (the sky's check of
   21:56 UTC), so it is in programs of its own (D1083), given to the card when the eye first comes close to an invented
-  planet's clouds; until the card has them the clouds are drawn as before the step. **The Windows check `globe`**: asked for on this
-  state; its result is written here when it is read.
+  planet's clouds; until the card has them the clouds are drawn as before the step. **The Windows check `globe`** (run 51696913861): passed; ready
+  after 2.8 s; the scenes 1.7, 2.0 and 2.4 s to prepare (2.1, 2.6, 3.2 before the step); the height's programs 6.0 s.
+  **Open, found by that run (D1083)**: from afar the check's planet is far whiter on Windows with the height on (27 %
+  of the picture pale, 7.6 % before), which the same weather drawn here does not show: Direct3D's, cause not found.
+  The close picture's scales (rows drawn too coarsely) are mended, not yet through Windows.
   **Not good enough, said plainly**: heaps from 410 km are fine and dusty; a thick deck shows hairline cracks; a high
   sheet's strands are long straight lines; an open-cell field is drawn closed on the move and opens at rest; single
   white lumps still dot the fields from afar; how the change-over looks when the card has the height's programs is a
@@ -346,6 +349,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   sheets, seen by the main session: storms, soft clouds from low orbit and open cells are better than before; at the
   day's edge the clouds are greyer than D1072's and like crumpled foil: 5b takes that up, since two sunsets are its
   first picture.
+- 25 December 2026, 01:40 UTC: **the clouds with height (3d) are switched off again, in the app nothing of them shows**
+  (D1084): on Windows an invented planet from afar came out far too white with them; cause not found. The user wants no
+  more usage on [the most able model]: 3d's session was stopped and the main session does the join. **Open for the next
+  cloud session**: find that cause first (D1084 says what must be so before they go on again), then their colour at the
+  day's edge.
+- 25 December 2026, 01:50 UTC: **joined into the joined copy (487ec882): the sky's third round, the many-bodies numbers, and
+  3d's code switched off** (2,611 tests, type check, build; the Windows check `globe` 51702857748 passed, the check's
+  planet 7.6 % pale as before 3d, its picture looked at). **5b, two and three suns: started** (D1120 to D1134). After it:
+  the cause of D1084, then 5c.
 
 ## What the user asked for
 

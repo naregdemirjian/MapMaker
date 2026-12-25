@@ -291,3 +291,15 @@ The round (D4021 to D4024) looked at here in its pictures: accepted. Left for Ma
   Titan's orange haze, which the globe can draw, cannot be made by the user.
 - A dry world opens in grey, then turns to sand: needs a palette in the Earth area's `look.ts`; that area has not begun.
 A planet's snow (smooth land under it) and the frozen sea's straight edge (the temperature model) stay with the open things of `CLAUDE.md`.
+
+### D12007. Faults the globe found outside its area, not yet given out (25 December 2026)
+
+Found by the Globe's main session (24 and 25 December); seen here in its records only, nothing measured again. Each waits for its
+area's next task.
+- **Solar system**: Jupiter's moons stand at wrong places on its map: Io 88 degrees off, Europa 37, Ganymede 99, Callisto 5 (the
+  starting angles in `src/space/solar.ts` belong to 10 August 1976; the right working-out: D1110).
+- **Solar system or Map Studio**: a star or body changed in a solar system does not change the linked planet's own description
+  (its light, its year).
+- **Map Studio**: a moon made in the Planet Studio cannot be set to keep one face to its planet.
+- **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
+  alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
