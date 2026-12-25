@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, HEAT_GLOWS, heatGlowName, lightText, presetsFor, lampLit, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
-import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow } from '../globe-state.ts';
+import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, goToMeeting, seeMeetingFrom, forgetSky } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
 import type { Reach } from '../../globe3d/far.ts';
@@ -132,6 +132,7 @@ export function GlobePanel() {
                   { label: 'Previous eclipse of the Sun', run: () => void goToEclipse('solar', -1), testId: 'globe-eclipse-solar-prev' },
                   { label: 'Next eclipse of the Moon', run: () => void goToEclipse('lunar', 1), testId: 'globe-eclipse-lunar-next' },
                   { label: 'Previous eclipse of the Moon', run: () => void goToEclipse('lunar', -1), testId: 'globe-eclipse-lunar-prev' }] : []),
+                ...skyItems(),
               ])} data-testid="globe-go-to" title="The places to see the planet from, and the eclipses">Go to <Icon name="down" size={12} /></button>
               <button className={`small globe-menu-button ${g.path !== 'still' ? 'on' : ''}`} disabled={!g.ready} onClick={(e) => openAt(e, PATHS.filter((p) => (earth || !p.earth) && (!p.earth || sunlit) && (!p.far || far)).map((p): MenuItem => ({
                 label: p.id === 'out' ? out.name : p.id === 'station' && !earth ? 'Ride a low orbit' : p.name, checked: g.path === p.id, disabled: p.id === 'shadow' && g.eclipse?.kind !== 'solar', why: p.id === 'shadow' && g.eclipse?.kind !== 'solar' ? 'Go to an eclipse of the Sun first' : undefined,
@@ -140,6 +141,7 @@ export function GlobePanel() {
             </div>
             {earth && sunlit && g.eclipse && <EclipseNote e={g.eclipse} />}
             {earth && sunlit && g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
+            {(g.sky.found || g.sky.says) ? <MeetingNote sky={g.sky} /> : g.sky.turned && <div className="globe-hint globe-eclipse" data-testid="globe-turned"><b>{g.sky.turned.name}</b> · {g.sky.turned.words}<CloseNote onClick={() => forgetSky()} testId="globe-turned-close" /></div>}
             {!solar && g.settings.mapLook !== 'photo' && g.map.problem && <div className="globe-hint" data-testid="globe-map-problem">{g.map.problem}</div>}
             {g.settings.world === 'invented' && (g.invented.problem ?? g.invented.waiting) && <div className="globe-hint" data-testid="globe-invented-wait">{g.invented.problem ?? g.invented.waiting}</div>}
             {/* (D1007) A kind of world shown for the first time: the card prepares its drawing, a moment. */}
@@ -262,6 +264,46 @@ function GlobePlan({ at, draws }: { at: { left: number; top: number }; draws: bo
  * so it is not taken for the Map view).
  */
 const lookName = (l: { id: GlobeSettings['mapLook']; name: string }) => (l.id === 'map' ? 'Your map' : l.name);
+
+/** (D1137) In "Go to": the worlds in the sky, each turned to at a click, and the next and the last eclipse or passage (nothing where there are none). */
+function skyItems(): MenuItem[] {
+  const { list, home, asked } = skyChoices();
+  return !list.length ? [] : ['divider', { heading: 'Turn to' }, ...list.map((o): MenuItem => ({ label: o.name, indent: o.kind === 'moon' && o.around !== home?.id && o.around !== home?.around, run: () => turnToWorld(o.id), testId: `globe-turn-${o.id}` })),
+    ...(asked.length ? ['divider' as const, { label: 'Next eclipse or passage', run: () => void goToMeeting(1, 'any'), testId: 'globe-meeting-next' }, { label: 'Previous eclipse or passage', run: () => void goToMeeting(-1, 'any'), testId: 'globe-meeting-prev' }] : [])];
+}
+
+/** The moment of an eclipse, to the nearest minute, in world time. */
+function momentText(time: number): string {
+  const d = new Date(Math.round(time / 60000) * 60000), pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+const CloseNote = ({ onClick, testId }: { onClick: () => void; testId: string }) => <button className="small icon-only" onClick={onClick} title="Close this note" aria-label="Close" data-testid={testId}><Icon name="close" size={12} /></button>;
+
+/** (D1137) The eclipse or passage gone to: which, when, where it is best seen; which to look for, the next and the last; and from where to see it. */
+function MeetingNote({ sky }: { sky: GlobeUi['sky'] }) {
+  const f = sky.found, asked = skyChoices().asked, groups = [...new Set(asked.map((a) => a.group))];
+  const where = f && (f.m.type === 'transit' || !('back' in f.m.pair) ? `overhead at ${place(f.lon, f.lat)}` : `greatest over ${place(f.lon, f.lat)}`);
+  return (
+    <div className="globe-hint globe-eclipse" data-testid="globe-meeting">
+      <span style={{ flexBasis: '100%' }}>{sky.says ?? (f && <><b>{f.what}</b> · {momentText(f.m.time)} · {where}</>)}</span>
+      <span className="globe-ecl-from">
+        <select value={sky.asked} onChange={(e) => void goToMeeting(1, e.target.value)} title="Which eclipses and passages to look for" aria-label="Which eclipses and passages to look for" data-testid="globe-meeting-of">
+          <option value="any">Any eclipse or passage</option>
+          {groups.map((n) => <optgroup key={n} label={n}>{asked.filter((a) => a.group === n).map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</optgroup>)}
+        </select>
+        <button className="small" onClick={() => void goToMeeting(-1)} title="The last one before this moment" data-testid="globe-meeting-back">Previous</button>
+        <button className="small" onClick={() => void goToMeeting(1)} title="The next one after this moment" data-testid="globe-meeting-on">Next</button>
+      </span>
+      <span className="globe-ecl-from">
+        {f && f.ways.length > 1 && <>
+          <button className={`small ${f.from === 'space' ? 'on' : ''}`} onClick={() => seeMeetingFrom('space')} title="From space" data-testid="globe-meeting-space">From space</button>
+          <button className={`small ${f.from === 'ground' ? 'on' : ''}`} onClick={() => seeMeetingFrom('ground')} title="From the ground where it is best seen" data-testid="globe-meeting-ground">From the ground</button>
+        </>}
+        <CloseNote onClick={() => forgetSky()} testId="globe-meeting-close" />
+      </span>
+    </div>
+  );
+}
 
 const ECLIPSE_TYPES: Record<string, string> = { total: 'Total', annular: 'Ring-shaped', partial: 'Partial', penumbral: 'Faint (penumbral)' };
 
@@ -395,7 +437,7 @@ const CAMERA_LINES: Record<CameraKind, string> = {
 
 /** How the globe looks. */
 export function GlobeLookPanel() {
-  const { settings: s, map, invented, looks, scope, stats } = useGlobe();
+  const { settings: s, map, invented, looks, scope, stats, sky } = useGlobe();
   const d = DEFAULT_SETTINGS;
   const set = (patch: Partial<GlobeSettings>) => setGlobe(patch);
   // (How the globe is shown is chosen over it, by map: D1013. The rest is reset here.)
@@ -462,6 +504,10 @@ export function GlobeLookPanel() {
       <Section title="The sky">
         <Range label="Stars" value={s.stars} def={d.stars} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ stars: v })} testId="globe-stars" hint="The stars and the Milky Way (made in this app)" />
         {earth && <Check label="The Moon" value={s.moon} onChange={(v) => set({ moon: v })} testId="globe-moon" hint="The Moon where it really is for the date, lit by the Sun" />}
+        {sky.any && !lamp && <>
+          <Check label="Moons and other worlds" value={s.worlds} onChange={(v) => set({ worlds: v })} testId="globe-worlds-on" hint="The worlds of its system in the sky, where they are at that moment, with their shadows and their light" />
+          {s.worlds && <Check label="Their names" value={s.worldNames} onChange={(v) => set({ worldNames: v })} testId="globe-world-names" hint="Written beside them; click a world or its name to turn to it" />}
+        </>}
       </Section>
       <Section title="The camera">
         {/* (D1001) Light in true amounts: the camera chosen, how bright it truly is there, and the star's glare. */}

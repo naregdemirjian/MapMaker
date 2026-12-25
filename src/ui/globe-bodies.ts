@@ -69,7 +69,7 @@ export function systemRound(sys: OwnSystem, home: number, mapOf: (id: number) =>
     bodies: sys.bodies.flatMap((b): BodyOf[] => (b.kind === 'star' ? [] : [{ id: b.id, name: b.name, kind: b.kind, R: b.radiusKm, ...surfaceOf(b.kind, b.radiusKm, b.color), map: mapOf(b.id), around: b.around }])),
     // (Read by the same clock as the solar system's own map, UT: worlds stand here where they stand there.)
     places: (time) => new Map([...placesAt(sys, instantOf(time))].map(([id, p]) => [id, [p[0] * AU_KM, p[1] * AU_KM, p[2] * AU_KM] as Vec3])),
-    home, up: orbitUp(planet.orbit), mains: round.map((s) => s.id),
+    home, homeName: me.name, homeAround: me.around, up: orbitUp(planet.orbit), mains: round.map((s) => s.id),
     pace: (id) => { const b = by.get(id); return b ? { days: periodDays(sys, b), quick: ((1 + b.orbit.e) ** 2) / (1 - b.orbit.e ** 2) ** 1.5 } : { days: Infinity, quick: 1 }; },
     only: (ids) => {
       const keep = new Set<number>([home, planet.id, ...round.map((s) => s.id)]);
@@ -124,7 +124,7 @@ export function realMoons(id: PlanetId): SystemOf | null {
   if (!body || !moons.length) return null;
   const w = worldOf(id);
   return {
-    stars: [SUN], home: body.id, up: [0, 0, 1], mains: [0], asItStands: true,
+    stars: [SUN], home: body.id, homeName: body.name, homeAround: 0, up: [0, 0, 1], mains: [0], asItStands: true,
     bodies: moons.map((m) => { const f = REAL_FACES[m.id] ?? { albedo: 0.2, color: m.color, surface: 'rock' as Surface }, c = linearOf(f.color), l = lum(c); return { id: m.id, name: m.name, kind: 'moon' as const, R: RADIUS_KM[m.id], hue: [c[0] / l, c[1] / l, c[2] / l] as Vec3, albedo: f.albedo, surface: f.surface, map: null, around: body.id }; }),
     places: (time) => {
       const jd = moment(new Date(time)).jdTT, T = (jd - 2451545) / 36525, p = planetFromSun(id, jd), pole = w.axes(jd).pole;

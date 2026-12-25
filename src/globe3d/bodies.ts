@@ -15,6 +15,7 @@ const RAD = Math.PI / 180, DAY = 86_400_000, TWO_PI = 2 * Math.PI;
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const asin = (x: number) => Math.asin(clamp(x, -1, 1)), acos = (x: number) => Math.acos(clamp(x, -1, 1));
 const luminance = (c: Vec3) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** Julian day (UT) of a moment (ms since 1970, UTC). */
 const jdOf = (time: number) => time / DAY + 2440587.5;
 /** The angle between two directions (radians; exact also where they nearly meet). */
@@ -35,7 +36,7 @@ export type Surface = 'rock' | 'soft';
  * much light it sends straight back at full (its geometric albedo: the Moon 0.12, the Earth 0.43); `map`: the map
  * linked to it, if any; `around`: what it goes round (0: the middle).
  */
-export interface Ball { id: number; name: string; kind: 'planet' | 'moon'; at: Vec3; R: number; hue: Vec3; albedo: number; surface: Surface; map: string | null; around: number }
+export interface Ball { id: number; name: string; kind: 'planet' | 'moon'; at: Vec3; R: number; hue: Vec3; albedo: number; surface: Surface; map: string | null; around: number; /** (Step 6a) What the light on it is multiplied by, where every world is lit alike. */ glow?: number }
 
 /** All that is round the world at a moment: its stars (the first the one that gives it the most light) and the balls (the nearest first). */
 export interface Around { suns: Sun[]; balls: Ball[] }
@@ -63,6 +64,11 @@ export interface SystemOf {
   pace?(id: number): { days: number; quick: number };
   /** The same system with only these bodies and what they go round (the finder asks for two at a time). */
   only?(ids: number[]): SystemOf;
+  /** (D1137) Its stars have no names of the user's (a planet's own second star): none are written over the sky. */
+  unnamed?: true;
+  /** ...and the world itself in it: its name there, and what it goes round (a moon: its planet). */
+  homeName?: string;
+  homeAround?: number;
 }
 
 /** The world's own star as the globe draws it today: the Sun, or an invented planet's by its description. To the last digit (D1110). */
@@ -198,6 +204,7 @@ export function pairSystem(p: PairSpec): SystemOf {
   const days = 365.25 * Math.sqrt((km / A.AU_KM) ** 3 / (ma + mb));
   const HOME = 0, year = Math.max(0.1, p.yearDays);
   return {
+    unnamed: true,
     stars: [a, b], bodies: [], home: HOME, up: [0, 0, 1], mains: close ? [a.id, b.id] : [a.id],
     places: (time) => {
       const d = jdOf(time) - 2451545, th = phase + (TWO_PI * d) / days, u: Vec3 = [Math.cos(th), Math.sin(th), 0], y = (TWO_PI * d) / year;
@@ -237,16 +244,25 @@ export interface Lamp { id: number; from: Vec3; wide: number; E: number; hue: Ve
  * A ball's light at a place (km on the globe's axes) by all the stars, in their colours and its own, less what a body
  * between a star and it keeps away.
  */
-export function lampOf(b: Pick<Ball, 'id' | 'at' | 'R' | 'hue' | 'albedo' | 'surface'>, suns: readonly Sun[], place: Vec3, blocks: ReadonlyArray<{ at: Vec3; R: number }> = []): Lamp {
+export function lampOf(b: Pick<Ball, 'id' | 'at' | 'R' | 'hue' | 'albedo' | 'surface' | 'glow'>, suns: readonly Sun[], place: Vec3, blocks: ReadonlyArray<{ at: Vec3; R: number }> = []): Lamp {
   const to = sub(b.at, place), km = len(to);
   let c: Vec3 = [0, 0, 0];
   for (const s of suns) {
     const alpha = apart(sub(s.at, b.at), sub(place, b.at));
-    const kept = blocks.reduce((k, o) => k * keeps(b.at, s, o), 1);
-    c = add(c, scale(starColour(s.teffK), sentBack(lightAtPlace(s, b.at), b.albedo, b.surface, b.R, km, alpha) * kept));
+    const kept = blocks.reduce((k, o) => k * litOf(b, s, o), 1);
+    c = add(c, scale(starColour(s.teffK), sentBack(lightAtPlace(s, b.at), b.albedo, b.surface, b.R, km, alpha) * kept * (b.glow ?? 1)));
   }
   const seen: Vec3 = [c[0] * b.hue[0], c[1] * b.hue[1], c[2] * b.hue[2]], E = luminance(seen);
   return { id: b.id, from: km > 0 ? scale(to, 1 / km) : [0, 0, 1], wide: asin(b.R / km), E, hue: E > 0 ? scale(seen, 1 / E) : b.hue, km };
+}
+
+/** (D1135) How much of a ball a star lights with another body before it: by the share of its face in the shadow (a small body's shadow on a giant takes little of the giant's light). */
+function litOf(b: { at: Vec3; R: number }, star: { at: Vec3; R: number }, by: { at: Vec3; R: number }): number {
+  const s = shadowAt(star, by, b.at);
+  if (!s || s.off >= s.half + b.R) return 1;
+  // (As a whole the soft edge counts as one at the body's own width; far behind a small body the star's ring is seen round it.)
+  const deep = Math.min(1, ((by.R / s.behind) * (len(sub(star.at, b.at)) / star.R)) ** 2), wide = Math.max(by.R, by.R * (1 - deep) + s.half * (1 - Math.sqrt(deep)));
+  return 1 - covered(b.R, wide, s.off) * (deep < 1 ? deep : 1);
 }
 
 /** The world in view as a ball among the others: what it is to a moon's dark side. */
@@ -274,6 +290,19 @@ export function keeps(place: Vec3, star: { at: Vec3; R: number }, other: { at: V
   const toS = sub(star.at, place), toB = sub(other.at, place), ds = len(toS), db = len(toB);
   if (db >= ds || dot(toS, toB) <= 0) return 1;
   return 1 - covered(asin(star.R / ds), asin(other.R / db), apart(toS, toB));
+}
+
+/** What the balls leave of a star's light at the camera, and how much of its corona shows (1: all; hidden whole by a ball less than six times as wide in the sky). */
+export function hiddenBy(balls: readonly Ball[], eye: Vec3, s: { at: Vec3; R: number }): { lets: number; corona: number } {
+  const wide = (o: { at: Vec3; R: number }) => asin(o.R / len(sub(o.at, eye))), rs = wide(s);
+  let lets = 1, small = false;
+  for (const b of balls) {
+    const k = keeps(eye, s, b);
+    if (k === 1) continue;
+    lets *= k;
+    if (k < 0.03 && wide(b) < 6 * rs) small = true;
+  }
+  return { lets, corona: small && lets < 0.03 ? 1 - lets / 0.03 : 0 };
 }
 
 /** A shadow that can fall now: star `sun` (its place in the list), the body `by` (a ball's place, or SELF) and what it falls `on`. */
@@ -322,7 +351,7 @@ export function ringLight(ring: RingOf, up: Vec3, l: Vec3, pole: Vec3, steps: [n
       if (cosUp <= 0) continue;                         // (under the horizon)
       const muV = Math.abs(dot(to, pole)) / d, face = side === sunSide ? 1 : 0.8 * (1 - a);
       const back = Math.pow(Math.max(dot(to, l) / d, 0), 6);      // (grains seen against the star are brighter)
-      const L = (a * ring.albedo * face * ((2 * mu0) / (mu0 + muV + 1e-3) + 1.5 * back)) / Math.PI;
+      const L = (a * ring.albedo * face * ((2 * mu0) / (mu0 + muV + 1e-3)) * (1 + 1.5 * back)) / Math.PI;
       sum += (L * cosUp * area * muV) / (d * d);
     }
   }
@@ -334,12 +363,18 @@ export function ringLight(ring: RingOf, up: Vec3, l: Vec3, pole: Vec3, steps: [n
 export const MOST_BALLS = 8, MOST_POINTS = 24;
 /** Wider than this (dots of the picture across) a body is a ball, not a point; fainter than this (magnitudes) it is not seen. */
 export const BALL_FROM = 1.2, FAINTEST = 6.5;
+/**
+ * (Step 6a) A body coming nearer. From POINT_HELD dots across its point of light grows no brighter; from BALL_FROM to
+ * POINT_UNTIL the point gives way to the ball. That is as bright there as the point was, white at the most, and falls
+ * (evenly by the logarithm of its width) to its ground's true light at BALL_TRUE: so it looks as bright all the way.
+ */
+export const POINT_HELD = 0.4, POINT_UNTIL = 4.5, BALL_TRUE = 16;
 /** The Sun's magnitude at the Earth: light E (the Earth's sunlight 1) is of magnitude SUN_MAGNITUDE - 2.5 log10 E. */
 export const SUN_MAGNITUDE = -26.74;
 export const magnitudeOf = (E: number): number => (E > 0 ? SUN_MAGNITUDE - 2.5 * Math.log10(E) : Infinity);
 
-/** One body as the camera sees it: its place in the list, from the camera (km), how far, how many dots across, the light it sends to the camera, its magnitude. */
-export interface Seen { index: number; to: Vec3; km: number; dots: number; lamp: Lamp; magnitude: number }
+/** One body as the camera sees it: its place in the list, from the camera (km), how far, how many dots across, the light it sends to the camera (a point's: as much as is drawn of it), its magnitude. */
+export interface Seen { index: number; to: Vec3; km: number; dots: number; lamp: Lamp; magnitude: number; /** A point's: how much of it is still there, the ball coming in under it. */ share?: number }
 
 /**
  * What of the balls is worth drawing from `eye` (km on the globe's axes) with a lens of `fov` degrees across `W` dots:
@@ -353,12 +388,14 @@ export function worthDrawing(a: Around, eye: Vec3, fov: number, W: number, inPic
     const to = sub(b.at, eye), km = len(to);
     if (!(km > b.R) || !inPicture(to, b.R)) return;
     const lamp = lampOf(b, a.suns, eye), dots = (2 * asin(b.R / km)) / dot1, magnitude = magnitudeOf(lamp.E);
-    if (dots >= BALL_FROM) balls.push({ index, to, km, dots, lamp, magnitude }); else if (magnitude <= faintest) points.push({ index, to, km, dots, lamp, magnitude });
+    if (dots >= BALL_FROM) balls.push({ index, to, km, dots, lamp, magnitude });
+    // (Step 6a: a point until its ball is there whole.)
+    if (dots < POINT_UNTIL && magnitude <= faintest) points.push({ index, to, km, dots, lamp: { ...lamp, E: lamp.E * Math.min(1, POINT_HELD / dots) ** 2 }, magnitude, share: 1 - smooth(BALL_FROM, POINT_UNTIL, dots) });
   });
   balls.sort((p, q) => q.dots - p.dots); points.sort((p, q) => p.magnitude - q.magnitude);
   // (More balls than are drawn: the smallest of them as points, where they are bright enough.)
-  const over = balls.splice(MOST_BALLS).filter((s) => s.magnitude <= faintest);
-  return { balls, points: [...points, ...over].sort((p, q) => p.magnitude - q.magnitude).slice(0, MOST_POINTS) };
+  const over = balls.splice(MOST_BALLS).filter((s) => s.magnitude <= faintest), gone = new Set(over.map((s) => s.index));
+  return { balls, points: [...points.filter((p) => !gone.has(p.index)), ...over.map((s) => ({ ...s, lamp: { ...s.lamp, E: s.lamp.E * Math.min(1, POINT_HELD / s.dots) ** 2 }, share: 1 }))].sort((p, q) => p.magnitude - q.magnitude).slice(0, MOST_POINTS) };
 }
 
 // ---------------------------------------------------------------- the finder

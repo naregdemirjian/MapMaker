@@ -16,6 +16,10 @@ import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
 import { inventedNow, openMayGlow, openSpec, openSystem } from './globe-planet.ts';
+import { realMoons } from './globe-bodies.ts';
+import { askable, drawSkyNames, findMeeting, meetingWords, skyHand, skyLayer, worldWords, writeNames, type Asked } from './globe-sky.ts';
+import type { Meeting } from '../globe3d/bodies.ts';
+import type { PlanetId } from '../globe3d/worlds.ts';
 import { cloudHeight, cloudWidthAsked, ownClouds } from './globe-weather.ts';
 import { bareMap } from './globe-paint.ts';
 import { photoFirst } from './globe-heat.ts';
@@ -32,6 +36,8 @@ import { globeReach } from '../domain/links.ts';
 
 type GlobeApi = typeof import('../globe3d/entry.ts');
 
+/** (D1137) An eclipse or a passage gone to: which, when, where it is best seen, from where it can be and is. */
+export interface SkyMeeting { m: Meeting; what: string; lon: number; lat: number; ways: Array<'space' | 'ground'>; from: 'space' | 'ground' }
 export interface GlobeUi {
   settings: GlobeSettings;
   stats: Stats | null;
@@ -50,6 +56,8 @@ export interface GlobeUi {
   /** (D446) The eclipse last gone to, and from where it is seen; null when none was found (said in `eclipseNone`). */
   eclipse: (Eclipse & { from: 'space' | 'ground' }) | null;
   eclipseNone: string | null;
+  /** (D1137) The worlds in the sky: whether there are any the user named; the one last turned to; and what the finder of eclipses and passages was asked for ('any'), found, or says. */
+  sky: { any: boolean; turned: { id: number; name: string; words: string } | null; asked: string; found: SkyMeeting | null; says: string | null };
   /** (D447) The project's invented planet: its name, whether it has air, why it cannot be shown, or what it waits for. */
   /** (hot: its ground glows, D1008; clouds: it has weather the globe draws clouds from, D1060.) */
   invented: { name: string; air: boolean; problem: string | null; waiting: string | null; hot?: boolean; clouds?: boolean };
@@ -86,6 +94,7 @@ let state: GlobeUi = {
   saving: false,
   map: { problem: null, drawing: false, date: '' },
   eclipse: null, eclipseNone: null,
+  sky: { any: false, turned: null, asked: 'any', found: null, says: null },
   invented: { name: '', air: true, problem: null, waiting: null },
   looks: cleanLooks(first.looks),
   path: 'still',
@@ -207,8 +216,16 @@ function letOthersGo(v: GlobeView, own: boolean): void {
       v.goToPreset('photo', true);
     }
   }
-  if (own) v.setSystem(openSystem(), openMayGlow());
+  tellSystem(v);
   if (own && openMayGlow()) v.expectHeat();
+}
+/** (D1120, D1135) What stands round the world shown: the planet's own star system, or a real planet's own moons. */
+function tellSystem(v: GlobeView): void {
+  const world = state.settings.world, invented = world === 'invented' || state.scope === 'invented', now = invented ? openSystem() : world === 'earth' ? null : realMoons(world as PlanetId);
+  if (invented) v.setSystem(now, openMayGlow());
+  else v.setSystem(now, false, world);
+  const any = !!now && !now.unnamed;
+  if (any !== state.sky.any) forgetSky({ any });
 }
 /** The map the globe was last opened for. */
 let openedFor = '';
@@ -324,7 +341,7 @@ async function start(): Promise<void> {
       onStats: (s) => set({ stats: s }),
       onProgress: (p) => set({ progress: p }),
       onViewChange: (v: View) => { keptView = v; save(); void refreshDetail(mapJob); },
-      onFrame: (at, W, H, far) => { drawSpace(far, W, H); drawNames(at, W, H, far); if (seeing.size) see(at, W, H, far); },
+      onFrame: (at, W, H, far) => { drawSpace(far, W, H); drawNames(at, W, H, far); skyNames(W, H, far); if (seeing.size) see(at, W, H, far); },
       onTimeChange: (t) => set({ settings: { ...state.settings, time: t } }),
       onSpeedChange: (speed) => setGlobe({ speed }),
       onPathChange: (path) => set({ path }),
@@ -370,6 +387,8 @@ async function start(): Promise<void> {
     names.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
     names.dataset.testid = 'globe-names';
     host.appendChild(names);
+    skyLayer(host);
+    view.worlds = skyHand(() => (state.sky.any ? view : null), turnToWorld);
     await view.load();
     set({ ready: true, progress: null });
     void goOver();
@@ -424,12 +443,14 @@ export function setGlobe(patch: Partial<GlobeSettings>): void {
   // (A solar system's planet is shown as photographed whatever look the planet maps have.)
   const { mapLook: _look, ...rest } = patch;
   view?.set(state.scope === 'solar' ? rest : patch);
+  if (patch.world !== undefined && patch.world !== world && view) tellSystem(view);
   save();
   if (patch.world !== undefined && patch.world !== world) {
     // (D447) Another world: seen whole, at once; the eclipse noted was the Earth's.
     broughtTo = null;
     view?.goToPreset('photo', true);
     set({ eclipse: null, eclipseNone: null });
+    forgetSky();
     void refreshInvented().then(() => refreshMap());
   } else if (patch.mapLook !== undefined && patch.mapLook !== look) void refreshMap();
   // (The clock slowed: the sharper picture it waited for.)
@@ -503,7 +524,7 @@ async function refreshInvented(): Promise<boolean> {
   const v = view;
   if (!v || !state.ready || state.settings.world !== 'invented') return false;
   const now = inventedNow();
-  v.setSystem(openSystem(), openMayGlow());
+  tellSystem(v);
   if (!now.ready) {
     setInvented({ problem: now.problem, waiting: now.waiting, ...(now.problem ? { name: '' } : {}) });
     if (now.problem) v.setInvented(null);
@@ -822,6 +843,61 @@ export function forgetEclipse(): void {
   set({ eclipse: null, eclipseNone: null });
 }
 
+// ---------------------------------------------------------------- the worlds in the sky (D1137)
+/** The names of the worlds in the sky, over the globe after each frame; not so far out that the Space maps name them. */
+function skyNames(W: number, H: number, far: FarCamera): void {
+  if (view) drawSkyNames(view, W, H, far, state.sky.any && state.settings.worldNames && !tooFar(far), hudBoxes);
+}
+/** ...and on pictures and films, as large as on a screen of 1,920. */
+function skyNamesOn(ctx: CanvasRenderingContext2D, W: number, H: number, far: FarCamera): void {
+  if (view && state.sky.any && state.settings.worldNames) writeNames(ctx, view.skyNow(far, W, H), W, H, W / 1920);
+}
+/** The worlds round the one shown, that one, and what the finder can be asked for (all empty: none that the user named, or a look under the lamp). */
+export function skyChoices(): { list: ReturnType<GlobeView['skyList']>; home: ReturnType<GlobeView['skyHome']>; asked: Asked[] } {
+  const list = state.sky.any && view ? view.skyList() : [], home = state.sky.any && view ? view.skyHome() : null;
+  return { list, home, asked: askable(list, home) };
+}
+/** The view turned to a world in the sky, and its name said. */
+export function turnToWorld(id: number): void {
+  const { list, home } = skyChoices(), o = list.find((x) => x.id === id);
+  if (view && o && view.turnTo(id)) forgetSky({ turned: { id, name: o.name, words: worldWords(o, list, home) } });
+}
+let seeking = 0;
+/** What was turned to or found is let go, and a search under way with it. */
+export function forgetSky(then: Partial<GlobeUi['sky']> = {}): void {
+  ++seeking;
+  set({ sky: { ...state.sky, turned: null, found: null, says: null, ...then } });
+}
+/**
+ * Goes to the next eclipse or passage seen from the world shown, of any pair or of one asked for (`key`; the last one before
+ * the moment shown: `dir` -1), as goToEclipse does for the Earth: the clock stopped at its greatest moment, the camera gliding to it.
+ */
+export async function goToMeeting(dir: 1 | -1, key: string = state.sky.asked): Promise<void> {
+  const v = view, { list, home, asked } = skyChoices(), one = asked.find((a) => a.key === key);
+  if (!v || !home) return;
+  forgetSky({ asked: one ? key : 'any', found: state.sky.found });
+  const mine = seeking, year = (t: number) => new Date(t).getUTCFullYear();
+  const { m, until } = await findMeeting((p, from, d, years) => v.meetingOf(p, from, d, years), one ? one.pairs : asked.filter((a) => a.often).flatMap((a) => a.pairs), state.settings.time, dir, (t) => {
+    if (mine !== seeking || view !== v) return false;
+    set({ sky: { ...state.sky, says: `Looking… the year ${year(t)}` } });
+    return true;
+  });
+  if (mine !== seeking || view !== v) return;
+  if (!m) { set({ sky: { ...state.sky, found: null, says: `None found ${dir > 0 ? 'up to' : 'back to'} the year ${year(until)}.` } }); return; }
+  setGlobe({ time: m.time, speed: 0 });
+  const { lon, lat, from: ways } = v.meetingAt(m);
+  v.seeMeeting(m, ways[0]);
+  set({ sky: { ...state.sky, says: null, found: { m, what: meetingWords(m, list, home), lon, lat, ways, from: ways[0] } } });
+}
+/** The eclipse or passage gone to, seen from space or from the ground. */
+export function seeMeetingFrom(from: 'space' | 'ground'): void {
+  const f = state.sky.found;
+  if (!view || !f) return;
+  if (Math.abs(state.settings.time - f.m.time) > 60000) setGlobe({ time: f.m.time, speed: 0 });
+  view.seeMeeting(f.m, from);
+  set({ sky: { ...state.sky, found: { ...f, from } } });
+}
+
 export function setMeter(on: boolean): void {
   set({ meter: on });
   save();
@@ -860,7 +936,7 @@ export async function saveGlobePicture(W: number, H: number): Promise<void> {
     // (Out among the stars: the galaxy's picture in full detail, as for a film.)
     if (tooFar(view.farCamera())) await spaceReady();
     if (!view) return;
-    const blob = await view.picture(W, H, (ctx, at, w, h, far) => { drawSpaceOn(ctx, far, w, h); if (!tooFar(far)) drawNamesOn(ctx, at, w); });
+    const blob = await view.picture(W, H, (ctx, at, w, h, far) => { drawSpaceOn(ctx, far, w, h); if (!tooFar(far)) { drawNamesOn(ctx, at, w); skyNamesOn(ctx, w, h, far); } });
     // (D577, feedback-27) Into the project's exports: "Saved" once written, with Show in folder.
     await saveToExports('Globe', `${fileStem(state.settings.time)}.png`, blob);
   } finally {
@@ -927,7 +1003,7 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
       // (Copied out at once, while the drawing is there to read; the names drawn over it as over the globe.)
       ctx.drawImage(v.canvas, 0, 0);
       drawSpaceOn(ctx, far, plan.width, plan.height);
-      if (!tooFar(far)) drawNamesOn(ctx, at, plan.width);
+      if (!tooFar(far)) { drawNamesOn(ctx, at, plan.width); skyNamesOn(ctx, plan.width, plan.height, far); }
       await encoder.add(canvas);
       filmNote({ done: i + 1 });
       // (The page answers between frames: the progress shown, Stop pressed.)

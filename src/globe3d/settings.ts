@@ -9,6 +9,8 @@ export interface GlobeSettings {
   lights: number; relief: number; sunOnSea: boolean;
   air: boolean; airThickness: number; haze: number; airglow: boolean;
   stars: number; moon: boolean;
+  /** (D1135) The worlds round the one shown (moons, the planet it goes round, sister worlds) in its sky, and their names. */
+  worlds: boolean; worldNames: boolean;
   /** Exposure in stops from the photo's (0: as the concept's pictures). */
   exposure: number; glow: number; grain: number;
   quality: 'auto' | 'quick' | 'sharp';
@@ -112,7 +114,7 @@ export const DEFAULT_SETTINGS: GlobeSettings = {
   clouds: true, cloudAmount: 1, cloudShadows: true,
   lights: 1, relief: 1, sunOnSea: true,
   air: true, airThickness: 1, haze: 1, airglow: false,
-  stars: 1, moon: true,
+  stars: 1, moon: true, worlds: true, worldNames: true,
   exposure: 0, glow: 1, grain: 1,
   quality: 'auto',
   // (D439) The globe is a view of the map open: the map as drawn first (the photograph and the other looks beside it).
@@ -170,7 +172,7 @@ export function cleanSettings(raw: unknown, now: number): GlobeSettings {
     if (typeof v === 'number' && Number.isFinite(v)) (out as unknown as Record<string, unknown>)[k] = Math.max(lo, Math.min(hi, v));
   };
   const bool = (k: keyof GlobeSettings) => { if (typeof r[k] === 'boolean') (out as unknown as Record<string, unknown>)[k] = r[k]; };
-  for (const k of ['clouds', 'cloudShadows', 'sunOnSea', 'air', 'airglow', 'moon', 'names'] as const) bool(k);
+  for (const k of ['clouds', 'cloudShadows', 'sunOnSea', 'air', 'airglow', 'moon', 'names', 'worlds', 'worldNames'] as const) bool(k);
   num('cloudAmount', 0, 1.5); num('lights', 0, 3); num('relief', 0, 3); num('airThickness', 0.25, 3); num('haze', 0, 4);
   num('stars', 0, 3); num('exposure', -3, 3); num('glow', 0, 3); num('grain', 0, 3);
   if (r.quality === 'auto' || r.quality === 'quick' || r.quality === 'sharp') out.quality = r.quality;
