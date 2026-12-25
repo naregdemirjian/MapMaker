@@ -307,6 +307,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   a real card. **Checked**: the type check, all 2,606 tests, the build. **On `claude/globe`, not yet in the joined copy**:
   the join waits for step 3d (above), and a push from this branch would carry its drawing in; these files go in with that
   join. **For the solar system's area**: its map draws Jupiter's moons at wrong places (D1110).
+- 25 December 2026, 00:35 UTC: **the main session's judgement of step 5a (many bodies: the numbers and the trial, D1110,
+  D1111): it goes into the app.** Looked at: `step5/sheet.jpg` and `real.jpg`, parts of them at full size. Two sunsets, a
+  moon's shadow in two colours, a giant over its moon's horizon, a moon's shadow beside the real one of 2016, lit balls
+  beside Io before Jupiter: each reads as the thing it is. The costs are within their aims. **For 5c**: the planet's shadow
+  on its rings gets the soft edge of its star's width; the rings' picture is there before the first still. **Accepted**: an
+  evening moon and a ringed night from behind are dim as the globe opens (the eye's rule, D1023); Saturn's night away from
+  its rings' lit side a little too bright; worlds without a map plain balls.
+  **The order from here, changed**: after 3d has joined, **5b (suns), 5c (moons, sister worlds, rings, the finder), then
+  step 6 (the user's own solar system on the globe), and 3b (clouds in time) after it or beside it where no file is shared**:
+  the user's own words put star systems first, and the trial's changes fit the drawing best while it is fresh.
+  5a's files go into the joined copy with 3d's join.
 
 ## What the user asked for
 
