@@ -2,7 +2,6 @@
 // made and photographed by the app's own code, to choose one by eye. Bundled and driven by run.mjs (as b2's).
 import '../b2/page.ts';
 import { birthGround, birthsOf } from '../../../../src/space/galaxy6-births.ts';
-import { slight } from '../../../../src/space/galaxy6-light.ts';
 import { doJobs, guessMakeCosts, type MakeKind } from '../../../../src/space/galaxy6-card.ts';
 import { foundation6 } from '../../../../src/space/galaxy6-foundation.ts';
 import { lightJob } from '../../../../src/space/galaxy6-make.ts';
@@ -14,7 +13,7 @@ import { Soft6, SOFT, softLot } from '../../../../src/space/galaxy6-soft.ts';
 import { GALAXY6_TASKS } from '../../../../src/space/galaxy6-view-work.ts';
 import { coveredIn } from '../../../../src/space/galaxy6-touches.ts';
 import { tintMap } from '../../../../src/space/galaxy6-touches-make.ts';
-import { burstIn, exposureAt, measured, METERED } from '../../../../src/space/galaxy6-view-eye.ts';
+import { burstIn, exposureAt, likeOf, measured, METERED } from '../../../../src/space/galaxy6-view-eye.ts';
 import { DRAFT, galaxyLens, TINY } from '../../../../src/space/galaxy6-view-on.ts';
 import { courseAt, strandsOf } from '../../../../src/space/galaxy-arms.ts';
 import { unpush } from '../../../../src/space/galaxy-ride.ts';
@@ -57,7 +56,7 @@ async function meterOf(held: any, w = 479, h = 280, s: any = {}) {
   const { gl, card, PHOTO } = B, light = card.pic(w, h, gl.RGBA16F, false), through = card.pic(w, h, gl.RGBA8, false), out = { level: [] as number[], share: [] as number[] }, a = new Float32Array(w * h * 4), plane = coveredIn(s);
   const taken = async (of: any, lat: number, set?: number) => {
     await B.run([PHOTO.raysJob(card, of, PHOTO.longLens(lat, -60, 0, w, h), PHOTO.PLAIN_LOOK, PHOTO.leftOf({ old: 9, aged: 9, young: held.faintest }, 0, held.facts.thrown), { light, through })]);
-    card.into(light); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, a); return measured(a, w, h, held.facts.print, 1, burstIn(held.facts.burst, lat, h), plane && { plane, lat }, set, slight(held.facts.unit));
+    card.into(light); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, a); return measured(a, w, h, held.facts.print, 1, burstIn(held.facts.burst, lat, h), plane && { plane, lat }, set, likeOf(held.facts));
   };
   for (const lat of METERED) { const m = await taken(PHOTO.atUsual(held), lat); out.level.push(m.level); out.share.push(held.bare ? Math.min(m.share, (await taken(PHOTO.atUsual({ ...held, bare: undefined }), lat, m.level)).share) : m.share); }
   card.free(light, through); return out;

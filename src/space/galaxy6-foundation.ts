@@ -140,34 +140,34 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
  * Nothing shears them apart, so they are what gives such a galaxy its shape. `sig` is changed; back comes where the rims are.
  */
 const SHELLS = 11;
-interface Shell { a: number; x: number; y: number; flat: number; lie: number; side: number; much: number }
+interface Shell { a: number; x: number; y: number; flat: number; lie: number; side: number; much: number; /** How thin and whole its rim is (those of a small galaxy's burst). */ fine: number }
 function shellsOf(s: Make6): Shell[] {
   const few = s.births.regions ?? 0, out: Shell[] = [];
   if (few < 1) for (let i = 0; i < SHELLS; i++) {
     const u = (k: number): number => uni(i, 0, k, s.lot * 1000 + 95);
     // (few great ones, more small ones; spread over the disc, not in its very middle)
     const a = 1.1 * (1 - 0.84 * u(0)) ** -0.62, r = 1.5 + 9.5 * Math.sqrt((i + u(1)) / SHELLS), way = 2.39996 * i + 6.2832 * uni(0, 0, 2, s.lot * 1000 + 95) + 0.9 * u(3);
-    out.push({ a, x: s.gas.at[0] + r * Math.cos(way), y: s.gas.at[1] + r * Math.sin(way), flat: 0.7 + 0.3 * u(4), lie: 3.1416 * u(5), side: 6.2832 * u(6), much: s.gas.shells * (0.6 + 0.4 * u(7)) * (1 - few) });
+    out.push({ a, x: s.gas.at[0] + r * Math.cos(way), y: s.gas.at[1] + r * Math.sin(way), flat: 0.7 + 0.3 * u(4), lie: 3.1416 * u(5), side: 6.2832 * u(6), much: s.gas.shells * (0.6 + 0.4 * u(7)) * (1 - few), fine: 0 });
   }
   if (few > 0) {
     // (D3024: a small galaxy's few regions have blown them, each several, one through another, and lie by their rims; those of a burst in the middle reach far out past its stars)
-    const middle = smooth(1.6 * s.births.born[0]), by = (list: readonly Region6[], kind: number, of: ReadonlyArray<readonly [number, number]>, share: number): void => { if (share > 0) of.forEach(([n, size], i) => {
+    const middle = smooth(1.6 * s.births.born[0]), by = (list: readonly Region6[], kind: number, of: ReadonlyArray<readonly [number, number]>, share: number, fine: number): void => { if (share > 0) of.forEach(([n, size], i) => {
       const u = (k: number): number => uni(i, kind, k, s.lot * 1000 + 95), r = list[n], a = size * (0.8 + 0.45 * u(0)), way = 2.39996 * i + 6.2832 * uni(0, kind, 2, s.lot * 1000 + 95) + 0.9 * u(3), far = a * (0.5 + 0.45 * u(1));
-      out.push({ a, x: r.x + far * Math.cos(way), y: r.y + far * Math.sin(way), flat: 0.62 + 0.38 * u(4), lie: 3.1416 * u(5), side: 6.2832 * u(6), much: s.gas.shells * (0.7 + 0.3 * u(7)) * few * share });
+      out.push({ a, x: r.x + far * Math.cos(way), y: r.y + far * Math.sin(way), flat: 0.62 + 0.38 * u(4), lie: 3.1416 * u(5), side: 6.2832 * u(6), much: s.gas.shells * (0.7 + 0.3 * u(7)) * few * share, fine });
     }); }, c = s.births.core, wide = scatteredOf(s);
-    by(knotsOf(s), 1, [[0, 1.55 * c], [1, 1.15 * c], [0, 0.95 * c], [1, 0.7 * c], [0, 0.6 * c], [2, 0.75 * c], [3, 0.7 * c], [1, 0.42 * c], [0, 0.36 * c]], middle);
-    by(wide, 2, [[0, 2.4], [1, 1.9], [0, 1.4], [2, 1.7], [3, 1.6], [1, 1.1], [4, 1.5], [5, 1.3], [2, 0.9]], 1 - middle);
+    by(knotsOf(s), 1, [[0, 1.55 * c], [1, 1.15 * c], [0, 0.95 * c], [1, 0.7 * c], [0, 0.6 * c], [2, 0.75 * c], [3, 0.7 * c], [1, 0.42 * c], [0, 0.36 * c]], middle, few);
+    by(wide, 2, [[0, 2.4], [1, 1.9], [0, 1.4], [2, 1.7], [3, 1.6], [1, 1.1], [4, 1.5], [5, 1.3], [2, 0.9]], 1 - middle, 0);
   }
   return out;
 }
 /** What they do to the gas (`sig` is changed): where their rims are; and (small galaxies) how much gas they leave of what was there, for what is laid later. */
 function shells(s: Make6, p: Places, sig: Float32Array): { rim: Float32Array; left: Float32Array | null } {
   const N = sideOf(sig), D = (2 * EXT) / N, rim = new Float32Array(N * N), [torn, thick] = keptFields(N, s.lot * 1000 + 404, several([0.8, 3], [0.5, 1.3], [0.2, 0.6]), near(2)), left = s.births.regions ? new Float32Array(N * N).fill(1) : null;
-  for (const { a, x, y, flat, lie, side, much } of shellsOf(s)) {
+  for (const { a, x, y, flat, lie, side, much, fine } of shellsOf(s)) {
     const c0 = Math.cos(lie), s0 = Math.sin(lie), far = 1.9 * a, [i0, i1, j0, j1] = [x - far, x + far, y - far, y + far].map((v) => Math.min(Math.max(Math.round((v + EXT) / D), 0), N));
     for (let j = j0; j < j1; j++) for (let k = i0; k < i1; k++) {
       const c = j * N + k, dx = p.x[c] - x, dy = p.y[c] - y, v = dx * c0 + dy * s0, w = (dy * c0 - dx * s0) / flat, q = (Math.sqrt(v * v + w * w) / a) * (1 + 0.17 * torn[c]); if (q > 1.6) continue;
-      const wide = 0.12 * (1 + 0.4 * thick[c]) + 0.03, up = Math.exp(-0.5 * ((q - 1) / wide) ** 2) * smooth(0.55 + 0.6 * Math.cos(Math.atan2(dy, dx) - side) + 0.5 * thick[c]) * smooth(0.45 + 0.9 * torn[c]), hollow = 1 - smooth((q - 0.62) / 0.4);          // (torn into patches: whole, a rim was a dark stroke, D3022)
+      const wide = (0.12 * (1 + 0.4 * thick[c]) + 0.03) * (1 - 0.6 * fine), up = Math.exp(-0.5 * ((q - 1) / wide) ** 2) * smooth(0.55 + 0.25 * fine + 0.6 * Math.cos(Math.atan2(dy, dx) - side) + 0.5 * thick[c]) * smooth(0.45 + 0.35 * fine + 0.9 * torn[c]) * (1 + fine), hollow = 1 - smooth((q - 0.62) / 0.4);          // (torn into patches: whole, a rim was a dark stroke, D3022)
       sig[c] *= (1 - 0.88 * much * hollow) * (1 + 2.6 * much * up); rim[c] = Math.max(rim[c] * (1 - much * hollow), much * up); if (left) left[c] *= (1 - 0.88 * much * hollow) * (1 + 2.6 * much * up);
     }
   }

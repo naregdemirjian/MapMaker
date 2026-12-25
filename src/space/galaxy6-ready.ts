@@ -4,7 +4,7 @@
 import { type Card6, doJobs, guessMakeCosts, type MakeJob, type MakeKind, type MakePart, type Pic } from './galaxy6-card.ts';
 import { freeLifted, type Lifted6, liftedOf, liftedRoom, liftJobs, metJobs, veilOf } from './galaxy6-lifted.ts';
 import { type Born6, type Fine6, hazeJobs, lightJob } from './galaxy6-make.ts';
-import { faintestYoung, farther, slight, small6 } from './galaxy6-light.ts';
+import { faintestYoung, farther, small6 } from './galaxy6-light.ts';
 import { Making6, type Staged6 } from './galaxy6-making.ts';
 import { Near6, nearPrograms, pieceWork } from './galaxy6-near.ts';
 import { addedJob, aroundJobs, atUsual, deepIn, emptyJob, type Eye6, eyeValues, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
@@ -16,7 +16,7 @@ import { RADIUS } from './galaxy6-settings.ts';
 import { type Fine6Soft, Soft6, type SoftMaps6 } from './galaxy6-soft.ts';
 import { coveredIn } from './galaxy6-touches.ts';
 import { olderJobs, tintMap } from './galaxy6-touches-make.ts';
-import { burstIn, eyeKey, eyeMoved, heightsAbout, measured, METERED, type Meter6 } from './galaxy6-view-eye.ts';
+import { burstIn, eyeKey, eyeMoved, heightsAbout, likeOf, measured, METERED, type Meter6 } from './galaxy6-view-eye.ts';
 import { COARSER_FS } from './galaxy6-view-glsl.ts';
 import { askGround, askSoft, birthsWork, type Kept6 } from './galaxy6-view-work.ts';
 
@@ -113,7 +113,7 @@ export class Ready6 {
         const by = this.faint && METERED[i] ? 4 : 1, w = Math.round(479 / by), high = 280 / by, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false);
         const taken = (of: Held6, then: (m: { level: number; share: number }) => void, set?: () => number): PhotoJob[] => [
           raysJob(card, of, longLens(METERED[i], -60, 0, w, high), this.faint ? { ...PLAIN_LOOK, dust: SOFT_DUST[i] } : PLAIN_LOOK, smooth, { light, through }),
-          ...card.back(light, (a) => then(measured(a, w, high, h.facts.print, by, burstIn(h.facts.burst, METERED[i], high), plane && { plane, lat: METERED[i] }, set?.(), slight(h.facts.unit)))).map((j): PhotoJob => ({ ...j, kind: 'count' })),
+          ...card.back(light, (a) => then(measured(a, w, high, h.facts.print, by, burstIn(h.facts.burst, METERED[i], high), plane && { plane, lat: METERED[i] }, set?.(), likeOf(h.facts)))).map((j): PhotoJob => ({ ...j, kind: 'count' })),
         ];
         return [
           ...taken(rays, (m) => { level[i] = m.level; share[i] = m.share; }),

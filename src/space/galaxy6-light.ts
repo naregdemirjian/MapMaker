@@ -63,6 +63,8 @@ export const small6 = (unit: number): number => { const t = Math.min(Math.max(Ma
  * 21,000 light-years up, 1 from some 10,000 down. (Its light and its stars' colours go by `small6`, which is slower.)
  */
 export const slight = (unit: number): number => { const t = Math.min(Math.max((0.35 - unit) / 0.18, 0), 1); return t * t * (3 - 2 * t); };
+/** (D3024) How much deeper than in a great one all that shines lies in a small galaxy, for its width: old stars, those of middle age and the young (a real one's layers are as many parsecs deep, and so it is no plate, but a lens). */
+export const thickIn = (few: number): readonly [number, number] => [1 + 2.3 * few, 1 + 4 * few];
 export const farther = (unit: number): number => Math.max(0.35 / unit, 1) ** 0.9;
 
 /** How bright what is put in by hand is in the tiniest galaxies, against the same in any other (D3023): their old stars are so few that their photographs are exposed four times as long, and a stroke as bright as elsewhere was a white band there. */
@@ -73,10 +75,12 @@ export const poorIn = (unit: number): number => Math.sqrt(small6(unit));
 export const looseUnit = (unit: number): number => unit / Math.min((unit / 0.35) ** 0.6, 1);
 
 /** How faint a young star is drawn, for a pixel of so many parsecs: where it is a seventh of what shines behind it; from afar as far as it makes grain (in a small galaxy, `small6`, only the brightest: the picture is not to be all stars). */
-export const faintestYoung = (pc: number, small = 0): number => Math.max(-2, 3.64 - 5 * Math.log10(pc)) - 0.4 * small;
+export const faintestYoung = (pc: number, small = 0): number => Math.max(-2, 3.64 - 5 * Math.log10(pc)) - 2.6 * small;
 
 /** Hydrogen's red glow (with nitrogen's beside it) for one Sun's worth of stars born a year, in the picture's Suns: Kennicutt's law; the share of it that is seen; the share of that in thin gas, as far as the light of the young reaches (kpc, two ways). */
 export const LINE = (1.26e41 * 1.4) / 121 / 4.3e29, LINE_SEEN = 0.3, LINE_THIN = 0.6, THIN_FAR = [0.25, 0.75] as const, THIN_FULL = 0.5;
+/** (D3024) How much of that light is seen: more of a small galaxy's, which has little dust to hide it (the smallest's escape it, with what would light them). */
+export const lineSeen = (unit: number): number => LINE_SEEN * (1 + 0.9 * slight(unit) * (1 - small6(unit)));
 /** How far that light reaches (units): through a small galaxy not farther than a part of it. (D3024: which is twice as great as was thought.) */
 export const thinFar = (unit: number): number[] => THIN_FAR.map((f, i) => Math.min(f / unit, 1.2 + (1.8 + 3 * slight(unit)) * i));
 

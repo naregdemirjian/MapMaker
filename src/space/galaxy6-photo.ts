@@ -14,7 +14,7 @@ import { farther, looseUnit, poorIn, slight, small6 } from './galaxy6-light.ts';
 import { AGED_STARS, BIN, drawnShare, faintestOld, FROM_AFAR, LAWS_HIGH, LAWS_WIDE, lawTables, nearness, OLD_STARS, strayedShare, youngShare } from './galaxy6-photo-stars.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
 import type { Print6 } from './galaxy6-print.ts';
-import { type Make6, RADIUS } from './galaxy6-settings.ts';
+import { type Make6, MID_DEEP, RADIUS, YOUNG_DEEP } from './galaxy6-settings.ts';
 
 export type V3 = readonly [number, number, number];
 /** The camera: its three directions, what it looks at and from how far (units of the plan), its focal length and the picture's size (pixels). */
@@ -38,6 +38,8 @@ export interface Facts6 {
   ly: number; unit: number; lot: number;
   /** How deep the old disc is, and its length; the heart's light (Suns a square parsec, a unit deep) and how wide the widest of its four bells is; the disc's warp; how deep thin hydrogen lies. */
   oldDeep: number; length: number; heart: readonly [number, number]; warp: readonly [number, number, number, number]; thinDeep: number; knotDeep: number;
+  /** (D3024) How deep the stars of middle age lie, and the young too faint to part (units). */
+  midDeep?: number; youngDeep?: number;
   /** How much younger than all old the old stars are, 0 to 1 (their colour: oldLight). */
   younger: number;
   /** Suns a square parsec for one of the glow's column. */
@@ -47,7 +49,7 @@ export interface Facts6 {
   /** The young stars that strayed from their groups: from where on, over what distance they begin; how many for one of the middle-aged stars' light (the Milky Way: 1). */
   strays: V3;
   /** (A studio galaxy with stars born crowded in the middle, D3020) How far these reach (units). */
-  burst?: number;
+  burst?: number; /** (D3024) How far all its births are one burst's, 0 to 1. */ blaze?: number;
   /** How its photographs are taken and printed. */
   print: Print6;
   /** What a studio galaxy has beside a plain spiral's (none: null). */
@@ -64,14 +66,14 @@ export interface Held6 {
 }
 /** How deep hydrogen's thin glow lies, and a knot of dense glowing gas at least (kpc). */
 const THIN_DEEP = 0.12, KNOT_DEEP = 0.006;
-/** (D3024) In a small galaxy that glow stands in threads, no deeper than they are wide (units), or from aslant they would hang down like curtains; seen from its edge, as deep as ever. */
-const THREAD_DEEP = 0.2;
+/** (D3024) In a small galaxy that glow stands in threads, no deeper than they are wide (units), or from aslant they would hang down like curtains; seen from its edge, as deep as all of them together. */
+const THREAD_DEEP = 0.2, THREADS_DEEP = 0.8;
 /** A made galaxy (galaxy6-making.ts) as the camera takes it, with the plain numbers of its plan. */
 export function heldOf(m: Made6, s: Make6): Held6 {
   return {
     gas: m.gas, light: m.light, haze: m.haze, clouds: m.clouds, lifted: null, near: null, young: m.list, faintest: m.faintest, ...(m.bare ? { bare: m.bare } : {}),
     facts: {
-      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, younger: s.light.younger, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays], print: s.print, own: s.own ?? null, ...(s.births.born[0] > 0 ? { burst: 2.6 * s.births.core } : {}),
+      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, younger: s.light.younger, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, ...(s.light.midDeep ? { midDeep: s.light.midDeep } : {}), ...(s.light.youngDeep ? { youngDeep: s.light.youngDeep } : {}), ...(s.gas.blaze ? { blaze: s.gas.blaze } : {}), glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays], print: s.print, own: s.own ?? null, ...(s.births.born[0] > 0 ? { burst: 2.6 * s.births.core } : {}),
       // (so many Suns, and how wide the widest of the bells is that they lie in)
       heart: [(s.light.heart / 1e6) * s.light.bulge, s.light.heartR],
     },
@@ -110,7 +112,7 @@ const youngLight = (poor: number): V3 => (poor > 0 ? shown(0.22 * poor, 0.1 + 0.
 export const ROSE: V3 = [1, 0.21, 0.23], SALMON: V3 = [1, 0.28, 0.31], REDDENS: V3 = [0.594, 1, 1.335];
 
 /** Where there are few metals gas glows as much in oxygen's blue-green: a small galaxy's is paler (D3022), the smallest's blue (D3024: I Zwicky 18's). */
-const inSmall = (a: V3, unit: number): V3 => { const s = small6(unit); return s > 0 ? [a[0] * (1 - 0.62 * s), a[1] + 0.47 * s, a[2] + 0.75 * s] : a; };
+const inSmall = (a: V3, unit: number): V3 => { const s = small6(unit); return s > 0 ? [a[0] * (1 - 0.72 * s), a[1] + 0.38 * s, a[2] + 0.78 * s] : a; };
 
 const times = (a: V3, ...by: Array<V3 | number>): V3 => by.reduce<V3>((v, b) => (typeof b === 'number' ? [v[0] * b, v[1] * b, v[2] * b] : [v[0] * b[0], v[1] * b[1], v[2] * b[2]]), a);
 /** Units of the plan a pixel, at what the camera looks at. */
@@ -171,7 +173,7 @@ const PALER = (dim: number): V3 => { const k = 1 - Math.min(Math.sqrt(dim), 1); 
 const REDDER = (share: number): V3 => { const k = Math.min(Math.max(share - 0.22, 0) / 0.4, 1); return [1 + 0.03 * k, 1 - 0.03 * k, 1 - 0.14 * k]; };
 
 /** How deep the thin glow lies, seen from here (units). */
-const thinDeepOf = (f: Facts6, e: Eye6): number => { const v = slight(f.unit) * (1 - edgeOn(e)); return f.thinDeep + (Math.min(THREAD_DEEP, f.thinDeep) - f.thinDeep) * v; };
+const thinDeepOf = (f: Facts6, e: Eye6): number => f.thinDeep + (Math.min(THREAD_DEEP + (THREADS_DEEP - THREAD_DEEP) * edgeOn(e), f.thinDeep) - f.thinDeep) * slight(f.unit);
 /** The rays' program for a galaxy with tints. */
 const TINTED = '#define TINTED\n';
 /** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures. */
@@ -183,7 +185,7 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
     u_in: times(old.inner, one * dim), u_out: times(old.outer, one * dim), u_body: times(old.bulge, one * look.core * dimIn), u_heart: times(old.bulge, f.heart[0] * one * look.core * dimIn),
     ...ownValues(card, f.own), ...(f.own ? { u_ballIn: times(BALL.inner, PALER(dimIn), one * look.core * dimIn), u_ballOut: times(BALL.outer, PALER(dimIn), one * look.core * dimIn), u_haloLit: times(BALL.halo, one * look.core * dimIn), u_thick: f.own.side.thick, u_thickLit: REDDER(f.own.side.thick), u_slab: SLAB + bendMost(f.own.side) + 1.5 * (f.own.side.flare - 1) } : {}),
     u_aged: times(MIXED.aged, one * dim), u_young: times(youngLight(poorIn(f.unit)), one * dim * look.young * (left.young ?? 1)), u_thin: times(inSmall(ROSE, f.unit), pink), u_rose: times(inSmall(ROSE, f.unit), pink * f.glow), u_salmon: times(inSmall(SALMON, f.unit), pink * f.glow),
-    u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035 * (1 + (h.lifted && o.lifted ? 1.3 * edgeOn(e) : 0)), thinDeepOf(f, e), f.knotDeep],          // (D3022, edge on: a thin bright layer of young light before the dust would show as a drawn line)
+    u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [f.midDeep ?? MID_DEEP, (f.youngDeep ?? YOUNG_DEEP) * (1 + (h.lifted && o.lifted ? 1.3 * edgeOn(e) : 0)), thinDeepOf(f, e), f.knotDeep],          // (D3022, edge on: a thin bright layer of young light before the dust would show as a drawn line)
   };
   return {
     kind: 'rays', units: e.width * e.height, step: e.width, weight: 1, ready: () => card.ahead(GLSL.WHOLE_VS, fs),
@@ -332,7 +334,7 @@ export class Stars6 {
     const card = this.card, p = parts(h, o.lifted), f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), share = o.share ?? 0, shares = o.shares ?? 1, of = (s: Sums6): number => Math.max(Math.ceil((s.total - share) / shares), 0);
     const v: Values = {
       ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), ...this.laws6(h, d, o.only ?? [1, 1, 1, 1, 1]), u_top: f.own ? (h.lifted && o.lifted ? upTo(f.own.side) : 0.4 * f.own.side.flare + bendMost(f.own.side)) : h.lifted && o.lifted ? LIFTED.top : 0.4, u_round: nearness(1000 * f.unit * farther(f.unit) * perPixel(e)), u_sun: look.stars / (FULL_LIGHT * (1000 * f.unit) ** 2), u_cells: this.cells,
-      u_in: old.inner, u_out: old.outer, u_body: f.own ? times(old.bulge, PALER(f.own.dim[1]), look.core) : times(old.bulge, look.core), u_aged: MIXED.aged, u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, 1], u_glare: [look.young, look.young, look.young],
+      u_in: old.inner, u_out: old.outer, u_body: f.own ? times(old.bulge, PALER(f.own.dim[1]), look.core) : times(old.bulge, look.core), u_aged: MIXED.aged, u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [f.midDeep ?? MID_DEEP, f.youngDeep ?? YOUNG_DEEP, f.thinDeep, 1], u_glare: [look.young, look.young, look.young],
     };
     return [
       pointsJob(card, into, GLSL.FIELD_VS(p), GLSL.LAY_FS, () => of(this.field), () => ({ ...v, ...this.field.values(share, shares) })),

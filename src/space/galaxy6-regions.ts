@@ -14,8 +14,8 @@ const lots = (s: Make6, kind: number) => (i: number, k: number): number => uni(i
 export function knotsOf(s: Make6): Region6[] {
   const u = lots(s, 0), c = s.births.core, side = u(9, 0) < 0.5 ? -1 : 1, A = s.bar.angle + 0.5 * (u(9, 1) - 0.5), ca = Math.cos(A), sa = Math.sin(A), out: Region6[] = [];
   const put = (i: number, along: number, off: number, much: number, long: number, wide: number, lie = A + 0.9 * (u(i, 5) - 0.5)): void => { out.push({ x: c * (along * ca - off * sa), y: c * (along * sa + off * ca), long: c * long, wide: c * wide, lie, much }); };
-  put(0, -side * (0.2 + 0.2 * u(0, 1)), 0.2 * (u(0, 2) - 0.5), 1, 0.3, 0.19);
-  put(1, side * (0.4 + 0.35 * u(1, 1)), 0.3 * (u(1, 2) - 0.5), 0.35 + 0.4 * u(1, 3), 0.28, 0.17);
+  put(0, -side * (0.25 + 0.15 * u(0, 1)), 0.2 * (u(0, 2) - 0.5), 1, 0.25, 0.15);
+  put(1, side * (0.35 + 0.3 * u(1, 1)), 0.3 * (u(1, 2) - 0.5), 0.45 + 0.4 * u(1, 3), 0.25, 0.14);
   put(2, side * (0.95 + 0.4 * u(2, 1)), 0.45 * (u(2, 2) - 0.5), 0.08 + 0.12 * u(2, 3), 0.34, 0.2);
   const far = 1.9 + 0.9 * u(3, 1), way = (0.33 + 0.34 * u(3, 2)) * Math.PI * (u(3, 4) < 0.5 ? -1 : 1);
   put(3, far * Math.cos(way), far * Math.sin(way), 0.07 + 0.13 * u(3, 3), 0.36, 0.2, A + 3.14 * u(3, 5));

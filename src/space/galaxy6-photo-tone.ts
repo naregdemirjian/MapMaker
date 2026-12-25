@@ -48,12 +48,12 @@ const BURST = 0.3;
  * light is (a galaxy with hardly any: where its light is, no part above the level half its light lies above). `blocks`:
  * the means of 16 by 16 pixels, four numbers each: the light's three colours and the young stars' light. `burst`: which
  * of them show a burst of stars in the middle, by which no camera is set (D3020): they count for less than the disc does.
- * `few` (D3024, 0 to 1): how far it is a small galaxy, which has no disc worth the name beside its burst: there that is
- * what the camera is set by, and counts for all it is (by the faint skirts about it, all of it was burnt to one grey); but
- * exposed longer (`longer`), as its photographs are, for the threads of gas about it.
+ * `like` (D3024): how far it is a small galaxy (0 to 1), which has no disc worth the name beside its burst: there that is
+ * what the camera is set by, and counts for all it is (by the faint skirts about it, all of it was burnt to one grey); and
+ * how far all its births are one burst's. Such a galaxy is exposed longer (`longer`), as its photographs are.
  */
-export function armsLight(blocks: Float32Array, burst?: (k: number) => boolean, ringed?: ArrayLike<number>, few = 0): number {
-  if (ringed) return besidesRings(blocks, ringed, burst, few);
+export function armsLight(blocks: Float32Array, burst?: (k: number) => boolean, ringed?: ArrayLike<number>, like: Like6 = USUAL): number {
+  if (ringed) return besidesRings(blocks, ringed, burst, like);
   const n = blocks.length >> 2, I = new Float64Array(n);
   let all = 0;
   for (let k = 0; k < n; k++) { I[k] = Math.max((blocks[4 * k] + blocks[4 * k + 1] + blocks[4 * k + 2]) / 3, 0) + 1e-6; all += I[k]; }
@@ -62,23 +62,25 @@ export function armsLight(blocks: Float32Array, burst?: (k: number) => boolean, 
   for (let k = n - 1; k >= 0; k--) { sum += s[k]; if (sum >= 0.5 * all) { half = s[k]; break; } }
   let a = 0, b = 0, inA = 0, inB = 0;
   for (let k = 0; k < n; k++) { const y = Math.max(blocks[4 * k + 3], 0) + (0.05 * I[k]) / (1 + I[k] / half); if (burst?.(k)) { inA += y * Math.log(I[k]); inB += y; } else { a += y * Math.log(I[k]); b += y; } }
-  if (inB > 0) { const f = Math.min((BURST * b) / inB, 1), g = f + (1 - f) * few; a += g * inA; b += g * inB; a -= longer(few, (g * inB) / b) * b; }
+  if (inB > 0) { const f = Math.min((BURST * b) / inB, 1), g = f + (1 - f) * like.few; a += g * inA; b += g * inB; a -= longer(like, (g * inB) / b) * b; }
   return Math.exp(a / b);
 }
 /** (D3024) How much longer (its logarithm) a galaxy is exposed, so much of whose young light is a burst's: for the disc about it, or in a small one for its threads of gas; the burst itself burns white. */
-const longer = (few: number, burst: number): number => (2.3 - 1.5 * few) * burst;
+const longer = ({ few, blaze }: Like6, burst: number): number => (1.5 * few + 2.3 * (1 - few) * blaze) * burst;
+export interface Like6 { few: number; blaze: number }
+const USUAL: Like6 = { few: 0, blaze: 0 };
 
 /**
  * The same of a galaxy with rings (D3023; `ringed`: how much of each block they light, 0 to 1): they do not set the
  * exposure, so that by no ring the rest of the galaxy grows darker or brighter; unless there is little else to see.
  */
-function besidesRings(blocks: Float32Array, ringed: ArrayLike<number>, burst?: (k: number) => boolean, few = 0): number {
+function besidesRings(blocks: Float32Array, ringed: ArrayLike<number>, burst?: (k: number) => boolean, like: Like6 = USUAL): number {
   const n = blocks.length >> 2, I = Float64Array.from({ length: n }, (_, k) => Math.max((blocks[4 * k] + blocks[4 * k + 1] + blocks[4 * k + 2]) / 3, 0) + 1e-6); let all = 0, on = 0; for (let k = 0; k < n; k++) { all += I[k]; on += ringed[k] * I[k]; }
   const t = Math.min(Math.max((on / all - 0.5) / 0.4, 0), 1), much = 1 - t * t * (3 - 2 * t), w = I.map((_, k) => 1 - much * (1 - (1 - ringed[k]) ** 3)), order = Array.from(I.keys()).sort((a, b) => I[b] - I[a]); let left = 0, sum = 0, half = I[order[0]]; for (let k = 0; k < n; k++) left += w[k] * I[k];
   for (const k of order) { sum += w[k] * I[k]; if (sum >= 0.5 * left) { half = I[k]; break; } }
   let a = 0, b = 0, inA = 0, inB = 0;
   for (let k = 0; k < n; k++) { const y = w[k] * (Math.max(blocks[4 * k + 3], 0) + (0.05 * I[k]) / (1 + I[k] / half)); if (burst?.(k)) { inA += y * Math.log(I[k]); inB += y; } else { a += y * Math.log(I[k]); b += y; } }
-  if (inB > 0) { const f = Math.min((BURST * b) / inB, 1), g = f + (1 - f) * few; a += g * inA; b += g * inB; a -= longer(few, (g * inB) / b) * b; }
+  if (inB > 0) { const f = Math.min((BURST * b) / inB, 1), g = f + (1 - f) * like.few; a += g * inA; b += g * inB; a -= longer(like, (g * inB) / b) * b; }
   return Math.exp(a / b);
 }
 

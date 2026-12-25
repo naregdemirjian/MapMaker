@@ -397,9 +397,10 @@ uniform float u_half, u_full, u_half2, u_over;
 float thrown(vec4 s, float d) { return 0.5 * (s.y + s.z) * d / (d + u_half + 1e-9); }
 // (it stands high over the layer: in a small galaxy it closes over the holes, \`u_over\`)
 float thin(float g, float d) { return g / (g + u_full + 1e-12) * mix(d / (d + u_half2 + 1e-9), 0.5, u_over); }
-// (SLIGHT, D3024: in a small galaxy hardly any dust stops the light of its young on the way, and it goes far out through the holes. What gas it comes upon shines as its density squared, or, where that is much, as the light that comes: threads and torn shells, and dark between them)
+// (SLIGHT, D3024: in a small galaxy hardly any dust stops the light of its young on the way, and it goes far out through the holes. What gas it comes upon shines as its density squared, or, where that is much, as the light that comes: threads and torn shells, and dark between them; and where a cloud has more than its light is enough for, its threads still stand out from it: by the gas for that beside it, so far off: u_thread, on the two sides where there is least)
 #ifdef SLIGHT
-uniform float u_slight;
+uniform float u_slight, u_thread;
+float threaded(sampler2D gas, vec2 k, float d) { float s = 1e9; for (int i = 0; i < 6; i++) { float a = 0.5235988 * float(i); vec2 v = u_thread * vec2(cos(a), sin(a)); s = min(s, dustAt(textureLod(gas, k + v, 0.0)) + dustAt(textureLod(gas, k - v, 0.0))); } s = d / (0.5 * s + 0.25 * d + 1e-9); return s * s; }
 float alight(float g, float d) { float q = g / (u_full + 1e-12), n = d / (u_half2 + 1e-9); n *= n; return q * n / (q + n + 1e-9); }
 #endif
 // (KEPT: less of both where dust is painted in a galaxy with few metals: galaxy6-touches-glsl.ts, D3023)
@@ -409,14 +410,14 @@ float keptAt(vec2 k) { float v = textureLod(u_kept, k, 0.0).x; return v * v * v;
 #define THROWN(s, d, k) (keptAt(k) * thrown(s, d))
 float thinly(float g, float d, float kept) { return g / (g + u_full + 1e-12) * mix(kept * d / (d + u_half2 + 1e-9), 0.5, u_over); }
 #ifdef SLIGHT
-#define THIN(g, d, k) mix(thinly(g, d, keptAt(k)), keptAt(k) * alight(g, d), u_slight)
+#define THIN(g, d, k) mix(thinly(g, d, keptAt(k)), keptAt(k) * alight(g, d) * threaded(u_gas, k, d), u_slight)
 #else
 #define THIN(g, d, k) thinly(g, d, keptAt(k))
 #endif
 #else
 #define THROWN(s, d, k) thrown(s, d)
 #ifdef SLIGHT
-#define THIN(g, d, k) mix(thin(g, d), alight(g, d), u_slight)
+#define THIN(g, d, k) mix(thin(g, d), alight(g, d) * threaded(u_gas, k, d), u_slight)
 #else
 #define THIN(g, d, k) thin(g, d)
 #endif

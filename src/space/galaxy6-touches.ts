@@ -230,7 +230,7 @@ export function paintedClusters(s: Make6, height: (x: number, y: number) => numb
           if (u(2) * most > laidAt(px, py, some)) continue;
           const age = Math.max(AGES[g] + (AGES[g + 1] - AGES[g]) * u(3), 0.05);
           if (late && flows && age < 30) [px, py] = carriedIn(s, flows, k, (v, w) => { beside(v, w, some); return way; }, px, py);
-          out[g].push(px, py, height(px, py) * Math.exp(-age / 60) + (0.012 + 0.0003 * age) * gauss(key | 0, 4, 0, k.lot + 24), 1 / (1 - u(5) * (1 - 1 / (late ? s.births.heavy : Math.min(s.births.heavy, LOOSE.heavy)))), age, key);
+          out[g].push(px, py, height(px, py) * Math.exp(-age / 60) + (s.births.deeper ?? 1) * (0.012 + 0.0003 * age) * gauss(key | 0, 4, 0, k.lot + 24), 1 / (1 - u(5) * (1 - 1 / (late ? s.births.heavy : Math.min(s.births.heavy, LOOSE.heavy)))), age, key);
         }
       }
     }

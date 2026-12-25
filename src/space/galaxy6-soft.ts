@@ -9,7 +9,7 @@ import { keptFields, several, soften } from './galaxy6-fields.ts';
 import { flowsOf, SPIN } from './galaxy6-flow.ts';
 import type { Foundation6 } from './galaxy6-foundation.ts';
 import { FULL_VS, HEAD, LAID, NOISE, PAST_MAP, TOLD } from './galaxy6-glsl.ts';
-import { AGES_LIT, along, clusterLight, faintestYoung, farther, LINE, LINE_SEEN, small6, SUNS, thinFar, THIN_FULL } from './galaxy6-light.ts';
+import { AGES_LIT, along, clusterLight, faintestYoung, farther, LINE, lineSeen, slight, small6, SUNS, thinFar, THIN_FULL } from './galaxy6-light.ts';
 import * as M from './galaxy6-make.ts';
 import { type Bare6, Staged6, type Maps6 } from './galaxy6-making.ts';
 import { youngShare } from './galaxy6-photo-stars.ts';
@@ -29,6 +29,8 @@ export const SOFT: Fine6Soft = { ground: 256, gas: 384, lights: 256 };
 const THREADED = 0.4;
 /** The middle of the thrown and the thin light's laws (galaxy6-make.ts, `hazeJobs`), as shares of what they are on the mean over the map: measured on finished galaxies. */
 const FULL = 1.2, HALF = 2.2;
+/** (D3024) The same of a small galaxy, whose births lie in few places and its gas in threads (the second: solar masses a square parsec). */
+const FEW_FULL = 1.2, FEW_HALF = 4;
 /** The thin glow's measure where nearly all stars are born in the middle, against its light's mean (hazeJobs in galaxy6-make.ts measures it). */
 const crowded = (s: Make6): number => (M.CROWDED * THIN_FULL * s.births.born[0] ** 2 * (2 * EXT) ** 2) / (4 * Math.PI * (0.8 * s.births.core ** 2 + (0.5 / s.unit) ** 2));
 /** Gas that glows half as strongly as it could (solar masses a square parsec). */
@@ -113,7 +115,8 @@ void main() {
  * Hydrogen's thin glow before it is brought to its amount (beside the young light): by the light of the newborn round about
  * and the dust. `KEPT`: with less of it where dust is painted in a galaxy with few metals (galaxy6-touches-glsl.ts, KEPT_FS);
  * `LAIN`: measured, where Star birth is painted, against the gas laid there too, the galaxy's own by itself (galaxy6-glsl.ts); `HAND`: by as much of the
- * newborn as is put in by hand only where their light comes from near (galaxy6-make.ts, `hazeJobs`).
+ * newborn as is put in by hand only where their light comes from near (galaxy6-make.ts, `hazeJobs`); `SLIGHT`: in a small galaxy
+ * by the law of its threads (galaxy6-glsl.ts, `alight`: D3024).
  */
 const THIN_FS = `${HEAD}
 precision highp sampler2DArray;
@@ -130,6 +133,10 @@ ${NOISE}${LAID}${TOLD}uniform sampler2D u_lain, u_own;
 #ifdef HAND
 uniform float u_hand;
 #endif
+#ifdef SLIGHT
+uniform float u_slight;
+float shines(float g, float d) { float q = g / u_full, n = d / u_half; n *= n; return mix(g / (g + u_full) * d / (d + u_half), q * n / (q + n + 1e-9), u_slight); }
+#endif
 void main() {
   vec2 k = gl_FragCoord.xy / vec2(textureSize(u_young, 0).xy); vec3 p = vec3(k, 0.0); float m = max(textureLod(u_young, p, u_last).y, 1e-12), n = textureLod(u_young, p, u_far.x).y, f = textureLod(u_young, p, u_far.y).y, g = 0.5 * (n + f) / m, d = textureLod(u_gas, k, 0.0).x, w = 1.0;
 #ifdef LAIN
@@ -139,9 +146,13 @@ void main() {
 #ifdef HAND
   n = min(2.0 * n / (n + f + 1e-12), 1.0); w *= 1.0 - u_hand * (1.0 - n * n * (3.0 - 2.0 * n));
 #endif
+#ifdef SLIGHT
+  o = vec4(textureLod(u_young, p, 0.0).x, shines(g, d) HELD_BACK, textureLod(u_young, p, u_last).w / m, w);
+#else
   o = vec4(textureLod(u_young, p, 0.0).x, g / (g + u_full) HELD_BACK * d / (d + u_half), textureLod(u_young, p, u_last).w / m, w);
+#endif
 }`;
-const thinBy = (o: { kept: boolean; lain: boolean; hand: boolean }): string => THIN_FS.replace(HEAD, `${HEAD}${o.kept ? '#define KEPT\n' : ''}${o.lain ? '#define LAIN\n' : ''}${o.hand ? '#define HAND\n' : ''}`);
+const thinBy = (o: { kept: boolean; lain: boolean; hand: boolean; few: boolean }): string => THIN_FS.replace(HEAD, `${HEAD}${o.kept ? '#define KEPT\n' : ''}${o.lain ? '#define LAIN\n' : ''}${o.hand ? '#define HAND\n' : ''}${o.few ? '#define SLIGHT\n' : ''}`);
 const HAZE_FS = `${HEAD}
 precision highp sampler2DArray;
 uniform sampler2DArray u_src; uniform float u_last, u_thin, u_kept; out vec4 o;
@@ -207,11 +218,11 @@ export class Soft6 extends Staged6 {
         const births = { u_col: column, u_more: more, u_power: s.births.power, u_top: f.top }, apart = (g: number): number => s.births.uneven * Math.max(1 - (AGES[Math.min(g, 9)] + AGES[Math.min(g + 1, 10)]) / 500, 0.6), loose = M.looseIn(s), wanted = (): Record<string, Value> => wantedValues(s, { sheet, more }, o.ly, LEAVES), kept = keptMap(card, s, painted, few, () => column, wanted), lain = lainMap(card, painted, few, () => wantedValues(s, { sheet, more }, o.ly, [1, 0, 0]));
         // (the young stars' light, the dust and its glow, hydrogen's thin glow, the haze, from the gas as it lies when they are drawn)
         const shine = (to: { young: Pic; gas: Pic; thin: Pic; haze: Pic }, by: typeof given, more_: boolean, hand: number, kept?: Pic, lain?: Pic): MakeJob<MakeKind>[] => {
-          const wide = to.young.w, end = Math.log2(wide), sum = (LINE * LINE_SEEN * by.born) / pc2;
+          const wide = to.young.w, end = Math.log2(wide), little = slight(s.unit), sum = (LINE * lineSeen(s.unit) * by.born) / pc2;
           return [
             pass(to.young, more_ ? YOUNG_MORE_FS : YOUNG_FS, () => ({ ...(more_ ? { u_extra: by.more } : {}), u_expect: expect, u_col: column, u_dense: DENSE, u_times: by.n, u_time: by.time, u_give: by.give, u_cross: (SPIN * s.births.cross) / 0.2, u_last: last, u_counts: [...s.births.lightOut, s.births.light], u_size: [wide, wide] }), 24), card.once(() => card.meaned(to.young)),
             pass(to.gas, DUST_FS, () => ({ ...M.laidValues(s, { sheet, more }), ...M.toldValues(s, o.ly), u_col: column, u_young: to.young, u_leaf: M.LEAVES, u_leaves: LEAVES, u_deep: M.threads(s, cellOf(M.FINE)).deep, u_threaded: THREADED, u_glow: (1 - loose) * sum, u_last: end, u_size: [to.gas.w, to.gas.w] }), 4),
-            pass(to.thin, thinBy({ kept: !!kept, lain: !!lain, hand: hand > 0 }), () => ({ ...(hand > 0 ? { u_hand: hand } : {}), ...(kept ? { u_kept: kept } : {}), ...(lain ? { ...M.toldValues(s, o.ly), u_lain: lain, u_own: bare!.gas!, u_more: more } : {}), u_gas: to.gas, u_young: to.young, u_far: thinFar(s.unit).map((v) => Math.log2((1.5 * v) / cellOf(wide))), u_last: end, u_full: Math.max(FULL, crowded(s)), u_half: HALF * 0.1 }), 3), card.once(() => card.meaned(to.thin)),
+            pass(to.thin, thinBy({ kept: !!kept, lain: !!lain, hand: hand > 0, few: little > 0 }), () => ({ ...(little > 0 ? { u_slight: little } : {}), ...(hand > 0 ? { u_hand: hand } : {}), ...(kept ? { u_kept: kept } : {}), ...(lain ? { ...M.toldValues(s, o.ly), u_lain: lain, u_own: bare!.gas!, u_more: more } : {}), u_gas: to.gas, u_young: to.young, u_far: thinFar(s.unit).map((v) => Math.log2((1.5 * v) / cellOf(wide))), u_last: end, u_full: Math.max(little > 0 ? FULL + (FEW_FULL - FULL) * little : FULL, crowded(s)), u_half: little > 0 ? (HALF * 0.1) ** (1 - little) * (FEW_HALF * s.dust.kappa) ** little : HALF * 0.1 }), 3), card.once(() => card.meaned(to.thin)),
             pass(to.haze, HAZE_FS, () => ({ u_src: to.thin, u_last: end, u_thin: loose * sum, u_kept: 1 - (1 - s.thrown.share) * youngShare(faintest) }), 2),
           ];
         };
