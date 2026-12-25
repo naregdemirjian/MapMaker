@@ -226,10 +226,12 @@ export function lightJob(card: Card6, s: Make6, plan: Pic, out: Pic, ly: number)
 
 /** How much a cluster's stars count, by its distance from the middle: they thin out toward the map's end. */
 export const countsAt = (s: Make6, r: number): number => { const t = Math.min(Math.max((s.births.lightOut[0] - r) / s.births.lightOut[1], 0), 1); return s.births.light * t * t * (3 - 2 * t); };
+/** How near the map's end a painted cluster is, or past it (the card's is the same). */
+const pastMap = (x: number, y: number): number => { const [a, b] = GLSL.PAST_MAP, t = Math.min(Math.max((Math.max(Math.abs(x), Math.abs(y)) - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 /** Suns born a year, as the clusters under ten million years tell. */
 export function bornAYear(s: Make6, c: Listed6): number {
   let m = 0;
-  for (let i = 0; i < c.n; i++) if (c.age[i] < 10) m += c.mass[i] * countsAt(s, Math.hypot(c.x[i], c.y[i]));
+  for (let i = 0; i < c.n; i++) if (c.age[i] < 10) m += c.mass[i] * (c.held?.[i] ? s.births.light * (1 - pastMap(c.x[i], c.y[i])) : countsAt(s, Math.hypot(c.x[i], c.y[i])));
   return (m * SUNS) / 1e7;
 }
 

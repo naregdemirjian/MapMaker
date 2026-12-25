@@ -42,15 +42,15 @@ function wavesRound(long: number, a: number, lot: number): Float64Array {
   out[ROUND] = out[0]; return out;
 }
 /** How a ring's births, its gas and its lane go round it (a mean of 1; the lane: 0 to 1): even, or in unequal knots with gaps between them, as Clumps says. */
-export function roundIt(g: Ring6): { births: Float64Array; gas: Float64Array; lane: Float64Array; way: Float64Array } {
+export function roundIt(g: Ring6): { births: Float64Array; gas: Float64Array; lanes: Array<{ there: Float64Array; way: Float64Array; soft: Float64Array }> } {
   // (round the heart all is crowded: the ring is whole, no stretch of it is empty or far brighter than the others; it is its knots that differ)
-  const [far, mid, near] = LONG[g.kind], clumps = g.kind ? g.clumps : 0.5 * g.clumps, gaps = g.kind ? clumps : 0.3 * clumps, great = g.kind ? 0.9 : 0.35, a = wavesRound(far, 0, g.lot), b = wavesRound(mid, 1, g.lot), c = wavesRound(near, 2, g.lot), d = wavesRound(0.8 * far, 3, g.lot), e = wavesRound(mid, 4, g.lot), one = (v: Float64Array): Float64Array => { const m = v.reduce((t, x) => t + x, 0) / v.length; return v.map((x) => x / m); };
+  const [far, mid, near] = LONG[g.kind], clumps = g.kind ? g.clumps : 0.5 * g.clumps, gaps = g.kind ? clumps : 0.3 * clumps, great = g.kind ? 0.9 : 0.35, a = wavesRound(far, 0, g.lot), b = wavesRound(mid, 1, g.lot), c = wavesRound(near, 2, g.lot), one = (v: Float64Array): Float64Array => { const m = v.reduce((t, x) => t + x, 0) / v.length; return v.map((x) => x / m); };
   // (an inner ring is brighter where the bar's ends feed it)
   const fed = (i: number): number => (g.kind === 1 ? 1 + 0.3 * Math.cos((4 * Math.PI * i) / ROUND) : 1), gone = (i: number): number => smooth((-0.25 - 0.75 * a[i] - 0.6 * b[i]) / 0.7);
   return {
     births: one(a.map((_, i) => fed(i) * Math.min(Math.exp(clumps * 1.35 * (great * a[i] + 0.8 * b[i] + 0.5 * c[i])), 9) * (1 - 0.95 * gaps * gone(i)))),
     gas: one(a.map((_, i) => fed(i) ** 0.5 * Math.exp(clumps * 0.6 * (0.78 * great * a[i] + 0.7 * b[i])) * (1 - 0.6 * gaps * gone(i)))),
-    lane: d.map((v, i) => smooth((0.95 + 0.8 * v + 0.45 * e[i]) / 0.9)), way: e,
+    lanes: LANES[g.kind].map(([, , , , , whole], n) => { const d = wavesRound(0.8 * far, 3 + 10 * n, g.lot), e = wavesRound(mid, 4 + 10 * n, g.lot), f = wavesRound(mid, 5 + 10 * n, g.lot); return { there: d.map((v, i) => smooth((whole + 0.8 * v + 0.45 * e[i]) / 0.9)), way: e, soft: f.map((v) => Math.exp(0.35 * v)) }; }),
   };
 }
 /** The waves round each kind of ring (radians): great stretches, knots, small ones. */
@@ -65,8 +65,13 @@ const oldOf = (g: Ring6): number => g.old / (0.7 + 0.6 * Math.min(g.births, 2.5)
 export const countedOf = (g: Ring6): number => { const v = g.births * CROWD[g.kind] + 0.3 * oldOf(g) * OLD[g.kind]; return v / (1 + v); };
 /** How much is born in a galaxy's rings, as so much of the plan (units squared) covered as an arm's ridge is. */
 export const ringBirths = (s: Make6): number => (s.rings ?? []).reduce((t, g) => t + g.births * CROWD[g.kind] * 0.8 * Math.sqrt(2 * Math.PI) * g.wide * g.x.reduce((l, x, i) => (i ? l + Math.hypot(x - g.x[i - 1], g.y[i] - g.y[i - 1]) : 0), 0), 0);
-/** Where across a ring its lane lies (in breadths), and how far it wanders there; how sharply it begins and falls off; how far its gas is drawn together. (Round the heart it is torn dust that comes in across the ring here and there: as fine a line as the others' would only be wriggled by the flows, as a seam.) */
-const LANE_AT = -0.75, WANDERS = [0.42, 0.14, 0.14], SOFTLY = [[0.35, 0.5], [0.1, 0.3], [0.1, 0.3]], DRAWN = [0.3, 1, 1];
+/**
+ * The strands of a ring's lane, by its kind: where across the ring each lies (in breadths) and how far it wanders there, how
+ * sharply it begins and falls off, how much of the lane's gas it has, how whole it is (0.95: nearly; less: more broken).
+ * A lane of one fine strand would be a line drawn on the galaxy: this one parts and meets again. Round the heart it is torn
+ * dust that comes in across the ring here and there. And how far the gas is drawn together to the first strand.
+ */
+const LANES = [[[-0.75, 0.42, 0.35, 0.5, 1, 0.95]], [[-0.75, 0.18, 0.14, 0.32, 0.7, 0.8], [-0.25, 0.4, 0.2, 0.4, 0.5, 0.3], [-1.3, 0.35, 0.2, 0.4, 0.3, 0.2]], [[-0.75, 0.18, 0.12, 0.3, 0.75, 0.85], [-0.25, 0.35, 0.18, 0.35, 0.45, 0.3], [-1.2, 0.3, 0.18, 0.35, 0.25, 0.2]]] as const, DRAWN = [0.3, 0.55, 0.8];
 
 /**
  * Lays the rings into a foundation that is otherwise done: their gas, how far it is drawn to its lane, that it is cold and
@@ -83,10 +88,14 @@ export function ringsLaid(s: Make6, p: Places, f: { plan: Float32Array; more: Fl
     const dusty = g.dust * (0.3 + 0.7 * Math.min(g.births, 1)), pull = DRAWN[k] * Math.min(1.5 * Math.sqrt(g.dust), 1) * Math.min(0.3 + 0.7 * g.births, 1), near = Math.min(0.3 * (0.6 + 0.5 * w), 0.8 * w + 0.02);
     nearLine(g.x, g.y, n, Math.max(5.5 * w, 3 * D), p, (c, i, t, d) => {
       const mix = (a: ArrayLike<number>): number => a[i] + (a[i + 1] - a[i]) * t, ax = mix(nx), ay = mix(ny), side = (p.x[c] - mix(g.x)) * ax + (p.y[c] - mix(g.y)) * ay >= 0 ? d : -d, q = side / w, o = c * 4;
-      const ridge = bell(side, (q < 0 ? 0.5 : 0.9) * w), broken = mix(round.lane), at = side - (LANE_AT + WANDERS[k] * mix(round.way)) * w, falls = SOFTLY[k][1] * w, fall = Math.max(falls, least), lane = at < 0 ? bell(at, SOFTLY[k][0] * w) : (falls * Math.exp(-at / fall)) / fall;
-      gas[c] += RIDGE[k] * much * mix(round.gas) * ridge + LANE[k] * dusty * broken * lane;
+      const ridge = bell(side, (q < 0 ? 0.5 : 0.9) * w); let lane = 0, at = 0, broken = 0;
+      for (let m = LANES[k].length - 1; m >= 0; m--) {
+        const [out, wander, begins, falls, much_] = LANES[k][m], one = round.lanes[m], soft = mix(one.soft) * w, fall = Math.max(falls * soft, least); broken = mix(one.there); at = side - (out + wander * mix(one.way)) * w;
+        lane += ((much_ * broken * w) / soft) * (at < 0 ? bell(at, begins * soft) : (falls * soft * Math.exp(-at / fall)) / fall);
+      }
+      gas[c] += RIDGE[k] * much * mix(round.gas) * ridge + LANE[k] * dusty * lane;
       // (thin gas is warm: in cold clouds, torn small, it would lie on the ring as so many short dashes)
-      on[c] = Math.max(on[c], Math.min(1.3 * Math.max(ridge * Math.min(much, 1), Math.min(g.dust, 1) * broken * lane), 1));
+      on[c] = Math.max(on[c], Math.min(1.3 * Math.max(ridge * Math.min(much, 1), Math.min(g.dust, 1) * lane), 1));
       born[c] += g.births * CROWD[k] * mix(round.births) * bell(side, (q < 0 ? 0.6 : 1) * w);
       // (its stars were born of the disc's gas: with less dust than such a ring has, little of that is left in its place either)
       used[c] = Math.max(used[c], 0.8 * (1 - Math.min(g.dust / DUSTY[k], 1)) * bell(side, (q < 0 ? 0.9 : 1.2) * w));

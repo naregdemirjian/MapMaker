@@ -156,7 +156,7 @@ function carriedIn(s: Make6, f: Flows, k: Stroke6, to: (x: number, y: number) =>
     if (!drawn && (o === n || f.L[o] < 0.5 * k.wide)) { drawn = true; const a = drawnAt(k.lot, k.wide, x, y), w = to(x, y); x -= a * w[0]; y -= a * w[1]; }
     if (o === n) break;
     const L = f.L[o], held = 1 / (1 + (L / (HELD * k.wide)) ** 2); if (held < 0.02) continue;
-    const bx = s.bend * pn(x / 1.7 + 3.3, y / 1.7 + 6.1, 0.5, s.lot + 910), by = s.bend * pn((x + 8.8) / 1.7 + 3.3, (y - 13.3) / 1.7 + 6.1, 0.5, s.lot + 911), r = Math.hypot(x, y) + 1e-6, t = r / TABLE_STEP, it = Math.min(Math.trunc(t), TABLE_N - 2), ft = t - it, at = (o * TABLE_N + it) * 4, tab = f.table;
+    const bx = s.bend * pn(x / 1.7 + 3.3, y / 1.7 + 6.1, 0.5, s.lot + 910), by = s.bend * pn((x + 8.8) / 1.7 + 3.3, (y - 13.3) / 1.7 + 6.1, 0.5, s.lot + 911), r = Math.hypot(x, y) + 1e-6, t = r / TABLE_STEP, it = Math.min(Math.trunc(t), TABLE_N - 2), ft = Math.min(t - it, 1), at = (o * TABLE_N + it) * 4, tab = f.table;
     const ph = tab[at] + (tab[at + 4] - tab[at]) * ft, strain = tab[at + 1], am = (tab[at + 2] + (tab[at + 6] - tab[at + 2]) * ft) * held, c = Math.cos(ph), sn = Math.sin(ph), px = x + bx, py = y + by, qx = c * px + sn * py, qy = -sn * px + c * py, R = f.rot[o], off = f.off[o];
     pnd((R[0] * qx + R[1] * qy) / L + off[0], (R[3] * qx + R[4] * qy) / L + off[1], (R[6] * qx + R[7] * qy) / L + off[2], seed + o, g);
     const lw = Math.max(5 * L, 0.35), mm = Math.max(0, 1 + l.wand * pn(qx / lw + off[1], qy / lw + off[2], 0.5 + off[0], seed + 500 + o)), gx = R[0] * g[1] + R[3] * g[2] + R[6] * g[3], gy = R[1] * g[1] + R[4] * g[2] + R[7] * g[3];

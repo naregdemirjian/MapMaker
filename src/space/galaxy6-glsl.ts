@@ -260,9 +260,14 @@ void main() {
   vec2 z = a.yz / u_ly - vec2(slow, 0.0); o = vec4(a.x, z.x, dot(z, z), a.w);
 }`;
 
+/** Where the map ends for what is painted by hand: from here to there (units) its haze and its glow go. */
+export const PAST_MAP = [18.6, 19.8] as const;
 /** A cluster's age as it is kept (million years): a thousand more for each eighth of a halving of how far (units) its stars may stray at most (D3023: those a brush has painted stay under it; galaxy6-touches.ts, `heldBy`). */
 export const HELD = `float ageIn(float a) { return a < 1000.0 ? a : a - 1000.0 * floor(a / 1000.0); }
 float strayIn(float a) { return a < 1000.0 ? 1e9 : exp2(-0.125 * floor(a / 1000.0)); }
+// (D3023: how much of a cluster's light is seen so far out: a galaxy's young light ends with its disc (\`ends\`: where, over how much), what a brush has painted shines wherever it is; and how near the map's end, or past it, a painted one is: there no haze can hold what is not drawn of it as stars, and it shines as a point)
+float shinesAt(float a, vec2 p, vec2 ends) { float e = clamp((ends.x - length(p)) / ends.y, 0.0, 1.0); return a < 1000.0 ? e * e * (3.0 - 2.0 * e) : 1.0; }
+float pastMap(float a, vec2 p) { return a < 1000.0 ? 0.0 : smoothstep(${PAST_MAP[0].toFixed(1)}, ${PAST_MAP[1].toFixed(1)}, max(abs(p.x), abs(p.y))); }
 `;
 /** The clusters' list: their places (x, y, height, mass) and, in a second picture, their ages (million years) and keys. */
 const LIST = `
@@ -290,7 +295,7 @@ void main() {
     float bu = exp(u_burst * (0.85 * pn(vec3(c.xy / u_burstL + vec2(3.3, 6.1), 0.5), u_seed + 960u) + 0.55 * pn(vec3(c.xy / (0.4 * u_burstL) + vec2(3.3, 6.1), 0.5), u_seed + 961u)) - 0.5 * u_burst * u_burst);
     r = u_size * pow(c.w, 0.42) * (0.5 + a / 8.0) * pow(bu, 0.2) * px; r = min(r, ${WIDEST} * px); k = pow(1.0 - a / u_age, 0.6) * pow(c.w / 60.0, u_steep) * bu * u_norm;
     // (far out, where a cluster's stars fade from the map, its cloud goes with them)
-    k *= min(3.0 * smoothstep(0.0, 1.0, (u_fades.x - length(c.xy)) / u_fades.y), 1.0);
+    float kept = uintBitsToFloat(more(gl_VertexID).x); k *= kept < 1000.0 ? min(3.0 * smoothstep(0.0, 1.0, (u_fades.x - length(c.xy)) / u_fades.y), 1.0) : 1.0 - pastMap(kept, c.xy);
     if (r < u_between.x * px || r >= u_between.y * px) { gone(); return; }
     // three spots in one: each no narrower than half a cell, its light kept
     vec3 w = max(vec3(1.0, 0.55, 0.33) * r, 0.5), q = vec3(1.0, 0.55, 0.33) * r / w; v_s = vec4(q.x * q.x, -clamp(a / 4.0, 0.0, 1.0) * u_hollow * q.y * q.y, u_core * q.z * q.z, 0.0);
@@ -366,9 +371,10 @@ uniform float u_N, u_ages[${LIGHT_AGES}], u_total[${LIGHT_AGES}], u_drawn[${LIGH
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_c = ivec2(0); v_w = vec4(0.0); }
 void main() {
   int n = gl_VertexID / ${STREW}, a = gl_VertexID % ${STREW}; vec4 c = cluster(n); int many = min(${STREW}, 3 + int(2.0 * sqrt(c.w))); if (a >= many) { gone(); return; }
-  uvec2 m = more(n); float kept = uintBitsToFloat(m.x), age = ageIn(kept), e = clamp((u_young.x - length(c.xy)) / u_young.y, 0.0, 1.0), w = e * e * (3.0 - 2.0 * e) * u_young.z * c.w * 64.0; if (w <= 0.0) { gone(); return; }
+  uvec2 m = more(n); float kept = uintBitsToFloat(m.x), age = ageIn(kept), w = shinesAt(kept, c.xy, u_young.xy) * u_young.z * c.w * 64.0; if (w <= 0.0) { gone(); return; }
   int i = 1; while (i < ${LIGHT_AGES - 1} && age >= u_ages[i]) i++; float t = clamp((age - u_ages[i - 1]) / (u_ages[i] - u_ages[i - 1]), 0.0, 1.0), all = mix(u_total[i - 1], u_total[i], t) * w, on = mix(u_drawn[i - 1], u_drawn[i], t) * w, off = all - on;
   if (holds(m.y)) { float f = one(age); if (off * f > ONE_LEAST) off *= 1.0 - f; }
+  if (kept >= 1000.0) off *= 1.0 - pastMap(kept, c.xy);
   // (the youngest still shine through the dust they were born in)
   float veil = 0.35 + 0.65 * min(age / 4.0, 1.0); vec2 p = c.xy + min(min(0.026 + 0.0015 * age, 0.30) / u_unit, strayIn(kept)) * strewn(m.y, hsh(int(m.y), a, 7301, 7300u)), u = (p + 20.0) / 40.0 * u_N - 0.5, i0 = floor(u);
   if (u.x < 0.0 || u.y < 0.0 || u.x >= u_N - 1.0 || u.y >= u_N - 1.0) { gone(); return; }

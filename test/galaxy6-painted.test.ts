@@ -114,6 +114,14 @@ test('the stars painted lie along the stroke, as many as its strength says, of t
   }
 });
 
+test('a stroke past the disc\'s edge is there as one within it, though the galaxy\'s own young light ends there', () => {
+  const R = studioShape(BASE).radiusLy, a = bornOf({ what: 'stars', size: 5000, soft: 0.5, pts: [0.45 * R, 0, 1.3 * R, 0] }).c, between = (from: number, to: number): number => { let m = 0; for (let i = 0; i < a.n; i++) if (a.x[i] > from * RADIUS && a.x[i] < to * RADIUS) m += a.mass[i]; return m / (to - from); }, far = between(0.95, 1.2) / between(0.55, 0.8);
+  assert.ok(far > 0.6 && far < 1.7, `${far.toFixed(2)} of what lies further in`);
+  // (what is born of it counts in full to the end of the map; as much of the galaxy's own there hardly does)
+  const s = studioPlan(BASE).s, arc = (r: number): number[] => Array.from({ length: 80 }, (_, i) => r * R * (i % 2 ? Math.sin(0.7 + 0.004 * i) : Math.cos(0.7 + 0.004 * i))), born = (r: number, held: boolean): number => { const { c } = bornOf({ what: 'birth', size: 4000, pts: arc(r) }), k = c.mass.reduce((m, v, i) => m + (c.age[i] < 10 ? v : 0), 0); return packed(s, held ? c : { ...c, held: undefined }).born / k; };
+  assert.ok(Math.abs(born(0.97, true) / born(0.5, true) - 1) < 1e-6); assert.ok(born(0.97, false) < 0.6 * born(0.5, false));
+});
+
 test('the same stroke is the same stars, whatever lies about it; undone, nothing is left of it', () => {
   const a = bornOf({ what: 'stars' }).c, more = addTouch(addTouch(designSet(BASE, 'winding', 28), stroke({ what: 'stars' })), stroke({ what: 'birth', pts: [9000, -20000, 20000, -9000] })), both = paintedClusters(studioPlan(more).s, flat()), n = a.n;
   // (Stars' has none of the newborn, so it stands among the older ones: the first of these)

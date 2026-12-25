@@ -199,11 +199,13 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
     await studio(on); await starts(id); await byHand(list); await page().waitForTimeout(2500);
     console.log(await page().evaluate(() => { let best: any = null; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (/^mapmaker\.draft\..*\.galaxy\./.test(k)) { const d = JSON.parse(localStorage.getItem(k)!); if (!best || (d.savedAt ?? 0) > best.savedAt) best = d; } } return JSON.stringify(best); }));
   },
-  /** (D3023) A galaxy (its settings, in a file) drawn at once by the app's engine (`galaxyStill`), from a view: its picture. */
-  async still(on = 'tiny', file = '', view = '89.9,-60,0', size = '640x400', samples = '16') {
-    const { readFileSync, writeFileSync } = await import('node:fs'), g = JSON.parse(readFileSync(file, 'utf8')), [w, high] = size.split('x').map(Number), [lat, lon, zoom] = view.split(',').map(Number), t = Date.now();
-    await page().evaluate((v) => (window as any).__mapmaker.setLook6(v === 'on' ? true : v === 'off' ? false : v), on);
-    const px = await page().evaluate(([g, c, w, high, n]) => (window as any).__mapmaker.galaxyStill(g, c, w, high, n), [g, { lon, lat, zoom, rotation: 0, projection: 'equirectangular' }, w, high, Number(samples)] as const); writeFileSync(join(h.out, 'still.png'), encodePng(w, high, Uint8Array.from(px))); console.log(`still: ${since(t)} s`);
+  /** (D3023) A galaxy (its settings, in a file) as the app makes its small pictures (`galaxySmall`), from a view, in several sizes. */
+  async still(on = 'tiny', file = '', view = '89.9,-60,0', sizes = '320x200 640x400') {
+    const { readFileSync, writeFileSync } = await import('node:fs'), g = JSON.parse(readFileSync(file, 'utf8')), [lat, lon, zoom] = view.split(',').map(Number); await page().evaluate((v) => (window as any).__mapmaker.setLook6(v === 'on' ? true : v === 'off' ? false : v), on);
+    for (const size of sizes.split(' ')) {
+      const [w, high] = size.split('x').map(Number), t = Date.now(), px = await page().evaluate(([g, c, w, high]) => (window as any).__mapmaker.galaxySmall(g, c, w, high), [g, { lon, lat, zoom, rotation: 0, projection: 'equirectangular' }, w, high] as const);
+      writeFileSync(join(h.out, `still-${size}.png`), encodePng(w, high, Uint8Array.from(px))); console.log(`${size}: ${since(t)} s`);
+    }
   },
   /** (D3023) How many pictures each program of the card reads (a card gives one 16, D437): with everything a galaxy can have, from above, aslant, from the side and close in. */
   async pictures(on = 'tiny', id = 'sombrero', dials = 'hand:ring+birth:3000+dust:1000+old:4000+stars:3000+tint:8000', views = '90,180 25,205 3,205 40,205,3') {

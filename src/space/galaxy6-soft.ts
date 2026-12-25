@@ -8,7 +8,7 @@ import { AGES, manyIn, freed, ridgeOf, STAYED, usually } from './galaxy6-births.
 import { keptFields, several, soften } from './galaxy6-fields.ts';
 import { flowsOf, SPIN } from './galaxy6-flow.ts';
 import type { Foundation6 } from './galaxy6-foundation.ts';
-import { FULL_VS, HEAD, LAID, NOISE, TOLD } from './galaxy6-glsl.ts';
+import { FULL_VS, HEAD, LAID, NOISE, PAST_MAP, TOLD } from './galaxy6-glsl.ts';
 import { AGES_LIT, along, clusterLight, faintestYoung, farther, LINE, LINE_SEEN, small6, SUNS, thinFar, THIN_FULL } from './galaxy6-light.ts';
 import * as M from './galaxy6-make.ts';
 import { Staged6, type Maps6 } from './galaxy6-making.ts';
@@ -74,18 +74,20 @@ const YOUNG = (extra: boolean): string => `${HEAD}
 precision highp sampler2DArray;
 uniform sampler2DArray u_expect; uniform sampler2D u_col; uniform float u_dense; uniform int u_times; uniform vec4 u_time[${TIMES}]; uniform vec3 u_give[${TIMES}]; uniform float u_cross, u_last; uniform vec3 u_counts; uniform vec2 u_size;${extra ? ` uniform vec3 u_extra[${TIMES}];` : ''} out vec4 o;
 void main() {
-  vec2 x = gl_FragCoord.xy / u_size * 40.0 - 20.0; float r = length(x); vec3 s = vec3(0.0); o = vec4(0.0); if (r > 20.0) return;
+  vec2 x = gl_FragCoord.xy / u_size * 40.0 - 20.0; float r = length(x); vec3 s = vec3(0.0)${extra ? ', hand = vec3(0.0)' : ''}; o = vec4(0.0); if (r > 20.0) return;
   // (u_time: the group, the age, the level of the map, how much further on the pattern has gone; u_give: what a map's mean of it gives of each)
   for (int n = 0; n < u_times; n++) {
     int g = int(u_time[n].x); float a = -(u_cross / max(r, 2.0) * u_time[n].y + u_time[n].w), c = cos(a), q = sin(a);
     vec3 at = vec3((vec2(c * x.x - q * x.y, q * x.x + c * x.y) + 20.0) / 40.0, float(g >> 2));
     s += u_give[n] * textureLod(u_expect, at, u_time[n].z)[g & 3] / max(textureLod(u_expect, at, u_last)[g & 3], 1e-9);${extra ? `
     // (what is born by an amount of its own, and stays where it was born: in the rings; in what is painted by hand: D3023)
-    vec3 k = vec3(gl_FragCoord.xy / u_size, 3.0); s += u_give[n] * (u_extra[n].x * textureLod(u_expect, k, u_time[n].z).x + dot(u_extra[n].yz, textureLod(u_expect, k, 0.0).yz));` : ''}
+    vec3 k = vec3(gl_FragCoord.xy / u_size, 3.0); s += u_give[n] * u_extra[n].x * textureLod(u_expect, k, u_time[n].z).x; hand += u_give[n] * dot(u_extra[n].yz, textureLod(u_expect, k, 0.0).yz);` : ''}
   }
   // (thin gas hardly glows: its glow goes as its density squared)
   float d = textureLod(u_col, gl_FragCoord.xy / u_size, 0.0).x / u_dense; s.y *= d * d / (1.0 + d * d);
-  float e = clamp((u_counts.x - r) / u_counts.y, 0.0, 1.0), w = e * e * (3.0 - 2.0 * e) * u_counts.z; o = vec4(s.xyz * vec3(w, 1.0, 1.0), s.y * w);
+  float e = clamp((u_counts.x - r) / u_counts.y, 0.0, 1.0), w = e * e * (3.0 - 2.0 * e) * u_counts.z; o = vec4(s.xyz * vec3(w, 1.0, 1.0), s.y * w);${extra ? `
+  // (what is painted shines as far out as the map goes)
+  hand *= 1.0 - smoothstep(${PAST_MAP[0].toFixed(1)}, ${PAST_MAP[1].toFixed(1)}, r); hand.y *= d * d / (1.0 + d * d); o += vec4(hand.x * u_counts.z, hand.yz, hand.y * u_counts.z);` : ''}
 }`;
 const YOUNG_FS = YOUNG(false), YOUNG_MORE_FS = YOUNG(true);
 /** The births of a galaxy's rings, as they are to be expected. */

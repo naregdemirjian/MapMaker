@@ -462,8 +462,8 @@ bool group(ivec2 at, out Group g) {
 #ifdef OWN
   if (part(hsh(int(g.key), 5, 9, 5005u)) > u_fewer) return false;          // (a faint galaxy has fewer of them)
 #endif
-  float e = clamp((u_young.x - length(g.c.xy)) / u_young.y, 0.0, 1.0); g.suns = e * e * (3.0 - 2.0 * e) * u_young.z * g.c.w * 64.0; if (g.suns <= 0.0) return false;
-  vec4 l = lawAt(4, log(g.age), LN_AGE); g.seen = l.xy; g.off = l.z * g.suns; g.off = holds(g.key) ? g.off * one(g.age) : 0.0; if (g.off <= ONE_LEAST) g.off = 0.0; return true;
+  float kept = uintBitsToFloat(m.x), past = pastMap(kept, g.c.xy); g.suns = shinesAt(kept, g.c.xy, u_young.xy) * u_young.z * g.c.w * 64.0; if (g.suns <= 0.0) return false;
+  vec4 l = lawAt(4, log(g.age), LN_AGE); g.seen = l.xy; g.off = l.z * g.suns; float whole = g.off; g.off = holds(g.key) ? g.off * one(g.age) : 0.0; if (g.off <= ONE_LEAST) g.off = 0.0; if (past > 0.0) g.off = mix(g.off, whole, past); return true;
 }
 float wideOf(Group g) { return min(min(0.026 + 0.0015 * g.age, 0.30) / u_loose, g.stray); }          // how far a loose group's stars stand from its middle: some 80 pc across when born; they drift apart until nothing of the group is left
 float standing(uint key, int k) { return part(hsh(int(key), k, 1, 5001u)); }
