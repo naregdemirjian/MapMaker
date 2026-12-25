@@ -55,7 +55,7 @@ which never shows them.
 
 ### D1170. A solar system map gets a Globe; the list of its worlds; faces kept on this computer (25 December 2026)
 
-**What** (`globe-system-state.ts`, `GlobeWorlds.tsx`, `globe-state.ts`; behind the switch `ownGlobe` in `map-views.ts`).
+**What** (`globe-system-state.ts`, `GlobeWorlds.tsx`, `globe-state.ts`; built behind a switch, taken out when the whole was proved, D1174).
 - **"Globe" in the View menu of a system's map.** It opens at the world looked at there last, else its first planet with a map, else its
   first planet, else its star; an empty system says so, with the way to where worlds are added. A planet's or moon's own map
   keeps its globe, with the same list; the map open stays the map open (D438), a world with a map has "Open its map".

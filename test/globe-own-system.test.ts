@@ -51,7 +51,7 @@ function told(sys: OwnSystem): Told {
   };
 }
 
-test('on a flight there is always something to look at: hardly ever a second with nothing but sky, and never two', () => {
+test('on a flight between two worlds there is always something to look at: seldom over half a second with nothing but sky, never much over one', () => {
   const rnd = lots(77), bare: number[] = [], points: number[] = [], turning: number[] = [];
   for (let s = 0; s < 14; s++) {
     const sys = told(randomSystem(rnd)), c = V.courseOf(sys.space, sys.seat), planets = c.space.bodies.filter((b) => b.around === 0).map((b) => b.id);
@@ -76,25 +76,26 @@ test('on a flight there is always something to look at: hardly ever a second wit
     }
   }
   const at = (l: number[], q: number) => l.slice().sort((x, y) => x - y)[Math.min(l.length - 1, Math.floor(q * l.length))], said = `bare ${at(bare, 0.5)}, ${at(bare, 0.9)}, ${at(bare, 1)}; points ${at(points, 0.5)}, ${at(points, 1)}; turning ${at(turning, 0.5)}, ${at(turning, 1)}`;
-  assert.ok(at(bare, 0.5) < 0.6 && at(bare, 0.9) < 1.1 && at(bare, 1) < 1.6, said);
-  assert.ok(at(points, 0.5) < 0.9 && at(points, 1) < 2.2, said); assert.ok(at(turning, 0.5) < 115 && at(turning, 1) < 160, said);
+  assert.ok(at(bare, 0.5) < 0.45 && at(bare, 0.9) < 0.7 && at(bare, 1) < 1.1, said);
+  assert.ok(at(points, 0.5) < 0.7 && at(points, 1) < 1.5, said); assert.ok(at(turning, 0.5) < 115 && at(turning, 1) < 160, said);
 });
 
 test('two far worlds: the way climbs to the north, leaning to their star; near ones have none', () => {
   const rnd = lots(21);
   let far = 0, close = 0;
-  for (let s = 0; s < 12; s++) {
-    const sys = randomSystem(rnd), t = told(sys), c = V.courseOf(t.space, t.seat), all = c.discs(T).filter((d) => !d.star);
+  // (D1173: far is from 25 radii of the larger on, 12 where the worlds are drawn enlarged.)
+  for (let s = 0; s < 24; s++) {
+    const even = s >= 12, least = even ? 12 : 25, t = told(randomSystem(rnd)), c = V.courseOf({ ...t.space, even }, t.seat), all = c.discs(T).filter((d) => !d.star);
     for (const a of all) for (const b of all) {
       if (a.id === b.id) continue;
       const up = V.climbOf(c, a.id, b.id, T), apart = len(sub(a.at, b.at)) / Math.max(a.R, b.R);
-      if (!up) { assert.ok(apart < 300); near(len(sub(V.comesFrom(c, a.id, b.id, [1, 2, 3], T), [1, 2, 3])), 0, 0); close++; continue; }
-      assert.ok(apart >= 300 && Math.abs(up.side) <= 55 * RAD + 1e-9); near(len(up.come), 1, 1e-9);
+      if (!up) { assert.ok(apart < least, `${apart}`); near(len(sub(V.comesFrom(c, a.id, b.id, [1, 2, 3], T), [1, 2, 3])), 0, 0); close++; continue; }
+      assert.ok(apart >= least && Math.abs(up.side) <= 55 * RAD + 1e-9, `${apart}`); near(len(up.come), 1, 1e-9);
       assert.ok(up.come[2] > 0.2, `it comes in from the north: ${up.come}`); far++;
       const eye = sub(V.comesFrom(c, a.id, b.id, [1, 2, 3], T), b.at); near(dot(normalize(eye), up.come), 1, 1e-9);
     }
   }
-  assert.ok(far > 100 && close > 10, `${far}, ${close}`);
+  assert.ok(far > 200 && close > 10, `${far}, ${close}`);
 });
 
 test('the camera of a system: at a world, on its way, given up on the way, and outside; the eye\'s light goes over without a step', () => {

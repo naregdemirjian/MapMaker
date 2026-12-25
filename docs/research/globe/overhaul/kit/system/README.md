@@ -39,7 +39,8 @@ script. Sheets: `../bodies/sheet.py`. Port 5061 is refused by browsers.
 
 `node flights.ts [<root>] [<systems>] [<width over height>]` works out some 250 flights between the worlds of random systems and says
 what is in the picture on them (seconds; how long nothing, how long only points; how fast it turns; what the planning costs).
-`LIST=1`: every flight of the kit's own system; `TRACE="asta 1008 1001"`: one of them step by step.
+`LIST=1`: every flight of the kit's own system; `TRACE="asta 1008 1001"`: one of them step by step; `SIZES=enlarged`: with the worlds
+enlarged, as the app has them where the whole system is seen.
 
 `app/app.mjs` opens the app itself, as a user has it, on a project it makes once (`app/made.ts`: a system of eight bodies, one of two suns,
 one without a star, an empty one, one of ten planets to open in a row), goes to the Globe view and waits for jobs in a folder:
@@ -51,7 +52,7 @@ one without a star, an empty one, one of ten planets to open in a row), goes to 
 | Job | What it makes |
 |---|---|
 | `app/tour.mjs` | one step after another: `map` (a map opened), `fly` (a name in the list clicked; null: the whole system), `sizes`, `click`, `wait`, `shot` (a picture of the page); how long each took |
-| `app/frames.mjs` | a flight picture by picture, the page's clock moved on by hand: what a fast card shows, on a slow browser; `click2`: a second click on the way |
+| `app/frames.mjs` | a flight picture by picture, the page's clock moved on by hand: what a fast card shows, on a slow browser (`fps` 60: at 30 the view takes it for a slow card and lowers its sharpness); `click2`: a second click on the way |
 | `app/held.mjs` | what holds the page on flights, live: every task over 50 ms by the app's own work in it (the browser's trace; `../tasks.mjs`), the longest by name |
 | `app/memory.mjs` | every picture on the card, by its size, while one world after the other is flown to |
 
