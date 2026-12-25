@@ -134,7 +134,8 @@ test('open space has nothing in the camera\'s way: a speck behind it, and every 
 
 test('flights between random bodies of random systems: through none, no jolt, over the day side at the end, in four to six seconds', () => {
   const rnd = lots(3);
-  let flights = 0, clear = 0, day = 0;
+  let flights = 0, clear = 0, day = 0, fastest = 0;
+  const fast = new Set<string>();
   for (let s = 0; s < 28; s++) {
     const c = courseFor(randomSystem(rnd)), all = c.discs(T), pick = () => all[Math.floor(rnd() * all.length)];
     for (let k = 0; k < 4; k++) {
@@ -150,8 +151,10 @@ test('flights between random bodies of random systems: through none, no jolt, ov
         const time = T + (end - T) * (i / N), cam = V.flightAt(f, c, i / N, time), now = c.discs(time);
         now.forEach((d, x) => { const r = passes(sub(was.eye, wasAt[x].at), sub(cam.eye, d.at)) / d.R; assert.ok(r > 0.9999, `${what}: ${r} radii from ${d.id} at ${i / N}`); });
         near(len(cam.fwd), 1, 1e-9); near(dot(cam.fwd, cam.up), 0, 1e-9);
-        // (No jolt: from one picture to the next, at 40 to 60 a second, it never turns by more than 16 degrees.)
-        assert.ok(angle(was.fwd, cam.fwd) < 16 * RAD && angle(was.up, cam.up) < 24 * RAD, `${what}: turns ${angle(was.fwd, cam.fwd) / RAD}, ${angle(was.up, cam.up) / RAD} at ${i / N}`);
+        // (No jolt: it never turns by more than 5 degrees from one picture to the next, at 40 to 60 a second.)
+        const turned = angle(was.fwd, cam.fwd) / RAD, tilted = angle(was.up, cam.up) / RAD;
+        fastest = Math.max(fastest, turned * (N / f.seconds)); if (turned * (N / f.seconds) > 150) fast.add(what);
+        assert.ok(turned < 5 && tilted < 6, `${what}: turns ${turned}, ${tilted} at ${i / N}`);
         was = cam; wasAt = now;
       }
       const B = c.stand(b.id, end)!, v = sub(was.eye, B.at);
@@ -163,6 +166,8 @@ test('flights between random bodies of random systems: through none, no jolt, ov
     }
   }
   assert.ok(flights > 90, `${flights} flights`);
+  // (As a head turns, not as a whip: nearly all under 150 degrees a second at their fastest.)
+  assert.ok(fast.size <= 0.05 * flights, `${fast.size} of ${flights} turn fast, up to ${fastest} degrees a second`);
   // (As far from everything, and from the stars' light, as asked: all but the few where bodies skim one another.)
   assert.ok(clear > 0.97 * flights, `${clear} of ${flights} keep clear`); assert.ok(day > 0.97 * flights, `${day} of ${flights} end over the day side`);
 });
@@ -176,9 +181,9 @@ test('a second click on the way: the flight turns without a jolt, and ends at th
     const n = V.turnFlight(f, share, c, (eye) => V.goalAt(c, to, eye, at, ASPECT), at)!;
     const was = V.flightAt(f, c, share, at), now = V.flightAt(n, c, 0, at), size = Math.min(...c.discs(at).map((d) => len(sub(was.eye, d.at)) - d.R));
     near(len(sub(was.eye, now.eye)) / size, 0, 1e-6, 'the same place'); near(len(sub(was.fwd, now.fwd)) + len(sub(was.up, now.up)), 0, 1e-6, 'the same look');
-    // (And the same speed, against how near it is to things: a hundredth of a second before and after.)
-    const h = 0.01, v0 = scale(sub(was.eye, V.flightAt(f, c, share - h / f.seconds, at).eye), 1 / h), v1 = scale(sub(V.flightAt(n, c, h / n.seconds, at).eye, now.eye), 1 / h);
-    near(len(sub(v0, v1)) / Math.max(len(v0), size), 0, 0.12, 'the same speed');
+    // (And the same speed, against how near it is to things: a thousandth of a second before and after.)
+    const h = 0.001, v0 = scale(sub(was.eye, V.flightAt(f, c, share - h / f.seconds, at).eye), 1 / h), v1 = scale(sub(V.flightAt(n, c, h / n.seconds, at).eye, now.eye), 1 / h);
+    near(len(sub(v0, v1)) / Math.max(len(v0), size), 0, 0.03, 'the same speed');
     let last = now, lastAt = c.discs(at);
     for (let i = 1; i <= 200; i++) {
       const time = at + n.seconds * 1000 * (i / 200), cam = V.flightAt(n, c, i / 200, time), d = c.discs(time);

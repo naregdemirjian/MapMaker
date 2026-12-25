@@ -164,7 +164,7 @@ export const FILLS = 0.56;
 /** How long a flight takes (seconds), however far. */
 export const FLIGHT_SECONDS: [number, number] = [4, 6];
 /** A flight's lens at its end (degrees across the picture), where none is told. */
-export const FLIGHT_FOV = 46;
+export const FLIGHT_FOV = 58;
 /**
  * The clock runs no faster than time itself during a flight, and takes up its speed again at the end. (Tried to 600 times
  * as fast: worlds turn under the camera that leaves them, and one flight in sixty met a moon that swept into its way.)
@@ -192,8 +192,8 @@ export interface Flight {
   seconds: number;
   /** The camera's place at both ends: from the body's middle, on its own turning axes (km); from the system's middle where there is no body. */
   off0: Vec3; off1: Vec3;
-  /** How the camera looks at the start, its lens at both ends, and which way is up as it comes in. */
-  look0: Quat; look1: Quat; fov0: number; fov1: number; up1: Vec3;
+  /** How the camera looks at even steps of its time, its lens at both ends, and which way is up as it comes in. */
+  looks: Quat[]; fov0: number; fov1: number; up1: Vec3;
   way: Way;
   /** How far along its way it is by the share of its whole length (each step as long, measured in the distance to whatever is nearest). */
   along: number[];
@@ -219,6 +219,16 @@ function quatOf(fwd: Vec3, up: Vec3): Quat {
 const lookOf = ([x, y, z, w]: Quat): { fwd: Vec3; up: Vec3 } => ({
   fwd: [-2 * (x * z + w * y), -2 * (y * z - w * x), -(1 - 2 * (x * x + y * y))], up: [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)],
 });
+const qmul = (a: Quat, b: Quat): Quat => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+/** A look between those of a list (each at an even step), smoothly. */
+function lookAt(l: readonly Quat[], x: number): Quat {
+  const n = l.length - 1, p = clamp(x, 0, 1) * n, i = Math.min(n - 1, Math.floor(p)), t = p - i, a = l[Math.max(0, i - 1)], b = l[i], c = l[i + 1], d = l[Math.min(n, i + 2)];
+  const r = b.map((v, k) => { const s0 = (c[k] - a[k]) / 2, s1 = (d[k] - v) / 2, m = c[k] - v; return v + t * (s0 + t * (3 * m - 2 * s0 - s1 + t * (s0 + s1 - 2 * m))); }), w = Math.hypot(...r) || 1;
+  return r.map((v) => v / w) as Quat;
+}
 const qdot = (a: Quat, b: Quat) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
 const facing = (q: Quat, to: Quat): Quat => (qdot(q, to) < 0 ? (q.map((v) => -v) as Quat) : q);
 function qslerp(a: Quat, b: Quat, t: number): Quat {
@@ -309,11 +319,20 @@ export const STAR_LIGHT = 8;
 /** How near to a body it passes by, and to a star at the very least (their radii). */
 const PASS = 1.8, PASS_STAR = 2.2;
 
+/** How large a body looks (dots across half of it) from a place through a lens, in a picture as wide as the user's map: whether its turning by is noticed. */
+const dotsFrom = (p: Vec3, d: Pick<Disc, 'at' | 'R'>, fov: number): number => { const km = len(sub(p, d.at)); return ((d.R / Math.max(km, 1.001 * d.R)) * 958) / Math.tan((fov * RAD) / 2); };
+/** The camera's turning after what it comes to counts as way: so many degrees as much as coming as near again to it by its own distance. */
+const TURN_LENGTH = 11;
+
 /** The steps a way is looked at in: closer together at its ends, where it winds. */
 const finer = (x: number): number => 0.4 * x + 0.6 * x * x * (3 - 2 * x);
-/** What a way comes to: its length by the distance to whatever is nearest (told at each of its parts), and how clear it is of everything (1 and more: as it should be; `bare`: under 1 it goes through something). */
-function walk(way: Way, e: Ends, ids: readonly number[], discs: readonly Disc[], parts: number, need: ReadonlyMap<number, number>): { length: number; at: number[]; clear: number; bare: number } {
-  let length = 0, clear = Infinity, bare = Infinity, was = e.p0;
+/**
+ * What a way comes to: its length by the distance to whatever is nearest and by how the camera turns after what it comes
+ * to (`aim`), once that is more than a dot; told at each of its parts; and how clear it is of everything (1 and more: as it
+ * should be; `bare`: under 1 it goes through something).
+ */
+function walk(way: Way, e: Ends, ids: readonly number[], discs: readonly Disc[], parts: number, need: ReadonlyMap<number, number>, aim: Pick<Disc, 'at' | 'R'>, fov: number): { length: number; at: number[]; clear: number; bare: number } {
+  let length = 0, clear = Infinity, bare = Infinity, was = e.p0, saw = sub(aim.at, was);
   const at = [0];
   for (let i = 1; i <= parts; i++) {
     const p = placeOn(way, e, finer(i / parts)), mid = scale(add(p, was), 0.5);
@@ -324,9 +343,10 @@ function walk(way: Way, e: Ends, ids: readonly number[], discs: readonly Disc[],
       clear = Math.min(clear, r / k);
       bare = Math.min(bare, ids.includes(d.id) ? r / k : r);
     }
-    length += len(sub(p, was)) / near;
+    const see = sub(aim.at, p), seen = Math.min(1, dotsFrom(mid, aim, fov) / 12);
+    length += Math.hypot(len(sub(p, was)) / near, (seen * apart(saw, see)) / (TURN_LENGTH * RAD));
     at.push(length);
-    was = p;
+    was = p; saw = see;
   }
   return { length, at, clear, bare };
 }
@@ -394,10 +414,10 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
   const f: Flight = {
     from: home ? from : 0, to: B ? goal.id : 0, seconds: FLIGHT_SECONDS[1],
     off0: home ? toOwn(home.own, sub(cam.eye, home.at)) : cam.eye, off1: B ? toOwn(B.own, goal.off) : goal.off,
-    look0: quatOf(cam.fwd, cam.up), look1: quatOf(cam.fwd, cam.up), fov0: cam.fov, fov1: goal.fov, up1: goal.up,
+    looks: [quatOf(cam.fwd, cam.up)], fov0: cam.fov, fov1: goal.fov, up1: goal.up,
     way: { about: 'to', bow: 0, side: 0 }, along: [0, 1], length: 0, clear: 0, before,
   };
-  const e = endsOf(f, c, time), ids = [f.from, f.to], discs = c.discs(time);
+  const e = endsOf(f, c, time), ids = [f.from, f.to], discs = c.discs(time), aim = discs.find((d) => d.id === f.to) ?? { at: [0, 0, 0] as Vec3, R: 0 };
   // How near it may come (radii): to a body, its radius and most of another; to a star, not into its light. Nearer only
   // where the ends themselves are nearer.
   const need = new Map(discs.map((d) => {
@@ -405,16 +425,16 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
     return [d.id, Math.min(Math.max(Math.min(want, 0.97 * ends), 1.0001), ends)];
   }));
   const best = (ways: Way[], parts: number) => ways.map((way) => {
-    const got = walk(way, e, ids, discs, parts, need), north = way.about === 'two' ? 0.8 * Math.sin(Math.min(way.bow, 0.5)) * Math.cos(way.side) : 0;
+    const got = walk(way, e, ids, discs, parts, need, aim, goal.fov), north = way.about === 'two' ? 0.8 * Math.sin(Math.min(way.bow, 0.5)) * Math.cos(way.side) : 0;
     return { way, got, cost: got.length + 0.9 * way.bow * way.bow - north + (got.clear < 1 ? 40 + 60 * (1 - got.clear) : 0) + (got.bare < 1.02 ? 1e4 * (2 - got.bare) : 0) };
   }).reduce((a, b) => (b.cost < a.cost ? b : a));
-  // (Two that stand close together, against how near the camera is to them: round either of them, too.)
-  const close = !!home && !!B && !same && len(sub(home.at, B.at)) < 40 * (len(goal.off) + len(sub(cam.eye, home.at)));
-  const about: Way['about'][] = home && B && !same ? (close ? ['two', 'to', 'from'] : ['two']) : B ? ['to'] : ['from'];
+  // (Two that stand close together, against how near the camera is to the other of them: round one of them alone, too.)
+  const D = home && B ? len(sub(home.at, B.at)) : 0, near0 = D < 40 * len(f.off0), near1 = D < 40 * len(goal.off);
+  const about: Way['about'][] = home && B && !same ? ['two', ...(near0 ? ['to' as const] : []), ...(near1 ? ['from' as const] : [])] : B ? ['to'] : ['from'];
   const ways = (bows: number[], sides: number): Way[] => about.flatMap((a) => bows.flatMap((b) => (b ? Array.from({ length: sides }, (_, i): Way => ({ about: a, bow: b * RAD, side: (i / sides) * 2 * Math.PI })) : [{ about: a, bow: 0, side: 0 }])));
   let got = best(ways([0, 18, 40, 70, 100], 8), 44);
   if (got.got.clear < 1) { const more = ways([9, 28, 55, 85, 115, 135], 12); got = best([got.way, ...more, ...more.filter((w) => w.about === 'two').map((w) => ({ ...w, tight: true }))], 64); }
-  const { length, at, clear } = walk(got.way, e, ids, discs, 96, need);
+  const { length, at, clear } = walk(got.way, e, ids, discs, 96, need, aim, goal.fov);
   Object.assign(f, { way: got.way, length, clear, seconds: clamp(2.9 + 0.17 * length, ...FLIGHT_SECONDS) });
   // The way by its length: how far along it is at each of 64 even steps of that.
   f.along = Array.from({ length: 65 }, (_, i) => {
@@ -425,15 +445,41 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
   });
   // Which way is up as it comes in: as at its end, by a mark over (or under) the way it looks there, chosen so that the
   // camera never looks along it on the way.
-  const looks = Array.from({ length: 24 }, (_, i) => lookDir(f, c, (i + 1) / 24, time)), last = looks[23], u = aside(last, goal.up);
+  const ways1 = Array.from({ length: LOOKS }, (_, i) => lookDir(f, c, (i + 1) / LOOKS, time)), last = ways1[LOOKS - 1], u = aside(last, goal.up);
   let clearest = -1;
   for (let k = -5; k <= 5; k++) {
-    const mark = add(scale(u, Math.cos(k * 12 * RAD)), scale(last, Math.sin(k * 12 * RAD))), room = Math.min(...looks.map((l) => len(cross(l, mark)))) - 0.004 * Math.abs(k);
+    const mark = add(scale(u, Math.cos(k * 12 * RAD)), scale(last, Math.sin(k * 12 * RAD))), room = Math.min(...ways1.map((l) => len(cross(l, mark)))) - 0.004 * Math.abs(k);
     if (room > clearest) { clearest = room; f.up1 = mark; }
   }
-  // (The short way round to what it will look at when it has half turned.)
-  f.look1 = facing(quatOf(looks[7], f.up1), f.look0);
+  // The looks: turned to what it comes to by the middle of its time (the short way round to where that will be when it has
+  // half turned), and held on it. While that is no more than a dot the turning is evened out: it need not be in the very middle
+  // of the picture, and following it there would whip the camera round where two bodies' neighbourhoods meet.
+  const look0 = f.looks[0], aims = ways1.map((l) => quatOf(l, f.up1)), toward = facing(aims[Math.round(LOOKS / 3)], look0), raw: Quat[] = [look0];
+  aims.forEach((q, i) => raw.push(facing(qslerp(look0, facing(q, toward), ease((i + 1) / LOOKS / TURNED)), raw[i])));
+  const hold = raw.map((_, i) => { const s = i / LOOKS, d = dotsFrom(placeAt(f, c, s, time), aim, goal.fov); return 1e-4 + (f.to ? (d / 16) ** 2 : 0) * smooth(0.3, 0.6, s); });
+  const most = (q: Quat[]) => q.reduce((m, x, i) => (i ? Math.max(m, 2 * Math.acos(clamp(Math.abs(qdot(x, q[i - 1])), 0, 1))) : m), 0) * (LOOKS / f.seconds) / RAD;
+  f.looks = raw;
+  for (let even = 0.01; even < 1e4 && most(f.looks) > TURN_FASTEST; even *= 8) f.looks = evened(raw, hold, even);
   return f;
+}
+/** How many steps of its time a flight's looks are kept at, and how fast it should turn at most (degrees a second: as a head does). */
+const LOOKS = 96, TURN_FASTEST = 110;
+
+/**
+ * Looks one after another evened out: each near its own as `hold` says, the turning changing as little as can be from
+ * one step to the next (`even`: how much that counts); both ends stay, at rest. (Least squares: five numbers a row.)
+ */
+function evened(raw: readonly Quat[], hold: readonly number[], even: number): Quat[] {
+  const n = raw.length, d = new Float64Array(n), e = new Float64Array(n), g = new Float64Array(n), b = raw.map((q, i) => q.map((v) => v * hold[i])), fixed = 1e9;
+  for (let i = 0; i < n; i++) d[i] = hold[i];
+  for (let i = 1; i < n - 1; i++) { d[i - 1] += even; d[i] += 4 * even; d[i + 1] += even; e[i - 1] -= 2 * even; e[i] -= 2 * even; g[i - 1] += even; }
+  for (const [i, q] of [[0, raw[0]], [1, raw[0]], [n - 2, raw[n - 1]], [n - 1, raw[n - 1]]] as Array<[number, Quat]>) { d[i] += fixed; b[i] = b[i].map((v, k) => v + fixed * q[k]); }
+  for (let i = 0; i < n; i++) {
+    if (i + 1 < n) { const m = e[i] / d[i]; d[i + 1] -= m * e[i]; if (i + 2 < n) e[i + 1] -= m * g[i]; b[i + 1] = b[i + 1].map((v, k) => v - m * b[i][k]); }
+    if (i + 2 < n) { const m = g[i] / d[i]; d[i + 2] -= m * g[i]; b[i + 2] = b[i + 2].map((v, k) => v - m * b[i][k]); }
+  }
+  for (let i = n - 1; i >= 0; i--) b[i] = b[i].map((v, k) => (v - (i + 1 < n ? e[i] * b[i + 1][k] : 0) - (i + 2 < n ? g[i] * b[i + 2][k] : 0)) / d[i]);
+  return b.map((q, i) => { const l = Math.hypot(...q) || 1; return i === 0 || i === n - 1 ? raw[i] : q.map((v) => v / l) as Quat; });
 }
 
 /** How far along its length a flight is at a share of its time. */
@@ -452,9 +498,10 @@ const TURNED = 0.52;
  * that one's motion as it dies away (`TURN_SECONDS`), so that nothing jolts.
  */
 export function flightAt(f: Flight, c: Course, share: number, time: number): Cam {
-  const s = clamp(share, 0, 1), eye = placeAt(f, c, s, time), to = sub(aimOf(f, c, time), eye);
-  const aim = facing(quatOf(len(to) > 0 ? to : [1, 0, 0], f.up1), f.look1), g = ease(s / TURNED);
-  let q = qslerp(f.look0, aim, g), at = eye;
+  const s = clamp(share, 0, 1), eye = placeAt(f, c, s, time);
+  // (What it comes to has moved a little since the flight was worked out: the looks turned with it, wholly so at the end.)
+  const last = f.looks[f.looks.length - 1], end = facing(quatOf(sub(aimOf(f, c, time), placeAt(f, c, 1, time)), f.up1), last);
+  let q = qmul(qslerp([0, 0, 0, 1], facing(qmul(end, [-last[0], -last[1], -last[2], last[3]]), [0, 0, 0, 1]), s), lookAt(f.looks, s)), at = eye;
   const fov = f.fov0 * Math.pow(f.fov1 / f.fov0, smooth(0.1, 0.8, s));
   const b = f.before, t = s * f.seconds;
   if (b && t < TURN_SECONDS) {
