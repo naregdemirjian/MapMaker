@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newDesign, designSet, designLock, designOf, shapeKeyOf, galaxyKeys, armsPart, designValue, type GalaxyDesign } from '../src/space/galaxy-design.ts';
-import { dialState, followKind, handOf, kindOf, kindStop, workedOut, birthAt, KIND_DEFAULT, KIND_LINKS } from '../src/space/galaxy-links.ts';
+import { dialState, followKind, handOf, howCommon, kindOf, kindStop, twinOf, workedOut, birthAt, KIND_DEFAULT, KIND_LINKS } from '../src/space/galaxy-links.ts';
 import { galaxyOption, clampOption } from '../src/space/galaxy-options.ts';
 import { studioShape } from '../src/space/galaxy-shape.ts';
 import { volumeParams } from '../src/space/galaxy-content.ts';
-import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, FLEECY_START, LIVELY_STARTS, SIDE_STARTS, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, surprise, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
+import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, FLEECY_START, LIVELY_STARTS, SIDE_STARTS, START_GROUPS, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, surprise, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
 
 const SIX = { seed: 4242, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
 const fresh = (): GalaxyDesign => newDesign(SIX, 7);
@@ -107,6 +107,17 @@ test('a start is of the class its own line names, as the studio reads it from th
   for (const s of [...SPIRAL_STARTS.filter((x) => x.id !== 'milky-way'), SOMBRERO_START, ...SMOOTH_STARTS, FLEECY_START, LIVELY_STARTS[0], ...SIDE_STARTS]) {
     const named = /\(([SEI][^()]*?)1?\)$/.exec(s.about)?.[1], code = kindStop(kindOf(applyStart(fresh(), s))).code;
     assert.equal(s.values.bar ? code.replace(/^[SI]/, '$&B') : code, named, s.id);
+  }
+});
+
+test('no start like a real galaxy is "not seen in nature", or its real twin is not shown beside it (D3025)', () => {
+  // (The dials as the studio reckons with them, GalaxyStudio.tsx; where the arms begin counts only without a bar.)
+  const counted = ['middle', 'size', 'arms', 'winding', 'start', 'angular', 'lop', 'where', 'thick', 'flare', 'warp', 'faint', 'halo', 'haloSize'];
+  for (const s of START_GROUPS.flatMap((g) => g.starts)) {
+    const d = applyStart(fresh(), s), what = howCommon(d, counted.filter((x) => x !== 'start' || !s.values.bar).map(opt));
+    assert.equal(what.word === 'not seen in nature', s.id === 'square', `${s.id}: ${what.word}: ${what.past.join(', ')}`);
+    // (No photograph of the Milky Way from outside, and none of NGC 5907 to show: the nearest kind beside them, as before.)
+    if (!['milky-way', 'ngc5907', 'square'].includes(s.id)) assert.ok(s.like.startsWith(twinOf(d).name.split(',')[0]), `${s.id}, like ${s.like}: ${twinOf(d).name} beside it`);
   }
 });
 

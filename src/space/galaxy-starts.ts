@@ -46,7 +46,7 @@ export const SPIRAL_STARTS: readonly GalaxyStart[] = [
   { id: 'm51', name: 'Two bold arms', like: 'M51, the Whirlpool', about: 'two strong arms round a small middle, about 76,000 light-years across (Sbc)', values: { kind: 4, bar: 0, arms: 2, size: 38000, seed: 1014 } },
   { id: 'm101', name: 'Many arms', like: 'M101, the Pinwheel', about: 'many loose arms, about 170,000 light-years across (Scd)', values: { kind: 6, bar: 0, arms: 5, size: 85000, seed: 23, reach: 1.25 } },
   { id: 'ngc1300', name: 'Barred', like: 'NGC 1300', about: 'a long bar with two arms from its ends, about 110,000 light-years across (SBbc)', values: { kind: 3.6, bar: 1, arms: 2, size: 55000, seed: 262 }, barHalf: 0.46 },
-  { id: 'm81', name: 'Big middle', like: 'M81', about: 'a big bright middle and tightly wound arms, about 90,000 light-years across (Sab)', values: { kind: 2, bar: 0, arms: 2, size: 45000, seed: 1251, middle: 2.8, start: 0.35, faint: 22.5 } },
+  { id: 'm81', name: 'Big middle', like: 'M81', about: 'a big bright middle and tightly wound arms, about 90,000 light-years across (Sab)', values: { kind: 2, bar: 0, arms: 2, size: 45000, seed: 1251, middle: 2.55, start: 0.35, faint: 22.5 } },
   { id: 'ngc5907', name: 'Thin, from the side', like: 'NGC 5907', about: 'a thin disc seen edge on, about 150,000 light-years across (Sc)', values: { kind: 5.4, bar: 0, arms: 2, size: 75000, seed: 1611, thick: 0.05, lifted: 0.1 }, side: true },
 ];
 /**
@@ -60,7 +60,7 @@ export const SPIRAL_STARTS: readonly GalaxyStart[] = [
 export const SOMBRERO_START: GalaxyStart = { id: 'sombrero', name: 'Sombrero', like: 'M104, the Sombrero', about: 'a huge round middle round a thin disc with a dark lane, seen nearly edge on, about 50,000 light-years across (Sa)', values: { kind: 1, bar: 0, arms: 2, size: 25000, seed: 81, middle: 3.6, sersic: 4, winding: 4, start: 0.6, lifted: 0, faint: 23, halo: 3, haloSize: 1.8 }, side: true, sideLat: 6 };
 export const SMOOTH_STARTS: readonly GalaxyStart[] = [
   { id: 'smooth', name: 'Smooth and round', like: 'IC 2006', about: 'a smooth ball of old stars, nearly round, its light falling off from a bright heart, about 60,000 light-years across (E1)', values: { kind: -5, bar: 0, arms: 2, size: 30000, seed: 1257, round: 1 } },
-  { id: 'lens', name: 'Lens-shaped', like: 'NGC 5866', about: 'a disc of old stars round a big middle, without arms, a thin dark lane along it, seen edge on, about 60,000 light-years across (S0)', values: { kind: -2, bar: 0, arms: 2, size: 30000, seed: 1195, middle: 3.6, round: 1, thick: 1, lifted: 1, faint: 22.8 }, side: true },
+  { id: 'lens', name: 'Lens-shaped', like: 'NGC 5866', about: 'a disc of old stars round a big middle, without arms, a thin dark lane along it, seen edge on, about 60,000 light-years across (S0)', values: { kind: -2, bar: 0, arms: 2, size: 30000, seed: 1195, middle: 3.6, round: 1, thick: 0.5, lifted: 1, faint: 22.8 }, side: true },
   { id: 'giant', name: 'Giant with a soft glow', like: 'NGC 1132', about: 'a huge smooth galaxy, a bright peak in a wide faint glow, about 240,000 light-years across (E)', values: { kind: -5, bar: 0, arms: 2, size: 120000, seed: 788, sersic: 6, round: 3 } },
 ];
 /**
