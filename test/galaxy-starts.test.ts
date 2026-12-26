@@ -145,7 +145,7 @@ test('every variation is one that is seen: far enough, true to its word, a galax
       // What moves one's own (not by the kind) moves by a step one sees, held in nature's band.
       const hand = handOf(x.design);
       for (const k of START_KEYS) {
-        const a = at(d, k), b = at(x.design, k), least = leastStep(k, t0), o = opt(k), band = o.band ?? [o.min, o.max];
+        const a = at(d, k), b = at(x.design, k), least = leastStep(k, t0, b > a), o = opt(k), band = o.band ?? [o.min, o.max];
         if (a === b || !least || (linked(k) && !hand.has(k)) || (t1 !== t0 && linked(k))) continue;
         assert.ok((o.log ? Math.max(a / b, b / a) >= 0.98 * Math.pow(least, 0.9) : Math.abs(a - b) >= 0.88 * least), `${said}: ${x.word}: ${k} ${a} to ${b} is not seen`);
         assert.ok(b >= Math.min(a, band[0]) - 1e-9 && b <= Math.max(a, band[1]) + 1e-9, `${said}: ${x.word}: ${k} ${b} is not in nature`);
