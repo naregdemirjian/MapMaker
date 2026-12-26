@@ -26,7 +26,8 @@
 - (6e) `starts.py`: every starting galaxy at its twin's angle, and small from above, aslant and from the side:
   `python3 starts.py 4701 now whole` (or `draft`; at the end the ids wanted, by commas). `starts.json` has the angles, each twin's photograph with
   its address and credit, and how it is turned. `stages/moving.js`: a view as it is while it turns beside the one at rest, and the mean colour of
-  the band about the plane in both. In a list `barHalf` gives a bar's own length.
+  the band about the plane in both. `stages/paces.js`: where the time of one photograph goes, by kinds of work (`paces whole 1278x746 '{..}' 3,-60,0.9`).
+  In a list `barHalf` gives a bar's own length.
 - **`tiny` (here and in the app's tests) has only 2 % of the star groups**: painted young stars hardly show there. Judge a stroke
   or a ring in `draft`, and once in `whole`.
 - What a change of the making's laws did is seen only after `forget`; one of the light or of the lifted gas at once.

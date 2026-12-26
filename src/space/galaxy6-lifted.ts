@@ -123,7 +123,7 @@ export const OVER_FS = `${HEAD}uniform sampler2D u_map, u_more; out vec4 o;
 void main() { o = texelFetch(u_map, ivec2(gl_FragCoord.xy), 0); o.x *= textureLod(u_more, gl_FragCoord.xy / vec2(textureSize(u_map, 0)), 0.0).w; }`;
 const OVER_WEB_FS = OVER_FS.replace('uniform sampler2D u_map', 'uniform float u_web; uniform sampler2D u_map').replace('.w; }', '.w; o.z *= mix(1.0, sqrt(textureLod(u_more, gl_FragCoord.xy / vec2(textureSize(u_map, 0)), 0.0).w), u_web); }');
 /** Room for it. */
-export const liftedRoom = (card: Card6, s: Make6): Lifted6 => ({ body: card.bodyDrawn(LIFTED.n, LIFTED.high, LIFTED.levels), over: card.pic(WEIGH, WEIGH, card.gl.RGBA16F, true), met: null, key: '', high: 0, wide: s.lifted.high / 0.16, ...(s.lifted.blown ? { blown: true } : {}), ...(s.lifted.web ? { web: s.lifted.web } : {}) });
+export const liftedRoom = (card: Card6, s: Make6): Lifted6 => ({ body: card.bodyDrawn(LIFTED.n, LIFTED.high, LIFTED.levels, !!s.lifted.web && !s.lifted.blown), over: card.pic(WEIGH, WEIGH, card.gl.RGBA16F, true), met: null, key: '', high: 0, wide: s.lifted.high / 0.16, ...(s.lifted.blown ? { blown: true } : {}), ...(s.lifted.web ? { web: s.lifted.web } : {}) });
 /** A soft picture's: the veil alone, as much over each place as its gas there has lifted on the whole (where stars are born, `liftedMap`, is not told apart). */
 export const veilOf = (card: Card6, s: Make6, gas: Pic): Lifted6 => ({ body: card.bodyDrawn(2, 2, 1), over: gas, met: null, key: '', high: s.lifted.high * (1 + 1.2 * (s.lifted.web ?? 0)), wide: 1, share: 0.35 * s.lifted.share });
 export const freeLifted = (card: Card6, l: Lifted6 | null): void => { if (l) card.free(l.body, l.over, l.met); };
@@ -181,26 +181,44 @@ ${WITHIN}
 uniform float u_web;
 #endif
 // (the body lies turned and slowly bent, so that its beginning again is in step nowhere)
-vec2 at(vec3 p, float lod) { p.z -= plane(p.xy); vec2 q = vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y); q += 1.1 * vec2(sin(0.23 * p.y + 0.7) + 0.4 * sin(0.41 * p.x + 2.1), sin(0.21 * p.x + 4.0) + 0.4 * sin(0.37 * p.y + 5.2)); vec2 m = ${LIFTED.most.toFixed(1)} * textureLod(u_body, vec3(q / ${LIFTED.side}, 0.75 * p.z / ${LIFTED.deep}) / u_wide, lod).xy;
 #ifdef LAIN
-  // (D3025: that layer's threads lie every way, longest along the disc: the body once more, leaning)
-  { vec3 b = vec3(q, p.z); b = vec3(dot(b, vec3(-0.32, 0.947, 0.0)), dot(b, vec3(-0.549, -0.186, 0.812)), dot(b, vec3(0.77, 0.26, 0.58))); m.y = mix(m.y, ${LIFTED.most.toFixed(1)} * textureLod(u_body, vec3(b.xy / ${LIFTED.side}, 0.75 * b.z / ${LIFTED.deep}) / (${WEB.wide.toFixed(2)} * u_wide), max(lod - ${Math.log2(WEB.wide).toFixed(2)}, 0.0)).y, u_web); }
-#endif
+// (D3025: that layer fills the whole disc. Its threads lie every way, longest along the disc: the body once more, leaning; the fringe is looked up only where it counts, else taken at its mean, 1. b: a place in the body)
+vec3 laid(vec3 p) { p.z -= plane(p.xy); vec2 q = vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y); return vec3(q + 1.1 * vec2(sin(0.23 * p.y + 0.7) + 0.4 * sin(0.41 * p.x + 2.1), sin(0.21 * p.x + 4.0) + 0.4 * sin(0.37 * p.y + 5.2)), p.z); }
+vec2 at(vec3 b, float lod, float fringe) {
+  vec2 m = fringe > 0.01 || u_web < 1.0 ? ${LIFTED.most.toFixed(1)} * textureLod(u_body, vec3(b.xy / ${LIFTED.side}, 0.75 * b.z / ${LIFTED.deep}) / u_wide, lod).xy : vec2(1.0);
+  b = vec3(dot(b, vec3(-0.32, 0.947, 0.0)), dot(b, vec3(-0.549, -0.186, 0.812)), dot(b, vec3(0.77, 0.26, 0.58))); m.y = mix(m.y, ${LIFTED.most.toFixed(1)} * textureLod(u_body, vec3(b.xy / ${LIFTED.side}, 0.75 * b.z / ${LIFTED.deep}) / (${WEB.wide.toFixed(2)} * u_wide), max(lod - ${Math.log2(WEB.wide).toFixed(2)}, 0.0)).y, u_web); return m;
+}
+#else
+vec2 at(vec3 p, float lod) { p.z -= plane(p.xy); vec2 q = vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y); q += 1.1 * vec2(sin(0.23 * p.y + 0.7) + 0.4 * sin(0.41 * p.x + 2.1), sin(0.21 * p.x + 4.0) + 0.4 * sin(0.37 * p.y + 5.2)); vec2 m = ${LIFTED.most.toFixed(1)} * textureLod(u_body, vec3(q / ${LIFTED.side}, 0.75 * p.z / ${LIFTED.deep}) / u_wide, lod).xy;
   return m;
 }
+#endif
 void main() {
   o = vec4(0.0, 0.0, 0.0, 1.0); vec2 px = gl_FragCoord.xy / u_size.xy * u_size.zw - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = normalize(u_forward * u_focal + v), s = u_target + v * u_scale; vec2 w = within(s, d); if (w.y <= w.x) return;
   float l = (w.y - w.x) / ${MET.shares}.0, fine = max(1.2 * u_scale, 0.03), n = clamp(ceil(l / (4.0 * fine)), 1.0, 20.0), dt = l / n, sum = 0.0, lod = max(log2(0.25 * dt / (u_wide * ${(LIFTED.side / LIFTED.n).toFixed(4)})) - 0.4, 0.0);
+#ifdef LAIN
+  // (each look reads the nearest level of the body alone, half the work: the same for every ray, or a line would show where it changes. Where a step lies in the body: found at its two ends, straight between them)
+  lod = max(log2(fine / (u_wide * ${(LIFTED.side / LIFTED.n).toFixed(4)})) - 0.4, 0.0); vec3 b1 = laid(s + (w.x + l * u_which) * d);
+#endif
   for (float i = 0.5; i < n; i += 1.0) {
     vec3 p = s + (w.x + l * u_which + dt * i) * d;
-    float z = p.z - plane(p.xy); vec2 c = heldAt(textureLod(u_over, p.xy / ${(2 * EXT).toFixed(1)} + 0.5, 0.0), p.xy, z);
+#ifdef LAIN
+    vec3 b0 = b1; b1 = laid(p + 0.5 * dt * d); float z = 0.5 * (b0.z + b1.z);
+#else
+    float z = p.z - plane(p.xy);
+#endif
+    vec2 c = heldAt(textureLod(u_over, p.xy / ${(2 * EXT).toFixed(1)} + 0.5, 0.0), p.xy, z);
 #ifdef BLOWN
     // (D3025: a burst's wind is one layer, here farther out, there less far, thickest about the plane)
     float e = 1.0 + 0.2 * sin(1.1 * p.x + 1.7 * sin(0.8 * p.y + 0.5) + 0.9 * z) + 0.15 * sin(1.4 * p.y + 1.5 * sin(0.9 * p.x + 2.0) - 1.2 * z + 1.0);
     vec4 b = textureLod(u_over, e * p.xy / ${(2 * EXT).toFixed(1)} + 0.5, 0.0); float h = max(b.w, 0.02) * LIFTS.z; c.y = b.z * LIFTS.y * exp(-z * z / (h * h)) / (${(1.77245 * WIND.few).toFixed(4)} * h);
 #endif
     if (c.x + c.y < 2e-4) continue;
+#ifdef LAIN
+    vec2 m = at(0.5 * (b0 + b1), lod + 2.0, c.x); if (dot(m, c) * dt > 0.003) m = (at(mix(b0, b1, 0.1667), lod, c.x) + at(0.5 * (b0 + b1), lod, c.x) + at(mix(b0, b1, 0.8333), lod, c.x)) / 3.0; sum += dot(c, m);
+#else
     vec2 m = at(p, lod + 2.0); if (dot(m, c) * dt > 0.003) m = 0.25 * (at(p - 0.375 * dt * d, lod) + at(p - 0.125 * dt * d, lod) + at(p + 0.125 * dt * d, lod) + at(p + 0.375 * dt * d, lod)); sum += dot(c, m);
+#endif
   }
   o.x = sum / n;
 }`;
