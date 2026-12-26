@@ -500,6 +500,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   drawing of a system shows no rings (a wish on Solar system's page); on the ground there is the sky and a bare horizon, nothing near by; the first
   drawing of the map for the globe holds the page (here 1 s, 10 s for a map with its relief, as before the step: the card's work, done by the
   processor). **A guess**: a real card's speed at both.
+- 26 December 2026, 13:20 UTC: **the main session's judgement of step 8 (each planet's own look, joined at 6c827887): very
+  good, it stays** (the sheet and the pictures of Windows run 51951049557 looked at). **Started: step 9**, the ground in the
+  light and the older faults (D1220 to D1239). Then step 10, small, the last.
 
 ## What the user asked for
 
