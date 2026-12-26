@@ -328,6 +328,7 @@ export class GlobeView {
     await Promise.all([loadSky(this.renderer, frame, step), earth || own ? this.bringEarth(earth, step) : null]);
     step('Ready');
     await this.worldPictures();
+    if (own && this.sys && !this.disposed) this.layEarth(this.sys.at);
     // (The shaders were given to the card first; they may still be preparing.)
     while (!this.disposed && !this.renderer.ready(this.scene())) await frame();
     this.loaded = true;
@@ -892,6 +893,8 @@ export class GlobeView {
     const b = this.bags.get(id), r = this.renderer;
     if (!b || !(some ? b.came > 0 && b.came < 1 : b.came >= 1)) return false;
     if (!b.invented) return !!r.tex['world:coming' + b.tag];
+    // (D1230) With nothing drawn yet no ball stands there for the world the globe opened at: its own drawing is what is waited for (`prepared`).
+    if (!this.pictured && id === this.sys!.at) return !r.refused(this.drawnIn(b));
     return !this.awaitsCard(b) && !r.refused(this.drawnIn(b));
   }
   /** The drawing a world is drawn in full by: the one with the worlds round it, or where the card has refused that, the one without. */
@@ -1009,6 +1012,7 @@ export class GlobeView {
     this.foreseeEarth(body);
     if (!this.earthHigh) { this.earthSoon(false, () => { this.layEarth(body); }); return false; }
     b.invented = world; b.key = `${b.mark}earth`;
+    if (!this.pictured) b.came = 1;
     this.touch();
     return true;
   }
