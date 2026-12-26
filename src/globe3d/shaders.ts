@@ -1083,20 +1083,7 @@ float shineAt(vec3 shine, float up) { return shine.y < 0.45 ? shine.z : shine.z 
 float roughFor(float a, float ang) { return ang > 0.02 ? sqrt(a * a + 0.125 * ang * ang) : a; }
 #endif
 #ifdef RINGS
-float ringDensity(float r);
-#ifdef FACES
 float ringShade(vec3 up, float r0, float r1, float dense, float R, vec3 x, vec3 l, float ang, float foot);
-#endif
-#ifdef SUNS
-// (D1120) The same for the shadow one of several suns casts, the rings' picture read at the level for things km wide.
-float ringDensityAt(float r, float km) {
-  float t = (r - u_ring.x) / (u_ring.y - u_ring.x);
-  if (u_hasRingTex > 0.5) return textureLod(u_ringTex, vec2(t, 0.5), log2(max(km * float(textureSize(u_ringTex, 0).x) / (u_Rg * (u_ring.y - u_ring.x)), 1.0))).a;
-  float d = 0.55 + 0.25 * sin(t * 61.0) + 0.2 * sin(t * 173.0 + 1.0) + 0.15 * gnoise(vec3(t * 90.0, 0.5, 0.5));
-  d *= smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.93, t);
-  return clamp(d * (1.0 - 0.9 * smoothstep(0.62, 0.635, t) * smoothstep(0.69, 0.675, t)), 0.0, 1.0);
-}
-#endif
 #endif
 
 #ifdef BALLS
@@ -1260,14 +1247,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     vm *= left;
 #endif
 #ifdef RINGS
-#ifdef FACES
     if (u_ring.w > 0.5) vm *= ringShade(u_pole, u_ring.x, u_ring.y, u_ring.z, u_Rg, x, lm, ang, foot);
-#else
-    if (u_ring.w > 0.5) {
-      float tr = -dot(x, u_pole) / dot(lm, u_pole);
-      if (tr > 0.0) { float rr = length(x + lm * tr) / u_Rg; if (rr > u_ring.x && rr < u_ring.y) vm *= 1.0 - u_ring.z * ringDensityAt(rr, foot); }
-    }
-#endif
 #endif
     if (u_cloudShadow > 0.0 && m > -0.2) through = 1.0 - u_cloudShadow * cloudShade(u_pFrame * normalize(x + lm * (u_cloudH / max(m, 0.08))), foot, footV);
 #ifdef DEEP
@@ -1326,14 +1306,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   float vis = aboveHorizon(r + 0.01, muS) * ecl;
 #ifdef RINGS
   // Ring shadow on the planet.
-#ifdef FACES
   if (u_ring.w > 0.5) vis *= ringShade(u_pole, u_ring.x, u_ring.y, u_ring.z, u_Rg, x, l, u_sunAng, length(u_pC + x) * 2.0 * u_tanHalf / u_res.y);
-#else
-  if (u_ring.w > 0.5) {
-    float tr = -dot(x, u_pole) / dot(l, u_pole);
-    if (tr > 0.0) { float rr = length(x + l * tr) / u_Rg; if (rr > u_ring.x && rr < u_ring.y) vis *= 1.0 - u_ring.z * ringDensity(rr); }
-  }
-#endif
 #endif
   // Cloud cover over this point, and its shadow (the cloud the sunlight passes through on its way down).
   float shadow = 1.0;
@@ -1457,25 +1430,17 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 }
 
 #ifdef RINGS
-// Ring particles' density at r (planet radii): bands and gaps.
-float ringDensity(float r) {
-  float t = (r - u_ring.x) / (u_ring.y - u_ring.x);
-  if (u_hasRingTex > 0.5) return texture(u_ringTex, vec2(t, 0.5)).a;
-  float d = 0.55 + 0.25 * sin(t * 61.0) + 0.2 * sin(t * 173.0 + 1.0) + 0.15 * gnoise(vec3(t * 90.0, 0.5, 0.5));
-  d *= smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.93, t);
-  d *= 1.0 - 0.9 * smoothstep(0.62, 0.635, t) * smoothstep(0.69, 0.675, t);   // a dark gap
-  return clamp(d, 0.0, 1.0);
-}
-#ifdef FACES
 // (D1200) Rings from r0 to r1 of a world's radii: their colour, and how much they hide, r of them out, over a width of w there (a dot of the
-// picture): soft at both edges however narrow they look, their bands no finer than the dots. One rule from afar and near.
+// picture): soft at both edges however narrow they look, their bands no finer than the dots. One rule from afar and near, for every world's
+// (D1225: Saturn's own among them; a colour under 0: their picture's own).
 vec4 ringsOver(float r0, float r1, float dense, vec3 colour, float r, float w) {
   float a = max(r - 0.5 * w, r0), b = min(r + 0.5 * w, r1), light = 1.0;
   if (b <= a) return vec4(0.0);
   float t = (0.5 * (a + b) - r0) / (r1 - r0);
   if (u_hasRingTex > 0.5) {
     vec4 c = textureLod(u_ringTex, vec2(t, 0.5), log2(max((b - a) * float(textureSize(u_ringTex, 0).x) / (r1 - r0), 1.0)));
-    light = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.124; dense *= c.a;
+    if (colour.r < 0.0) colour = c.rgb; else light = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.124;
+    dense *= c.a;
   } else dense *= 0.55 * smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.93, t) * (1.0 - 0.9 * smoothstep(0.62, 0.635, t) * smoothstep(0.69, 0.675, t));
   return vec4(colour * light, clamp(dense, 0.0, 1.0) * min((b - a) / w, 1.0));
 }
@@ -1486,7 +1451,6 @@ float ringShade(vec3 up, float r0, float r1, float dense, float R, vec3 x, vec3 
   float high = dot(l, up), on = -dot(x, up) / (abs(high) > 1e-6 ? high : 1e-6);
   return on > 0.0 ? 1.0 - ringsOver(r0, r1, dense, vec3(1.0), length(x + l * on) / R, max(foot, 2.0 * ang * on) / max(abs(high), 1e-4) / R).a : 1.0;
 }
-#endif
 #endif
 
 #ifdef BALLS
@@ -2001,15 +1965,19 @@ uniform vec3 u_shades;   // (D1220) the land's shadows in that picture: how wide
 #ifdef RING_ONCE
 vec4 g_ring = vec4(0.0); float g_ringAt = -1.0;   // (D1122) The rings here, as lightOf found them: asked for once.
 #endif
-#ifdef BALLS
+// (D1225) How many times as far a step of one dot on the picture goes in the rings' plane along to (den: how squarely the plane is seen).
+float ringSlant(vec3 to, vec3 rd, float den) { return length(to - u_pole * (dot(to, rd) / den)); }
 // (D1135) How much of a sun's light reaches the rings at xr (km from the planet's middle) past the planet: its shadow's edge as
-// soft as the sun is wide there, and at least a dot of the picture (dot1: km).
-float ringLitBy(vec3 xr, vec3 l, float ang, float dot1) {
-  if (dot(xr, l) >= 0.0) return 1.0;
-  float d = length(xr);
-  return 1.0 - discCover(max(ang, 0.7 * dot1 / d), asin(min(u_Rg / d, 1.0)), angleBetween(l, -xr / d));
+// soft as the sun is wide there, and at least a dot of the picture (dot1: km). (The planet's edge is straight across so small a sun: discCover
+// loses its count of digits there, and the shadow had stairs.)
+float ringLitBy(vec3 xr, vec3 l, float ang, float dot1, vec3 rd, float den) {
+  float along = dot(xr, l), d = length(xr);
+  if (along >= 0.0) return 1.0;
+  vec3 off = xr - along * l;
+  float soft = max(ang, min(0.7 * dot1 * ringSlant(off / max(length(off), 1e-6), rd, den) / d, 0.5));
+  float t = clamp((angleBetween(l, -xr / d) - asin(min(u_Rg / d, 1.0))) / soft, -1.0, 1.0);
+  return 0.5 + (t * sqrt(max(1.0 - t * t, 0.0)) + asin(t)) / PI;
 }
-#endif
 #ifdef FACES
 // (D1201) The rings of the user's own worlds are seen in every season: lit as by a star that stands at least 10 degrees over their
 // plane, and while it is near it on both sides alike. (Saturn's own go dark then; the real planets' keep to that.) up: how high
@@ -2027,29 +1995,18 @@ vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
   tr = abs(den) > 1e-6 ? dot(u_pC, u_pole) / den : -1.0;
   if (!(tr > 0.0 && tr < h.tO)) return vec4(0.0);
   vec3 xr = tr * rd - u_pC; float rr = length(xr) / u_Rg;
-#ifdef FACES
-  vec3 off = xr / max(length(xr), 1e-6);
-  vec4 own1 = ringsOver(u_ring.x, u_ring.y, u_ring.z, u_ringCol, rr, tr * 2.0 * u_tanHalf / u_res.x * length(off - u_pole * (dot(off, rd) / den)) / u_Rg);
+  float dot1 = tr * 2.0 * u_tanHalf / u_res.x;
+  // (Their picture in its own colours, or, D447, as another colour: its light and shade, 0.124 its mean, in the colour chosen.)
+  vec4 own1 = ringsOver(u_ring.x, u_ring.y, u_ring.z, u_hasRingTex > 0.5 && u_ringTint < 0.5 ? vec3(-1.0) : u_ringCol, rr, dot1 * ringSlant(xr / max(length(xr), 1e-6), rd, den) / u_Rg);
   float a = own1.a;
   if (a <= 0.0) return vec4(0.0);
-#else
-  if (!(rr > u_ring.x && rr < u_ring.y)) return vec4(0.0);
-  float a = clamp(u_ring.z * ringDensity(rr), 0.0, 1.0);
-#endif
+  vec3 ringCol = own1.rgb;
 #ifndef SUNS
+  float lit = ringLitBy(xr, l, u_sunAng, dot1, rd, den);
 #ifdef BALLS
-  float lit = ringLitBy(xr, l, u_sunAng, tr * 2.0 * u_tanHalf / u_res.x) * (u_bodyN.w > 0 ? keptOn(xr, u_bodyN.w).x : 1.0);
-#else
-  vec3 cp; vec2 sh = sphere(-xr, l, u_Rg, cp);           // the planet's shadow on the rings
-  float lit = sh.x > 0.0 ? 0.0 : 1.0;
+  if (u_bodyN.w > 0) lit *= keptOn(xr, u_bodyN.w).x;
 #endif
   float back = pow(max(dot(rd, l), 0.0), 6.0);
-#endif
-  vec3 ringCol = u_hasRingTex > 0.5 ? texture(u_ringTex, vec2((rr - u_ring.x) / (u_ring.y - u_ring.x), 0.5)).rgb : u_ringCol;
-  // (D447) Saturn's picture of its rings, as another colour: its light and shade (0.124 its mean), the colour chosen.
-  if (u_hasRingTex > 0.5 && u_ringTint > 0.5) ringCol = u_ringCol * dot(ringCol, vec3(0.2126, 0.7152, 0.0722)) / 0.124;
-#ifdef FACES
-  ringCol = own1.rgb;
 #endif
 #ifdef SUNS
   // (D1120) Several suns, each by one star's rule (below), with the planet's shadow it casts.
@@ -2059,23 +2016,17 @@ vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
   vec3 left = u_bodyN.w > 0 ? keptOn(xr, u_bodyN.w) : vec3(1.0);
 #endif
   for (int i = 0; i < u_sunN; i++) {
-#ifdef BALLS
     vec3 lm = u_sunP[i].xyz;
-    float lit = ringLitBy(xr, lm, u_sunP[i].w, tr * 2.0 * u_tanHalf / u_res.x) * of3(left, i);
-#else
-    vec3 lm = u_sunP[i].xyz, cpm; vec2 sm = sphere(-xr, lm, u_Rg, cpm);
-    if (sm.x > 0.0) continue;
+    float lit = ringLitBy(xr, lm, u_sunP[i].w, dot1, rd, den);
+#ifdef BALLS
+    lit *= of3(left, i);
 #endif
 #ifdef FACES
     vec2 on1 = ringSun(dot(lm, u_pole), den, a); float m0 = on1.x, side = on1.y;
 #else
     float m0 = abs(dot(lm, u_pole)), side = dot(lm, u_pole) * den < 0.0 ? 1.0 : 0.8 * (1.0 - a);
 #endif
-#ifdef BALLS
     rc += ringCol * u_sunEs[i].rgb * (lit * side) * (2.0 * m0 / (m0 + muV + 1e-3) + 1.5 * pow(max(dot(rd, lm), 0.0), 6.0)) / PI;
-#else
-    rc += ringCol * u_sunEs[i].rgb * side * (2.0 * m0 / (m0 + muV + 1e-3) + 1.5 * pow(max(dot(rd, lm), 0.0), 6.0)) / PI;
-#endif
   }
 #else
   float mu0 = abs(dot(l, u_pole)), muV = abs(den);

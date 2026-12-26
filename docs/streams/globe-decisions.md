@@ -3,6 +3,24 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1225. Saturn's rings: no stairs, no weave (26 December 2026)
+
+**Why.** Seen from afar as the screen shows them (one dot of the picture at a time), Saturn's rings had stairs along both edges and along the
+planet's shadow on them; their bands broke into a weave where they run aslant over the picture's dots, and the thin gap (Encke's) into dashes. Their
+shadow on the ball had the same weave. A picture saved had less of it: it is drawn twice as large first.
+
+**What.** The rings of the user's own worlds had a soft rule already (D1200): a dot of the picture takes the mean of the rings over its own width there,
+out of their picture's coarser copies. Saturn now has it too, in its own colours; the hard rule is gone (`ringDensity`), so there is one rule for the rings
+seen, for their shadow on the world and for all worlds. The planet's shadow on the rings is as soft as one dot is wide *there*, seen aslant
+(`ringSlant`), and is reckoned with a straight edge: the rule for two discs loses its digits with a Sun 0.05 degrees wide behind a ball of 40 (it left
+stairs of its own; first try).
+
+**Checked.** In the app at 1,916 x 1,118, on the screen at rest and on the move, before beside now: Saturn from 4, 5, 7, 9 and 40 of its radii, by day, low
+over the rings and from the night side; enlarged ten times. A planet of one's own with rings, by day and low: the same but for the shadow's edge (and the
+stars in the blue edge, D1223). Tests: 211 and 48 pass.
+
+**Known.** Very close to the rings their bands are as fine as their picture (2,048 across), as before.
+
 ### D1224. A star's spots look like sunspots (26 December 2026)
 
 **Why.** Close by, a spot was a rounded square with a flat dark hole and a soft brown rim (found in step 6b's film).

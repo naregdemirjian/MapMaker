@@ -102,7 +102,7 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
   assert.ok(!FINAL_FS.includes('u_glareN') && FINAL_SUNS_FS.includes('u_glareN'));
   // (D1135) The bodies round a world are in their own kinds alone, each of those its kind with that part: a world without
   // neighbours is given no line of them.
-  for (const k of KINDS) for (const kept of ['uniform Bodies', 'keptOn', 'nightLight', 'ringGlow', 'shadeBall', 'ballsAt', 'ringLitBy']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('BALLS'), `${kept} in ${k}`);
+  for (const k of KINDS) for (const kept of ['uniform Bodies', 'keptOn', 'nightLight', 'ringGlow', 'shadeBall', 'ballsAt']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('BALLS'), `${kept} in ${k}`);
   assert.deepEqual(Object.keys(BALLS_TWIN).sort(), ['cities', 'citiesSuns', 'hot', 'hotSuns', 'invented', 'inventedSuns', 'planet']);
   // (D1187) A world that wears the real Earth is an invented planet's kind with its cities' lights, and no other of those holds a line of them.
   for (const [k, one] of [['cities', 'invented'], ['citiesSuns', 'inventedSuns'], ['citiesBalls', 'inventedBalls'], ['citiesSunsBalls', 'inventedSunsBalls']] as Array<[SceneKind, SceneKind]>) assert.deepEqual(SCENE_PARTS[k].filter((x) => x !== 'LIGHTS'), SCENE_PARTS[one], `${k} is ${one} with the cities`);
@@ -232,6 +232,22 @@ test('a star\'s spots have a ragged heart and threads round it, finer than the p
     // The nearest spot is found in a loop that ends at a uniform, and drawn once after it (Direct3D would write out one drawn in the loop six times).
     assert.ok(!/for \([^]*?spotOn\([^]*?\}/.test(src.slice(src.indexOf('vec3 shadeStar('), src.indexOf('vec2 spot = '))), k);
   }
+});
+
+test('every world\'s rings are drawn by one rule, soft by the dots of the picture: over the world, as a shadow on it, and in its shadow (D1225)', () => {
+  for (const k of KINDS) {
+    const src = compositeShader(k), has = SCENE_PARTS[k].includes('RINGS');
+    for (const said of ['vec4 ringsOver(', 'float ringLitBy(', 'float ringSlant(', 'vec4 ringAt(']) assert.equal(src.includes(said), has, `${said} in ${k}`);
+    if (!has) continue;
+    // No edge cut dot by dot, no picture of a ring read at its finest from afar, and the planet's own shadow on them reckoned with a straight edge (a Sun
+    // as small as Saturn's behind so large a ball takes more digits than a card has).
+    assert.ok(!/rr > u_ring\.x|texture\(u_ringTex/.test(src), k);
+    assert.equal((src.match(/\bringShade\(u_pole, /g) ?? []).length, 1, k);
+    const lit = src.slice(src.indexOf('float ringLitBy('), src.indexOf('vec4 ringAt('));
+    assert.ok(!lit.includes('discCover(') && lit.includes('sqrt(max(1.0 - t * t, 0.0))'), k);
+  }
+  // Saturn's own colours (its picture's) for Saturn; another world's in the colour chosen.
+  assert.match(compositeShader('planetBalls'), /u_hasRingTex > 0\.5 && u_ringTint < 0\.5 \? vec3\(-1\.0\) : u_ringCol/);
 });
 
 test('an invented planet\'s clouds have their height close in alone, and by the dots of the picture shown (D1087)', () => {
