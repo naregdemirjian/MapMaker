@@ -163,3 +163,16 @@ test('rings just given to a world are brought into view where they cannot be see
   // The planet as it opens, from the south, looked past, or with a wide lens: they are seen, nothing moves.
   for (const v of [C.overPlace(20, 21, 2.6 * 6371, 0, -90, 58), C.overPlace(20, -30, 4 * 6371, 0, -90, 58), C.overPlace(20, 12, 5 * 6371, 0, -80, 58), C.overPlace(-60, 60, 2 * 6371, 0, -90, 84)]) assert.equal(C.toSeeRings(v, 1.4, 2.3, 1.2, 1), null);
 });
+
+test('(D1250) the hour a look of the star’s light is given: the place’s morning, for its night lines the evening; on the same day; none where it is so already or never is', () => {
+  const day = Date.UTC(2000, 0, 1), min = 60_000, over = (lon: number, lat: number) => (t: number) => 90 - arc(subSolar(new Date(t)), [lon, lat]);
+  for (let lon = -180; lon < 180; lon += 24) for (const lat of [-35, 0, 45]) {
+    const h = over(lon, lat), night = [0, 6, 12, 18].map((x) => day + x * 60 * min).find((t) => h(t) < -10)!, noon = [0, 4, 8, 12, 16, 20].map((x) => day + x * 60 * min).find((t) => h(t) > 10)!;
+    const t = C.hourBy(h, night, day)!, d = C.hourBy(h, noon, day, true)!;
+    assert.ok(t >= day && t < day + 86_400_000 && d >= day && d < day + 86_400_000, 'the same day');
+    assert.ok(h(t) > (lat > 40 ? 15 : 35) && h(t) < 45 && h(t + 5 * min) >= h(t) - 0.05, `morning at ${lon}, ${lat}: ${h(t).toFixed(1)}`);
+    assert.ok(h(d) < -25 && h(d) > -40 && h(d + 5 * min) < h(d) + 0.1, `evening at ${lon}, ${lat}: ${h(d).toFixed(1)}`);
+    assert.equal(C.hourBy(h, noon, day), null, 'by day already'); assert.equal(C.hourBy(h, night, day, true), null, 'night already');
+  }
+  assert.equal(C.hourBy(over(20, 80), day + 43_200_000, day), null, 'a night of months'); assert.equal(C.hourBy(over(20, -80), day, day, true), null, 'a day of months');
+});

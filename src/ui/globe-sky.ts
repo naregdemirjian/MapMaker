@@ -149,8 +149,8 @@ export async function findMeeting(of: (p: Pair, from: number, dir: 1 | -1, years
 /** What a meeting is, in words. */
 export function meetingWords(m: Meeting, list: readonly Listed[], home: { name: string } | null): string {
   const name = (id: number) => list.find((o) => o.id === id)?.name ?? '?', KIND: Record<string, string> = { total: 'Total', annular: 'Ring-shaped', partial: 'Partial', penumbral: 'Faint (penumbral)' };
-  // (Of several suns: which one's light it loses; the others light it still.)
-  if ('on' in m.pair) return `${KIND[m.type] ?? 'Partial'} eclipse of ${name(m.pair.on)} in ${home?.name ?? 'this world'}’s shadow${list.filter((o) => o.kind === 'sun').length > 1 ? ` from ${name(m.pair.of)}` : ''}`;
+  // (Of several suns: which one's light it loses; the others light it still. D1252: said as what stands before what.)
+  if ('on' in m.pair) return `${KIND[m.type] ?? 'Partial'} eclipse of ${name(m.pair.on)}${list.filter((o) => o.kind === 'sun').length > 1 ? `: ${home?.name ?? 'this world'} hides ${name(m.pair.of)} from it` : ` in ${home?.name ?? 'this world'}’s shadow`}`;
   const f = name(m.pair.front), b = name(m.pair.back), star = list.some((o) => 'back' in m.pair && o.id === m.pair.back && o.kind === 'sun');
   if (m.type === 'transit') return `${f} crosses ${b}`;
   if (star) return `${KIND[m.type] ?? 'Partial'} eclipse of ${b} by ${f}`;

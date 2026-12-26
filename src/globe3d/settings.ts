@@ -238,6 +238,8 @@ export interface Stats {
   drawn: number;
   /** (D1001) The light the world shown gets from its star (the Earth's sunlight 1), and how far the eye has opened in the dark (stops). */
   light: number; eyeStops: number;
+  /** (D1252) In a solar system of the user's own: the stars that light the world the camera is at, the strongest first, and over which place each stands (no name: the light lent to a system without a star). */
+  over?: Array<{ name: string; lon: number; lat: number }>;
   /** (D1120) The light from each of its suns, the strongest first, where the globe shows it with two or more. */
   suns?: number[];
   /** (D1007) The card is preparing the drawing of a kind of world shown for the first time: nothing of it is drawn yet. */

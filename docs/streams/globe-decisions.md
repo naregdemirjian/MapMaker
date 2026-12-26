@@ -3,6 +3,39 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1252. The clock and the eclipses name the star (26 December 2026)
+
+**Why.** On an own world with two stars the clock said "the Sun 63° up"; nobody knew which. Beside it stood "20:50" in full daylight, which reads as the hour of the place and is not. And an eclipse was called
+"Total eclipse of Pim in Tirra's shadow from Vela B".
+**What.** From the ground: "Vela 59° up in the south-west · Vela B 42° up in the east" (the stars that are up; none is: the strongest and how far under the horizon). From space: "Vela over 0°, 28° E". The hour
+reads "22:05 world time", as on the Earth, and says on hover that morning and evening at a place go by its star. The eclipse: "Total eclipse of Pim: Tirra hides Vela B from it"; with one star as before.
+**Left**: an hour of the place itself. A world's day is of its own length, and its hours would be another clock beside the first.
+
+### D1251. The land in detail is asked for on the globe too (26 December 2026)
+
+**Why.** A planet made by the planet maker first has only the rough ground of its history: seen on the globe, flat patches of colour with straight edges. The offer to make its land in detail stood on its flat map
+alone; one who goes from the system to the globe never met it, and took the rough land for the globe's best.
+**What.** A line on the globe where such a world is looked at: "Tirra's land is still rough · Make the land in detail (about 3 minutes)", with × to put it away. It is the same work as on the flat map,
+goes on in the background with its progress at the foot of the window, and the globe shows the new land when it is there. No line where the land is made, is being made or waits, nor on the ground.
+
+### D1250. A look of the star's light opens by its light (26 December 2026)
+
+**Why.** "Photo" is the look by day and by night. Opened at 21:57 with the place in the middle in the night it was a black ball; "Night lines" at noon showed no lights.
+**What.** Until the user has set the clock (its hour, its speed, an eclipse), a change of the look, and the first sight of a map, take the place under the camera to its own morning, the star some 40° up; "Night
+lines" to its evening. On the same day; nothing changes where it is so already, in space, on the ground, or while the clock runs. Once the clock is set by hand it stays as set.
+**Seen** on the Earth over Mali: Photo 10:10, Night lines 19:50; set to 23:00 by hand, it stays.
+
+### D1249. "Night lines" are seen (26 December 2026)
+
+The borders of the look made for them were 30 to 50 of 255 bright beside city lights of 200 and more. They now glow amber, clearly brighter than the dark land and quieter than the cities (strength 1.8 → 6).
+
+### D1248. With sizes enlarged each star shines as large as it is shown (26 December 2026)
+
+**Why.** "Sizes: Enlarged" makes the stars of a system large enough to be seen beside their planets. The light was weighed by their true sizes: a Sun-like star beside a red giant 20 au away came out a dull brown disc.
+**What.** Where the sizes are enlarged, each star's share of the light goes by the size it is shown at. The Sun-like star is white again, the giant golden, and planets are lit by their own star. True
+sizes, and systems with one star, as before.
+**Not kept**: only the brightness of the discs changed. The star was white, but a flat button without its glow, and the planets were still lit from the giant's side.
+
 ### D1247. No weave over open sea (26 December 2026)
 
 **Why.** Seen at rest over any world with air: a fine weave over the open sea, neighbouring dots some 8 of 255 apart in blue, 17 at most. The places at which the air is asked for its light along each line of

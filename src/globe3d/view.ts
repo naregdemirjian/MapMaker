@@ -589,19 +589,11 @@ export class GlobeView {
    * up; or (`dark`) its evening, the star well down. Null: it is so already, or never in that time.
    */
   hourFor(from: number, dark = false): number | null {
-    const w = this.world(), up = A.normalize(this.view.pos), goal = dark ? -32 : 40;
-    const high = (t: number): number => {
+    const w = this.world(), up = A.normalize(this.view.pos);
+    return C.hourBy((t) => {
       const suns = w.id === 'earth' ? [C.placePoint(...subSolar(new Date(t)), 0)] : this.around(w, t).suns.filter((s, i, all) => i === 0 || s.S > 0.1 * all[0].S).map((s) => this.onGlobe(s.at, t));
       return Math.asin(Math.max(-1, ...suns.map((s) => Math.min(1, A.dot(A.normalize(s), up))))) / RAD;
-    };
-    const fits = (h: number) => (dark ? h < -8 : h > 6);
-    if (fits(high(this.settings.time))) return null;
-    let best: number | null = null, off = Infinity;
-    for (let i = 0; i < 144; i++) {
-      const t = from + i * 600_000, h = high(t), o = Math.abs(h - goal) + (high(t + 60_000) < h === dark ? 0 : 5);
-      if (fits(h) && o < off) { best = t; off = o; }
-    }
-    return best;
+    }, this.settings.time, from, dark);
   }
   /** The next time a pair stands in line after `from` (the last before it: `dir` -1), within `years`: null: not then. */
   meetingOf(pair: Pair, from: number, dir: 1 | -1, years: number): Meeting | null {
@@ -2083,11 +2075,13 @@ export class GlobeView {
     const date = new Date(this.settings.time);
     const w = this.world(), earth = w.id === 'earth';
     const [sunLon, sunLat] = earth ? subSolar(date) : subSolarOn(w, A.moment(date).jdTT);
+    const over = !this.sys || this.sys.flight || !(this.sys.at > OUTSIDE) || this.worn.body !== this.sys.at ? undefined : this.around(w, this.settings.time).suns.filter((s, i, all) => i === 0 || s.S > 0.003 * all[0].S)
+      .map((s) => { const p = this.onGlobe(s.at, this.settings.time); return { name: s.name, lon: Math.atan2(p[1], p[0]) / RAD, lat: Math.asin(p[2] / A.len(p)) / RAD }; });
     this.o.onStats({
       fps: moving ? Math.round(1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length)) : null,
       longest: moving ? Math.round(Math.max(...gaps)) : null,
       gpuMs: this.renderer.gpuMs, scale: this.scale, kind: this.kind,
-      altitude: C.altitude(this.view) * (w.R / A.R_EARTH), lon, lat, sunLon, sunLat, moonDays: earth ? moonAge(date) : NaN,
+      altitude: C.altitude(this.view) * (w.R / A.R_EARTH), lon, lat, sunLon, sunLat, ...(over?.length ? { over } : {}), moonDays: earth ? moonAge(date) : NaN,
       software: this.renderer.software, card: this.renderer.card, drawn: this.drawn,
       light: earth ? 1 : w.light(A.moment(date).jdTT), suns: this.sunsAt(w, this.settings.time)?.map((s) => s.S), eyeStops: this.eye.stops, preparing: this.preparing && !this.failed,
       stands: this.stands, ground: this.hasGround(), ringed: this.ringed(), whole: this.sys?.at === OUTSIDE && this.fitted?.moves === this.moveCount,

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, HEAT_GLOWS, heatGlowName, lightText, presetsFor, lampLit, CLOCK_RUNS, CLOCK_OUTSIDE, OUTSIDE, WORLD_LOOK_KEYS, PLAIN_LOOK, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
-import { EmptySystem, GlobeWorlds, hereIn, seenIn, WorldPick, WorldSelect } from './GlobeWorlds.tsx';
+import { EmptySystem, GlobeWorlds, hereIn, RoughLand, seenIn, WorldPick, WorldSelect } from './GlobeWorlds.tsx';
 import { eachRow, earthMap } from '../globe-system-state.ts';
 import { useGlobe, askGround, forgetSpot, leaveGround, showRings, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
@@ -187,6 +187,7 @@ export function GlobePanel() {
             {g.ready && st?.preparing && <div className="globe-hint" data-testid="globe-preparing">Preparing the picture…</div>}
             {/* (D1212) The globe is there before the map is drawn for it: said until the map lies on it. */}
             {g.ready && g.map.coming && !solar && !away && <div className="globe-hint" data-testid="globe-map-coming">Drawing your map…</div>}
+            {g.ready && <RoughLand />}
             {/* (D548, planets-14) The help line on the first few visits; then behind a small ?. */}
             {helpFull ? <div className="globe-hint plan-away">{moveHelp}</div> : <Help label="How to move round the globe" className="globe-help plan-away">{moveHelp}</Help>}
           </div>
@@ -668,12 +669,18 @@ function moonText(days: number): string {
 const pad = (n: number) => String(n).padStart(2, '0');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-/** (D1204) Where the world's sun stands to one on the ground: how high, and toward where. */
-function sunOver({ lon, lat, sunLon, sunLat }: Stats, sun: string): string {
-  const R = Math.PI / 180, d = (sunLon - lon) * R, [a, b] = [lat * R, sunLat * R], up = Math.asin(Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(b) * Math.cos(d)) / R;
+/** (D1252) The stars over the world shown, by name, the strongest first, and over which place each stands. */
+const starsOver = (st: Stats) => (st.over ?? [{ name: '', lon: st.sunLon, lat: st.sunLat }]).map((x) => ({ ...x, name: x.name || 'the Sun' }));
+/** (D1204) Where its stars stand to one on the ground: each that is up, how high and toward where (none is: the strongest). */
+function sunsOver(st: Stats): string {
+  const all = starsOver(st).map((x) => sunOver(st, x)), up = all.filter((x) => x.up >= -1);
+  return (up.length ? up : all.slice(0, 1)).map((x) => x.words).join(' · ');
+}
+function sunOver({ lon, lat }: Stats, star: { name: string; lon: number; lat: number }): { up: number; words: string } {
+  const R = Math.PI / 180, d = (star.lon - lon) * R, [a, b] = [lat * R, star.lat * R], sun = star.name, up = Math.asin(Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(b) * Math.cos(d)) / R;
   const toward = Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d)) / R;
-  if (Math.abs(up) < 1) return `${sun} on the horizon`;
-  return up < 0 ? `${sun} ${Math.round(-up)}° under the horizon` : up > 80 ? `${sun} overhead` : `${sun} ${Math.round(up)}° up in the ${['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((toward + 360) / 45) % 8]}`;
+  const words = Math.abs(up) < 1 ? `${sun} on the horizon` : up < 0 ? `${sun} ${Math.round(-up)}° under the horizon` : up > 80 ? `${sun} overhead` : `${sun} ${Math.round(up)}° up in the ${['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((toward + 360) / 45) % 8]}`;
+  return { up, words };
 }
 
 /**
@@ -697,8 +704,8 @@ export function GlobeTimePanel() {
   const minutes = Math.floor((s.time - dayStart) / 60000);
   const play = (v: number) => { setPick(v || pick); setGlobe({ speed: v }); };
   const isoDate = `${String(d.getUTCFullYear()).padStart(4, '0')}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-  const own = s.world === 'invented', suns = own ? system?.rows.filter((r) => r.kind === 'star') : undefined;
-  const sky = stats && !ball ? `The Sun overhead at ${place(stats.sunLon, stats.sunLat)}${!own && Number.isFinite(stats.moonDays) ? ` · ${moonText(stats.moonDays)}` : ''}` : '';
+  const own = s.world === 'invented', stars = stats && !ball ? starsOver(stats) : [];
+  const sky = stats && stars.length ? `${stars.map((x) => `${x.name.replace('the Sun', 'The Sun')} overhead at ${place(x.lon, x.lat)}`).join(' · ')}${!own && Number.isFinite(stats.moonDays) ? ` · ${moonText(stats.moonDays)}` : ''}` : '';
   if (!open && !s.speed) {
     return (
       <div className="globe-time globe-time-small" data-testid="globe-time">
@@ -721,9 +728,9 @@ export function GlobeTimePanel() {
             if (m) setGlobeTime(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + (s.time - dayStart));
           }} title="The day" data-testid="globe-day" />
         : <button className="small link" onClick={() => setDating(true)} title="The day: click to change it" data-testid="globe-date">{d.getUTCDate()} {MONTHS[d.getUTCMonth()]} {d.getUTCFullYear()}</button>)}
-      {!whole && <><input className="globe-clock" type="range" min={0} max={1439} step={1} value={minutes} onChange={(e) => setGlobeTime(dayStart + Number(e.target.value) * 60000)} title={own ? 'The time of day: drag to sweep day and night round the planet' : 'The time of day (world time, as at Greenwich): drag to sweep day and night round the Earth'} data-testid="globe-time-of-day" />
-      <span className="globe-date" title={own ? undefined : 'World time, as at Greenwich'}>{pad(d.getUTCHours())}:{pad(d.getUTCMinutes())}{own ? '' : ' world time'}</span></>}
-      {(own || stands) && stats && !ball && <span className="muted globe-sun">{stands ? sunOver(stats, suns?.length === 1 ? suns[0].name : 'the Sun') : <>the Sun over {place(stats.sunLon, stats.sunLat)}</>}</span>}
+      {!whole && <><input className="globe-clock" type="range" min={0} max={1439} step={1} value={minutes} onChange={(e) => setGlobeTime(dayStart + Number(e.target.value) * 60000)} title={own ? 'The time of day (world time, the same all over the planet): drag to sweep day and night round it' : 'The time of day (world time, as at Greenwich): drag to sweep day and night round the Earth'} data-testid="globe-time-of-day" />
+      <span className="globe-date" title={own ? 'World time: the globe’s clock, the same all over the planet. Morning and evening at a place go by its star.' : 'World time, as at Greenwich'}>{pad(d.getUTCHours())}:{pad(d.getUTCMinutes())} world time</span></>}
+      {(own || stands) && stats && !ball && <span className="muted globe-sun">{stands ? sunsOver(stats) : stars[0] && <>{stars[0].name} over {place(stars[0].lon, stars[0].lat)}</>}</span>}
       <button className="small" onClick={() => setGlobeTime(Date.now())} title="The moment now" data-testid="globe-now">Now</button>
       {!s.speed && <button className="small icon-only" onClick={() => setOpen(false)} title="Fold the clock to its button" aria-label="Fold the clock" data-testid="globe-clock-close"><Icon name="close" size={12} /></button>}
     </div>
