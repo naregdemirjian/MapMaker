@@ -41,5 +41,20 @@ know wormholes (`src/world-model/routes.ts`); a solar system of the user's own h
 
 ## Where things stand
 
+Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
+
 - 26 December 2026: set up by the control room. The branch starts from the joined copy. **Planning only**: nothing is
   built until the user has seen the plan and said yes.
+- 26 December 2026: **the plan and its pictures are ready** (D14000): `docs/research/space-objects/PLAN.md`, eleven
+  pictures beside it. Shown to the user. **Waits for the user**, five choices (the plan's section 9): how a black hole
+  looks on a map; a quasar's light on a star map; a shape or a picture for own things; whether planets round one follow;
+  what comes first. Their answers go here, in their own words.
+- For the area Star maps (6), found on the way: a star far brighter than its field allows (past -15; seen at -26.7) breaks
+  Deep space's dust: `docs/research/space-objects/fault-too-bright-star.jpg`. Nobody meets it by the field.
+
+## Whose files the steps need (the plan's section 7)
+
+The area has no files of its own in `src/` yet. Steps 1 and 2: Solar system (5), a few lines in Globe (1) and in the links
+(`src/domain/links.ts`, shared). Steps 3 and 6: Star maps (6). Step 4: Star maps and the links. Step 5: both. Step 7: Globe,
+after its own steps 8 to 10. A planet's light round a black hole: Map Studio (4), whose the planets' engine is. Each is
+agreed with that area's page before it is touched.
