@@ -99,7 +99,7 @@ const opt = (k: string): GalaxyOption => galaxyOption(k)!;
 /** A design's six fields, as a galaxy map keeps them beside it. */
 const sixOf = (d: Design): Partial<GalaxySettings> => { const x = summaryOf(d); return { seed: x.seed, systems: x.systems, arms: x.arms, pitch: x.pitch, radiusLy: x.radiusLy, bar: x.bar }; };
 
-/** A new galaxy's settings: the New map page's (today's kind of galaxy), with its own record (D901). */
+/** A new galaxy's settings: the New map page's, with its own record (D901). */
 const newGalaxy = (): GalaxySettings => newStudioGalaxy();
 
 const num = (n: number) => Math.round(n).toLocaleString('en-GB');
@@ -723,7 +723,7 @@ export function GalaxyStudio() {
           : <div className="gs-nogl" data-testid="gs-no-3d">
             <p><b>This computer cannot draw galaxies in three dimensions here</b> (its graphics card, or the browser, does not offer it), so the studio cannot show your galaxy.</p>
             {/* (D507, galaxystudio-1) The button only closes the studio: it says so. */}
-            <p>On the New map page, “Make one now” makes today's kind of galaxy without it.</p>
+            <p>On the New map page, “Make one now” makes a galaxy without it: its map shows a painted picture.</p>
             <button className="primary" onClick={close} data-testid="gs-make-now">Back to the New map page</button>
           </div>}
       </main>

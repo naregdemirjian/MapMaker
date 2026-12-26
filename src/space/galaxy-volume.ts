@@ -2234,8 +2234,8 @@ export class GalaxyVolume {
     if (draws6(g) && !this.six?.failed(plan6Key(g))) {
       // (D3020) look 6: a soft picture of the very galaxy that is made as the dials rest
       // (D3029: a frame counts beside a render too, or the page's own drawing would be taken for the soft picture's cost, and that grow without end)
-      const held = this.finals.size > 0; this.frame(now); if (!held) this.before6();
-      const r = this.view6Of().view(plan6Key(g), () => plan6Of(g), finesOf(g), look, view, k, false, now, held, true, !!o.again);
+      const held = this.finals.size > 0, six = this.view6Of(), cost = six.beside; this.frame(now); if (!held) this.before6();
+      const r = six.view(plan6Key(g), () => plan6Of(g), finesOf(g), look, view, k, false, now, held, true, !!o.again); this.heldSpent += six.beside - cost;
       // (D3029: its samples as the old looks count them, by how far the finished galaxy is: the bar under the picture goes by them)
       const all = DETAIL.work.samples; return r && { canvas: r.canvas, samples: r.done ? all : r.samples && Math.min(Math.max(Math.round(r.share * all), 1), all - 1), done: r.done, draft: 'quick', shown: r.samples ? 1 : 0, full: !r.draft, fresh: r.fresh, ...(held ? { held } : {}) };
     }

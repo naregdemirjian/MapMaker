@@ -176,6 +176,7 @@ export class Ready6 {
   light(f: Light6, h: Held6, e: Eye6, look: Look6, o: { lifted: boolean; from?: number; to?: number; of?: number; big?: number }): PhotoJob[] {
     const { card } = this, d = deepIn(h, e), set = this.resting, key = eyeKey(e), seen = [key, d.young].join(), { from = 0, to = 1, of = SAMPLES.length } = o, lifted = o.lifted && h.lifted ? 'still' : null, met = lifted ? metJobs(card, h.lifted!, e, eyeValues(e), h.facts.warp, key, h.facts.own?.side) : [], left = leftOf(d, look.stars, h.facts.thrown);
     const first = from ? [] : [
+      once(() => { f.under = ''; }),
       ...(set.deep === seen ? [] : [once(() => { set.deep = ''; }), ...set.stars.count(h, e, d), once(() => { set.deep = seen; })]),
       raysJob(card, h, e, look, left, { light: f.smooth, through: f.through }, { lifted }), emptyJob(card, f.points), emptyJob(card, f.heaven),
       ...set.stars.draw(h, e, look, d, f.points, { lifted }), ...aroundJobs(card, h, e, f.through, f.points), this.sky.draw(e, f.through, 1, f.heaven, o.big),
@@ -291,6 +292,8 @@ export class Galaxy6 {
 /** The pictures a photograph's light is taken in, for one size: the smooth light, the points, the sky, what the dust leaves of that; one sample more. */
 export class Light6 {
   readonly w: number; readonly h: number; readonly smooth: Pic; readonly points: Pic; readonly heaven: Pic; readonly through: Pic; protected card: Card6; private more: Pic | null = null;
+  /** Which sky the studio's soft picture has left in `heaven`, seen how ('': another's, or none). */
+  under = '';
   constructor(card: Card6, w: number, h: number) {
     const gl = card.gl;
     this.card = card; this.w = w; this.h = h; this.smooth = card.pic(w, h, gl.RGBA16F, true); this.points = card.pic(w, h, gl.RGBA16F, true); this.heaven = card.pic(w, h, gl.RGBA16F, true); this.through = card.pic(w, h, gl.RGBA8, false);
