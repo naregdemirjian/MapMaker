@@ -3,6 +3,70 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1192. Without a graphics card a flight no longer stands still; a place kept on the way out opens as it was (26 December 2026)
+
+**Why.** The check `globe` on Windows, where a processor draws, failed three times: on the way out, or on a flight between two worlds, the picture
+stood still for 0.9 to 1.5 s (its limit: half a second and three usual waits).
+**The cause**, by the browser's trace and by asking the card when it was done with each picture: the pictures were handed over faster than they
+could be drawn. Up to nine lay waiting (1.9 s), and the browser, which draws the page with the same processor, waits for all of them whenever it
+shows letters or the page anew. And a picture that took over a quarter of a second was taken for a pause: the globe stayed as fine as at rest.
+**What.** Where a processor draws (`renderer.software`): no third picture while it still has two (`mark`, `behind`; asked where the globe calls for
+its next picture by itself; a change of its box is drawn at once as before). A picture that takes long is counted, and the fineness goes down at once
+by as much as it is too slow (`src/globe3d/pace.ts`). **On a graphics card nothing changes**: the same rule in the same steps (a test holds it).
+First tried and kept: each map further out is drawn once where nobody sees it, in a quiet moment before its sky is made (`tryOutward`; 0.08 s for a
+star map with countries, 0.10 for a galaxy): a galaxy's picture got its drawing context in the middle of the flight (0.6 s). Alone it was not enough.
+
+| The longest wait for a picture | to the star map | on to the galaxy | home | between two worlds |
+|---|---|---|---|---|
+| Windows, before (the worst of three runs; the way: 19 s, 8.6, 18; 11.5) | 1.53 s | 0.54 | 0.86 | 1.39 |
+| Windows, now (12.5 s, 6.7, 14.3; 8.6) | 0.50 s | 0.33 | 0.32 | 0.53 |
+| Here, before (the way: 24 s, 8.5, 16) | 1.01 s | 0.28 | 0.46 | |
+| Here, now (12 s, 7.6, 15.6) | 0.37 s | 0.24 | 0.32 | |
+
+The globe turned by hand at a world here: a picture every 0.14 s, it was 0.44. **Not kept**: pushing each picture on to the processor at once; the
+page's own drawing, by the same processor, then took twice as long (a galaxy 0.09 s for 0.045).
+**Also mended.** A view kept while the camera flew to a map further out (the window closed then, or a view saved) opened in black nowhere,
+"75,370,952 light-years" off: its goal's name with the system's numbers. It opens as it was now, and a view kept too far out opens on all of what
+the camera is at. On the first visits, in a narrower window, the distance lay over the line of help; they stand apart now.
+**To look into such a thing again**: each flight's log in the check says how long the card had with each picture round the longest wait.
+`[globe: traced]` in the last commit's message has the whole check trace its flights; `[globe: outward]` runs the way out alone, traced, in four
+minutes (it then always ends as failed, for a part is no check).
+
+### D1191. Step 7 proved: the sheet, the film, the rest as it was, speed, memory, Windows (26 December 2026)
+
+**Seen** (`overhaul/step7/`, made in the app at 1,916 × 1,118): `way-out-and-skies.jpg` (six stills from the ground of a planet to its galaxy; the
+sky from the galaxy's middle, arm and edge beside today's; the star map's neighbours; the real Earth in an own system), `out-and-home.mp4` (17 s,
+as a card that keeps up shows it: no jump from picture to picture), `stars-round-the-sun.jpg` (before, now).
+
+| As before | against the build of 25 December (850f9e41) |
+|---|---|
+| The real Earth, Mars, Jupiter, Saturn (10 views) | the same dot for dot |
+| A planet without links (3), a system linked no further (8) | the same dot for dot |
+| The Earth's own way out (8) | 6 the same; the two between the stars have the new list (D1188): 0.3 and 3 % of the dots |
+| The 54 programs there were | the same letter for letter; four new ones, for the real Earth in an own system |
+
+| Speed (here a processor draws; window 1,258 × 936) | |
+|---|---|
+| The way out, the first time | 8.8 s to the star map, 6.0 s on to the galaxy, 11.9 s home: a picture every 0.14 s, the longest wait 0.21 s |
+| One picture at full fineness | whole system 302 ms, star map 256, galaxy 124; the Earth's globe 268: never dearer than the dearer of two views |
+| The globe's own work over 50 ms on the way | none. The maps' own drawing holds longer now and then (countries 111 ms, a galaxy's picture 184), there as in their own views and on the Earth's globe before; it is other areas' code and was only read |
+| A sky made | 15 to 27 s with three workers; nothing of it over 50 ms on the page; the globe turned meanwhile is as fast as without |
+| Memory | on the card 547 MB with a world and a place's sky (60 of them the sky), the same after six places; while one is made some 150 MB a worker, given back after |
+
+**Mended on the way**: while the globe was moved all workers went on with half the pieces each; now half of the workers do, so that processors are free
+for the picture. Six workers at most (it was eight).
+**The first way out on Windows** stood still for up to 1.5 s, and the check failed by it: D1192.
+**Windows**: the check `globe` passes (13 minutes; four processors, no card). In it a sky is made in 29.7 s: 606,368 stars, 101 neighbours, 62 MB on the
+card. Its 48 pictures looked at; none has changed by the last mend (one level of 255 at most, but for the hour in the window's picture).
+**Tests**: all 2,782 pass; type check, build.
+**Not good enough yet.** While a star map with countries or a galaxy comes over, its own drawing holds the page for 0.1 to 0.2 s now and then (above).
+The neighbours have no names in the sky. What is painted by hand on a galaxy's picture, its halo and its clusters are not in its sky.
+**For later**: the sky takes the arms as today's look draws them (`paintedArms`). When the galaxies' new look (D3008) is switched on for the user's own
+galaxies too, compare a place's sky with the map again.
+**Found, older**: near the ground the stars and the band show through the blue of the day's edge (today's own sky too).
+The real Earth's pictures (350 MB) are on the card on every globe (D1168).
+**A guess**: a real card's speed; that a computer of eight processors needs 10 to 15 s for a sky.
+
 ### D1190. The old stars of the user's own galaxies are golden; a view kept far out bears its map's name (26 December 2026)
 
 **Why.** Seen while the sheet was made. From a place near a galaxy's middle the whole sky was mauve. The maker gives the middle's old stars the
@@ -70,8 +134,8 @@ of the real nearby stars: the real band and the real bright stars, the near ones
 **Without a link: today's sky, the same files.** Until a new sky is there, today's; then softly over (1.2 s). No setting, no button.
 **How** (for whoever goes on). `sky-place.ts` keeps the maker's galaxy, clouds and laws and asks them far less often: the light in 30 shells outward
 at every fourth dot and drawn between, the clouds at every dot, blocks without dust at every second. Pieces of 128 dots go to as many workers as
-the computer has processors less one (8 at most; half of them while the globe is moved). It is kept on the computer (12 skies, 4 to 9 MB each; the
-one not looked at longest goes). `globe-place-sky.ts` says which sky the links ask for; `sky-near.ts` the neighbours; `sky-field.ts` draws it.
+the computer has processors less one (six at most; half of them while the globe is moved). It is kept on the computer (12 skies, 4 to 9 MB each;
+the one not looked at longest goes). `globe-place-sky.ts` says which sky the links ask for; `sky-near.ts` the neighbours; `sky-field.ts` draws it.
 **Two looks mended** (a place's sky only): clouds strewn one by one made a lane of equal blots, so they are now carried together into greater ones
 with gaps between, as the gas is within each (D1049); and the gas in a galaxy's very middle, seen from near it a field of specks, is made of clouds.
 

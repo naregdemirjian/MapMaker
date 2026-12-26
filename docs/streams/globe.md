@@ -463,6 +463,22 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   worry about it moving, it's too much." Drift, travelling storms and seasons passing into each other are not to be built;
   its session was stopped, nothing of it was pushed. What the page says "for 3b" is history. **Started: step 7**, outward
   along the user's links and the sky of where you are (D1185 to D1199). Then 8, 9, 10.
+- 26 December 2026, 05:54 UTC: **step 7, outward along the user's own links and the sky of where you are: built, proved, joined** (D1185 to
+  D1192; no switch, no setting; pictures and film: `docs/research/globe/overhaul/step7/`). **What the user sees**: round a solar system of one's
+  own the zoom goes on into the 3D star map and the galaxy it is linked to, and home again; each is that map's own view, read only, passing
+  softly over; the names stand in "Worlds", "Go to" and Camera, a click flies (4 to 9 s), and a ring with the system's name says where home is.
+  It ends where the links end. A flat star map with borders, and a link to "a place of its own", have no place in space: there a button opens
+  that map. A planet whose system is linked into a galaxy or a star map has **that place's sky** (the band as seen from there, the neighbouring
+  stars where they stand), made in the background in 15 to 30 s here and kept; until then today's sky. A map of the real Earth linked to a planet
+  of an own system **is the real Earth there**, cities at night and all. The stars round the Sun, far out, come from a list free of terms. **As
+  before**: the Earth, the real planets, a planet without links, a system linked no further: the same dot for dot; the 54 programs letter for
+  letter. **Measured**: nothing of the globe's own holds the page over 50 ms on the way or while a sky is made; the longest wait for a picture on
+  the way 0.21 s here; 60 MB on the card for a sky. **Windows**: the check `globe` passes, its pictures looked at (longest waits 0.3 to 0.5 s
+  without a graphics card; a sky in 30 s). **Not good enough yet**: the maps' own drawing holds the page 0.1 to 0.2 s now and then on the way
+  (countries, a galaxy's picture; so in their own views too, other areas' code); neighbours have no names in the sky; what is painted by hand on
+  a galaxy's picture, its halo and its clusters are not in the sky. **A guess**: a real card's speed; 10 to 15 s for a sky on eight processors;
+  that a list of facts from Wikidata is as free as it says. **Older, found**: near the ground the stars and the band show through the blue of the
+  day's edge; the real Earth's pictures (350 MB) are on the card on every globe.
 
 ## What the user asked for
 
@@ -629,6 +645,26 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `kit/system/README.md` (flights by numbers in half a minute; the app driven by jobs, a flight filmed picture by picture, jumps found
   in a film, what holds the page, the card's memory). In a software browser a flight lasts longer than on a card. **The Windows
   check flies too** (`e2e/globe-flight-card.ts`).
+- **Outward along the user's links, and the sky of a place (step 7, D1185 to D1192)**. **The way out**: which maps the links lead to is read from
+  the project in `src/ui/globe-outward.ts` (`outwardOf`: a 3D star map linked by a star, a galaxy linked by a star system, three at most; `then`:
+  what the links lead on to that cannot be flown to, a flat star map with borders or "a place of its own": a button opens that); where each lies
+  and how much of it shows at a distance is `src/globe3d/outward.ts` (numbers only, tested in Node); `SystemCamera` flies and turns the wheel
+  through them (`beyond`, `left`, `zoomed`); `globe-space.ts` `drawOutwardOn` has each drawn by the Space maps' own renderer, read only. **A map
+  further out is a place of the camera like a world, numbered under -1** (`levelId`: -2 the nearest): whoever asks where the camera is writes `at
+  <= OUTSIDE`, not `=== OUTSIDE`. Everything out there is told from the system's middle, never from the galaxy's (at 10^17 km the last digits are
+  planets wide). State: `state.system.out`, `then`, `level`. Test ids: `globe-fly-out-1`, `-2`. **The sky**: which one the links ask for, its
+  making, keeping and laying: `src/ui/globe-place-sky.ts` (`window.__globeSky()` tells its stage, times and neighbours); the maker
+  `src/globe3d/sky-place.ts` in workers (`sky-worker.ts`, a program of its own in `dist/ui/`), kept by `sky-keep.ts`, on the card by
+  `sky-field.ts`; the star map's stars: `sky-near.ts`. **A change to what a sky looks like needs `LAWS` one higher**, or kept ones stay as they
+  were; a change to `sky-maker.ts` or `sky-clouds.ts` must leave the app's own sky as it is (a test holds its clouds to known numbers). It reads
+  a galaxy's arms as today's look draws them (`paintedArms`): when the galaxies' new look (D3008) comes to the user's own galaxies, compare
+  again. **The real Earth worn by a world**: `World.wears`, the kinds `cities…` (12 to 14 pictures). **In quiet moments** (`awaitFaces` in
+  `globe-state.ts`), in this order: each map further out drawn once unseen (`tryOutward`: what a browser prepares at a first use is prepared
+  then), the place's sky, the neighbours' faces, the galaxy's fine picture; `window.__globeQuiet()` says `done`. **The kit**:
+  `kit/system/README.md`, its step 7 lines; `[globe: outward]` in the last commit's message has the Windows check run the way out alone, traced
+  (it then always ends as failed), `[globe: traced]` the whole check with its flights traced. **Where a processor draws** (`renderer.software`)
+  the globe is given no third picture while two are still to do (`mark`, `behind`), and its fineness while it moves is told in
+  `src/globe3d/pace.ts`; a test that moves the clock by hand sets `renderer.behind = () => false`.
 - **The eye's meter** is the fourth number of the scene's picture, carried down the bloom's copies and read back
   from the smallest (`meterBegin`, `meterPoll`; at once with `meterNow` for stills and films). `view.settled()`
   says when the picture on the screen is the eye's settled one: the kit's scripts wait for it. The map's own looks

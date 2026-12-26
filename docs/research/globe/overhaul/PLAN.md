@@ -167,7 +167,7 @@ size with this kit; type check, `npm test`, build; a decision entry; joined into
 | 4. Our own sky | NASA's and ESA's picture gone | 20 | 1 |
 | 5. Many bodies | moons, two suns, shadows, neighbours' light, plain balls, rings | 5, 6, 7, 18, 19, 33 | 3 |
 | 6. Your solar system on the globe (**built**, D1150, D1151, D1167 to D1175) | its Globe view; planets wearing their maps; flying between; clocks | 23, 24, 25, 27, 28 | 3 |
-| 7. Outward (**built**, D1185 to D1191) | the zoom along your links; the sky of where you are; sister worlds (with step 5) | 26, 21, 22 | 2 |
+| 7. Outward (**built**, D1185 to D1192) | the zoom along your links; the sky of where you are; sister worlds (with step 5) | 26, 21, 22 | 2 |
 | 8. Use | looks kept per planet in the project; the panel; views | 29, 30, 31 | 2 |
 | 9. The ground | reflection by kind of ground; mountain shadows | 16, 17 | 1 |
 | 10. Extras | films of systems; dust, aurora, lightning; standing on your planet | 32, 14, 15, 31 | 2 |
