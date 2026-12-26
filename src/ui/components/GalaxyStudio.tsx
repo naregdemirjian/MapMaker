@@ -56,7 +56,7 @@ const PAGES: Record<TopicId, { icon: IconName; title: string; line: string }> = 
   middle: { icon: 'eye', title: 'The middle', line: 'Its old stars: a round middle, and a bar across it.' },
   arms: { icon: 'arms', title: 'The arms', line: 'Everything about the arms, and nothing else.' },
   stars: { icon: 'stars', title: 'New stars', line: 'How many are born, and where.' },
-  side: { icon: 'edge', title: 'The side view', line: 'What shows when it is seen from the side.' },
+  side: { icon: 'edge', title: 'The side view', line: 'These show in the view From the side.' },
   around: { icon: 'around', title: 'Around it', line: 'What lies round the galaxy; From afar shows it best.' },
   rings: { icon: 'rings', title: 'Rings', line: 'Rings of stars and gas, each placed to suit your galaxy.' },
   paint: { icon: 'paint', title: 'Paint', line: 'Paint on the galaxy by hand. Each stroke is one step of Undo.' },
@@ -300,7 +300,7 @@ export function GalaxyStudio() {
   const ringAdded = d1 && rings.length < MOST_RINGS ? addRing(d1, nextWhere(d1)) : null;
   const ringName = (w: 0 | 1 | 2) => RING_KINDS[w].name;
   const ringPlace = (w: 0 | 1 | 2) => (w === 1 && !g.bar ? 'a sixth of the way out' : w === 0 && !g.bar ? 'round the heart' : RING_KINDS[w].word);
-  const addOne = () => { if (!d1 || !ringAdded) return; const id = d1.nextId; putDesign('ring-add', ringAdded); setOpenRing(id); setPreview(null); };
+  const addOne = () => { if (!d1 || !ringAdded) return; const id = d1.nextId; putDesign('ring-add', ringAdded); setOpenRing(id); unhover(); };
   /** A ring's dial (its card's: no kind drives it, so no tick, hand or lock). */
   const ringDial = (id: number, key: string, o2: { step?: number } = {}) => {
     const p = rings.find((x) => x.id === id), o = ringOption(key);
@@ -313,7 +313,7 @@ export function GalaxyStudio() {
   // ---- Step 14a (D920): Around it, the little galaxies ----
   const little = d1 ? littlePart(d1) : undefined;
   const littleAdded = d1 && !little ? addLittle(d1) : null;
-  const addLittleOne = () => { if (!d1 || !littleAdded) return; putDesign('little-add', littleAdded); setPreview(null); };
+  const addLittleOne = () => { if (!d1 || !littleAdded) return; putDesign('little-add', littleAdded); unhover(); };
   /** A Little galaxies dial (its card's: no kind drives it, so no tick, hand or lock). */
   const littleDial = (key: string, o2: { step?: number } = {}) => {
     const o = littleOption(key);
@@ -362,7 +362,7 @@ export function GalaxyStudio() {
     const own = ownChanges(d1, next);
     putDesign(key, next, label);
     setReplaced(own.keys.length ? { before: d1, keys: own.keys, names: own.names } : null);
-    setPreview(null);
+    unhover();
   };
   const chooseStart = (st: GalaxyStart) => {
     if (!d1) return;
@@ -506,7 +506,7 @@ export function GalaxyStudio() {
         {topic === 'variations' && (!d1 ? <p className="gs-fixed">{older}</p> : <>
           <div className="gs-variations" role="group" aria-label="Variations" data-testid="gs-variations">
             {vars.map((v, i) => { const vg = gOf(v.design); return (
-              <button key={`${round}-${i}`} className="gs-start gs-variation" onClick={() => { putDesign('variation', v.design, `Variation: ${v.word}`); setPreview(null); }} data-testid="gs-variation"
+              <button key={`${round}-${i}`} className="gs-start gs-variation" onClick={() => { putDesign('variation', v.design, `Variation: ${v.word}`); unhover(); }} data-testid="gs-variation"
                 onPointerEnter={() => hover({ g: vg, label: `Preview: ${v.word}` })} onPointerLeave={unhover} title={`${v.word}: click to take it (Undo takes it back)`}>
                 <GalaxyThumb g={vg} w={152} h={118} radius={model.radiusLy} />
                 <span>{v.word}</span>
@@ -706,7 +706,7 @@ export function GalaxyStudio() {
                 <button key={id} role="menuitemradio" aria-checked={beforeOf === id} className={beforeOf === id ? 'on' : ''} onClick={() => { setBeforeOf(id); setBeforeMenu(false); }} data-testid={`gs-before-${id}`}>{words}</button>)}
             </span>}
           </span>}
-          <button className={whole ? 'on' : ''} onClick={() => setWhole(!whole)} data-testid="gs-whole-screen" title="The picture over the whole window (the header stays)"><Icon name={whole ? 'arrow-left' : 'full'} size={12} /> {whole ? 'Back' : 'Full screen'}</button>
+          <button className={whole ? 'on' : ''} onClick={() => setWhole(!whole)} data-testid="gs-whole-screen" aria-label={whole ? 'Back' : 'Full screen'} title="The picture over the whole window (the header stays)"><Icon name={whole ? 'arrow-left' : 'full'} size={12} /> <span className="gs-whole-word">{whole ? 'Back' : 'Full screen'}</span></button>
         </div>
         {vol ? <Picture g={shown} camera={preview?.side && !before ? { ...sideCamera, lat: preview.sideLat ?? sideCamera.lat } : preview?.far && !before ? { ...camera, zoom: camera.zoom - 1.3 } : camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} label={shownLabel}
           brush={painting && d1 ? { size: brush.size, onWet: setWet, onStroke: strokeDone } : undefined} />

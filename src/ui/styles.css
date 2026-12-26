@@ -2189,7 +2189,8 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 @media (max-height: 900px) {
   .gs-topics { padding: 4px 0; }
   .gs-topic-group + .gs-topic-group { margin-top: 4px; }
-  .gs-page { padding: 8px 16px; }
+  .gs-page { padding: 8px 16px 4px; }
+  .gs-page-do { margin-top: 4px; padding-top: 4px; }
   .gs-page p.gs-page-line { margin-bottom: 4px; }
   .gs-page h4 { margin-top: 4px; }
   .gs-dial { padding: 2px 0 4px; }
@@ -2200,7 +2201,7 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 }
 @media (max-width: 1500px) {
   .gs { grid-template-columns: 138px 350px minmax(0, 1fr) 220px; }
-  .gs-viewbar-name { display: none; }
+  .gs-viewbar-name, .gs:not(.whole) .gs-whole-word { display: none; }
 }
 /* The New map page's custom galaxy: Design a galaxy…, then today's fields under Make one now. */
 .galaxy-design { margin: 4px 0 4px; }

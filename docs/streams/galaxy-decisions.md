@@ -3,6 +3,26 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3027 (26 December 2026): the Galaxy Studio's new layout: a bar of topics (step 6u)
+
+**Why.** The user: "it feels so disorganised and confusing how the things change", "not knowing what is changing what and if something is a slider type thing or a template"; "I don't want to add more stuff"; no "massively long menu"; "also get rid of the surprise me thing". Drawn first (`docs/research/galaxy-look/u6/drawing-*.jpg`), taken by the user, built as drawn (`BRIEF_6U.md`; built: `u6/built-*.jpg`). How a galaxy is made, its numbers and pictures: not touched.
+
+**What.**
+- *A bar of eleven topics down the left*, always there, in any order. Begin: Start. Change: Variations, Whole, Middle, Arms, New stars, Side view, Around it. Add: Rings, Paint. Finish: Map. Each is one page with its title and one line that says what it does; no fold "More settings". Ready-made galaxies stand on Start alone (a click replaces the galaxy: said there), six changes of your own on Variations, sliders on the others. A new galaxy opens on Start, a map's on Whole.
+- *Which slider moved others.* Kind of galaxy says under it on which pages it moved sliders, those pages have a yellow dot until opened, and *Put those back* gives them the values they had, held as if set by hand; one Undo. It counts from where the kind stood when it was first touched. Sliders set by hand or locked never move, so are never named.
+- *Nothing under the picture.* Above it the views, *Hold to see it before* and Full screen. On the right what the galaxy is, how common, its stars, a real galaxy like it.
+- *One slider, one bar*: the pale stretch (usual) and the hatched one (past nature) lie on the slider itself instead of on a second bar below; the value at its right, short, the full words when pointed at. "Worked out from the kind" is now "set by the kind".
+- *Surprise me is gone*: button, menu, function, tests, words. A galaxy kept with it as its start opens and reads as any other (a test). (The star maps' own button of that name: D3028.)
+- *Moved*: the blue button and the film from the header to Map; My galaxies and this project's galaxies behind a button under the starts; the star systems' line to Map; the arms' names to Arms; the long list About this galaxy went, all it said stands at the sliders. The two starts seen from the side stand among the spirals.
+
+**Faults found on the way, mended.** A quick click on *Add little galaxies* left "Preview" on the picture for good. At 1,366 wide Full screen was cut off once Before stood beside it (there it is its sign alone). Undoing a new start opened Arms (two steps had one key).
+
+**Checked.** Every page at 1,916 x 1,118 and 1,366 x 768 looked at: none scrolls at either size, nothing cut off or overlapping (a galaxy with eight arms has more names: there Arms scrolls at the small size). Types, the project's tests, the build. The browser test brought to the new layout, every check kept but *Surprise me*'s, a part `topics` added (no page scrolls, dots, *Put those back*, its one Undo); run part by part. A film of a galaxy past nature is begun in 7 moves from the New map page (the mark is 7; it was 6). The look's bench (`b6/studio.ts`) finds the sliders on their new pages.
+
+**Not known.** Whether the words and the order of topics are the user's own: only the user can say.
+
+**Tried and not kept.** All words of a value beside its slider (eight were too long for the row). Variations only after the first change, as before: a topic that is empty at first reads as broken.
+
 ## D3025 (26 December 2026): the starting galaxies beside their real twins, and a long bar (step 6e)
 
 **Why.** A user who opens the studio begins with one of these; each should pass for a photograph of its twin's kind before the new look is switched on for users' galaxies (6f). `BRIEF_6E.md`. Behind the tests' switch (`AS_SHIPPED` stays). Only a *new* galaxy begins with a start's new numbers (seen in today's look too, and looked at there); a kept one stays as it is.
