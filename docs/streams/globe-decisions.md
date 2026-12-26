@@ -10,7 +10,8 @@ older fault, seen on Windows alone: the Earth stood there as a plain ball until 
 the picture again once the card had its drawing prepared. By the code a world of glowing lava could meet the same (not tried). A minute went by so in the Windows check, in two runs of four.
 
 **What.** A world all of whose pictures have come waits for its drawing as a ball, is drawn as soon as the card has it, and until then the globe is not at rest. A system opened at a planet that is the real
-Earth asks for its drawing before all others, and its pictures come while the globe opens, as with the Earth's own globe: the Earth itself is the first picture.
+Earth asks for its drawing before all others, and its pictures come while the globe opens, as with the Earth's own globe: the Earth itself is the first picture, and the worlds round it come into it some
+seconds later.
 
 **Measured**, seconds from the click, each time in a browser never opened before, the middle of three (`[globe: first <commit>]`, `e2e/globe-first-card.ts`: now and earlier states turn about, on one machine):
 
