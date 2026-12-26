@@ -87,9 +87,9 @@ export function lightText(S: number, suns?: readonly number[]): string {
 /** (D447) The worlds the globe shows: the Earth, the other planets (as the Space maps' pictures show them), or one invented. */
 export type GlobeWorld = 'earth' | 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'invented';
 /** (The worlds' names, and whether each has air: for the panels, which do not load the worlds themselves.) */
-export const GLOBE_WORLDS: Array<{ id: GlobeWorld; name: string; air: boolean }> = [
-  { id: 'earth', name: 'Earth', air: true }, { id: 'mercury', name: 'Mercury', air: false }, { id: 'venus', name: 'Venus', air: true },
-  { id: 'mars', name: 'Mars', air: true }, { id: 'jupiter', name: 'Jupiter', air: true }, { id: 'saturn', name: 'Saturn', air: true },
+export const GLOBE_WORLDS: Array<{ id: GlobeWorld; name: string; air: boolean; /** (D1204) Its ground shows, and can be stood on. */ ground?: true }> = [
+  { id: 'earth', name: 'Earth', air: true, ground: true }, { id: 'mercury', name: 'Mercury', air: false, ground: true }, { id: 'venus', name: 'Venus', air: true },
+  { id: 'mars', name: 'Mars', air: true, ground: true }, { id: 'jupiter', name: 'Jupiter', air: true }, { id: 'saturn', name: 'Saturn', air: true },
   { id: 'uranus', name: 'Uranus', air: true }, { id: 'neptune', name: 'Neptune', air: true },
 ];
 
@@ -240,6 +240,8 @@ export interface Stats {
   suns?: number[];
   /** (D1007) The card is preparing the drawing of a kind of world shown for the first time: nothing of it is drawn yet. */
   preparing?: boolean;
+  /** (D1204) The camera stands on the world's ground (stand.ts); whether it could: the world shown has ground, and the camera is at it. */
+  stands?: boolean; ground?: boolean;
 }
 
 export interface SpeedRow { view: string; size: string; quickMs: number; sharpMs: number; gpuQuickMs: number | null }

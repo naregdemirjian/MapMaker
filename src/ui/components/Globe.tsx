@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MA
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
 import { EmptySystem, GlobeWorlds, hereIn, WorldPick, WorldSelect } from './GlobeWorlds.tsx';
-import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
+import { useGlobe, askGround, forgetSpot, leaveGround, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
 import type { Reach } from '../../globe3d/far.ts';
@@ -132,7 +132,7 @@ export function GlobePanel() {
   const out = lastOut(sys) ?? OUT[g.reach === 'moon' ? 'galaxy' : g.reach];
   // (D495) On the Timeline the globe is a quiet preview: what is over it, and its clock, wait behind one faint ☰.
   const quiet = mapCalm(s.pageNow(), false, s.onStarMap).quiet;
-  const moveHelp = `Drag to turn · right-drag to look around · scroll to come closer${far ? ` (or ${out.scroll})` : ''} · W A S D to fly, R F up and down, Shift faster · Space runs the clock`;
+  const moveHelp = st?.stands ? 'Drag to look around · scroll for a closer or a wider look · W A S D to walk, R back up · Space runs the clock' : `Drag to turn${st?.ground ? ' · click a place to stand there' : ''} · right-drag to look around · scroll to come closer${far ? ` (or ${out.scroll})` : ''} · W A S D to fly, R F up and down, Shift faster · Space runs the clock`;
   const [helpFull] = useState(() => { try { const n = Number(localStorage.getItem(HELP_KEY)) || 0; localStorage.setItem(HELP_KEY, String(n + 1)); return n < 3; } catch { return true; } });
   const openAt = (e: React.MouseEvent<HTMLElement>, items: MenuItem[]) => { const r = e.currentTarget.getBoundingClientRect(); store.set({ menu: { x: r.left, y: r.bottom + 2, items } }); };
   const hud = <>
@@ -148,8 +148,11 @@ export function GlobePanel() {
                   </select></label>}
               {/* (D547, planets-15) The places to go and the camera's paths in two small menus; the eclipses in words. */}
               {(!sys || here) && <button className="small globe-menu-button" disabled={!g.ready || !!sys?.flying} onClick={(e) => openAt(e, [
-                ...(here && !worn ? [{ label: `The whole of ${here.name}`, run: () => flyToWorld(here.id), testId: 'globe-preset-photo' }] : presetsFor(g.settings.world, g.settings.world === 'invented' ? g.invented.name || 'your planet' : undefined, g.settings.world === 'invented' ? g.invented.air : undefined)
-                  .map((p): MenuItem => ({ label: p.name, run: () => goToPreset(p.id), testId: `globe-preset-${p.id}` }))),
+                ...(here && !worn ? [{ label: `The whole of ${here.name}`, run: () => flyToWorld(here.id), testId: 'globe-preset-photo' }] : presetsFor(g.settings.world, g.settings.world === 'invented' ? g.invented.name || 'your planet' : undefined, g.settings.world === 'invented' ? g.invented.air && g.settings.air : undefined)
+                  // (D1204) Under a lamp there is no night, no Moon and no sunrise to go to.
+                  .filter((p) => sunlit || !['night', 'moon', 'sun'].includes(p.id)).map((p): MenuItem => ({ label: p.name, run: () => goToPreset(p.id), testId: `globe-preset-${p.id}` }))),
+                // (D1204) Down on its ground, where it has any.
+                ...(st?.ground ? [{ label: st.stands ? 'Stand somewhere else…' : 'Stand on the ground…', run: askGround, testId: 'globe-preset-ground' }] : []),
                 ...(earth && sunlit ? ['divider' as const,
                   { label: 'Next eclipse of the Sun', run: () => void goToEclipse('solar', 1), testId: 'globe-eclipse-solar-next' },
                   { label: 'Previous eclipse of the Sun', run: () => void goToEclipse('solar', -1), testId: 'globe-eclipse-solar-prev' },
@@ -157,7 +160,7 @@ export function GlobePanel() {
                   { label: 'Previous eclipse of the Moon', run: () => void goToEclipse('lunar', -1), testId: 'globe-eclipse-lunar-prev' }] : []),
                 // (D1187) The Earth of a map that is a planet of a solar system of the user's own: that system, seen at the Earth.
                 ...(earth && earthsSystem() ? ['divider' as const, { label: `${earthsSystem()!.name}, your solar system`, run: goToEarthsSystem, testId: 'globe-own-system' }] : []),
-                ...skyItems(),
+                ...(here && !worn && !st?.stands ? [] : skyItems(sys)),
               ])} data-testid="globe-go-to" title="The places to see the planet from, and the eclipses">Go to <Icon name="down" size={12} /></button>}
               <button className={`small globe-menu-button ${g.path !== 'still' ? 'on' : ''}`} disabled={!g.ready || !!sys?.flying} onClick={(e) => openAt(e, PATHS.filter((p) => (earth || !p.earth) && (!p.earth || sunlit) && (!p.far || far) && (p.id !== 'station' || worn)).map((p): MenuItem => ({
                 label: p.id === 'out' ? out.name : p.id === 'station' && !earth ? 'Ride a low orbit' : p.id === 'orbit' && wholeSeen(sys) ? 'Round the system' : p.name, checked: g.path === p.id, disabled: p.id === 'shadow' && g.eclipse?.kind !== 'solar', why: p.id === 'shadow' && g.eclipse?.kind !== 'solar' ? 'Go to an eclipse of the Sun first' : undefined,
@@ -167,6 +170,12 @@ export function GlobePanel() {
             {earth && sunlit && g.eclipse && <EclipseNote e={g.eclipse} />}
             {earth && sunlit && g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
             {(g.sky.found || g.sky.says || g.sky.turned) && skyChoices().home && ((g.sky.found || g.sky.says) ? <MeetingNote sky={g.sky} /> : g.sky.turned && <div className="globe-hint globe-eclipse" style={{ width: 'fit-content' }} data-testid="globe-turned"><b>{g.sky.turned.name}</b> · {g.sky.turned.words}<CloseNote onClick={() => forgetSky()} testId="globe-turned-close" /></div>)}
+            {/* (D1204) Standing on the ground (an eclipse seen from there has its own note). */}
+            {st?.stands && !(earth && sunlit && g.eclipse) && !g.sky.found && <div className="globe-hint globe-eclipse" style={{ width: 'fit-content' }} data-testid="globe-standing">
+              <span><b>On the ground of {here?.name ?? (earth ? 'the Earth' : g.settings.world === 'invented' ? g.invented.name || 'your planet' : GLOBE_WORLDS.find((w) => w.id === g.settings.world)?.name)}</b>{(!here || worn) && ` · ${place(st.lon, st.lat)}`}</span>
+              <button className="small" onClick={leaveGround} title="Up again, to where you were (R)" data-testid="globe-leave-ground">Back up</button>
+            </div>}
+            {g.ground.asked && <GroundAsked />}
             {!solar && !away && g.settings.mapLook !== 'photo' && g.map.problem && <div className="globe-hint" data-testid="globe-map-problem">{g.map.problem}</div>}
             {g.settings.world === 'invented' && (g.invented.problem ?? g.invented.waiting) && <div className="globe-hint" data-testid="globe-invented-wait">{g.invented.problem ?? g.invented.waiting}</div>}
             {/* (D1007) A kind of world shown for the first time: the card prepares its drawing, a moment. */}
@@ -182,7 +191,7 @@ export function GlobePanel() {
             </div>
             {/* (D551, planets-64) Shown while the pointer is over the globe or it moves. */}
             {/* (D1191) Beside the help line of the first visits a long map's name goes on in a second line: the room kept free there is 260 dots wide. */}
-            {st && g.ready && <div className={`globe-where ${st.kind === 'quick' ? 'moving' : ''}`} style={sys && helpFull ? { maxWidth: 240, textAlign: 'right', textWrap: 'balance' } : undefined} data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world, sys)}</div>}
+            {st && g.ready && !st.stands && <div className={`globe-where ${st.kind === 'quick' ? 'moving' : ''}`} style={sys && helpFull ? { maxWidth: 240, textAlign: 'right', textWrap: 'balance' } : undefined} data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world, sys)}</div>}
           </div>
   </>;
   return (
@@ -192,7 +201,7 @@ export function GlobePanel() {
           <div className="globe-box" ref={box} style={own ? { left: room.left - across, top: room.top - down, right: 'auto', bottom: 'auto', width: own[0] + 2 * across, height: own[1] + 2 * down } : undefined} />
           {g.ready && <GlobePlan at={own ? { left: room.left - across, top: room.top - down } : { left: 0, top: 0 }} draws={!quiet} />}
           {g.ready && !quiet && <GlobeChange at={own ? { left: room.left - across, top: room.top - down } : { left: 0, top: 0 }} />}
-          {g.ready && !quiet && !plan && <><GlobeBorders /><BorderMoveBox /><MovingStrip /></>}
+          {g.ready && !quiet && !plan && <><GlobeBorders /><BorderMoveBox /><MovingStrip />{g.ground.spot && <GlobeSpot spot={g.ground.spot} />}</>}
           {quiet ? <QuietMenu title="The globe's own choices: what is shown, the camera, its look, pictures and films, its clock"><QuietViews />{hud}<GlobeTimePanel /></QuietMenu> : hud}
           {/* (D505, planets-1) A quiet globe shows the globe alone: no frame meter over it. */}
           {g.meter && st && g.ready && !quiet && <Meter st={st} />}
@@ -266,6 +275,32 @@ function GlobeBorders() {
   });
   return pic && <canvas ref={ref} className="globe-plan" style={{ left: 0, top: 0, width: pic.width, height: pic.height }} data-testid="globe-borders" />;
 }
+/** Esc, before anything else has it, for as long as the part is there. */
+const useEscape = (then: () => void) => useEffect(() => {
+  const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); then(); } };
+  window.addEventListener('keydown', key, true);
+  return () => window.removeEventListener('keydown', key, true);
+}, []);
+/** (D1204) The place to stand at is asked for: the next click on the ground. */
+function GroundAsked() {
+  useEscape(forgetSpot);
+  return <div className="globe-hint globe-eclipse" style={{ width: 'fit-content' }} data-testid="globe-ground-asked">Click the place to stand at<CloseNote onClick={forgetSpot} testId="globe-ground-cancel" /></div>;
+}
+/** (D1204) A place of the ground clicked: marked, and offered to stand at, until the camera moves, something else is pressed, or Esc. */
+function GlobeSpot({ spot }: { spot: NonNullable<GlobeUi['ground']['spot']> }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEscape(forgetSpot);
+  useEffect(() => {
+    const press = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) forgetSpot(); };
+    window.addEventListener('pointerdown', press, true);
+    return () => window.removeEventListener('pointerdown', press, true);
+  }, []);
+  return (
+    <div ref={box} className="globe-spot" style={{ left: spot.x, top: spot.y }} data-testid="globe-spot">
+      <button className="small" onClick={() => standAt(spot.lon, spot.lat)} title={`Down to the ground at ${place(spot.lon, spot.lat)}: the sky as it is there`} data-testid="globe-stand-here">Stand here</button>
+    </div>
+  );
+}
 /**
  * (D671) The plan on the globe: written and drawn on as on the flat map, the same places on both; faint while working,
  * where that is asked for. (D672) Borders are drawn on the flat map; the note's are seen here.
@@ -294,8 +329,10 @@ function GlobePlan({ at, draws }: { at: { left: number; top: number }; draws: bo
 const lookName = (l: { id: GlobeSettings['mapLook']; name: string }) => (l.id === 'map' ? 'Your map' : l.name);
 
 /** (D1137) In "Go to": the worlds in the sky, each turned to at a click, and the next and the last eclipse or passage (nothing where there are none). */
-function skyItems(): MenuItem[] {
-  const { list, home, asked } = skyChoices();
+function skyItems(sys: GlobeUi['system']): MenuItem[] {
+  const { list, home, asked } = skyChoices(), here = sys && hereIn(sys);
+  // (D1204) Standing on a body without a map: the others of its system.
+  if (here && !here.worn) return ['divider', { heading: 'Turn to' }, ...sys.rows.flatMap((r) => [r, ...r.moons]).filter((r) => r.id !== here.id).map((r): MenuItem => ({ label: r.name, indent: r.kind === 'moon', run: () => turnToWorld(r.id), testId: `globe-turn-${r.id}` }))];
   return !list.length ? [] : ['divider', { heading: 'Turn to' }, ...list.map((o): MenuItem => ({ label: o.name, indent: o.kind === 'moon' && o.around !== home?.id && o.around !== home?.around, run: () => turnToWorld(o.id), testId: `globe-turn-${o.id}` })),
     ...(asked.length ? ['divider' as const, { label: 'Next eclipse or passage', run: () => void goToMeeting(1, 'any'), testId: 'globe-meeting-next' }, { label: 'Previous eclipse or passage', run: () => void goToMeeting(-1, 'any'), testId: 'globe-meeting-prev' }] : [])];
 }
@@ -618,6 +655,14 @@ function moonText(days: number): string {
 const pad = (n: number) => String(n).padStart(2, '0');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+/** (D1204) Where the world's sun stands to one on the ground: how high, and toward where. */
+function sunOver({ lon, lat, sunLon, sunLat }: Stats, sun: string): string {
+  const R = Math.PI / 180, d = (sunLon - lon) * R, [a, b] = [lat * R, sunLat * R], up = Math.asin(Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(b) * Math.cos(d)) / R;
+  const toward = Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d)) / R;
+  if (Math.abs(up) < 1) return `${sun} on the horizon`;
+  return up < 0 ? `${sun} ${Math.round(-up)}° under the horizon` : up > 80 ? `${sun} overhead` : `${sun} ${Math.round(up)}° up in the ${['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((toward + 360) / 45) % 8]}`;
+}
+
 /**
  * The globe's clock, "Sun and sky" (planets-17: its date is the Sun's and the sky's, not the map's). (planets-16) Small
  * until wanted: a clock button in the corner opens the row; while the clock runs the row stays. The speeds in one menu
@@ -630,13 +675,16 @@ export function GlobeTimePanel() {
   const [picked, setPicked] = useState({ world: CLOCK_RUNS, whole: CLOCK_OUTSIDE });
   const pick = whole ? picked.whole : picked.world, setPick = (v: number) => setPicked({ ...picked, [whole ? 'whole' : 'world']: v });
   const [open, setOpen] = useState(false);
+  // (D1204) On the ground the hour is what one changes: its row stands open there.
+  const stands = !!stats?.stands;
+  useEffect(() => { if (!stands) return; const was = open; setOpen(true); return () => setOpen(was); }, [stands]);
   const [dating, setDating] = useState(false);
   const d = new Date(s.time);
   const dayStart = Math.floor(s.time / DAY) * DAY;
   const minutes = Math.floor((s.time - dayStart) / 60000);
   const play = (v: number) => { setPick(v || pick); setGlobe({ speed: v }); };
   const isoDate = `${String(d.getUTCFullYear()).padStart(4, '0')}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-  const own = s.world === 'invented';
+  const own = s.world === 'invented', suns = own ? system?.rows.filter((r) => r.kind === 'star') : undefined;
   const sky = stats && !ball ? `The Sun overhead at ${place(stats.sunLon, stats.sunLat)}${!own && Number.isFinite(stats.moonDays) ? ` · ${moonText(stats.moonDays)}` : ''}` : '';
   if (!open && !s.speed) {
     return (
@@ -662,7 +710,7 @@ export function GlobeTimePanel() {
         : <button className="small link" onClick={() => setDating(true)} title="The day: click to change it" data-testid="globe-date">{d.getUTCDate()} {MONTHS[d.getUTCMonth()]} {d.getUTCFullYear()}</button>)}
       {!whole && <><input className="globe-clock" type="range" min={0} max={1439} step={1} value={minutes} onChange={(e) => setGlobeTime(dayStart + Number(e.target.value) * 60000)} title={own ? 'The time of day: drag to sweep day and night round the planet' : 'The time of day (world time, as at Greenwich): drag to sweep day and night round the Earth'} data-testid="globe-time-of-day" />
       <span className="globe-date" title={own ? undefined : 'World time, as at Greenwich'}>{pad(d.getUTCHours())}:{pad(d.getUTCMinutes())}{own ? '' : ' world time'}</span></>}
-      {own && stats && !ball && <span className="muted globe-sun">the Sun over {place(stats.sunLon, stats.sunLat)}</span>}
+      {(own || stands) && stats && !ball && <span className="muted globe-sun">{stands ? sunOver(stats, suns?.length === 1 ? suns[0].name : 'the Sun') : <>the Sun over {place(stats.sunLon, stats.sunLat)}</>}</span>}
       <button className="small" onClick={() => setGlobeTime(Date.now())} title="The moment now" data-testid="globe-now">Now</button>
       {!s.speed && <button className="small icon-only" onClick={() => setOpen(false)} title="Fold the clock to its button" aria-label="Fold the clock" data-testid="globe-clock-close"><Icon name="close" size={12} /></button>}
     </div>

@@ -3,6 +3,27 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1204. Standing on a world, and only the views that fit it (26 December 2026)
+
+**Why.** The brief's point 4: "a click on a place, then 'Stand here'": the sky from there with its suns, moons and rings overhead. The camera
+could be scrolled down to the ground, but looked at it, not out, and the hand turned the globe.
+**What.** A click on the ground (or a right click; in History, where a click is for the borders, the right one) marks the place with **Stand
+here**; or "Go to › Stand on the ground…" and a click. The camera comes down and looks to what there is to see: the rings' arc toward the
+equator (near it, along them), else the widest world in the sky, else the sun (`src/globe3d/stand.ts`). There a drag turns the sky, the
+horizon level, and the wheel is the lens (84° at first, 100° to 2.5°); a notch past the widest, R or **Back up** goes back to the view
+before. The clock's row stands open and says where the sun is ("Asta 16° up in the east"). While standing: true sizes, the star's own light
+(from Map, Atlas or Glass) and no orbit lines; nothing of that is kept, and what was set is shown again on leaving. It works on the
+Earth, Mercury, Mars, planets and moons with a map, and bodies without one up to 20,000 km radius; not on stars, Venus and giants. Scrolled
+down by hand, the camera is as it was.
+**By day the air hides the stars** for a camera low in it (`starsByDay`): before, stars and Milky Way stood in a blue sky, also in the
+partial phase of an eclipse. From space (the Earth: 65 km up), by night, without air, in totality and with the camera "Everything visible": as before (376 kept views
+compared number by number: nothing but these stars differs; the fingerprints of the 50 seen from the ground by day renewed).
+**The menus.** Under the lamp (Map, Atlas, Glass) "Night side", "Earth and Moon" and "Sunrise" are not offered (there is none: looked at); nor
+"Sunrise" where a planet's air is off. Bodies without a map keep "The whole of …"; from their ground the others can be turned to.
+**Checked** in the app at 1,916 × 1,118: Tirra (rings by day, dusk and in the planet's shadow at night), Pim without a map, Cinder with its
+giant sun, the Earth; click, right click, menu, Esc, drag (the sky stays under the pointer), wheel, W, R, "Back up"; "Your map" and what is
+kept on the computer the same afterwards; a total eclipse of the Sun and one of the Moon from the ground as before. Tests: 7.
+
 ### D1203. The look's panel in order: your planet, light and sky, camera, names (26 December 2026)
 
 **Why.** The user asked how to add rings: they were the fifth thing down, their heading at the panel's far right, away from its tick (a fault of ours:
@@ -11,7 +32,8 @@ so stood "Clouds" and "The air"). And with the panel open "Shown as" went away, 
 Light and sky; Camera; Names. Its tick stands on each part's heading, and what is in it shows while it is on. Folded: the camera's glare, glow and grain,
 the faint stars, and "Keep this look for other planets" (open where looks are kept). A line says that the look is kept with its map and that Undo takes a
 change back. The one button "Reset the look" is two: a planet's look is the user's work now and does not go with the camera's settings.
-"Shown as" stays over the globe, and the bar there is as wide as what is chosen, so it keeps to one line beside the open panel.
+"Shown as" stays over the globe, and the bar there is as wide as what is chosen, so it keeps to one line beside the open panel. The panel's × lay
+under the window's own tabs on a lone map and could not be clicked: it lies over them now.
 **No ready looks for the camera were made**: its three ways (As the eye, True brightness, Everything visible) are that already. No setting is gone, and
 every handle of the tests is kept. A planet's panel without rings is about 1,000 dots high, it was 1,272 (some 900 show at once at the user's
 size): under the fold now are only the names.

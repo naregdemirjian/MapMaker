@@ -9,7 +9,7 @@ import { globeScope, type GlobeScope } from './map-views.ts';
 import { earthMap, eachRow, faceMade, giveFaces, makeAFace, onStarsRead, opensAt, OUTSIDE, cleanPlaces, outwardMaps, rowOf, systemNow, wornMap, type OutRow, type SystemNow } from './globe-system-state.ts';
 import type { Row } from '../globe3d/system-view.ts';
 import { simOf } from '../world-model/world-settings.ts';
-import type { GlobeHand, GlobePoints, GlobeView } from '../globe3d/view.ts';
+import type { GlobeGround, GlobeHand, GlobePoints, GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
@@ -98,6 +98,8 @@ export interface GlobeUi {
   wears: { name: string; shared: boolean; bare: boolean } | null;
   /** (D1202) The look panel asked for from elsewhere (Find, the system's panel): the globe's page opens it, once. */
   lookAsked: boolean;
+  /** (D1204) The ground: whether the next click chooses the place to stand at; the place last clicked, and where it is over the globe, until the camera moves (`moves`: GlobeView's count then). */
+  ground: { asked: boolean; spot: { lon: number; lat: number; x: number; y: number; moves: number } | null };
 }
 
 const KEY = 'mapmaker.globe';
@@ -122,6 +124,7 @@ let state: GlobeUi = {
   path: 'still',
   film: { running: false, done: 0, total: 0, started: 0, note: null },
   scope: null, far: false, reach: 'moon', system: null, wears: null, lookAsked: false,
+  ground: { asked: false, spot: null },
 };
 wornBefore(worldLookOf(state.settings));
 let keptView: unknown = first.view;
@@ -151,8 +154,9 @@ function saveNow(): void {
   window.clearTimeout(saveTimer);
   // (The time is not kept: each visit starts at the moment it is opened.)
   // (D1200: nor the look of the world shown, which is kept with its map; the one all worlds had before stays as it was.)
-  const { time: _t, speed: _s, ...settings } = { ...state.settings, ...lookBefore() };
-  try { localStorage.setItem(KEY, JSON.stringify({ settings: { ...settings, mapLook: lastLook }, view: keptView, frameMeter: state.meter, looks: state.looks, chosen, places })); } catch { /* storage may be unavailable */ }
+  // (D1204: nor that the camera stands on the ground: the globe opens again as it was before.)
+  const { time: _t, speed: _s, ...settings } = { ...state.settings, ...lookBefore(), ...(held?.was.sizes && { sizes: held.was.sizes }) };
+  try { localStorage.setItem(KEY, JSON.stringify({ settings: { ...settings, mapLook: lastLook }, view: view?.cameFrom ?? keptView, frameMeter: state.meter, looks: state.looks, chosen, places })); } catch { /* storage may be unavailable */ }
 }
 
 // ---------------------------------------------------------------- the globe itself
@@ -234,6 +238,7 @@ function letOthersGo(v: GlobeView, own: boolean): void {
   if (!sys) alone(v);
   if (openedFor !== here) {
     openedFor = here;
+    forgetSpot();
     ++mapJob;
     if (flat.base && !ofMapOpen(flat.base.key)) noMapOn(v);
     if (sys) goInto(v, sys);
@@ -484,6 +489,7 @@ function layOver(box: HTMLElement): void {
 export function hideGlobe(box: HTMLElement): void {
   if (host !== box) return;
   keepTried(wearLooks);
+  forgetSpot();
   host = null;
   view?.detach();
   space?.remove();
@@ -503,10 +509,10 @@ async function start(): Promise<void> {
       settings: { ...drawn(), time: mapMoment(Date.now()) ?? Date.now() },
       reach: state.reach,
       view: A.soundView(keptView) ? keptView : null,
-      onStats: (s) => set({ stats: s }),
+      onStats: (s) => { set({ stats: s }); offGround(s); },
       onProgress: (p) => set({ progress: p }),
       onViewChange: (v: View) => { keptView = v; save(); void refreshDetail(mapJob); },
-      onFrame: (at, W, H, far) => { if (view && state.system && levelNow(view) !== state.system.level) set({ system: { ...state.system, level: levelNow(view) } }); drawSpace(far, W, H); drawNames(at, W, H, far); skyNames(W, H, far); if (seeing.size) see(at, W, H, far); },
+      onFrame: (at, W, H, far) => { if (state.ground.spot && view && view.moves !== state.ground.spot.moves) forgetSpot(); if (view && state.system && levelNow(view) !== state.system.level) set({ system: { ...state.system, level: levelNow(view) } }); drawSpace(far, W, H); drawNames(at, W, H, far); skyNames(W, H, far); if (seeing.size) see(at, W, H, far); },
       onTimeChange: (t) => set({ settings: { ...state.settings, time: t } }),
       onSpeedChange: (speed) => setGlobe({ speed }),
       onPathChange: (path) => set({ path }),
@@ -535,6 +541,7 @@ async function start(): Promise<void> {
     view.setOwnFrame(ownFrame);
     view.hand = hand;
     view.points = points;
+    view.grounds = grounds;
     openedFor = '';
     letOthersGo(view, state.scope === 'invented');
     // (For the app's tests, as window.__mapmaker is: the globe itself, to read.)
@@ -586,6 +593,8 @@ async function start(): Promise<void> {
  */
 export function setGlobePath(kind: PathKind, clock = PATH_CLOCK[kind]): void {
   if (!view) return;
+  // (D1204: up from the ground first.)
+  if (kind !== 'still' && view.stands) view.leaveGround(true);
   view.setPath(kind);
   set({ path: view.pathKind });
   if (kind !== 'still' && clock && !state.settings.speed) setGlobe({ speed: clock });
@@ -1085,6 +1094,57 @@ export function goToPreset(p: Preset): void {
   view?.goToPreset(p);
 }
 
+// ---------------------------------------------------------------- standing on the ground (D1204)
+/** What was shown otherwise before the camera came down to the ground (on which map), there set to how things are, for as long as it stands: the sizes; the light of the world's own star. `down`: it has come there. */
+let held: { was: Partial<Pick<GlobeSettings, 'sizes' | 'mapLook'>>; map: string; down: boolean } | null = null;
+/** Shown so for now: nothing the user has set. */
+function forNow(patch: Partial<Pick<GlobeSettings, 'sizes' | 'mapLook'>>): void {
+  set({ settings: { ...state.settings, ...patch } });
+  view?.set(patch);
+  if (patch.sizes && view && state.system) tellSystem(view);
+  if (patch.mapLook) void refreshMap();
+  save();
+}
+let spotTimer = 0;
+/** A press on the ground: the place asked for; else the place is offered to stand at, once it is sure not to be a double click (which flies closer). */
+const grounds: GlobeGround = {
+  pressed: (lon, lat, x, y) => {
+    window.clearTimeout(spotTimer);
+    if (state.ground.asked) { standAt(lon, lat); return; }
+    spotTimer = window.setTimeout(() => { if (view?.resting) set({ ground: { asked: false, spot: { lon, lat, x, y, moves: view.moves } } }); }, 260);
+  },
+  get cursor() { return state.ground.asked ? 'crosshair' : undefined; },
+};
+export function forgetSpot(): void { window.clearTimeout(spotTimer); if (state.ground.spot || state.ground.asked) set({ ground: { asked: false, spot: null } }); }
+/** The next click chooses the place to stand at (from where the ground is seen: up from it first). */
+export function askGround(): void {
+  if (view?.stands) view.leaveGround();
+  set({ ground: { asked: true, spot: null } });
+}
+/** The camera comes down to a place of the ground: the sky there as it is, in true sizes and under the world's own light. */
+export function standAt(lon: number, lat: number): void {
+  if (!view?.hasGround()) return;
+  if (!view.stands) {
+    const { sizes, mapLook } = state.settings, giant = !!state.system && sizes !== 'true', lamp = !inSpace() && lampLit(mapLook);
+    held = { was: { ...held?.was, ...(giant && { sizes }), ...(lamp && { mapLook }) }, map: store.spaceId, down: false };
+    if (giant) forNow({ sizes: 'true' });
+    if (lamp) forNow({ mapLook: 'photo' });
+  }
+  forgetSky(); forgetEclipse();
+  set({ ground: { asked: false, spot: null } });
+  view.standAt(lon, lat);
+}
+export function leaveGround(): void { view?.leaveGround(); }
+/** Off the ground again (or stopped on the way there): what was shown otherwise is again, unless it was changed meanwhile. */
+function offGround(s: Stats): void {
+  if (!held || !view) return;
+  if (s.stands) { held.down = true; return; }
+  if (!held.down && !view.resting) return;
+  const { was, map } = held; held = null;
+  if (was.sizes && state.settings.sizes === 'true') forNow({ sizes: was.sizes });
+  if (was.mapLook && map === store.spaceId && state.settings.mapLook === 'photo') forNow({ mapLook: was.mapLook });
+}
+
 // ---------------------------------------------------------------- eclipses (D446)
 /**
  * Goes to the next eclipse of the Sun or of the Moon after the moment shown (the one before it, `dir` -1): the clock
@@ -1118,12 +1178,12 @@ export function forgetEclipse(): void {
 /** The names of the worlds in the sky, over the globe after each frame; not so far out that the Space maps name them. */
 function skyNames(W: number, H: number, far: FarCamera): void {
   // (D1170) In a solar system of the user's own: its worlds' names, and the lines of its orbits.
-  if (view && state.system) drawSystemOver(view, W, H, { names: state.settings.worldNames, lines: state.settings.orbitLines }, hudBoxes);
+  if (view && state.system) drawSystemOver(view, W, H, { names: state.settings.worldNames, lines: state.settings.orbitLines && !view.stands }, hudBoxes);
   else if (view) drawSkyNames(view, W, H, far, state.sky.any && state.settings.worldNames && !tooFar(far), hudBoxes);
 }
 /** ...and on pictures and films, as large as on a screen of 1,920. */
 function skyNamesOn(ctx: CanvasRenderingContext2D, W: number, H: number, far: FarCamera, seen?: { view: View; time: number }): void {
-  if (view && state.system) view.over(ctx, W, H, { names: state.settings.worldNames, lines: state.settings.orbitLines, u: W / 1920, font: namesFace() }, seen?.view ?? view.view, seen?.time);
+  if (view && state.system) view.over(ctx, W, H, { names: state.settings.worldNames, lines: state.settings.orbitLines && !view.stands, u: W / 1920, font: namesFace() }, seen?.view ?? view.view, seen?.time);
   else if (view && state.sky.any && state.settings.worldNames) writeNames(ctx, view.skyNow(far, W, H), W, H, W / 1920);
 }
 /** The worlds round the one shown, that one, and what the finder can be asked for (all empty: none that the user named, or a look under the lamp). */
@@ -1134,6 +1194,8 @@ export function skyChoices(): { list: ReturnType<GlobeView['skyList']>; home: Re
 /** The view turned to a world in the sky, and its name said. */
 export function turnToWorld(id: number): void {
   const { list, home } = skyChoices(), o = list.find((x) => x.id === id);
+  // (D1204: from a body of a system without a map, which has no such list.)
+  if (view && !o) { view.turnTo(id); return; }
   if (view && o && view.turnTo(id)) forgetSky({ turned: { id, name: o.name, words: worldWords(o, list, home) } });
 }
 let seeking = 0;
