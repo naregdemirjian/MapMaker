@@ -22,6 +22,6 @@ for i in ids:
     small = Image.open(os.path.join(folder, f'start-{i}-{view}.png')).convert('RGB').reduce(k)
     if draft:
         small.save(os.path.join(folder, f'start-small-{i}.png')); continue
-    os.makedirs(out, exist_ok=True); small.save(os.path.join(out, f'{i}.jpg'), quality=90, subsampling=0, optimize=True)
+    os.makedirs(out, exist_ok=True); small.save(os.path.join(out, f'{i}.jpg'), quality=95, subsampling=0, optimize=True)
     made = json.load(open(listed)) if os.path.exists(listed) else {}
     made[i] = told['made'][i]; json.dump(dict(sorted(made.items())), open(listed, 'w'), indent=1); open(listed, 'a').write('\n')

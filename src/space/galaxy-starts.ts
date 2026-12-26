@@ -281,7 +281,7 @@ function unseen(d: GalaxyDesign, k: StartKey, up: boolean): boolean {
   switch (k) {
     case 'reach': return (up && v > 0.85) || t <= 2 || t > 7.5 || designValue(d, opt('fleece')) > 0.5;   // arms past the edge of the disc; the ends of faint or patchy ones
     case 'seed': return t < 0.5;                                                 // the pattern of a smooth galaxy
-    case 'middle': return t > ARMS_TO || burst || (t >= 0.5 && !up);             // next to nothing in a ragged one, twice as large too; a spiral's made smaller, the Sombrero's too
+    case 'middle': return t > ARMS_TO || burst || (t >= -3.5 && !up);            // next to nothing in a ragged one, twice as large too; made smaller, only a round galaxy's
     case 'sersic': return up && v >= 3;                                          // a middle more peaked that is so already
     case 'lop': return t > ARMS_TO && burst;                                     // how a small burst lies
     case 'bar': return t < -3.5 || burst;                                        // no round galaxy of old stars has one; hidden under a burst
