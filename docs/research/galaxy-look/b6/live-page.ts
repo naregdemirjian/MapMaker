@@ -35,4 +35,6 @@ async function photographed(g: any, s: Plan6['s'], e: any, W: number, H: number,
   const x = exposureAt(meter, e); p.tone.level = x.level; p.tone.share = x.share; await B.run(p.tone.develop({ smooth: p.smooth, points: p.points, sky: p.heaven }, look, held.facts)); const bytes = B.readBytes(p.picture); p.free(); freeLifted(card, held.lifted); return { bytes, level: x.level, ms: Math.round(performance.now() - t0) };
 }
 const png = async (name: string, bytes: Uint8Array, W: number, H: number): Promise<void> => { await B.save(`${name}.bin`, bytes); await fetch(`/png/${W}/${H}/${name}.bin`); };
-Object.assign(B, { K, kept, pieces, photographed, png });
+/** The gas lifted out of the disc, laid for a view that shows it (else null). */
+const liftedFor = async (s: Plan6['s'], m: any, e: any): Promise<any> => { if (!B.PHOTO.showsLifted(e)) return null; const l = liftedRoom(B.card, s); await B.run(liftJobs(B.card, s, m.more, liftedOf(s, m), l)); return l; };
+Object.assign(B, { K, kept, pieces, photographed, png, liftedFor, freeLifted: (l: any) => freeLifted(B.card, l) });

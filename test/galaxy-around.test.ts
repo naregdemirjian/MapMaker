@@ -112,7 +112,7 @@ test('the faint starts: in their own group, faint, with their twins (Malin 1 wit
   const twins = FAINT_STARTS.map((s) => { const d = applyStart(fresh(), s); assert.ok((d.dials.faint ?? 21.7) >= 24, s.id); return twinOf(d).key; });
   assert.deepEqual(twins, ['fornax', 'df2', 'malin1']);
   const m1 = applyStart(fresh(), startById('malin1')!);
-  assert.equal(studioShape(m1).around!.faint, 25.5);
+  assert.equal(studioShape(m1).around!.faint, 25);
   // (Another start takes the faintness away again.)
   assert.equal(studioShape(applyStart(m1, startById('m51')!)).around, undefined);
 });

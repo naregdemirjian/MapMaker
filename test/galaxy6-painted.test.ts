@@ -234,6 +234,22 @@ test('a ring of the largest galaxy is as bright as any other\'s: as many star gr
   }
 });
 
+test('round the heart a ring\'s star groups are great, and their stars stay together; no other ring\'s, whatever lies beside it or is painted (D3025)', () => {
+  const of = (d: GalaxyDesign): { p: Plan6; c: Clusters6; far: number } => { const p = studioPlan(d); return { p, c: clustersOf(p, (g) => g === 1, 512).c, far: p.s.flow.calm?.[0] ?? 0 }; };
+  const plain = of(addRing(BASE, 1)), heart = of(addRing(BASE, 0)), both = of(addRing(addRing(BASE, 1), 0)); assert.equal(of(BASE).c.stray, undefined); assert.equal(plain.c.stray, undefined);
+  for (const g of [heart, both]) {
+    const st = g.c.stray!, r = (i: number): number => Math.hypot(g.c.x[i], g.c.y[i]); let n = 0, m = 0, others = 0, mo = 0; assert.equal(st.length, g.c.n);
+    for (let i = 0; i < g.c.n; i++) if (st[i]) { n++; m += g.c.mass[i]; assert.ok(r(i) < g.far, 'only round the heart'); } else { others++; mo += g.c.mass[i]; }
+    assert.ok(n > 100, `${n} of them in one group of ages`); assert.ok(m / n > 5 * (mo / others), `${(m / n).toFixed(0)} against ${(mo / others).toFixed(1)}`);
+    // (kept and taken out again, and with strokes beside: the same ages, the same marks)
+    const kept = packed(g.p.s, g.c), back = unpacked(kept); assert.deepEqual(back.stray, st); g.c.age.forEach((a, i) => assert.ok(Math.abs(back.age[i] - a) < 0.005, 'its age')); assert.equal(kept.born, packed(g.p.s, { ...g.c, stray: undefined }).born);
+    const more = withPainted(g.c, paintedClusters(studioPlan(addTouch(BASE, stroke({ what: 'birth' }))).s, () => 0)), again = unpacked(packed(g.p.s, more)); assert.deepEqual(again.stray, st); assert.ok(more.held.some((h) => h > 0));
+  }
+  // (less born: as many of them, each lighter)
+  const some = (light: number): { n: number; m: number } => { const g = of(setRing(addRing(BASE, 0), BASE.nextId, 'ringBirth', light)), st = g.c.stray!; let n = 0, m = 0; st.forEach((v, i) => { if (v) { n++; m += g.c.mass[i]; } }); return { n, m: m / Math.max(n, 1) }; }, full = some(1), less = some(0.4);
+  assert.ok(less.n > 0.7 * full.n && less.m < 0.6 * full.m, JSON.stringify([full, less]));
+});
+
 test('dust painted in a galaxy with few metals is so much more gas, and its glow is held back; in others nothing is', () => {
   const card = new Proxy({}, { get: (_, k) => (k === 'gl' ? new Proxy({}, { get: () => 0 }) : () => ({ w: 512, h: 512 })) }) as Parameters<typeof keptMap>[0], dusty = (id: string, what: Touch['what'] = 'dust'): { s: Make6; kept: boolean; much: number } => {
     const d = startOf(id), R = studioShape(d).radiusLy, s = studioPlan(addTouch(d, stroke({ what, size: 0.05 * R, pts: [-0.4, 0.24, 0.28, 0.4].map((v) => Math.round(v * R)) }))).s, p = paintsOf(s); return { s, kept: !!keptMap(card, s, p, 512, () => ({}) as never, () => ({})), much: p[0].list[0].much[0] };

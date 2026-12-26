@@ -52,6 +52,10 @@ export interface Facts6 {
   burst?: number; /** (D3024) How far a burst in its middle has taken hold of all of it, 0 to 1 (`takenIn`). */ blaze?: number;
   /** How its photographs are taken and printed. */
   print: Print6;
+  /** (D3025) How far its gas and young stars rise and sink from place to place, for a spiral's (not given: as much). */
+  rise?: number;
+  /** (D3025) How far its patches of glow and dust are torn, seen nearly edge on, 0 to 1 (not given: upright). */
+  sway?: number;
   /** What a studio galaxy has beside a plain spiral's (none: null). */
   own: Own6 | null;
 }
@@ -73,7 +77,7 @@ export function heldOf(m: Made6, s: Make6): Held6 {
   return {
     gas: m.gas, light: m.light, haze: m.haze, clouds: m.clouds, lifted: null, near: null, young: m.list, faintest: m.faintest, ...(m.bare ? { bare: m.bare } : {}),
     facts: {
-      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, younger: s.light.younger, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, ...(s.light.midDeep ? { midDeep: s.light.midDeep } : {}), ...(s.light.youngDeep ? { youngDeep: s.light.youngDeep } : {}), ...(s.gas.taken ? { blaze: s.gas.taken } : {}), glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays], print: s.print, own: s.own ?? null, ...(s.births.born[0] > 0 ? { burst: 2.6 * s.births.core } : {}),
+      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, younger: s.light.younger, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, ...(s.light.midDeep ? { midDeep: s.light.midDeep } : {}), ...(s.light.youngDeep ? { youngDeep: s.light.youngDeep } : {}), ...(s.gas.taken ? { blaze: s.gas.taken } : {}), ...(s.sheet.rise !== undefined ? { rise: s.sheet.rise } : {}), ...(s.sheet.sway ? { sway: s.sheet.sway } : {}), glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays], print: s.print, own: s.own ?? null, ...(s.births.born[0] > 0 ? { burst: 2.6 * s.births.core } : {}),
       // (so many Suns, and how wide the widest of the bells is that they lie in)
       heart: [(s.light.heart / 1e6) * s.light.bulge, s.light.heartR],
     },
@@ -133,13 +137,15 @@ const nearValues = (n: Close6): Values => ({ u_near: n.fine, u_stands: n.stands,
 /** The programs' names for the way through the gas, which rays and stars share. */
 export function spaceValues(h: Held6, e: Eye6, look: Look6, lifted?: Veil6 | null): Values {
   const f = h.facts, own = f.own?.side, v: Values = { ...(own ? sideValues(own) : {}), u_gas: h.gas, u_warp: f.warp, u_unit: 1 / f.ly, u_least: perPixel(e), u_dust: times(REDDENS, look.dust, f.own ? Math.min(Math.sqrt(f.own.dim[0]), 1) : 1) };          // (a faint galaxy's gas is thin too)
-  if (h.near) Object.assign(v, nearValues(h.near));
-  if (h.lifted && lifted) Object.assign(v, { u_rise: shownLifted(e) * Math.min(0.38 / f.unit, 0.7) }, liftedValues(h.lifted, lifted, shownLifted(e) * (h.lifted.share ?? 1) * (own?.lifted ?? 1)));
+  if (h.near) Object.assign(v, nearValues(h.near), lifted && sways(h) ? { u_sway: [SWAY.far * f.sway! * edgeOn(e), SWAY.waves * f.unit] } : {});
+  if (h.lifted && lifted) Object.assign(v, { u_rise: (f.rise ?? 1) * shownLifted(e) * Math.min(0.38 / f.unit, 0.7) }, liftedValues(h.lifted, lifted, shownLifted(e) * (h.lifted.share ?? 1) * (own?.lifted ?? 1)));
   return v;
 }
 export const eyeValues = (e: Eye6): Values => ({ u_middle: middleOf(e), u_half: [e.width / 2, e.height / 2], u_part: e.part ? [e.part.x, e.part.y] : [0, 0], u_right: e.right, u_up: e.up, u_forward: e.forward, u_target: e.target, u_focal: e.focal, u_distance: e.distance, u_scale: perPixel(e), u_high: e.part?.h ?? e.height });
 /** Which of the programs' parts a galaxy asks for (the lifted gas only where it shows: from the side). */
-export const parts = (h: Held6, lifted?: Veil6 | null): string => `${h.facts.own ? '#define OWN\n' : ''}${h.near ? '#define CLOSE\n' : ''}${lifted && h.lifted ? '#define LIFTED\n' : ''}`;
+export const parts = (h: Held6, lifted?: Veil6 | null): string => `${h.facts.own ? '#define OWN\n' : ''}${h.near ? '#define CLOSE\n' : ''}${lifted && h.lifted ? '#define LIFTED\n' : ''}${lifted && sways(h) ? '#define SWAYS\n' : ''}`;
+/** (D3025) How far the pattern of the finer pieces drifts aside over one of the layer's depths, and how close its waves lie (for one kiloparsec a unit); whether a galaxy's does at all. */
+const SWAY = { far: 0.8, waves: 1.8 } as const, sways = (h: Held6): boolean => !!(h.near && h.lifted && h.facts.sway);
 export const withParts = (src: string, p: string): string => src.replace(GLSL.PHOTO_HEAD, GLSL.PHOTO_HEAD + p);
 
 /** A drawing without data. */
@@ -202,7 +208,7 @@ const paled = (unit: number): string => (small6(unit) > 0 ? '#define PALE\n' : '
 /** Those of them that a photograph of one needs beside the usual ones. */
 export const palePrograms = (): Array<readonly [string, string]> => ['', '#define LIFTED\n'].map((p) => `${p}${paled(0.01)}`).flatMap((p) => [[GLSL.FIELD_VS(p), GLSL.LAY_FS], [GLSL.YOUNG_VS(p), GLSL.LAY_FS]] as const);
 /** The programs of a galaxy's photographs (`near`: with finer pieces close in; `own`: one that has something of its own beside a plain spiral, D3021), to be begun before they are asked for: a card takes up to a second over one. */
-export const photoPrograms = (near = false, own = false): Array<readonly [string, string]> => ['', '#define LIFTED\n'].map((p) => (own ? '#define OWN\n' : '') + (near ? '#define CLOSE\n' : '') + p).flatMap((p) => [[GLSL.WHOLE_VS, withParts(GLSL.RAYS_FS, p)], [GLSL.FIELD_VS(p), GLSL.LAY_FS], [GLSL.YOUNG_VS(p), GLSL.LAY_FS]] as const)
+export const photoPrograms = (near = false, own = false, sways = false): Array<readonly [string, string]> => ['', `#define LIFTED\n${near && sways ? '#define SWAYS\n' : ''}`].map((p) => (own ? '#define OWN\n' : '') + (near ? '#define CLOSE\n' : '') + p).flatMap((p) => [[GLSL.WHOLE_VS, withParts(GLSL.RAYS_FS, p)], [GLSL.FIELD_VS(p), GLSL.LAY_FS], [GLSL.YOUNG_VS(p), GLSL.LAY_FS]] as const)
   .concat((near ? [] : [...[GLSL.COUNT_FIELD_FS, GLSL.COUNT_YOUNG_FS].map((fs) => (own ? withParts(fs, '#define OWN\n') : fs)), GLSL.SUMS_FS]).map((fs) => [GLSL.WHOLE_VS, fs] as const));
 /** Something small, done at once. */
 const once = (draw: () => void, ready?: () => boolean): PhotoJob => ({ kind: 'count', units: 1, step: 1, weight: 1, draw, ready });

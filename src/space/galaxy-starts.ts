@@ -2,10 +2,11 @@
 // points", "Surprise me and variations", and section 6, "Variety"). Each changes what a start changes (the Shape and
 // Arms steps: the kind and what it sets, the middle, the bar, the size, star birth, the arms, the pattern number, how far
 // the arms reach) and never the Map step, the name or a view turned by hand; a locked dial is left alone. A start and
-// Surprise me let the kind set the dials it drives (none is left set by hand); a variation moves a dial as a hand would.
+// Surprise me let the kind set the dials it drives (none is left set by hand but what a start's own values set: M81's
+// middle, D3025); a variation moves a dial as a hand would.
 // Pure: the studio draws the pictures.
 import { galaxyOption, type GalaxyOption } from './galaxy-options.ts';
-import { armsPart, copyDesign, designSet, designValue, PATTERN_KEYS, type GalaxyDesign } from './galaxy-design.ts';
+import { armsPart, copyDesign, designSet, designValue, PATTERN_KEYS, setBarHalf, type GalaxyDesign } from './galaxy-design.ts';
 import { followKind, handOf, kindBand, kindOf, KIND_LINKS, linked, workedOut } from './galaxy-links.ts';
 import { SIDE_KEYS } from './galaxy-side.ts';
 import { AROUND_KEYS } from './galaxy-around.ts';
@@ -24,7 +25,9 @@ export interface GalaxyStart {
   id: string; name: string;
   /** The real galaxy it is like (the plan's table), and its kind in words. */
   like: string; about: string;
-  values: { kind: number; bar: 0 | 1; arms: number; size: number; seed: number; reach?: number; middle?: number; sersic?: number; round?: number; birth?: number; fleece?: number; branch?: number; angular?: number; corners?: number; lop?: number; where?: number; boxy?: number; thick?: number; flare?: number; warp?: number; lifted?: number; faint?: number; halo?: number; haloSize?: number; clusters?: number };
+  values: { kind: number; bar: 0 | 1; arms: number; size: number; seed: number; winding?: number; start?: number; reach?: number; middle?: number; sersic?: number; round?: number; birth?: number; fleece?: number; branch?: number; angular?: number; corners?: number; lop?: number; where?: number; boxy?: number; thick?: number; flare?: number; warp?: number; lifted?: number; faint?: number; halo?: number; haloSize?: number; clusters?: number };
+  /** (D3025) Half its bar's length, as a share of the size, where it is not every bar's (NGC 1300's). */
+  barHalf?: number;
   /** Its picture is seen from the side (a start like NGC 5907); else tilted, as the studio opens. */
   side?: boolean;
   /** (D919) How far above the plane its side picture is seen (degrees; 0.5 where not said): the Sombrero's 6°, as M104's. */
@@ -33,34 +36,39 @@ export interface GalaxyStart {
 
 /**
  * The spiral starts (the plan's group Spirals at step 7; Sombrero comes with step 8, Fleecy with step 9). Sizes are
- * half the width, as the real galaxies' (*estimates* from their distances); the pattern numbers chosen by eye.
+ * half the width, as the real galaxies' (*estimates* from their distances); the pattern numbers chosen by eye, in the
+ * look of D3025 beside each twin's photograph (so for every start below): they set its lot, and the colours, stars and
+ * sky of its photograph. (D3025: M81's middle larger and its arms beginning farther out than its kind's; NGC 5907's disc
+ * thin, with hardly any dust above it.)
  */
 export const SPIRAL_STARTS: readonly GalaxyStart[] = [
   { id: 'milky-way', name: 'Like the Milky Way', like: 'the Milky Way', about: 'a barred spiral with four arms, about 100,000 light-years across (SBbc)', values: { kind: 3.25, bar: 1, arms: 4, size: 50000, seed: 41 } },
-  { id: 'm51', name: 'Two bold arms', like: 'M51, the Whirlpool', about: 'two strong arms round a small middle, about 76,000 light-years across (Sbc)', values: { kind: 4, bar: 0, arms: 2, size: 38000, seed: 7 } },
+  { id: 'm51', name: 'Two bold arms', like: 'M51, the Whirlpool', about: 'two strong arms round a small middle, about 76,000 light-years across (Sbc)', values: { kind: 4, bar: 0, arms: 2, size: 38000, seed: 1014 } },
   { id: 'm101', name: 'Many arms', like: 'M101, the Pinwheel', about: 'many loose arms, about 170,000 light-years across (Scd)', values: { kind: 6, bar: 0, arms: 5, size: 85000, seed: 23, reach: 1.25 } },
-  { id: 'ngc1300', name: 'Barred', like: 'NGC 1300', about: 'a long bar with two arms from its ends, about 110,000 light-years across (SBbc)', values: { kind: 4, bar: 1, arms: 2, size: 55000, seed: 3 } },
-  { id: 'm81', name: 'Big middle', like: 'M81', about: 'a big bright middle and tightly wound arms, about 90,000 light-years across (Sab)', values: { kind: 2, bar: 0, arms: 2, size: 45000, seed: 11 } },
-  { id: 'ngc5907', name: 'Thin, from the side', like: 'NGC 5907', about: 'a thin disc seen edge on, about 150,000 light-years across (Sc)', values: { kind: 5, bar: 0, arms: 2, size: 75000, seed: 5 }, side: true },
+  { id: 'ngc1300', name: 'Barred', like: 'NGC 1300', about: 'a long bar with two arms from its ends, about 110,000 light-years across (SBbc)', values: { kind: 3.6, bar: 1, arms: 2, size: 55000, seed: 262 }, barHalf: 0.46 },
+  { id: 'm81', name: 'Big middle', like: 'M81', about: 'a big bright middle and tightly wound arms, about 90,000 light-years across (Sab)', values: { kind: 2, bar: 0, arms: 2, size: 45000, seed: 1251, middle: 2.8, start: 0.35, faint: 22.5 } },
+  { id: 'ngc5907', name: 'Thin, from the side', like: 'NGC 5907', about: 'a thin disc seen edge on, about 150,000 light-years across (Sc)', values: { kind: 5.4, bar: 0, arms: 2, size: 75000, seed: 1611, thick: 0.05, lifted: 0.1 }, side: true },
 ];
 /**
  * The round and lens-shaped starts (step 8a, D914; the plan's group Smooth, and the Sombrero among the spirals). Sizes
  * half the width (*estimates* from the real galaxies' distances); Roundness and the middle's light as their photographs
  * show them, by eye. (D920: the Sombrero's disc dimmer than its middle (How faint 23) and a bright, wide glow round it,
- * so that seen 6° above its plane its middle and halo stand above and below the lane, as M104's.)
+ * so that seen 6° above its plane its middle and halo stand above and below the lane, as M104's. D3025: its arms wound
+ * nearly shut and begun far out, no dust above the plane, so that its dust is one dark line at the rim; the lens-shaped
+ * one's lane torn and lifted, dark in a large soft middle and a thick disc, as NGC 5866's.)
  */
-export const SOMBRERO_START: GalaxyStart = { id: 'sombrero', name: 'Sombrero', like: 'M104, the Sombrero', about: 'a huge round middle round a thin disc with a dark lane, seen nearly edge on, about 50,000 light-years across (Sa)', values: { kind: 1, bar: 0, arms: 2, size: 25000, seed: 19, middle: 3.6, sersic: 4, faint: 23, halo: 4, haloSize: 2.5 }, side: true, sideLat: 6 };
+export const SOMBRERO_START: GalaxyStart = { id: 'sombrero', name: 'Sombrero', like: 'M104, the Sombrero', about: 'a huge round middle round a thin disc with a dark lane, seen nearly edge on, about 50,000 light-years across (Sa)', values: { kind: 1, bar: 0, arms: 2, size: 25000, seed: 81, middle: 3.6, sersic: 4, winding: 4, start: 0.6, lifted: 0, faint: 23, halo: 3, haloSize: 1.8 }, side: true, sideLat: 6 };
 export const SMOOTH_STARTS: readonly GalaxyStart[] = [
-  { id: 'smooth', name: 'Smooth and round', like: 'IC 2006', about: 'a smooth ball of old stars, nearly round, its light falling off from a bright heart, about 60,000 light-years across (E1)', values: { kind: -5, bar: 0, arms: 2, size: 30000, seed: 13, round: 1 } },
-  { id: 'lens', name: 'Lens-shaped', like: 'NGC 5866', about: 'a disc of old stars round a big middle, without arms, a thin dark lane along it, seen edge on, about 60,000 light-years across (S0)', values: { kind: -2, bar: 0, arms: 2, size: 30000, seed: 17, round: 1 }, side: true },
-  { id: 'giant', name: 'Giant with a soft glow', like: 'NGC 1132', about: 'a huge smooth galaxy, a bright peak in a wide faint glow, about 240,000 light-years across (E)', values: { kind: -5, bar: 0, arms: 2, size: 120000, seed: 29, sersic: 6, round: 3 } },
+  { id: 'smooth', name: 'Smooth and round', like: 'IC 2006', about: 'a smooth ball of old stars, nearly round, its light falling off from a bright heart, about 60,000 light-years across (E1)', values: { kind: -5, bar: 0, arms: 2, size: 30000, seed: 1257, round: 1 } },
+  { id: 'lens', name: 'Lens-shaped', like: 'NGC 5866', about: 'a disc of old stars round a big middle, without arms, a thin dark lane along it, seen edge on, about 60,000 light-years across (S0)', values: { kind: -2, bar: 0, arms: 2, size: 30000, seed: 1195, middle: 3.6, round: 1, thick: 1, lifted: 1, faint: 22.8 }, side: true },
+  { id: 'giant', name: 'Giant with a soft glow', like: 'NGC 1132', about: 'a huge smooth galaxy, a bright peak in a wide faint glow, about 240,000 light-years across (E)', values: { kind: -5, bar: 0, arms: 2, size: 120000, seed: 788, sersic: 6, round: 3 } },
 ];
 /**
  * (Step 9a, D915) The fleecy spiral among the spirals (the plan's "Fleecy (NGC 4414)"), and the first start beyond real
  * galaxies, a square spiral (the plan's group "Beyond nature"). Sizes half the width (*estimate* for NGC 4414 from its
  * distance); the pattern numbers chosen by eye.
  */
-export const FLEECY_START: GalaxyStart = { id: 'fleecy', name: 'Fleecy', like: 'NGC 4414', about: 'many short, patchy pieces of arm instead of two long ones, about 56,000 light-years across (Sc)', values: { kind: 5, bar: 0, arms: 3, size: 28000, seed: 9, fleece: 0.95, birth: 0.5 } };
+export const FLEECY_START: GalaxyStart = { id: 'fleecy', name: 'Fleecy', like: 'NGC 4414', about: 'many short, patchy pieces of arm instead of two long ones, about 56,000 light-years across (Sc)', values: { kind: 5, bar: 0, arms: 3, size: 28000, seed: 512, fleece: 0.95, birth: 0.5 } };
 export const BEYOND_STARTS: readonly GalaxyStart[] = [
   { id: 'square', name: 'Square spiral', like: 'no real galaxy', about: 'two arms straight between the corners of a square, turning in to the middle: not seen in nature', values: { kind: 4, bar: 0, arms: 2, size: 40000, seed: 5, angular: 1, corners: 4 } },
 ];
@@ -73,7 +81,7 @@ export const BEYOND_STARTS: readonly GalaxyStart[] = [
  */
 export const LIVELY_STARTS: readonly GalaxyStart[] = [
   { id: 'ragged', name: 'Ragged dwarf', like: 'NGC 4449', about: 'a small ragged galaxy, its bar off centre, new stars and pink glowing gas scattered in clumps, about 20,000 light-years across (IBm)', values: { kind: 10, bar: 1, arms: 2, size: 10000, seed: 31 } },
-  { id: 'starburst', name: 'Starburst', like: 'M82', about: 'new stars born many times faster than in the Milky Way, crowded in its middle with their dust (fully edge on the dust hides them), about 37,000 light-years across (I0)', values: { kind: 8, bar: 1, arms: 2, size: 18500, seed: 37, where: 0.08, birth: 3.2, lop: 0.1 } },
+  { id: 'starburst', name: 'Starburst', like: 'M82', about: 'new stars born many times faster than in the Milky Way, crowded in its middle with their dust (fully edge on the dust hides them), about 37,000 light-years across (I0)', values: { kind: 8, bar: 1, arms: 2, size: 18500, seed: 479, where: 0.08, birth: 3.2, lop: 0.1 } },
   { id: 'bcd', name: 'Blue compact dwarf', like: 'I Zwicky 18', about: 'a tiny galaxy lit by a blaze of new stars in its middle, in a faint glow of older ones, about 5,000 light-years across', values: { kind: 10, bar: 0, arms: 2, size: 2500, seed: 43, where: 0.06, birth: 3.6, lop: 0.2 } },
 ];
 /**
@@ -82,20 +90,22 @@ export const LIVELY_STARTS: readonly GalaxyStart[] = [
  * (*estimates* from the real galaxies' distances); the side dials and the pattern numbers by eye.
  */
 export const SIDE_STARTS: readonly GalaxyStart[] = [
-  { id: 'ngc891', name: 'Dusty, from the side', like: 'NGC 891', about: 'a spiral seen edge on, its dark lane ragged with threads of dust rising thousands of light-years above it, in a thick soft disc, about 120,000 light-years across (Sb)', values: { kind: 3, bar: 0, arms: 4, size: 60000, seed: 47, birth: 1.3, lifted: 1, thick: 0.3 }, side: true },
-  { id: 'ngc4013', name: 'Peanut middle, bent edges', like: 'NGC 4013', about: 'a barred spiral seen edge on: its middle puffed into a peanut by the bar, its disc\'s edges bent up on one side and down on the other, about 80,000 light-years across (SBb)', values: { kind: 3, bar: 1, arms: 2, size: 40000, seed: 53, boxy: 1, warp: 4, thick: 0.25, lifted: 0.6 }, side: true },
+  { id: 'ngc891', name: 'Dusty, from the side', like: 'NGC 891', about: 'a spiral seen edge on, its dark lane ragged with threads of dust rising thousands of light-years above it, in a thick soft disc, about 120,000 light-years across (Sb)', values: { kind: 3, bar: 0, arms: 4, size: 60000, seed: 421, birth: 1.3, lifted: 1, thick: 0.45 }, side: true },
+  { id: 'ngc4013', name: 'Peanut middle, bent edges', like: 'NGC 4013', about: 'a barred spiral seen edge on: its middle puffed into a peanut by the bar, its disc\'s edges bent up on one side and down on the other, about 80,000 light-years across (SBb)', values: { kind: 3, bar: 1, arms: 2, size: 40000, seed: 820, boxy: 1, warp: 4, thick: 0.25, lifted: 0.6 }, side: true },
 ];
 /**
  * (Step 14a, D920) The faint starts (the plan's group Faint): a small smooth dwarf, faint and scattered with a few star
  * clusters (the Fornax dwarf); a faint wide smooth galaxy with bright clusters (NGC 1052-DF2); a ghostly giant, a bright
  * middle in a huge faint disc with faint wide arms (Malin 1). Sizes half the width (*estimates* from the real galaxies'
  * distances); How faint from their measured brightness per area (Fornax about 23.4, DF2 about 24.4 in V; Malin 1's disc
- * about 25.5), the rest by eye.
+ * about 25.5), and by eye to where their photographs show as much (D3025); the rest by eye. (D3025: Malin 1 is classed
+ * SB0/a by its small bright middle; what is seen in its deep photographs is a little middle in a faint disc of thin arms,
+ * so its kind here is a spiral's.)
  */
 export const FAINT_STARTS: readonly GalaxyStart[] = [
-  { id: 'fornax', name: 'Faint dwarf', like: 'the Fornax dwarf', about: 'a small, faint smooth galaxy of old stars round a bigger one, a few star clusters in it, about 14,000 light-years across (dE)', values: { kind: -5, bar: 0, arms: 2, size: 7000, seed: 59, sersic: 0.7, round: 3, faint: 24, clusters: 6 } },
-  { id: 'df2', name: 'Faint and wide', like: 'NGC 1052-DF2', about: 'a smooth galaxy about twenty times fainter than most for its size, nearly see-through, with a dozen bright star clusters, about 30,000 light-years across', values: { kind: -5, bar: 0, arms: 2, size: 15000, seed: 61, sersic: 0.6, round: 1.5, faint: 25, clusters: 12 } },
-  { id: 'malin1', name: 'Ghostly giant', like: 'Malin 1', about: 'a bright middle in a huge, ghostly disc with faint wide arms, one of the largest galaxies known, about 650,000 light-years across (SB0a)', values: { kind: 2, bar: 1, arms: 2, size: 325000, seed: 67, faint: 25.5, reach: 1.3 } },
+  { id: 'fornax', name: 'Faint dwarf', like: 'the Fornax dwarf', about: 'a small, faint smooth galaxy of old stars round a bigger one, a few star clusters in it, about 14,000 light-years across (dE)', values: { kind: -5, bar: 0, arms: 2, size: 7000, seed: 1483, sersic: 0.7, round: 3, faint: 25, clusters: 6 } },
+  { id: 'df2', name: 'Faint and wide', like: 'NGC 1052-DF2', about: 'a smooth galaxy about twenty times fainter than most for its size, nearly see-through, with a dozen bright star clusters, about 30,000 light-years across', values: { kind: -5, bar: 0, arms: 2, size: 15000, seed: 734, sersic: 0.6, round: 1.5, faint: 25, clusters: 12 } },
+  { id: 'malin1', name: 'Ghostly giant', like: 'Malin 1', about: 'a bright middle in a huge, ghostly disc with faint wide arms, one of the largest galaxies known, about 650,000 light-years across', values: { kind: 4, bar: 0, arms: 2, size: 325000, seed: 1187, middle: 0.3, start: 0.1, winding: 18, birth: 3, faint: 25, reach: 1.3 } },
 ];
 /** Every start, in the studio's groups: the spirals (the Sombrero last), the smooth ones, the lively ones, then those beyond real galaxies. */
 export const START_GROUPS: ReadonlyArray<{ name: string; starts: readonly GalaxyStart[] }> = [
@@ -114,9 +124,10 @@ const worked = (d: GalaxyDesign, k: string, v: number) => designSet(d, k, v, fal
 /**
  * Values set on a design as a start sets them: locked dials left alone; every dial it may change no longer set by hand
  * (a start replaces your own changes, on purpose: Bring back and undo restore them); the kind's links then set what it
- * drives; the rest as given (`values`: any of START_KEYS; the kind's linked dials only if given beside it).
+ * drives; the rest as given (`values`: any of START_KEYS; the kind's linked dials only if given beside it). Its bar gets the
+ * start's own length, or every bar's (`barHalf`, D3025; the Bar dial locked: it stays as it is).
  */
-export function setAsStart(d: GalaxyDesign, values: Partial<Record<StartKey, number>>, startId?: string): GalaxyDesign {
+export function setAsStart(d: GalaxyDesign, values: Partial<Record<StartKey, number>>, startId?: string, barHalf?: number): GalaxyDesign {
   const locked = new Set(d.locked);
   // (A galaxy without the studio's shape keeps its own: starts are for the studio's galaxies.)
   if (d.gen.shape < 1) return d;
@@ -140,6 +151,7 @@ export function setAsStart(d: GalaxyDesign, values: Partial<Record<StartKey, num
     // (A dial the kind drives given another value, the Sombrero's huge middle: set by hand, as it differs from the kind's.)
     n = linked(k) && Math.abs(v - workedOut(k, kindOf(n))) > 1e-9 * Math.max(1, Math.abs(v)) ? designSet(n, k, v) : worked(n, k, v);
   }
+  if (!locked.has('bar') && n.dials.barHalf !== barHalf) { n = copyDesign(n); setBarHalf(n.dials, barHalf); }
   if (startId) n = { ...n, start: startId };
   return n;
 }
@@ -154,7 +166,7 @@ export const applyStart = (d: GalaxyDesign, s: GalaxyStart): GalaxyDesign => set
   // (D920: what lies round it likewise.)
   // (The glow round it, which the kind works out, only where the start gives it: else the kind's, D920.)
   ...Object.fromEntries(AROUND_KEYS.filter((k) => !linked(k) || s.values[k] !== undefined).map((k) => [k, s.values[k] ?? opt(k).default])),
-}, s.id);
+}, s.id, s.barHalf);
 
 /** The values of a design a start, Surprise me or a variation sets (for "Bring back your own changes"). */
 export function startValues(d: GalaxyDesign): Record<StartKey, number> {
@@ -178,6 +190,7 @@ export function bringBack(before: GalaxyDesign, now: GalaxyDesign, keys: readonl
   const a = startValues(before);
   let n = now;
   for (const k of keys) n = k === 'kind' ? followKind(n, a.kind, worked) : designSet(n, k, a[k]);
+  if (keys.includes('bar') && n.dials.barHalf !== before.dials.barHalf) { n = copyDesign(n); setBarHalf(n.dials, before.dials.barHalf); }          // (D3025: your own bar, as long as it was)
   return n;
 }
 
@@ -355,7 +368,7 @@ export function fromDesign(d: GalaxyDesign, src: GalaxyDesign, startId = 'yours'
   if (d.gen.shape < 1 || src.gen.shape < 1) return d;
   const v = startValues(src), hand = handOf(src), values: Partial<Record<StartKey, number>> = {};
   for (const k of START_KEYS) if (!linked(k)) values[k] = v[k];
-  let n = setAsStart(d, values, startId);
+  let n = setAsStart(d, values, startId, src.dials.barHalf);
   for (const k of KIND_LINKS) if (hand.has(k) && !d.locked.includes(k)) n = designSet(n, k, v[k]);
   // (The random details asked of its arms and its disc: the picture you click is what you get.)
   const roll = (type: 'arms' | 'disc') => src.parts.find((p) => p.type === type)?.values?.roll;

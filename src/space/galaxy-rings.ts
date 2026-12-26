@@ -8,7 +8,7 @@
 // - an outer ring, far out, about 2.2 times the bar's length: broad, faint, drawn out across the bar.
 // A ring is a part of the design (its own number, never reused), its values kept only where set; a galaxy without rings
 // keeps no ring part and is drawn as before, its keys as before. A galaxy without a bar measures its rings by the bar it
-// would have (17 % of its size). Rings carry no star systems yet (the plan's carriers: not in 11a), so adding one moves
+// would have (17 % of its size, or the length a start gave it, D3025). Rings carry no star systems yet (the plan's carriers: not in 11a), so adding one moves
 // no star system. Tilted, collision-like and Hoag-like rings are left out (the user's trim of 20 December).
 // Pure arithmetic: the same in Node and the browser.
 import type { GalaxyOption } from './galaxy-options.ts';
@@ -25,8 +25,10 @@ export const RING_KINDS = [
 ] as const;
 /** The most rings a galaxy holds. */
 export const MOST_RINGS = 4;
-/** The bar's half-length as a share of the size (galaxy-shape.ts: `half`), by which rings are placed with or without a bar. */
-export const BAR_HALF = 0.17;
+/** The bar's half-length as a share of the size (galaxy-shape.ts: `half`), by which rings are placed with or without a bar; the shortest and the longest a design may carry of its own. */
+export const BAR_HALF = 0.17, BAR_HALVES = [0.05, 0.5] as const;
+/** (D3025) A design's own: the length a start gave its bar (NGC 1300's is as long as three usual ones), else every bar's. No dial sets it. */
+export const barHalfOf = (d: Pick<GalaxyDesign, 'dials'>): number => d.dials.barHalf ?? BAR_HALF;
 
 const RING_AT = (key: string) => `ring.${key}` as const;
 /** The Ring card's settings (the plan, section 3, "Step 5 · Extras": its first settings, then More settings). */
@@ -114,7 +116,7 @@ export function ringsOfDesign(d: GalaxyDesign, R: number, barTheta: number | nul
   // (The galaxy's star birth dims all its young light as it is drawn (its gain): a ring keeps a share of its own, so that
   // a lens-shaped galaxy's ring, where few stars are born, still shows a few new ones.)
   const own = (0.2 + 0.8 * Math.min(1, galaxyBirth)) / Math.max(1e-3, galaxyBirth);
-  const half = R * BAR_HALF, out: RingModel[] = [];
+  const half = R * barHalfOf(d), out: RingModel[] = [];
   for (const p of ringParts(d)) {
     const k = ringWhere(p), K = RING_KINDS[k], v = (key: string) => ringValue(p, ringOption(key)!);
     const u = (i: number) => (ringHash(d.seeds.look, p.id, 0x5a, i) + 0.5) / 4294967296;

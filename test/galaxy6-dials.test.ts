@@ -14,6 +14,7 @@ import { followKind } from '../src/space/galaxy-links.ts';
 import { courseAt, strandsOf } from '../src/space/galaxy-arms.ts';
 import { unpush } from '../src/space/galaxy-ride.ts';
 import { studioShape } from '../src/space/galaxy-shape.ts';
+import { applyStart, startById } from '../src/space/galaxy-starts.ts';
 
 const N = 128, BASE = newDesign({ radiusLy: 50000, bar: true, arms: 4, pitch: 14, seed: 7, systems: 0 } as Parameters<typeof newDesign>[0], 1);
 const turned = (o: Record<string, number>): GalaxyDesign => Object.entries(o).reduce((d, [k, v]) => (k === 'kind' ? followKind(d, v, (a, key, x) => designSet(a, key, x, false)) : designSet(d, k, v)), BASE);
@@ -118,6 +119,32 @@ test('the glow, the bent edges and the faintness grow from nothing at their usua
   assert.ok(own({ halo: 1.05 })!.glow!.light < 0.2 * own({ halo: 2 })!.glow!.light); assert.ok(own({ halo: 2 })!.glow!.light < own({ halo: 5 })!.glow!.light);
   assert.ok(own({ faint: 25 })!.dim[0] < 0.2 && own({ faint: 25 })!.dim[1] === 1, 'a spiral keeps its bright middle'); assert.ok(own({ faint: 25, kind: -5 })!.dim[1] < 0.05, 'a round one is dimmed whole');
   assert.equal(own({ warp: 0.1 })!.side.thick, 0.22); assert.ok(own({ warp: 8 })!.side.bend[0] > 2);
+});
+
+test('dust thrown up is one torn layer in every studio galaxy but the small; a great burst\'s goes out in one wind; a lens-shaped one\'s lane lies low: each comes in little by little, and the Milky Way of new maps has none of it (D3025)', () => {
+  const s = (o: Record<string, number>) => studioPlan(turned(o)).s, start = (id: string) => studioPlan(applyStart(BASE, startById(id)!)).s, side = (lifted: number) => s({ lifted }).own!.side;
+  // over all the disc something, all of it as high, where tufts stood; the dial lays on more
+  for (const id of ['milky-way', 'm51', 'ngc891', 'lens']) assert.equal(start(id).lifted.web, 1, id); for (const it of [milkyWayPlan().s, start('bcd')]) assert.equal('web' in it.lifted, false);
+  // and as far as it does the layer's own patches are torn, seen nearly edge on: from higher up the camera is told of nothing
+  for (const v of [100000, 24000, 12000, 6000, 3000]) { const it = s({ size: v }); assert.equal(it.sheet.sway, it.lifted.web, `size ${v}`); } for (const it of [milkyWayPlan().s, start('bcd')]) assert.equal('sway' in it.sheet, false);
+  const m51 = start('m51'), a = new Float32Array(WEIGH * WEIGH).fill(1.3), m = liftedMap(m51, a, a); let [least, most, uneven] = [Infinity, 0, 0];
+  for (let c = 0; c < WEIGH * WEIGH; c++) { least = Math.min(least, m[4 * c + 2]); most = Math.max(most, m[4 * c + 2]); uneven = Math.max(uneven, Math.abs(m[4 * c + 3] / (2.6 * m51.lifted.high) - 1)); }
+  assert.ok(least > 0.05 && most < 2.5 * least && uneven < 1e-5, `${least} to ${most}, heights ${uneven}`);
+  assert.ok(side(0.2).lifted < 1 && side(0.2).thrown === 1); assert.ok(side(0.5).thrown > 1.1 && side(1).thrown > 1.6 && side(1).lifted > side(0.5).lifted); assert.equal(side(1).tall, 1);
+  let is = 1; for (let size = 24000; size > 2600; size *= 0.95) { const now = s({ size }).lifted.web ?? 0; assert.ok(now <= is && is - now < 0.08, `at ${size.toFixed(0)}: ${is} to ${now}`); is = now; } assert.ok(is < 0.02, `${is}`);
+  assert.ok(start('starburst').lifted.blown! > 0.95); for (const o of [BASE, turned({ birth: 4 }), turned({ kind: 10 })]) assert.equal('blown' in studioPlan(o).s.lifted, false); assert.equal('blown' in start('bcd').lifted, false);
+  // (and its ring of dust lies farther out, before most of the disc's own light: a round one's as it was, and no spiral has one)
+  const ringAt = (kind: number): number => s({ kind }).gas.ringR; assert.equal(ringAt(-2), 7); assert.equal(ringAt(-5), 5); assert.equal(ringAt(-4), 5); assert.equal(ringAt(3.25), milkyWayPlan().s.gas.ringR);
+  const rise = (kind: number): number => s({ kind }).sheet.rise ?? 1; assert.equal(rise(-2), 0.25); for (const kind of [-5, -4, 1, 3.25, 7, 10]) assert.equal('rise' in s({ kind }).sheet, false, `kind ${kind}`);
+  let was = 1; for (let k = -4; k <= 1.001; k += 0.1) { const now = rise(k); assert.ok(Math.abs(now - was) < 0.09, `at ${k.toFixed(1)}: ${was} to ${now}`); was = now; }
+  assert.equal('rise' in milkyWayPlan().s.sheet, false); assert.equal('blown' in milkyWayPlan().s.lifted, false);
+});
+
+test('what was born on the arms of a long bar, and in the largest galaxies, has hardly left its place; in all others as before (D3025)', () => {
+  const b = (d: GalaxyDesign) => studioPlan(d).s.births, usual = milkyWayPlan().s.births, size = (v: number) => b(turned({ size: v }));
+  for (const d of [BASE, turned({ size: 85000 }), turned({ size: 30000 })]) assert.deepEqual([b(d).pattern, b(d).cross], [usual.pattern, usual.cross]);
+  const long = b(applyStart(BASE, startById('ngc1300')!)); assert.ok(long.pattern < 0.15 * usual.pattern && long.cross < 0.15 * usual.cross);
+  assert.ok(size(325000).cross < 0.2 * usual.cross); let was = usual.cross; for (let v = 80000; v < 320000; v *= 1.04) { const now = size(v).cross; assert.ok(now <= was && was - now < 0.06 * usual.cross); was = now; }
 });
 
 test('tidy arms stand clear of what lies between them, however many; fleecy ones less so (D3022)', () => {

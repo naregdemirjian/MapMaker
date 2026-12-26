@@ -6,7 +6,7 @@
 // lies at a place, in which tiles of a map, and the stars born in it.
 import type { StudioModel } from './galaxy-shape.ts';
 import { packTint, TINTS, touchesKey, type TouchWhat } from './galaxy-touches.ts';
-import { AGES, brushOf, thinnedIn, together, type Clusters6 } from './galaxy6-births.ts';
+import { AGES, brushOf, heldBy, thinnedIn, together, type Clusters6 } from './galaxy6-births.ts';
 import { flowsOf, TABLE_N, TABLE_STEP, type Flows } from './galaxy6-flow.ts';
 import { AGES_LIT, along, clusterLight } from './galaxy6-light.ts';
 import { smooth } from './galaxy6-lines.ts';
@@ -194,8 +194,6 @@ const LOOSE = { share: 0.75, under: 130, heavy: 150 } as const;
 
 /** Whether stars are painted. */
 export const starry = (s: Make6): boolean => !!s.strokes?.list.some((k) => k.what === 'birth' || k.what === 'stars');
-/** How a cluster's age is kept where its stars may not stray (galaxy6-glsl.ts, `ageOf`): a thousand million years more for each eighth of a halving of `held` (units), how far they may at most. */
-const heldBy = (held: number): number => 1000 * Math.min(Math.max(Math.round(-8 * Math.log2(held)), 1), 99);
 
 /**
  * The stars painted: clusters by each stroke's own lot, so that nothing else of the galaxy changes them; the newborn in
@@ -254,5 +252,6 @@ const roughly = (s: Make6, k: Stroke6): number => brushOf(s) * widthsOf(k) * k.w
 export function withPainted(own: Clusters6, more: Clusters6 & { held: Float32Array }): Clusters6 & { held: Float32Array; mine: { young: number; n: number } } {
   const n = own.n + more.n, a = own.young, b = more.young, out = { n, young: a + b, mine: { young: a, n: own.n }, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mass: new Float32Array(n), age: new Float32Array(n), key: new Uint32Array(n), held: new Float32Array(n) };
   for (const f of ['x', 'y', 'z', 'mass', 'age', 'key'] as const) { out[f].set(own[f].subarray(0, a), 0); out[f].set(more[f].subarray(0, b), a); out[f].set(own[f].subarray(a), a + b); out[f].set(more[f].subarray(b), own.n + b); }
-  out.held.set(more.held.subarray(0, b), a); out.held.set(more.held.subarray(b), own.n + b); return out;
+  out.held.set(more.held.subarray(0, b), a); out.held.set(more.held.subarray(b), own.n + b); if (!own.stray) return out;
+  const stray = new Float32Array(n); stray.set(own.stray.subarray(0, a), 0); stray.set(own.stray.subarray(a), a + b); return { ...out, stray };
 }

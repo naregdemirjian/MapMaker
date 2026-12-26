@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newDesign, designSet, designLock, designOf, shapeKeyOf, galaxyKeys, armsPart, designValue, type GalaxyDesign } from '../src/space/galaxy-design.ts';
-import { dialState, followKind, handOf, kindOf, workedOut, birthAt, KIND_DEFAULT } from '../src/space/galaxy-links.ts';
+import { dialState, followKind, handOf, kindOf, kindStop, workedOut, birthAt, KIND_DEFAULT, KIND_LINKS } from '../src/space/galaxy-links.ts';
 import { galaxyOption, clampOption } from '../src/space/galaxy-options.ts';
 import { studioShape } from '../src/space/galaxy-shape.ts';
 import { volumeParams } from '../src/space/galaxy-content.ts';
-import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, surprise, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
+import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, FLEECY_START, LIVELY_STARTS, SIDE_STARTS, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, surprise, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
 
 const SIX = { seed: 4242, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
 const fresh = (): GalaxyDesign => newDesign(SIX, 7);
@@ -55,7 +55,10 @@ test('a starting point gives what its picture shows: the kind and what it sets w
     assert.equal(armsPart(d)!.values!.count, st.values.arms);
     assert.equal(d.dials.size, st.values.size);
     assert.equal(d.seeds.look, st.values.seed);
-    assert.deepEqual(d.hand.filter((k) => (START_KEYS as readonly string[]).includes(k)), [], `${st.name}: nothing set by hand`);
+    // (D3025: M81's middle and where its arms begin are its own; of the others nothing is set by hand)
+    const own = KIND_LINKS.filter((k) => (st.values as Record<string, number | undefined>)[k] !== undefined);
+    assert.deepEqual(own, st.id === 'm81' ? ['middle', 'start'] : [], `${st.name}: what it sets itself`);
+    assert.deepEqual(d.hand.filter((k) => (START_KEYS as readonly string[]).includes(k)).sort(), [...own].sort(), `${st.name}: nothing else set by hand`);
     assert.ok(allWorkedOut(d));
     assert.equal(d.map.systems, 900); assert.equal(d.map.lie, 0.8);
     assert.equal(d.seeds.names, d0.seeds.names, 'names stay');
@@ -73,6 +76,38 @@ test('a starting point gives what its picture shows: the kind and what it sets w
   const back = bringBack(mine, m51, own.keys);
   assert.equal(armsPart(back)!.values!.count, 7);
   assert.ok(back.hand.includes('arms'));
+});
+
+test('a start may give its bar a length of its own; a design without one is as before, and nothing else sets it (D3025)', () => {
+  const long = SPIRAL_STARTS.find((s) => s.id === 'ngc1300')!, usual = SPIRAL_STARTS.find((s) => s.id === 'milky-way')!, plain = applyStart(fresh(), usual), d = applyStart(plain, long), R = d.dials.size;
+  // Every other galaxy keeps no such number, and its bar is every bar's.
+  assert.ok(!('barHalf' in plain.dials) && !('barHalf' in fresh().dials));
+  assert.equal(studioShape(plain).bar!.half, plain.dials.size * 0.17); assert.equal(studioShape(plain).bar!.width, plain.dials.size * 0.05);
+  assert.ok(!keyOf(plain).includes('barHalf'), 'nor does its key say so');
+  // The long bar: the arms begin at its ends, the rings go by it, it is kept, and it has a key of its own.
+  const m = studioShape(d), short = studioShape({ ...d, dials: { ...d.dials, barHalf: undefined } });
+  assert.ok(Math.abs(m.bar!.half - R * long.barHalf!) < 1e-6 && m.bar!.width > short.bar!.width);
+  assert.ok(m.ride!.arms.length === 2 && m.ride!.arms.every((a) => Math.abs(a.r0 - m.bar!.half) < 1e-6), 'arms from its ends');
+  const ring = (x: GalaxyDesign): number => studioShape({ ...x, parts: [...x.parts, { id: 90, type: 'ring', values: { kind: 1 } }] }).rings![0].r;
+  assert.ok(Math.abs(ring(d) / ring({ ...d, dials: { ...d.dials, barHalf: undefined } }) - long.barHalf! / 0.17) < 1e-6, 'rings with it');
+  assert.deepEqual(designOf(JSON.parse(JSON.stringify(d)), SIX).dials, d.dials);
+  assert.notEqual(keyOf(d), keyOf({ ...d, dials: { ...d.dials, barHalf: undefined } }));
+  assert.equal(designOf({ ...d, dials: { ...d.dials, barHalf: 7 } }, SIX).dials.barHalf, 0.5, 'held within what can be drawn');
+  // Another start or Surprise me gives every bar's again, unless the bar is locked; as a start itself it goes along; turned off and on it is as long as it was.
+  assert.equal(applyStart(d, usual).dials.barHalf, undefined); assert.equal(keyOf(applyStart(d, usual)), keyOf(plain));
+  assert.equal(surprise(d, 5).dials.barHalf, undefined); assert.equal(surprise(designLock(d, 'bar', true), 5).dials.barHalf, long.barHalf);
+  assert.equal(applyStart(designLock(d, 'bar', true), usual).dials.barHalf, long.barHalf);
+  assert.equal(keyOf(fromDesign(fresh(), d)), keyOf(d));
+  assert.equal(keyOf(designSet(designSet(d, 'bar', 0), 'bar', 1)), keyOf({ ...d, parts: designSet(designSet(d, 'bar', 0), 'bar', 1).parts }));
+  assert.ok(variations(d, 1, 'lot').every((v) => v.design.dials.barHalf === long.barHalf));
+});
+
+test('a start is of the class its own line names, as the studio reads it from the kind (D3025)', () => {
+  // (Left out: "Like the Milky Way", the default kind, between Sb and Sbc; M82's class, no stop of the Kind dial; the starts whose lines name none.)
+  for (const s of [...SPIRAL_STARTS.filter((x) => x.id !== 'milky-way'), SOMBRERO_START, ...SMOOTH_STARTS, FLEECY_START, LIVELY_STARTS[0], ...SIDE_STARTS]) {
+    const named = /\(([SEI][^()]*?)1?\)$/.exec(s.about)?.[1], code = kindStop(kindOf(applyStart(fresh(), s))).code;
+    assert.equal(s.values.bar ? code.replace(/^[SI]/, '$&B') : code, named, s.id);
+  }
 });
 
 test('Surprise me follows real spirals and keeps locked dials; past nature only when asked (D913)', () => {
