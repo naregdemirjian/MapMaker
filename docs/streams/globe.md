@@ -479,6 +479,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   a galaxy's picture, its halo and its clusters are not in the sky. **A guess**: a real card's speed; 10 to 15 s for a sky on eight processors;
   that a list of facts from Wikidata is as free as it says. **Older, found**: near the ground the stars and the band show through the blue of the
   day's edge; the real Earth's pictures (350 MB) are on the card on every globe.
+- 26 December 2026, 06:00 UTC: **the main session's judgement of step 7 (outward; the sky of the place, joined at b317f9c7):
+  very good, it stays** (the sheet, the film in frames and the pictures of Windows run 51903966534 looked at). The user
+  asked on 25 December: "in the software, how do i actually add rings to my planet?": rings are hard to find and one
+  setting for all planets. **Started: step 8**, each planet's own look kept with its map, the panel (D1200 to D1219).
 
 ## What the user asked for
 
