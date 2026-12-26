@@ -524,13 +524,18 @@ export class GlobeRenderer {
     return Object.assign(step, { cancel: () => { if (!done) { y = h; gl.deleteTexture(t); } } });
   }
 
-  /** A small picture at once (ImageBitmap or canvas). */
-  imageTexture(name: string, img: TexImageSource, srgb = true, wrap: 'repeat' | 'clamp' = 'repeat'): WebGLTexture {
+  /** A small picture at once (ImageBitmap or canvas). `clear`: the colour that lies under the clear dots each of its rows begins with (assets.ts clearStart), before its smaller copies are made. */
+  imageTexture(name: string, img: TexImageSource, srgb = true, wrap: 'repeat' | 'clamp' = 'repeat', clear?: { dots: number; under: [number, number, number] }): WebGLTexture {
     const gl = this.gl, t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    if (clear?.dots) {
+      const h = (img as { height: number }).height, d = new Uint8Array(4 * clear.dots * h);
+      for (let i = 0; i < d.length; i += 4) d.set(clear.under, i);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, clear.dots, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);

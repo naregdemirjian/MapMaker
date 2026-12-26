@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MA
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
 import { EmptySystem, GlobeWorlds, hereIn, seenIn, WorldPick, WorldSelect } from './GlobeWorlds.tsx';
+import { eachRow, earthMap } from '../globe-system-state.ts';
 import { useGlobe, askGround, forgetSpot, leaveGround, showRings, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
@@ -865,6 +866,8 @@ export function GlobeSpeedPanel() {
       : `At the size shown here (${shown}), the slowest view takes ${slowest.toFixed(1)} ms while moving (60 frames a second needs under 16.7): it is drawn a little smaller while it moves, so that it stays smooth, and sharp again when still.`)
     : null;
   const own = s.world === 'invented';
+  // (D1210) What a solar system shows beside the world the camera is at: another's rings, the real Earth.
+  const ringed = s.rings || !!g.stats?.ringed, earthIn = own && !!g.system && eachRow(g.system.rows).some((r) => r.worn && earthMap(r.map));
   return (
     <div className="globe-settings" data-testid="globe-speed">
       {/* (planets-112) A picture first, the common need; the film after it. */}
@@ -922,7 +925,8 @@ export function GlobeSpeedPanel() {
         {/* (planets-116) An invented planet's credits name only what it shows: the stars, its own heights, rings. */}
         {own ? <div className="muted globe-credits" data-testid="globe-credits">
           The stars and the Milky Way: made in this app (no photograph and no star list).
-          The planet: made in this app from its own history.{s.rings ? ' The rings\' bands: Solar System Scope (CC BY 4.0), from NASA\'s pictures of Saturn.' : ''}
+          The planet: made in this app from its own history.{ringed ? ' The rings\' bands: Solar System Scope (CC BY 4.0), from NASA\'s pictures of Saturn.' : ''}
+          {earthIn ? ' The real Earth: NASA Earth Observatory, Blue Marble: Next Generation; its lights at night: Black Marble 2016; its clouds: Solar System Scope (CC BY 4.0).' : ''}
         </div> : <div className="muted globe-credits" data-testid="globe-credits">
           The Earth by day: NASA Earth Observatory, Blue Marble: Next Generation. The lights at night: NASA Earth Observatory, Black Marble 2016.
           The clouds: Solar System Scope (CC BY 4.0). The Moon: NASA's Scientific Visualization Studio, from the Lunar Reconnaissance Orbiter.

@@ -244,6 +244,8 @@ export interface Stats {
   preparing?: boolean;
   /** (D1204) The camera stands on the world's ground (stand.ts); whether it could: the world shown has ground, and the camera is at it. */
   stands?: boolean; ground?: boolean;
+  /** (D1210) Some world of the system shown wears rings (their picture has a maker to be named). */
+  ringed?: boolean;
 }
 
 export interface SpeedRow { view: string; size: string; quickMs: number; sharpMs: number; gpuQuickMs: number | null }

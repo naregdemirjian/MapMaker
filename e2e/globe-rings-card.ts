@@ -32,6 +32,8 @@ export async function ringsOnCard(page: Page, out: string, log: (...a: unknown[]
     }, shot);
   };
   const shut = async () => { if (await T('globe-sheet-close').count()) await T('globe-sheet-close').click(); };
+  // (The list of the worlds stands open beside the globe since the flight: open again at the end, as the pictures after this are as wide as it leaves them.)
+  const list = await T('globe-worlds-list').count() > 0;
   // (All drawn large from the start: there a world given rings has the whole system told anew, which once ended the glide to them.)
   await shut(); await T('globe-sizes-enlarged').click(); await rest(-1);
   await page.evaluate((i) => (window as any).__globe.flyTo(i, true), w.b);
@@ -65,6 +67,7 @@ export async function ringsOnCard(page: Page, out: string, log: (...a: unknown[]
   await T('globe-leave-ground').click(); await rest(w.b);
   const back = await page.evaluate((p) => { const v = (window as any).__globe; return { off: Math.hypot(...[...v.view.pos].map((x: number, i: number) => x - p[i])) / Math.hypot(...p), sizes: v.settings.sizes as string }; }, came);
   await page.evaluate((i) => (window as any).__globe.flyTo(i, true), -1); await rest(-1); await T('globe-sizes-true').click(); await rest(-1);
+  if (list) { await T('globe-open-worlds').click(); await T('globe-worlds-list').waitFor({ timeout: 30000 }); await rest(-1); }
   const looks = JSON.stringify(kept);
   log(`rings given to one planet of the system: their colour on ${none.toFixed(2)}% of its picture before, ${near.toFixed(1)}% after; from outside, among the others drawn large, ${afar.toFixed(2)}%; from its ground (${spot[2].toFixed(0)}° off its equator) ${ground.toFixed(1)}%; back up ${(100 * back.off).toFixed(2)}% from where it was; ${((Date.now() - from) / 1000).toFixed(0)} s in all`);
   if (none > 0.05 || near < 3) fail('a planet\'s own rings are not in its picture');

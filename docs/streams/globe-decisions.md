@@ -3,6 +3,25 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1211. No bright hairline inside the rings from afar (26 December 2026)
+
+**Why.** Seen in the Windows check's picture of a planet with rings: a fine bright line along their inner edge, apart from them.
+**The cause.** The picture of Saturn's rings is clear for its first 108 of 2,048 dots, and the file holds white under them. The smaller copies the card
+makes of it (what is seen from afar) mixed that white into the faint ring beside it: 0.076 where 0.001 belongs.
+**What.** Before those copies are made, the clear dots take the colour of the ring beside them (`clearStart`, `assets.ts`). No drawing program changed.
+**Checked**: two ringed planets of one's own from afar, before beside now: the line is gone, all else as it was. Saturn: 171 to 577 dots of a still differ,
+by 3 of 255 at most: not to be seen. One new test.
+**The Windows check** failed once at D1209, by its own new part: that left the "Worlds" list shut, the pictures after it were wider, and the Earth filled
+92.5 % of one that may be 90 % full. The part opens the list again at its end; no mark was changed.
+
+### D1210. The credits name what a whole system shows (26 December 2026)
+
+**Why.** The picture of the rings and the Earth's clouds have a maker who is to be named (Solar System Scope, CC BY 4.0). The credits under "Pictures and
+films" went by the world the camera is at: with rings each world's own (D1200), nobody was named from outside a system, or where a ringed planet
+stands in another's sky; nor for the real Earth in a system of one's own (since D1187).
+**What.** Named wherever any world of the system wears rings, and where one of its worlds is a map of the real Earth.
+**Checked** in the app: a system with ringed planets from outside and at a moon without rings; one with the Earth; one with neither.
+
 ### D1209. Rings ticked come into view; standing on a planet with the worlds drawn large; both in the Windows check (26 December 2026)
 
 **Why.** Made for the Windows check, a try to give rings to a planet the camera stands level with: the tick gave a hairline. A user would think

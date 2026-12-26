@@ -1963,7 +1963,7 @@ export class GlobeView {
       altitude: C.altitude(this.view) * (w.R / A.R_EARTH), lon, lat, sunLon, sunLat, moonDays: earth ? moonAge(date) : NaN,
       software: this.renderer.software, card: this.renderer.card, drawn: this.drawn,
       light: earth ? 1 : w.light(A.moment(date).jdTT), suns: this.sunsAt(w, this.settings.time)?.map((s) => s.S), eyeStops: this.eye.stops, preparing: this.preparing && !this.failed,
-      stands: this.stands, ground: this.hasGround(),
+      stands: this.stands, ground: this.hasGround(), ringed: this.ringed(),
     });
   }
 

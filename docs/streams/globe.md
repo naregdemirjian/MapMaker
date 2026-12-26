@@ -719,7 +719,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `view.turnTo` is where a flight sets off. **What the card prepares later must be asked for by a still picture too** (the end
   of `view.ts`'s tick: `twinWaits`); Windows alone shows a fault there, or `kit/moons/slow-card.mjs`. The kit:
   `kit/moons/README.md` (systems made as a user makes them, views, times, both proofs of worlds without neighbours).
-- **Each world's own look** (step 8, D1200 to D1207). **A new setting of the look**: is it the world's own (`WORLD_LOOK_KEYS` in
+- **Each world's own look** (step 8, D1200 to D1210). **A new setting of the look**: is it the world's own (`WORLD_LOOK_KEYS` in
   `src/globe3d/settings.ts`: kept with its map, a step of Undo) or the eye's (all others: this computer's)? A world's key needs its plain
   value (`PLAIN_LOOK`: as an untouched world looks), its bounds (`cleanWorldLook`), and its part for the step's name (`partChanged`). Kept:
   `src/domain/globe-look.ts` (`globe.look` in the map's settings, only what differs from plain; `globe.bodies[id]` in the system's map
@@ -730,12 +730,16 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   project next changes. From afar: `world-look.ts` (`dyedFace`, `ringsOfLook`, `airOfLook`).
 - **Rings** (D1201): one rule near and far, `ringsOver` and `ringShade` in `shaders.ts`; own worlds' are lit by `ringSun` (never from
   their very plane), the real planets' by the true rule. Far ones: `ballRings`, their numbers in the balls' block (`WORN_ROWS`: `rings`, `ringsCol`).
+  How far off rings are whole: `ringsFit` in `camera.ts`, for the arrival and for a tick (`showRings`: the camera moves only where they cannot be
+  seen). (D1209) **A change that tells the system anew ends no glide at a world** (`setOwnSystem` keeps `anim`), as it ends no flight.
 - **Standing on a world** (D1204): `src/globe3d/stand.ts` (where the camera looks at first, the turn of the head, the lens, the stars by
   day; tested in Node), `view.standAt(lon, lat)`, `view.stands`. What it shows for the while (true sizes, a Sun-lit look, no orbit lines)
-  is never kept.
+  is never kept; the sizes come back once the camera rests up there. A world drawn large says its own radius by `space.ownR`. A click is for the
+  worlds in the sky first, then for the map's (`view.points`, History's borders: says whether it took it), then for the ground.
 - **"Your map" on the globe** (D1205) is drawn as the map is worked on, not as its shots are: `asWorkedOn` in `globe-map.ts`.
 - **The kit of step 8**: `kit/use/` (`kit/README.md`, its last section): looks given and photographed, what every menu offers at every
   world, which setting changes a dot under which look, short films at any place, the user's walk from an empty project with its clicks.
+  **The Windows check's part on rings** is `e2e/globe-rings-card.ts` (half a minute; alone: `GLOBE_ASKED=rings`, or `[globe: rings]` in a commit).
 - **Clouds with height and their kit** (steps 3d and 3e, D1080 to D1091): the part `DEEP` of the scene's programs, in the
   kinds' twins alone (`DEEP_TWIN` in `shaders.ts`; never in a kind's own programs: Direct3D is long at it, and the
   Windows check's log names what a twin costs). **Two pictures of an invented planet's weather**: the plain one

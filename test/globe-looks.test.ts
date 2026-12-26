@@ -10,6 +10,7 @@ import { addOwnBody, createBodyMap } from '../src/domain/own-system.ts';
 import { contentRevision, lookOfBody, lookOfMap, partChanged, settingsButLook, setWorldLook, startsPlain, type LookPlace } from '../src/domain/globe-look.ts';
 import { worldSettings } from '../src/world-model/world-settings.ts';
 import { invertDiffs, type MapSpaceRow } from '../src/world-model/schema.ts';
+import { clearStart } from '../src/globe3d/assets.ts';
 import { cleanLooks, cleanWorldLook, DEFAULT_SETTINGS, EARTH_SKY, hexLinear, lookKept, PLAIN_LOOK, PLANET_LOOK_KEYS, planetLookOf, WORLD_LOOK_KEYS, worldLookOf, type WorldLook } from '../src/globe3d/settings.ts';
 import { airOfLook, dyedFace, dyes, ringsOfLook } from '../src/globe3d/world-look.ts';
 import { EARTH, inventedWorld, PLANETS } from '../src/globe3d/worlds.ts';
@@ -202,4 +203,13 @@ test('with sizes enlarged the moons of a ringed planet stand clear of its rings;
   const apart = (rings?: Map<number, number>) => { const s = spaceOf(w, row(w, sys), 'enlarged', undefined, rings)!, at = s.space.places(T), R = s.space.bodies.find((b) => b.id === planet)!.R, r = s.space.bodies.find((b) => b.id === moon)!.R, a = at.get(planet)!, b = at.get(moon)!; return { near: (len([a[0] - b[0], a[1] - b[1], a[2] - b[2]]) - r) / R, at }; };
   assert.deepEqual(apart(new Map()).at, apart().at); assert.deepEqual(apart(new Map([[planet, 0]])).at, apart().at);
   assert.ok(apart().near < 3); assert.ok(apart(new Map([[planet, 4]])).near > 4, `${apart(new Map([[planet, 4]])).near}`);
+});
+
+test('(D1211) the rings\' picture: the colour of the ring beside them lies under the clear dots it begins with, not their white', () => {
+  const dots = (n: number, c: number[]) => Array.from({ length: n }, () => c).flat(), row = (...d: number[][]) => new Uint8ClampedArray(d.flat());
+  assert.deepEqual(clearStart(row(dots(5, [255, 255, 255, 0]), dots(20, [40, 44, 48, 13]), dots(9, [200, 190, 180, 250]))), { dots: 5, under: [40, 44, 48] });
+  // (A clear dot among those beside them does not count, nor what is clear farther out.)
+  assert.deepEqual(clearStart(row(dots(3, [255, 255, 255, 0]), dots(2, [50, 50, 50, 7]), dots(2, [255, 255, 255, 0]), dots(30, [30, 30, 30, 9]))), { dots: 3, under: [33, 33, 33] });
+  assert.equal(clearStart(row(dots(8, [10, 20, 30, 255]))).dots, 0);
+  assert.deepEqual(clearStart(row(dots(8, [255, 255, 255, 0]))), { dots: 8, under: [0, 0, 0] });
 });
