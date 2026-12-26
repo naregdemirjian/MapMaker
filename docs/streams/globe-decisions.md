@@ -3,6 +3,43 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1203. The look's panel in order: your planet, light and sky, camera, names (26 December 2026)
+
+**Why.** The user asked how to add rings: they were the fifth thing down, their heading at the panel's far right, away from its tick (a fault of ours:
+so stood "Clouds" and "The air"). And with the panel open "Shown as" went away, which the panel's own words send one to.
+**What.** Four groups that fold, as in Properties (what is folded is remembered): the world shown, by its name (**Rings first**, Ground, Clouds, Air);
+Light and sky; Camera; Names. Its tick stands on each part's heading, and what is in it shows while it is on. Folded: the camera's glare, glow and grain,
+the faint stars, and "Keep this look for other planets" (open where looks are kept). A line says that the look is kept with its map and that Undo takes a
+change back. The one button "Reset the look" is two: a planet's look is the user's work now and does not go with the camera's settings.
+"Shown as" stays over the globe, and the bar there is as wide as what is chosen, so it keeps to one line beside the open panel.
+**No ready looks for the camera were made**: its three ways (As the eye, True brightness, Everything visible) are that already. No setting is gone, and
+every handle of the tests is kept. A planet's panel without rings is about 1,000 dots high, it was 1,272 (some 900 show at once at the user's
+size): under the fold now are only the names.
+
+### D1201. Own rings look the same from near and far, and are lit in every season (26 December 2026)
+
+**Why.** The first rings given to a planet were nearly black: an own planet's spring is on 1 January of each year or near it, its star then stands in the
+plane of the rings and lights neither side. True of Saturn too, but a user who ticks "Rings" sees nothing.
+**What.** The rings of the user's own worlds are lit as by a star at least 10° over their plane, and near it alike on both sides (`ringSun`). The real
+planets keep the true rule. Near and far rings are drawn by one rule now (`ringsOver`: soft edges as wide as a dot of the picture, before a hard edge that
+went in steps close to), and so is their shadow on the ground (`ringShade`), soft by the star's own width: with the star in their plane it was a row of dots.
+A flight to a world with rings comes to their lit side, some 21° over them, far enough to have all of them in view.
+**Checked**: 30 of the 50 programs are letter for letter as before; the other 20 are the ten kinds that draw the user's own worlds, twice each.
+
+### D1200. Each planet has its own look, kept in the project with its map (26 December 2026)
+
+**Why.** "How do i actually add rings to my planet?": where one did, every planet got them, as the look was one setting of the globe, on this computer.
+**What.** What is a world's own (rings, colours of sea, land and sky, air, haze, clouds, relief, heat glow, city lights) is kept with its map
+(`globe.look` in the map's settings, only what differs from the plain look), so Undo takes it back, a copy of the map wears it too, and another computer
+shows it. What is the eye's (camera, exposure, glare, stars, clock, names, sizes) stays the globe's, on this computer. A world without a map keeps its look
+in its system's map, and its map takes it on when it is made. In an own system every world wears its own, from afar and in flight as well, rings and all
+(`ballRings`: rings round a ball, cut by it, with both shadows). A slider dragged is seen at once and is one step of Undo when let go.
+**What was set before**: a map made before this wears on the one look this computer had, frozen, until it is changed there; from then on that planet's whole
+look is its own. New maps start plain. Nothing changes by itself. One difference: rings set before now show on all those planets from afar too, not only
+on the one looked at. **The project's format number stays 18**: an older app opens the project and leaves the looks unread.
+**Checked**: 14 stills of an old project against the app before (own planets, a moon, two suns, the Earth, the Moon): the same dot for dot. Kept through
+closing and opening, Undo, Redo, a copy, a second window. Dragging a slider holds the page 16 ms at most. 13 new tests.
+
 ### D1192. Without a graphics card a flight no longer stands still; a place kept on the way out opens as it was (26 December 2026)
 
 **Why.** The check `globe` on Windows, where a processor draws, failed three times: on the way out, or on a flight between two worlds, the picture

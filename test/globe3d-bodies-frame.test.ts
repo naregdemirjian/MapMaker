@@ -100,7 +100,7 @@ test('the block the card is given holds every number at the place the drawing re
   const front = ball(2, [-100000, 0, 0], 2250, { hue: [1.1, 1, 0.8] }), giant = ball(3, [330000, 90000, 0], 66000, { albedo: 0.5, surface: 'soft' });
   const c = lookAt([0, -900000, 0], [0, 0, 0], [0, 0, 1], 60), f = bodiesFrame(ask({ suns: [sun], balls: [front, giant] }, { cam: c, ring: rings }));
   const b = bodiesBlock(f), x = new Float32Array(b), n = new Int32Array(b), row = (r: number) => [...x.subarray(4 * r, 4 * r + 4)];
-  assert.equal(b.byteLength, BLOCK_BYTES); assert.equal(BLOCK_BYTES, 7536);
+  assert.equal(b.byteLength, BLOCK_BYTES); assert.equal(BLOCK_BYTES, 8048);
   assert.deepEqual([...n.subarray(0, 8)], [f.balls.length, f.shades.length, f.onWorld, f.onRings, f.lamps.length, 1, 1, 0]);
   f.balls.forEach((q, i) => { near(row(ROWS.ballC + i)[3], q.R, 1e-2); near(row(ROWS.ballCol + i)[0], q.col[0], 1e-6); assert.equal(row(ROWS.ballCol + i)[3], q.rock ? 1 : 0); near(row(ROWS.ballE + 3 * i)[1] / q.suns[0].E[1], 1, 1e-6); });
   f.shades.forEach((s, i) => { near(row(ROWS.shadeB + i)[3], s.Rb, 1e-2); assert.deepEqual([...n.subarray(4 * (ROWS.shadeOn + i), 4 * (ROWS.shadeOn + i) + 3)], [s.sun, s.on, s.air ? 1 : 0]); near(Math.hypot(...row(ROWS.shadeU + i).slice(0, 3)), 1, 1e-6); });
@@ -124,7 +124,7 @@ test('the places of the block are those of the drawing\'s own text, without face
     ['shadeS', 'shadeS'], ['shadeB', 'shadeB'], ['shadeU', 'shadeU'], ['shadeOn', 'shadeOn'], ['lampTo', 'lampTo'], ['lampE', 'lampE'], ['ring', 'ringLit'], ['corona', 'corona']];
   const plain = told('planetBalls'), worn = told('inventedBalls');
   for (const [k, n] of names) { assert.equal(ROWS[k], plain.at[n], `${k} without faces`); assert.equal(WORN_ROWS[k], worn.at[n], `${k} with faces`); }
-  for (const [k, n] of [['turn', 'ballTurn'], ['deep', 'ballDeep'], ['to', 'ballTo']] as const) assert.equal(WORN_ROWS[k], worn.at[n], k);
+  for (const [k, n] of [['turn', 'ballTurn'], ['deep', 'ballDeep'], ['to', 'ballTo'], ['rings', 'ballRing'], ['ringsCol', 'ballRingCol']] as const) assert.equal(WORN_ROWS[k], worn.at[n], k);
   assert.equal(16 * worn.row, BLOCK_BYTES); assert.ok(BLOCK_BYTES <= 16384, 'as much as every card takes');
   // Twenty moons in the picture, all wide enough for balls.
   const many = Array.from({ length: 20 }, (_, i) => ball(100 + i, [300000 + 4000 * i, 30000 * (i % 5) - 60000, 30000 * Math.floor(i / 5) - 45000], 3000 + 150 * i));

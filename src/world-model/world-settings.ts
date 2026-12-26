@@ -56,6 +56,8 @@ export interface WorldSettings {
   sim?: { definition: unknown };
   /** (D9004, border moves) The project's word on lengths set by hand: `keepLengths` false lets a later change speed them up (domain/border-moves.ts `keepsLength`). */
   borderMoves?: import('../domain/border-settings.ts').BorderMoveSettings;
+  /** (D1200, globe) Its look on the globe, and that of the worlds of a system without a map (domain/globe-look.ts). */
+  globe?: import('../domain/globe-look.ts').GlobeKept;
   /** The world's own calendar (D149); absent: the Gregorian. */
   calendar?: CalendarDef;
   /** Numbers kept over time (D171), shown in shots' texts by their names in braces. */

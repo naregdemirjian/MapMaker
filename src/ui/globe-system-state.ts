@@ -10,6 +10,9 @@ import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
 import type { OutMap } from './globe-space.ts';
 import { inventedNow, type InventedPictures } from './globe-planet.ts';
 import { planetOf } from '../world-model/world-settings.ts';
+import { settingsButLook } from '../domain/globe-look.ts';
+import { dyes } from '../globe3d/world-look.ts';
+import { dressOfRow } from './globe-looks.ts';
 import { worldList, opensOn, type Row } from '../globe3d/system-view.ts';
 import { OUTSIDE } from '../globe3d/settings.ts';
 import type { GlobeView } from '../globe3d/view.ts';
@@ -38,9 +41,11 @@ function read(space: MapSpaceRow, sizes: Sizes): SystemNow | null {
   const w = store.world!, here = systemHere(w, space);
   if (!here || (here.home !== null && !isInventedMap(space))) return null;
   const outward = outwardOf(w, here.on, () => { last = { at: '', now: null }; starsRead(); });
-  const own = spaceOf(w, here.on, sizes)!, listed = listedOf(w, here.on), maps = new Map(listed.filter((b) => b.worn).map((b) => [b.id, w.get('map_space', b.map!)!]));
+  // (D1200: with sizes enlarged the moons of a ringed planet stand clear of its rings.)
+  const listed = listedOf(w, here.on), rings = new Map(sizes === 'enlarged' ? listed.flatMap((b) => { const l = dressOfRow(here.on.id, b)?.look; return l?.rings ? [[b.id, l.ringOuter] as const] : []; }) : []);
+  const own = spaceOf(w, here.on, sizes, undefined, rings)!, maps = new Map(listed.filter((b) => b.worn).map((b) => [b.id, w.get('map_space', b.map!)!]));
   // (Of several maps of one body, the open one is the one it wears.)
-  const key = JSON.stringify([store.projectId, here.on.id, sizes, here.sys, [...maps].map(([id, m]) => [id, m.id, m.radius_m, m.settings]), here.on.name, outward.maps.map((m) => [m.map.id, m.level])]);
+  const key = JSON.stringify([store.projectId, here.on.id, sizes, here.sys, [...maps].map(([id, m]) => [id, m.id, m.radius_m, settingsButLook(m)]), here.on.name, outward.maps.map((m) => [m.map.id, m.level]), ...(rings.size ? [[...rings]] : [])]);
   return {
     on: here.on, rows: worldList(listed), home: here.home, lent: !!own.lent, outward,
     out: outward.maps.map((m) => ({ id: m.level.id, map: m.map.id, name: m.map.name, kind: m.level.kind })),
@@ -78,10 +83,10 @@ export function cleanPlaces(raw: unknown): Record<string, number> {
 // ---------------------------------------------------------------- the worlds' faces
 /** The faces known this time, by the state of the map each is of. */
 const faces = new Map<string, Face>();
-/** What a map's face goes by: all that its planet is made from (its own settings, its size, the version of what is kept). */
+/** What a map's face goes by: all that its planet is made from (its own settings but for its look, its size, the version of what is kept). */
 function faceKey(map: MapSpaceRow): string {
   let h = 0x811c9dc5, g = 0;
-  const s = `${map.radius_m}|${map.settings}`;
+  const s = `${map.radius_m}|${settingsButLook(map)}`;
   for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); g = (Math.imul(g, 31) + s.charCodeAt(i)) | 0; }
   return `v1|${map.id}|${(h >>> 0).toString(36)}${(g >>> 0).toString(36)}`;
 }
@@ -118,7 +123,7 @@ function giveIt(v: GlobeView, map: string, key: string, f: Face): void {
 export async function faceMade(v: GlobeView, map: string, p: InventedPictures): Promise<void> {
   const space = store.world?.get('map_space', map);
   if (!space) return;
-  const key = faceKey(space), f = await faceSoon(p.colour);
+  const key = faceKey(space), f = await faceSoon(p.colour, 6, p.water);
   faces.set(key, f);
   giveIt(v, map, key, f);
   await keepFace(key, f);
@@ -132,7 +137,9 @@ let making = false;
  */
 export async function makeAFace(v: GlobeView, s: SystemNow, free: () => boolean): Promise<boolean> {
   if (making) return true;
-  const next = eachRow(s.rows).find((r) => r.worn && !v.hasFace(r.id) && !none.has(r.map!) && !!planetOf(store.world!.get('map_space', r.map!)!));
+  // (D1200: or whose face was kept before its sea was known apart, where its look colours sea or land.)
+  const wants = (r: Row) => !v.hasFace(r.id) || (!v.hasFace(r.id, true) && dyes(dressOfRow(s.on.id, r)!.look));
+  const next = eachRow(s.rows).find((r) => r.worn && wants(r) && !none.has(r.map!) && !!planetOf(store.world!.get('map_space', r.map!)!));
   if (!next) return false;
   making = true;
   try {
@@ -163,27 +170,30 @@ function db(): Promise<IDBDatabase | null> {
 async function keptFace(key: string): Promise<Face | null> {
   const d = await db();
   if (!d) return null;
-  const got = await new Promise<{ png?: Blob; mean?: Face['mean'] } | null>((resolve) => {
+  const got = await new Promise<{ png?: Blob; mean?: Face['mean']; sea?: Blob } | null>((resolve) => {
     try { const r = d.transaction(STORE, 'readonly').objectStore(STORE).get(key); r.onsuccess = () => resolve(r.result ?? null); r.onerror = () => resolve(null); } catch { resolve(null); }
   });
   d.close();
   if (!(got?.png instanceof Blob) || !Array.isArray(got.mean) || got.mean.length !== 3 || !got.mean.every(Number.isFinite)) return null;
   try {
-    const bmp = await createImageBitmap(got.png, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), cv = new OffscreenCanvas(bmp.width, bmp.height), ctx = cv.getContext('2d', { willReadFrequently: true })!;
-    ctx.drawImage(bmp, 0, 0);
-    return { width: bmp.width, height: bmp.height, data: ctx.getImageData(0, 0, bmp.width, bmp.height).data, mean: got.mean };
+    const read = async (png: Blob) => {
+      const bmp = await createImageBitmap(png, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), cv = new OffscreenCanvas(bmp.width, bmp.height), ctx = cv.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(bmp, 0, 0);
+      return ctx.getImageData(0, 0, bmp.width, bmp.height);
+    };
+    const p = await read(got.png), sea = got.sea instanceof Blob ? (await read(got.sea)).data.filter((_, i) => i % 4 === 0) : undefined;
+    return { width: p.width, height: p.height, data: p.data, mean: got.mean, ...(sea?.length === p.width * p.height ? { sea } : {}) };
   } catch { return null; }
 }
 async function keepFace(key: string, f: Face): Promise<void> {
-  const cv = new OffscreenCanvas(f.width, f.height);
-  cv.getContext('2d')!.putImageData(new ImageData(f.data, f.width, f.height), 0, 0);
-  const png = await cv.convertToBlob({ type: 'image/png' }), d = await db();
+  const write = (data: Uint8ClampedArray<ArrayBuffer>) => { const cv = new OffscreenCanvas(f.width, f.height); cv.getContext('2d')!.putImageData(new ImageData(data, f.width, f.height), 0, 0); return cv.convertToBlob({ type: 'image/png' }); };
+  const png = await write(f.data), sea = f.sea && await write(Uint8ClampedArray.from({ length: 4 * f.sea.length }, (_, i) => (i % 4 === 3 ? 255 : f.sea![i >> 2]))), d = await db();
   if (!d) return;
   await new Promise<void>((resolve) => {
     try {
       const tx = d.transaction(STORE, 'readwrite'), s = tx.objectStore(STORE), map = key.split('|').slice(0, 2).join('|'), keys = s.getAllKeys();
       // (The same map's older faces go, and the store never grows without end.)
-      keys.onsuccess = () => { const all = keys.result as string[], old = all.filter((k) => k !== key && k.startsWith(`${map}|`)), rest = all.filter((k) => k !== key && !old.includes(k)); for (const k of [...old, ...rest.slice(0, Math.max(0, rest.length - KEPT))]) s.delete(k); s.put({ png, mean: f.mean }, key); };
+      keys.onsuccess = () => { const all = keys.result as string[], old = all.filter((k) => k !== key && k.startsWith(`${map}|`)), rest = all.filter((k) => k !== key && !old.includes(k)); for (const k of [...old, ...rest.slice(0, Math.max(0, rest.length - KEPT))]) s.delete(k); s.put({ png, mean: f.mean, ...(sea ? { sea } : {}) }, key); };
       tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
     } catch { resolve(); }
   });

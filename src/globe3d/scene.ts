@@ -207,7 +207,7 @@ export interface FrameOptions {
    * world's axes; no world is drawn in full (the frame's own is a speck behind the camera); the world drawn by itself, for its ball in
    * another frame; sizes enlarged; what the other worlds wear.
    */
-  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; fill?: number; starlight?: number | null; glareWide?: number; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics'];
+  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; fill?: number; starlight?: number | null; glareWide?: number; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics']; /** (D1200) ...and the rings round them. */ rings?: BodiesAsk['rings'];
     /** (D1189) So far out that nothing of it is left but the sky: the kind that drew the space round it on the way here (without its bodies), which goes on drawing. */
     left?: SceneKind } | null;
 }
@@ -477,7 +477,7 @@ export function makeFrame(o: FrameOptions): Frame {
     around, suns: many ? many.lit : [{ s: { ...around.suns[0], at: Sun, R: Rstar }, E }], w, airy: atmosphere.on, cam, W, H, gain, day, S: light ? Math.max(0, light.S) : 1, sees,
     look: !light || !light.trueSky, white: light ? 3 : 0.55, pole: axes.pole, ring: look.ring && w.ring ? look.ring : null,
     self: o.bodies!.self, sky: { gain: look.starGain, law: starsTrue },
-    ...(light?.camera === 'eye' && light.eyeS !== undefined ? { eyeS: Math.max(1e-12, light.eyeS) } : {}), ...(o.system ? { open: o.system.open, alone: o.system.alone, even: o.system.even, fill: o.system.fill, faces: o.system.faces, pics: o.system.pics } : {}),
+    ...(light?.camera === 'eye' && light.eyeS !== undefined ? { eyeS: Math.max(1e-12, light.eyeS) } : {}), ...(o.system ? { open: o.system.open, alone: o.system.alone, even: o.system.even, fill: o.system.fill, faces: o.system.faces, pics: o.system.pics, rings: o.system.rings } : {}),
   }) : null;
   if (bodies?.shades.slice(0, bodies.onWorld).some((s) => s.Rb > 1.5 * w.R)) look.eclSky = 0;
   return {

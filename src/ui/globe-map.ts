@@ -3,6 +3,7 @@
 // placed but not drawn: the globe draws them upright over the sphere. Maps of the Earth on the Earth (its shape, relief
 // and coasts are the real Earth's); (D447) maps of an invented planet on that planet. In the app's own bundle: the
 // globe's knows nothing of the app.
+import { contentRevision } from '../domain/globe-look.ts';
 import { store } from './store.ts';
 import { MapRenderer, EXPORT_QUALITY, type PassName, type RenderOptions } from '../render-engine/map-renderer.ts';
 import type { Camera } from '../render-engine/camera.ts';
@@ -65,7 +66,8 @@ export function playMoment(): boolean {
 /** What the map shows now: its pictures are drawn again when this changes. */
 export function mapContentKey(): string {
   const e = store.engine;
-  return `${store.projectId}|${store.world?.revision ?? 0}|${e?.revision ?? 0}|${store.branch}|${store.spaceId}|${store.time.day}|${store.time.ms}${planned ? `|${planned.key}` : ''}${moment ? `|play-${moment.seconds.toFixed(3)}` : ''}${looksKey(looks)}`;
+  // (D1200: a world's look on the globe is none of its map's: a change of it draws nothing of the map anew.)
+  return `${store.projectId}|${store.world ? contentRevision(store.world) : 0}|${e?.revision ?? 0}|${store.branch}|${store.spaceId}|${store.time.day}|${store.time.ms}${planned ? `|${planned.key}` : ''}${moment ? `|play-${moment.seconds.toFixed(3)}` : ''}${looksKey(looks)}`;
 }
 /** (D1014) Whether a picture's key is of the map open now (whatever its date and its changes). */
 export const ofMapOpen = (key: string): boolean => { const k = key.split('|'); return k[0] === String(store.projectId) && k[4] === store.spaceId; };

@@ -133,6 +133,20 @@ export const DEFAULT_SETTINGS: GlobeSettings = {
   heatGlow: 1,
 };
 
+/**
+ * (D1200) What of the settings is the world's own look: its rings, ground, clouds, air and glow. Each world has its own, kept in the
+ * project with its map (domain/globe-look.ts); all else is the eye's, one for the whole globe, on this computer.
+ */
+export const WORLD_LOOK_KEYS = ['rings', 'ringInner', 'ringOuter', 'ringOpacity', 'ringColour', 'relief', 'sunOnSea', 'seaColour', 'seaStrength', 'landColour', 'landStrength', 'lights', 'heatGlow',
+  'clouds', 'cloudAmount', 'cloudShadows', 'air', 'airThickness', 'haze', 'skyColour', 'airglow'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
+export type WorldLook = Pick<GlobeSettings, (typeof WORLD_LOOK_KEYS)[number]>;
+export const worldLookOf = (s: WorldLook): WorldLook => Object.fromEntries(WORLD_LOOK_KEYS.map((k) => [k, s[k]])) as unknown as WorldLook;
+/** The look a world has until it is given another. */
+export const PLAIN_LOOK: Readonly<WorldLook> = Object.freeze(worldLookOf(DEFAULT_SETTINGS));
+/** A look as kept (what differs from the plain one), whole and valid again; and what of a whole one is kept. */
+export const cleanWorldLook = (raw: unknown): WorldLook => worldLookOf(cleanSettings(raw, 0));
+export const lookKept = (look: WorldLook): Partial<WorldLook> => Object.fromEntries(WORLD_LOOK_KEYS.filter((k) => look[k] !== PLAIN_LOOK[k]).map((k) => [k, look[k]]));
+
 /** (D447) Your planet's look, kept and chosen again by name: these settings and no others. */
 export const PLANET_LOOK_KEYS = ['seaColour', 'seaStrength', 'landColour', 'landStrength', 'skyColour', 'rings', 'ringInner', 'ringOuter', 'ringOpacity', 'ringColour',
   'air', 'airThickness', 'haze', 'relief', 'sunOnSea', 'stars', 'exposure', 'glow', 'grain',

@@ -3,7 +3,8 @@
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { cleanSettings, cleanLooks, cleanChosen, openingLook, planetLookOf, mapPictureOf, paleNames, lampLit, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
+import { cleanSettings, cleanLooks, cleanChosen, openingLook, planetLookOf, mapPictureOf, paleNames, lampLit, worldLookOf, PLAIN_LOOK, SPEED_SIZES, GLOBE_WORLDS, WORLD_LOOK_KEYS, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset, type WorldLook } from '../globe3d/settings.ts';
+import { dressOf, dressOfRow, keepTried, lookBefore, sameLook, asTried, tryLook, wornBefore, type Dress } from './globe-looks.ts';
 import { globeScope, type GlobeScope } from './map-views.ts';
 import { earthMap, eachRow, faceMade, giveFaces, makeAFace, onStarsRead, opensAt, OUTSIDE, cleanPlaces, outwardMaps, rowOf, systemNow, wornMap, type OutRow, type SystemNow } from './globe-system-state.ts';
 import type { Row } from '../globe3d/system-view.ts';
@@ -89,6 +90,14 @@ export interface GlobeUi {
    * the camera (`level`: OUTSIDE - 1 the first, and so on; null: the system itself).
    */
   system: { id: string; name: string; rows: Row[]; at: number; flying: boolean; home: number | null; lent: boolean; out: OutRow[]; then: { id: string; from: string; name: string } | null; level: number | null } | null;
+  /**
+   * (D1200) The world whose own look `settings` holds now (its rings, ground, clouds, air: WORLD_LOOK_KEYS), kept in the project with
+   * its map: its name; whether it still wears the one look all worlds had on this computer; whether it has a map (else only rings
+   * show on it). Null: the globe is at no world (a star, the whole system).
+   */
+  wears: { name: string; shared: boolean; bare: boolean } | null;
+  /** (D1202) The look panel asked for from elsewhere (Find, the system's panel): the globe's page opens it, once. */
+  lookAsked: boolean;
 }
 
 const KEY = 'mapmaker.globe';
@@ -112,8 +121,9 @@ let state: GlobeUi = {
   looks: cleanLooks(first.looks),
   path: 'still',
   film: { running: false, done: 0, total: 0, started: 0, note: null },
-  scope: null, far: false, reach: 'moon', system: null,
+  scope: null, far: false, reach: 'moon', system: null, wears: null, lookAsked: false,
 };
+wornBefore(worldLookOf(state.settings));
 let keptView: unknown = first.view;
 /** (D1013) How the globe is shown ("Shown as"), as chosen by map, on this computer; and as last chosen on any (openingLook). */
 let chosen = cleanChosen(first.chosen), lastLook = state.settings.mapLook;
@@ -140,7 +150,8 @@ function save(): void { window.clearTimeout(saveTimer); saveTimer = window.setTi
 function saveNow(): void {
   window.clearTimeout(saveTimer);
   // (The time is not kept: each visit starts at the moment it is opened.)
-  const { time: _t, speed: _s, ...settings } = state.settings;
+  // (D1200: nor the look of the world shown, which is kept with its map; the one all worlds had before stays as it was.)
+  const { time: _t, speed: _s, ...settings } = { ...state.settings, ...lookBefore() };
   try { localStorage.setItem(KEY, JSON.stringify({ settings: { ...settings, mapLook: lastLook }, view: keptView, frameMeter: state.meter, looks: state.looks, chosen, places })); } catch { /* storage may be unavailable */ }
 }
 
@@ -184,6 +195,7 @@ export function showGlobe(box: HTMLElement): void {
  * is opened under it.
  */
 export function globeForMap(): void {
+  keepTried(wearLooks);
   const sp = store.world?.get('map_space', store.spaceId);
   const scope = globeScope(sp);
   // (D438, D442: nothing beyond the planet unless the map is linked on, and then as far as its links lead; a solar
@@ -194,6 +206,7 @@ export function globeForMap(): void {
   view?.setReach(reach);
   if (sp && scope !== 'solar') { if (scope !== 'system') lookAsOpened(); if (view) letOthersGo(view, scope === 'invented'); }
   else if (view) alone(view);
+  wearLooks();
   const world = scope === 'earth' ? 'earth' : scope === 'invented' || scope === 'system' ? 'invented' : state.settings.world === 'invented' ? 'earth' : state.settings.world;
   if (changed) view?.set({ mapLook: drawn().mapLook });
   if (world !== state.settings.world) setGlobe({ world });
@@ -255,14 +268,38 @@ function goInto(v: GlobeView, sys: SystemNow): void {
 }
 /** (D1170) The globe shows a world alone again, in no system of the user's own. */
 function alone(v: GlobeView): void {
+  if (v.at === null && !state.system) return;
   if (v.at !== null) v.setOwnSystem(null);
   if (state.system) set({ system: null });
+  wearLooks(v);
 }
+
+// ---------------------------------------------------------------- each world's own look (D1200)
+/** The world whose look the panel shows and changes: the one the globe shows; in a system the one the camera is at (null: a star, or the whole system). */
+function dressHere(): Dress | null {
+  const sp = store.world?.get('map_space', store.spaceId), sys = state.system;
+  if (sys) { const r = rowOf(sys.rows, sys.at); return r && dressOfRow(sys.id, r); }
+  if (!sp || !state.scope || state.scope === 'system') return null;
+  const real = state.scope === 'solar' ? state.settings.world : null;
+  return dressOf(real ? { map: null, system: sp.id, body: real, name: GLOBE_WORLDS.find((w) => w.id === real)?.name ?? real, real: true } : { map: sp.id, name: sp.name });
+}
+/** What each world of a system wears now, by its body. */
+const looksOf = (s: SystemNow): Map<number, WorldLook> => new Map(eachRow(s.rows).flatMap((r) => { const d = dressOfRow(s.on.id, r); return d ? [[r.id, asTried(d) as WorldLook] as const] : []; }));
+/** Every world in its own look, as the project has it now and as it is being changed: on the globe, and in the panel that of the world the camera is at. */
+function wearLooks(v = view): void {
+  const d = dressHere(), look = d ? asTried(d) : PLAIN_LOOK, was = state.wears, sys = v && v.at !== null ? systemNow(state.settings.sizes) : null;
+  const wears = d && { name: d.at.name, shared: d.shared, bare: d.at.body !== undefined && state.scope !== 'solar' };
+  if (!sameLook(state.settings, look) || JSON.stringify(wears) !== JSON.stringify(was)) set({ settings: { ...state.settings, ...worldLookOf(look) }, wears });
+  if (sys) v!.setLooks(looksOf(sys));
+  else if (v && v.at === null && !sameLook(v.settings, look)) v.set(worldLookOf(look));
+}
+/** The world shown given its plain look back, one step of Undo. */
+export function plainWorld(): void { setGlobe({ ...PLAIN_LOOK }); keepTried(wearLooks); }
 /** (D1120, D1135) What stands round the world shown: (D1170) the solar system of the user's own it is in, whole, with the camera (`at`) at one of its worlds; the planet's own star system; or a real planet's own moons. */
 function tellSystem(v: GlobeView, at?: number, anew = false): void {
   const sys = systemNow(state.settings.sizes);
   if (sys) {
-    v.setOwnSystem(sys.told, { home: sys.home, other: anew, at: at ?? (v.at === null ? sys.home ?? opensAt(sys, places[sys.on.id]) : undefined) });
+    v.setOwnSystem(sys.told, { home: sys.home, other: anew, looks: looksOf(sys), at: at ?? (v.at === null ? sys.home ?? opensAt(sys, places[sys.on.id]) : undefined) });
     giveFaces(v, sys);
     skyHere(v, sys.outward);
     travelled(v, sys);
@@ -283,6 +320,7 @@ function travelled(v: GlobeView, sys: SystemNow): void {
   // (What was found or turned to in the sky of another world goes with that.)
   if (was?.id !== sys.on.id || was.at !== at || any !== state.sky.any) forgetSky({ any, asked: 'any' });
   if (places[sys.on.id] !== at) { const { [sys.on.id]: _before, ...others } = places; places = { ...others, [sys.on.id]: at }; save(); }
+  if (was?.id !== sys.on.id || was.at !== at || !state.wears) wearLooks(v);
 }
 /** (D1185) Which map further out than the system is before the camera (null: none, the system itself). */
 const levelNow = (v: GlobeView): number | null => { const i = v.levelAt() ?? -1; return i < 0 ? null : OUTSIDE - 1 - i; };
@@ -318,6 +356,18 @@ export function goToEarthsSystem(): void {
   store.openMap(to.id);
   store.chooseView('globe');
 }
+
+/** (D1202) The globe opened with its look beside it, of the map open; or of a world (`body`) of a solar system of the user's own (`system`, its map): the camera goes there. */
+export function openGlobeLook(system?: string, body?: number): void {
+  set({ lookAsked: true });
+  const there = !!host && !!view && state.system?.id === system;
+  if (system !== undefined && body !== undefined) {
+    if (there) flyToWorld(body); else places = { ...places, [system]: body };
+    if (store.spaceId !== system && !there) store.openMap(system);
+  }
+  if (store.viewNow() !== 'globe') store.chooseView('globe');
+}
+export const lookOpened = (): void => set({ lookAsked: false });
 
 /** The map the globe was last opened for. */
 let openedFor = '';
@@ -433,6 +483,7 @@ function layOver(box: HTMLElement): void {
 /** The panel has gone (another view chosen, or another page): the globe stops drawing and waits out of the page. */
 export function hideGlobe(box: HTMLElement): void {
   if (host !== box) return;
+  keepTried(wearLooks);
   host = null;
   view?.detach();
   space?.remove();
@@ -513,6 +564,7 @@ async function start(): Promise<void> {
     // (D447) The invented planet's pictures follow the project: its relief and ground arrive while the studio is open.
     dateWatch ??= store.subscribeLive(followMap);
     storeWatch ??= store.subscribe(() => {
+      if (host) wearLooks();
       window.clearTimeout(storeTimer);
       // (D1170: sooner where a flight comes to a planet whose land is being made.)
       storeTimer = window.setTimeout(() => { if (host && state.settings.world === 'invented') void refreshInvented().then((changed) => { if (changed) void refreshMap(); }); }, state.system && state.invented.waiting ? 60 : 400);
@@ -548,9 +600,14 @@ export function retryGlobe(): void {
 
 // ---------------------------------------------------------------- what the studio does
 /** Settings changed (kept on this computer, except the time). */
-export function setGlobe(patch: Partial<GlobeSettings>): void {
+export function setGlobe(change: Partial<GlobeSettings>): void {
+  // (D1200) What of it is the look of the world shown is that world's own, kept in the project with its map.
+  const own = Object.fromEntries(Object.entries(change).filter(([k]) => (WORLD_LOOK_KEYS as readonly string[]).includes(k))) as Partial<WorldLook>, patch = Object.fromEntries(Object.entries(change).filter(([k]) => !(k in own))) as Partial<GlobeSettings>;
+  if (Object.keys(own).length) { const d = dressHere(); if (d) { tryLook(d, own, wearLooks); wearLooks(); } }
+  if (!Object.keys(patch).length) return;
   const look = state.settings.mapLook, speed = Math.abs(state.settings.speed), world = state.settings.world;
   set({ settings: { ...state.settings, ...patch } });
+  if (patch.world !== undefined && patch.world !== world) { keepTried(wearLooks); wearLooks(); }
   // (D1013) A way to be shown chosen on this map is kept for it, the newest last; and is where the other maps start.
   if (patch.mapLook !== undefined && !inSpace()) {
     const { [store.spaceId]: _before, ...others } = chosen;
@@ -587,7 +644,7 @@ export function keepLook(name: string): void {
 /** (D447) A kept look shown again. */
 export function showLook(name: string): void {
   const l = state.looks.find((x) => x.name === name);
-  if (l) setGlobe({ ...l.look });
+  if (l) { setGlobe({ ...l.look }); keepTried(wearLooks); }
 }
 /** (D447) A kept look let go. */
 export function forgetLook(name: string): void {

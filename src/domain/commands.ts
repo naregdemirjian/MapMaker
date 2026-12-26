@@ -171,7 +171,8 @@ export function createWorldIn(tx: Tx, name: string, radiusKm: number, basemap: B
     id: spaceId, name, kind: flat ? 'plane' : 'sphere', body_id: bodyId, radius_m: radiusKm * 1000, unit: null, parent_space_id: null,
     root_face: root, sort_order: w.all('map_space').length,
     // (D9006, border moves) A map made from now on: History's Play moves its plain changes (ui/border-play.ts).
-    settings: JSON.stringify(flat ? { projection: 'flat', basemap: 'none', widthKm: flat.widthKm, borderMoves: { play: true } } : { projection: 'equirectangular', basemap, borderMoves: { play: true } }),
+    // (D1200, globe) ...and it starts with a plain look of its own on the globe (globe-look.ts).
+    settings: JSON.stringify(flat ? { projection: 'flat', basemap: 'none', widthKm: flat.widthKm, borderMoves: { play: true } } : { projection: 'equirectangular', basemap, borderMoves: { play: true }, globe: { own: true } }),
   });
   tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
   tx.insert('layer', {

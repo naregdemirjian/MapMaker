@@ -61,13 +61,14 @@ export interface OwnSpace {
 
 /**
  * A system of the project as one space. `sizes` 'enlarged': the bodies large, their distances drawn together (`enlargedOf`).
- * `spec`: how a map's planet is read (its size, day, year, star and air: globe-paint.ts).
+ * `spec`: how a map's planet is read (its size, day, year, star and air: globe-paint.ts). (D1200) `rings`: how far out a body's rings
+ * reach (its radii), for the room they need there.
  */
-export function spaceOf(world: World, on: MapSpaceRow, sizes: Sizes = 'true', spec: (map: MapSpaceRow) => InventedSpec = specOf): OwnSpace | null {
+export function spaceOf(world: World, on: MapSpaceRow, sizes: Sizes = 'true', spec: (map: MapSpaceRow) => InventedSpec = specOf, rings: ReadonlyMap<number, number> = new Map()): OwnSpace | null {
   const sys = ownSystemOn(on);
   if (!sys) return null;
   const maps = new Map(sys.bodies.filter((b) => b.kind !== 'star').map((b) => [b.id, mapOfBody(world, on.id, b.id)])), mapOf = (id: number) => maps.get(id)?.id ?? null;
-  const any = systemRound({ ...sys, bodies: [...sys.bodies, NOBODY] }, NOBODY.id, mapOf)!, big = sizes === 'enlarged' ? enlargedOf(sys) : null;
+  const any = systemRound({ ...sys, bodies: [...sys.bodies, NOBODY] }, NOBODY.id, mapOf)!, big = sizes === 'enlarged' ? enlargedOf(sys, rings) : null;
   const worn = (id: number): MapSpaceRow | null => { const m = maps.get(id) ?? null; return canWear(m) ? m : null; };
   // (Without a star nothing would be seen. The planet maker gives each planet a star; one space has one light: the first's.)
   const first = sys.bodies.map((b) => worn(b.id)).find((m) => !!m), star = first ? spec(first).star : undefined;
@@ -113,16 +114,16 @@ const GLOW = 1.7;
  * root, `ownScalePoint`), as large against one another as that map's dots; what goes round a planet, or round a star that
  * is not in the middle, beside it, in its true direction, a step further out for each. (D1171) Where two would meet, the
  * room between their orbits is drawn wider, and the whole made to fit again (before, both were made small there: dots, no
- * map to be known on them); only worlds whose orbits cross are made small.
+ * map to be known on them); only worlds whose orbits cross are made small. (D1200) The first moon stands clear of rings.
  */
-function enlargedOf(sys: OwnSystem): { radius: Map<number, number>; places(t: Instant): Map<number, Vec3>; points(t: Instant): (b: OwnBody, line: readonly P3[]) => Vec3[] } {
+function enlargedOf(sys: OwnSystem, ringed: ReadonlyMap<number, number>): { radius: Map<number, number>; places(t: Instant): Map<number, Vec3>; points(t: Instant): (b: OwnBody, line: readonly P3[]) => Vec3[] } {
   const reach = ownRadius(sys), by = new Map(sys.bodies.map((b) => [b.id, b])), size = new Map(ownCatalogue(sys, instantOf(0), 'compressed', reach).stars.map((s) => [s.id, s.size ?? 3]));
   /** What a body stands beside (null: it goes round the middle, or round what stands still there). */
   const beside = (b: OwnBody): OwnBody | null => { const c = by.get(b.around); return c && c.id !== b.id && (c.orbit.au > 0 || c.kind !== 'star') ? c : null; };
   const under = (b: OwnBody) => sys.bodies.filter((x) => beside(x) === b).sort((p, q) => p.orbit.au - q.orbit.au || p.id - q.id);
-  const step = (rank: number, n: number) => STEP.first + rank * Math.min(STEP.next, (STEP.most - STEP.first) / Math.max(1, n - 1));
+  const step = (rank: number, n: number, of: OwnBody) => { const first = Math.max(STEP.first, (ringed.get(of.id) ?? 0) + 0.65); return first + rank * Math.min(STEP.next, (STEP.most - STEP.first) / Math.max(1, n - 1)); };
   const share = (b: OwnBody, of: OwnBody) => (of.kind === 'star' ? 0.3 : Math.max(0.14, Math.min(0.5, (b.radiusKm / Math.max(1, of.radiusKm)) ** 0.6)));
-  const room = (b: OwnBody): number => { const u = under(b); return u.reduce((m, x, i) => Math.max(m, step(i, u.length) + share(x, b) * room(x)), 1); };
+  const room = (b: OwnBody): number => { const u = under(b); return u.reduce((m, x, i) => Math.max(m, step(i, u.length, b) + share(x, b) * room(x)), Math.max(1, ringed.get(b.id) ?? 0)); };
   // About the middle: how near and far each is drawn, those whose orbits cross as one ring; from ring to ring the room their worlds need.
   const far = (au: number) => Math.hypot(...ownScalePoint([au, 0, 0], 'compressed', reach));
   const mid = sys.bodies.filter((b) => !beside(b)).map((b) => ({ b, lo: far(b.orbit.au * (1 - b.orbit.e)), hi: far(b.orbit.au * (1 + b.orbit.e)), r: (size.get(b.id) ?? 3) * DOT * reach }));
@@ -142,7 +143,7 @@ function enlargedOf(sys: OwnSystem): { radius: Map<number, number>; places(t: In
   const radius = new Map<number, number>(), off = new Map<number, number>();
   const size1 = (b: OwnBody, r: number, seen: number) => {
     radius.set(b.id, r * AU_KM);
-    if (seen < 4) under(b).forEach((x, i, all) => { off.set(x.id, step(i, all.length) * r); size1(x, share(x, b) * r, seen + 1); });
+    if (seen < 4) under(b).forEach((x, i, all) => { off.set(x.id, step(i, all.length, b) * r); size1(x, share(x, b) * r, seen + 1); });
   };
   for (const n of mid) size1(n.b, Math.max(n.r * fit, 1e-5 * reach), 0);
   const dir = (o: P3, d: number): P3 => { const l = Math.hypot(...o); return l > 0 ? [(o[0] / l) * d, (o[1] / l) * d, (o[2] / l) * d] : [d, 0, 0]; };
@@ -185,18 +186,18 @@ export function faceOf(p: Picture, W = FACE_W, H = FACE_H): Face {
 }
 interface Picture { width: number; height: number; data: Uint8ClampedArray | Uint8Array }
 /** A ball's face, and its mean light. */
-export interface Face { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer>; mean: Vec3 }
-/** (D1170) The same, a few milliseconds at a time, the page answering between. */
-export async function faceSoon(p: Picture, ms = 6): Promise<Face> {
-  const steps = faceSteps(p, FACE_W, FACE_H);
+export interface Face { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer>; mean: Vec3; /** (D1200) How much of each dot is water (0 to 255), where that was known. */ sea?: Uint8ClampedArray<ArrayBuffer> }
+/** (D1170) The same, a few milliseconds at a time, the page answering between. (D1200) `water`: where water stands (its red), on a picture of any size. */
+export async function faceSoon(p: Picture, ms = 6, water?: Picture): Promise<Face> {
+  const steps = faceSteps(p, FACE_W, FACE_H, water);
   for (let t = performance.now();;) {
     const r = steps.next();
     if (r.done) return r.value;
     if (performance.now() - t > ms) { await new Promise((go) => setTimeout(go, 0)); t = performance.now(); }
   }
 }
-function* faceSteps(p: Picture, W: number, H: number): Generator<void, Face, void> {
-  const data = new Uint8ClampedArray(W * H * 4), mean: Vec3 = [0, 0, 0];
+function* faceSteps(p: Picture, W: number, H: number, water?: Picture): Generator<void, Face, void> {
+  const data = new Uint8ClampedArray(W * H * 4), mean: Vec3 = [0, 0, 0], sea = water && new Uint8ClampedArray(W * H);
   let all = 0;
   // (Any size of picture: the places each dot takes in, whole ones; at least one.)
   const span = (i: number, n: number, of: number): [number, number] => { const a = Math.min(of - 1, Math.floor((i * of) / n)); return [a, Math.max(a + 1, Math.min(of, Math.floor(((i + 1) * of) / n)))]; };
@@ -208,7 +209,12 @@ function* faceSteps(p: Picture, W: number, H: number): Generator<void, Face, voi
       for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const q = 4 * (j * p.width + i); c[0] += SENT[p.data[q]]; c[1] += SENT[p.data[q + 1]]; c[2] += SENT[p.data[q + 2]]; }
       for (let k = 0; k < 3; k++) { const v = c[k] / n; data[o + k] = byte(v); mean[k] += v * area; }
       data[o + 3] = 255; all += area;
+      if (sea) {
+        const [r0, r1] = span(y, H, water.height), [c0, c1] = span(x, W, water.width); let wet = 0;
+        for (let j = r0; j < r1; j++) for (let i = c0; i < c1; i++) wet += water.data[4 * (j * water.width + i)];
+        sea[y * W + x] = wet / ((r1 - r0) * (c1 - c0));
+      }
     }
   }
-  return { width: W, height: H, data, mean: [mean[0] / all, mean[1] / all, mean[2] / all] };
+  return { width: W, height: H, data, mean: [mean[0] / all, mean[1] / all, mean[2] / all], ...(sea ? { sea } : {}) };
 }
