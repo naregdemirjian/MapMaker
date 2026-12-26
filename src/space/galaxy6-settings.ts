@@ -102,7 +102,7 @@ export interface Make6 {
   /** Light thrown about by the dust near the young; how much of it, how far; the gas that throws half of what it could. */
   thrown: { share: number; far: readonly [number, number]; ref: number };
   /** Gas lifted above the layer (galaxy6-lifted.ts): as a share of the layer's dust, how high (units: it thins out by that), how unevenly from place to place. */
-  lifted: { share: number; high: number; patch: number; /** (D3025) How much of it a great burst's wind drives out from the middle, in torn lanes, 0 to 1 (none: not given). */ blown?: number };
+  lifted: { share: number; high: number; patch: number; /** (D3025) How much of it a great burst's wind drives out from the middle, in torn lanes, 0 to 1 (none: not given). */ blown?: number; /** (D3025) How far what is thrown up is one torn layer over all the disc, no tuft over each place, 0 to 1 (a studio galaxy's; none: not given). */ web?: number };
   /** How its photographs are taken and printed. */
   print: Print6;
   /** (D3021) What a studio galaxy has beside a plain spiral's: its middle a body in three dimensions, a glow round it, how faint it is, how it stands from the side. All of it light, laid when a photograph is taken. */
@@ -159,6 +159,8 @@ const turnedBy = (peaked: number): number => smooth(Math.abs(Math.log(peaked)) /
 function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
   const t = d.kind, u = (d.size * KPC_A_LY) / RADIUS, f = d.fleece ?? 0, bar = d.bar, ragged = laws === 'ragged', old = laws === 'lens', churned = bar && !old && !ragged;          // (`churned`: a bar stirs the gas about it, and that goes round with it, hardly wound: threads as torn there as in the arms, D3019)
   const m = middleOf(t) / middleOf(3.25), b = d.birth ?? birthOf(t), mid = clamp(b ** 0.6, 0.1, 1.6), w = d.shape?.winding ?? Math.max(4, 1 + 4 * t), q = Math.min(1 / u, 2.2), from = d.shape ? (bar ? 1.11 * d.shape.half : d.shape.from) : bar ? 5 : 0.4 + 2.76 * Math.sqrt(m);
+  // (D3025: galaxies much larger than most turn the more slowly, the larger they are: what was born has hardly left its place. As far from it as in others, each cloud of stars was drawn out to a line)
+  const slow = Math.min((1.42 / u) ** 1.4, 1);
   const s: Make6 = {
     lot: d.lot, unit: u, scale: 3.3, bar: { on: bar, half: bar ? 4.5 : 0.8 * from, angle: Math.PI - (27 * Math.PI) / 180 },
     arms: { n: old || ragged ? 0 : d.arms, from, to: 19, pitch: 0.8 * w, sway: 0.045, fleece: f, spurs: old || ragged ? 0 : Math.round(16 * clamp((0.85 - f) / 0.35, 0, 1)), pieces: Math.trunc(14 + 20 * f), bits: Math.trunc(46 + 230 * f), bitR: [Math.min(5, from), 17], bitLength: [1, 4.5 - 1.2 * f], bitPitch: [0.5 * w, 0.19 * w], bitWide: 1, pieceOpen: d.shape ? w / 14 : 1, beside: 1 },
@@ -169,7 +171,7 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
       laneC: [0.92, 0.65], laneW: [0.32, 0.3], stir: 0.6, stirArm: 0.6, stirWander: 0.35, at: [0, 0], inner: [3.5, 2.5], rim: [18.5, 7], edge: [1.3 * 0.82 * RADIUS, 0.45 * 0.82 * RADIUS],
     },
     births: {
-      out: 20, fade: 8, from: 3.5, fromW: 2.5, rag: 0.5, clusters: Math.trunc(Math.min(1.4e6 * u * u * b, 2.6e6)), power: 1.15, uneven: 2 * (1 - 0.55 * f), hold: 1.5, pattern: 0.0035, own: 0.007 / u, cross: 0.014, shear: 20,
+      out: 20, fade: 8, from: 3.5, fromW: 2.5, rag: 0.5, clusters: Math.trunc(Math.min(1.4e6 * u * u * b, 2.6e6)), power: 1.15, uneven: 2 * (1 - 0.55 * f), hold: 1.5, pattern: 0.0035 * slow, own: 0.007 / u, cross: 0.014 * slow, shear: 20,
       complexes: 0.8 * (1 - 0.45 * f), most: Math.max(4800 * Math.min(1, Math.sqrt(u * u * b)), 480), rich: 1, grow: 1 / 3, size: 0.07 / u, sub: 0.013 / u, lightOut: [19.5, 8], light: 2.2, burst: 0.4, burstL: 1.3, strays: b / mid, apart: [0.15, 0.3], quiet: 0, heavy: 300, born: [0, 0, 1], core: 1, axis: [0, 1], far: 7,
     },
     flow: { max: 1.6, ratio: 1.45, cells: 2.5, amp: 0.42, slope: 0, most: 0.9, wand: 1.3, swirl: 0.8, width: 0.02, z: 1, zL: 0.5, life: 10, lifePow: 1, strain: 5, wind: churned ? 2.5 : 3, windFrom: churned ? 3.2 : 1, windIn: churned ? 0.2 : 0, unlike: churned ? 0 : 0.8, inner: churned ? 0.25 : 0.6, innerL: 0.1, innerR: [4, 4], laneAt: 0.25, lane2: 1.3, lane2At: 0.15, clump: 0.1, clumpL: 0.13 },
@@ -256,6 +258,8 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
     Object.assign(b, { from: b.from * k, fromW: b.fromW * k }); s.flow.innerR = by(s.flow.innerR); s.flow.windFrom *= k; s.flow.wind *= Math.max(k, 0.6);
     // (D3025: one longer than usual reaches where the shades between the arms lie, and has swept them up: hardly any gas is left beside it)
     const long = smooth((h.half / USUAL_HALF - 1) / 1.7); g.swirl *= 1 - long; g.bayGas *= 1 - 0.7 * long;
+    // (its arms begin where the stars go round as fast as it does: what was born on them is still there, and no pale fan of it fills the bays, cut off where births end)
+    b.pattern *= 1 - 0.88 * long; b.cross *= 1 - 0.88 * long;
     // (and its middle is no larger for it: a slim bar, dark bays)
     if (long > 0) Object.assign(l, { barW: l.barW * (1 - 0.2 * long), boxA: l.boxA * (1 - 0.4 * long), boxB: l.boxB * (1 - 0.35 * long) });
   } else s.bar.angle = h.angle;
@@ -298,6 +302,8 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
   // (D3025) a lens-shaped one's gas: nothing stirs it, its lane is as straight as a ruler; what stands out of it is low, fine and torn, NGC 5866's (hardly any, the lane was a ribbon). A round smooth one has no lane.
   const lens = smooth((kind + 4) / 1.5) * (1 - smooth((kind + 1) / 2));
   if (lens > 0) { s.sheet.rise = 1 - 0.75 * lens; Object.assign(s.lifted, { share: s.lifted.share + 0.37 * lens, high: s.lifted.high * (1 - 0.45 * lens) }); }
+  // (D3025) seen from the side, tufts that rise each over its own place were a hedge: gas is thrown up from so many places that it is one torn layer. A small galaxy's comes from few.
+  const web = 1 - small6(s.unit); if (web > 0) s.lifted.web = web;
   if (kind < -2) {
     const out = discLeft(kind), gas = Math.min(Math.max(kindFades(kind).dust / kindFades(-2).dust, LEAST_LEFT), 1);          // (the making measures itself by what little there is)
     for (const k of ['sun', 'mid', 'bar', 'dip'] as const) l[k] *= out; s.dust.kappa *= gas; b.clusters = Math.max(Math.trunc(b.clusters * out * out), 200); b.strays *= out; b.light *= out; s.glow.gain *= out;

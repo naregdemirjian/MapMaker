@@ -82,7 +82,7 @@ export class View6 {
   private is: Shown6 | null = null; private was: Shown6 | null = null; private spare: Pic | null = null; private since = 0; private lasts = 0;
   private job: Job6 | null = null; private wish: Wish6 | null = null; private changed = 0; private quick: Quick6 = QUICK[QUICK.length - 1];
   /** The programs of what a galaxy may have of its own (galaxy6-own.ts) were begun: for one that has it, and in the studio, where a dial may ask for it, as soon as something is shown. */
-  private owns = false; private blows = false;
+  private owns = false; private lifts = '';
   /** Likewise what a small galaxy has for itself (D3024). */
   private smalls = false;
   /** How far the far sky slides in a 60th of a second (pixels), lately; when it was last looked at. */
@@ -162,8 +162,9 @@ export class View6 {
       if (this.parked && (g.done > 1 && !g.whole || now - this.asked > AWAY_MS)) { this.parked.release(); this.parked = null; }
     }
     if (g.error) { if (this.is) this.dropPictures(); return null; }
-    if (!this.owns && !this.soft && (g.plan.s.own || (studio && this.is))) { this.owns = true; for (const [vs, fs] of [...photoPrograms(false, true), ...liftPrograms(true), AROUND_PROGRAM]) this.card.ahead(vs, fs); }
-    if (!this.blows && !this.soft && g.plan.s.lifted.blown) { this.blows = true; for (const [vs, fs] of liftPrograms(!!g.plan.s.own, true)) this.card.ahead(vs, fs); }
+    if (!this.owns && !this.soft && (g.plan.s.own || (studio && this.is))) { this.owns = true; for (const [vs, fs] of [...photoPrograms(false, true), AROUND_PROGRAM]) this.card.ahead(vs, fs); }
+    const { lifted: l, own } = g.plan.s, lifts = `${l.blown ? 'blown' : l.web ? 'web' : ''} ${!!own} ${this.owns}`;
+    if (this.lifts !== lifts && !this.soft) { this.lifts = lifts; for (const [vs, fs] of [...liftPrograms(!!own, l), ...(this.owns ? liftPrograms(true, l) : [])]) this.card.ahead(vs, fs); }
     if (!this.smalls && !this.soft && small6(g.plan.s.unit) > 0) { this.smalls = true; for (const [vs, fs] of [...slightPrograms(), ...palePrograms()]) this.card.ahead(vs, fs); }
     const full = eyeOf(view, k, g.plan.ly), cap = Math.min(1, Math.sqrt(MOST_PIXELS / (full.eye.width * full.eye.height))), eye = eyeAt(full.eye, cap), dials: Look6 = { ...look, background: alpha ? 0 : look.background };
     // (what its light depends on; and what the developing alone does)
