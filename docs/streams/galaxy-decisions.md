@@ -3,6 +3,15 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3028 (26 December 2026): no "Surprise me" anywhere in the app
+
+**Why.** The user: "also get rid of the surprise me thing", then "nah i want all "surprise me" type things to be removed from the software".
+
+**What.** There were two: the Galaxy Studio's (goes with the new layout, D3027) and the star maps' look (*Stars*, *Ready-made looks*: a look by chance), taken out here with `randomLook` and `hsl`, which nothing else used. These are the solar
+system area's files (`SkyLook.tsx`, `sky-look.ts`), changed on the user's word while no session of that area worked. A map kept with such a look keeps it (its preset still reads `surprise`; a test holds it).
+
+**Kept**, being other things: *Another* and *Try another* beside a variation number or in a maker (the same settings laid out again: patterns, rivers, trees, street plans, planets), and the custom star map, whose stars are placed by a number.
+
 ## D3025 (26 December 2026): the starting galaxies beside their real twins, and a long bar (step 6e)
 
 **Why.** A user who opens the studio begins with one of these; each should pass for a photograph of its twin's kind before the new look is switched on for users' galaxies (6f). `BRIEF_6E.md`. Behind the tests' switch (`AS_SHIPPED` stays). Only a *new* galaxy begins with a start's new numbers (seen in today's look too, and looked at there); a kept one stays as it is.
