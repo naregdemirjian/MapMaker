@@ -9,7 +9,7 @@
 //   - pictures sent to the card in slices across frames (P8, assets.ts calls `uploadSlices`).
 import {
   FULLSCREEN_VS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, FINAL_SUNS_FS, SCENE_PARTS, TRANS_LUT_W, TRANS_LUT_H, MS_LUT,
-  STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, DEEP_TWIN, DEEP_ZONE, PLAIN_OF, type SceneOptions, type SceneKind,
+  STARS_VS, STARS_FS, SHADES_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, DEEP_TWIN, DEEP_ZONE, PLAIN_OF, type SceneOptions, type SceneKind,
 } from './shaders.ts';
 import { starLight } from './assets.ts';
 import { SkyField } from './sky-field.ts';
@@ -65,6 +65,9 @@ const drawnAs = (scenes: ReadonlyMap<SceneKind, { linked?: boolean }>, f: Parame
   const k = sceneOf(f), plain = PLAIN_OF[k];
   return plain && !scenes.get(k)?.linked ? plain : k;
 };
+
+/** (D1220) How high a star stands (the sine) where the land's shadows begin to go, and are gone; and how wide a dot of the picture is there (in dots of the heights). */
+const SHADES_LOW = [0.34, 0.5] as const, SHADES_FAR = [0.35, 0.7] as const;
 
 /** The pictures that are pictures of layers. */
 const LAYERED: ReadonlySet<string> = new Set<Slot>(['u_clouds', 'u_cloudsHigh', 'u_msMore', 'u_ballFace', 'u_ballPics']);
@@ -154,6 +157,11 @@ export interface Frame {
     glares: Array<NonNullable<Frame['glare']>>;
     meter: Array<NonNullable<Frame['meterStar']>>;
   };
+  /**
+   * (D1220) The land's heights, for the shadows it throws at a low star (none: it throws none): their picture (`heights`), how wide one dot of it
+   * is and how high the highest land is (km), and how many times as high as there it stands (1, but where a world of another size wears the Earth).
+   */
+  high?: { tex: WebGLTexture; cell: number; top: number; tall: number };
   /** (D1060) The clouds' picture is an invented planet's weather (how thick, of what kind), not the Earth's photograph. */
   cloudsMade?: true;
   /** (D1061) Close in, the Earth's cloud photograph gets fine shapes too (an invented planet's weather always has them). */
@@ -206,6 +214,17 @@ export function unsupportedReason(gl: WebGL2RenderingContext | null): string | n
   if (!gl) return 'This computer’s graphics do not offer WebGL 2, which the globe needs.';
   if (!gl.getExtension('EXT_color_buffer_float')) return 'This computer’s graphics cannot draw into floating-point pictures, which the globe needs.';
   return null;
+}
+
+/** (D1220) The suns that stand low over some ground a frame can see, close enough for its shadows to show (none: nothing is reckoned, and the ground is as from afar). */
+export function lowSuns(f: Frame): Array<{ to: readonly number[]; ang: number }> {
+  if (!f.high || !(f.look.relief > 0) || !(f.high.top > 0)) return [];
+  const c = f.planet.c, far = Math.hypot(c[0], c[1], c[2]), { Rg } = f.atmosphere, over = far - Rg;
+  if (over <= 0 || (over * 2 * Math.tan((f.camera.fov * Math.PI) / 360)) / f.width >= SHADES_FAR[1] * f.high.cell) return [];
+  // (Seen are at most the places as far from the one under the eye as the planet's edge is.)
+  const p = f.sun.p, pd = Math.hypot(p[0], p[1], p[2]) || 1, cap = Math.acos(Math.min(1, Rg / far)), low = Math.asin(SHADES_LOW[1]) + cap, down = -0.07 - cap;
+  const all = [{ to: [p[0] / pd, p[1] / pd, p[2] / pd], ang: f.atmosphere.sunAng }, ...(f.suns?.lights ?? [])].slice(0, 3);
+  return all.some(({ to }) => { const e = Math.asin(Math.max(-1, Math.min(1, -(to[0] * c[0] + to[1] * c[1] + to[2] * c[2]) / far))); return e < low && e > down; }) ? all : [];
 }
 
 export class GlobeRenderer {
@@ -356,9 +375,10 @@ export class GlobeRenderer {
   /** (D1083) The kind of world whose programs drew the last frame. */
   drawnBy: SceneKind | null = null;
   /** (D1083) Whether the last frame was drawn without its clouds' height (D1135: or the bodies round its world) because the card is still preparing that part. */
-  twinWaits(): boolean { return this.waits(this.twinWanted) || this.waits(this.ballsWanted); }
+  twinWaits(): boolean { return this.waits(this.twinWanted) || this.waits(this.ballsWanted) || this.shadesWait; }
   /** (D1083) ...and whether the card has it now: the picture is then worth drawing again. (True once.) */
   twinCame(): boolean {
+    if (this.shadesWait && this.shadesReady(false)) { this.shadesWait = false; return true; }
     if (this.twinWanted === null || !this.twinReady(this.twinWanted, false)) return false;
     this.twinWanted = null;
     return true;
@@ -399,6 +419,49 @@ export class GlobeRenderer {
     return !!twin && !this.scenes.get(twin)?.broken && !this.cloudsNear(f);
   }
 
+  /**
+   * (D1220) The program of the land's shadows (SHADES_FS): given to the card the first time a frame comes close enough to a
+   * low star's land, which is drawn without them until the card has it (a still waits for it). Refused: left out for good.
+   */
+  private shades: { P: Program; linked?: boolean; broken?: boolean } | null = null;
+  private shadesWait = false;
+  private shadesReady(wait: boolean): boolean {
+    const gl = this.gl, s = this.shades ??= { P: this.program('shades', SHADES_FS) };
+    if (s.linked || s.broken) return !!s.linked;
+    if (!wait && this.parallel && !gl.getProgramParameter(s.P.p, this.parallel.COMPLETION_STATUS_KHR)) return false;
+    if (gl.getProgramParameter(s.P.p, gl.LINK_STATUS)) return (s.linked = true);
+    s.broken = true;
+    console.warn(`The globe's shades shader (the land's shadows are left out): ${gl.getShaderInfoLog(s.P.fs) || gl.getShaderInfoLog(s.P.vs) || gl.getProgramInfoLog(s.P.p)}`);
+    return false;
+  }
+  /** (D1220) The land's shadows drawn, at half the scene's size, under the stars' picture (shaders.ts SHADES_FS): how wide and high they are there and the row they begin at; null: none. */
+  private drawShades(f: Frame, kind: SceneKind, IW: number, IH: number, still: boolean): [number, number, number] | null {
+    this.shadesWait = false;
+    const suns = SCENE_PARTS[kind].includes('SHADES') ? lowSuns(f) : [];
+    if (!suns.length) return null;
+    if (!this.shadesReady(still || !this.parallel)) { this.shadesWait = !this.shades!.broken; return null; }
+    const gl = this.gl, { P } = this.shades!, u = P.u, c = f.camera, { Rg } = f.atmosphere, high = f.high!, dots = f.width / IW, w = Math.ceil(IW / 2), h = Math.ceil(IH / 2);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.starsInto(f, IW, IH).fb);
+    gl.viewport(0, IH, w, h);
+    gl.useProgram(P.p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, high.tex); gl.uniform1i(u('u_high'), 0);
+    gl.uniform3fv(u('u_right'), c.right); gl.uniform3fv(u('u_up'), c.up); gl.uniform3fv(u('u_fwd'), c.fwd);
+    gl.uniform1f(u('u_tanHalf'), Math.tan((c.fov * Math.PI) / 360)); gl.uniform2f(u('u_res'), IW, IH); gl.uniform2f(u('u_jit'), 0, 0); gl.uniform1f(u('u_top'), IH);
+    gl.uniform3fv(u('u_pC'), f.planet.c); gl.uniformMatrix3fv(u('u_pFrame'), false, colMajor(f.planet.frame)); gl.uniform1f(u('u_Rg'), Rg);
+    gl.uniform1i(u('u_sunN'), suns.length);
+    gl.uniform4fv(u('u_sunP[0]'), [0, 1, 2].flatMap((i) => (suns[i] ? [...suns[i].to, suns[i].ang] : [0, 0, 0, 0])));
+    gl.uniform2f(u('u_low'), SHADES_LOW[0], SHADES_LOW[1]);
+    // (By the dots of the picture shown: the move, the rest and a still from one place have the same shadows.)
+    gl.uniform2f(u('u_far'), SHADES_FAR[0] * high.cell * dots, SHADES_FAR[1] * high.cell * dots);
+    // (Close by as much steeper as its slopes are drawn: a dot of the heights is wider than the slopes it holds. Far off as high as it is.)
+    gl.uniform4f(u('u_land'), high.cell, high.top, f.look.relief * high.tall, f.look.relief * high.tall * 0.4);
+    const paces = 12, first = 0.8, reach = Math.sqrt(2 * Rg * high.top * high.tall) / high.cell;
+    gl.uniform1i(u('u_paces'), paces); gl.uniform3f(u('u_pace'), first, Math.max(1.2, Math.pow(reach / first, 1 / (paces - 1))), high.tall);
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return [w, h, IH];
+  }
+
   /** (D1010) Gives the card a kind's programs that may be wanted soon, beside the kind shown now: nothing waits for them. */
   foresee(kind: SceneKind): void { if (!this.everything) this.scene(kind); }
 
@@ -426,7 +489,7 @@ export class GlobeRenderer {
 
   /** (For tests and their logs.) The programs given to the card so far, and whether it has prepared each (null: it cannot say). */
   programs(): Array<{ name: string; done: boolean | null }> {
-    const gl = this.gl, all = [...Object.values(this.progs), ...(this.finalSuns ? [this.finalSuns] : []), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])];
+    const gl = this.gl, all = [...Object.values(this.progs), ...(this.finalSuns ? [this.finalSuns] : []), ...(this.shades ? [this.shades.P] : []), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])];
     return all.map((P) => ({ name: P.name, done: this.parallel ? !!gl.getProgramParameter(P.p, this.parallel.COMPLETION_STATUS_KHR) : null }));
   }
 
@@ -553,6 +616,23 @@ export class GlobeRenderer {
     this.keep(name, channels === 1 ? this.texture2D(w, h, gl.R16F, gl.RED, gl.FLOAT, data, false) : this.texture2D(w, h, gl.RGBA16F, gl.RGBA, gl.FLOAT, data, false));
   }
 
+  /**
+   * (D1220) The heights themselves (km, w x h, rows from the north; the sea level's 0 for all that lies under it), read between
+   * their places and, for what is far off or wide, from their smaller copies: what the land's shadows are reckoned from. Says how
+   * high the highest land is.
+   */
+  heights(name: string, w: number, h: number, km: Float32Array): number {
+    const land = new Float32Array(km.length);
+    let top = 0;
+    for (let i = 0; i < km.length; i++) { const v = km[i]; if (v > 0) { land[i] = v; if (v > top) top = v; } }
+    const gl = this.gl;
+    this.keep(name, this.texture2D(w, h, gl.R16F, gl.RED, gl.FLOAT, land));
+    // (Read from one of its smaller copies at a time, each as wide as the step: half the work.)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
+    if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 1);
+    return top;
+  }
+
   /** A height map (km, w x h, rows from the north) and an optional water mask → the relief's normals. */
   heightNormals(name: string, w: number, h: number, heightsKm: Float32Array, radiusKm: number, water: WebGLTexture | null = null): void {
     const gl = this.gl;
@@ -643,13 +723,18 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     this.stars = null;
   }
 
+  /** The picture the stars are drawn into: the scene's size, and (D1220) for a world whose land throws shadows half as much again under it, for those. */
+  private starsInto(f: Frame, IW: number, IH: number): Target {
+    const h = IH + (f.high ? Math.ceil(IH / 2) : 0);
+    if (!this.starLayer || this.starLayer.w !== IW || this.starLayer.h !== h) { this.freeTarget(this.starLayer); this.starLayer = this.target(IW, h); }
+    return this.starLayer;
+  }
   /** The stars drawn as points of light into a picture of the scene's size, for the scene pass to read (D444). */
   private drawStars(f: Frame, IW: number, IH: number): boolean {
     const st = this.stars, gl = this.gl;
     const pts = f.look.starPoints ?? 1;
     if (!st || !f.textures.u_stars || f.look.starGain <= 0 || pts <= 0) return false;
-    if (!this.starLayer || this.starLayer.w !== IW || this.starLayer.h !== IH) { this.freeTarget(this.starLayer); this.starLayer = this.target(IW, IH); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.starLayer.fb);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.starsInto(f, IW, IH).fb);
     gl.viewport(0, 0, IW, IH);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     const P = this.progs.stars, u = P.u, c = f.camera;
@@ -1078,7 +1163,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   }
 
   /** What the scene's pass alone has: the air's picture (null: marched for every pixel), its scale, and the stars as points (null: none). */
-  private compUniforms(C: Program, unitA: number, air: { tex: WebGLTexture; w: number; h: number } | null, stars: WebGLTexture | null, scale: number, airMode: number) {
+  private compUniforms(C: Program, unitA: number, air: { tex: WebGLTexture; w: number; h: number } | null, stars: WebGLTexture | null, scale: number, airMode: number, points = false, shaded: readonly number[] | null = null) {
     const gl = this.gl, unitP = unitA + 1;
     gl.uniform1i(C.u('u_airMode'), airMode);
     gl.uniform1f(C.u('u_airScale'), scale);
@@ -1089,7 +1174,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     this.blankAir ??= this.layers(1, 1, 2, gl.RGBA16F);
     gl.activeTexture(gl.TEXTURE0 + unitA); gl.bindTexture(gl.TEXTURE_2D_ARRAY, air && !airMode ? air.tex : this.blankAir); gl.uniform1i(C.u('u_air'), unitA);
     gl.activeTexture(gl.TEXTURE0 + unitP); gl.bindTexture(gl.TEXTURE_2D, stars ?? this.blank); gl.uniform1i(C.u('u_starPts'), unitP);
-    gl.uniform1f(C.u('u_hasStarPts'), stars ? 1 : 0);
+    gl.uniform1f(C.u('u_hasStarPts'), points ? 1 : 0);
+    gl.uniform3fv(C.u('u_shades'), shaded ?? [0, 0, 0]);
   }
 
   /** The size the scene is drawn at for a frame and a quality. */
@@ -1130,7 +1216,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     if (f.bodies) this.fillBodies(f.bodies, kind);
     const timed = own ? query : this.beginTiming();
     // ---- the stars, as points of light, for the scene pass to add where it sees the sky
-    const starsDrawn = this.drawStars(f, IW, IH);
+    const starsDrawn = this.drawStars(f, IW, IH), shaded = this.drawShades(f, kind, IW, IH, still);
     gl.bindVertexArray(this.vao);
     const strips = (w: number, h: number) => {
       if (bands > 1) gl.enable(gl.SCISSOR_TEST);
@@ -1159,7 +1245,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const C = scene.comp;
     this.sceneUniforms(C, f, q, IW, IH, scene.slots);
     const unitA = 2 + scene.slots.length, unitP = unitA + 1;
-    this.compUniforms(C, unitA, air, starsDrawn ? this.starLayer!.tex : null, q.air || 1, airMode);
+    this.compUniforms(C, unitA, air, starsDrawn || shaded ? this.starLayer!.tex : null, q.air || 1, airMode, starsDrawn, shaded);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdr!.fb);
     gl.viewport(0, 0, IW, IH);
     strips(IW, IH);
@@ -1251,6 +1337,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.viewport(0, 0, W, H);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.endTiming(timed);
+    // (D1220) The program of the land's shadows is given to the card after a world's first picture, not with the opening's: it is there before a star is first seen low.
+    if (f.high) this.shades ??= { P: this.program('shades', SHADES_FS) };
   }
 
   /**
@@ -1389,7 +1477,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   dispose(): void {
     const gl = this.gl;
     for (const t of Object.values(this.tex)) gl.deleteTexture(t);
-    for (const P of [...Object.values(this.progs), ...(this.finalSuns ? [this.finalSuns] : []), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])]) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
+    for (const P of [...Object.values(this.progs), ...(this.finalSuns ? [this.finalSuns] : []), ...(this.shades ? [this.shades.P] : []), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])]) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
     [...[...this.airs.values()].flatMap((a) => [a.trans, a.msT]), this.hdr, this.starLayer, this.meterT, ...this.blooms, ...this.spills].forEach((t) => this.freeTarget(t));
     if (this.meterRead) { gl.deleteSync(this.meterRead.sync); gl.deleteBuffer(this.meterRead.buf); this.meterRead = null; }
     this.dropStars(); this.sky?.dispose();

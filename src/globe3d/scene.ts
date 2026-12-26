@@ -185,6 +185,8 @@ export interface FrameOptions {
    * (1: true, 0: none). Ground glows in its own star's light only: not under a lamp, nor far out.
    */
   heat?: { noonK: number; thin: number; starK: number; turns: boolean; rock: Vec3; bare: number; mostK: number; leastK: number; strength: number } | null;
+  /** (D1220) The heights of the Earth or an invented planet, for the shadows its land throws. */
+  high?: Frame['high'];
   /** (D1060) The clouds' picture given is an invented planet's weather. */
   cloudsMade?: boolean;
   /** (D1061) Close in, the Earth's own cloud picture gets fine shapes. */
@@ -518,6 +520,8 @@ export function makeFrame(o: FrameOptions): Frame {
     ...(bodies ? { bodies, scene: BALLS_TWIN[w.wears ? (many ? 'citiesSuns' : 'cities') : w.id !== 'invented' ? 'planet' : many ? (heat ? 'hotSuns' : 'inventedSuns') : heat ? 'hot' : 'invented'] as OwnScene } : {}),
     // (D1189) ...and where a system is left so far behind that only the sky is there, the kind that drew it until then: the card takes a moment for each kind it draws for the first time.
     ...(!bodies && o.system?.left ? { bodies: NO_BODIES, scene: BALLS_TWIN[o.system.left] as OwnScene } : {}),
+    // (D1220) ...and its heights, where they are on the card: its land throws shadows.
+    ...((w.id === 'invented' || w.id === 'earth') && o.high ? { high: o.high } : {}),
     // (D1060) ...and its own weather for clouds, where it has one.
     ...((w.id === 'invented' || w.id === 'earth') && o.cloudsMade && textures.u_clouds ? { cloudsMade: true as const } : {}),
     ...((w.id === 'earth' || w.wears) && o.cloudsFine && textures.u_clouds ? { cloudsFine: true as const } : {}),

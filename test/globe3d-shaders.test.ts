@@ -6,9 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALLS_TWIN, DEEP_TWIN, FINAL_SUNS_FS, PLAIN_OF,
   airShader, compositeShader, scenePictures, switched, SCENE_PARTS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, STARS_FS, STARS_VS,
-  METER_FS, BALL_FS, FULLSCREEN_VS, type SceneKind,
+  METER_FS, BALL_FS, SHADES_FS, FULLSCREEN_VS, type SceneKind,
 } from '../src/globe3d/shaders.ts';
-import { GlobeRenderer, sceneOf } from '../src/globe3d/renderer.ts';
+import { GlobeRenderer, lowSuns, sceneOf } from '../src/globe3d/renderer.ts';
 import { makeFrame, lookAt } from '../src/globe3d/scene.ts';
 import { EARTH, PLANETS, earthWorn, inventedWorld } from '../src/globe3d/worlds.ts';
 
@@ -23,7 +23,7 @@ const KINDS = Object.keys(SCENE_PARTS) as SceneKind[];
 test('no program of the globe reads more than 16 pictures, the most Direct3D allows (D437): every kind of world\'s', () => {
   const programs: Record<string, string[]> = {
     trans: [FULLSCREEN_VS, TRANSMITTANCE_FS], ms: [FULLSCREEN_VS, MULTISCAT_FS], normals: [FULLSCREEN_VS, NORMALS_FS],
-    down: [FULLSCREEN_VS, DOWN_FS], up: [FULLSCREEN_VS, UP_FS], final: [FULLSCREEN_VS, FINAL_FS], 'final (suns)': [FULLSCREEN_VS, FINAL_SUNS_FS], stars: [STARS_VS, STARS_FS], meter: [FULLSCREEN_VS, METER_FS], ball: [FULLSCREEN_VS, BALL_FS],
+    down: [FULLSCREEN_VS, DOWN_FS], up: [FULLSCREEN_VS, UP_FS], final: [FULLSCREEN_VS, FINAL_FS], 'final (suns)': [FULLSCREEN_VS, FINAL_SUNS_FS], stars: [STARS_VS, STARS_FS], meter: [FULLSCREEN_VS, METER_FS], ball: [FULLSCREEN_VS, BALL_FS], shades: [FULLSCREEN_VS, SHADES_FS],
   };
   for (const k of KINDS) { programs[`air (${k})`] = [FULLSCREEN_VS, airShader(k)]; programs[`scene (${k})`] = [FULLSCREEN_VS, compositeShader(k)]; }
   for (const [name, [vs, fs]] of Object.entries(programs)) {
@@ -171,6 +171,28 @@ test('a frame is drawn by its kind of world\'s program: the Earth\'s, a real pla
   // A frame that asks for what only the program with everything holds: a made-up world, the sharper picture of one place.
   for (const kind of [1, 2, 3, 4]) assert.equal(sceneOf({ ...earth, planet: { ...earth.planet, kind } }), 'all');
   assert.equal(sceneOf({ ...earth, detail: { box: [0, 0, 10, 10], night: false } }), 'all');
+});
+
+test('land throws shadows at a low star, seen from close by, and at no other time (D1220)', () => {
+  // Every kind of world with heights on the card reads them (from the stars' picture: none reads a picture more), and no real planet's.
+  for (const k of KINDS) for (const kept of ['g_shade', 'g_high', 'u_shades']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('RELIEF'), `${kept} in ${k}`);
+  // Their own program: one picture, read by a copy of a size asked for (in a loop the card cannot tell it), and no loop the card's compiler could write out.
+  assert.deepEqual(pictures(SHADES_FS), ['u_high']);
+  assert.ok(!/\btexture\(/.test(SHADES_FS) && !/#\s*(ifdef|ifndef|else|endif)/.test(SHADES_FS));
+  for (const m of SHADES_FS.matchAll(/for \(int \w+ = 0; \w+ < (\w+);/g)) assert.ok(m[1].startsWith('u_'), `a loop to ${m[1]}`);
+  const own = inventedWorld({ name: 'Own', R: 6371, tiltDeg: 10, dayHours: 24, yearDays: 365, au: 1, locked: false, pressureBar: 1, gravityEarth: 1, scaleHeightKm: 8 });
+  const tex = {} as WebGLTexture, high = { tex, cell: 9.77, top: 6, tall: 1 }, deg = Math.PI / 180;
+  // The star so high over the place under the camera, from so far up.
+  const frame = (up: number, km = 410, more: Record<string, unknown> = {}) => makeFrame({ W: 1916, H: 1118, cam: lookAt([0, -(6371 + km), 0], [0, 0, 0], [0, 0, 1], 40), date: new Date('2026-06-21T12:00:00Z'), world: own, high,
+    sunAt: [Math.cos(up * deg), -Math.sin(up * deg), 0], textures: {}, ...more });
+  assert.deepEqual([90, 60, 40, 5, -5, -40, -90].map((up) => lowSuns(frame(up)).length), [0, 0, 1, 1, 1, 0, 0], 'none at noon, none at night');
+  assert.deepEqual([410, 3000, 20000, 40000].map((km) => lowSuns(frame(5, km)).length), [1, 1, 0, 0], 'none from afar');
+  assert.ok(!lowSuns(frame(5, 410, { high: undefined })).length && !lowSuns(frame(5, 410, { look: { relief: 0 } })).length, 'none without heights, or without its relief');
+  // (A second sun that is low throws them where the first stands high: the first is reckoned with it.)
+  const two = { ...frame(90), suns: { lights: [{ to: [Math.cos(5 * deg), -Math.sin(5 * deg), 0], ang: 0.01 }] } } as unknown as ReturnType<typeof frame>;
+  assert.equal(lowSuns(two).length, 2);
+  // The Earth's frames carry its heights and a real planet's none.
+  assert.ok('high' in frame(5, 410, { world: EARTH }) && !('high' in frame(5, 410, { world: PLANETS[0] })));
 });
 
 test('an invented planet\'s clouds have their height close in alone, and by the dots of the picture shown (D1087)', () => {

@@ -255,6 +255,21 @@ void main() {
 }`;
 
 // ---------------------------------------------------------------- the scene: what every scene pass shares
+/** Where a ray (from the eye) meets a ball, and the ray of a dot of the picture: the same lines in every program that has to meet the ground in the same dots (SCENE_COMMON, SHADES_FS). */
+const SPHERE = `vec2 sphere(vec3 c, vec3 rd, float R, out vec3 cpOut) {
+  float b = dot(c, rd);
+  vec3 cp = b * rd - c;          // from the centre to the ray's closest point
+  cpOut = cp;
+  float h = R * R - dot(cp, cp);
+  if (h < 0.0) return vec2(-1.0);
+  h = sqrt(h);
+  return vec2(b - h, b + h);
+}`;
+const RAY = `vec3 rayOf(vec2 p) {
+  vec2 ndc = (p + u_jit - 0.5 * u_res) / (0.5 * u_res.x);
+  return normalize(u_fwd + ndc.x * u_tanHalf * u_right + ndc.y * u_tanHalf * u_up);
+}`;
+
 const SCENE_COMMON = `
 precision highp sampler2D;
 ${MEDIUM}
@@ -454,15 +469,7 @@ float ridged(vec3 p, int oct) {
 }
 
 // ---- spheres
-vec2 sphere(vec3 c, vec3 rd, float R, out vec3 cpOut) {
-  float b = dot(c, rd);
-  vec3 cp = b * rd - c;          // from the centre to the ray's closest point
-  cpOut = cp;
-  float h = R * R - dot(cp, cp);
-  if (h < 0.0) return vec2(-1.0);
-  h = sqrt(h);
-  return vec2(b - h, b + h);
-}
+${SPHERE}
 
 // Share of the Sun's disc (angular radius rs) hidden by a disc of angular radius rm whose centre is d away.
 float discCover(float rs, float rm, float d) {
@@ -1077,6 +1084,11 @@ float ringDensityAt(float r, float km) {
 // water, the way its slope faces; how much the clouds hide of it, and how thick they are.
 vec4 g_skin = vec4(0.0); vec3 g_slope = vec3(0.0); vec2 g_veil = vec2(0.0);
 #endif
+#ifdef SHADES
+// (D1220) What the land leaves of each sun's light in this dot (SHADES_FS), and how high the ground stands there, as far as
+// that counts (km: at a low star, close enough): its last light comes past the planet's edge, higher up than the sea's.
+vec3 g_shade = vec3(1.0); float g_high = 0.0;
+#endif
 // The ground (or a giant's cloud tops) at planet-centred point x; also returns the cloud cover over it.
 vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   vec3 n = normalize(x);
@@ -1182,6 +1194,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   // the rules one star has below. (With the first by one star's lines and the others by these, Direct3D took more than
   // three times as long to prepare the program as one star's.)
   float r = length(x), foot = length(u_pC + x) * 2.0 * u_tanHalf / u_res.y, footV = foot / sqrt(max(abs(dot(rd, n)), 0.05));
+#ifdef SHADES
+  r += g_high;
+#endif
   float day = 0.0, taken = 0.0, NdotV = max(dot(n, -rd), 1e-3), dip = dipOf(r + 0.01), rho = rhoOf(r);
   vec3 straight = vec3(0.0), skyE = vec3(0.0), mirror = vec3(0.0);
 #ifdef LIGHTS
@@ -1227,6 +1242,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #ifdef DEEP
     if (i == 0) through = mix(through, under, deep);
 #endif
+#ifdef SHADES
+    through *= i == 0 ? g_shade.x : i == 1 ? g_shade.y : g_shade.z;
+#endif
     float squarely = max(mN + (mT - m), 0.0);
     vec3 Eg = Em * (u_atmo > 0.5 ? transOf(r, rho, mT) : vec3(1.0)) * (vm * through);
     straight += Eg * squarely;
@@ -1261,6 +1279,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   muN = mix(muN, muS, smoothstep(0.9, 1.0, heat.g));
 #endif
   float r = length(x);
+#ifdef SHADES
+  r += g_high;
+#endif
   // (D1001) A star large in the sky lights from the part of it that is up (the Sun: muT is muS, as before).
   float muT = sunMu(r + 0.01, muS);
   vec3 sunT = u_atmo > 0.5 ? transmittance(r, muT) : vec3(1.0);
@@ -1328,6 +1349,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   }
 #else
   cloudOver = cloudAt(b);
+#endif
+#ifdef SHADES
+  shadow *= g_shade.x;
 #endif
   vec3 E = u_sunE * sunT * vis * shadow;
   vec3 diffuse = albedo / PI * E * max(muN + (muT - muS), 0.0);
@@ -1741,10 +1765,7 @@ vec3 background(vec3 rd) {
 
 // ---- a pixel's ray, and what it meets
 // (Pixel coordinates are those of the full-size picture: the half-size air pass passes its own times two.)
-vec3 rayOf(vec2 p) {
-  vec2 ndc = (p + u_jit - 0.5 * u_res) / (0.5 * u_res.x);
-  return normalize(u_fwd + ndc.x * u_tanHalf * u_right + ndc.y * u_tanHalf * u_up);
-}
+${RAY}
 const float FAR = 1e30;
 struct Hit { float tO; int what; vec2 ta; vec3 cpA, cpG, cpM, cpS; };   // what: 0 nothing, 1 ground, 2 moon, 3 Sun
 Hit trace(vec3 rd) {
@@ -1925,6 +1946,9 @@ vec2 airKey(Hit h, vec3 rd) {
 /** What the planet looks like where its ray meets it, with its clouds and rings: the light before the air. */
 const SHADE_HIT = `
 uniform sampler2D u_starPts; uniform float u_hasStarPts;
+#ifdef SHADES
+uniform vec3 u_shades;   // (D1220) the land's shadows in that picture: how wide and high they are there (dots), the row they begin at (0: none)
+#endif
 #ifdef RINGS
 // Rings where the ray crosses them before what it meets (a 0: not crossed): their light and how much they hide; tr,
 // how far along the ray.
@@ -2352,6 +2376,13 @@ vec3 lightOf(Hit h, vec3 rd) {
     if (k2 > 0.0) g_kept = keptOn(h.cpG - sqrt(k2) * rd, u_bodyN.z);
   }
 #endif
+#ifdef SHADES
+  // (D1220) The land's shadows: a picture of half the size that stands under the stars' own in theirs.
+  if (u_shades.z > 0.5 && h.what == 1) {
+    vec4 s = textureLod(u_starPts, (clamp(gl_FragCoord.xy * 0.5, vec2(0.5), u_shades.xy - 0.5) + vec2(0.0, u_shades.z)) / vec2(textureSize(u_starPts, 0)), 0.0);
+    g_shade = s.rgb; g_high = s.a;
+  }
+#endif
   if (h.what == 1) Lb = shadeGround(h.cpG - sqrt(max(0.0, u_Rg * u_Rg - dot(h.cpG, h.cpG))) * rd, rd, l, cloudOver);
 #ifdef MOON
   else if (h.what == 2) Lb = shadeMoon(h.cpM - sqrt(max(0.0, u_Rm * u_Rm - dot(h.cpM, h.cpM))) * rd, rd);
@@ -2523,33 +2554,33 @@ export type SceneKind = 'earth' | 'planet' | 'invented' | 'hot' | 'all' | 'inven
   | 'inventedSuns' | 'hotSuns' | 'inventedSunsDeep' | 'hotSunsDeep'
   | 'planetBalls' | 'inventedBalls' | 'hotBalls' | 'inventedSunsBalls' | 'hotSunsBalls' | 'inventedBallsDeep' | 'hotBallsDeep' | 'inventedSunsBallsDeep' | 'hotSunsBallsDeep'
   | 'cities' | 'citiesSuns' | 'citiesBalls' | 'citiesSunsBalls';
-export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'SUNS' | 'DETAIL' | 'MADE_UP' | 'HEAT' | 'BALLS' | 'FACES';
+export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'SUNS' | 'DETAIL' | 'MADE_UP' | 'HEAT' | 'BALLS' | 'FACES' | 'SHADES';
 export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
-  earth: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'SUN_PHOTO'],
+  earth: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'SUN_PHOTO'],
   planet: ['RINGS', 'SUN_PHOTO'],
-  invented: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
-  hot: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
-  all: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'DETAIL', 'MADE_UP'],
-  inventedDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
-  hotDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
-  allDeep: ['MOON', 'LIGHTS', 'CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'MADE_UP'],
-  inventedSuns: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
-  hotSuns: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
-  inventedSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
-  hotSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
+  invented: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+  hot: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
+  all: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'DETAIL', 'MADE_UP'],
+  inventedDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+  hotDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
+  allDeep: ['MOON', 'LIGHTS', 'CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'MADE_UP'],
+  inventedSuns: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
+  hotSuns: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
+  inventedSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
+  hotSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
   planetBalls: ['RINGS', 'SUN_PHOTO', 'BALLS'],
-  inventedBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
-  hotBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
-  inventedSunsBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
-  hotSunsBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
-  inventedBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
-  hotBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
-  inventedSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
-  hotSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
-  cities: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
-  citiesSuns: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
-  citiesBalls: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
-  citiesSunsBalls: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  inventedBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  hotBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
+  inventedSunsBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  hotSunsBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
+  inventedBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  hotBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
+  inventedSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  hotSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
+  cities: ['LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+  citiesSuns: ['LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
+  citiesBalls: ['LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  citiesSunsBalls: ['LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
 };
 /** (D1135) A kind with the bodies round its worlds (the part `BALLS`): for a world that has neighbours, or rings that light its night. */
 export const BALLS_TWIN: Partial<Record<SceneKind, SceneKind>> = { planet: 'planetBalls', invented: 'inventedBalls', hot: 'hotBalls', inventedSuns: 'inventedSunsBalls', hotSuns: 'hotSunsBalls',
@@ -2567,7 +2598,7 @@ export const DEEP_TWIN: Partial<Record<SceneKind, SceneKind>> = { invented: 'inv
 /** The pictures each part reads (the shader's names for them). */
 const PART_PICTURES: Record<ScenePart, Slot[]> = {
   MOON: ['u_moonCol', 'u_moonNrm'], LIGHTS: ['u_night'], CLOUDS: ['u_clouds'], DEEP: ['u_cloudsHigh'], RELIEF: ['u_nrm'], OVERLAY: ['u_overlay', 'u_ovDetail'],
-  RINGS: ['u_ringTex'], SUN_PHOTO: ['u_sunTex'], STAR_FACE: [], SUNS: ['u_msMore'], DETAIL: ['u_detail'], MADE_UP: [], HEAT: ['u_heat', 'u_heatDay'], BALLS: [], FACES: ['u_ballFace', 'u_ballPics'],
+  RINGS: ['u_ringTex'], SUN_PHOTO: ['u_sunTex'], STAR_FACE: [], SUNS: ['u_msMore'], DETAIL: ['u_detail'], MADE_UP: [], HEAT: ['u_heat', 'u_heatDay'], BALLS: [], FACES: ['u_ballFace', 'u_ballPics'], SHADES: [],
 };
 /**
  * The pictures a kind of world's programs read, besides the air's two tables, the air's own picture and the stars as
@@ -2714,6 +2745,63 @@ void main() {
   o = vec4(col, min(lit * 1024.0, 60000.0));
 }`, settled(kind));
 }
+
+// ---------------------------------------------------------------- the shadows the land throws (D1220)
+/**
+ * How much of each sun's light the land in between leaves the ground (one number a sun, three at most), from the planet's own
+ * heights: from the place a dot shows toward the sun, over a circle round the planet, how high the land stands against it.
+ * Drawn at half the picture's size beside the stars' picture (`starLayer`: under it), for the scene to read there: so the scene's
+ * programs, which are full, need no picture more. The fourth number: how high the ground stands (km), as far as that counts.
+ * Only at a low star (u_low: how high it stands, the sine, where the shadows begin to go, and are gone) and where a dot is no
+ * wider than the land's shapes (u_far, km): nothing of it at noon nor from far off.
+ */
+export const SHADES_FS = `#version 300 es
+precision highp float;
+uniform highp sampler2D u_high;            // the heights over the sea (km), with their smaller copies
+uniform vec3 u_right, u_up, u_fwd, u_pC; uniform mat3 u_pFrame;
+uniform vec2 u_res, u_jit, u_low, u_far; uniform float u_tanHalf, u_Rg, u_top;   // (u_top: the row this picture begins at)
+uniform int u_sunN, u_paces;
+uniform vec4 u_sunP[3];                    // to each sun, and how wide it is (its radius, radians)
+uniform vec4 u_land;                       // one dot of the heights (km), the highest land (km), how much steeper it is drawn: close by, far off
+uniform vec3 u_pace;                       // the first step (in dots of the heights), how much longer each is than the one before; how many times as high the land stands
+out vec4 o;
+const float PI = 3.14159265358979;
+${SPHERE}
+${RAY}
+float highAt(vec3 b, float lod) { return textureLod(u_high, vec2(atan(b.y, b.x) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(b.z, -1.0, 1.0)) / PI), lod).r; }
+void main() {
+  vec3 rd = rayOf((gl_FragCoord.xy - vec2(0.0, u_top)) * 2.0), cp;
+  vec2 t = sphere(u_pC, rd, u_Rg, cp);
+  o = vec4(1.0, 1.0, 1.0, 0.0);
+  if (t.x <= 0.0) return;
+  float foot = t.x * 2.0 * u_tanHalf / u_res.x, seen = 1.0 - smoothstep(u_far.x, u_far.y, foot);
+  if (seen <= 0.0) return;
+  vec3 n = normalize(cp - sqrt(max(0.0, u_Rg * u_Rg - dot(cp, cp))) * rd), b0 = u_pFrame * n;
+  float lod0 = log2(max(2.0 * foot / u_land.x, 1.0)), h0 = highAt(b0, lod0), counts = 0.0;
+  for (int s = 0; s < u_sunN; s++) {
+    vec3 l = u_sunP[s].xyz;
+    float m = dot(n, l), low = seen * (1.0 - smoothstep(u_low.x, u_low.y, m));
+    if (low <= 0.0 || m < -0.07) continue;
+    counts = max(counts, low);
+    // The sun's height and the land's, as slopes.
+    float flat2 = sqrt(max(1.0 - m * m, 1e-6)), sun = m / flat2, wide = max(u_sunP[s].w, 0.005) / (flat2 * flat2), most = -1.0, by = 1.0;
+    vec3 to = u_pFrame * ((l - m * n) / flat2);
+    float d = u_pace.x * max(u_land.x, 2.0 * foot);
+    for (int i = 0; i < u_paces; i++) {
+      float k = mix(u_land.w, u_land.z, exp(-d / (4.0 * u_land.x))), drop = d / (2.0 * u_Rg);
+      if ((u_land.y - h0) * k / d - drop < max(most, sun - wide)) break;      // (nothing from here on can stand higher)
+      float a = d / u_Rg;
+      float high = (highAt(b0 * cos(a) + to * sin(a), max(log2(0.3 * d / u_land.x), lod0)) - h0) * k / d - drop;
+      if (high > most) { most = high; by = d; }
+      d *= u_pace.y;
+    }
+    // (The edge as soft as the star is wide, and at least as the heights are: half a dot of them to either side.)
+    wide = max(wide, 0.5 * max(sun, 0.0) * u_land.x / by);
+    float left = 1.0 - low * (1.0 - smoothstep(-wide, wide, sun - most));
+    if (s == 0) o.r = left; else if (s == 1) o.g = left; else o.b = left;
+  }
+  o.a = h0 * u_pace.z * counts;
+}`;
 
 // ---------------------------------------------------------------- the stars as points (D444)
 /**

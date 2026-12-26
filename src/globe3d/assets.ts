@@ -73,9 +73,10 @@ export const starLight = (b: number): number => Math.pow(2, (b / 255) * 26 - 16)
 
 /**
  * Loads the Earth, the Moon, the Sun's face and the stars onto the card. `nextFrame` resolves at the next frame (the
- * caller's, so that the page goes on being drawn); `progress` hears how far it has got.
+ * caller's, so that the page goes on being drawn); `progress` hears how far it has got. Told back: how many rows the Earth's heights
+ * have and how high its highest land is there (km; D1220).
  */
-export async function loadEarth(r: GlobeRenderer, nextFrame: () => Promise<void>, progress: (p: Progress) => void, base = GLOBE_DATA): Promise<void> {
+export async function loadEarth(r: GlobeRenderer, nextFrame: () => Promise<void>, progress: (p: Progress) => void, base = GLOBE_DATA): Promise<{ rows: number; top: number }> {
   const total = 9;
   let done = 0;
   const step = (what: string) => progress({ done: ++done, total, what });
@@ -102,6 +103,7 @@ export async function loadEarth(r: GlobeRenderer, nextFrame: () => Promise<void>
   for (let i = 0; i < hk.length; i++) hk[i] = (grid.data[i] * grid.step) / 1000;
   const waterTex = r.imageTexture('water', await water, false, 'repeat');
   r.heightNormals('nrm', grid.width, grid.height, hk, R_EARTH, waterTex);
+  const high = { rows: grid.height, top: r.heights('high', grid.width, grid.height, hk) };
   step('The relief');
   await nextFrame();
   await slices('clouds', clouds, 'r', 'The clouds');
@@ -119,6 +121,7 @@ export async function loadEarth(r: GlobeRenderer, nextFrame: () => Promise<void>
   // (The water mask has been drawn into the relief; it is not needed again.)
   r.drop('water');
   step('Ready');
+  return high;
 }
 
 /**

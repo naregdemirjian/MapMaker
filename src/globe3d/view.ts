@@ -92,6 +92,8 @@ interface Worn {
   mark: string;
   /** (D447) The planet, once its pictures are on the card, and what they show. (D1014) The planet whose pictures are being made, plain grey (awaits). */
   invented: World | null; coming: World; key: string; spec: InventedSpec | null;
+  /** (D1220) Its heights on the card (`high:invented`): how many rows they have and how high the highest land is (km); null: not there. */
+  high: { rows: number; top: number } | null;
   /** (D1135) Its own colour from afar and the light it sends back, by its map: what lights its moons' dark sides. */
   seen: { hue: Vec3; albedo: number } | undefined;
   /**
@@ -112,13 +114,13 @@ interface Worn {
   heightOf: number;
 }
 const bare = (tag = '', body: number | null = null): Worn => ({
-  tag, body, used: 0, came: 0, mark: '', invented: null, coming: PENDING, key: '', spec: null, seen: undefined, heat: null, heatOn: { place: NaN, day: NaN, tables: new Map(), picture: null },
+  tag, body, used: 0, came: 0, mark: '', invented: null, coming: PENDING, key: '', spec: null, high: null, seen: undefined, heat: null, heatOn: { place: NaN, day: NaN, tables: new Map(), picture: null },
   weather: null, weatherKey: '', weatherAwaited: false, cloudsOf: -1, cloudsDrawn: 0, cloudsWide: 0, heightOf: -1,
 });
 /** (D1169) Nothing: open space's. */
 const OPEN = bare('@');
 /** (D1169) The names of a planet's pictures on the card (`mine`). */
-const PICTURES = ['world:invented', 'nrm:invented', 'water:invented', 'clouds:invented', 'clouds:height', 'heat:place', 'heat:day', 'world:coming'];
+const PICTURES = ['world:invented', 'nrm:invented', 'high:invented', 'water:invented', 'clouds:invented', 'clouds:height', 'heat:place', 'heat:day', 'world:coming'];
 /** (D1169) So many worlds of a system are kept on the card, the one the camera is at among them. */
 export const WORLDS_KEPT = 3;
 /** (D1169) A world's picture that comes late comes over its ball in so many seconds. */
@@ -317,7 +319,7 @@ export class GlobeView {
   /** Loads the pictures (once); the globe is drawn as soon as they and the shaders are ready. */
   async load(): Promise<void> {
     const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
-    await loadEarth(this.renderer, frame, (p) => this.o.onProgress?.(p));
+    this.earthHigh = await loadEarth(this.renderer, frame, (p) => this.o.onProgress?.(p));
     await this.worldPictures();
     // (The shaders were given to the card first; they may still be preparing.)
     while (!this.disposed && !this.renderer.ready(this.scene())) await frame();
@@ -909,7 +911,7 @@ export class GlobeView {
       this.setHeat(null);
       this.setWeather(null);
       if (!this.worn.key) return;
-      r.drop(this.mine('world:invented')); r.drop(this.mine('nrm:invented'));
+      r.drop(this.mine('world:invented')); r.drop(this.mine('nrm:invented')); r.drop(this.mine('high:invented')); this.worn.high = null;
       this.worn.invented = null; this.worn.key = ''; this.worn.came = 0;
       this.touch();
       return;
@@ -919,10 +921,15 @@ export class GlobeView {
     const water = r.imageTexture(this.mine('water:invented'), p.water, false, 'repeat');
     r.heightNormals(this.mine('nrm:invented'), p.heights.width, p.heights.height, p.heights.km, p.spec.R, water);
     r.drop(this.mine('water:invented'));
+    this.layHeights(p);
     this.worn.invented = inventedWorld(p.spec);
     this.worn.spec = p.spec;
     this.worn.key = p.key;
     this.touch();
+  }
+  /** (D1220) ...its heights with them, for the shadows its land throws at a low star. */
+  private layHeights({ heights: h }: InventedPictures): void {
+    this.worn.high = { rows: h.height, top: this.renderer.heights(this.mine('high:invented'), h.width, h.height, h.km) };
   }
   /** (D1170) The same for a world of the system: each picture laid on the card between two of the globe's frames, so that none waits long. False: that world was let go meanwhile. */
   async layInvented(body: number, p: InventedPictures): Promise<boolean> {
@@ -933,6 +940,7 @@ export class GlobeView {
       () => { r.imageTexture(this.mine('world:invented'), p.colour, true, 'repeat'); },
       () => { water = r.imageTexture(this.mine('water:invented'), p.water, false, 'repeat'); },
       () => { r.heightNormals(this.mine('nrm:invented'), p.heights.width, p.heights.height, p.heights.km, p.spec.R, water); r.drop(this.mine('water:invented')); },
+      () => { this.layHeights(p); },
     ];
     for (const step of steps) {
       await this.between();
@@ -1441,6 +1449,12 @@ export class GlobeView {
     return f.show(now || this.renderer.software || !this.drawn ? 1 : f.share + dt / SKY_TURNS, this.renderer.tex.stars);
   }
 
+  /** (D1220) A world's heights for the shadows of its land: its own, or the Earth's, where it is the Earth or wears it (then its slopes are the Earth's, whatever its size). */
+  private landHigh(w: World): Frame['high'] {
+    const t = this.renderer.tex, earths = w.id === 'earth' || !!w.wears, tex = earths ? t.high : w.id === 'invented' ? t[this.mine('high:invented')] : null, h = earths ? this.earthHigh : this.worn.high;
+    return tex && h ? { tex, top: h.top, cell: (Math.PI * w.R) / h.rows, tall: earths ? w.R / A.R_EARTH : 1 } : undefined;
+  }
+  private earthHigh: Worn['high'] = null;
   private textures(): Frame['textures'] & Record<string, WebGLTexture> {
     const t = this.renderer.tex, w = this.world(), own = w.id === 'invented', wears = !!w.wears, clouds = this.dressed().clouds;
     if (w.id !== 'earth' && !own) {
@@ -1563,7 +1577,7 @@ export class GlobeView {
         ...(deck ? { cloudCover: deck.cover, cloudH: deck.cloudH } : {}),
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
-      light: this.lightFor(w, date, far.gain, eyeStops, on), ...(on ? this.amongThem(on) : earth ? {} : { suns: this.sunsAt(w, time) ?? undefined, bodies: this.bodiesFor(w, time) }), starGrain: s.starFace, heat, cloudsMade: (!earth && !w.wears) || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && (!earth || this.weatherTrial),
+      light: this.lightFor(w, date, far.gain, eyeStops, on), ...(on ? this.amongThem(on) : earth ? {} : { suns: this.sunsAt(w, time) ?? undefined, bodies: this.bodiesFor(w, time) }), starGrain: s.starFace, heat, ...(on?.open ? {} : { high: this.landHigh(w) }), cloudsMade: (!earth && !w.wears) || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && (!earth || this.weatherTrial),
     });
   }
 

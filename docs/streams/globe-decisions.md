@@ -3,6 +3,23 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1220. Mountains throw shadows when the star is low (26 December 2026)
+
+**Why.** "How light reacts and appears needs great improvement" (the user). A slope turned from its star was darker, but no mountain ever threw a shadow:
+under a low star the ground was a pale blur, and high peaks went dark with the sea beside them, where NASA's photographs show the last light on them.
+**What.** Close to the ground and under a star less than 20 degrees high (gone by 30), every dot asks the planet's own heights whether land stands between it
+and the star, for each sun by itself: twelve paces, each longer than the last, the way of the light curved with the ball. The edge is as soft as the star is
+wide, and at least half a dot of the heights. High ground takes its light past the planet's edge at its own height, through less air: peaks stay lit when the
+sea is dark, and their snow is gold there, not pink. On invented planets, on the Earth and on a planet that wears the Earth.
+**How it is drawn.** A program of its own (`SHADES_FS`), at half the picture's size, into spare rows under the stars' picture: no kind of world reads a picture
+more. The card gets it after the first picture, so the opening waits for nothing. The heights lie on the card a second time as plain numbers: 22 MB a world.
+**Measured.** At noon, from afar and by night nothing of it is reckoned: 11 views of a planet from space and at a high sun are the same to the last dot. The
+air's own numbers bear the gold out: light from 3 degrees reaches the sea as 255, 194, 86 and a peak of 4.5 km as 255, 223, 149.
+**The Earth** was tried and kept: beside NASA's photograph of dusk on the Himalaya (iss037e026714) its lit peaks reach past the day's edge as they do there.
+**Not kept**: the full picture's size (four times the work, the same look); a sharper edge (looked cut out on ground whose dots are 10 km wide); the way over
+the ground by its first terms in place of the ball (no quicker).
+**What it cannot do**: a dot of the heights is 10 km, so single peaks throw nothing. The ground's own blur close by is the maps' matter.
+
 ### D1212. The globe says that your map is on its way (26 December 2026)
 
 **Why.** One picture of the Windows check said "Shown as Your map" and showed the photograph. The globe has always been there first and the map drawn for it
