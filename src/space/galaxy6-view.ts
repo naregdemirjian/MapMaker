@@ -115,9 +115,9 @@ export class View6 {
     if (!soft) for (const [vs, fs] of [...photoPrograms(), ...tonePrograms(), ...[COARSER_FS, GROWN_FS, SAME_FS, SHOW_FS].map((f) => [WHOLE_VS, f] as const), ...liftPrograms()]) card.ahead(vs, fs);
   }
 
-  /** How things stand, for the tests: how far the making is, its times (ms), what the pictures take on the card now and took at most (MB), how the last moving picture was made. */
-  get state(): { done: number; times: Record<string, number>; held: number; most: number; quick: Quick6; job: string; error: string | null; answered: boolean; pictures: number; kept: boolean; waits: string } | null {
-    const g = this.galaxy; return g && { done: g.done, times: { ...g.times }, held: Math.round(this.card.held / 1e6), most: Math.round(this.card.most / 1e6), quick: this.quick, job: this.job ? `${this.job.what} ${this.job.list.length} ${this.job.list[0]?.kind} ${this.job.at.n}/${this.job.list[0]?.units}` : '', error: g.error ? String(g.error) : null, answered: this.answered, pictures: this.count, kept: g.kept6, waits: `${g.waits}; ${g.now ? (g.now.faint ? 'soft there' : 'one there') : 'none there'}; lent ${g.lent}; shown ${this.is ? 'yes' : 'no'}` };
+  /** How things stand, for the tests: how far the making is, its times (ms), what the pictures take on the card now and took at most (MB), how the last moving picture was made; how many pictures were made, and the last of them that lies on the map. */
+  get state(): { done: number; times: Record<string, number>; held: number; most: number; quick: Quick6; job: string; error: string | null; answered: boolean; pictures: number; seen: number; kept: boolean; waits: string } | null {
+    const g = this.galaxy; return g && { done: g.done, times: { ...g.times }, held: Math.round(this.card.held / 1e6), most: Math.round(this.card.most / 1e6), quick: this.quick, job: this.job ? `${this.job.what} ${this.job.list.length} ${this.job.list[0]?.kind} ${this.job.at.n}/${this.job.list[0]?.units}` : '', error: g.error ? String(g.error) : null, answered: this.answered, pictures: this.count, seen: parseInt(this.laid) || 0, kept: g.kept6, waits: `${g.waits}; ${g.now ? (g.now.faint ? 'soft there' : 'one there') : 'none there'}; lent ${g.lent}; shown ${this.is ? 'yes' : 'no'}` };
   }
   /** (D3030) Whether a program is still in the making. */
   get making(): boolean { return this.card.making; }
@@ -163,6 +163,8 @@ export class View6 {
 
   /** Whether this galaxy is made and seen with all it has. */
   has(key: string): boolean { return this.galaxy?.key === key && this.settled(performance.now()); }
+  /** (D3030) Whether this galaxy, once finished, is still to be laid away on this computer: a few seconds; what else is made of it then waits for that. */
+  lays(key: string): boolean { const g = this.galaxy; return g?.key === key && !!g.name && !g.kept6 && !g.error; }
   /** (D3030) This galaxy as the map has it, finished and at rest, for a small picture to be taken of it; 'soon': it or its picture is still on its way; null: the map has another, or is no longer looked at. (`mine`: it is lent for that small picture already.) */
   rested(key: string, mine = false): Galaxy6 | 'soon' | null {
     const g = this.galaxy, now = performance.now(); if (!g || g.key !== key || g.error) return null;

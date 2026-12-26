@@ -8,7 +8,7 @@ import { keyOf } from '../planet/state/hash.ts';
 /** To be raised whenever a finished galaxy is worked out another way, on the card or beside it, or those kept would stay as they were (test/galaxy6-shelf.test.ts tells when). */
 export const MADE = 1;
 /** The most that are kept (some 270 MB each); of more, those not looked at for longest go. */
-export const MOST = 6;
+export const MOST = 4;
 
 /** Long lists of numbers, as they are laid away. */
 export type Cells = Float32Array | Uint32Array | Uint16Array | Uint8Array;
@@ -54,10 +54,10 @@ export class Shelf6 {
   get told(): boolean { return !!this.known; }
   /** A galaxy that lies there. */
   at(name: string): Entry6 | null { return this.known?.get(name) ?? null; }
-  /** What lies there is read, and what is of no use any more cleared away. (No galaxy waits longer for it than `patience`, ms.) */
-  look(patience = 1500): Promise<void> {
+  /** What lies there is read, and what is of no use any more cleared away. (No galaxy waits longer for it than `patience`, ms: long enough for a page that is busy opening. What is told later counts from then on.) */
+  look(patience = 8000): Promise<void> {
     return (this.asked ??= new Promise<void>((done) => {
-      const told = (m: Map<string, Entry6>): void => { clearTimeout(late); if (!this.known) { this.known = m; done(); } }, late = setTimeout(() => told(new Map()), patience);
+      const told = (m: Map<string, Entry6>): void => { clearTimeout(late); if (!this.known) { this.known = m; done(); } else for (const [n, e] of m) if (!this.known.has(n)) this.known.set(n, e); }, late = setTimeout(() => told(new Map()), patience);
       this.read().then(told, () => told(new Map()));
     }));
   }

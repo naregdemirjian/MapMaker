@@ -50,6 +50,9 @@ test('of too many the ones not looked at for longest go; one that is taken count
 test('a store that fails or never answers keeps nothing, and holds no galaxy up', async () => {
   const bad = new Shelf6({ ...memory(), names: async () => { throw new Error('a private window'); } }); await bad.look(); assert.ok(bad.told); assert.equal(bad.at('a'), null);
   const slow = new Shelf6({ ...memory(), names: () => new Promise<string[]>(() => {}) }), t = performance.now(); await slow.look(40); assert.ok(slow.told && performance.now() - t < 1000);
+  // (one that answers late: no galaxy waits, and from then on it is known what lies there)
+  const store = memory(); store.all.set('is/a', entry(1)); const late = new Shelf6({ ...store, names: () => new Promise<string[]>((then) => { setTimeout(() => then([...store.all.keys()]), 80); }) });
+  await late.look(20); assert.equal(late.at('a'), null); await new Promise((then) => { setTimeout(then, 150); }); assert.ok(late.at('a'));
 });
 
 test('the name says which galaxy it is and how finely it is made', () => {

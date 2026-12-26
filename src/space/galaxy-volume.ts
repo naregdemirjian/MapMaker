@@ -2229,6 +2229,8 @@ export class GalaxyVolume {
   }
   /** (D3020) Whether the map's view has all of this galaxy of look 6 (or cannot make it): what else is made of it no longer keeps it waiting. */
   finished6(g: GalaxySettings): boolean { const key = plan6Key(g); return !this.ok || !!this.six?.failed(key) || !!this.six?.has(key); }
+  /** (D3030) Whether the map's galaxy of look 6, once finished, is still to be kept on this computer. */
+  lays6(g: GalaxySettings): boolean { return this.ok && !!this.six?.lays(plan6Key(g)); }
   /** (D3014) A galaxy's face from above, as `face` gives it at once: that of a galaxy of look 6 is made first. */
   async faceSoon(g: GalaxySettings, look: GalaxyAppearance, size = FACE_SIZE): Promise<{ canvas: OffscreenCanvas; extent: number } | null> {
     if (!this.ok) return null; if (!draws6(g)) return this.after(() => this.faceMade(g, look, size));

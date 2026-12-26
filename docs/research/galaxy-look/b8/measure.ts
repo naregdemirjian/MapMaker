@@ -44,13 +44,14 @@ const all: Record<string, unknown> = {};
 const made = new Map<string, { reads: number; ready: number; first: number }>(), main: string[] = [], smooth: string[] = [];
 const pad = (s: string | number, n: number): string => String(s).padStart(n), left = (s: string, n: number): string => s.slice(0, n).padEnd(n), sec = (ms: number): string => (ms / 1000).toFixed(ms < 9950 ? 2 : 1);
 
-/** (B8_PROFILE=1) What the page was busy with whenever it had no pause for over 80 ms: how long, and the functions that took most of it, each with the way to it. */
+/** (B8_PROFILE=1) What the page was busy with whenever it had no pause for over 80 ms: how long, the functions that took most of it, each with the way to it, and what the largest took with all they called. */
 function busy(p: { nodes: Array<{ id: number; callFrame: { functionName: string; url: string; lineNumber: number }; children?: number[] }>; samples: number[]; timeDeltas: number[] }): string[] {
   const node = new Map(p.nodes.map((n) => [n.id, n])), over = new Map<number, number>(); for (const n of p.nodes) for (const c of n.children ?? []) over.set(c, n.id);
   const name = (id: number): string => { const f = node.get(id)!.callFrame; return `${f.functionName || `line ${f.lineNumber}`}`; }, way = (id: number): string => { const l: string[] = []; for (let n: number | undefined = id; n !== undefined && l.length < 40; n = over.get(n)) l.push(name(n)); return l.filter((x) => x !== '(root)').slice(0, 7).join(' < '); };
   const runs: { at: number; ms: number; by: Map<number, number> }[] = []; let t = 0, run: (typeof runs)[0] | null = null, pause = 0;
   p.samples.forEach((id, i) => { const d = (p.timeDeltas[i + 1] ?? 0) / 1000, idle = /^\((idle|program)\)$/.test(name(id)); if (idle) { pause += d; if (pause > 3) { if (run && run.ms > 80) runs.push(run); run = null; } } else { if (!run) run = { at: t, ms: 0, by: new Map() }; else if (pause) run.ms += pause; pause = 0; run.ms += d; run.by.set(id, (run.by.get(id) ?? 0) + d); } t += d; }); if (run && (run as (typeof runs)[0]).ms > 80) runs.push(run);
-  return runs.sort((a, b) => b.ms - a.ms).slice(0, 24).map((r) => `  ${r.ms.toFixed(0)} ms at ${(r.at / 1000).toFixed(2)} s\n${[...r.by].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, ms]) => `      ${ms.toFixed(0)} ms  ${way(id)}`).join('\n')}`);
+  const whole = (by: Map<number, number>): string => { const sum = new Map<string, number>(); for (const [id, ms] of by) { const seen = new Set<string>(); for (let n: number | undefined = id; n !== undefined; n = over.get(n)) seen.add(name(n)); for (const f of seen) sum.set(f, (sum.get(f) ?? 0) + ms); } return [...sum].filter(([f, ms]) => ms >= 5 && !/^(line |\(root\))/.test(f)).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([f, ms]) => `${f} ${ms.toFixed(0)}`).join(', '); };
+  return runs.sort((a, b) => b.ms - a.ms).slice(0, 24).map((r) => `  ${r.ms.toFixed(0)} ms at ${(r.at / 1000).toFixed(2)} s\n${[...r.by].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, ms]) => `      ${ms.toFixed(0)} ms  ${way(id)}`).join('\n')}\n      with all they called: ${whole(r.by)}`);
 }
 /** (B8_PROFILE=1) The page's own work in all, function by function: what stays on every computer, however fast its card. */
 function work(p: Parameters<typeof busy>[0]): string[] {
@@ -66,7 +67,7 @@ async function watched(name: string, go: () => Promise<void>, ends: string, seco
   await go();
   // (each new step of what is seen, by the page's own clock)
   // (`kept`: the galaxy may be one of the looks before, which look 6 knows nothing of)
-  await page().evaluate(([ends, kept]) => { const w = window as any, test = new Function('s', 'v', `return ${ends}`), was: Record<string, boolean> = {}; w.__b8done = false; const told = (n: string, on: boolean): void => { if (on && !was[n]) { was[n] = true; w.__b8.mark(n); } }; const step = (): void => { const s = w.__mapmaker.look6State(), v = w.__mapmaker.galaxyVolume()?.drawn; if (s && (was['first picture'] || s.pictures > w.__b8had)) { told('first picture', s.answered); told('all its shapes', s.done >= 1 && s.answered && /one there/.test(s.waits)); told('made', s.done >= 2); if (test(s, v)) { told('finished', true); w.__b8done = true; return; } } else if (kept) { told('first picture', !!v); if (test(s, v)) { told('finished', true); w.__b8done = true; return; } } requestAnimationFrame(step); }; step(); }, [ends, kept] as const);
+  await page().evaluate(([ends, kept]) => { const w = window as any, test = new Function('s', 'v', `return ${ends}`), was: Record<string, boolean> = {}; w.__b8done = false; const told = (n: string, on: boolean): void => { if (on && !was[n]) { was[n] = true; w.__b8.mark(n); } }; const step = (): void => { const s = w.__mapmaker.look6State(), v = w.__mapmaker.galaxyVolume()?.drawn; if (s && (was['first picture'] || (s.seen ?? s.pictures) > w.__b8had)) { told('first picture', s.answered || s.seen !== undefined); told('all its shapes', s.done >= 1 && s.answered && /one there/.test(s.waits)); told('made', s.done >= 2); if (test(s, v)) { told('finished', true); w.__b8done = true; return; } } else if (kept) { told('first picture', !!v); if (test(s, v)) { told('finished', true); w.__b8done = true; return; } } requestAnimationFrame(step); }; step(); }, [ends, kept] as const);
   while (Date.now() - t0 < seconds * 1000 && !(await page().evaluate(() => (window as any).__b8done))) { await page().waitForTimeout(500); for (const [k, v] of Object.entries(memory())) peak[k] = Math.max(peak[k] ?? 0, v); }
   for (let i = 0; i < 100 && (await page().evaluate(() => (window as any).__b8.waiting())) > 0; i++) await page().waitForTimeout(100);
   const profile = cdp && (await cdp.send('Profiler.stop')).profile; await cdp?.detach();
@@ -118,6 +119,20 @@ const stages: Record<string, () => Promise<void>> = {
   async shots() {
     const p = page(); await newProject(); await galaxyPage(); await p.getByTestId('new-map-create').click(); await p.getByTestId('map-canvas').waitFor(); await p.waitForTimeout(4000); await h.goto('shots');
     await watched('the shot editor', () => p.getByTestId('new-shot').click(), `(window.__b8end ??= performance.now() + ${1000 * Number(args[0] ?? 60)}) < performance.now()`, 900, true);
+  },
+  /** What else draws a new galaxy, watched for what holds the page up: six variations; a film; the map's poster (their pictures small, `setTinyFinals`, `setTinyFilms`). (Arguments: which of these.) */
+  async others() {
+    const p = page(), wants = (x: string): boolean => !args.length || args.includes(x), hook = (f: string, v: unknown): Promise<void> => p.evaluate(([f, v]) => { (window as any).__mapmaker[f as string](v); }, [f, v] as const);
+    await newProject(); await galaxyPage(); await p.getByTestId('new-map-galaxy-studio').click(); await p.getByTestId('galaxy-studio').waitFor();
+    await p.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.textContent?.includes('Finished picture'), null, { polling: 500, timeout: limit * 1000 });
+    await hook('setTinyFinals', { samples: 2, smallSamples: 2, map: 1024 }); await hook('setTinyFilms', { width: 480, height: 270, fps: 3 });
+    if (wants('variations')) await watched('six variations', () => p.getByTestId('gs-topic-variations').click(), "document.querySelectorAll('[data-testid=gs-variations] canvas[data-ready=\"1\"]').length >= 6", limit, true);
+    if (wants('film')) { await p.getByTestId('gs-topic-map').click(); await p.getByTestId('gs-film').click(); await p.getByTestId('gs-film-length').selectOption('5'); await watched('a film', () => p.getByTestId('gs-film-make').click(), '(window.__b8ran ||= __mapmaker.galaxyFilmState().running) && !__mapmaker.galaxyFilmState().running', limit, true); }
+    if (wants('poster')) {
+      await p.getByTestId('gs-topic-map').click(); await p.getByTestId('gs-finish').click(); await p.getByTestId('map-canvas').waitFor(); await p.waitForFunction(() => (window as any).__mapmaker.galaxyVolume()?.drawn?.done, null, { polling: 500, timeout: limit * 1000 });
+      await p.getByTestId('menu-file').click(); await p.getByTestId('command-export').click(); await watched('a poster\'s small picture', () => p.getByTestId('export-export-poster').click(), "document.querySelector('[data-testid=poster-preview]')?.style.opacity === '1'", limit, true);
+      await p.getByTestId('poster-by-pixels').check(); await p.getByTestId('poster-width').fill('2400'); await watched('a poster', () => p.getByTestId('poster-export').click(), "!!document.querySelector('[data-testid=poster-result]')", limit, true);
+    }
   },
   /** The map's view turned and zoomed, after `now`. */
   async moves() {
