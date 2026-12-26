@@ -16,6 +16,17 @@ change back. The one button "Reset the look" is two: a planet's look is the user
 every handle of the tests is kept. A planet's panel without rings is about 1,000 dots high, it was 1,272 (some 900 show at once at the user's
 size): under the fold now are only the names.
 
+### D1202. Rings found where a planet is made (26 December 2026)
+
+**Why.** The way was View, Globe, "Globe look…", scroll, tick: nothing where the planet is made says that it can have rings.
+**What.** One button, "Rings…" at a planet or moon without a map and "Rings, colours, air…" at one with a map: under the facts of the body chosen in a
+solar system of the user's own, and with a made planet's own map in Properties. It opens the globe at that world with its look beside it, the rings first.
+"Find…" knows it too ("add rings"). With the whole system in view, or at a star, the look's panel says that every world has its own and flies to the one
+chosen there; "Light here" is left out there (it gave the light at the star's own skin, 46,200 times the Earth's: a fault).
+**Counted, from an empty project**: 8 clicks to a star with a planet, then 2 to its rings ("Rings…", the tick). Before: 5, and one had to know of them.
+**Shared files**: one line and its import in `OwnSystem.tsx` (area 5) and `Properties.tsx`, one command and two imports in `commands.ts`.
+**Not kept**: a tick for rings in the system's own form: its flat drawing shows no rings of the user's own yet (a wish, on that area's page).
+
 ### D1201. Own rings look the same from near and far, and are lit in every season (26 December 2026)
 
 **Why.** The first rings given to a planet were nearly black: an own planet's spring is on 1 January of each year or near it, its star then stands in the

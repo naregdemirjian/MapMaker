@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, HEAT_GLOWS, heatGlowName, lightText, presetsFor, lampLit, CLOCK_RUNS, CLOCK_OUTSIDE, OUTSIDE, WORLD_LOOK_KEYS, PLAIN_LOOK, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
-import { EmptySystem, GlobeWorlds, hereIn, WorldPick } from './GlobeWorlds.tsx';
+import { EmptySystem, GlobeWorlds, hereIn, WorldPick, WorldSelect } from './GlobeWorlds.tsx';
 import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
@@ -544,8 +544,14 @@ export function GlobeLookPanel() {
         {own && <More id="looks" title="Keep this look for other planets" open={looks.length > 0}><KeptLooks looks={looks} /></More>}
         <button className="small" disabled={plain} onClick={plainWorld} title="Its rings, ground, clouds and air as they were made. Undo brings this look back" data-testid="globe-world-reset">Reset this look</button>
       </PropGroup>}
+      {/* (D1202) At a star, or the whole system in view: whose look it is to be is chosen here. */}
+      {system && !wears && system.rows.some((r) => r.kind !== 'star' || r.moons.length > 0) && <PropGroup id="globe:world" title="Rings, colours, air">
+        <div className="muted">Every world has its own. Fly to the one to change:</div>
+        <WorldSelect sys={system} />
+      </PropGroup>}
       <PropGroup id="globe:light" title="Light and sky">
-        {light && <div className="globe-light-here" data-testid="globe-light-here">{light}</div>}
+        {/* (At a world. At a star, or with the whole system in view, it was the light at the star's own skin.) */}
+        {light && !(system && !wears) && <div className="globe-light-here" data-testid="globe-light-here">{light}</div>}
         <Range label="Stars" value={s.stars} def={d.stars} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ stars: v })} testId="globe-stars" hint="The stars and the Milky Way (made in this app)" />
         {s.world === 'earth' && !away && <Check label="The Moon" value={s.moon} onChange={(v) => set({ moon: v })} testId="globe-moon" hint="The Moon where it really is for the date, lit by the Sun" />}
         {others && !(system && away) && <Check label="Moons and other worlds" value={s.worlds} onChange={(v) => set({ worlds: v })} testId="globe-worlds-on" hint="The worlds of its system in the sky, where they are at that moment, with their shadows and their light" />}

@@ -48,6 +48,16 @@ export function WorldPick({ sys, listed }: { sys: Sys; listed: boolean }) {
   );
 }
 
+/** (D1202) A planet or moon to be flown to, for its look. */
+export function WorldSelect({ sys }: { sys: Sys }) {
+  return (
+    <select className="globe-world-choose" value="" onChange={(e) => { if (e.target.value) flyToWorld(Number(e.target.value)); }} aria-label="Fly to a world" data-testid="globe-look-world">
+      <option value="">Choose a planet or moon…</option>
+      {sys.rows.flatMap((r) => [...(r.kind === 'star' ? [] : [r]), ...r.moons]).map((r) => <option key={r.id} value={r.id}>{r.kind === 'moon' ? `   ${r.name}` : r.name}</option>)}
+    </select>
+  );
+}
+
 function World({ r, sys, colour, moon }: { r: Row; sys: Sys; colour: string | undefined; moon?: boolean }) {
   const here = seenIn(sys) === r.id, what = r.kind === 'star' ? 'a star' : r.kind === 'moon' ? 'a moon' : 'a planet';
   return (

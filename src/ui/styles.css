@@ -2003,6 +2003,7 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-part { margin: 12px 0; }
 .globe-part-head { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 0; font-weight: 600; color: var(--text); }
 label.globe-part-head { cursor: pointer; }
+.globe-world-choose { width: 100%; margin: 8px 0 0; }
 .globe-part > .globe-row:last-child, .globe-part > label.globe-check:last-child { margin-bottom: 0; }
 .globe-section { padding: 2px 12px 8px; display: flex; flex-direction: column; }
 .globe-section > .muted { line-height: 1.45; }

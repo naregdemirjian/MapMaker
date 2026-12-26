@@ -48,6 +48,9 @@ New files of the area are yours too: name them so that it shows.
   `src/space/space-renderer.ts`, `space-view.ts`, `scene.ts` are shared among the three; keep to your own lines.
 - **Globe**: flies out to the bodies; their pictures and orbits are yours.
 - **Map Studio**: a body's own map is made by its planet maker.
+- **A wish of Globe view (26 December, D1202)**: a planet or moon of the user's own can wear rings now, kept with its map or, without one, in the system's
+  (`lookOfMap`, `lookOfBody` in `src/domain/globe-look.ts`: `rings`, `ringInner`, `ringOuter`, `ringColour`). The globe draws them; the orbits and the row
+  could, as they draw Saturn's. The button "Rings…" under a body's facts (`GlobeLookButton`) is ours.
 
 ## Read first
 

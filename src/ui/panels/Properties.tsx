@@ -18,6 +18,7 @@ import { calendarNow } from '../calendar-now.ts';
 import { isBaseEvent, MAIN_BRANCH, undated, type EffectRow, type MapSpaceRow } from '../../world-model/schema.ts';
 import { basemapSourceOf, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, spaceSettingsOf, planetOf } from '../../world-model/world-settings.ts';
 import { SolarScale } from '../components/SpaceView.tsx';
+import { GlobeLookButton } from '../components/GlobeLookButton.tsx';
 import { parseJSON, isUntracked, resolutionOf, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import type { World } from '../../world-model/world.ts';
 import { GroupChecks } from '../components/EventGroups.tsx';
@@ -109,6 +110,8 @@ function MapSetup() {
         )}
         {/* (planets-28) The Planet Studio from every page, not only Map Studio. */}
         {currentSpace && simOf(currentSpace) && <OpenPlanetStudio spaceId={currentSpace.id} />}
+        {/* (D1202, Globe view) A planet's rings and look, on the globe. */}
+        {currentSpace && <GlobeLookButton spaceId={currentSpace.id} />}
         {/* (mapstudio-123) The Terrain tool named where the map is described, besides its icon and key T. */}
         {currentSpace && source && currentSpace.kind === 'sphere' && !isSpaceMap(currentSpace) && !isGeologicalMap(currentSpace) && s.pageNow() === 'map' && s.tool !== 'sculpt' && (
           <button className="small prop-act" onClick={() => s.set({ tool: 'sculpt' })} title="Raise and lower ground, draw ranges, valleys, rivers, paint land and sea (the Terrain tool, T)" data-testid="shape-terrain">Shape the terrain (T)</button>
