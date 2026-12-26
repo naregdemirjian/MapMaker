@@ -65,12 +65,17 @@ function atWhat(events: Traced[], waits: Array<[number, number]>): string[] {
 
 /** `traced`: the browser writes down what it does while it flies, and the log says what the longest waits were spent on (the flights take longer so). */
 export async function outwardOnCard(page: Page, out: string, log: (...a: unknown[]) => void, fail: (why: string) => void, traced = false): Promise<void> {
+  // (D1229) How long the page's own thread was held at a time, over a second, from here on: [when it was free again (s of the page's clock), for how long (s)].
+  await page.evaluate(() => { const W = window as any; W.__held ??= []; if (!W.__heldBy) { let last = performance.now(); W.__heldBy = setInterval(() => { const now = performance.now(); if (now - last > 1100) W.__held.push([now / 1000, (now - last) / 1000]); last = now; }, 100); } });
   const kit = await build({ stdin: { contents: MAKE, resolveDir: ROOT, loader: 'ts' }, bundle: true, format: 'iife', globalName: '__outward', platform: 'browser', target: 'es2022', write: false, define: { __APP_VERSION__: '"check"' } });
   await page.addScriptTag({ content: kit.outputFiles[0].text });
-  const opened = Date.now();
+  const opened = Date.now(), marks: string[] = [], mark = (what: string) => { marks.push(`${what} ${((Date.now() - opened) / 1000).toFixed(1)}`); };
+  const pageThen = await page.evaluate(() => performance.now() / 1000);
   const w = await page.evaluate(() => { const s = (window as any).__mapmaker.store, r = (window as any).__outward.make(s); s.openMap(r.map); return r as { map: string; earth: number; from: number[] }; });
+  mark('its maps are made');
   await page.waitForTimeout(500);
   if (!(await page.getByTestId('globe-panel').count())) { await page.getByTestId('view-button').click(); await page.getByTestId('view-globe').click(); }
+  mark('its Globe is asked for');
   // (D1229) What keeps the globe from being at rest, in a word ('': nothing): a slow machine is told from a fault by it.
   await page.evaluate(() => {
     (window as any).__waits = (id: number): string => {
@@ -93,11 +98,16 @@ export async function outwardOnCard(page: Page, out: string, log: (...a: unknown
     }
     return [...took].filter(([, ms]) => ms > 1000).sort((x, y) => y[1] - x[1]).map(([w, ms]) => `${w} ${(ms / 1000).toFixed(0)} s`).join(', ');
   }, w.earth);
-  const waited = [await rest()], tell = () => { const l = waited.filter(Boolean).join('; '); waited.length = 0; return l ? ` (waited for ${l})` : ''; };
+  const waited = [await rest()];
+  mark('it is at rest');
+  const tell = () => { const l = waited.filter(Boolean).join('; '); waited.length = 0; return l ? ` (waited for ${l})` : ''; };
   const drawn = () => page.evaluate(() => String((window as any).__globe.renderer.drawnBy));
   // (A drawing not prepared yet is stood in for by another: waited for.)
   await page.waitForFunction(() => /^cities/.test(String((window as any).__globe.renderer.drawnBy)), undefined, { timeout: 240000, polling: 300 }).catch(() => undefined);
+  mark('its own drawing is there');
   waited.push(await rest());
+  const held = await page.evaluate((from) => ((window as any).__held as Array<[number, number]>).filter(([at]) => at > from).map(([at, s]) => `${s.toFixed(1)} s until ${(at - from).toFixed(1)}`), pageThen);
+  log(`the real Earth in a solar system of one's own, in seconds: ${marks.join(', ')}; the page's own thread held ${held.join(', ') || 'nowhere over a second'}`);
   log(`the real Earth in a solar system of one's own: its Globe open after ${((Date.now() - opened) / 1000).toFixed(1)} s, drawn by ${await drawn()}${tell()}`);
   if (!/^cities/.test(await drawn())) fail('the real Earth in a system of one\'s own is not drawn by its own programs');
   /** What stands on the globe, its far maps and names with it; counted: lit, blue, warm (a city's light), and how bright in all (0 to 1). */

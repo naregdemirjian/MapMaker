@@ -993,12 +993,13 @@ export class GlobeView {
   layEarth(body: number): boolean {
     const world = this.sys?.sys.seat(body)?.world;
     if (!world?.wears) return false;
-    if (!this.earthHigh) { this.earthSoon(false, () => { this.layEarth(body); }); return false; }
     const b = this.bag(body);
     if (b.invented === world) return true;
-    b.invented = world; b.key = `${b.mark}earth`;
-    const kind = this.kindOf(b);
+    // (Its drawing is asked of the card at once, while its pictures are on their way: both take seconds.)
+    const kind = this.kindOf({ ...b, invented: world });
     this.renderer.foresee(kind); this.renderer.foresee(BALLS_TWIN[kind]!);
+    if (!this.earthHigh) { this.earthSoon(false, () => { this.layEarth(body); }); return false; }
+    b.invented = world; b.key = `${b.mark}earth`;
     this.touch();
     return true;
   }
