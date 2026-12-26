@@ -2082,7 +2082,9 @@ export class GalaxyVolume {
   private about6(a: ShotsAbout | undefined, ly: number): About6 | undefined { return a && { over: a.over, frames: a.frames.map((f) => ({ eye: eyeOfShot(f.shot, ly), off: f.off })) }; }
   /** (D3014) Small pictures of galaxies of look 6: their maker, and those lately made. */
   private smalls: Small6 | null = null; private smallKept = new Map<string, OffscreenCanvas>();
-  private smallKey(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { over?: boolean; alpha?: boolean }): string { return `${plan6Key(g)}|${JSON.stringify(look)}|${shotKey(shot)}|${o.over ? 'over' : ''}${o.alpha ? 'alpha' : ''}`; }
+  /** (D3029) The name of the galaxy they are taken of: how finely it is made too, for it is kept a while for the next one, and the tests go from small galaxies to whole ones. */
+  private smallOf(g: GalaxySettings): string { return `${plan6Key(g)}|${small6().gas}`; }
+  private smallKey(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { over?: boolean; alpha?: boolean }): string { return `${this.smallOf(g)}|${JSON.stringify(look)}|${shotKey(shot)}|${o.over ? 'over' : ''}${o.alpha ? 'alpha' : ''}`; }
   /**
    * (D3014) A small picture of a galaxy: as `thumb` gives it at once, but those of look 6 are made first (a galaxy of
    * their own, beside the map's view, in the slices it leaves; `thumb` then has them). `over`: laid over a sky, its own
@@ -2099,7 +2101,7 @@ export class GalaxyVolume {
       turn: async () => { await new Promise<void>((r) => setTimeout(r, 0)); this.tick++; },
     }, (k, p) => { const small = small6(); return new Galaxy6(card, k, p, { draft: small, whole: small }, this.soft, false); });
     try {
-      const px = await this.smalls.picture(plan6Key(g), plan, eyeOfShot(shot, plan.ly), look, { rays: 4, over: !!o.over, alpha: !!o.alpha }), c = new OffscreenCanvas(w, h);
+      const px = await this.smalls.picture(this.smallOf(g), plan, eyeOfShot(shot, plan.ly), look, { rays: 4, over: !!o.over, alpha: !!o.alpha }), c = new OffscreenCanvas(w, h);
       c.getContext('2d')!.putImageData(new ImageData(px, w, h), 0, 0); this.smallKept.set(key, c); if (this.smallKept.size > 60) this.smallKept.delete(this.smallKept.keys().next().value!);
       return c;
     } catch (e) { if (this.ok) console.warn('A small picture of a galaxy could not be made:', e); return null; }
