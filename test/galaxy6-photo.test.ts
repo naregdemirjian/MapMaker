@@ -82,12 +82,13 @@ test('a made galaxy\'s plain numbers are those of the study\'s camera', () => {
   }
 });
 
-test('seen nearly edge on a studio galaxy\'s patches of glow and dust are torn, the more the lower the eye; from nine degrees up, and in the Milky Way of new maps, nothing of it; its programs are those begun ahead (D3025)', () => {
+test('seen nearly edge on a galaxy\'s patches of glow and dust are torn, the more the lower the eye, the Milky Way\'s of new maps too (D3026); from nine degrees up nothing of it; its programs are those begun ahead (D3025)', () => {
   const held = (p: ReturnType<typeof studioPlan>): Held6 => ({ ...heldOf({ ly: 1, unit: p.s.unit, warp: [0, 0, 1, 0] } as unknown as Made6, p.s), near: { corner: [0, 0], side: 1 }, lifted: { body: null, over: null, met: null } } as unknown as Held6);
   const far = (h: Held6, lat: number): number | undefined => (spaceValues(h, longLens(lat, -60, 0, 1278, 746), PLAIN_LOOK, 'still').u_sway as number[] | undefined)?.[0], ours = held(studioPlan(start('m51')));
   assert.equal(far(ours, 9), 0); assert.equal(far(ours, 24), 0); let was = 0; for (let lat = 9; lat >= 2.9; lat -= 0.25) { const now = far(ours, lat)!; assert.ok(now >= was && now - was < 0.06, `at ${lat}: ${was} to ${now}`); was = now; } near(was, far(ours, 0)!, 1e-3, 'whole from three degrees down');
-  for (const id of ['m51', 'ngc4013', 'milky-way', 'bcd']) { const p = studioPlan(start(id)), h = held(p), ahead = photoPrograms(true, !!p.s.own, !!p.s.sheet.sway).map(([vs]) => vs); for (const veil of ['still', 'moving', null] as const) assert.ok(ahead.includes(FIELD_VS(parts(h, veil))), `${id} ${veil}`); }
-  for (const h of [held(milkyWayPlan()), held(studioPlan(start('bcd'))), { ...ours, near: null }]) { assert.equal(far(h, 3), undefined); assert.ok(!parts(h, 'still').includes('SWAYS')); }
+  assert.equal(far(held(milkyWayPlan()), 3), far(held(studioPlan(start('milky-way'))), 3));
+  for (const [id, p] of [['new maps', milkyWayPlan()], ...['m51', 'ngc4013', 'milky-way', 'bcd'].map((i) => [i, studioPlan(start(i))])] as Array<[string, ReturnType<typeof studioPlan>]>) { const h = held(p), ahead = photoPrograms(true, !!p.s.own, !!p.s.sheet.sway).map(([vs]) => vs); for (const veil of ['still', 'moving', null] as const) assert.ok(ahead.includes(FIELD_VS(parts(h, veil))), `${id} ${veil}`); }
+  for (const h of [held(studioPlan(start('bcd'))), { ...ours, near: null }]) { assert.equal(far(h, 3), undefined); assert.ok(!parts(h, 'still').includes('SWAYS')); }
 });
 
 test('the sky is fixed: a turn slides it, a nearer view spreads it, another lot is another sky', () => {

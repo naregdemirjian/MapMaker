@@ -14,7 +14,7 @@ import { milkyWayArms } from './galaxy6-milky-way.ts';
 import { ownOf } from './galaxy6-own.ts';
 import { PLAIN_PRINT } from './galaxy6-print.ts';
 import { ringed, ringsOf } from './galaxy6-rings.ts';
-import { byHand, type Design6, discLeft, type Make6, MILKY_WAY_6, RADIUS, birthOf, settings6 } from './galaxy6-settings.ts';
+import { byHand, type Design6, discLeft, type Make6, MILKY_WAY_6, RADIUS, birthOf, settings6, torn } from './galaxy6-settings.ts';
 import { strokesOf } from './galaxy6-touches.ts';
 
 /** All the making starts from (foundation6, Making6). `ly`: light-years a unit of the plan. */
@@ -43,6 +43,7 @@ export function milkyWayPlan(design: Design6 = MILKY_WAY_6): Plan6 {
   // (its great arms given as they lie, without the sway a studio's get, so that the spurs leave them where they are)
   const great = five.slice(0, 2).map((c) => ({ x: Array.from(c.x), y: Array.from(c.y), strong: true })), short = courses6({ ...s, arms: { ...s.arms, sway: 0 } }, great).slice(great.length);
   if (design === MILKY_WAY_6) s.print = PLAIN_PRINT;
+  torn(s);
   return { s, courses: [...five.slice(0, 4), { ...spur, gas: spur.gas.map((v) => v * f), old: spur.old.map((v) => v * f) }, ...short], ly: MILKY_WAY_LY / RADIUS };
 }
 

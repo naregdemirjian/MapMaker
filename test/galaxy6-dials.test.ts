@@ -121,12 +121,12 @@ test('the glow, the bent edges and the faintness grow from nothing at their usua
   assert.equal(own({ warp: 0.1 })!.side.thick, 0.22); assert.ok(own({ warp: 8 })!.side.bend[0] > 2);
 });
 
-test('dust thrown up is one torn layer in every studio galaxy but the small; a great burst\'s goes out in one wind; a lens-shaped one\'s lane lies low: each comes in little by little, and the Milky Way of new maps has none of it (D3025)', () => {
+test('dust thrown up is one torn layer in every galaxy but the small, the Milky Way of new maps too (D3026); a great burst\'s goes out in one wind; a lens-shaped one\'s lane lies low: each comes in little by little (D3025)', () => {
   const s = (o: Record<string, number>) => studioPlan(turned(o)).s, start = (id: string) => studioPlan(applyStart(BASE, startById(id)!)).s, side = (lifted: number) => s({ lifted }).own!.side;
   // over all the disc something, all of it as high, where tufts stood; the dial lays on more
-  for (const id of ['milky-way', 'm51', 'ngc891', 'lens']) assert.equal(start(id).lifted.web, 1, id); for (const it of [milkyWayPlan().s, start('bcd')]) assert.equal('web' in it.lifted, false);
+  for (const it of [milkyWayPlan().s, ...['milky-way', 'm51', 'ngc891', 'lens'].map(start)]) { assert.equal(it.lifted.web, 1); assert.equal(it.sheet.sway, 1); } assert.equal('web' in start('bcd').lifted, false);
   // and as far as it does the layer's own patches are torn, seen nearly edge on: from higher up the camera is told of nothing
-  for (const v of [100000, 24000, 12000, 6000, 3000]) { const it = s({ size: v }); assert.equal(it.sheet.sway, it.lifted.web, `size ${v}`); } for (const it of [milkyWayPlan().s, start('bcd')]) assert.equal('sway' in it.sheet, false);
+  for (const v of [100000, 24000, 12000, 6000, 3000]) { const it = s({ size: v }); assert.equal(it.sheet.sway, it.lifted.web, `size ${v}`); } assert.equal('sway' in start('bcd').sheet, false);
   const m51 = start('m51'), a = new Float32Array(WEIGH * WEIGH).fill(1.3), m = liftedMap(m51, a, a); let [least, most, uneven] = [Infinity, 0, 0];
   for (let c = 0; c < WEIGH * WEIGH; c++) { least = Math.min(least, m[4 * c + 2]); most = Math.max(most, m[4 * c + 2]); uneven = Math.max(uneven, Math.abs(m[4 * c + 3] / (2.6 * m51.lifted.high) - 1)); }
   assert.ok(least > 0.05 && most < 2.5 * least && uneven < 1e-5, `${least} to ${most}, heights ${uneven}`);
@@ -165,8 +165,8 @@ test('what is so of small galaxies comes in little by little, and is nothing for
   assert.ok(burst.births.quiet >= calm.births.quiet);
 });
 
-test('gas is thrown up over some places, not all alike (D3022)', () => {
-  const s = milkyWayPlan().s, a = new Float32Array(WEIGH * WEIGH).fill(5), m = liftedMap(s, a, a), high: number[] = [], much: number[] = [];
+test('where it is not one torn layer (a small galaxy\'s) gas is thrown up over some places, not all alike (D3022)', () => {
+  const usual = milkyWayPlan().s, s = { ...usual, lifted: { ...usual.lifted, web: 0 } }, a = new Float32Array(WEIGH * WEIGH).fill(5), m = liftedMap(s, a, a), high: number[] = [], much: number[] = [];
   for (let c = 0; c < WEIGH * WEIGH; c++) { const x = ((c % WEIGH) + 0.5) * ((2 * EXT) / WEIGH) - EXT, y = (Math.floor(c / WEIGH) + 0.5) * ((2 * EXT) / WEIGH) - EXT; if (Math.hypot(x, y) > 12) continue; much.push(m[c * 4 + 2]); if (m[c * 4 + 2] > 0.05) high.push(m[c * 4 + 3]); assert.ok(Number.isFinite(m[c * 4]) && m[c * 4] >= 0); }
   const none = much.filter((v) => v < 0.05).length / much.length; assert.ok(none > 0.3, `over ${none.toFixed(2)} of the disc next to nothing`);
   high.sort((x, y) => x - y); assert.ok(high[Math.floor(0.95 * high.length)] > 2 * high[Math.floor(0.05 * high.length)], 'each its own height'); assert.ok(Math.max(...high) <= LIFTED.top);
