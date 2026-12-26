@@ -10,7 +10,7 @@ import * as cmd from '../domain/commands.ts';
 import type { Camera } from '../render-engine/camera.ts';
 import type { GalaxySettings } from '../space/galaxy.ts';
 import { galaxyShapeKey, type GalaxyAppearance } from '../space/galaxy-look.ts';
-import { galaxyVolume, shotOf, cardBack } from '../space/galaxy-volume.ts';
+import { galaxyVolume, shotOf, cardBack, raysOf } from '../space/galaxy-volume.ts';
 import { makeSpaceView } from '../space/space-view.ts';
 import { draws6, galaxyLens, lensNote } from '../space/galaxy6-view-on.ts';
 import { startJob, guessSeconds, learnPace } from './jobs.ts';
@@ -19,8 +19,8 @@ import { finalTiny } from '../presentation/galaxy-tiles.ts';
 /** How large a render is (times the working view's pixels each way) and how many samples a pixel it takes. */
 export const RENDER_SIZES = [{ key: 1, label: 'As large as the view' }, { key: 2, label: 'Twice the screen' }, { key: 3, label: 'Three times the screen' }, { key: 4, label: 'Four times the screen' }] as const;
 export const RENDER_QUALITIES = [{ key: 48, label: 'Quick' }, { key: 128, label: 'Good' }, { key: 320, label: 'Best' }] as const;
-/** (D502) A render's size for its pace: million pixels times samples a pixel. */
-export const renderUnits = (w: number, h: number, samples: number): number => ((w * h) / 1e6) * samples;
+/** (D502) A render's size for its pace: million pixels times samples a pixel (D3029: times the rays, of a galaxy with the new look). */
+export const renderUnits = (g: GalaxySettings, w: number, h: number, samples: number): number => ((w * h) / 1e6) * (draws6(g) ? raysOf(samples) : samples);
 /** (D3029) Whose pace a galaxy's big pictures are guessed by: the new look's take another time than those of the look before it. */
 export const renderPace = (g: GalaxySettings): string => (draws6(g) ? 'render6' : 'render');
 /** The largest side a render may have (px). */
@@ -93,7 +93,7 @@ export async function renderGalaxy(o: { spaceId: string; galaxy: GalaxySettings;
   // (D502) A long job: in the status bar (a click goes to its map), Stop asks past a minute; opening another project
   // asks first (longwork-30) instead of throwing it away when it ends.
   const mapName = store.world?.get('map_space', o.spaceId)?.name ?? 'the galaxy';
-  const units = renderUnits(W, H, o.samples);
+  const units = renderUnits(o.galaxy, W, H, o.samples);
   const handle = startJob({
     kind: 'render', key: o.spaceId, name: `Render of ${mapName}`, share: 0, step: 'Getting the galaxy ready', guess: guessSeconds(renderPace(o.galaxy), units), projectId,
     stop: () => holder?.drop(), losesWork: true, hold: { pause: () => holder?.pause(), resume: () => holder?.resume() },

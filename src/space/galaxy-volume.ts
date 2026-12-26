@@ -2959,7 +2959,7 @@ export class GalaxyVolume {
 }
 
 /** (D3014) Rays a pixel of a picture of look 6 for a final picture's samples: never fewer than the map has at rest, but in the tests. */
-const raysOf = (samples: number): number => (samples < 4 ? samples : samples <= 64 ? 4 : samples <= 160 ? 7 : 12);
+export const raysOf = (samples: number): number => (samples < 4 ? samples : samples <= 64 ? 4 : samples <= 160 ? 7 : 12);
 /** How strong the glow is, the grain and the colours (the appearance's 1); the stretch's softening and white (of the middle tone, 1). */
 const GLOW = 0.12, GRAIN = 0.012, SATURATION = 0.9, STRETCH: [number, number] = [0.15, 60];
 

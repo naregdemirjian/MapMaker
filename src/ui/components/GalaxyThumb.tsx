@@ -59,6 +59,16 @@ function ask(g: GalaxySettings, view: ThumbView, w: number, h: number, radius: n
   return () => { const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); };
 }
 
+/** (D3029) How long the picture before may stand in a new one's place (ms): it is another galaxy's, and one of the new look takes a second or more, without a graphics card half a minute. */
+const STANDS_MS = 500;
+/** Then the place says that one is being drawn. */
+function sayDrawing(el: HTMLCanvasElement | null, w: number, h: number, dpr: number): void {
+  if (!el) return;
+  el.width = w; el.height = h;
+  const k = el.getContext('2d')!;
+  k.font = `${11 * dpr}px ${getComputedStyle(el).fontFamily}`; k.fillStyle = '#9c9c9c'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('Drawing…', w / 2, h / 2);
+}
+
 /** How many pictures wait to be drawn (for the tests). */
 export const thumbsWaiting = (): number => queue.length + (running ? 1 : 0);
 
@@ -75,21 +85,25 @@ export function GalaxyThumb({ g, view = 'tilted', w, h, radius, picture = null, 
   const key = keyOf(g, view, W, H, radius);
   useEffect(() => {
     setReady(false);
+    const late = setTimeout(() => sayDrawing(ref.current, W, H, dpr), STANDS_MS);
     const show = (c: CanvasImageSource | null): void => {
+      clearTimeout(late);
       const el = ref.current;
-      if (!el || !c) return;
+      if (!el) return;
       el.width = W; el.height = H;
+      if (!c) return;
       const k = el.getContext('2d')!;
       k.imageSmoothingQuality = 'high'; k.drawImage(c, 0, 0, W, H);
       setReady(true);
     }, make = () => ask(g, view, W, H, radius, show);
-    if (!picture) return make();
     let drop: (() => void) | null = null, gone = false;
-    const file = new Image();
-    file.onload = () => { if (!gone) show(file); };
-    file.onerror = () => { if (!gone) drop = make(); };
-    file.src = picture;
-    return () => { gone = true; drop?.(); };
+    if (picture) {
+      const file = new Image();
+      file.onload = () => { if (!gone) show(file); };
+      file.onerror = () => { if (!gone) drop = make(); };
+      file.src = picture;
+    } else drop = make();
+    return () => { gone = true; clearTimeout(late); drop?.(); };
   }, [key, picture]);
   return <canvas ref={ref} className={`gs-thumb ${ready ? 'ready' : ''}`} style={{ width: w, height: h }} data-testid={testId} data-ready={ready ? '1' : '0'} aria-label={label} role={label ? 'img' : undefined} />;
 }

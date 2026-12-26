@@ -67,11 +67,10 @@ export function filmCamera(move: FilmMove, start: Camera, t: number, radius: num
   return { ...start, rotation: 0, lat: (pitch * 180) / Math.PI, zoom: THROUGH.zoom, target: [eye[0] - toCam[0] * D, eye[1] - toCam[1] * D, eye[2] - toCam[2] * D] };
 }
 
-/** A film's size, frames and their units of work (million pixels times samples, as a render's pace is kept: D502). */
-export function filmPlanned(size: readonly [number, number], seconds: number, samples: number): { width: number; height: number; frames: number; fps: number; units: number } {
+/** A film's size and frames. */
+export function filmPlanned(size: readonly [number, number], seconds: number): { width: number; height: number; frames: number; fps: number } {
   const t = filmTiny(), width = t?.width ?? size[0], height = t?.height ?? size[1], fps = t?.fps ?? FILM_FPS;
-  const frames = Math.max(2, Math.round(seconds * fps));
-  return { width, height, frames, fps, units: ((width * height) / 1e6) * samples * frames };
+  return { width, height, frames: Math.max(2, Math.round(seconds * fps)), fps };
 }
 
 /** The tiles of a film's frames (px a side): the whole frame's grid. */

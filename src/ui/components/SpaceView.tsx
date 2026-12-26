@@ -13,6 +13,7 @@ import { SpaceRenderer, type DrawnStar } from '../../space/space-renderer.ts';
 import { spaceScene, spaceReach } from '../../space/scene.ts';
 import { rowPivot, turnRow } from '../../space/solar-row.ts';
 import { firstSight, galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
+import type { GalaxySettings } from '../../space/galaxy.ts';
 import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
 import { appearanceOf, currentRender } from '../../space/galaxy-look.ts';
 import { galaxyLens, renderLens } from '../../space/galaxy6-view-on.ts';
@@ -543,7 +544,7 @@ export function SpaceView() {
       {/* (space-4) Not on the Timeline's small map: adding is Map Studio's and History's. */}
       {!bare && calm.adds && !calm.lookOnly && scene.own && space && <div className="on-map plan-away"><OwnBar spaceId={space.id} /></div>}
       {!bare && !quiet && calm.remakes && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}>
-        <GalaxyButtons spaceId={space.id} pace={renderPace(galaxy)} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume() && !finalElsewhere} open={renderPanel} setOpen={setRenderPanel}
+        <GalaxyButtons spaceId={space.id} galaxy={galaxy} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume() && !finalElsewhere} open={renderPanel} setOpen={setRenderPanel}
             start={(scale, samples) => {
               setRenderPanel(false);
               renderGalaxy({ spaceId: space.id, galaxy, look: appearanceOf(galaxy.appearance), camera: s.camera, w: own.w * (window.devicePixelRatio || 1), h: own.h * (window.devicePixelRatio || 1), radius: scene.radius, scale, samples })
@@ -611,7 +612,7 @@ function RenderHeldChip({ job }: { job: NonNullable<ReturnType<typeof galaxyRend
  * A galaxy map's own buttons (D434): its render made from the view (how large, how fine), its progress and a way to
  * stop it; and between the render, seen flat as the map, and the galaxy in three dimensions to work in.
  */
-function GalaxyButtons(p: { spaceId: string; pace: string; picture: boolean; hasRender: boolean; rendering: boolean; job: ReturnType<typeof galaxyRenderJob>; canRender: boolean; open: boolean; setOpen: (v: boolean) => void; start: (scale: number, samples: number) => void; viewSize: [number, number] }) {
+function GalaxyButtons(p: { spaceId: string; galaxy: GalaxySettings; picture: boolean; hasRender: boolean; rendering: boolean; job: ReturnType<typeof galaxyRenderJob>; canRender: boolean; open: boolean; setOpen: (v: boolean) => void; start: (scale: number, samples: number) => void; viewSize: [number, number] }) {
   // (space-30) The size and quality chosen last, kept on this computer.
   const [scale, setScaleNow] = useState(() => keptRender().scale);
   const [samples, setSamplesNow] = useState(() => keptRender().samples);
@@ -643,7 +644,7 @@ function GalaxyButtons(p: { spaceId: string; pace: string; picture: boolean; has
       <label>Quality <select value={samples} onChange={(e) => setSamples(Number(e.target.value))} data-testid="galaxy-render-quality">
         {RENDER_QUALITIES.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
       </select></label>
-      <div className="muted">{W.toLocaleString('en-GB')} × {H.toLocaleString('en-GB')} pixels, from this view{p.hasRender ? '; replaces the current render (undo restores it)' : ''}.{(() => { const g = guessSeconds(p.pace, renderUnits(W, H, samples)); return g ? ` It takes ${timeWords(g)} here.` : ''; })()}</div>
+      <div className="muted">{W.toLocaleString('en-GB')} × {H.toLocaleString('en-GB')} pixels, from this view{p.hasRender ? '; replaces the current render (undo restores it)' : ''}.{(() => { const g = guessSeconds(renderPace(p.galaxy), renderUnits(p.galaxy, W, H, samples)); return g ? ` It takes ${timeWords(g)} here.` : ''; })()}</div>
       <div className="row-buttons">
         <button className="primary small" onClick={() => p.start(scale, samples)} data-testid="galaxy-render-start">Make the picture</button>
         <button className="small" onClick={() => p.setOpen(false)}>Cancel</button>

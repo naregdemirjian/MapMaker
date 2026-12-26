@@ -37,7 +37,7 @@ export function GalaxyFilmSheet({ g, camera, radius, name, onClose }: { g: Galax
   const f = useGalaxyFilm();
   const choose = (patch: Partial<FilmChoice>) => { const n = { ...c, ...patch }; setC(n); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* (not kept) */ } };
   const size = FILM_SIZES.find((s) => s.id === c.size)!.size;
-  const p = filmPlanned(size, c.seconds, c.samples), guess = filmGuess(p.units, g);
+  const p = filmPlanned(size, c.seconds), guess = filmGuess(g, p, c.samples);
   const blocked = filmBlocked();
   const make = () => {
     void makeFilmOf({ galaxy: g, look: appearanceOf(g.appearance), camera, radius, name: name.trim() || 'the galaxy', move: c.move, seconds: c.seconds, size, samples: c.samples, format: c.format });

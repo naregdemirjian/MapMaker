@@ -286,7 +286,7 @@ export class View6 {
   /** A moving view's picture: fewer rays through coarser gas, the brightest stars, everything else in the haze. (`spare`: beside a render the far sky of the soft picture before is taken again, if the view is the same.) */
   private quickJob(r: Ready6, w: Wish6, full?: number, q = this.quick, spare = false): Job6 {
     const card = this.card, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, veil = lifted ? 'moving' : null, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.heldFor(w.eye, q.by * perPixel(e));
-    const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = r.metering(w.eye), set = r.moving, under = [r.h.facts.lot, eyeKey(e), sky.toFixed(2)].join(), same = spare && r.faint && f.under === under;
+    const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = r.metering(w.eye), set = r.moving, { lot, print, unit } = r.h.facts, under = [lot, print.front, print.far, unit, eyeKey(e), sky.toFixed(2)].join(), same = spare && r.faint && f.under === under;
     if (!r.faint && (set.deep !== deep || !set.at || !shownIn(e, set.at, r.h.facts.own ? 6 : 1))) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), once(() => { set.at = wide; set.deep = deep; })); }
     const grown = (from: Pic, into: Pic): PhotoJob => card.pass<PhotoKind>('tone', into, WHOLE_VS, GROWN_FS, () => ({ u_from: from, u_size: [f.w, f.h], u_by: q.by }), 1.5);
     return this.jobOf('quick', w, [

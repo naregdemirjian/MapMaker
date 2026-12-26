@@ -185,7 +185,7 @@ export function PosterDialog() {
     setError(''); setResult(null); stop.current = false;
     const started = performance.now();
     setProgress({ done: 0, total: 1, started });
-    const units = renderUnits(fw, fh, gplan.samples);
+    const units = renderUnits(gplan.galaxy, fw, fh, gplan.samples);
     held.current = false; goOn.current = null;
     // (D911) Stop holds it (nothing lost, nothing asked); Resume carries on; thrown away, the unfinished file goes.
     const hold = {
@@ -346,7 +346,7 @@ export function PosterDialog() {
         : <JobBar share={progress.done / Math.max(1, progress.total)} testId="poster-progress" stopTestId="poster-stop" onStop={() => void stopJob(jobId.current)} stopTitle="Stop (nothing is kept)"
           words={progress.done === 0 ? 'Starting…' : `About ${Math.floor((100 * progress.done) / Math.max(1, progress.total))} % drawn${left !== null ? `, about ${timeText(left)} left` : ''}`} />
       ) : (
-        <div className="modal-actions">{(() => { const g = galaxy ? guessSeconds(renderPace(galaxy), renderUnits(fw, fh, samples)) : guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<span className="spacer" /><button onClick={close} data-testid="poster-close">Close</button><button className="primary" disabled={!ready || !s.projectId || elsewhere || renderElsewhere} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
+        <div className="modal-actions">{(() => { const g = galaxy ? guessSeconds(renderPace(galaxy), renderUnits(galaxy, fw, fh, samples)) : guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<span className="spacer" /><button onClick={close} data-testid="poster-close">Close</button><button className="primary" disabled={!ready || !s.projectId || elsewhere || renderElsewhere} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
       )}
       {result && (
         <div className="ok-box" data-testid="poster-result">{/\.html$/.test(result.file) ? <>Saved the zoomable picture ({sizeText(result.bytes)}) in {timeText(result.seconds)}. Open this page in a web browser to see it:</> : <>Saved the poster ({sizeText(result.bytes)}) in {timeText(result.seconds)}.</>}<br />

@@ -12,7 +12,7 @@ import { planVideo, type VideoPlan } from '../presentation/video-encoder.ts';
 import type { VideoFormat } from '../export/video-codecs.ts';
 import { startJob, guessSeconds, learnPace, jobFor } from './jobs.ts';
 import { saveToExports } from './save-export.ts';
-import { galaxyRenderJob, renderPace } from './galaxy-render-job.ts';
+import { galaxyRenderJob, renderPace, renderUnits } from './galaxy-render-job.ts';
 
 /** What a film is asked to be. */
 export interface GalaxyFilmAsk {
@@ -60,8 +60,10 @@ export function filmBlocked(): string | null {
   return null;
 }
 
+/** A film's size for its pace: its frames' together, each counted as a render is (D502). */
+const filmUnits = (g: GalaxySettings, p: { width: number; height: number; frames: number }, samples: number): number => p.frames * renderUnits(g, p.width, p.height, samples);
 /** About how long a film takes here (s), once a render or film has been timed on this computer. */
-export const filmGuess = (units: number, g: GalaxySettings): number | null => guessSeconds(renderPace(g), units);
+export const filmGuess = (g: GalaxySettings, p: { width: number; height: number; frames: number }, samples: number): number | null => guessSeconds(renderPace(g), filmUnits(g, p, samples));
 
 /**
  * Makes a film as asked: the encoder planned (the other format where the one asked for cannot be made), the frames
@@ -70,7 +72,7 @@ export const filmGuess = (units: number, g: GalaxySettings): number | null => gu
 export async function makeFilmOf(a: GalaxyFilmAsk): Promise<void> {
   const why = filmBlocked();
   if (why) { set({ note: why }); return; }
-  const p = filmPlanned(a.size, a.seconds, a.samples);
+  const p = filmPlanned(a.size, a.seconds);
   let plan = await planVideo(a.format, p.width, p.height, p.fps, 'good');
   let said = '';
   if ('error' in plan) {
@@ -87,7 +89,7 @@ export async function makeFilmOf(a: GalaxyFilmAsk): Promise<void> {
   };
   const projectId = store.projectId;
   const handle = startJob({
-    kind: 'film', key: FILM_JOB_KEY, name: `Film of ${a.name}`, share: 0, step: 'Getting the galaxy ready', guess: filmGuess(p.units, a.galaxy), projectId,
+    kind: 'film', key: FILM_JOB_KEY, name: `Film of ${a.name}`, share: 0, step: 'Getting the galaxy ready', guess: filmGuess(a.galaxy, p, a.samples), projectId,
     stop: () => { thrown = true; goOn?.(); }, losesWork: true, hold,
   });
   set({ running: true, done: 0, frames: p.frames, paused: false, note: null });
@@ -100,7 +102,7 @@ export async function makeFilmOf(a: GalaxyFilmAsk): Promise<void> {
       onFrame: watch ? (i, c) => watched(i, c) : undefined,
     });
     if (watch) watch.exposure = out.exposure;
-    learnPace(renderPace(a.galaxy), p.units, out.seconds);
+    learnPace(renderPace(a.galaxy), filmUnits(a.galaxy, p, a.samples), out.seconds);
     handle.update({ share: 1, step: 'Saving the film' });
     const stem = (a.name || 'galaxy').replace(/[\\/:*?"<>|]/g, '').trim() || 'galaxy';
     const saved = await saveToExports('Galaxy film', `${stem} film.${vp.format}`, out.blob);
