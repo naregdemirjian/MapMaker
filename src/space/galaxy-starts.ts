@@ -248,9 +248,10 @@ const ROUND: Record<string, number> = { winding: 0.25, middle: 0.01, birth: 0.01
  * alone gave the same picture again and again.
  */
 const LEAST: Partial<Record<StartKey, readonly [number, number]>> = {
-  middle: [3, 2.2], birth: [1.8, 2.6], winding: [3, 5], start: [0.08, 0.15], reach: [0.25, 0.4], fleece: [0.2, 0.3], round: [3, 3], sersic: [1.7, 1.7], where: [0.2, 0.2], lop: [0.2, 0.2],
+  middle: [3, 2.2], birth: [1.8, 2.6], winding: [3, 5], start: [0.08, 0.15], reach: [0.25, 0.25], fleece: [0.2, 0.3], round: [3, 3], sersic: [1.7, 1.7], where: [0.2, 0.2], lop: [0.2, 0.2],
 };
-export const leastStep = (k: StartKey, kind: number): number | undefined => LEAST[k]?.[kind < 2 ? 1 : 0];
+/** (New stars drawn in from all over the disc are crowded only once they are well inside half of it: twice the step that scatters a burst.) */
+export const leastStep = (k: StartKey, kind: number, up: boolean): number | undefined => { const s = LEAST[k]?.[kind < 2 ? 1 : 0]; return s && k === 'where' && !up ? 2 * s : s; };
 /**
  * A value moved by a share of its range in nature (in log where the setting grows by factors), but by no less than so
  * many of the least steps one sees; held within nature's band (a value already past it is not pulled back): variations
@@ -260,7 +261,7 @@ function moved(o: GalaxyOption, v: number, share: number, t: number, steps: numb
   // (The range: the pale band of this kind where there is one, else nature's band; held within nature's.)
   const lo = Math.min(o.band?.[0] ?? o.min, v), hi = Math.max(o.band?.[1] ?? o.max, v), pale = kindBand(o.key, t);
   const a = pale?.[0] ?? o.band?.[0] ?? o.min, b = pale?.[1] ?? o.band?.[1] ?? o.max;
-  const least = leastStep(o.key as StartKey, t), up = Math.sign(share), far = o.log ? Math.max(Math.abs(share) * Math.log(b / a), steps * Math.log(least ?? 1)) : Math.max(Math.abs(share) * (b - a), steps * (least ?? 0));
+  const up = Math.sign(share), least = leastStep(o.key as StartKey, t, up > 0), far = o.log ? Math.max(Math.abs(share) * Math.log(b / a), steps * Math.log(least ?? 1)) : Math.max(Math.abs(share) * (b - a), steps * (least ?? 0));
   // (A size past twice or half yours is a speck in its frame, or the same picture framed anew.)
   const x = o.log ? v * Math.exp(up * (o.key === 'size' ? Math.min(far, Math.LN2) : far)) : v + up * far;
   const y = Math.min(hi, Math.max(lo, x)), step = ROUND[o.key];
@@ -274,6 +275,20 @@ const ARMS_TO = 8.5;
 const isBurst = (d: GalaxyDesign): boolean => kindOf(d) > 7.5 && designValue(d, opt('where')) < 0.3;
 /** A galaxy whose arms one sees: not a smooth or lens-shaped one (D914), nor a ragged one or a burst (D918, D3026). */
 const armsSeen = (d: GalaxyDesign): boolean => kindOf(d) >= 0.5 && kindOf(d) <= ARMS_TO && !isBurst(d);
+/** (D3026) What one would not see beside the galaxy's own picture, however far its dial goes this way (measured as `LEAST` was), or what no such galaxy has. */
+function unseen(d: GalaxyDesign, k: StartKey, up: boolean): boolean {
+  const t = kindOf(d), v = k === 'kind' ? t : designValue(d, opt(k)), burst = isBurst(d);
+  switch (k) {
+    case 'reach': return (up && v > 0.85) || t <= 2 || t > 7.5 || designValue(d, opt('fleece')) > 0.5;   // arms past the edge of the disc; the ends of faint or patchy ones
+    case 'seed': return t < 0.5;                                                 // the pattern of a smooth galaxy
+    case 'middle': return t > ARMS_TO || burst || (t >= 0.5 && !up);             // next to nothing in a ragged one, twice as large too; a spiral's made smaller, the Sombrero's too
+    case 'sersic': return up && v >= 3;                                          // a middle more peaked that is so already
+    case 'lop': return t > ARMS_TO && burst;                                     // how a small burst lies
+    case 'bar': return t < -3.5 || burst;                                        // no round galaxy of old stars has one; hidden under a burst
+    case 'birth': return t < -3.5;                                               // (nor a disc where new stars would show)
+    default: return false;
+  }
+}
 
 /**
  * Six variations of a design, each with a word ("bolder arms"): each moves one dial by `how` of its track, up or down,
@@ -294,13 +309,7 @@ export function variations(d: GalaxyDesign, round: number, how: HowDifferent = '
     // (D914: a galaxy whose arms the kind has faded away has none to vary; a spiral's middle as before keeps its shape.)
     const t = kindOf(n);
     if (!armsSeen(n) && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start' || m.key === 'fleece')) return null;
-    // (D3026: nor of what one would not see: arms past the edge of the disc; the pattern of a smooth galaxy; the middle of a
-    // ragged one or a burst, next to nothing twice as large too, and a spiral's made smaller, small as it is; one more peaked
-    // that is so already; how a small burst lies; a bar under a burst; no round galaxy of old stars has a bar, nor a disc
-    // where new stars would show.)
-    const burst = isBurst(n), hidden = m.key === 'reach' ? up && v > 0.85 : m.key === 'seed' ? t < 0.5 : m.key === 'middle' ? t > ARMS_TO || burst || (t >= 2 && !up && v < 1.5) : m.key === 'lop' ? t > ARMS_TO && burst
-      : m.key === 'sersic' ? up && v >= 3 : m.key === 'bar' ? t < -3.5 || burst : m.key === 'birth' && t < -3.5;
-    if (hidden) return null;
+    if (unseen(n, m.key, up)) return null;
     // (The kind of a spiral is said by its arms: not where their winding is kept by hand.)
     if (m.key === 'kind' && t >= 1 && t <= 7.5 && handOf(n).has('winding')) return null;
     if ((m.key === 'round' || m.key === 'sersic') && t >= 1 && n.dials[m.key] === undefined) return null;
