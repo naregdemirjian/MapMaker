@@ -11,6 +11,14 @@ import { RADIUS } from '../../../../src/space/galaxy6-settings.ts';
 import { exposureAt } from '../../../../src/space/galaxy6-view-eye.ts';
 import type { Plan6 } from '../../../../src/space/galaxy6-plan.ts';
 import type { Fine6 } from '../../../../src/space/galaxy6-make.ts';
+import { galaxyLens, setLook6 } from '../../../../src/space/galaxy6-view-on.ts';
+import { galaxyModel } from '../../../../src/space/galaxy.ts';
+import { appearanceOf } from '../../../../src/space/galaxy-look.ts';
+import { summaryOf } from '../../../../src/space/galaxy-design.ts';
+import { GalaxyVolume } from '../../../../src/space/galaxy-volume.ts';
+import { makeSpaceView, spaceCamera } from '../../../../src/space/space-view.ts';
+import { shrunk } from '../../../../src/space/galaxy6-final.ts';
+import { trialDesign, type Trial } from '../b4/trial.ts';
 
 const w = window as any, B = w.B;
 // (b2's runner knows the photograph's kinds of work alone)
@@ -37,4 +45,13 @@ async function photographed(g: any, s: Plan6['s'], e: any, W: number, H: number,
 const png = async (name: string, bytes: Uint8Array, W: number, H: number): Promise<void> => { await B.save(`${name}.bin`, bytes); await fetch(`/png/${W}/${H}/${name}.bin`); };
 /** The gas lifted out of the disc, laid for a view that shows it (else null). */
 const liftedFor = async (s: Plan6['s'], m: any, e: any): Promise<any> => { if (!B.PHOTO.showsLifted(e)) return null; const l = liftedRoom(B.card, s); await B.run(liftJobs(B.card, s, m.more, liftedOf(s, m), l)); return l; };
-Object.assign(B, { K, kept, pieces, photographed, png, liftedFor, freeLifted: (l: any) => freeLifted(B.card, l) });
+/** (D3026) The app's own small picture of a studio galaxy, by its engine with the look on (GalaxyThumb.tsx, a map's card): `radius`: framed as a galaxy of this size. */
+let app: GalaxyVolume | null = null;
+async function smallOf(o: Trial, lat: number, lon: number, zoom: number, W: number, H: number, radius?: number): Promise<Uint8Array> {
+  setLook6(true); app ??= new GalaxyVolume(); const d = trialDesign(o), g = { ...summaryOf(d), kind: 'invented', v: 2, design: d } as any;
+  const c = await app.thumbSoon(g, appearanceOf(undefined), makeSpaceView({ ...spaceCamera(zoom), lat, lon }, W, H, radius ?? galaxyModel(g).radiusLy, false, galaxyLens(g))), a = c!.getContext('2d')!.getImageData(0, 0, W, H).data;
+  return Uint8Array.from({ length: 3 * W * H }, (_, i) => a[4 * Math.floor(i / 3) + (i % 3)]);
+}
+/** Lets go of the app's engine (each asking brings the code anew, and with it another). */
+const smallDone = (): void => { (app as any)?.gl.getExtension('WEBGL_lose_context')?.loseContext(); app = null; };
+Object.assign(B, { smallOf, smallDone, shrunk, trialDesign, K, kept, pieces, photographed, png, liftedFor, freeLifted: (l: any) => freeLifted(B.card, l) });

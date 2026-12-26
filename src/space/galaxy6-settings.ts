@@ -84,7 +84,7 @@ export interface Make6 {
   /** How the two kinds of gas are carried. */
   flow: FlowLaw; bend: number; warm: { share: number; inner: number; outer: number; zL: number; least: number; cell: number; blur: number; soft: number; coldAt: readonly [number, number] };
   /** The sheet the gas lies in: how far it heaves, how deep each kind of gas is, how much more at the rim; the clouds. */
-  sheet: { heave: number; cold: number; warm: number; flare: number; vary: number; warp: number; wave: readonly [number, number, number]; cloud: number; soft: number; wing: readonly [number, number]; tall: number; power: number; over: number; /** (D3025) How far it rises and sinks from place to place, seen from the side, for a spiral's 1 (not given: 1). */ rise?: number; /** (D3025) How far its patches are torn, seen nearly edge on, 0 to 1 (a studio galaxy's; none: not given). */ sway?: number };
+  sheet: { heave: number; cold: number; warm: number; flare: number; vary: number; warp: number; wave: readonly [number, number, number]; cloud: number; soft: number; wing: readonly [number, number]; tall: number; power: number; over: number; /** (D3025) How far it rises and sinks from place to place, seen from the side, for a spiral's 1 (not given: 1). */ rise?: number; /** (D3025) How far its patches are torn, seen nearly edge on, 0 to 1 (none: not given). */ sway?: number };
   /** What the gas dims, and where it is gone; how much of it the glow clears. */
   dust: { kappa: number; grade: number; out: number; fade: number; core: number; coreR: number; hole: number; holeAge: number; holeR: number; clear: number };
   /** The glow about the newborn (`steep`: how strongly a cluster lights its gas, a power of its mass: the study's pictures had 1; 0.16 is hydrogen's law; half way chosen by eye, D3013). */
@@ -102,7 +102,7 @@ export interface Make6 {
   /** Light thrown about by the dust near the young; how much of it, how far; the gas that throws half of what it could. */
   thrown: { share: number; far: readonly [number, number]; ref: number };
   /** Gas lifted above the layer (galaxy6-lifted.ts): as a share of the layer's dust, how high (units: it thins out by that), how unevenly from place to place. */
-  lifted: { share: number; high: number; patch: number; /** (D3025) How much of it a great burst's wind drives out from the middle, in torn lanes, 0 to 1 (none: not given). */ blown?: number; /** (D3025) How far what is thrown up is one torn layer over all the disc, no tuft over each place, 0 to 1 (a studio galaxy's; none: not given). */ web?: number };
+  lifted: { share: number; high: number; patch: number; /** (D3025) How much of it a great burst's wind drives out from the middle, in torn lanes, 0 to 1 (none: not given). */ blown?: number; /** (D3025) How far what is thrown up is one torn layer over all the disc, no tuft over each place, 0 to 1 (none: not given). */ web?: number };
   /** How its photographs are taken and printed. */
   print: Print6;
   /** (D3021) What a studio galaxy has beside a plain spiral's: its middle a body in three dimensions, a glow round it, how faint it is, how it stands from the side. All of it light, laid when a photograph is taken. */
@@ -247,6 +247,8 @@ export function byHand(s: Make6, kind: number): void {
 }
 /** How much a Sun's worth of gas a square parsec hides, but where there are few metals (`dust.kappa`). */
 export const HIDES = 0.15;
+/** (D3025; D3026: the Milky Way's of new maps too) Seen from the side, tufts that rise each over its own place were a hedge: gas is thrown up from so many places that it is one torn layer, and the layer's own patches are torn with it. A small galaxy's comes from few. */
+export function torn(s: Make6): void { const web = 1 - small6(s.unit); if (web > 0) { s.lifted.web = web; s.sheet.sway = web; } }
 /** Everything laid where the shape says. */
 function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
   const g = s.gas, b = s.births, l = s.light;
@@ -302,8 +304,7 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
   // (D3025) a lens-shaped one's gas: nothing stirs it, its lane is as straight as a ruler, its ring so far out that little of the disc's own light lies before it (which filled the lane, a pale grey); what stands out of it is low, fine and torn, NGC 5866's (hardly any, the lane was a ribbon). A round smooth one has no lane.
   const lens = smooth((kind + 4) / 1.5) * (1 - smooth((kind + 1) / 2));
   if (lens > 0) { s.sheet.rise = 1 - 0.75 * lens; s.gas.ringR += 2 * lens; Object.assign(s.lifted, { share: s.lifted.share + 0.37 * lens, high: s.lifted.high * (1 - 0.45 * lens) }); }
-  // (D3025) seen from the side, tufts that rise each over its own place were a hedge: gas is thrown up from so many places that it is one torn layer. A small galaxy's comes from few.
-  const web = 1 - small6(s.unit); if (web > 0) { s.lifted.web = web; s.sheet.sway = web; }
+  torn(s);
   if (kind < -2) {
     const out = discLeft(kind), gas = Math.min(Math.max(kindFades(kind).dust / kindFades(-2).dust, LEAST_LEFT), 1);          // (the making measures itself by what little there is)
     for (const k of ['sun', 'mid', 'bar', 'dip'] as const) l[k] *= out; s.dust.kappa *= gas; b.clusters = Math.max(Math.trunc(b.clusters * out * out), 200); b.strays *= out; b.light *= out; s.glow.gain *= out;
