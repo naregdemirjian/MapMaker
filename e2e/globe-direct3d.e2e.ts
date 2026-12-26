@@ -17,10 +17,10 @@ const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'e2e', 'output', 'globe-direct3d');
 const PROJECTS = join(ROOT, '.tmp', 'globe-direct3d-projects');
 /**
- * (D1191) One part of the check alone, its flights traced by the browser, to look into a fault in a quarter of the time: `[globe: outward]` in the last
- * commit's message (or GLOBE_ONLY=outward). It never passes: only the whole check does.
+ * (D1191) To look into a fault of the way out: `[globe: outward]` in the last commit's message (or GLOBE_ASKED=outward) has that part run alone, its flights
+ * traced by the browser, in a quarter of the time (it never passes: only the whole check does); `[globe: traced]` the whole check, those flights traced.
  */
-const ONLY = process.env.GLOBE_ONLY ?? /\[globe: (\w+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null;
+const ASKED = process.env.GLOBE_ASKED ?? /\[globe: (\w+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null, ONLY = ASKED === 'outward' ? ASKED : null, TRACED = !!ONLY || ASKED === 'traced';
 /** The longest the globe may take to be ready, in seconds. */
 const LIMIT = Number(process.env.GLOBE_READY_LIMIT ?? 90);
 
@@ -578,7 +578,7 @@ try {
     // (D1169) A solar system of the user's own, in the app itself: one flight between two of its worlds, and the whole of it.
     await flightOnCard(page, OUT, log, fail);
     // (D1185 to D1187) The real Earth in such a system, the sky of the place where it stands, the way out along the user's links.
-    await outwardOnCard(page, OUT, log, fail);
+    await outwardOnCard(page, OUT, log, fail, TRACED);
   }
 } catch (e) {
   ok = false;

@@ -155,8 +155,14 @@ export async function outwardOnCard(page: Page, out: string, log: (...a: unknown
   const fly = async (id: string, what: string) => {
     const before = new Set(await programs());
     await page.evaluate(() => {
-      const v = (window as any).__globe, R = v.renderer, W = window as any, T = (W.__way = { set: 0, there: 0, drawn: [] as Array<{ t: number; by: string }> }), was = R.render;
-      R.render = (...a: unknown[]) => { was.apply(R, a); if (v.flying) T.drawn.push({ t: performance.now(), by: String(R.drawnBy) }); };
+      const v = (window as any).__globe, R = v.renderer, gl = R.gl as WebGL2RenderingContext, W = window as any, T = (W.__way = { set: 0, there: 0, drawn: [] as Array<{ t: number; by: string; done: number; way: number; fine: number; maps: string; mark: WebGLSync | null }> }), was = R.render;
+      // (Each picture with when it was handed to the card, and when the card had done it.)
+      R.render = (...a: unknown[]) => {
+        was.apply(R, a); if (!v.flying) return;
+        const f = v.sys.flight, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+        T.drawn.push({ t: performance.now(), by: String(R.drawnBy), done: 0, way: f ? f.t / f.f.seconds : 1, fine: v.scale, maps: (v.farCamera().shares ?? []).map((x: number) => x.toFixed(2)).join('/'), mark });
+      };
+      const look = setInterval(() => { for (const d of T.drawn) if (d.mark && gl.getSyncParameter(d.mark, gl.SYNC_STATUS) === gl.SIGNALED) { d.done = performance.now(); gl.deleteSync(d.mark); d.mark = null; } if (T.there && !T.drawn.some((d) => d.mark)) clearInterval(look); }, 4);
       const tick = () => { if (!T.set && v.flying) T.set = performance.now(); if (T.set && !v.flying) { T.there = performance.now(); R.render = was; return; } requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
     });
@@ -167,9 +173,12 @@ export async function outwardOnCard(page: Page, out: string, log: (...a: unknown
     }
     await page.getByTestId(id).click();
     await page.waitForFunction(() => (window as any).__way.there > 0, undefined, { timeout: 240000, polling: 200 });
-    const t = await page.evaluate(() => (window as any).__way as { set: number; there: number; drawn: Array<{ t: number; by: string }> });
+    await page.waitForFunction(() => !(window as any).__way.drawn.some((d: any) => d.mark), undefined, { timeout: 20000, polling: 100 }).catch(() => undefined);
+    const t = await page.evaluate(() => { const T = (window as any).__way; return { set: T.set as number, there: T.there as number, drawn: T.drawn.map((d: any) => ({ ...d, mark: null })) as Array<{ t: number; by: string; done: number; way: number; fine: number; maps: string }> }; });
     const gaps = t.drawn.map((x, i) => ({ ms: x.t - (i ? t.drawn[i - 1].t : t.set), at: (x.t - t.set) / 1000, by: x.by })).sort((a, b) => a.ms - b.ms), mid = gaps[gaps.length >> 1]?.ms ?? 0, last = gaps[gaps.length - 1], asked = (await programs()).filter((n) => !before.has(n));
     log(`${what}: there after ${((t.there - t.set) / 1000).toFixed(1)} s, ${gaps.length} pictures of the globe on the way, one every ${mid.toFixed(0)} ms, the longest wait ${last?.ms.toFixed(0)} ms (${last?.at.toFixed(1)} s on the way, drawn by ${last?.by}); drawn by ${[...new Set(t.drawn.map((d) => d.by))].join(', ')}; asked of the card on the way: ${asked.join(', ') || 'nothing'}`);
+    const took = t.drawn.map((d) => (d.done ? d.done - d.t : NaN)).filter(Number.isFinite).sort((a, b) => a - b), k = t.drawn.findIndex((d) => (d.t - t.set) / 1000 === last?.at);
+    log(`${what}: the card was done with a picture ${took[took.length >> 1]?.toFixed(0)} ms after it had it, at the longest ${took[took.length - 1]?.toFixed(0)}; round the longest wait: ${t.drawn.map((d, i) => `${((d.t - t.set) / 1000).toFixed(2)} s +${(d.done - d.t).toFixed(0)} (${d.way.toFixed(2)} of the way, fineness ${d.fine.toFixed(2)}, maps ${d.maps}, ${d.by})`).slice(Math.max(0, k - 4), k + 3).join('; ')}`);
     if (cdp) {
       const over = new Promise<{ stream?: string }>((r) => cdp.once('Tracing.tracingComplete', r as never)); await cdp.send('Tracing.end'); const { stream } = await over; let text = '';
       for (;;) { const r = await cdp.send('IO.read', { handle: stream!, size: 4 << 20 }); text += r.base64Encoded ? Buffer.from(r.data, 'base64').toString() : r.data; if (r.eof) break; }
