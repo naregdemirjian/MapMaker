@@ -765,6 +765,17 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (`clearStart`, `assets.ts`). **The credits** (D1210) go by what is seen (`stats.ringed`), not by the world the camera is at.
 - **The globe is there before the map** (D1212): `state.map.coming` until its first picture lies on it ("Drawing your map…"). A test that wants the
   map waits for `window.__globeMap().shown.base.key`, not for `data-ready`.
+- **The ground in the light and its kit** (step 9, D1220 to D1229). **The land's shadows**: `lowSuns` (`renderer.ts`) says whether a star stands low over
+  ground in view, close enough; then `drawShades` draws `SHADES_FS` at half the scene's size into spare rows under the stars' picture (`starsInto`: no kind of
+  world reads a picture more), and the part `SHADES` of the scene's programs reads them there. The heights lie on the card a second time as plain km
+  (`Frame.high`; `layHeights`, for the Earth `earthHigh`). **What mirrors a star**: `shineOf`, `shineAt`, `roughFor` (`shaders.ts`), one rule for water, ice and
+  snow by the ground's own colour; the star's picture in the near sea is left out of the eye's meter. **The real Earth's pictures** come by `bringEarth` the
+  first time a world is shown that has them; a still, a film, a time wait for `earthHere()`. A new picture of the Earth's goes into `loadEarth` (`assets.ts`),
+  never into the opening. **Direct3D writes a function out at every place that calls it** (D1228: a star's spots were a third of every invented planet's
+  program): count with `kit/direct3d/weigh.py`, and time two states on one Windows machine by `[globe: prepare <commit>]` in the last commit's message
+  (`e2e/globe-prepare-card.ts`); its seconds here mislead. The low star alone: `[globe: land]` (`e2e/globe-land-card.ts`: a range whose shadows sums foretell). A view
+  long in coming to rest says in the check's log what it waited for. **The kit**: `kit/ground/README.md`. Speed: one copy at a time, turn about, the middle of
+  thirty rounds; two copies drawing at once wander by a half.
 - **Clouds with height and their kit** (steps 3d and 3e, D1080 to D1091): the part `DEEP` of the scene's programs, in the
   kinds' twins alone (`DEEP_TWIN` in `shaders.ts`; never in a kind's own programs: Direct3D is long at it, and the
   Windows check's log names what a twin costs). **Two pictures of an invented planet's weather**: the plain one
@@ -772,7 +783,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `weather-gl.ts` once the eye comes within twice the height from which it shows), read by the twins alone. Each is read in
   three places, where 3b can blend two moments: `cloudKindAt`, `cloudAt`, `cloudShade`; `cloudSaid`, `cloudWind`,
   `cloudWindFor`. Where height shows goes by the dots of the picture shown (`DEEP_ZONE`, `u_cloudDots`). The real Earth's kind has
-  no twin: its clouds are its photograph's, with D1061's shapes. The switch: `localStorage['mapmaker.globe.cloudHeight'] = '0'`. The kit: `CLOUD_HEIGHT`,
+  no twin: its clouds are its photograph's, with D1061's shapes (D1226). The switch: `localStorage['mapmaker.globe.cloudHeight'] = '0'`. The kit: `CLOUD_HEIGHT`,
   `CLOUD_WIDTH`, `MOVING`, `NO_TWIN`, shots at a fixed moment; the Windows check's planet drawn here (`clouds/check-planet.ts`);
   what a card has made of the weather, layer by layer (`e2e/globe-weather-card.ts`, `clouds/card.py`): `kit/README.md`, its last
   paragraphs. **Never a `pow` of what a loop has brought to about 0 without a `max(…, 0.0)`**: right here, white on Windows (D1085).

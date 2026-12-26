@@ -223,3 +223,6 @@ missed the window: start it again). By itself:
 `node docs/research/globe/overhaul/kit/use/walk.mjs <root of a built copy> <out> <port>`: from an empty project to a planet with rings, each click counted,
 a picture at every step. (Alone, a world's look set by `window.__globe.set` lasts until the project next changes; in a system it does nothing: go by the
 panel, or `setLooks`.)
+
+**Step 9 (the ground in the light, D1220 to D1229).** `ground/README.md`: a photographer that keeps one world of the app open and takes shots, times and a new build as
+jobs, so that a second look costs no second opening. The step's sheets (`../step9/`) are laid out by `bodies/sheet.py`.
