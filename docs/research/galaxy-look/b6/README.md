@@ -5,7 +5,8 @@
   answered, its quick picture, draft and finished one, then takes them back by Undo (the picture before, to the last number?);
   `ring on lens "ringLight=0.8 ringClumps=0.8"` a ring's dials likewise; `paces tiny lens birth:3000` how soon the pictures follow
   a ring's dial dragged and a stroke painted on one galaxy, with the page's own profile of each; `still on <settings in a file> <view> "320x200 640x400"`
-  its small pictures; `design` prints the settings a painted galaxy has. `start`, `tiles`, `frames` and `pictures` (the
+  its small pictures; (D3026) `pages on m51 variations some` a start's six variations on their page in the studio, `pages on m51 start` the page of
+  the starting galaxies, `pages on m51 map` the project's page with its map's picture, once every small picture is there; `design` prints the settings a painted galaxy has. `start`, `tiles`, `frames` and `pictures` (the
   most pictures read by any one program) take `"hand:ring+birth:3000"`. On a map a galaxy that does not go on for half a minute is told
   ("STANDS STILL"), with what it waits for.
 - `live.mjs`: a bench that stays open, so that a galaxy is made once and photographed again and again with changed code:
@@ -33,6 +34,7 @@
   `stages/vary.js`: a start and its variations, framed as the studio frames them: `ask 4701 vary 304x236 now m51 0 some own,0,1,2,3,4,5 28,-60,0.1`.
   `start-pictures.py`: **the starting galaxies' pictures that come with the software** (`data/galaxies/starts/`): made again after any change of a
   start's numbers or of the look: `python3 start-pictures.py <folder> 4701 m51,lens` (all without the ids); `test/galaxy6-starts.test.ts` says which no longer fit.
+  Their angles: `picture` in `starts.json`, or the first of `views` where the galaxy fills so high a frame as well.
 - **`tiny` (here and in the app's tests) has only 2 % of the star groups**: painted young stars hardly show there. Judge a stroke
   or a ring in `draft`, and once in `whole`.
 - What a change of the making's laws did is seen only after `forget`; one of the light or of the lifted gas at once.

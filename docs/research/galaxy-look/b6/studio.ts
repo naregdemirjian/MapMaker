@@ -216,12 +216,13 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
       await page().mouse.move(...at(0)); down = (await seenNow()).now; await page().mouse.down(); for (let i = 1; i <= 40; i++) { await page().mouse.move(...at(i / 40)); await page().waitForTimeout(25); } up = (await seenNow()).now; await page().mouse.up(); await page().waitForTimeout(2500); await tell(`stroke${again}`, down, up);
     });
   },
-  /** (D3026) The pages with small pictures, once all are there: a start's six variations (`how`: little, some, lot) or the starting galaxies. */
+  /** (D3026) The pages with small pictures, once all are there: a start's six variations (`how`: little, some, lot), the starting galaxies (`start`), or the project's page with its map's (`map`). */
   async pages(on = 'on', id = 'm51', which = 'variations', how = 'some', seconds = '1500') {
-    const p = page(), ready = async (where: string, n: number): Promise<void> => { const t = Date.now(); let was = -1; while (Date.now() - t < 1000 * Number(seconds)) { const k = await p.locator(`${where} canvas.gs-thumb[data-ready="1"]`).count(); if (k !== was) { console.log(`  ${since(t)} s: ${k} of ${n}`); was = k; } if (k >= n) break; await p.waitForTimeout(500); } await p.waitForTimeout(500); };
+    const p = page(), ready = async (where: string, n: number, what = 'canvas.gs-thumb[data-ready="1"]'): Promise<void> => { const t = Date.now(); let was = -1; while (Date.now() - t < 1000 * Number(seconds)) { const k = await p.locator(`${where} ${what}`).count(); if (k !== was) { console.log(`  ${since(t)} s: ${k} of ${n}`); was = k; } if (k >= n) break; await p.waitForTimeout(500); } await p.waitForTimeout(500); };
     await studio(on); await starts(id);
     if (which === 'variations') { await p.getByTestId('gs-topic-variations').click(); if (how !== 'some') await p.getByTestId(`gs-how-${how}`).click(); await p.mouse.move(700, 1110); await ready('[data-testid=gs-variations]', 6); console.log((await p.locator('[data-testid=gs-variation] span').allTextContents()).join('; ')); }
     if (which === 'start') { await p.getByTestId('gs-topic-start').click(); await p.mouse.move(700, 1110); await ready('[data-testid=gs-panel-start]', 20); }
+    if (which === 'map') { await finish(); await p.getByTestId('galaxy-studio').waitFor({ state: 'detached' }); await p.waitForTimeout(1500); await p.keyboard.press('Alt+Digit0'); await p.getByTestId('project-home').waitFor(); await p.mouse.move(700, 1110); await ready('[data-testid=project-home]', 2, 'canvas.map-picture[data-drawn]'); }
     await p.screenshot({ path: join(h.out, `pages-${which}-${id}${how === 'some' ? '' : `-${how}`}.png`) });
   },
   /** (D3023) The design as the studio has it after painting by hand (`byHand`), as its draft keeps it. */

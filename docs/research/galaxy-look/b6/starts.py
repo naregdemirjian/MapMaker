@@ -1,4 +1,5 @@
 # Every starting galaxy photographed at its real twin's angle, and small from above, aslant and from the side (step 6e; the angles, photographs and credits: starts.json).
+# (D3026: its small ones are photographed straight at that size, where the sky's stars are giants; the software makes a large one small: stages/small.js.)
 #   node live.mjs <folder> 4701 &     then     python3 starts.py 4701 <name of the try> [tiny|draft|whole] [ids by commas]
 # Finished ones (whole) take some 3 minutes each alone, 4 to 6 with four benches side by side (each its own port and ids).
 import json, os, subprocess, sys, time

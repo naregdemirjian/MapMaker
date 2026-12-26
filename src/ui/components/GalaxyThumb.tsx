@@ -47,7 +47,7 @@ function pump(): void {
 }
 
 /** The radius a picture is framed for (light-years): its own, or that asked for; (D3026) one much larger than that is still seen whole, filling the frame. */
-const frameOf = (g: GalaxySettings, radius?: number): number => { const own = galaxyModel(g).radiusLy; return radius ? Math.max(radius, own / 1.3) : own; };
+const frameOf = (g: GalaxySettings, radius?: number): number => { const own = galaxyModel(g).radiusLy; return radius ? Math.max(radius, own / 1.2) : own; };
 
 /** Asks for a picture; `cancel` drops the ask if it is still waiting. */
 function ask(g: GalaxySettings, view: ThumbView, w: number, h: number, radius: number | undefined, done: (c: OffscreenCanvas | null) => void): () => void {
@@ -64,22 +64,32 @@ export const thumbsWaiting = (): number => queue.length + (running ? 1 : 0);
 
 /**
  * A galaxy's small picture, `w` × `h` CSS pixels (drawn at the screen's own sharpness); `radius`: framed as a galaxy of
- * this size would be (a variation beside yours: larger or smaller shows, and none is cut off), else framed by its own.
+ * this size would be (a variation beside yours: larger or smaller shows, and none is cut off), else framed by its own;
+ * (D3026) `picture`: the address of one that comes with the software (`startPicture`), shown at once in place of one made
+ * now (made all the same if it cannot be read).
  */
-export function GalaxyThumb({ g, view = 'tilted', w, h, radius, testId, label }: { g: GalaxySettings; view?: ThumbView; w: number; h: number; radius?: number; testId?: string; label?: string }) {
+export function GalaxyThumb({ g, view = 'tilted', w, h, radius, picture = null, testId, label }: { g: GalaxySettings; view?: ThumbView; w: number; h: number; radius?: number; picture?: string | null; testId?: string; label?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const dpr = Math.min(2, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1), W = Math.round(w * dpr), H = Math.round(h * dpr);
   const key = keyOf(g, view, W, H, radius);
   useEffect(() => {
     setReady(false);
-    return ask(g, view, W, H, radius, (c) => {
+    const show = (c: CanvasImageSource | null): void => {
       const el = ref.current;
       if (!el || !c) return;
       el.width = W; el.height = H;
-      el.getContext('2d')!.drawImage(c, 0, 0);
+      const k = el.getContext('2d')!;
+      k.imageSmoothingQuality = 'high'; k.drawImage(c, 0, 0, W, H);
       setReady(true);
-    });
-  }, [key]);
+    }, make = () => ask(g, view, W, H, radius, show);
+    if (!picture) return make();
+    let drop: (() => void) | null = null, gone = false;
+    const file = new Image();
+    file.onload = () => { if (!gone) show(file); };
+    file.onerror = () => { if (!gone) drop = make(); };
+    file.src = picture;
+    return () => { gone = true; drop?.(); };
+  }, [key, picture]);
   return <canvas ref={ref} className={`gs-thumb ${ready ? 'ready' : ''}`} style={{ width: w, height: h }} data-testid={testId} data-ready={ready ? '1' : '0'} aria-label={label} role={label ? 'img' : undefined} />;
 }

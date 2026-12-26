@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newDesign, designSet, designLock, designOf, shapeKeyOf, galaxyKeys, armsPart, designValue, type GalaxyDesign } from '../src/space/galaxy-design.ts';
-import { dialState, followKind, handOf, howCommon, kindOf, kindStop, twinOf, workedOut, birthAt, KIND_DEFAULT, KIND_LINKS } from '../src/space/galaxy-links.ts';
+import { dialState, followKind, handOf, howCommon, kindOf, kindStop, twinOf, workedOut, birthAt, linked, KIND_DEFAULT, KIND_LINKS } from '../src/space/galaxy-links.ts';
 import { galaxyOption, clampOption } from '../src/space/galaxy-options.ts';
 import { studioShape } from '../src/space/galaxy-shape.ts';
 import { volumeParams } from '../src/space/galaxy-content.ts';
-import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, FLEECY_START, LIVELY_STARTS, SIDE_STARTS, START_GROUPS, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
+import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, FLEECY_START, LIVELY_STARTS, SIDE_STARTS, START_GROUPS, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, variations, HOW_DIFFERENT, leastStep, type StartKey } from '../src/space/galaxy-starts.ts';
 
 const SIX = { seed: 4242, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
 const fresh = (): GalaxyDesign => newDesign(SIX, 7);
@@ -133,6 +133,33 @@ test('a galaxy kept with Surprise me as its start, which is gone, opens and read
   assert.equal(keyOf(fromDesign(fresh(), d)), keyOf(d));
 });
 
+test('every variation is one that is seen: far enough, true to its word, a galaxy of nature (D3026)', () => {
+  const armsWord = /arms|wound/;
+  for (const s of START_GROUPS.flatMap((g) => g.starts)) for (const h of HOW_DIFFERENT) for (let round = 0; round < 6; round++) {
+    const d = applyStart(fresh(), s), at = (x: GalaxyDesign, k: StartKey) => (k === 'kind' ? kindOf(x) : designValue(x, opt(k))), v = variations(d, round, h.id), said = `${s.id}, ${h.id}, ${round}`;
+    assert.equal(v.length, 6, said);
+    assert.equal(new Set(v.map((x) => x.word)).size, 6, `${said}: ${v.map((x) => x.word).join('; ')}`);
+    for (const x of v) {
+      const t0 = kindOf(d), t1 = kindOf(x.design), words = x.word.split(', ');
+      assert.equal(words.length, h.id === 'lot' ? 2 : 1, `${said}: ${x.word}`);
+      // What moves one's own (not by the kind) moves by a step one sees, held in nature's band.
+      const hand = handOf(x.design);
+      for (const k of START_KEYS) {
+        const a = at(d, k), b = at(x.design, k), least = leastStep(k, t0), o = opt(k), band = o.band ?? [o.min, o.max];
+        if (a === b || !least || (linked(k) && !hand.has(k)) || (t1 !== t0 && linked(k))) continue;
+        assert.ok((o.log ? Math.max(a / b, b / a) >= 0.98 * Math.pow(least, 0.9) : Math.abs(a - b) >= 0.88 * least), `${said}: ${x.word}: ${k} ${a} to ${b} is not seen`);
+        assert.ok(b >= Math.min(a, band[0]) - 1e-9 && b <= Math.max(a, band[1]) + 1e-9, `${said}: ${x.word}: ${k} ${b} is not in nature`);
+      }
+      // A size twice or half yours at the most.
+      assert.ok(Math.max(at(d, 'size') / at(x.design, 'size'), at(x.design, 'size') / at(d, 'size')) < 2.05, `${said}: ${x.word}`);
+      // A spiral stays a spiral; a round galaxy of old stars gets no bar; no word of arms where none are seen.
+      if (t0 >= 1 && t0 <= 7.5) assert.ok(t1 >= 1 && t1 <= 7, `${said}: ${x.word}: kind ${t1}`);
+      if (t0 < -3.5 && t1 === t0) assert.equal(x.design.dials.bar, d.dials.bar, `${said}: ${x.word}`);
+      if (t1 === t0 && (t0 < 0.5 || t0 > 8.5 || (t0 > 7.5 && at(d, 'where') < 0.3 && at(x.design, 'where') < 0.3))) assert.ok(!armsWord.test(x.word), `${said}: ${x.word}`);
+    }
+  }
+});
+
 test('six variations, each with its word, differing by "a little" to "a lot"; locked dials kept; after 1,000 random runs still six on their tracks (D913)', () => {
   const d = fresh();
   for (const h of HOW_DIFFERENT) {
@@ -163,7 +190,9 @@ test('six variations, each with its word, differing by "a little" to "a lot"; lo
     // (D915: Branching, Arm shape and Corners per turn are not varied; Tidy or fleecy is, as the arms are.)
     // (D918: where stars are born and Lopsided vary a ragged galaxy, or one where they were set.)
     // (D919: the side view's dials are not varied; D920: nor those round the galaxy.)
-    const free = START_KEYS.filter((k) => !['branch', 'angular', 'corners', 'boxy', 'thick', 'flare', 'warp', 'lifted', 'faint', 'halo', 'haloSize', 'clusters'].includes(k) && !x.locked.includes(k) && !((k === 'round' || k === 'sersic') && kindOf(x) >= 1 && x.dials[k] === undefined) && !((k === 'where' || k === 'lop') && kindOf(x) <= 7.5 && x.dials[k] === undefined) && !((kindOf(x) < -0.5 || kindOf(x) > 9.5) && ['arms', 'reach', 'winding', 'start', 'seed', 'fleece'].includes(k))).length;
+    // (D3026: nor what one would not see: arms, a middle, a bar, how it lies, by the kind and where stars are born.)
+    const burst = kindOf(x) > 7.5 && designValue(x, opt('where')) < 0.3;
+    const free = START_KEYS.filter((k) => !['branch', 'angular', 'corners', 'boxy', 'thick', 'flare', 'warp', 'lifted', 'faint', 'halo', 'haloSize', 'clusters'].includes(k) && !x.locked.includes(k) && !((k === 'round' || k === 'sersic') && kindOf(x) >= 1 && x.dials[k] === undefined) && !((k === 'where' || k === 'lop') && kindOf(x) <= 7.5 && x.dials[k] === undefined) && !((kindOf(x) < 0.5 || kindOf(x) > 8.5 || burst) && ['arms', 'reach', 'winding', 'start', 'fleece'].includes(k)) && !(kindOf(x) < 0.5 && k === 'seed') && !((kindOf(x) > 8.5 || burst) && k === 'middle') && !(kindOf(x) > 8.5 && burst && k === 'lop') && !(burst && k === 'bar') && !(kindOf(x) < -3.5 && (k === 'bar' || k === 'birth'))).length;
     if (free >= 6) assert.ok(v.length >= 5, `${v.length} variations with ${free} dials free`);
     for (const y of v) { onTracks(y.design); for (const k of x.locked) assert.equal(k === 'kind' ? kindOf(y.design) : designValue(y.design, opt(k)), k === 'kind' ? kindOf(x) : designValue(x, opt(k)), `${k} locked`); }
     // The keys of a design held as kept are well formed.

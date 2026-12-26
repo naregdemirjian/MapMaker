@@ -209,8 +209,11 @@ export function rng(seed: number): () => number {
 
 // ---------- Variations ----------
 
-/** How different the variations are (the plan: "a little", a tenth of each range, to "a lot", four tenths). */
-export const HOW_DIFFERENT = [{ id: 'little', name: 'a little', share: 0.1 }, { id: 'some', name: 'some', share: 0.22 }, { id: 'lot', name: 'a lot', share: 0.4 }] as const;
+/**
+ * How different the variations are (the plan: "a little", a tenth of each range, to "a lot", four tenths); (D3026) but no
+ * less than so many of the least steps one sees (`LEAST`), and the kind of a spiral by so many stages.
+ */
+export const HOW_DIFFERENT = [{ id: 'little', name: 'a little', share: 0.1, steps: 1, stages: 1 }, { id: 'some', name: 'some', share: 0.22, steps: 1.5, stages: 2 }, { id: 'lot', name: 'a lot', share: 0.4, steps: 2.2, stages: 3.5 }] as const;
 export type HowDifferent = typeof HOW_DIFFERENT[number]['id'];
 
 /** What a variation moves, with its word each way. */
@@ -238,28 +241,49 @@ const MOVES: ReadonlyArray<{ key: StartKey; up: string; down: string }> = [
 /** How finely a variation's values are kept (as the dials step). */
 const ROUND: Record<string, number> = { winding: 0.25, middle: 0.01, birth: 0.01, size: 500, reach: 0.01, start: 0.005, round: 0.1, sersic: 0.05, fleece: 0.01, where: 0.01, lop: 0.01 };
 /**
- * A value moved by a share of its range in nature (in log where the setting grows by factors), held within nature's
- * band (a value already past it is not pulled back): variations stay real unless you went beyond.
+ * (D3026) The least step of a dial that one sees in a small picture beside the galaxy's own, in a spiral or ragged one and
+ * (second) in one of old stars, the first spirals too, whose middle is most of its light and whose arms are faint: so many
+ * times as much where the dial grows by factors, else so much more. Measured in the new look (`docs/research/galaxy-look/`,
+ * D3026): a photograph sets itself by its galaxy's light, so a fifth more new stars is not brighter; the share of a range
+ * alone gave the same picture again and again.
  */
-function moved(o: GalaxyOption, v: number, share: number, t: number): number {
+const LEAST: Partial<Record<StartKey, readonly [number, number]>> = {
+  middle: [3, 2.2], birth: [1.8, 2.6], winding: [3, 5], start: [0.08, 0.15], reach: [0.25, 0.4], fleece: [0.2, 0.3], round: [3, 3], sersic: [1.7, 1.7], where: [0.2, 0.2], lop: [0.2, 0.2],
+};
+export const leastStep = (k: StartKey, kind: number): number | undefined => LEAST[k]?.[kind < 2 ? 1 : 0];
+/**
+ * A value moved by a share of its range in nature (in log where the setting grows by factors), but by no less than so
+ * many of the least steps one sees; held within nature's band (a value already past it is not pulled back): variations
+ * stay real unless you went beyond. (D3026) Null where nature leaves no room for a step one sees.
+ */
+function moved(o: GalaxyOption, v: number, share: number, t: number, steps: number): number | null {
   // (The range: the pale band of this kind where there is one, else nature's band; held within nature's.)
   const lo = Math.min(o.band?.[0] ?? o.min, v), hi = Math.max(o.band?.[1] ?? o.max, v), pale = kindBand(o.key, t);
   const a = pale?.[0] ?? o.band?.[0] ?? o.min, b = pale?.[1] ?? o.band?.[1] ?? o.max;
-  const x = o.log ? v * Math.pow(b / a, share) : v + share * (b - a);
+  const least = leastStep(o.key as StartKey, t), up = Math.sign(share), far = o.log ? Math.max(Math.abs(share) * Math.log(b / a), steps * Math.log(least ?? 1)) : Math.max(Math.abs(share) * (b - a), steps * (least ?? 0));
+  // (A size past twice or half yours is a speck in its frame, or the same picture framed anew.)
+  const x = o.log ? v * Math.exp(up * (o.key === 'size' ? Math.min(far, Math.LN2) : far)) : v + up * far;
   const y = Math.min(hi, Math.max(lo, x)), step = ROUND[o.key];
+  if (least && (o.log ? Math.abs(Math.log(y / v)) < 0.9 * Math.log(least) : Math.abs(y - v) < 0.9 * least)) return null;
   return o.whole && !step ? Math.round(y) : step ? Math.min(hi, Math.max(lo, Math.round(y / step) * step)) : y;
 }
 
 export interface GalaxyVariation { design: GalaxyDesign; word: string }
+/** (D3026) The last stage whose arms a variation moves; a burst: a late galaxy whose new stars are crowded in its middle (Where stars are born). */
+const ARMS_TO = 8.5;
+const isBurst = (d: GalaxyDesign): boolean => kindOf(d) > 7.5 && designValue(d, opt('where')) < 0.3;
+/** A galaxy whose arms one sees: not a smooth or lens-shaped one (D914), nor a ragged one or a burst (D918, D3026). */
+const armsSeen = (d: GalaxyDesign): boolean => kindOf(d) >= 0.5 && kindOf(d) <= ARMS_TO && !isBurst(d);
 
 /**
  * Six variations of a design, each with a word ("bolder arms"): each moves one dial by `how` of its track, up or down,
  * as a hand would (the kind moves what it drives); "a lot" also moves a second. Locked dials and moves that change
- * nothing are left out; `round` gives another six. The same design, round and how give the same six.
+ * nothing are left out, (D3026) and those one would not see; where too few dials are left, one of them goes the other way
+ * too. `round` gives another six. The same design, round and how give the same six.
  */
 export function variations(d: GalaxyDesign, round: number, how: HowDifferent = 'some', count = 6): GalaxyVariation[] {
   if (d.gen.shape < 1) return [];
-  const share = HOW_DIFFERENT.find((h) => h.id === how)!.share, r = rng(0x9e3779b9 ^ (round * 7919 + d.seeds.look));
+  const { share, steps, stages } = HOW_DIFFERENT.find((h) => h.id === how)!, r = rng(0x9e3779b9 ^ (round * 7919 + d.seeds.look));
   const locked = new Set(d.locked);
   const one = (n: GalaxyDesign, m: typeof MOVES[number], up: boolean): GalaxyDesign | null => {
     if (locked.has(m.key)) return null;
@@ -269,8 +293,16 @@ export function variations(d: GalaxyDesign, round: number, how: HowDifferent = '
     if (!armsPart(n) && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start')) return null;
     // (D914: a galaxy whose arms the kind has faded away has none to vary; a spiral's middle as before keeps its shape.)
     const t = kindOf(n);
-    // (D918: nor one past Sm, whose arms the kind has faded too.)
-    if ((t < -0.5 || t > 9.5) && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start' || m.key === 'seed' || m.key === 'fleece')) return null;
+    if (!armsSeen(n) && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start' || m.key === 'fleece')) return null;
+    // (D3026: nor of what one would not see: arms past the edge of the disc; the pattern of a smooth galaxy; the middle of a
+    // ragged one or a burst, next to nothing twice as large too, and a spiral's made smaller, small as it is; one more peaked
+    // that is so already; how a small burst lies; a bar under a burst; no round galaxy of old stars has a bar, nor a disc
+    // where new stars would show.)
+    const burst = isBurst(n), hidden = m.key === 'reach' ? up && v > 0.85 : m.key === 'seed' ? t < 0.5 : m.key === 'middle' ? t > ARMS_TO || burst || (t >= 2 && !up && v < 1.5) : m.key === 'lop' ? t > ARMS_TO && burst
+      : m.key === 'sersic' ? up && v >= 3 : m.key === 'bar' ? t < -3.5 || burst : m.key === 'birth' && t < -3.5;
+    if (hidden) return null;
+    // (The kind of a spiral is said by its arms: not where their winding is kept by hand.)
+    if (m.key === 'kind' && t >= 1 && t <= 7.5 && handOf(n).has('winding')) return null;
     if ((m.key === 'round' || m.key === 'sersic') && t >= 1 && n.dials[m.key] === undefined) return null;
     // (D918: where stars are born and how lopsided vary a ragged galaxy, or one where they were set.)
     if ((m.key === 'where' || m.key === 'lop') && t <= 7.5 && n.dials[m.key] === undefined) return null;
@@ -278,31 +310,41 @@ export function variations(d: GalaxyDesign, round: number, how: HowDifferent = '
     if (m.key === 'bar') { if ((v > 0) === up) return null; x = up ? 1 : 0; }
     else if (m.key === 'seed') x = 1 + Math.floor(r() * 999_999);
     else if (m.key === 'arms') x = Math.min(o.max, Math.max(o.min, v + (up ? 1 : -1) * Math.max(1, Math.round(share * 5))));
-    else x = moved(o, v, up ? share : -share, kindOf(n));
+    // (D3026: a spiral stays one: a quarter of the whole track, the smooth and the ragged kinds in it, made it a disc without arms.)
+    else if (m.key === 'kind' && t >= 1 && t <= 7.5) x = Math.min(7, Math.max(1, t + (up ? stages : -stages)));
+    else x = moved(o, v, up ? share : -share, t, steps) ?? v;
     if (Math.abs(x - v) < 1e-9 * Math.max(1, Math.abs(v))) return null;
     return m.key === 'kind' ? followKind(n, x, worked) : designSet(n, m.key, x);
   };
   // (The moves in an order of their own for this round, each way at random; the seed's "other arms" last, at most once.)
   const order = MOVES.map((m) => ({ m, up: r() < 0.5, k: m.key === 'seed' ? 2 : r() })).sort((a, b) => a.k - b.k);
   // (D914: below the spirals the kind moves towards a spiral or a smoother galaxy, not looser or tighter arms.)
-  // (D918: past Sd towards a spiral or more ragged.)
-  const said = (m: typeof MOVES[number], up: boolean) => (m.key === 'kind' && kindOf(d) < 1 ? (up ? 'nearer a spiral' : 'smoother') : m.key === 'kind' && kindOf(d) > 7.5 ? (up ? 'more ragged' : 'nearer a spiral') : up ? m.up : m.down);
-  const out: GalaxyVariation[] = [], seen = new Set<string>();
+  // (D918: past Sd towards a spiral or more ragged. D3026: a ragged galaxy has no arms to be others.)
+  const said = (m: typeof MOVES[number], up: boolean) => (m.key === 'kind' && kindOf(d) < 1 ? (up ? 'nearer a spiral' : 'smoother') : m.key === 'kind' && kindOf(d) > 7.5 ? (up ? 'more ragged' : 'nearer a spiral') : m.key === 'seed' && !armsSeen(d) ? 'another pattern' : up ? m.up : m.down);
+  const out: GalaxyVariation[] = [], seen = new Set<string>(), twice = new Map<string, number>(), pairs = new Set<string>();
   const same = (n: GalaxyDesign) => JSON.stringify([n.dials, n.parts, n.seeds.look]);
   seen.add(same(d));
-  for (const { m, up } of order) {
+  // (A second move, of another dial, said too: D3026, of one that was a second as seldom as any and not with this one
+  // before, so that the six differ; the kind says how the arms are wound, so not the two together; and what is said of it
+  // is true beside the galaxy as it was, also where the first moved it the other way.)
+  const second = (n: GalaxyDesign, m: typeof MOVES[number]): { n: GalaxyDesign; word: string } | null => {
+    const pair = (k: string) => [m.key, k].sort().join(' '), at = (x: GalaxyDesign, k: StartKey) => (k === 'kind' ? kindOf(x) : designValue(x, opt(k)));
+    const others = order.filter((x) => x.m.key !== m.key && x.m.key !== 'seed' && !pairs.has(pair(x.m.key)) && pair(x.m.key) !== 'kind winding')
+      .map((x, i) => ({ ...x, i: (twice.get(x.m.key) ?? 0) * 100 + (i + order.length - out.length) % order.length })).sort((a, b) => a.i - b.i);
+    for (const o2 of others) for (const up of [o2.up, !o2.up]) {
+      const n2 = one(n, o2.m, up), k = o2.m.key;
+      if (!n2 || (at(n2, k) > at(d, k)) !== up) continue;
+      twice.set(k, (twice.get(k) ?? 0) + 1); pairs.add(pair(k)); return { n: n2, word: said(o2.m, up) };
+    }
+    return null;
+  };
+  // (D3026: then, where these are too few, the dials that went one way go the other.)
+  for (const { m, up, again } of [...order.map((x) => ({ ...x, again: false })), ...order.filter((x) => x.m.key !== 'seed').map((x) => ({ ...x, up: !x.up, again: true }))]) {
     if (out.length >= count) break;
     let n = one(d, m, up), word = said(m, up);
-    if (!n) { n = one(d, m, !up); word = said(m, !up); }
+    if (!n && !again) { n = one(d, m, !up); word = said(m, !up); }
     if (!n) continue;
-    if (how === 'lot') {
-      // (A second move, of another dial, said too.)
-      const others = order.filter((x) => x.m.key !== m.key && x.m.key !== 'seed');
-      for (let i = 0; i < others.length; i++) {
-        const o2 = others[(i + out.length) % others.length], n2 = one(n, o2.m, o2.up);
-        if (n2) { n = n2; word = `${word}, ${said(o2.m, o2.up)}`; break; }
-      }
-    }
+    if (how === 'lot') { const two = second(n, m); if (two) { n = two.n; word = `${word}, ${two.word}`; } }
     if (seen.has(same(n))) continue;
     seen.add(same(n));
     out.push({ design: n, word });
