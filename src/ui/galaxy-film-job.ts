@@ -12,7 +12,7 @@ import { planVideo, type VideoPlan } from '../presentation/video-encoder.ts';
 import type { VideoFormat } from '../export/video-codecs.ts';
 import { startJob, guessSeconds, learnPace, jobFor } from './jobs.ts';
 import { saveToExports } from './save-export.ts';
-import { galaxyRenderJob } from './galaxy-render-job.ts';
+import { galaxyRenderJob, renderPace } from './galaxy-render-job.ts';
 
 /** What a film is asked to be. */
 export interface GalaxyFilmAsk {
@@ -61,7 +61,7 @@ export function filmBlocked(): string | null {
 }
 
 /** About how long a film takes here (s), once a render or film has been timed on this computer. */
-export const filmGuess = (units: number): number | null => guessSeconds('render', units);
+export const filmGuess = (units: number, g: GalaxySettings): number | null => guessSeconds(renderPace(g), units);
 
 /**
  * Makes a film as asked: the encoder planned (the other format where the one asked for cannot be made), the frames
@@ -87,7 +87,7 @@ export async function makeFilmOf(a: GalaxyFilmAsk): Promise<void> {
   };
   const projectId = store.projectId;
   const handle = startJob({
-    kind: 'film', key: FILM_JOB_KEY, name: `Film of ${a.name}`, share: 0, step: 'Getting the galaxy ready', guess: filmGuess(p.units), projectId,
+    kind: 'film', key: FILM_JOB_KEY, name: `Film of ${a.name}`, share: 0, step: 'Getting the galaxy ready', guess: filmGuess(p.units, a.galaxy), projectId,
     stop: () => { thrown = true; goOn?.(); }, losesWork: true, hold,
   });
   set({ running: true, done: 0, frames: p.frames, paused: false, note: null });
@@ -100,7 +100,7 @@ export async function makeFilmOf(a: GalaxyFilmAsk): Promise<void> {
       onFrame: watch ? (i, c) => watched(i, c) : undefined,
     });
     if (watch) watch.exposure = out.exposure;
-    learnPace('render', p.units, out.seconds);
+    learnPace(renderPace(a.galaxy), p.units, out.seconds);
     handle.update({ share: 1, step: 'Saving the film' });
     const stem = (a.name || 'galaxy').replace(/[\\/:*?"<>|]/g, '').trim() || 'galaxy';
     const saved = await saveToExports('Galaxy film', `${stem} film.${vp.format}`, out.blob);

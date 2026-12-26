@@ -34,7 +34,7 @@ import { appearanceOf, galaxyShapeKey } from '../../space/galaxy-look.ts';
 import { lensNote } from '../../space/galaxy6-view-on.ts';
 import { galaxyVolume } from '../../space/galaxy-volume.ts';
 import { galaxyPosterPlan, galaxyPosterPreviewReady, drawGalaxyPosterPreview, makeGalaxyPoster, type GalaxyPosterPlan } from '../../presentation/galaxy-poster.ts';
-import { RENDER_QUALITIES, RENDER_MOST, renderUnits, galaxyRenderJob } from '../galaxy-render-job.ts';
+import { RENDER_QUALITIES, RENDER_MOST, renderPace, renderUnits, galaxyRenderJob } from '../galaxy-render-job.ts';
 
 const mmText = (mm: number) => `${Math.round(mm).toLocaleString()} mm`;
 const timeText = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
@@ -193,7 +193,7 @@ export function PosterDialog() {
       resume: () => { if (!held.current) return; held.current = false; handle.update({ paused: false, step: 'Drawing' }); goOn.current?.(); },
     };
     const handle: JobHandle = startJob({
-      kind: 'poster', key: 'poster', name: `Poster of ${name}`, share: 0, step: 'Getting the galaxy ready', guess: guessSeconds('render', units), projectId: s.projectId,
+      kind: 'poster', key: 'poster', name: `Poster of ${name}`, share: 0, step: 'Getting the galaxy ready', guess: guessSeconds(renderPace(gplan.galaxy), units), projectId: s.projectId,
       stop: () => { stop.current = true; goOn.current?.(); }, losesWork: true, hold, open: () => s.set({ dialog: 'poster' }), here: () => s.dialog === 'poster',
     });
     jobId.current = handle.id;
@@ -222,7 +222,7 @@ export function PosterDialog() {
         }
       }
       setResult({ ...out, photo: gave });
-      learnPace('render', units, out.seconds);
+      learnPace(renderPace(gplan.galaxy), units, out.seconds);
       const file = out.file;
       handle.done(gave ? 'Poster saved; the map shows it as its photograph.' : 'Poster saved.', { label: 'Show in folder', run: () => void Api.showFolder(projectId, 'exports', folderOf(file)) });
       setTimeout(() => document.querySelector('[data-testid=poster-result]')?.scrollIntoView({ block: 'nearest' }), 50);
@@ -346,7 +346,7 @@ export function PosterDialog() {
         : <JobBar share={progress.done / Math.max(1, progress.total)} testId="poster-progress" stopTestId="poster-stop" onStop={() => void stopJob(jobId.current)} stopTitle="Stop (nothing is kept)"
           words={progress.done === 0 ? 'Starting…' : `About ${Math.floor((100 * progress.done) / Math.max(1, progress.total))} % drawn${left !== null ? `, about ${timeText(left)} left` : ''}`} />
       ) : (
-        <div className="modal-actions">{(() => { const g = galaxy ? guessSeconds('render', renderUnits(fw, fh, samples)) : guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<span className="spacer" /><button onClick={close} data-testid="poster-close">Close</button><button className="primary" disabled={!ready || !s.projectId || elsewhere || renderElsewhere} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
+        <div className="modal-actions">{(() => { const g = galaxy ? guessSeconds(renderPace(galaxy), renderUnits(fw, fh, samples)) : guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<span className="spacer" /><button onClick={close} data-testid="poster-close">Close</button><button className="primary" disabled={!ready || !s.projectId || elsewhere || renderElsewhere} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
       )}
       {result && (
         <div className="ok-box" data-testid="poster-result">{/\.html$/.test(result.file) ? <>Saved the zoomable picture ({sizeText(result.bytes)}) in {timeText(result.seconds)}. Open this page in a web browser to see it:</> : <>Saved the poster ({sizeText(result.bytes)}) in {timeText(result.seconds)}.</>}<br />

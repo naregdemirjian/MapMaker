@@ -53,6 +53,8 @@ interface Quick6 { scale: number; by: number; fewer: number }
 const SOFTLY: Quick6 = { scale: 1, by: 3, fewer: 0 };
 /** The finest that keeps up is taken as a movement begins. */
 const QUICK: readonly Quick6[] = [{ scale: 1, by: 2, fewer: 0 }, { scale: 1, by: 3, fewer: 0.5 }, { scale: 0.75, by: 2, fewer: 1 }, { scale: 0.5, by: 2, fewer: 1.5 }];
+/** While a render, poster or film has the card, a picture has a tenth of it (D3029): without a graphics card, one that costs a quarter as much, or a dial would be answered once a minute. */
+const HELD: readonly Quick6[] = [...QUICK, { scale: 0.5, by: 4, fewer: 2 }];
 /**
  * A moving picture is to take no longer than this on a card (ms), in slices so short that the page keeps its 60 frames a
  * second: the last picture follows the view meanwhile. (Without a card the page is slower than that anyway.) What the
@@ -183,9 +185,9 @@ export class View6 {
   }
 
   /** The finest way of making the moving pictures that keeps up on this card, by what each kind of work has cost. */
-  private pace(e: Eye6): Quick6 {
+  private pace(e: Eye6, ways = QUICK, rays: 'rays' | 'soft' = 'rays'): Quick6 {
     const u = this.host.unit, n = e.width * e.height, stars = along(nearer(e), ...QUICK_STARS);
-    return QUICK.find((q) => n * q.scale ** 2 * (u('rays') / q.by ** 2 + TONE_UNITS * u('tone')) + stars * 4 ** -q.fewer * u('stars') + u('sky') < QUICK_MS) ?? QUICK[QUICK.length - 1];
+    return ways.find((q) => n * q.scale ** 2 * (u(rays) / q.by ** 2 + TONE_UNITS * u('tone')) + stars * 4 ** -q.fewer * u('stars') + u('sky') < QUICK_MS) ?? ways[ways.length - 1];
   }
   private settled(now: number): boolean { const g = this.galaxy, w = this.wish; return !!g && g.whole && !g.next && !!w && !this.job && this.is?.key === w.key && this.is.samples >= SAMPLES.length && this.is.far >= ALL && this.is.tone === w.tone && this.is.of === g.now && now - this.since >= this.lasts; }
 
@@ -212,7 +214,7 @@ export class View6 {
   private next(moving: boolean, held = false): Job6 | null {
     const g = this.galaxy!, w = this.wish!, is = this.is;
     if (!g.now) return null;
-    if (!is || is.key !== w.key || (g.now.faint && is.of !== g.now)) return this.quickJob(g.now, w);
+    if (!is || is.key !== w.key || (g.now.faint && is.of !== g.now)) return this.quickJob(g.now, w, undefined, held ? this.pace(w.eye, HELD, g.now.faint ? 'soft' : 'rays') : this.quick);
     if (held) return is.tone !== w.tone ? this.toneJob(is, w) : null;
     if (!moving && g.next) {
       // (from the side the gas above the layer is made first (D3021): or the dust standing there would go, and come again with the next picture)
@@ -284,7 +286,7 @@ export class View6 {
     if (!r.faint && (set.deep !== deep || !set.at || !shownIn(e, set.at, r.h.facts.own ? 6 : 1))) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), once(() => { set.at = wide; set.deep = deep; })); }
     const grown = (from: Pic, into: Pic): PhotoJob => card.pass<PhotoKind>('tone', into, WHOLE_VS, GROWN_FS, () => ({ u_from: from, u_size: [f.w, f.h], u_by: q.by }), 1.5);
     return this.jobOf('quick', w, [
-      ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, r.faint ? 0 : w.look.stars), few, { lifted: veil }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
+      ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, r.faint ? 0 : w.look.stars), few, { lifted: veil, soft: r.faint }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
       ...(r.faint ? [] : set.stars.draw(h, e, w.look, d, f.points, { lifted: veil })), ...aroundJobs(card, h, e, f.through, f.points, 1 / q.scale), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
       ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, this.is?.samples || full ? FADE_MS : 0)),
     ]);

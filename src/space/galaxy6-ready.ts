@@ -112,7 +112,7 @@ export class Ready6 {
         // (the soft picture's from a smaller one; but not edge on: the disc would be a pixel thick there and taken for twice as bright, and the picture come out dark)
         const by = this.faint && METERED[i] ? 4 : 1, w = Math.round(479 / by), high = 280 / by, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false);
         const taken = (of: Held6, then: (m: { level: number; share: number }) => void, set?: () => number): PhotoJob[] => [
-          raysJob(card, of, longLens(METERED[i], -60, 0, w, high), this.faint ? { ...PLAIN_LOOK, dust: SOFT_DUST[i] } : PLAIN_LOOK, smooth, { light, through }),
+          raysJob(card, of, longLens(METERED[i], -60, 0, w, high), this.faint ? { ...PLAIN_LOOK, dust: SOFT_DUST[i] } : PLAIN_LOOK, smooth, { light, through }, { soft: this.faint }),
           ...card.back(light, (a) => then(measured(a, w, high, h.facts.print, by, burstIn(h.facts.burst, METERED[i], high), plane && { plane, lat: METERED[i] }, set?.(), likeOf(h.facts)))).map((j): PhotoJob => ({ ...j, kind: 'count' })),
         ];
         return [

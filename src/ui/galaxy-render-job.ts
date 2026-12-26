@@ -12,7 +12,7 @@ import type { GalaxySettings } from '../space/galaxy.ts';
 import { galaxyShapeKey, type GalaxyAppearance } from '../space/galaxy-look.ts';
 import { galaxyVolume, shotOf, cardBack } from '../space/galaxy-volume.ts';
 import { makeSpaceView } from '../space/space-view.ts';
-import { galaxyLens, lensNote } from '../space/galaxy6-view-on.ts';
+import { draws6, galaxyLens, lensNote } from '../space/galaxy6-view-on.ts';
 import { startJob, guessSeconds, learnPace } from './jobs.ts';
 import { finalTiny } from '../presentation/galaxy-tiles.ts';
 
@@ -21,6 +21,8 @@ export const RENDER_SIZES = [{ key: 1, label: 'As large as the view' }, { key: 2
 export const RENDER_QUALITIES = [{ key: 48, label: 'Quick' }, { key: 128, label: 'Good' }, { key: 320, label: 'Best' }] as const;
 /** (D502) A render's size for its pace: million pixels times samples a pixel. */
 export const renderUnits = (w: number, h: number, samples: number): number => ((w * h) / 1e6) * samples;
+/** (D3029) Whose pace a galaxy's big pictures are guessed by: the new look's take another time than those of the look before it. */
+export const renderPace = (g: GalaxySettings): string => (draws6(g) ? 'render6' : 'render');
 /** The largest side a render may have (px). */
 export const RENDER_MOST = 12000;
 
@@ -93,7 +95,7 @@ export async function renderGalaxy(o: { spaceId: string; galaxy: GalaxySettings;
   const mapName = store.world?.get('map_space', o.spaceId)?.name ?? 'the galaxy';
   const units = renderUnits(W, H, o.samples);
   const handle = startJob({
-    kind: 'render', key: o.spaceId, name: `Render of ${mapName}`, share: 0, step: 'Getting the galaxy ready', guess: guessSeconds('render', units), projectId,
+    kind: 'render', key: o.spaceId, name: `Render of ${mapName}`, share: 0, step: 'Getting the galaxy ready', guess: guessSeconds(renderPace(o.galaxy), units), projectId,
     stop: () => holder?.drop(), losesWork: true, hold: { pause: () => holder?.pause(), resume: () => holder?.resume() },
     open: () => { if (store.projectId === projectId) store.openMap(o.spaceId); },
     here: () => store.projectId === projectId && store.spaceId === o.spaceId,
@@ -148,7 +150,7 @@ export async function renderGalaxy(o: { spaceId: string; galaxy: GalaxySettings;
       shape: galaxyShapeKey(o.galaxy), appearance: o.look, exposure, samples: o.samples, ...lensNote(o.galaxy), at: new Date().toISOString(),
     }));
     store.setGalaxyMode(o.spaceId, 'picture', true);
-    learnPace('render', units, (performance.now() - (job?.started ?? performance.now())) / 1000);
+    learnPace(renderPace(o.galaxy), units, (performance.now() - (job?.started ?? performance.now())) / 1000);
     ok = true;
     handle.done(`The render of ${mapName} is ready.`, { label: 'Go to it', run: () => { if (store.projectId === projectId) store.openMap(o.spaceId); } });
     return true;

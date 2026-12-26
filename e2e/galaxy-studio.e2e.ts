@@ -126,6 +126,14 @@ async function main(): Promise<void> {
   const sharp = () => page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-done') === '1', undefined, { timeout: 900000, polling: 1000 });
   const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
   const maps = () => page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').length as number);
+  /** (D3029) A map of a galaxy from before the studio, its six numbers alone, as an older project has it, opened. (Make one now makes today's, all its dials free.) */
+  const keptSix = async (name: string, six: Partial<GalaxySettings> = {}) => {
+    await page.evaluate(([n, g]) => {
+      const m = (window as any).__mapmaker, s = m.store, id = s.execute((w: any) => m.bench.commands.createSpaceMap(w, n, 'galaxy', undefined, g));
+      s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null, tool: 'select' }); s.setCamera(s.spaceHome()); s.openPanel('viewer');
+    }, [name, { ...SIX, ...six }] as const);
+    await page.getByTestId('galaxy-edit').waitFor({ timeout: 300000 });
+  };
 
   if (only('studio')) await h.step('the Galaxy Studio from the New map page: Beta ?, its layout at 1,916 × 1,118, today\'s settings, the views, the whole screen; closed, nothing made (D489)', async () => {
     // (A new project: its first map is chosen on the New map page.)
@@ -205,10 +213,20 @@ async function main(): Promise<void> {
   });
 
   if (only('studio')) await h.step('the Galaxy Studio from a galaxy map and from its properties: the map\'s own settings, arms, winding and pattern number fixed on a kept map (D489)', async () => {
+    // (D3029: one made at once now is today's galaxy, its arms, winding and pattern free on a kept map too.)
     await page.getByTestId('new-map-galaxy-arms').fill('3');
     await page.getByTestId('new-map-galaxy-seed').fill('5');
     await page.getByRole('button', { name: 'Make one now' }).click();
     await page.getByTestId('galaxy-edit').click({ timeout: 300000 });
+    await page.getByTestId('galaxy-studio').waitFor();
+    await topic('arms');
+    assert.equal(await page.getByTestId('gs-value-arms').textContent(), '3');
+    assert.equal(await page.getByTestId('gs-control-seed').inputValue(), '5');
+    for (const k of ['arms', 'winding', 'seed']) assert.equal(await page.getByTestId(`gs-control-${k}`).isDisabled(), false, `${k} free on a map made at once`);
+    await page.getByTestId('gs-close').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
+    await keptSix('An older galaxy', { arms: 3, seed: 5 });
+    await page.getByTestId('galaxy-edit').click();
     await page.getByTestId('galaxy-studio').waitFor();
     await topic('map');
     assert.equal(await page.getByTestId('gs-finish').textContent(), 'Apply to this map');
@@ -302,11 +320,7 @@ async function main(): Promise<void> {
     await page.getByTestId('project-name').fill('Keys');
     await page.getByTestId('project-create').click();
     await page.getByTestId('map-gallery').waitFor();
-    await page.getByTestId('new-map-galaxies').check();
-    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
-    await page.getByTestId('new-map-name').fill('The Aurin Reach');
-    await page.getByRole('button', { name: 'Make one now' }).click();
-    await page.getByTestId('galaxy-edit').waitFor({ timeout: 300000 });
+    await keptSix('The Aurin Reach');
     const holder = await page.evaluate(() => {
       const s = (window as any).__mapmaker.store, c = (window as any).__mapmaker.bench.commands;
       const id = s.execute((w: any) => c.createEntity(w, { type_id: 'polity', name: 'Veyra', color: '#c04040' }));
@@ -715,11 +729,15 @@ async function main(): Promise<void> {
     const rec = (await h.hook<Rec | null>('galaxyRecord'))!;
     assert.equal(rec.kept.v, 2, 'its own record');
     const d = rec.kept.design!;
-    assert.deepEqual(d.gen, { look: 5, shape: 1, systems: 1, names: 2 }, 'today\'s generators (D902; look 4, D906; look 5, D915)');
+    assert.deepEqual(d.gen, { look: 6, shape: 1, systems: 1, names: 2 }, 'today\'s generators (D902; look 4, D906; look 5, D915; look 6, D3029)');
     assert.equal(d.seeds.look, 5);
     assert.deepEqual(rec.arms, armNames(d, rec.kept.arms), 'the arms named from the names seed');
-    assert.ok(d.face && d.face.size === 2048 && d.face.shape === galaxyShapeKey(rec.kept as never), 'its face-on picture kept, of its shape');
-    console.log(`Use: ${used} ms (the face-on picture made first); arms: ${rec.arms.join(', ')}`);
+    // (D3020, D3029: a new galaxy's map opens at once; the picture follows when its galaxy is made, kept beside the galaxy: no step of Undo)
+    const faceKept = () => page.evaluate(() => { const s = (window as any).__mapmaker.store, o = JSON.parse(s.world.get('map_space', s.spaceId).settings).space; return o.face ?? o.galaxy.design.face ?? null; }) as Promise<GalaxyDesign['face'] | null>;
+    if (LOOK6) await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return !!JSON.parse(s.world.get('map_space', s.spaceId).settings).space.face; }, undefined, { polling: 500 });
+    const face = await faceKept();
+    assert.ok(face && face.size === 2048 && face.shape === galaxyShapeKey(rec.kept as never), 'its face-on picture kept, of its shape');
+    console.log(`Use: ${used} ms (the face-on picture ${LOOK6 ? `${((Date.now() - t0) / 1000).toFixed(0)} s after, its galaxy made` : 'made first'}); arms: ${rec.arms.join(', ')}`);
     const sharpMap = (n: number) => page.waitForFunction((k) => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= k, n, { polling: 500 });
     await sharpMap(12);
     await h.screenshot('face-1-new-galaxy-arm-names');
@@ -737,16 +755,10 @@ async function main(): Promise<void> {
     await h.screenshot('face-4-tilted-without-3d');
     await page.evaluate(() => (window as any).__mapmaker.setGalaxyVolume(true));
 
-    // An older galaxy (made at once) brought into the studio and applied: its record, today's arm names, a face.
-    await page.evaluate(() => (window as any).__mapmaker.store.openGallery());
-    await page.getByTestId('map-gallery').waitFor();
-    await page.getByTestId('new-map-galaxies').check();
-    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
-    await page.getByTestId('new-map-name').fill('The Old Spiral');
-    await page.getByRole('button', { name: 'Make one now' }).click();
-    await page.getByTestId('galaxy-edit').waitFor();
+    // An older galaxy (its six numbers alone) brought into the studio and applied: its record, its arm names and its look as they were, a face.
+    await keptSix('The Old Spiral');
     const old = (await h.hook<Rec | null>('galaxyRecord'))!;
-    assert.equal(old.kept.v, undefined, 'made at once: today\'s galaxy');
+    assert.equal(old.kept.v, undefined, 'from before the studio');
     await page.getByTestId('galaxy-edit').click();
     await page.getByTestId('galaxy-studio').waitFor();
     await topic('middle');
@@ -1444,7 +1456,7 @@ async function main(): Promise<void> {
     const g = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy; });
     const arms = g.design.parts.find((p: { type: string }) => p.type === 'arms').values;
     assert.ok(arms.angular === 1 && arms.corners === 6 && arms.branch === 1 && arms.fleece === 0, `kept: ${JSON.stringify(arms)}`);
-    assert.equal(g.design.gen.look, 5, 'made with look 5');
+    assert.equal(g.design.gen.look, 6, 'made with today\'s look');
   });
 
   if (only('smooth')) await h.step('round and lens-shaped galaxies (D914): the smooth starts and the Sombrero; the kind before the spirals; Roundness and the middle\'s light', async () => {

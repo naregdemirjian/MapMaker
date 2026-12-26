@@ -98,7 +98,8 @@ export function atUsual(h: Held6): Held6 {
  */
 export interface Left6 { old: V3; aged: V3; young?: number; sooner?: { law: V3; old: readonly V3[]; aged: readonly V3[] } }
 
-export type PhotoKind = 'rays' | 'count' | 'stars' | 'sky' | 'tone';
+/** (`soft`, D3029: the rays of a soft picture. They pass through a few coarse cells: at the price of the finished galaxy's they had a third of their share of the card beside a render.) */
+export type PhotoKind = 'rays' | 'soft' | 'count' | 'stars' | 'sky' | 'tone';
 export type PhotoJob = MakeJob<PhotoKind>;
 type Values = Record<string, Value>;
 
@@ -182,8 +183,8 @@ const REDDER = (share: number): V3 => { const k = Math.min(Math.max(share - 0.22
 const thinDeepOf = (f: Facts6, e: Eye6): number => f.thinDeep + (Math.min(THREAD_DEEP + (THREADS_DEEP - THREAD_DEEP) * edgeOn(e), f.thinDeep) - f.thinDeep) * slight(f.unit);
 /** The rays' program for a galaxy with tints. */
 const TINTED = '#define TINTED\n';
-/** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures. */
-export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic }, o: { shift?: number; lifted?: Veil6 | null } = {}): PhotoJob {
+/** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures; `soft`: through the foundation alone. */
+export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic }, o: { shift?: number; lifted?: Veil6 | null; soft?: boolean } = {}): PhotoJob {
   const gl = card.gl, f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), fs = withParts(GLSL.RAYS_FS, parts(h, o.lifted) + (h.tint ? TINTED : '')), one = 1 / FULL_LIGHT, [dim, dimIn] = dimOf(f), pink = one * look.gas * f.print.pink * dim, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
   const values: Values = {
     ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), u_light: h.light, u_haze: h.haze, ...(h.tint ? { u_tint: h.tint } : {}), u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
@@ -194,7 +195,7 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
     u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [f.midDeep ?? MID_DEEP, (f.youngDeep ?? YOUNG_DEEP) * (1 + (h.lifted && o.lifted ? 1.3 * edgeOn(e) : 0)), thinDeepOf(f, e), f.knotDeep],          // (D3022, edge on: a thin bright layer of young light before the dust would show as a drawn line)
   };
   return {
-    kind: 'rays', units: e.width * e.height, step: e.width, weight: 1, ready: () => card.ahead(GLSL.WHOLE_VS, fs),
+    kind: o.soft ? 'soft' : 'rays', units: e.width * e.height, step: e.width, weight: 1, ready: () => card.ahead(GLSL.WHOLE_VS, fs),
     draw: (from, n) => {
       const p = card.program(GLSL.WHOLE_VS, fs);
       intoBoth(card, out.light, out.through); card.use(p, values); gl.bindVertexArray(emptyOf(card));
@@ -362,7 +363,7 @@ const BRIGHT = 64;
 /** A cautious first guess of what a unit costs (ms), without a graphics card and with one: measured in the test browser (four processor cores), raised by half; a card's a tenth of that. */
 export function guessPhotoCosts(soft: boolean): Record<PhotoKind, number> {
   const f = soft ? 1.5 : 0.15;
-  return { rays: 3e-3 * f, count: 3e-5 * f, stars: 2.2e-3 * f, sky: 200 * f, tone: 1.4e-5 * f };
+  return { rays: 3e-3 * f, soft: 2e-3 * f, count: 3e-5 * f, stars: 2.2e-3 * f, sky: 200 * f, tone: 1.4e-5 * f };
 }
 /** A photograph of a made galaxy: its pictures on the card, for one size, and the work of a whole still, in order. */
 export class Photo6 {

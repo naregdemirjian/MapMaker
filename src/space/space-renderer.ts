@@ -746,7 +746,7 @@ export class SpaceRenderer {
       const now = performance.now();
       if (!sight.since && r.draft && seenFrom(view) === sight.from && (view.chart || Math.abs(view.forward[2]) > SIGHT_UP)) { this.lastVolume = { samples: 0, done: false, ready: true, later: vol.later, coming: 0, ...making }; this.firstSight(ctx, view, sight.pic, look, transparent, 1); return true; }
       sight.since ||= now; const t = Math.min(1, (now - sight.since) / SIGHT_MS); s = t * t * (3 - 2 * t);
-      if (s === 1) { this.sight = null; this.between = null; this.pictureLayer = null; galaxyGL()?.forget(); sightPassed(); }
+      if (s === 1) { this.sight = null; this.between = null; this.pictureLayer = null; galaxyGL()?.forget(); sightPassed(v.galaxy); }
     }
     // (close: the texel of the close map in use, light-years, D435; 0 none.)
     this.lastVolume = { samples: r.samples, done: r.done && s === 1, ready: true, close: r.close, later: s < 1 ? undefined : vol.later, ...making, ...(s < 1 ? { coming: s } : {}) };

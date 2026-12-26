@@ -156,10 +156,10 @@ export async function finishGalaxy(work: GalaxySettings, name: string, spaceId: 
   return applyGalaxy(face ? { ...g, design: { ...g.design!, face } } : g, name, spaceId);
 }
 
-/** The face-on picture of a map's galaxy made once the map has its finished one, and kept with the map (no step of Undo). */
-async function faceLater(spaceId: string): Promise<void> {
+/** The face-on picture of a map's galaxy made once the map has its finished one, and kept with the map (no step of Undo). (D3029: also of one made at once, on the New map page.) */
+export async function faceLater(spaceId: string): Promise<void> {
   const projectId = store.projectId, now = (): GalaxySettings | null => { const sp = store.projectId === projectId ? store.world?.get('map_space', spaceId) : null; return (sp && spaceSettingsOf(sp)?.galaxy) || null; }, first = now(), shape = first && galaxyShapeKey(first);
-  if (!shape) return;
+  if (!shape || !draws6(first) || !galaxyVolume()) return;
   const same = (): boolean => { const g = now(); return !!g && galaxyShapeKey(g) === shape; };
   while (same() && !galaxyVolume()?.finished6(now()!)) await new Promise((r) => setTimeout(r, 1000));
   const g = now(), face = g && same() ? await galaxyFace(g, spaceId) : null;

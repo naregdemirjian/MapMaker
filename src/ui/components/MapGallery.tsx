@@ -27,6 +27,7 @@ import { NewStarMapForm } from '../star/StarDialogs.tsx';
 import { VIEWER } from '../shell/dock.ts';
 import { GALAXY_BETA } from './GalaxyStudio.tsx';
 import { readDraft } from '../drafts.ts';
+import { faceLater } from '../studio-drafts.ts';
 import { Icon } from './Icon.tsx';
 
 export type MapKind = 'earth' | 'round' | 'paleo' | 'planet' | 'sim' | 'flat' | 'region' | 'city' | 'starworld' | 'stars' | 'solar' | 'customsolar' | 'invented' | 'milkyway' | 'galaxy';
@@ -225,6 +226,8 @@ export function MapGallery() {
       ? s.execute((w) => cmd.createWorld(w, nameFor(kind, name), 6371.0088, 'natural-earth'))
       : s.execute((w) => cmd.createWorld(w, nameFor(kind, name), Number(km), 'none'));
     if (!id) return;
+    // (D3029: its picture for a computer without 3D graphics, as a studio galaxy's.)
+    if (kind === 'galaxy') void faceLater(id);
     if ((kind === 'flat' || kind === 'region' || kind === 'city') && onMap && s.world!.get('map_space', onMap)) {
       const link: MapLink = onAs === 'part' ? { kind: 'part' } : { kind: 'city', entity: onAs };
       try { s.execute((w) => linkMap(w, { spaceId: id, on: onMap, link })); } catch (e) { s.toast((e as Error).message, 'error'); }
