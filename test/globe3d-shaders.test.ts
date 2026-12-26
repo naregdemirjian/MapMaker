@@ -210,6 +210,30 @@ test('water, ice and snow mirror a star each in its own way, and the glint close
   assert.match(compositeShader('invented'), /float near = 1\.0 - smoothstep\(0\.3, 1\.2, length\(u_pC \+ x\) \/ u_Rg\);/);
 });
 
+test('no star is seen through lit air, and what lies before the sky takes its stars out of the eye\'s measure with it (D1223)', () => {
+  for (const k of KINDS) {
+    const src = compositeShader(k), from = src.indexOf('vec3 col = S + T * Lb;'), rule = src.slice(from, src.indexOf('g_sky *= 1.0 - lost;', from));
+    // Dots of the sky alone (a body, the ground and a star's face stay), and the upper air's own faint light hides none.
+    assert.ok(from > 0 && rule.includes('if (h.what == 0 && inAir(h)) {') && rule.includes('S - u_airglow * 9.0 * sqrt(u_Rg)') && rule.includes('col -= lost * T * g_sky;'), k);
+    const parts = SCENE_PARTS[k];
+    assert.equal(src.includes('g_sky *= 1.0 - hides;'), parts.includes('CLOUDS'), `clouds in ${k}`);
+    if (parts.includes('RINGS') && !parts.includes('FACES')) assert.ok(src.includes('g_sky *= 1.0 - ring.a;'), `rings in ${k}`);
+  }
+});
+
+test('a star\'s spots have a ragged heart and threads round it, finer than the picture\'s dots never, and one rule for one sun and several (D1224)', () => {
+  for (const k of KINDS) {
+    const src = compositeShader(k), parts = SCENE_PARTS[k];
+    assert.equal((src.match(/spotOn\(n, at, px, /g) ?? []).length, parts.includes('SUNS') ? 2 : parts.includes('STAR_FACE') ? 1 : 0, k);
+    if (!parts.includes('STAR_FACE')) continue;
+    const spot = src.slice(src.indexOf('vec2 spotOn('), src.indexOf('vec3 shadeStar('));
+    // Each of its two sets of threads fades by how many of the picture's dots one is wide.
+    assert.equal((spot.match(/1\.0 - smoothstep\(0\.25, 0\.6, (17|38)\.0 \* dots\)/g) ?? []).length, 2);
+    // The nearest spot is found in a loop that ends at a uniform, and drawn once after it (Direct3D would write out one drawn in the loop six times).
+    assert.ok(!/for \([^]*?spotOn\([^]*?\}/.test(src.slice(src.indexOf('vec3 shadeStar('), src.indexOf('vec2 spot = '))), k);
+  }
+});
+
 test('an invented planet\'s clouds have their height close in alone, and by the dots of the picture shown (D1087)', () => {
   const own = inventedWorld({ name: 'Own', R: 6371, tiltDeg: 10, dayHours: 24, yearDays: 365, au: 1, locked: false, pressureBar: 1, gravityEarth: 1, scaleHeightKm: 8 });
   const picture = {} as WebGLTexture, scenes = new Map<string, { broken?: boolean }>();

@@ -3,6 +3,38 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1224. A star's spots look like sunspots (26 December 2026)
+
+**Why.** Close by, a spot was a rounded square with a flat dark hole and a soft brown rim (found in step 6b's film).
+**What.** As on the Sun: a ragged dark heart, where the star's field stands straight out and no heat comes up, and round it threads of gas that lean outward and
+fray both its edges; a spot is a little redder than the skin round it, as cooler gas is, and has none of the skin's grain. Threads finer than the picture's dots
+are left out, so from afar it is an uneven dark patch, as in NASA's pictures of the whole Sun (PIA19876). Where the spots are and how large is as it was.
+One rule for a single star and for several.
+**Not kept**: threads coarse and strong (a sunflower); loose small dark dots round it (real, but they looked like crumbs).
+**Known.** Beside a brighter sun a star's face is burnt out close by and its spots are faint, as before. The real Sun keeps its photograph.
+
+### D1223. No star shines through the day's blue edge (26 December 2026)
+
+**Why.** From low orbit stars and the band stood in the blue of the lit air. The rule of D1204 hides them by day on the ground alone, for the whole picture.
+**What.** Along each line of sight: where the air before the sky is as bright as four thousandths of white ground under that star, half a star's light is lost,
+and in the blue all of it. They fade softly toward it and stand as before in the black over it, on the night side, and in the airglow. This is on every world
+with air, so on the Earth and the real planets too: a mend, meant. At dusk on the ground the stars come out first away from the glow.
+**With it**: what lies before the sky (clouds, rings) now takes the sky's light behind it out of the eye's measure too. A cloud over the near sea's glint (D1221) was left
+out of it with the glint.
+**Checked** before beside now: 60 and 410 km, day, dusk, toward the set star, night, the airglow in both cameras, 3 km over the ground.
+
+### D1222. The real Earth's pictures are brought only where the Earth is shown (26 December 2026)
+
+**Why.** Every globe held them, some 390 MB of the card with the Moon's, an invented planet's too, which never shows them.
+**What.** A globe opens with the stars, the Sun and a small Earth (512 dots, 1 MB). The Earth's own pictures come when it is chosen, or with a system of one's own
+that has a map of the real Earth among its worlds (before anyone flies there; without the real Moon's), once, and stay. Until they have come the Earth is drawn
+by its own program with the small picture, its clouds in it, and grows sharp when they have: it is seen at once, without the grey ball. A still, a film
+and the speed test wait for them.
+**Measured** (this machine, software drawing). *Memory on the card*: a system of one's own 480 MB, now 133; with its first world shown 511, now 170. *Opening* an
+invented planet's globe: its first picture after 4.3 s, now 2.6; the Earth's as before. *Going to the Earth*: on a globe opened at Mars 33 ms before, now 41 ms
+to the small Earth, sharp after 4.1 to 4.6 s (the first time only; then 22 ms). The page's own work is held at most 0.11 s at a time meanwhile. A real card
+is a guess: about as long as the Earth's globe takes to open there.
+
 ### D1221. Water, ice and snow each mirror a star in their own way (26 December 2026)
 
 **Why.** Close by, the Sun on the sea was a grey smudge, a twelfth as bright as white ground; in NASA's photographs it is the brightest thing in view. Ice under a

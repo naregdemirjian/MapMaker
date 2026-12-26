@@ -11,7 +11,7 @@ import { darkTarget, darkMost, darkMore, easeEye, EYE_HOLDS, NIGHT_SHOWN, LAMP_F
 import { DAY_ROWS, DAY_STEPS, declinationAt, glows, monthsAt, noonK, placePicture, storedHeat, type HeatSpec } from './heat.ts';
 import { prepareSteps, prepareWeather, weatherSteps, type Weather, type WeatherFields, type WeatherSpec } from './weather.ts';
 import { WeatherMaker, cloudPictureWidth, type CloudJob } from './weather-gl.ts';
-import { loadEarth, loadWorld, type Progress } from './assets.ts';
+import { loadSky, loadEarth, loadMoon, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toOwn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
 import { mapAir } from './air.ts';
 import { aroundAt, nextMeeting, type Around, type Meeting, type Pair, type Sun, type SystemOf } from './bodies.ts';
@@ -318,13 +318,48 @@ export class GlobeView {
 
   /** Loads the pictures (once); the globe is drawn as soon as they and the shaders are ready. */
   async load(): Promise<void> {
-    const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
-    this.earthHigh = await loadEarth(this.renderer, frame, (p) => this.o.onProgress?.(p));
+    const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r())), total = this.settings.world === 'earth' ? 9 : 3;
+    let done = 0;
+    const step = (what: string) => this.o.onProgress?.({ done: ++done, total, what });
+    this.o.onProgress?.({ done, total, what: 'Reading the pictures' });
+    // (All of it is asked for at once, and sent to the card as it comes: the Earth's own only where it is the world shown.)
+    await Promise.all([loadSky(this.renderer, frame, step), this.settings.world === 'earth' ? this.bringEarth(true, step) : null]);
+    step('Ready');
     await this.worldPictures();
     // (The shaders were given to the card first; they may still be preparing.)
     while (!this.disposed && !this.renderer.ready(this.scene())) await frame();
     this.loaded = true;
     this.invalidate();
+  }
+  /**
+   * (D1222) The real Earth's pictures (its ground, relief, heights, clouds and lights; `moon`: its Moon's too) are brought when a world is
+   * shown that has them, once, and stay: the Earth itself, or a world of a system's that wears it. (Before, every globe held them.) Until
+   * they have all come the Earth is drawn with a small picture of itself, so it is seen as soon as it ever was.
+   */
+  private bringEarth(moon: boolean, step: (what: string) => void = () => {}): Promise<unknown> {
+    const r = this.renderer, frame = () => new Promise<void>((go) => requestAnimationFrame(() => go()));
+    this.earthComing ??= loadEarth(r, frame, step).then((h) => { this.earthHigh = h; this.touch(); });
+    if (moon) this.moonComing ??= loadMoon(r, frame, step).then(() => { this.moonThere = true; this.touch(); });
+    return Promise.all([this.earthComing, moon ? this.moonComing : null]);
+  }
+  private earthComing: Promise<void> | null = null;
+  private moonComing: Promise<void> | null = null;
+  private moonThere = false;
+  /** ...and whether the world shown waits for them (a still waits with it). */
+  private earthWaits(): boolean {
+    const e = this.settings.world === 'earth';
+    return e ? !this.earthHigh || !this.moonThere : !this.earthHigh && !!this.sys && !!this.sys.sys.seat(this.sys.at)?.world?.wears;
+  }
+  /** ...waited for: by a still, a film, the speed test. */
+  async earthHere(): Promise<void> { if (this.earthWaits()) await this.bringEarth(this.settings.world === 'earth'); }
+  /** ...asked for, once the globe is open; it says so where they cannot be read. */
+  private earthSoon(moon: boolean, then?: () => void): void {
+    this.bringEarth(moon).then(() => { if (!this.disposed) then?.(); }, (e) => {
+      this.earthComing = this.moonComing = null;
+      if (this.disposed) return;
+      console.error(e);
+      this.o.onError?.(e instanceof Error ? e.message : String(e));
+    });
   }
 
   /** Changes settings; the globe is drawn again. */
@@ -338,6 +373,7 @@ export class GlobeView {
     if (s.time !== undefined && this.settings.world === was && !this.path && !this.anim) this.view = this.onWith(t0, this.settings.time);
     if (s.time !== undefined) this.timeReported = s.time;
     if (this.settings.world !== was) this.foreseeBodies();
+    if (this.settings.world === 'earth' && was !== 'earth') this.earthSoon(true);
     if (this.settings.world !== was || (this.dressed().rings && !ringsWere)) void this.worldPictures();
     this.touch();
   }
@@ -673,6 +709,8 @@ export class GlobeView {
     next.course.ring = (id) => { const r = this.looks.get(id); return r?.rings ? r.ringOuter : id === this.ringsFor ? PLAIN_LOOK.ringOuter : 0; };
     this.sys = next; this.home = o.home ?? null;
     for (const b of own.space.bodies) this.dressFace(b.id);
+    // (D1222) A system with the real Earth among its worlds: its pictures are brought before anyone flies there.
+    if (!this.earthHigh && !this.earthComing && own.space.bodies.some((b) => own.seat(b.id)?.world?.wears)) this.earthSoon(false);
     this.wearHere();
     if (this.ringed()) void this.worldPictures();
     let fitted = false;
@@ -951,10 +989,11 @@ export class GlobeView {
     this.touch();
     return true;
   }
-  /** (D1187) The same for a world that wears the real Earth, whose pictures are on the card from the globe's start: nothing is made or kept for it. False: they are not there yet, or no such world is. */
+  /** (D1187) The same for a world that wears the real Earth: nothing is made for it. (D1222) Its pictures are brought the first time, and laid when they have come. False: not there yet, or no such world is. */
   layEarth(body: number): boolean {
-    const world = this.sys?.sys.seat(body)?.world, t = this.renderer.tex;
-    if (!world?.wears || !t.day || !t.nrm) return false;
+    const world = this.sys?.sys.seat(body)?.world;
+    if (!world?.wears) return false;
+    if (!this.earthHigh) { this.earthSoon(false, () => { this.layEarth(body); }); return false; }
     const b = this.bag(body);
     if (b.invented === world) return true;
     b.invented = world; b.key = `${b.mark}earth`;
@@ -1466,7 +1505,10 @@ export class GlobeView {
     }
     const look = this.look(), photo = look === 'photo' || look === 'tint' || look === 'night';
     // (D447) The invented planet: its own colours and relief (none until made), no clouds, lights or Moon.
-    const out: Partial<Record<Slot, WebGLTexture>> = own ? { u_stars: this.glow, u_sunTex: t.sun } : { u_day: t.day, u_nrm: t.nrm, u_stars: this.glow, u_sunTex: t.sun };
+    const out: Partial<Record<Slot, WebGLTexture>> = { u_stars: this.glow, u_sunTex: t.sun };
+    // (D1222: the Earth, while its pictures are on their way, small, its clouds in it.)
+    const come = !own && !!this.earthHigh;
+    if (come) { out.u_day = t.day; out.u_nrm = t.nrm; } else if (!own && t['earth:small']) out.u_day = t['earth:small'];
     if (own && t[this.mine('world:invented')] && this.worn.invented) { out.u_day = t[this.mine('world:invented')]; out.u_nrm = t[this.mine('nrm:invented')]; }
     else if (own && t[this.mine('world:coming')]) out.u_day = t[this.mine('world:coming')];
     // (D1187) A world of the user's own system that wears the real Earth: the Earth's own pictures, its clouds' photograph and its lights with them.
@@ -1475,13 +1517,13 @@ export class GlobeView {
     // (D1008) Its heat's pictures, where made for the moment (heatFor).
     if (own && t[this.mine('heat:place')]) { out.u_heat = t[this.mine('heat:place')]; if (t[this.mine('heat:day')]) out.u_heatDay = t[this.mine('heat:day')]; }
     // (The looks lit by a lamp have no clouds and no night: their pictures are not read.)
-    if (!own && clouds && photo) out.u_clouds = this.weatherTrial && w.id === 'earth' ? t[this.mine('clouds:invented')] : t.clouds;
+    if (come && clouds && photo) out.u_clouds = this.weatherTrial && w.id === 'earth' ? t[this.mine('clouds:invented')] : t.clouds;
     // (D1060) The invented planet's own weather, once its picture is made.
     if (own && this.worn.invented && this.worn.weather && clouds && photo && t[this.mine('clouds:invented')]) out.u_clouds = t[this.mine('clouds:invented')];
     // (D1087) ...and beside it, once made, the picture of its clouds with height.
     if (this.cloudsDeep && out.u_clouds && out.u_clouds === t[this.mine('clouds:invented')] && t[this.mine('clouds:height')]) out.u_cloudsHigh = t[this.mine('clouds:height')];
-    if (!own && t.night && photo) out.u_night = t.night;
-    if (!own && t.moon) { out.u_moonCol = t.moon; out.u_moonNrm = t.moonNrm; }
+    if (come && photo) out.u_night = t.night;
+    if (!own && this.moonThere) { out.u_moonCol = t.moon; out.u_moonNrm = t.moonNrm; }
     const need = this.sys && this.worn.body !== this.home ? null : mapPictureOf(look);
     if (need && this.maps.base.kind === need && t.overlay) out.u_overlay = t.overlay;
     if (need && this.maps.detail.kind === need && t.ovDetail) out.u_ovDetail = t.ovDetail;
@@ -1643,7 +1685,7 @@ export class GlobeView {
     // (D1169) ...the camera is at rest in its system, and every picture that was made for one of its worlds has come.
     if (this.sys && (this.sys.flight || this.sys.eyeS !== null || [...this.bags.values()].some((b) => b.invented && b.came < 1) || [...this.faces.values()].some((f) => f.layer >= 0 && f.came < 1))) return false;
     // (D1135) ...its rings' picture is there, and the drawing with the worlds round it.
-    if (this.ringsWait() || this.renderer.ballsWait()) return false;
+    if (this.ringsWait() || this.renderer.ballsWait() || this.earthWaits()) return false;
     // (D1060) ...and an invented planet's clouds are made, where it has or may yet get any.
     if ((w.id === 'invented' || this.weatherTrial) && (this.worn.weatherAwaited || this.cloudsShown() === 'making')) return false;
     if (this.settings.camera !== 'eye') return true;
@@ -1987,6 +2029,7 @@ export class GlobeView {
    * run waits for it to finish): milliseconds a frame. Nothing else is drawn meanwhile.
    */
   async speedTest(sizes: Array<[number, number]>, frames = 24, onRow?: (r: SpeedRow) => void): Promise<SpeedRow[]> {
+    await this.earthHere();
     if (this.busy || !this.loaded) return [];
     this.busy = true;
     const rows: SpeedRow[] = [];
@@ -2026,6 +2069,7 @@ export class GlobeView {
   async picture(W: number, H: number, over?: (ctx: CanvasRenderingContext2D, at: C.Projector, W: number, H: number, far: FarCamera) => void): Promise<Blob> {
     // (D1135) The rings' picture first, where it is still on its way.
     if (this.ringsWait()) await this.worldPictures();
+    await this.earthHere();
     // (D1186) No sky caught half way between two.
     this.skyTurns(0, true);
     this.cloudsFor(this.settings.time, W, H, this.view);

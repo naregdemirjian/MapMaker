@@ -55,7 +55,7 @@ const opened = async () => {
     await page.waitForFunction(() => { const s = window.__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g) : null; return !!c && String(c.key).startsWith('ground:'); }, null, { timeout: 3600000, polling: 1000 }); log('ground coloured'); await wait(page, 4000);
   }
   if (!(await page.getByTestId('globe-panel').count())) { await page.getByTestId('view-button').click(); await wait(page, 400); await page.getByTestId('view-globe').click(); }
-  await page.getByTestId('globe-look-quick').waitFor({ timeout: 60000 }); await page.getByTestId('globe-look-quick').selectOption('photo').catch(() => {});
+  await page.getByTestId('globe-camera').waitFor({ timeout: 60000 }); if (await page.getByTestId('globe-look-quick').count()) await page.getByTestId('globe-look-quick').selectOption('photo').catch(() => {});
   await ready(); log('open:', await page.evaluate(() => { const g = window.__mapmaker.store, sp = g.world?.get('map_space', g.spaceId), t = sp && g.terrainOf(sp)?.grid; return `${window.__globe.light().text}${t ? ` · heights ${t.width} x ${t.height}` : ''}`; }));
 };
 // What the page is told of a shot: its camera and its moment, by the frame's own numbers.

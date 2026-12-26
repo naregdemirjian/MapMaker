@@ -761,7 +761,7 @@ async function refreshWorld(v: GlobeView): Promise<boolean> {
     awaitFaces();
     return false;
   }
-  // (D1187) A map of the real Earth: the globe has its pictures from the start.
+  // (D1187) A map of the real Earth: the globe's own pictures of it (brought when first wanted, D1222).
   if (earthMap(map)) {
     ++inventedJob;
     v.layEarth(id);
@@ -1327,6 +1327,7 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
   const time0 = o.path === 'shadow' ? state.settings.time - (o.seconds * o.speed * 1000) / 2 : state.settings.time;
   await heatComing;
   await weatherComing;
+  await view?.earthHere();
   if (!view) return;
   const v = view, start = v.beginFilm(o.path, time0, plan.width / plan.height);
   if (!start) return;

@@ -272,6 +272,8 @@ const RAY = `vec3 rayOf(vec2 p) {
 
 /** (D1221) How rough the sea is close by (the slopes of its waves at some 5 m a second of wind; from afar `glintRough`, 0.25). */
 const SEA_NEAR = 0.16;
+/** (D1223) How bright lit air is, as a share of white ground squarely lit, where half of a star's light behind it is lost to the eye. */
+const STARS_LOST = 0.004;
 const SCENE_COMMON = `
 precision highp sampler2D;
 ${MEDIUM}
@@ -1653,6 +1655,19 @@ vec3 shadeMoon(vec3 y, vec3 rd) {
 #endif
 
 #ifdef STAR_FACE
+// (D1224) A star's spot (sp: where it is, and w how wide from its middle; px: a dot of the picture there; off: its star's own lot): x how much of the light is
+// left, y how far the place is the spot's. As on the Sun: where the star's field stands straight out of it no heat is carried up (the dark heart); round that
+// the field leans outward and the gas lies along it in threads, which fray both edges. Threads finer than the picture's dots are left out.
+vec2 spotOn(vec3 n, vec4 sp, float px, vec3 off) {
+  vec3 q = (n - sp.xyz) / sp.w;
+  float r = length(q); vec3 e = q / max(r, 1e-4);
+  float uneven = 0.34 * gnoise(q * 1.3 + off) + 0.2 * gnoise(q.zxy * 2.9 + off.yzx) + 0.13 * gnoise(q.yzx * 6.7 + off.zxy);
+  float dots = px / (sp.w * max(r, 0.3));
+  float threads = (1.0 - smoothstep(0.25, 0.6, 17.0 * dots)) * gnoise(e * 17.0 + sp.xyz * (4.5 * r) + off) + 0.8 * (1.0 - smoothstep(0.25, 0.6, 38.0 * dots)) * gnoise(e * 38.0 + sp.xyz * (8.0 * r) + off.zxy);
+  float s = r + uneven, heart = 1.0 - smoothstep(0.42, 0.50, s + 0.05 * threads), whole = 1.0 - smoothstep(0.84, 0.97, s + 0.10 * threads);
+  return vec2(mix(1.0 - whole * (0.37 - 0.13 * threads), 0.25, heart * whole), whole);
+}
+
 // (D1001, D1006) An invented star's face, drawn by rule: darker and redder toward its edge, the more the cooler it
 // is; a cool star's skin boils: grain, its cells as wide as the star's gravity and temperature make them, drawn only
 // where a cell is wider than a dot of the picture (on the largest cool giants; a dwarf's are a thousand across its
@@ -1661,22 +1676,21 @@ vec3 shadeStar(vec3 s, vec3 rd) {
   vec3 n = normalize(s);
   float mu = max(dot(n, -rd), 0.0);
   float ld = 1.0 - u_starFace.x * (1.0 - mu);
-  vec3 limb = mix(u_starLimb, vec3(1.0), pow(mu, 0.6));
-  float f = 1.0;
-  vec3 q = n * u_starGrain.x + u_starOff;
-  float fine = u_starGrain.y * (1.0 - smoothstep(0.3, 0.7, max(length(dFdx(q)), length(dFdy(q)))));
-  // (Its grain: bright cells with darker lanes between them, as a boiling skin's.)
-  if (fine > 0.0) f *= 1.0 + fine * (smoothstep(0.0, 0.35, abs(gnoise(q))) - 0.7 + 0.5 * gnoise(q * 0.41 + 7.0));
+  float f = 1.0, px = max(length(dFdx(n)), length(dFdy(n))), near = 1.6;
+  vec4 at = vec4(0.0);
   for (int i = 0; i < 6; i++) {
     if (i >= u_starSpotN) break;
     vec4 sp = u_starSpots[i];
-    float d = length(n - sp.xyz);
-    if (d < sp.w * 1.6) {
-      d += 0.22 * sp.w * gnoise(n * (2.5 / sp.w) + u_starOff);
-      f *= 1.0 - 0.38 * smoothstep(sp.w, 0.72 * sp.w, d) - 0.37 * smoothstep(0.5 * sp.w, 0.36 * sp.w, d);
-    }
+    float d = length(n - sp.xyz) / sp.w;
+    if (d < near) { near = d; at = sp; }
   }
-  float sh = ld * f;
+  vec2 spot = at.w > 0.0 ? spotOn(n, at, px, u_starOff) : vec2(1.0, 0.0);
+  vec3 limb = mix(u_starLimb, vec3(1.0), pow(mu, 0.6) * (1.0 - 0.45 * spot.y));   // (a spot's gas is cooler, as its edge's is)
+  vec3 q = n * u_starGrain.x + u_starOff;
+  float fine = u_starGrain.y * (1.0 - smoothstep(0.3, 0.7, max(length(dFdx(q)), length(dFdy(q)))));
+  // (Its grain: bright cells with darker lanes between them, as a boiling skin's.)
+  if (fine > 0.0) f *= 1.0 + fine * (1.0 - spot.y) * (smoothstep(0.0, 0.35, abs(gnoise(q))) - 0.7 + 0.5 * gnoise(q * 0.41 + 7.0));
+  float sh = ld * f * spot.x;
   if (u_starFace.y != 1.0) sh = pow(max(sh, 0.0), u_starFace.y);
   return u_sunL * sh * limb;
 }
@@ -1688,19 +1702,18 @@ vec3 shadeStar(vec3 s, vec3 rd) {
 vec3 shadeFace(int i, vec3 s, vec3 rd) {
   vec3 n = normalize(s), off = u_faceO[i].xyz;
   vec4 K = u_faceK[i];
-  float mu = max(dot(n, -rd), 0.0), f = 1.0 - u_faceT[i].w * (1.0 - mu);
-  float fine = K.y * (1.0 - smoothstep(0.3, 0.7, 2.0 * u_tanHalf / u_res.x * length(u_faceC[i].xyz) / u_faceC[i].w * K.x / max(mu, 0.05)));
-  if (fine > 0.0) { vec3 q = n * K.x + off; f *= 1.0 + fine * (smoothstep(0.0, 0.35, abs(gnoise(q))) - 0.7 + 0.5 * gnoise(q * 0.41 + 7.0)); }
+  float mu = max(dot(n, -rd), 0.0), f = 1.0 - u_faceT[i].w * (1.0 - mu), near = 1.6;
+  float px = 2.0 * u_tanHalf / u_res.x * length(u_faceC[i].xyz) / u_faceC[i].w / max(mu, 0.05), fine = K.y * (1.0 - smoothstep(0.3, 0.7, px * K.x));
+  vec4 at = vec4(0.0);
   if (i < 3) for (int j = 0; j < 6; j++) {
     vec4 sp = u_faceSpots[6 * i + j];
     if (sp.w <= 0.0) break;
-    float d = length(n - sp.xyz);
-    if (d < sp.w * 1.6) {
-      d += 0.22 * sp.w * gnoise(n * (2.5 / sp.w) + off);
-      f *= 1.0 - 0.38 * smoothstep(sp.w, 0.72 * sp.w, d) - 0.37 * smoothstep(0.5 * sp.w, 0.36 * sp.w, d);
-    }
+    float d = length(n - sp.xyz) / sp.w;
+    if (d < near) { near = d; at = sp; }
   }
-  return u_faceL[i].rgb * pow(max(f, 0.0), K.z) * mix(u_faceT[i].rgb, vec3(1.0), pow(mu, 0.6));
+  vec2 spot = at.w > 0.0 ? spotOn(n, at, px, off) : vec2(1.0, 0.0);
+  if (fine > 0.0) { vec3 q = n * K.x + off; f *= 1.0 + fine * (1.0 - spot.y) * (smoothstep(0.0, 0.35, abs(gnoise(q))) - 0.7 + 0.5 * gnoise(q * 0.41 + 7.0)); }
+  return u_faceL[i].rgb * pow(max(f * spot.x, 0.0), K.z) * mix(u_faceT[i].rgb, vec3(1.0), pow(mu, 0.6) * (1.0 - 0.45 * spot.y));
 }
 #endif
 
@@ -2445,7 +2458,7 @@ vec3 lightOf(Hit h, vec3 rd) {
 #ifdef RING_ONCE
   g_ring = ring; g_ringAt = tr;
 #endif
-  if (ring.a > 0.0 && !(inAir(h) && tr < h.ta.x)) Lb = mix(Lb, ring.rgb, ring.a);
+  if (ring.a > 0.0 && !(inAir(h) && tr < h.ta.x)) { Lb = mix(Lb, ring.rgb, ring.a); g_sky *= 1.0 - ring.a; }
 #endif
 #ifdef CLOUDS
   // Clouds over the ground (and over space, at the limb). (D1060: none where a world with pictures has no clouds'
@@ -2467,6 +2480,7 @@ vec3 lightOf(Hit h, vec3 rd) {
     vec3 xO = vec3(0.0), inO = vec3(0.0);
 #endif
     vec3 cpC2; vec2 tc = sphere(u_pC, rd, u_Rg + u_cloudH, cpC2);
+    float hides = 0.0;
 #ifdef DEEP
     if (deep < 1.0) {
 #endif
@@ -2516,6 +2530,7 @@ vec3 lightOf(Hit h, vec3 rd) {
 #else
       Lb = mix(Lb, shadeCloud(xc, rd, l, c, tilt, 0.0, 1.0), a);
 #endif
+      hides = a;
     }
 #ifdef DEEP
     }
@@ -2525,6 +2540,7 @@ vec3 lightOf(Hit h, vec3 rd) {
       vec3 Ld = cloudsDeep(h, rd, l, Lb0, tcH, cpH, footH, xQ, inQ);
       if (one) {
         float wO = inO.x * (1.0 - deep), wN = inQ.x * deep, a1 = wO + wN;
+        hides = a1;
         if (a1 > 0.0) Lb = mix(Lb0, shadeCloud((wO * xO + wN * xQ) / a1, rd, l, (wO * inO.y + wN * inQ.y) / a1, (wO * inO.z + wN * inQ.z) / a1, wN / a1, 1.0), a1);
 #ifdef SUNS
         if (a1 > 0.0) { vec3 xm = (wO * xO + wN * xQ) / a1; Lb += a1 * cloudSuns(xm, rd, (wO * inO.y + wN * inQ.y) / a1, normalize(xm), wN / a1, 1); }
@@ -2532,12 +2548,13 @@ vec3 lightOf(Hit h, vec3 rd) {
 #ifdef BALLS
         g_deep = inQ.xy;
 #endif
-      } else Lb = mix(Lb, Ld, deep);
+      } else { Lb = mix(Lb, Ld, deep); hides = mix(hides, inQ.x, deep); }
 #ifdef BALLS
       g_veil = vec2(mix(g_veil.x, g_deep.x, deep), (g_veil.x * g_veil.y * (1.0 - deep) + g_deep.x * g_deep.y * deep) / max(mix(g_veil.x, g_deep.x, deep), 1e-6));
 #endif
     }
 #endif
+    g_sky *= 1.0 - hides;
   }
 #endif
 #ifdef BALLS
@@ -2751,6 +2768,13 @@ void main() {
   if (h.what >= 3) Lb = g_far.rgb + (1.0 - g_far.a) * Lb;
 #endif
   vec3 col = S + T * Lb;
+  // (D1223) No star is seen through lit air: they fade where the air before them is as bright as some thousandths of white ground under the star, and are gone in the day's
+  // blue edge (near the ground they stood in it). The upper air's own faint light (at most some 560 km of it lie on a line of sight, on the Earth) hides none.
+  if (h.what == 0 && inAir(h)) {
+    const vec3 seen = vec3(0.2126, 0.7152, 0.0722);
+    float veil = max(dot(S - u_airglow * 9.0 * sqrt(u_Rg), seen), 0.0) * PI / max(dot(u_sunE, seen) * ${STARS_LOST.toFixed(4)}, 1e-9), lost = veil * veil / (1.0 + veil * veil);
+    col -= lost * T * g_sky; g_sky *= 1.0 - lost;
+  }
 #ifdef RINGS
   // (D447) Rings in front of the air, over it.
 #ifdef RING_ONCE
