@@ -108,8 +108,14 @@ export class View6 {
   get later(): number { return performance.now() - this.changed < MOVING_MS || this.was || this.job?.what === 'tone' ? 0 : LATER_MS; }
   /** Its galaxy for a picture other than the map's view, if it is this one (`make`: it has none yet); null: that picture has one of its own made. */
   lend(key: string, make: () => Galaxy6): Galaxy6 | null { if (this.parked?.key === key && this.galaxy?.key !== key) this.turnTo(this.parked); const g = (this.galaxy ??= make()); if (g.key !== key || g.error) return null; g.aim('whole'); return g; }
-  /** Whether the map's view moves, or moved a moment ago, or a dial of the studio's was turned that no picture shows yet: small pictures wait then. */
-  get moves(): boolean { const now = performance.now(); return now - this.changed < 3 * MOVING_MS || (now - this.asked < 1000 && (now - this.turned < 3 * MOVING_MS || !this.answered)); }
+  /**
+   * Whether the map's view moves, or moved a moment ago, or a dial of the studio's was turned that no picture shows yet: small pictures wait then; and (D3029) while a map just opened has not
+   * shown its galaxy with all its shapes: they ask for the card every few ms, and could have it for themselves for ten seconds while the map stood empty.
+   */
+  get moves(): boolean {
+    const now = performance.now(), studio = now - this.asked < 1000;
+    return now - this.changed < 3 * MOVING_MS || (studio ? now - this.turned < 3 * MOVING_MS || !this.answered : now - this.looked < 1000 && !!this.galaxy && !this.galaxy.error && (!this.is || this.is.of.faint));
+  }
   /** Whether what is shown is of the galaxy as its dials are now. */
   private get answered(): boolean { const g = this.galaxy; return !!g && !this.coming && !!this.is && this.is.of === g.now && !!g.now; }
   /** Something went wrong with this galaxy: it is drawn as before look 6. */
