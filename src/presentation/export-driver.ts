@@ -190,7 +190,7 @@ export function scaledBytes(bytes: number, times: number): number { return bytes
  * most 960 pixels wide and its size worked up from that (scaledBytes): drawing it at full size took
  * twice as long, in the middle of work on the shot. Real frames vary, so this is an estimate.
  */
-export async function estimateExportBytes(world: World, engine: Engine, shot: ShotSettings, passNames: string[], scale = 1): Promise<number> {
+export async function estimateExportBytes(world: World, engine: Engine, shot: ShotSettings, passNames: string[], scale = 1, gone?: () => boolean): Promise<number> {
   // A video (D121): its bit rate over its length.
   if (isVideoFormat(shot.format)) return videoBytes(Math.max(16, Math.round(shot.width * scale)), Math.max(16, Math.round(shot.height * scale)), shot.fps, shot.frames, shot.videoQuality);
   const defs = passDefsFor(world, shot).filter((d) => passNames.includes(d.name));
@@ -212,6 +212,7 @@ export async function estimateExportBytes(world: World, engine: Engine, shot: Sh
   const detail = await detailForFrame(world, shot, frame, w, h, terrain);
   let perFrame = 0;
   for (const def of defs) {
+    await galaxyStillReady(world, shot, frame, def, w, h, gone); if (gone?.()) return 0;
     renderFrame(ctx, renderer, world, engine, shot, frame, def, w, h, basemap, terrain, detail);
     const blob = await canvas.convertToBlob({ type: 'image/png' });
     perFrame += blob.size;
@@ -656,9 +657,15 @@ export function galaxyNeedAt(world: World, shot: ShotSettings, frame: number, de
   return galaxyNeedOf(galaxy, settings.look, view, transparent ?? (all ? shot.transparent : !def.background));
 }
 
+/** (D3030) The galaxy of a frame that is not drawn through the one final path (the estimate of a shot's size; "Draft (as today)" of a galaxy kept from before) made before the frame is, the page going on meanwhile. */
+async function galaxyStillReady(world0: World, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, gone?: () => boolean): Promise<void> {
+  const need = galaxyNeedAt(shotLooksAt(world0, shot, frame), shot, frame, def, width, height);
+  if (need) await galaxyVolume()?.stillSoon(need.galaxy, need.look, need.view, 1, need.alpha, GALAXY_STILL_SAMPLES, gone);
+}
+
 /** (D910) A frame's galaxy drawn through the one final path before the frame is drawn, where the shot asks for it. */
 async function galaxyFrameReady(frames: GalaxyFrames | null, world0: World, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number): Promise<void> {
-  if (!frames) return;
+  if (!frames) return galaxyStillReady(world0, shot, frame, def, width, height);
   const needAt = (at: number): GalaxyNeed | null => galaxyNeedAt(shotLooksAt(world0, shot, at), shot, at, def, width, height), need = needAt(frame);
   // (D3014: where the camera moves, look 6 is told of the frames before and after this one)
   const own = need && draws6(need.galaxy) ? JSON.stringify(cameraAt(shot, frame)) : '', other = (at: number) => { const n = JSON.stringify(cameraAt(shot, at)) === own ? null : needAt(at); return n && shotOf(n.view, 1); };
@@ -679,7 +686,8 @@ export function galaxyFramesOfShot(world: World, shot: ShotSettings, isCancelled
 export async function galaxySmallReady(world: World, shot: ShotSettings, frame: number, width: number, height: number): Promise<void> {
   const settings = shot.spaceSeen ?? spaceSettingsOf(world.get('map_space', shot.spaceId)), scene = spaceScene(settings, timeAt(shot, frame)), galaxy = scene.galaxy, camera = cameraAt(shot, frame), look = settings?.look, render = currentRender(galaxy);
   if (render && isPictureCamera(camera)) return preloadImages([render.file]);
-  if (!galaxy || !draws6(galaxy)) return;
+  if (!galaxy) return;
+  // (D3030: one of the looks before too, which took the page's time as it was drawn.)
   await galaxyVolume()?.thumbSoon(galaxy, appearanceOf(galaxy.appearance), makeSpaceView(camera, width, height, spaceReach(scene, width, height, camera.rotation), !!look?.chart || !!scene.row, galaxyLens(galaxy)), { over: true, alpha: galaxyAlpha(look, shot.transparent) });
 }
 

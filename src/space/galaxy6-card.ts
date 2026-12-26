@@ -62,6 +62,8 @@ export class Card6 {
     }
     return !this.beside || gl.isContextLost() || !!gl.getProgramParameter(b.p, this.beside.COMPLETION_STATUS_KHR);
   }
+  /** (D3030) Whether any program begun is not ready yet: asked by the computer test, once a frame. */
+  get making(): boolean { return !!this.beside && !this.gl.isContextLost() && [...this.begun.values()].some((b) => !this.gl.getProgramParameter(b.p, this.beside!.COMPLETION_STATUS_KHR)); }
   /** A program from its two shaders, made once (an error says which failed). */
   program(vs: string, fs: string): Program {
     const kept = this.programs.get(vs + fs);

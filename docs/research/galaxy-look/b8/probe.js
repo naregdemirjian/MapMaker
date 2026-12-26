@@ -50,6 +50,8 @@
   // how long the page stands still
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) T.long.push([Math.round(e.startTime - T.t0), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: false }); } catch { /* not told here */ }
   let last = 0; const frame = (t) => { if (last) { const g = t - last; T.frames++; if (g > 50) T.gaps.push([Math.round(last - T.t0), Math.round(g)]); } last = t; requestAnimationFrame(frame); }; requestAnimationFrame(frame);
+  // how many pictures a program reads (Direct3D gives sixteen at most)
+  const READS = new Set([0x8b5e, 0x8b5f, 0x8b60, 0x8b62, 0x8dc1, 0x8dc4, 0x8dca, 0x8dcb, 0x8dcf, 0x8dd2, 0x8dd3, 0x8dd7]), reads = (x) => { const gl = x.card.gl; let n = 0; if (own.isContextLost.call(gl) || !own.getProgramParameter.call(gl, x.p, gl.LINK_STATUS)) return -1; for (let i = own.getProgramParameter.call(gl, x.p, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const u = own.getActiveUniform.call(gl, x.p, i); if (u && READS.has(u.type)) n += u.size; } return n; };
   window.__b8 = {
     /** Starts again; how many timings are still on their way. */
     start() { T = fresh(); most = bytes; }, waiting: () => waiting, mark(name) { T.marks.push([name, Math.round(now() - T.t0)]); }, timing(v) { timed = v; }, timers: () => all.map((c) => !!c.ext),
@@ -57,7 +59,7 @@
       poll(); const m = performance.memory;
       return { ms: now() - T.t0, draws: [...T.draws].map(([k, v]) => [k, v.ms, v.n, v.units, v.most]), page: [...T.page].map(([k, v]) => [k, v.ms, v.n, v.most]), long: T.long, gaps: T.gaps, frames: T.frames, tasks: T.tasks, marks: T.marks, card: { now: bytes / 1e6, most: most / 1e6 }, page_mb: m ? m.usedJSHeapSize / 1e6 : 0, at: at() };
     },
-    programs() { return programs.map((p) => ({ id: p.id, begun: p.begun - T.t0, link: p.link, ready: p.ready, asked: p.asked, first: p.first, used: p.used, sources: p.sources })); },
+    programs() { return programs.map((p) => ({ id: p.id, begun: p.begun - T.t0, link: p.link, ready: p.ready, asked: p.asked, first: p.first, used: p.used, sources: p.sources, reads: reads(p) })); },
     renderer() { const c = all[0]; if (!c) return ''; const i = c.gl.getExtension('WEBGL_debug_renderer_info'); return String(own.getParameter.call(c.gl, i ? i.UNMASKED_RENDERER_WEBGL : c.gl.RENDERER)); },
   };
 })();

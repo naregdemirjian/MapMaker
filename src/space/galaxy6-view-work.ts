@@ -1,6 +1,8 @@
 // Look 6 in the app (D3011): the processor's part of a galaxy's making, done by the app's workers so that the map goes on
 // meanwhile (planet/worker/tasks.ts; ui/galaxy-workers.ts hands them over): its foundation; the clusters of two groups of
 // ages at a time, each as soon as the card has brought its gas back; all of them gathered, as the card takes them.
+import { olderParts, type OlderParts } from './galaxy-older.ts';
+import type { GalaxySettings } from './galaxy.ts';
 import { AGES, birthGround, gathered, groundFor, groupBorn, oneIn, type BirthGround, type Clusters6, type GasMap, type Group6 } from './galaxy6-births.ts';
 import type { Course6 } from './galaxy6-courses.ts';
 import { between, KEPT_SIDE } from './galaxy6-fields.ts';
@@ -62,6 +64,8 @@ export const GALAXY6_TASKS = {
   galaxy6Wisps: (_: object): Uint8Array => wispBody(),
   galaxy6Tables: (_: object): { stars: ReturnType<typeof clusterTable>; strayed: ReturnType<typeof strayedTable> } => ({ stars: clusterTable(), strayed: strayedTable() }),
   galaxy6Sky: (a: ReturnType<typeof skyOf>): Float32Array => skyDirections(a.lot, undefined, a.stars),
+  // (D3030: the processor's part of a galaxy of a look before look 6)
+  galaxyOlder: (a: { g: GalaxySettings; stars: number; clusters: boolean; front: boolean }): OlderParts => olderParts(a.g, a.stars, a.clusters, a.front),
   galaxy6Lay: async (a: { name: string; cells: Cells; few: number }): Promise<number> => { const v = a.few ? halves(firstOf(a.cells as Float32Array, a.few)) : a.cells; await BROWSER.put(a.name, v); return v.byteLength; },
   galaxy6Fetch: (a: { names: readonly string[] }): Promise<Array<Cells | undefined>> => Promise.all(a.names.map((n) => BROWSER.get(n) as Promise<Cells | undefined>)),
 };
@@ -88,6 +92,8 @@ export const askBright = (...of: Parameters<typeof measured>): Promise<ReturnTyp
 let wisps: Promise<Uint8Array> | null = null;
 /** (D3030) The wisps' body (galaxy6-wisps.ts), worked out once: a second of the page's own time until then. */
 export const askWisps = (): Promise<Uint8Array> => (wisps ??= ask('galaxy6Wisps', {}).catch((e: unknown) => { wisps = null; throw e; }));
+/** (D3030) The processor's part of a galaxy of a look before look 6. */
+export const askOlder = (g: GalaxySettings, stars: number, clusters: boolean, front: boolean): Promise<OlderParts> => ask('galaxyOlder', { g, stars, clusters, front });
 let tables: Promise<void> | null = null;
 /** (D3030) What every galaxy's light is reckoned from, worked out once beside the page; and the sky about a galaxy of this lot. */
 export const askTables = (): Promise<void> => (tables ??= ask('galaxy6Tables', {}).then((t) => { clustersGiven(t.stars); strayedGiven(t.strayed); }, () => { tables = null; }));
