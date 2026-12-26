@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MA
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
 import { EmptySystem, GlobeWorlds, hereIn, seenIn, WorldPick, WorldSelect } from './GlobeWorlds.tsx';
-import { useGlobe, askGround, forgetSpot, leaveGround, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
+import { useGlobe, askGround, forgetSpot, leaveGround, showRings, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
 import type { Reach } from '../../globe3d/far.ts';
@@ -263,7 +263,8 @@ function GlobeBorders() {
     if (!on) return;
     globePoints({
       moves: (x, y) => { const g = borderGlobeNow(); return g && hoverBorder(g, [x, y]); },
-      pressed: (e, x, y) => { const g = borderGlobeNow(); if (g) clickBorder(g, [x, y], e); },
+      // (D1209: a click that meets no border, and closes no border's box, is the ground's, as on the other pages.)
+      pressed: (e, x, y) => { const g = borderGlobeNow(), open = !!store.borderMove.box; return !!g && (clickBorder(g, [x, y], e) || open); },
       leaves: () => { if (store.borderMove.hover && !store.borderMove.box) store.set({ borderMove: { ...store.borderMove, hover: null } }); },
     });
     return () => globePoints(null);
@@ -557,7 +558,7 @@ export function GlobeLookPanel() {
             : bare ? `${name} has no map, so rings are all it can wear.` : `Kept with ${scope === 'solar' ? 'this map' : 'its map'}. Undo takes a change back.`}
         </div>
         {glass ? <div className="muted" data-testid="globe-lamp-note">Glass shows your map’s lines alone. Choose Photo or Map with “Shown as” over the globe to see this look.</div> : <>
-        {(own || bare) && <Part title="Rings" check={{ value: s.rings, onChange: (v) => set({ rings: v }), testId: 'globe-rings', hint: 'Rings round its equator, as Saturn’s, with their shadows' }}>
+        {(own || bare) && <Part title="Rings" check={{ value: s.rings, onChange: (v) => { set({ rings: v }); if (v) showRings(); }, testId: 'globe-rings', hint: 'Rings round its equator, as Saturn’s, with their shadows' }}>
           <Range label="Inner edge" value={s.ringInner} def={d.ringInner} min={1.05} max={3.5} step={0.05} format={times} onChange={(v) => set({ ringInner: v, ringOuter: Math.max(s.ringOuter, Math.min(4, v + 0.05)) })} testId="globe-ring-inner" hint="Where the rings begin, in the planet's radii from its centre" />
           <Range label="Outer edge" value={s.ringOuter} def={d.ringOuter} min={1.1} max={4} step={0.05} format={times} onChange={(v) => set({ ringOuter: v, ringInner: Math.min(s.ringInner, v - 0.05) })} testId="globe-ring-outer" hint="Where the rings end, in the planet's radii from its centre" />
           <Range label="Density" value={s.ringOpacity} def={d.ringOpacity} min={0} max={1} step={0.05} format={pct} onChange={(v) => set({ ringOpacity: v })} testId="globe-ring-density" hint="How much of the light behind the rings they hide" />

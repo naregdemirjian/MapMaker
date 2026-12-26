@@ -84,7 +84,7 @@ export function spaceOf(world: World, on: MapSpaceRow, sizes: Sizes = 'true', sp
   return {
     space: {
       stars: lent ? [lent] : any.stars, bodies: any.bodies.filter((b) => b.id !== NOBODY.id).map((b) => ({ ...b, R: R(b.id, b.R) })), places,
-      ...(big ? { even: true, starR: (id: number) => (id === LENT && lent ? 0.02 * reach * AU_KM : big.radius.get(id)) } : {}),
+      ...(big ? { even: true, starR: (id: number) => (id === LENT && lent ? 0.02 * reach * AU_KM : big.radius.get(id)), ownR: (id: number) => any.bodies.find((b) => b.id === id)?.R } : {}),
       ...(sys.bodies.length ? {} : { empty: true }),
     },
     seat: (id) => {

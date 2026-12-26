@@ -1102,6 +1102,8 @@ export function setGlobeTime(time: number): void {
 export function goToPreset(p: Preset): void {
   view?.goToPreset(p);
 }
+/** (D1209) Rings were just ticked: they come into view, if they are not. */
+export function showRings(): void { view?.showRings(); }
 
 // ---------------------------------------------------------------- standing on the ground (D1204)
 /** What was shown otherwise before the camera came down to the ground (on which map), there set to how things are, for as long as it stands: the sizes; the light of the world's own star. `down`: it has come there. */
@@ -1149,9 +1151,12 @@ function offGround(s: Stats): void {
   if (!held || !view) return;
   if (s.stands) { held.down = true; return; }
   if (!held.down && !view.resting) return;
-  const { was, map } = held; held = null;
-  if (was.sizes && state.settings.sizes === 'true') forNow({ sizes: was.sizes });
+  const { was, map } = held;
+  // (D1209: the sizes once it has come to rest up there; other sizes would end the way up where it is.)
+  const goesUp = !!was.sizes && !view.resting && !view.flying;
+  held = goesUp ? { was: { sizes: was.sizes }, map, down: true } : null;
   if (was.mapLook && map === store.spaceId && state.settings.mapLook === 'photo') forNow({ mapLook: was.mapLook });
+  if (was.sizes && !goesUp && state.settings.sizes === 'true') forNow({ sizes: was.sizes });
 }
 
 // ---------------------------------------------------------------- eclipses (D446)

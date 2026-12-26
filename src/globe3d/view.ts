@@ -180,8 +180,8 @@ export interface GlobeViewOptions {
  * one turns the globe, and one that did not move is said; the middle one, or Shift, looks round. (In the page's own pixels.)
  */
 export interface GlobeHand { down(x: number, y: number): void; move(x: number, y: number): void; up(x: number, y: number): void; still(e: PointerEvent, x: number, y: number): void; leaves(): void; stops(): void; cursor(): string }
-/** (D9018) What of the map on the globe can be pressed: told where the pointer is while no button is down (its answer: the cursor, null: the globe's own), and of a press that moved nothing. (In the page's own pixels.) */
-export interface GlobePoints { moves(x: number, y: number): string | null; pressed(e: PointerEvent, x: number, y: number): void; leaves(): void }
+/** (D9018) What of the map on the globe can be pressed: told where the pointer is while no button is down (its answer: the cursor, null: the globe's own), and of a press that moved nothing (its answer: whether it was for something of the map; else the ground has it, D1209). (In the page's own pixels.) */
+export interface GlobePoints { moves(x: number, y: number): string | null; pressed(e: PointerEvent, x: number, y: number): boolean; leaves(): void }
 
 /** (D1137) The worlds in the sky that can be pressed: told where the pointer is (its answer: the cursor, null: none there), and of a press that moved nothing (its answer: whether one was pressed). */
 export interface GlobeWorlds { moves(x: number, y: number): string | null; pressed(x: number, y: number): boolean; leaves(): void }
@@ -569,7 +569,7 @@ export class GlobeView {
   hasGround(): boolean {
     const sys = this.sys;
     if (!sys) return this.settings.world === 'invented' ? !!this.worn.invented : !!worldNamed(this.settings.world)?.ground;
-    return !sys.flight && sys.at > OUTSIDE && !sys.isStar(sys.at) && sys.stand(this.settings.time).R <= GROUND_KM;
+    return !sys.flight && sys.at > OUTSIDE && !sys.isStar(sys.at) && (sys.course.space.ownR?.(sys.at) ?? sys.stand(this.settings.time).R) <= GROUND_KM;
   }
   /** The camera came to the ground by a view of it (or was kept there, looking out). Scrolled down to it, it is as at any height. */
   private onFeet = false;
@@ -592,6 +592,13 @@ export class GlobeView {
   private ringsHere(): [number, number] | null {
     const bare = this.sys && this.worn.body !== this.sys.at ? this.looks.get(this.sys.at) : null, r = this.sys && this.worn.body !== this.sys.at ? bare && ringsOfLook(bare) : this.world().ring;
     return r ? [r.inner, r.outer] : null;
+  }
+  /** (D1209) Rings just given to the world shown are to be seen: where they are not (from their edge a hairline, from low over the ground nothing), the camera glides to where they are whole. */
+  showRings(): void {
+    const r = this.ringsHere();
+    if (!r || this.stands || this.path || !this.resting) return;
+    const star = this.overhead().find((x) => x.star), to = C.toSeeRings(this.view, r[0], r[1], this.aspect(), star ? Math.sign(star.at[2]) : 0);
+    if (to) this.goTo(to);
   }
   /** All that stands round it, each with its number. */
   private overhead(): Array<Ground.Over & { id: number }> {
@@ -632,6 +639,7 @@ export class GlobeView {
     if (!own && !was) return;
     if (own && was && was.sys.key === own.key && (o.at === undefined || o.at === was.at) && !o.view) { if (o.looks) this.setLooks(o.looks); if (this.home !== (o.home ?? null)) { this.home = o.home ?? null; this.touch(); } return; }
     if (!own || o.other || (o.at !== undefined && o.at !== was?.at)) this.stopFlight(false);
+    const glide = this.anim;
     this.anim = null;
     this.looks = own ? o.looks ?? this.looks : new Map(); this.lookedAs.clear(); this.undressed.clear();
     if (!own) {
@@ -675,6 +683,8 @@ export class GlobeView {
     else if (!was || o.other || next.at !== was.at || (was.flight && !next.flight)) { this.view = next.arrival(next.at, this.view, time, this.aspect()); fitted = true; }
     // (D1185: no longer linked so far out as the camera is: back to where it may be.)
     else if (C.altitude(this.view) > next.top(time) * 1.001) { this.view = next.arrival(next.at, this.view, time, this.aspect()); fitted = true; }
+    // (D1209: a glide at one of its worlds goes on, where only what the project says of the system is another.)
+    if (glide && was && same && !fitted && !o.view && !was.flight && next.at === was.at && next.at > OUTSIDE) this.anim = glide;
     if (!was) { this.renderer.foresee(this.kindOf(null)); this.renderer.foresee(BALLS_TWIN[this.kindOf(null)]!); }
     // (D1185: far out no star of the system is drawn, however many it has.)
     if (next.beyond.length) this.renderer.foresee('invented');
@@ -1845,7 +1855,7 @@ export class GlobeView {
         if (this.grounds?.cursor) { onGround(e); this.viewMoved(); this.touch(); return; }
         // (D1137) A world in the sky first (its view is on its way: nothing else moves the camera now); else what of the map is there.
         if (this.worlds?.pressed(...own(e))) { this.worldPressed = performance.now(); return; }
-        if (this.points) this.points.pressed(e, ...own(e)); else onGround(e);
+        if (!this.points?.pressed(e, ...own(e))) onGround(e);
       } else if (e.button === 2 && was.look && !gone && (was.gone ?? 0) < 4) onGround(e);
       this.viewMoved();
       this.touch();

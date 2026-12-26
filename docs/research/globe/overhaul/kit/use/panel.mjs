@@ -4,7 +4,7 @@ export default async ({ page, args, out, open, still, wait, world }) => {
   const said = [], T = (id) => page.getByTestId(id), size = page.viewportSize();
   for (const c of args.shots) {
     if (c.map) { await open(c.map); await wait(400); await still(); }
-    if (await T('globe-sheet-close').count()) { await T('globe-sheet-close').click(); await wait(200); }
+    if (await T('globe-sheet-close').count()) { await T('globe-sheet-close').evaluate((b) => b.click()); await wait(200); }
     if (c.world) { await T('globe-world-quick').selectOption(c.world); await wait(2500); await still(); }
     if (c.to !== undefined) { await page.evaluate((i) => window.__globe.flyTo(i, true), typeof c.to === 'number' ? c.to : await world(c.to)); await wait(900); await still(); }
     if (c.look && await T('globe-look-quick').count()) { await T('globe-look-quick').selectOption(c.look); await wait(700); await still(); }
@@ -15,7 +15,7 @@ export default async ({ page, args, out, open, still, wait, world }) => {
     const h = await page.locator('.globe-sheet-body').evaluate((e) => [e.scrollHeight, e.clientHeight]);
     await page.setViewportSize(size); await wait(500);
     said.push(`${c.name}: ${h.join(' of ')} px; folds ${JSON.stringify(folds)}`);
-    await T('globe-sheet-close').click(); await wait(200);
+    await T('globe-sheet-close').evaluate((b) => b.click()); await wait(200);
   }
   return said.join('\n');
 };

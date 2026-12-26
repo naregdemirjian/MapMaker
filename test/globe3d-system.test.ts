@@ -460,6 +460,8 @@ test('sizes enlarged: no two bodies meet, every moon beside its planet, each lin
     const { w, on, get } = project(), row = get(on), own = { ...row, settings: JSON.stringify({ ...worldSettings(row), space: { catalogue: 'solar', own: sys } }) } as MapSpaceRow;
     assert.equal(ownSystemOn(own)!.bodies.length, sys.bodies.length);
     const big = spaceOf(w, own, 'enlarged')!, c = V.courseOf(big.space, () => null);
+    // (D1209) Drawn larger, a planet still says how large it is of itself: whether one can stand on it goes by that.
+    for (const b of spaceOf(w, own)!.space.bodies) { assert.equal(big.space.ownR!(b.id), b.R); assert.ok(big.space.bodies.find((x) => x.id === b.id)!.R > b.R); }
     for (let k = 0; k < 6; k++) {
       const time = T + rnd() * 9000 * DAY, all = c.discs(time);
       for (const a of all) for (const b of all) if (a.id < b.id) {

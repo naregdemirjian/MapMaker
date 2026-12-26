@@ -27,7 +27,7 @@ export function make(s) {
   return { map, a, b };
 }`;
 
-export async function flightOnCard(page: Page, out: string, log: (...a: unknown[]) => void, fail: (why: string) => void): Promise<void> {
+export async function flightOnCard(page: Page, out: string, log: (...a: unknown[]) => void, fail: (why: string) => void): Promise<{ map: string; a: number; b: number }> {
   const kit = await build({ stdin: { contents: MAKE, resolveDir: ROOT, loader: 'ts' }, bundle: true, format: 'iife', globalName: '__flight', platform: 'browser', target: 'es2022', write: false, define: { __APP_VERSION__: '"check"' } });
   await page.addScriptTag({ content: kit.outputFiles[0].text });
   // (Its clouds in a picture 2,048 dots across, as elsewhere in the check: the card is the processor.)
@@ -112,4 +112,5 @@ export async function flightOnCard(page: Page, out: string, log: (...a: unknown[
   if (whole.lit < 0.002) fail('the whole system is not in the picture');
   // (Two of the three: in a window as small as the runner's the note on how to move lies over the third, whose name then stays away.)
   if (['Star', 'Blue', 'Brown'].filter((name) => whole.names.split('|').includes(name)).length < 2) fail('from outside the worlds are not named in the picture');
+  return w;
 }

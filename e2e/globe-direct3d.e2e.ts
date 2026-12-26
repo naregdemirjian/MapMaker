@@ -11,6 +11,7 @@ import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { WAYS, checkWeather, weatherOnCard } from './globe-weather-card.ts';
 import { flightOnCard } from './globe-flight-card.ts';
+import { ringsOnCard } from './globe-rings-card.ts';
 import { outwardOnCard } from './globe-outward-card.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -18,9 +19,9 @@ const OUT = join(ROOT, 'e2e', 'output', 'globe-direct3d');
 const PROJECTS = join(ROOT, '.tmp', 'globe-direct3d-projects');
 /**
  * (D1191) To look into a fault of the way out: `[globe: outward]` in the last commit's message (or GLOBE_ASKED=outward) has that part run alone, its flights
- * traced by the browser, in a quarter of the time (it never passes: only the whole check does); `[globe: traced]` the whole check, those flights traced.
+ * traced by the browser, in a quarter of the time (it never passes: only the whole check does); `[globe: rings]` the flight and the rings alone (D1209); `[globe: traced]` the whole check, those flights traced.
  */
-const ASKED = process.env.GLOBE_ASKED ?? /\[globe: (\w+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null, ONLY = ASKED === 'outward' ? ASKED : null, TRACED = !!ONLY || ASKED === 'traced';
+const ASKED = process.env.GLOBE_ASKED ?? /\[globe: (\w+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null, ONLY = ASKED === 'outward' || ASKED === 'rings' ? ASKED : null, TRACED = !!ONLY || ASKED === 'traced';
 /** The longest the globe may take to be ready, in seconds. */
 const LIMIT = Number(process.env.GLOBE_READY_LIMIT ?? 90);
 
@@ -129,6 +130,7 @@ try {
   log(ok ? `ready after ${took.toFixed(1)} s` : `not ready after ${took.toFixed(1)} s`);
   await Promise.race([page.screenshot({ path: join(OUT, 'globe.png') }), new Promise((r) => setTimeout(r, 30000))]).catch(() => undefined);
   if (ok && took > LIMIT) { ok = false; log(`too slow: the limit is ${LIMIT} s`); }
+  if (ok && ONLY === 'rings') { await ringsOnCard(page, OUT, log, (why) => log(why), await flightOnCard(page, OUT, log, (why) => log(why))); throw new Error('a part alone was asked for, and is no check'); }
   if (ok && ONLY === 'outward') { await outwardOnCard(page, OUT, log, (why) => log(why), true); throw new Error('a part alone was asked for, and is no check'); }
   /**
    * A picture of the globe's canvas, counted in the page (which reads any PNG): lit, bright (near white) and blue
@@ -576,7 +578,9 @@ try {
     const glErr = await page.evaluate(() => (window as any).__globe.renderer.gl.getError());
     if (glErr) fail(`the card reports an error: ${glErr}`);
     // (D1169) A solar system of the user's own, in the app itself: one flight between two of its worlds, and the whole of it.
-    await flightOnCard(page, OUT, log, fail);
+    const system = await flightOnCard(page, OUT, log, fail);
+    // (D1200 to D1209) One of them given rings by the look's panel: from close, from outside, from its ground.
+    await ringsOnCard(page, OUT, log, fail, system);
     // (D1185 to D1187) The real Earth in such a system, the sky of the place where it stands, the way out along the user's links.
     await outwardOnCard(page, OUT, log, fail, TRACED);
   }

@@ -3,6 +3,27 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1209. Rings ticked come into view; standing on a planet with the worlds drawn large; both in the Windows check (26 December 2026)
+
+**Why.** Made for the Windows check, a try to give rings to a planet the camera stands level with: the tick gave a hairline. A user would think
+nothing had happened. And with "Enlarged" chosen no planet offered "Stand here": drawn large, it counted as too large to have a ground.
+**What.**
+- **"Rings" ticked where they cannot be seen** (from their edge, 5° or less over their plane; or less than a quarter of them in the picture, as from
+  low over the ground): the camera glides to where they are whole, over the same meridian, about 21° over them on the side their star lights
+  (`toSeeRings`, `camera.ts`). Where they are seen it stays, also where they run out of the picture at the sides. Undo and a second window move nothing.
+  With "Enlarged" the system is told anew when a world gets rings, and that broke the glide off after half a second: a glide at a world goes on now
+  (`setOwnSystem`), as a flight did.
+- How far off rings are whole (`ringsFit`) now counts their near edge, the lens and a wide picture; the arrival at a ringed world goes by it too
+  (a few percent further off).
+- **"Stand here" with "Enlarged"**: whether a world has a ground goes by its own size (`ownR`). Down there the sizes are true, as D1204 meant; on the
+  way up they stay so until the camera is back where it was (set back at once, they had ended the way up just over the ground).
+- **In History a click on the globe that meets no border offers "Stand here" too** (found by the check, which runs there: the note on how to move
+  promised it, and nothing came; a click that closes a border's box only closes it).
+- **The Windows check gives a planet of an own system rings** by the panel, in a colour nothing else has, and counts it: at the planet, from outside
+  among the others, from its ground; the look must be that planet's alone, "Back up" lead back (`e2e/globe-rings-card.ts`; alone: `GLOBE_ASKED=rings`).
+**Checked** in the app: ticked level with the rings, from 1,000 km over the ground, on a planet's own globe; stood on two planets under
+"Enlarged" and back up: the same height to four figures.
+
 ### D1208. What the proof of step 8 found, and mended (26 December 2026)
 
 **Why.** The mark: untouched worlds the same dot for dot, a project from before opened, the user's own way walked.
@@ -15,8 +36,8 @@ what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.
   comes as far as rings need. A world with a map is come to as before: there one wants to see its ground too.
 **Checked.** An old project with a look set in its browser before this step (green sea, orange land, more haze), opened with the app now: a lone planet from
 two places, two worlds of an own system and the Earth: the same dot for dot; then rings given to one of its planets: the others the same dot for dot.
-17 stills of untouched worlds (own systems, two suns, moons, an Earth in an own system) against the app before: the same dot for dot but the two
-said below. A project made now, opened with the app before: no fault, the looks not read, and still there after that app changed these maps.
+16 stills of untouched worlds of own systems (one and two suns, moons, an Earth) against the app before: the same dot for dot, but three dots by 1
+of 255 in one; the Earth and the real planets, 18 stills: the same dot for dot. A project made now, opened with the app before: no fault, the looks not read, and still there after that app changed these maps.
 From an empty project to rings again: 10 clicks, 2 of them from the finished planet.
 
 ### D1207. The look's panel shows only what the look shown can show; a look kept by name is the planet's alone (26 December 2026)
