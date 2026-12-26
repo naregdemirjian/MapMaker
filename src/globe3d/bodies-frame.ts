@@ -10,7 +10,7 @@ import type { Camera } from './scene.ts';
 import type { Mat3 } from './renderer.ts';
 import type { World } from './worlds.ts';
 import { starLightFor } from './suns.ts';
-import { BALL_TRUE, FAINTEST, POINT_HELD, POINT_UNTIL, SELF, hiddenBy, keeps, lampOf, nightLamps, ringLight, shadowAt, smooth, worldBall, worthDrawing, type Around, type Ball, type Seen, type Sun } from './bodies.ts';
+import { BALL_TRUE, FAINTEST, POINT_HELD, POINT_UNTIL, SELF, SUN_MAGNITUDE, hiddenBy, keeps, lampOf, nightLamps, ringLight, shadowAt, smooth, worldBall, worthDrawing, type Around, type Ball, type Seen, type Sun } from './bodies.ts';
 
 const { add, sub, scale, dot, cross, len, normalize } = A;
 const RAD = Math.PI / 180;
@@ -80,6 +80,12 @@ export const RING_FAINT = { most: 0.2, half: 0.015, power: 1 };
 const RING_PICTURE = { dense: 0.61, tone: [0.14, 0.121, 0.115] as Vec3 };
 /** How far the eye's opening in the dark counts for the dark side of a world in the sky, times: beside its own lit edge the eye opens no wider (else a crescent among the stars is a full moon). */
 const FACE_OPEN = 4;
+/**
+ * (D1206) A world of the user's own may stand right by its star. A point of light brighter than any planet in a night's sky
+ * (this magnitude; Venus at its best: -4.9) is no brighter than the ball that takes over from it may be: a disc of
+ * POINT_UNTIL dots so many times the picture's white. (A hot planet, seen from its star, glowed like a second sun.)
+ */
+const POINT_WHITE = 3, POINT_DAZZLES = starLightFor(10 ** ((SUN_MAGNITUDE + 8) / 2.5));
 export const faintShown = (x: number, law = FAINT): number => { const p = Math.pow(Math.max(x, 0), law.power); return Math.max(x, (law.most * p) / (p + Math.pow(law.half, law.power))); };
 /**
  * How much of that raising there is, by how much of the disc the camera sees lies in the day (0 to 1): all of it over the
@@ -259,7 +265,9 @@ export function bodiesFrame(q: BodiesAsk): Bodies {
     const s = stars[0], hid = hiddenBy(around.balls, eye, s);
     if (hid.corona > 0) corona = scale(suns[0].E, hid.corona / (Math.PI * Math.min(0.95, s.R / len(s.at)) ** 2));
   }
-  const points = seen.points.map((p) => ({ to: p.to, light: scale(p.lamp.hue, starLightFor(p.lamp.E) * (p.share ?? 1)) }));
+  const m = q.sky.law, top = q.faces ? (POINT_WHITE * area(POINT_UNTIL)) / Math.max(q.sky.gain, 1e-30) : Infinity;
+  const brightest = Math.max(POINT_DAZZLES, m && q.faces ? Math.min(top / Math.max(m.floor, 1e-30), (top / (m.k * m.invAt ** m.power)) ** (1 / (1 + m.power))) : top);
+  const points = seen.points.map((p) => ({ to: p.to, light: scale(p.lamp.hue, Math.min(starLightFor(p.lamp.E), brightest) * (p.share ?? 1)) }));
   return { balls, shades: kept.map(({ rank: _, ...s }) => s), onWorld: kept.filter((s) => s.rank === 0).length, onRings: kept.filter((s) => s.rank < 2).length, lamps, ring, points, corona };
 }
 

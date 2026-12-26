@@ -6,6 +6,7 @@ import { makeFrame, lookAt } from '../src/globe3d/scene.ts';
 import { sceneOf, type Vec3 } from '../src/globe3d/renderer.ts';
 import { compositeShader } from '../src/globe3d/shaders.ts';
 import { inventedWorld, EARTH, PLANETS } from '../src/globe3d/worlds.ts';
+import { starLightFor } from '../src/globe3d/suns.ts';
 import { aroundAt, hiddenBy, type Around, type Ball, type Sun, type SystemOf } from '../src/globe3d/bodies.ts';
 import { BALLS, BLOCK_BYTES, RING_HOURS, RING_ROWS, ROWS, WORN_BALLS, WORN_ROWS, bodiesBlock, bodiesFrame, faintShown, fillLight, type BodiesAsk } from '../src/globe3d/bodies-frame.ts';
 
@@ -45,6 +46,21 @@ test('between point and ball one gives way to the other, and nothing jumps (D113
     was = there;
   }
   assert.equal(was, 1);
+});
+
+test('in a system of the user\'s own a point of light by its star is no brighter than the ball that takes over from it; every other is as it was (D1206)', () => {
+  // Two worlds 6 million km from the camera: one right by the star, the other at the Earth's distance from it.
+  const hot = ball(2, [-AU + 3e6, 6e6, 0], 5800, { albedo: 0.3 }), cool = ball(3, [4e6, 6e6, 0], 300, { albedo: 0.3 }), c = lookAt([-AU + 3e6, 0, 0], [-AU + 3e6, 6e6, 0], [0, 0, 1], 58);
+  const at = lookAt([4e6, 0, 0], [4e6, 6e6, 0], [0, 0, 1], 58), of = (cam: typeof c, balls: Ball[], more: Partial<BodiesAsk>) => bodiesFrame(ask({ suns: [sun], balls }, { cam, open: true, ...more })).points;
+  const dot = (2 * Math.tan((58 * Math.PI) / 360)) / 1916, most = 3 * Math.PI * (4.5 / 2) ** 2 * dot * dot, dazzles = starLightFor(10 ** ((-26.74 + 8) / 2.5));
+  for (const law of [null, { k: 2.6e-8, invAt: 23094, power: 0.592, floor: 1 }, { k: 1e-3, invAt: 23094, power: 0.592, floor: 0 }]) {
+    const sky = { gain: 0.24, law }, shown = (l: number) => l * sky.gain * (law ? Math.max(law.floor, law.k * (l * law.invAt) ** law.power) : 1);
+    const before = of(c, [hot], { sky })[0], now = of(c, [hot], { sky, faces: () => null })[0], share = now.light[0] / before.light[0];
+    assert.ok(shown(before.light[0]) > most, 'too bright by the rule as it was');
+    assert.ok(share < 1 && shown(now.light[0]) <= Math.max(most, shown(dazzles)) * 1.0001, `held: ${shown(now.light[0]) / most}`);
+    // (A planet as bright as Venus is not touched, under any sky.)
+    assert.deepEqual(of(at, [cool], { sky, faces: () => null }), of(at, [cool], { sky }));
+  }
 });
 
 test('the shadows of a frame: on the world first, then its rings, then the balls drawn (D1135)', () => {

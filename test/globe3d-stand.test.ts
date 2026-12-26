@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import * as C from '../src/globe3d/camera.ts';
 import * as G from '../src/globe3d/stand.ts';
 import { cross, dot, len, normalize, scale, type Vec3 } from '../src/globe3d/astro.ts';
-import { EARTH_AIR } from '../src/globe3d/scene.ts';
+import { EARTH_AIR, air as makeAir } from '../src/globe3d/scene.ts';
+import { PLANETS } from '../src/globe3d/worlds.ts';
 
 const RAD = Math.PI / 180, near = (a: number, b: number, by: number, what = '') => assert.ok(Math.abs(a - b) <= by, `${what} ${a} is not ${b} (by ${by})`);
 const FAR = 1e8, star = (lon: number, lat: number, R = 7e5): G.Over => ({ at: scale(C.placePoint(lon, lat, 0), FAR / 6371), R, star: true });
@@ -83,5 +84,8 @@ test('by day the air hides the stars from the ground; from space, by night, with
   assert.equal(G.starsByDay(a, at(400), sun(40)), 1, 'from an orbit: as it was');
   assert.ok(G.starsByDay(a, at(40), sun(40)) > 0.85, 'over the air they come');
   assert.equal(G.starsByDay({ ...a, on: false }, at(0.5), sun(40)), 1, 'no air');
+  // (D1206) Mars' air is thin, but its dust makes a bright sky.
+  const mars = PLANETS.find((p) => p.id === 'mars')!, m = makeAir(mars.R, mars.air!);
+  assert.ok(G.starsByDay(m, [m.Rg + 0.27, 0, 0], sun(56)) < 0.05, 'Mars by day'); assert.equal(G.starsByDay(m, [m.Rg + 200, 0, 0], sun(56)), 1, 'over Mars');
   assert.equal(G.starsByDay(a, at(0.5), () => []), 1, 'no sun');
 });

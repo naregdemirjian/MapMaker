@@ -1987,7 +1987,8 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-spot { position: absolute; width: 0; height: 0; z-index: 3; }
 .globe-spot::before { content: ''; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--text); border-radius: 50%; box-shadow: var(--shadow-small); pointer-events: none; }
 .globe-spot > button { position: absolute; left: 12px; top: -13px; white-space: nowrap; }
-.globe-top-right { right: 10px; top: 10px; font-variant-numeric: tabular-nums; }
+/* (D1206: over the window's own row of tabs, as the panels' heads are: unseen, it took the clicks on the right half of "Pictures and films". The row still comes at the map's very edge.) */
+.globe-top-right { right: 10px; top: 10px; font-variant-numeric: tabular-nums; z-index: 41; }
 .globe-meter { right: 10px; bottom: 10px; font-variant-numeric: tabular-nums; pointer-events: auto; display: flex; align-items: center; gap: 8px; }
 .globe-meter .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
 .globe-meter.fair .dot { background: var(--accent2); }

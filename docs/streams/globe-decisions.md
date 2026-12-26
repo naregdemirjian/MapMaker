@@ -3,6 +3,26 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1206. "Make the film" tried at every kind of place, and what was wrong there (26 December 2026)
+
+**Why.** The brief's point 6. Tried by short films, their frames looked at: a ringed planet of one's own (still, round it, the
+low orbit, from the ground), a giant without a map, a star, the whole system, a star map and a galaxy further out, the two
+ways out; the real Mars, Saturn and the solar system from far; the Earth. **The films themselves were sound everywhere.**
+**What was wrong, and is mended.**
+- **The right half of the button "Pictures and films" took no click** with the map alone in its window: the window's own row
+  of tabs lies over it, unseen. The globe's buttons stand over that row now; the row still comes at the map's edge.
+- **What is offered**: from the ground only the still camera (round the world at the height of one's eyes makes no sense; the
+  Camera menu leaves that path out there too); at a star map or a galaxy "Round (its name)", not "Round the system", no "Out
+  to" the map one is already at, and no clock, which moves nothing there.
+- **A planet right by its star glowed like a second sun** when seen from the star: its point of light had no upper bound, as
+  the ball that takes over from it has. It is held to that now, in systems of one's own, where it is brighter than any planet
+  of a night's sky (magnitude -8); every other point is as it was, number for number.
+- **From the ground of Mars** the day's sky was full of stars, and had a fine check pattern (neighbouring dots 11 of 255 apart).
+  The stars go out under thin, dusty air too; a ray from the ground takes all its steps through the air (5 apart: not seen
+  any more at full size). The fingerprints of the frames from low in the air are renewed: of 376 frames compared one by one
+  nothing differs but how strongly the stars are drawn by day.
+**Checked.** Two new tests. No drawing program changed. Not tried: a long film at full size on a real card.
+
 ### D1205. "Your map" on the globe is the map as you work on it, and disasters can be read from afar (26 December 2026)
 
 **Why.** Disasters' four wishes for step 8 (their D13010). The one that matters: "Your map" was darker than the flat map.

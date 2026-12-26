@@ -78,8 +78,9 @@ export function lens(v: C.View, steps: number): C.View | null {
  */
 export function starsByDay(a: AirColumn, eye: Vec3, suns: () => ReadonlyArray<{ way: Vec3; shows: number }>): number {
   const h = len(eye) - a.Rg, deep = a.on ? a.rayleigh[1] * a.rayleighH * Math.exp(-h / a.rayleighH) + a.mieScat[1] * a.mieH * Math.exp(-h / a.mieH) : 0;
-  // (So little air over the camera, from 65 km up on the Earth, dims none that one could see: just as it was.)
-  const hides = 1 - Math.exp(-120 * deep), up = normalize(eye);
+  // (So little air over the camera, from 65 km up on the Earth, dims none that one could see: just as it was. (D1206) All of
+  // them under the thin, dusty air of Mars too.)
+  const hides = 1 - Math.exp(-((350 * deep) ** 1.5)), up = normalize(eye);
   if (hides < 0.004) return 1;
   let day = 0;
   for (const s of suns()) day = Math.max(day, smooth(-9, -2, Math.asin(clamp(dot(normalize(s.way), up), -1, 1)) / RAD) * smooth(0, 0.03, s.shows));

@@ -125,6 +125,8 @@ export const WORLDS_KEPT = 3;
 const COMES_IN = 0.5;
 /** (D1186) ...and over how many a place's sky, once made, over the app's own. */
 const SKY_TURNS = 1.2;
+/** (D1206) From the ground a ray takes all its steps through the air: a short one took a third of them, too few for dust as low as Mars has (a check pattern in its sky). */
+const allSteps = (v: C.View, q: Quality): Quality => (Ground.looksOut(v) ? { ...q, stepsMin: q.steps } : q);
 /** (D1169) How wide the clouds' picture is of a world the camera is not at (or still flying to). */
 const CLOUDS_AFAR = 2048;
 /** (D1169) What the space of a system gives a frame of one of its worlds, in place of what the view knows of a world alone. */
@@ -1725,7 +1727,7 @@ export class GlobeView {
     // P6: while moving, the picture gives way when the card falls behind (and comes back when it keeps up).
     if (!sharp) this.adapt(now);
     else this.frameGaps = [];
-    const quality: Quality = sharp ? { ...SHARP, scale: 1 } : { ...QUICK, scale: this.scale };
+    const quality = allSteps(this.view, sharp ? { ...SHARP, scale: 1 } : { ...QUICK, scale: this.scale });
     const seen = this.seen();
     const frame = this.frame(W, H, seen, this.settings.time, this.eye.stops, { scale: quality.scale });
     this.renderer.render(frame, quality, this.renderer.software && sharp ? 8 : 1);
@@ -2003,7 +2005,7 @@ export class GlobeView {
     this.cloudsFor(this.settings.time, W, H, this.view);
     // (Four samples a pixel up to about 4 million pixels; beyond, one. Drawn in bands, so that no single piece of
     // work holds the card long enough for the system to think it has stopped.)
-    const q: Quality = W * H > 4.2e6 ? { ...STILL, scale: 1 } : STILL;
+    const q = allSteps(this.view, W * H > 4.2e6 ? { ...STILL, scale: 1 } : STILL);
     // (D1001) The eye's camera: settled first, the same every time. (D1169: on a flight as it is on the way.)
     const f = this.frame(W, H, this.view, this.settings.time, this.sys?.flight ? this.eye.stops : this.eyeAtRest(this.view, this.settings.time, W, H), { scale: q.scale });
     const off = document.createElement('canvas');
@@ -2053,7 +2055,7 @@ export class GlobeView {
     const was = this.settings.time;
     if (this.sys) this.settings = { ...this.settings, time };
     const view = this.wayOut ? this.sys!.at1(i / f.fps / (f.way ?? 10), time) : this.sys && f.start.kind === 'still' ? this.sys.carried(f.start.view, f.start.time, time) : this.free(pathView(f.start, time, i / f.fps, this.world(), f.decade));
-    const r = this.renderer, q: Quality = f.W * f.H > 4.2e6 ? { ...STILL, scale: 1 } : STILL;
+    const r = this.renderer, q = allSteps(view, f.W * f.H > 4.2e6 ? { ...STILL, scale: 1 } : STILL);
     this.cloudsFor(time, f.W, f.H, view);
     // (D1001) The eye's camera on the film's own clock: settled at its first frame (or after a gap), then eased a
     // frame's time each frame toward what the meter said of the frame before: the same film every time.
