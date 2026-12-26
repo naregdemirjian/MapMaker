@@ -483,6 +483,23 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   very good, it stays** (the sheet, the film in frames and the pictures of Windows run 51903966534 looked at). The user
   asked on 25 December: "in the software, how do i actually add rings to my planet?": rings are hard to find and one
   setting for all planets. **Started: step 8**, each planet's own look kept with its map, the panel (D1200 to D1219).
+- 26 December 2026, 13:11 UTC: **step 8, use (each planet its own look; rings easy to find; the panel in order; the sky from a planet's ground):
+  built, proved, joined** (D1200 to D1212; no switch; the sheet: `docs/research/globe/overhaul/step8/own-looks-and-rings.jpg`). **What the user
+  sees**: at a planet or moon of a solar system of their own a button "Rings…" (one with a map: "Rings, colours, air…", also in its map's Properties;
+  Find knows it too): one click, one tick, and the rings are there, whole in the picture (from an empty project 10 clicks). **Every world keeps its
+  own look** (rings, the colours of sea, land and sky, air, clouds, relief, glow) in the project with its map, near, from afar and in flight; Undo
+  takes a change back. The panel: the planet first, Rings at its top, then light and sky, camera, names; what is seldom used folded. A click on a
+  place, "Stand here": the sky from there, its rings, suns and moons overhead. "Your map" on the globe is as light as the flat map and has its relief;
+  disasters' signs from afar are as large as there; until the map is drawn, "Drawing your map…". Films are sound at every kind of place. **As
+  before**: a project from before (its maps wear on the one look that computer had, until one is changed), untouched worlds, the Earth and the real
+  planets: the same dot for dot (one still: three dots by 1 of 255), Saturn but for a hairline mended (by 3 of 255 at most); 30 of 50 programs letter
+  for letter, the 20 that draw own systems' worlds changed for their rings, meant. The project's format number stays 18. **Measured**: a tick, a drag,
+  the way down to the ground and up hold the page 35 ms at most by the globe's own code. **Windows**: the check `globe` passes, with a new part (rings
+  given by the panel, counted near, from outside and from the ground), its pictures looked at. **Not good enough yet**: disasters' signs lie on the
+  ground, slanted near the rim (upright ones need a way in their drawing: a wish on their page); a world without a map can wear rings alone; the flat
+  drawing of a system shows no rings (a wish on Solar system's page); on the ground there is the sky and a bare horizon, nothing near by; the first
+  drawing of the map for the globe holds the page (here 1 s, 10 s for a map with its relief, as before the step: the card's work, done by the
+  processor). **A guess**: a real card's speed at both.
 
 ## What the user asked for
 
@@ -719,7 +736,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `view.turnTo` is where a flight sets off. **What the card prepares later must be asked for by a still picture too** (the end
   of `view.ts`'s tick: `twinWaits`); Windows alone shows a fault there, or `kit/moons/slow-card.mjs`. The kit:
   `kit/moons/README.md` (systems made as a user makes them, views, times, both proofs of worlds without neighbours).
-- **Each world's own look** (step 8, D1200 to D1210). **A new setting of the look**: is it the world's own (`WORLD_LOOK_KEYS` in
+- **Each world's own look** (step 8, D1200 to D1212). **A new setting of the look**: is it the world's own (`WORLD_LOOK_KEYS` in
   `src/globe3d/settings.ts`: kept with its map, a step of Undo) or the eye's (all others: this computer's)? A world's key needs its plain
   value (`PLAIN_LOOK`: as an untouched world looks), its bounds (`cleanWorldLook`), and its part for the step's name (`partChanged`). Kept:
   `src/domain/globe-look.ts` (`globe.look` in the map's settings, only what differs from plain; `globe.bodies[id]` in the system's map
@@ -739,7 +756,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **"Your map" on the globe** (D1205) is drawn as the map is worked on, not as its shots are: `asWorkedOn` in `globe-map.ts`.
 - **The kit of step 8**: `kit/use/` (`kit/README.md`, its last section): looks given and photographed, what every menu offers at every
   world, which setting changes a dot under which look, short films at any place, the user's walk from an empty project with its clicks.
-  **The Windows check's part on rings** is `e2e/globe-rings-card.ts` (half a minute; alone: `GLOBE_ASKED=rings`, or `[globe: rings]` in a commit).
+  **The Windows check's part on rings** is `e2e/globe-rings-card.ts` (a minute; alone: `GLOBE_ASKED=rings`, or `[globe: rings]` in a commit). A part
+  leaves the "Worlds" list as it found it: beside it the globe is 393 dots wide, without it 713, and the later parts' shares are of that picture.
+- **The rings' picture** (D1211) holds white under its clear dots: they take the colour beside them before the card makes its smaller copies
+  (`clearStart`, `assets.ts`). **The credits** (D1210) go by what is seen (`stats.ringed`), not by the world the camera is at.
+- **The globe is there before the map** (D1212): `state.map.coming` until its first picture lies on it ("Drawing your map…"). A test that wants the
+  map waits for `window.__globeMap().shown.base.key`, not for `data-ready`.
 - **Clouds with height and their kit** (steps 3d and 3e, D1080 to D1091): the part `DEEP` of the scene's programs, in the
   kinds' twins alone (`DEEP_TWIN` in `shaders.ts`; never in a kind's own programs: Direct3D is long at it, and the
   Windows check's log names what a twin costs). **Two pictures of an invented planet's weather**: the plain one
