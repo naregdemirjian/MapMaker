@@ -217,7 +217,8 @@ export function globeForMap(): void {
   if (changed || reach !== state.reach) set({ scope, far, reach });
   view?.setReach(reach);
   if (sp && scope !== 'solar') { if (scope !== 'system') lookAsOpened(); if (view) letOthersGo(view, scope === 'invented'); }
-  else if (view) alone(view);
+  // (D1254) The real planets are no map of the user's: the one the globe had before opens anew after them. (An own system seen from outside had its camera set as for a planet alone then, close before its star.)
+  else if (view) { alone(view); openedFor = ''; }
   wearLooks();
   const world = scope === 'earth' ? 'earth' : scope === 'invented' || scope === 'system' ? 'invented' : state.settings.world === 'invented' ? 'earth' : state.settings.world;
   if (changed) view?.set({ mapLook: drawn().mapLook });
