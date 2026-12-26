@@ -280,6 +280,13 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-undo').click();
     assert.equal(await value('whole', 'kind'), Number(kind));
     assert.equal(await value('middle', 'middle'), was.middle);
+    // Another galaxy taken after the kind was moved: no dots of the one before.
+    await topic('whole');
+    await page.getByTestId('gs-control-kind').fill('6');
+    await topic('start');
+    await page.getByTestId('gs-dot-middle').waitFor();
+    await page.getByTestId('gs-start-m101').click();
+    assert.equal(await page.locator('.gs-dot').count(), 0, 'a new start: no dots');
     await page.getByTestId('gs-close').click();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
   });
