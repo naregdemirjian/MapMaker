@@ -11,7 +11,7 @@
 // Light and stars come out as the slow maker's (test/globe-sky-place.test.ts). The galaxy is the user's: its arms, rings,
 // patches, bar and bent edge stand where its map draws them. A galaxy of another size is worked out as if it were as wide
 // as ours (`S`: how many times ours it is): its light and dust go by the way through them, its stars by their true distance.
-import { DUST_COLOUR, GLOW_UNIT, Sky, glowByte, milkyWayAxes, ourGalaxy, skyColour, starMapLight, starsPerPc3, type SkyCompanion, type SkyGalaxy, type SkyPlace, type SkyShape, type V3 } from './sky-maker.ts';
+import { DUST_COLOUR, GLOW_UNIT, KNOT_THIN, Sky, glowByte, milkyWayAxes, ourGalaxy, skyColour, starMapLight, starsPerPc3, type SkyCompanion, type SkyGalaxy, type SkyPlace, type SkyShape, type V3 } from './sky-maker.ts';
 import { hash3, lotOf } from './sky-noise.ts';
 import { cornerFactor, type Strand } from '../space/galaxy-arms.ts';
 import type { GalaxyArm, GalaxyModel } from '../space/legacy/galaxy-v1.ts';
@@ -57,7 +57,7 @@ export function placeIn(job: PlaceJob): { g: SkyGalaxy; p: SkyPlace; S: number }
   g.shape = shapeOf(job, U, b, bar);
   // (A small galaxy holds little dust before its light, a great one more.)
   const dusty = clamp(S, 0.25, 1.6) * g.shape.dust;
-  g.dust.clouds *= dusty; g.dust.thin *= clamp(S, 0.25, 1.6);
+  g.dust.clouds *= dusty; g.dust.thin *= clamp(S, 0.25, 1.6); g.dust.crowds = 0.8;
   g.pink.count = job.arms.length || m.rings?.length || m.ragged ? Math.round(g.pink.count * g.shape.disc) : 0;
   return { g, S, p: { at, axes: milkyWayAxes(), bubble: 0.1, belt: null, lean: null, known: null, limit: 10 } };
 }
@@ -140,6 +140,8 @@ function shapeOf(job: PlaceJob, U: number, bulge: number, bar: number): SkyShape
 const K = 30, FROM = 0.008, TO = 40, SUB = 3, CH = 5, RATIO = Math.pow(TO / FROM, 1 / K);
 /** Every how many dots a line of sight is summed; how many dots the plane's map has a side, and half its side (kpc). */
 const NODE = 4, MAP = 1024, HALF = 19.5;
+/** The blocks a sky is worked out in (dots a side): the calm ones at half its fineness. */
+const BLOCK = 32;
 /** A cubic parsec's light along a kiloparsec (a steradian). */
 const UNIT = 1e5;
 // (What is left of light after an optical depth, from a table: it is asked some hundred times a dot.)
@@ -233,7 +235,7 @@ export class PlaceSky extends Sky {
       let rho = 0;
       if (zl < 7 * h && zl > -7 * h) {
         rho = gas * dust.thin * sech2(zl / h);
-        if (R < 0.9 && dust.clouds > 0) rho += KNOT * Math.exp(-(R * R) / 0.07) * Math.exp((-pz * pz) / 0.0032);
+        if (R < 0.9 && dust.clouds > 0) rho += KNOT_THIN * KNOT * Math.exp(-(R * R) / 0.07) * Math.exp((-pz * pz) / 0.0032);
         if (s < 4 * bub) rho *= 1 - Math.exp(-(s * s) / (bub * bub));
       }
       const bulge = R < far ? this.bulgeAt(px, py, pz) : 0, inner = clamp((8.2 - R) / 5.5, 0, 1), lo = uo * ds[i], a = old * lo, b = bulge * lo, c = thick * lo;
@@ -283,89 +285,135 @@ export class PlaceSky extends Sky {
   /** What the first look found. */
   get found(): Look { return this.look; }
 
-  /** A piece of the sky's picture `W` by `H` (sky-maker.ts `glowRows`), and its stars: `x0`, `y0`, `w` and `h` are whole fours. */
+  /**
+   * A piece of the sky's picture `W` by `H` (sky-maker.ts `glowRows`), and its stars: `x0`, `y0`, `w` and `h` are whole fours.
+   * Worked out in blocks (`BLOCK` dots a side, the same ones whatever the piece); one with no dust to speak of before it at
+   * every second dot each way, and drawn between them.
+   */
   piece(W: number, H: number, x0: number, y0: number, w: number, h: number): SkyPiece {
     const ax = this.p.axes, texel = Math.PI / H, { edges, mid } = this, shown = this.look.shown, limit = this.p.limit, o = this.p.at;
     // (Toward the poles the picture's dots stand closer on the sky: there only every second, fourth or eighth is asked.)
-    const strideOf = (y: number): number => { const c = Math.cos((0.5 - (y + 0.5) / H) * Math.PI); return c > 0.5 ? 1 : c > 0.25 ? 2 : c > 0.125 ? 4 : 8; };
-    const nx = w / NODE + 3, ny = h / NODE + 1, nodes = new Float32Array(nx * ny * K * CH), row = new Float32Array(nx * K * CH), dir: V3 = [0, 0, 0];
+    const strideOf = (y: number): number => { const c = Math.cos((0.5 - y / H) * Math.PI); return c > 0.5 ? 1 : c > 0.25 ? 2 : c > 0.125 ? 4 : 8; };
+    const nx = w / NODE + 3, ny = h / NODE + 3, N = K * CH, nodes = new Float32Array(nx * ny * N), asked = new Uint8Array(nx * ny), row = new Float32Array(nx * N), dir: V3 = [0, 0, 0];
     const toward = (x: number, sd: number, cd: number): void => {
       const ra = (0.5 - x / W) * TAU, ex = cd * Math.cos(ra), ey = cd * Math.sin(ra);
       dir[0] = ax[0] * ex + ax[3] * ey + ax[6] * sd; dir[1] = ax[1] * ex + ax[4] * ey + ax[7] * sd; dir[2] = ax[2] * ex + ax[5] * ey + ax[8] * sd;
     };
-    for (let j = 0; j < ny; j++) { const dec = (0.5 - (y0 + j * NODE) / H) * Math.PI, cd = Math.cos(dec), sd = Math.sin(dec); for (let i = 0; i < nx; i++) { toward(x0 + (i - 1) * NODE, sd, cd); this.node(dir[0], dir[1], dir[2], texel * NODE * 0.6, nodes, (j * nx + i) * K * CH); } }
+    /** The nodes about some dots of the piece, where not asked yet (they begin a node before it). */
+    const about = (xa: number, xb: number, ya: number, yb: number): void => {
+      for (let j = Math.max(0, Math.floor(ya / NODE) + 1); j <= Math.min(ny - 1, Math.floor(yb / NODE) + 2); j++) {
+        const dec = (0.5 - (y0 + (j - 1) * NODE) / H) * Math.PI, cd = Math.cos(dec), sd = Math.sin(dec);
+        for (let i = Math.max(0, Math.floor(xa / NODE) + 1); i <= Math.min(nx - 1, Math.floor(xb / NODE) + 2); i++) if (!asked[j * nx + i]) { asked[j * nx + i] = 1; toward(x0 + (i - 1) * NODE, sd, cd); this.node(dir[0], dir[1], dir[2], texel * NODE * 0.6, nodes, (j * nx + i) * N); }
+      }
+    };
     const kd = DUST_COLOUR, cy = this.colYoung, cl = this.cl, cAt = cl.at, cTau = cl.tau, fO = this.faintOld, fY = this.faintYoung, tO = this.tintOld, tY = this.tintYoung, sheet = this.sheet, nO = UP_TO.old, nY = UP_TO.young, lOld = this.lightOld, lYoung = this.lightYoung;
     const dm = new Float64Array(K), per = new Float64Array(K), uk = new Int32Array(K), uf = new Float64Array(K);
     for (let k = 0; k < K; k++) { dm[k] = 5 * Math.log10(mid[k] * this.S * 100); per[k] = this.per(k); const f = clamp(Math.log(mid[k] / SHEET_FROM) / Math.log(SHEET_RATIO) - 0.5, 0, SHEETS - 1); uk[k] = Math.min(Math.floor(f), SHEETS - 2); uf[k] = f - uk[k]; }
-    const holds = new Float64Array(SHEETS), lam = new Float64Array(K), lamY = new Float64Array(K), tauAt = new Float64Array(K), L = new Float32Array(K * CH), evS = this.evS, evL = this.evL, rgba = new Uint8Array(w * h * 4), line = new Float32Array((w + 2) * 3), stars: number[] = [];
-    for (let y = 0; y < h; y++) {
-      const fy = (y + 0.5) / NODE, j0 = Math.floor(fy), v = fy - j0, A = j0 * nx * K * CH, B = A + nx * K * CH, Y = y0 + y;
-      for (let q = 0; q < row.length; q++) row[q] = nodes[A + q] * (1 - v) + nodes[B + q] * v;
-      const dec = (0.5 - (Y + 0.5) / H) * Math.PI, cd = Math.cos(dec), sd = Math.sin(dec), step = strideOf(Y), sr = texel * texel * cd * step, over = step > 1 ? 1 : 0, count = w / step + 2 * over;
-      for (let i = 0; i < count; i++) {
-        const x = (i - over + 0.5) * step, fx = x / NODE + 1, i0 = Math.min(Math.floor(fx), nx - 2), u = fx - i0, a = i0 * K * CH, b = a + K * CH, X = Math.floor(x0 + x);
-        toward(x0 + x, sd, cd);
-        const dx = dir[0], dy = dir[1], dz = dir[2];
-        let most = 0, last = 0;
-        for (let q = 0; q < K * CH; q++) L[q] = row[a + q] * (1 - u) + row[b + q] * u;
-        holds.fill(0);
-        for (let k = 0; k < K; k++) { const D = L[CH * k + 4]; if (D > 5e-4) { most = k + 1; holds[uk[k]] += D * (1 - uf[k]); holds[uk[k] + 1] += D * uf[k]; } if (L[CH * k + 1] + L[CH * k + 3] > 0) last = k + 1; }
-        if (most) this.sheetsToward(dx, dy, dz, texel, holds);
-        const nc = cl.toward(dx, dy, dz, texel), near = this.pinksToward(dx, dy, dz);
-        // The pink clouds on this line, nearest first.
-        let nev = 0;
-        for (let e = 0; e < near.length && nev < 64; e++) {
-          const pk = this.pinks[near[e]], qx = pk.x - o[0], qy = pk.y - o[1], qz = pk.z - o[2], t0 = qx * dx + qy * dy + qz * dz, b2 = qx * qx + qy * qy + qz * qz - t0 * t0;
-          if (t0 <= 0 || b2 >= pk.r * pk.r) continue;
-          const l = this.pinkThrough(pk, o[0], o[1], o[2], dx, dy, dz, t0, Math.sqrt(pk.r * pk.r - b2));
-          let j = nev++;
-          while (j > 0 && evS[j - 1] > t0) { evS[j] = evS[j - 1]; evL[j] = evL[j - 1]; j--; }
-          evS[j] = t0; evL[j] = l;
-        }
-        // Outward, shell by shell; a shell with clouds in it part by part between them.
-        let ce = 0, ev = 0, tau = 0, r = 0, g = 0, bl = 0, total = 0, k = 0;
-        for (; k < last; k++) {
-          const q = CH * k, D = L[q + 4], dt = D > 0 ? D * (k < most ? sheet[uk[k]] * (1 - uf[k]) + sheet[uk[k] + 1] * uf[k] : 1) : 0, e0 = edges[k], e1 = edges[k + 1];
-          lam[k] = 0;
-          for (let from = 0; ;) {
-            const c = ce < nc && cAt[ce] < e1 ? clamp((cAt[ce] - e0) / (e1 - e0), from, 1) : 1, part = c - from;
-            while (ev < nev && evS[ev] < e0 + c * (e1 - e0)) { const l = evL[ev++] * UNIT * this.S, tp = tau + 0.5 * dt; r += l * left(kd[0] * tp); g += l * 0.31 * left(tp); bl += l * 0.42 * left(kd[2] * tp); }
-            if (part > 0) {
-              const tm = tau + 0.5 * dt * part, lum = 0.2126 * L[q] + 0.7152 * L[q + 1] + 0.0722 * L[q + 2], ly0 = L[q + 3];
-              if (lum + ly0 > 1e-6 && tm < 16) {
-                // (Of each kind's light the share from stars too faint to stand alone from here, and its colour.)
-                const ti = clamp((limit - dm[k] - 1.086 * tm + 9) * 4, 0, 95.999), t0 = ti | 0, tf = ti - t0, z = 3 * t0;
-                const fo = (fO[t0] + (fO[t0 + 1] - fO[t0]) * tf) * part, ly = ly0 * (fY[t0] + (fY[t0 + 1] - fY[t0]) * tf) * part;
-                r += (L[q] * fo * (tO[z] + (tO[z + 3] - tO[z]) * tf) + ly * cy[0] * (tY[z] + (tY[z + 3] - tY[z]) * tf)) * left(kd[0] * tm);
-                g += (L[q + 1] * fo * (tO[z + 1] + (tO[z + 4] - tO[z + 1]) * tf) + ly * cy[1] * (tY[z + 1] + (tY[z + 4] - tY[z + 1]) * tf)) * left(tm);
-                bl += (L[q + 2] * fo * (tO[z + 2] + (tO[z + 5] - tO[z + 2]) * tf) + ly * cy[2] * (tY[z + 2] + (tY[z + 5] - tY[z + 2]) * tf)) * left(kd[2] * tm);
-                if (from === 0) { const p = per[k] * sr, a1 = (lum / lOld) * p * (nO[t0] + (nO[t0 + 1] - nO[t0]) * tf), a2 = (ly0 / lYoung) * p * (nY[t0] + (nY[t0 + 1] - nY[t0]) * tf); lam[k] = a1 + a2; lamY[k] = a2; total += a1 + a2; tauAt[k] = tm; }
-              }
+    const holds = new Float64Array(SHEETS), lam = new Float64Array(K), lamY = new Float64Array(K), tauAt = new Float64Array(K), L = new Float32Array(N), evS = this.evS, evL = this.evL, rgba = new Uint8Array(w * h * 4), stars: number[] = [];
+    // (A block's light, row by row as it was asked, one more dot about it where it is drawn between; each row's own stride and first dot.)
+    const wide = BLOCK + 4, lines = new Float32Array(wide * wide * 3), strides = new Int32Array(wide), firsts = new Int32Array(wide);
+    for (let by = Math.floor(y0 / BLOCK) * BLOCK; by < y0 + h; by += BLOCK) for (let bx = Math.floor(x0 / BLOCK) * BLOCK; bx < x0 + w; bx += BLOCK) {
+      const xa = Math.max(bx, x0), xb = Math.min(bx + BLOCK, x0 + w), ya = Math.max(by, y0), yb = Math.min(by + BLOCK, y0 + h), calm = this.calmAt(W, H, bx, by), tall = calm ? 2 : 1, rim = calm ? 1 : 0, r0 = Math.floor(ya / tall) - rim, r1 = Math.ceil(yb / tall) + rim;
+      about(xa - x0 - 1, xb - x0, ya - y0 - rim, yb - y0 - 1 + rim);
+      for (let r = r0; r < r1; r++) {
+        const Y = (r + 0.5) * tall, fy = (Y - y0) / NODE + 1, j0 = clamp(Math.floor(fy), 0, ny - 2), v = fy - j0, A = j0 * nx * N, B = A + nx * N, step = Math.min(8, strideOf(Y) * tall), over = step > 1 ? 1 : 0, c0 = Math.floor(xa / step) - over, c1 = Math.ceil(xb / step) + over;
+        strides[r - r0] = step; firsts[r - r0] = c0;
+        for (let q = clamp(Math.floor(((c0 + 0.5) * step - x0) / NODE) + 1, 0, nx - 2) * N, e = (clamp(Math.floor(((c1 - 0.5) * step - x0) / NODE) + 1, 0, nx - 2) + 2) * N; q < e; q++) row[q] = nodes[A + q] * (1 - v) + nodes[B + q] * v;
+        const dec = (0.5 - Y / H) * Math.PI, cd = Math.cos(dec), sd = Math.sin(dec), sr = texel * texel * Math.abs(cd) * step * tall;
+        for (let c = c0; c < c1; c++) {
+          const x = (c + 0.5) * step, fx = (x - x0) / NODE + 1, i0 = clamp(Math.floor(fx), 0, nx - 2), u = fx - i0, a = i0 * N, b = a + N;
+          toward(x, sd, cd);
+          const dx = dir[0], dy = dir[1], dz = dir[2];
+          let most = 0, last = 0;
+          for (let q = 0; q < N; q++) L[q] = row[a + q] * (1 - u) + row[b + q] * u;
+          holds.fill(0);
+          for (let k = 0; k < K; k++) { const D = L[CH * k + 4]; if (D > 5e-4) { most = k + 1; holds[uk[k]] += D * (1 - uf[k]); holds[uk[k] + 1] += D * uf[k]; } if (L[CH * k + 1] + L[CH * k + 3] > 0) last = k + 1; }
+          if (most) this.sheetsToward(dx, dy, dz, texel * tall, holds);
+          const nc = calm ? 0 : cl.toward(dx, dy, dz, texel);
+          // The pink clouds on this line, nearest first.
+          let nev = 0;
+          if (!calm) {
+            const near = this.pinksToward(dx, dy, dz);
+            for (let e = 0; e < near.length && nev < 64; e++) {
+              const pk = this.pinks[near[e]], qx = pk.x - o[0], qy = pk.y - o[1], qz = pk.z - o[2], t0 = qx * dx + qy * dy + qz * dz, b2 = qx * qx + qy * qy + qz * qz - t0 * t0;
+              if (t0 <= 0 || b2 >= pk.r * pk.r) continue;
+              const l = this.pinkThrough(pk, o[0], o[1], o[2], dx, dy, dz, t0, Math.sqrt(pk.r * pk.r - b2));
+              let j = nev++;
+              while (j > 0 && evS[j - 1] > t0) { evS[j] = evS[j - 1]; evL[j] = evL[j - 1]; j--; }
+              evS[j] = t0; evL[j] = l;
             }
-            tau += dt * part; from = c;
-            if (c >= 1) break;
-            tau += cTau[ce++];
           }
-          if (tau > 20) { k++; break; }
+          // Outward, shell by shell; a shell with clouds in it part by part between them.
+          let ce = 0, ev = 0, tau = 0, red = 0, green = 0, blue = 0, total = 0, k = 0;
+          for (; k < last; k++) {
+            const q = CH * k, D = L[q + 4], dt = D > 0 ? D * (k < most ? sheet[uk[k]] * (1 - uf[k]) + sheet[uk[k] + 1] * uf[k] : 1) : 0, e0 = edges[k], e1 = edges[k + 1];
+            lam[k] = 0;
+            for (let from = 0; ;) {
+              const c = ce < nc && cAt[ce] < e1 ? clamp((cAt[ce] - e0) / (e1 - e0), from, 1) : 1, part = c - from;
+              while (ev < nev && evS[ev] < e0 + c * (e1 - e0)) { const l = evL[ev++] * UNIT * this.S, tp = tau + 0.5 * dt; red += l * left(kd[0] * tp); green += l * 0.31 * left(tp); blue += l * 0.42 * left(kd[2] * tp); }
+              if (part > 0) {
+                const tm = tau + 0.5 * dt * part, lum = 0.2126 * L[q] + 0.7152 * L[q + 1] + 0.0722 * L[q + 2], ly0 = L[q + 3];
+                if (lum + ly0 > 1e-6 && tm < 16) {
+                  // (Of each kind's light the share from stars too faint to stand alone from here, and its colour.)
+                  const ti = clamp((limit - dm[k] - 1.086 * tm + 9) * 4, 0, 95.999), t0 = ti | 0, tf = ti - t0, z = 3 * t0;
+                  const fo = (fO[t0] + (fO[t0 + 1] - fO[t0]) * tf) * part, ly = ly0 * (fY[t0] + (fY[t0 + 1] - fY[t0]) * tf) * part;
+                  red += (L[q] * fo * (tO[z] + (tO[z + 3] - tO[z]) * tf) + ly * cy[0] * (tY[z] + (tY[z + 3] - tY[z]) * tf)) * left(kd[0] * tm);
+                  green += (L[q + 1] * fo * (tO[z + 1] + (tO[z + 4] - tO[z + 1]) * tf) + ly * cy[1] * (tY[z + 1] + (tY[z + 4] - tY[z + 1]) * tf)) * left(tm);
+                  blue += (L[q + 2] * fo * (tO[z + 2] + (tO[z + 5] - tO[z + 2]) * tf) + ly * cy[2] * (tY[z + 2] + (tY[z + 5] - tY[z + 2]) * tf)) * left(kd[2] * tm);
+                  if (from === 0) { const p = per[k] * sr, a1 = (lum / lOld) * p * (nO[t0] + (nO[t0 + 1] - nO[t0]) * tf), a2 = (ly0 / lYoung) * p * (nY[t0] + (nY[t0 + 1] - nY[t0]) * tf); lam[k] = a1 + a2; lamY[k] = a2; total += a1 + a2; tauAt[k] = tm; }
+                }
+              }
+              tau += dt * part; from = c;
+              if (c >= 1) break;
+              tau += cTau[ce++];
+            }
+            if (tau > 20) { k++; break; }
+          }
+          while (ce < nc) tau += cTau[ce++];
+          for (const c of this.g.companions) { const l = this.companionAt(c, dx, dy, dz); if (l[0] + l[1] + l[2] > 0) { red += l[0] * left(kd[0] * tau); green += l[1] * left(tau); blue += l[2] * left(kd[2] * tau); } }
+          const to = 3 * ((r - r0) * wide + c - c0); lines[to] = red; lines[to + 1] = green; lines[to + 2] = blue;
+          if (total > 0 && c * step >= xa && c * step < xb && r >= r0 + rim && r < r1 - rim) this.starsOf(Math.floor(x), Math.floor(Y), x, Y, step, tall, W, H, total, k, lam, lamY, tauAt, dm, stars);
         }
-        while (ce < nc) tau += cTau[ce++];
-        for (const c of this.g.companions) { const l = this.companionAt(c, dx, dy, dz); if (l[0] + l[1] + l[2] > 0) { r += l[0] * left(kd[0] * tau); g += l[1] * left(tau); bl += l[2] * left(kd[2] * tau); } }
-        const to = 3 * i; line[to] = r; line[to + 1] = g; line[to + 2] = bl;
-        if (total > 0 && i >= over && i < count - over) this.starsOf(X, Y, x0 + x, Y + 0.5, step, W, H, total, k, lam, lamY, tauAt, dm, stars);
       }
-      for (let x = 0; x < w; x++) {
-        const f = step > 1 ? (x + 0.5) / step + 0.5 : x, i = Math.min(Math.floor(f), Math.max(0, count - 2)), u = step > 1 ? f - i : 0, a = 3 * (step > 1 ? i : x), b = a + (step > 1 ? 3 : 0), to = 4 * (y * w + x);
-        // (Each dot's byte the one above or below by a lot of its own: a soft sky then shows no steps.)
-        const up = hash3(x0 + x, Y, 991) - 0.5;
-        for (let c = 0; c < 3; c++) rgba[to + c] = glowByte((line[a + c] * (1 - u) + line[b + c] * u) * shown * GLOW_UNIT, up);
+      for (let Y = ya; Y < yb; Y++) for (let X = xa; X < xb; X++) {
+        // (Between the rows asked, and in each between its dots.)
+        const g = tall > 1 ? (Y + 0.5) / tall - 0.5 - r0 : Y - r0, i = Math.floor(g), v = g - i, up = hash3(X, Y, 991) - 0.5, to = 4 * ((Y - y0) * w + X - x0);
+        for (let ch = 0; ch < 3; ch++) {
+          let l = 0;
+          for (let j = i; j <= i + (v > 0 ? 1 : 0); j++) { const f = (X + 0.5) / strides[j] - 0.5 - firsts[j], q = Math.floor(f), u = f - q, t = 3 * (j * wide + q) + ch; l += (j > i ? v : 1 - v) * (u > 0 ? lines[t] * (1 - u) + lines[t + 3] * u : lines[t]); }
+          // (Each dot's byte the one above or below by a lot of its own: a soft sky then shows no steps.)
+          rgba[to + ch] = glowByte(l * shown * GLOW_UNIT, up);
+        }
         rgba[to + 3] = 255;
       }
     }
     return { rgba, stars: Uint8Array.from(stars) };
   }
+  /** Whether nothing as fine as a dot stands before a block of the picture: no cloud of dust, no pink one, no other galaxy, and hardly any thin dust (its sheets are fine). */
+  private calmAt(W: number, H: number, bx: number, by: number): boolean {
+    const across = W / BLOCK, at = (by / BLOCK) * across + (((bx / BLOCK) % across) + across) % across, ax = this.p.axes;
+    if (this.calms?.W !== W) this.calms = { W, of: new Uint8Array(across * (H / BLOCK)) };
+    if (this.calms.of[at]) return this.calms.of[at] === 1;
+    let calm = true;
+    for (let j = 0; calm && j <= 4; j++) for (let i = 0; calm && i <= 4; i++) {
+      const dec = (0.5 - (by - 2 + (j / 4) * (BLOCK + 4)) / H) * Math.PI, ra = (0.5 - (bx - 2 + (i / 4) * (BLOCK + 4)) / W) * TAU, cd = Math.cos(dec), ex = cd * Math.cos(ra), ey = cd * Math.sin(ra), sd = Math.sin(dec);
+      const dx = ax[0] * ex + ax[3] * ey + ax[6] * sd, dy = ax[1] * ex + ax[4] * ey + ax[7] * sd, dz = ax[2] * ex + ax[5] * ey + ax[8] * sd;
+      calm = !this.cl.any(dx, dy, dz) && !this.pinksToward(dx, dy, dz).length && !this.g.companions.some((c) => dx * c.to[0] + dy * c.to[1] + dz * c.to[2] > Math.cos(Math.min(3 * c.size + 0.02, 1.2)));
+    }
+    if (calm) {
+      const dec = (0.5 - (by + BLOCK / 2) / H) * Math.PI, ra = (0.5 - (bx + BLOCK / 2) / W) * TAU, cd = Math.cos(dec), ex = cd * Math.cos(ra), ey = cd * Math.sin(ra), sd = Math.sin(dec), line = new Float32Array(K * CH);
+      this.node(ax[0] * ex + ax[3] * ey + ax[6] * sd, ax[1] * ex + ax[4] * ey + ax[7] * sd, ax[2] * ex + ax[5] * ey + ax[8] * sd, 0.1, line, 0);
+      let dust = 0;
+      for (let k = 0; k < K; k++) dust += line[CH * k + 4];
+      calm = dust < 0.03;
+    }
+    this.calms.of[at] = calm ? 1 : 2;
+    return calm;
+  }
+  private calms: { W: number; of: Uint8Array } | null = null;
 
   /** The stars of one dot that stand alone: how many of the shells' by a lot of its own, each one's shell, kind and light, and where in the dot it is. */
-  private starsOf(X: number, Y: number, x: number, y: number, step: number, W: number, H: number, total: number, last: number, lam: Float64Array, lamY: Float64Array, tauAt: Float64Array, dm: Float64Array, stars: number[]): void {
+  private starsOf(X: number, Y: number, x: number, y: number, step: number, tall: number, W: number, H: number, total: number, last: number, lam: Float64Array, lamY: Float64Array, tauAt: Float64Array, dm: Float64Array, stars: number[]): void {
     let p = Math.exp(-total), many = 0;
     const l = hash3(X, Y, 1);
     for (let sum = p; l > sum && many < 40; sum += p) { many++; p *= total / many; }
@@ -377,7 +425,7 @@ export class PlaceSky extends Sky {
       const young = lot(3) * lam[k] < lamY[k], all = young ? UP_TO.young : UP_TO.old, tau = tauAt[k], c = clamp((limit - dm[k] - 1.086 * tau + 9) * 4, 0, 95.999), t = c | 0, want = lot(4) * (all[t] + (all[t + 1] - all[t]) * (c - t));
       let lo = 0, hi = t + 1;
       while (hi - lo > 1) { const md = (lo + hi) >> 1; if (all[md] <= want) lo = md; else hi = md; }
-      const M = -9 + (lo + (all[hi] > all[lo] ? (want - all[lo]) / (all[hi] - all[lo]) : 0.5)) / 4, px = x + (lot(5) - 0.5) * step, py = y + lot(6) - 0.5;
+      const M = -9 + (lo + (all[hi] > all[lo] ? (want - all[lo]) / (all[hi] - all[lo]) : 0.5)) / 4, px = x + (lot(5) - 0.5) * step, py = y + (lot(6) - 0.5) * tall;
       this.star(px, py, W, H, M, dm[k] + 1.086 * tau, tau, young, lot(7), lot(8), lot(9), lot(10), stars);
       // (Young stars are born in clusters: now and then a tight group of fainter ones about a bright one.)
       if (young && M < 0.5 && lot(11) < 0.1) {

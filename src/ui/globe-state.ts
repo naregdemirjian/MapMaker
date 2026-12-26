@@ -33,6 +33,7 @@ import { planVideo, VideoFileEncoder } from '../presentation/video-encoder.ts';
 import { videoSize, type VideoFormat, type VideoQuality } from '../export/video-codecs.ts';
 import { MemoryFile } from '../export/memory-file.ts';
 import { drawOutwardOn, drawSpaceOn, outwardReady, spaceReady } from './globe-space.ts';
+import { skyHere, skyInQuiet, skyReady, skyUnder, skyWaits } from './globe-place-sky.ts';
 import { onGalaxyPictures } from '../space/galaxy-pictures.ts';
 import { REACH_KM, FAR_KM, type FarCamera, type Reach } from '../globe3d/far.ts';
 import { globeReach } from '../domain/links.ts';
@@ -262,10 +263,12 @@ function tellSystem(v: GlobeView, at?: number, anew = false): void {
   if (sys) {
     v.setOwnSystem(sys.told, { home: sys.home, other: anew, at: at ?? (v.at === null ? sys.home ?? opensAt(sys, places[sys.on.id]) : undefined) });
     giveFaces(v, sys);
+    skyHere(v, sys.outward);
     travelled(v, sys);
     return;
   }
   alone(v);
+  skyHere(v, null);
   const world = state.settings.world, invented = world === 'invented' || state.scope === 'invented', now = invented ? openSystem() : world === 'earth' ? null : realMoons(world as PlanetId);
   // (What was found or turned to in another world's sky, or before its system was changed, goes with it.)
   const other = invented ? v.setSystem(now, openMayGlow()) : v.setSystem(now, false, world), any = !!now && !now.unnamed;
@@ -471,6 +474,7 @@ async function start(): Promise<void> {
     (window as unknown as { __globe?: GlobeView }).__globe = view;
     (window as unknown as { __globeMap?: typeof globeMapInfo }).__globeMap = globeMapInfo;
     (window as unknown as { __globeFilm?: typeof makeFilm }).__globeFilm = makeFilm;
+    (window as unknown as { __globeSky?: typeof skyUnder }).__globeSky = skyUnder;
     set({ settings: { ...state.settings, time: view.settings.time } });
     // (D448) Far out, the Space maps are drawn over the globe, on a canvas of their own that lets the pointer through.
     space ??= Object.assign(document.createElement('canvas'), { className: 'globe-space' });
@@ -712,6 +716,8 @@ function awaitFaces(): void {
     const v = view, sys = systemNow(state.settings.sizes);
     if (!v || !sys || !host) return;
     if (!free() || performance.now() - (v.movedAt ?? 0) < 2000) { awaitFaces(); return; }
+    // (D1186: the sky of the system's own place first, by workers beside the page.)
+    if (skyInQuiet()) { awaitFaces(); return; }
     // (D1185: when all are made, the galaxy the system is in is painted and kept, before anyone flies out to it.)
     void makeAFace(v, sys, free).then((more) => { if (more) awaitFaces(); else if (free()) void outwardReady(outwardMaps(state.settings.sizes)); });
   }, 1500);
@@ -1171,6 +1177,9 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     }
     // (D1185: out from a solar system of the user's own: its own maps ready, and all of the last of them held as long.)
     if (state.system) { filmNote({ prep: state.system.out.length ? 'Preparing the maps further out…' : null }); await outwardReady(outwardMaps(state.settings.sizes)); filmNote({ prep: null, started: performance.now() }); }
+    // (D1186: the sky of the system's own place, where it is still being made; from the first frame on the same one.)
+    if (skyWaits()) { filmNote({ prep: 'Making the sky of this place (first time only)…' }); await skyReady(); filmNote({ prep: null, started: performance.now() }); }
+    v.skyTurns(0, true);
     const f = { start, time0, speed: o.speed, fps: o.fps, W: plan.width, H: plan.height, decade, way: 0.85 * o.seconds };
     for (let i = 0; i < total; i++) {
       if (filmStop || view !== v) throw new Error('Stopped: no film was saved.');

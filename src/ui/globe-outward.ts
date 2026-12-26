@@ -10,11 +10,12 @@ import { spaceSettingsOf } from '../world-model/world-settings.ts';
 import { linkOf, mapSort } from '../domain/links.ts';
 import { spaceScene, type SpaceScene } from '../space/scene.ts';
 import { placeOf } from '../space/space-view.ts';
+import type { StarCatalogue } from '../space/catalogue.ts';
 import { LY_KM, type Vec3 } from '../globe3d/far.ts';
 import { fromGalactic, levelId, type Level } from '../globe3d/outward.ts';
 
-/** A map further out: which, as the camera's place; the number there of the star, or star system, that the maps nearer in are; where the solar system is on it (light-years, on its own axes). */
-export interface Further { map: MapSpaceRow; level: Level; body: number; here: Vec3 }
+/** A map further out: which, as the camera's place; the number there of the star, or star system, that the maps nearer in are; where the solar system is on it (light-years, on its own axes), (D1186) where that star is, and all it holds. */
+export interface Further { map: MapSpaceRow; level: Level; body: number; here: Vec3; star: Vec3; cat: StarCatalogue }
 export interface Outward {
   /** The maps the globe goes out to, the nearest first. */
   maps: Further[];
@@ -43,7 +44,7 @@ export function outwardOf(world: World, on: MapSpaceRow, onLoad?: () => void): O
     const p = placeOf(star);
     here = [here[0] + p[0], here[1] + p[1], here[2] + p[2]];
     const kind = sort as Level['kind'];
-    maps.push({ map: l.on, body: star.id, here, level: { id: levelId(maps.length), kind, at: fromGalactic(here.map((v) => (v ? -v * LY_KM : 0)) as Vec3), R: scene.radius * LY_KM } });
+    maps.push({ map: l.on, body: star.id, here, star: [p[0], p[1], p[2]], cat: scene.cat!, level: { id: levelId(maps.length), kind, at: fromGalactic(here.map((v) => (v ? -v * LY_KM : 0)) as Vec3), R: scene.radius * LY_KM } });
     if (kind === 'galaxy') { const more = linkOf(world, l.on); return { maps, then: more && { map: more.on, from: l.on.id } }; }
     from = l.on;
   }

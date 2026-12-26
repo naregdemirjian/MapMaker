@@ -62,7 +62,9 @@ export interface SkyGalaxy {
    * gas between a galaxy's clouds does). The clouds: how many stand over a square kiloparsec of the disc there (`clouds`), a usual one's
    * half length (`size`, kpc), and how far the disc's turning draws them out (their length against their width).
    */
-  dust: { length: number; height: number; hole: number; inArms: number; waves: number; wavesLot: number; thin: number; thinLength: number; clouds: number; size: number; drawn: number };
+  dust: { length: number; height: number; hole: number; inArms: number; waves: number; wavesLot: number; thin: number; thinLength: number; clouds: number; size: number; drawn: number;
+    /** (D1186) How far apart the clouds' own crowds stand (kpc: great clouds of clouds, with gaps between); none: each cloud by its own lot alone. */
+    crowds?: number };
   /** Pink clouds of glowing gas about young clusters: how many in the whole disc. */
   pink: { count: number; light: number };
   companions: SkyCompanion[];
@@ -462,7 +464,7 @@ export class Sky {
     if (here > 0) gas += here * (times * this.thinHere - gas);
     let rho = gas * d.thin * sech2(zl / h);
     // (The knot of gas in the very middle, which hides the galaxy's heart.)
-    if (R < 0.9) rho += DUST_KNOT * Math.exp(-(R * R) / 0.07) * Math.exp((-z * z) / 0.0032);
+    if (R < 0.9) rho += (d.crowds ? KNOT_THIN : 1) * DUST_KNOT * Math.exp(-(R * R) / 0.07) * Math.exp((-z * z) / 0.0032);
     if (rho < 1e-4) return 0;
     // (The hollow about the eye.)
     const ex = x - this.p.at[0], ey = y - this.p.at[1], ez = z - this.p.at[2], bub = this.p.bubble;
@@ -545,6 +547,24 @@ export class Sky {
 
   // -------------------------------------------------------------- the clouds
   /**
+   * (D1186) Where the disc's streams carry a cloud (kpc along x and y), and how high its crowd stands (in heights of
+   * the layer): toward where long waves run high, size upon size, so that the clouds gather into greater ones and leave
+   * gaps between, as the gas does within each (sky-clouds.ts).
+   */
+  private crowded(x: number, y: number, long: number): V3 {
+    const w = this.wDust, e = 0.02;
+    let ax = 0, ay = 0, up = 0, L = long, g = CROWD_PRESS;
+    for (let k = 0; k < CROWD_SIZES; k++) {
+      const c = Math.cos(1.1 + 2.399963 * k), s = Math.sin(1.1 + 2.399963 * k), px = (c * x + s * y) / L + 31.7 * k, py = (c * y - s * x) / L + 11.3 * k, pz = 0.37 + 5.1 * k;
+      const gx = (w(px + e, py, pz) - w(px - e, py, pz)) / (2 * e), gy = (w(px, py + e, pz) - w(px, py - e, pz)) / (2 * e), m = (g * L) / CROWD_CURVING;
+      ax += m * (c * gx - s * gy); ay += m * (s * gx + c * gy);
+      up += CROWD_UP * w(px + 7.7, py + 3.1, pz + 2.9) * Math.pow(0.8, k);
+      L *= 0.5; g *= 0.85;
+    }
+    return [ax, ay, up];
+  }
+
+  /**
    * The dust's clouds: by lot through the whole disc, as many as the gas at a place says (more along the arms'
    * lanes, none in the bar's hole), low in the layer; and those known about the eye, where they stand. A cloud by lot
    * is a group of blots: a wide thin one, a few parts strewn along the way the disc's turning has drawn the cloud out,
@@ -555,18 +575,11 @@ export class Sky {
     if (d.clouds > 0) {
       const lot = lotOf(g.seed + 131), bell = bellOf(lot);
       const Rmax = g.disc.end + 3, top = CLOUD_TOP * (1 + 1.4 * d.inArms), tries = Math.round(d.clouds * top * Math.PI * Rmax * Rmax);
-      for (let i = 0; i < tries; i++) {
-        // (A try draws all its lots at once, and a cloud's own shapes have their own: so a galaxy's clouds are the
-        // same whatever the place they are seen from.)
-        const R = Rmax * Math.sqrt(lot()), phi = TAU * lot(), level = lot() * top, u = clamp(2 * lot() - 1, -0.999, 0.999);
-        const size = d.size * Math.exp(0.6 * bell()), turn = 0.4 * bell(), tilt = 0.22 * bell(), drawn = 1 + (d.drawn - 1) * 2 * lot(), seed = lot();
-        const x = R * Math.cos(phi), y = R * Math.sin(phi);
-        if (level >= this.gasAt(x, y, R)) continue;
-        const h = DUST_LOW * d.height * (R < 8.2 ? 0.55 + 0.45 * (R / 8.2) : 1 + 0.06 * (R - 8.2));
-        const z = this.layerAt(x, y) + h * 0.5 * Math.log((1 + u) / (1 - u)), L = clamp(size, 0.3 * d.size, 5 * d.size);
+      /** A cloud laid at a place: its parts strewn along its own way, denser cores in each. */
+      const lay = (x: number, y: number, z: number, phi: number, L: number, turn: number, tilt: number, drawn: number, seed: number): void => {
         const dist = Math.hypot(x - o[0], y - o[1], z - o[2]);
-        if (dist < this.p.bubble + 3.5 * L * drawn) continue;                          // (none about the eye itself)
-        if (known && dist < known.reach * (0.85 + 0.3 * seed)) continue;               // (the nearest are the known ones)
+        if (dist < this.p.bubble + 3.5 * L * drawn) return;                          // (none about the eye itself)
+        if (known && dist < known.reach * (0.85 + 0.3 * seed)) return;               // (the nearest are the known ones)
         const own = lotOf(Math.floor(seed * 4294967296)), ob = bellOf(own);
         // Its own three ways: along the disc's turning (the arms' winding), give or take; across; and upward.
         const az = phi + Math.PI / 2 - g.arms.pitch + turn, ct = Math.cos(tilt), st = Math.sin(tilt);
@@ -585,6 +598,23 @@ export class Sky {
             cl.blot(id, qx + vl * lx + vm * mx + vn * nx, qy + vl * ly + vm * my + vn * ny, qz + vl * lz + vn * nz, r1 * (0.3 + 0.3 * own()), 0.4 + 0.5 * own());
           }
         }
+      };
+      for (let i = 0; i < tries; i++) {
+        // (A try draws all its lots at once, and a cloud's own shapes have their own: so a galaxy's clouds are the
+        // same whatever the place they are seen from.)
+        const R = Rmax * Math.sqrt(lot()), phi = TAU * lot(), level = lot() * top, u = clamp(2 * lot() - 1, -0.999, 0.999);
+        const size = d.size * Math.exp(0.6 * bell()), turn = 0.4 * bell(), tilt = 0.22 * bell(), drawn = 1 + (d.drawn - 1) * 2 * lot(), seed = lot();
+        let x = R * Math.cos(phi), y = R * Math.sin(phi), up = 0;
+        if (level >= this.gasAt(x, y, R)) continue;
+        const h = DUST_LOW * d.height * (R < 8.2 ? 0.55 + 0.45 * (R / 8.2) : 1 + 0.06 * (R - 8.2));
+        if (d.crowds) { const c = this.crowded(x, y, d.crowds); x += c[0]; y += c[1]; up = c[2] * h; }
+        const z = this.layerAt(x, y) + up + h * 0.5 * Math.log((1 + u) / (1 - u)), L = clamp(size, 0.3 * d.size, 5 * d.size);
+        lay(x, y, z, phi, L, turn, tilt, drawn, seed);
+      }
+      // (D1186: and the knot of gas in the very middle, near enough from many a place to be seen for what it is.)
+      if (d.crowds) for (let i = 0; i < KNOT_CLOUDS; i++) {
+        const R = 0.26 * Math.sqrt(-Math.log(1 - 0.97 * lot())), phi = TAU * lot(), z = 0.034 * bell(), L = clamp(0.8 * d.size * Math.exp(0.6 * bell()), 0.3 * d.size, 3 * d.size);
+        lay(R * Math.cos(phi), R * Math.sin(phi), z, phi, L, 0.4 * bell(), 0.22 * bell(), 1 + (d.drawn - 1) * 2 * lot(), lot());
       }
     }
     // The known clouds about the eye: read on a ball about the eye, each great cloud drawn out its own way.
@@ -1055,6 +1085,11 @@ const ARM_LANE = 0.1;
  * thin blot's weight; and the radius of the ball about the eye on which the known clouds' waves are read (kpc), with
  * the size on the sky by which their waves and streams are measured (degrees).
  */
+/** (D1186) The clouds' crowds: how hard the streams press them together at the longest wave (1: just meeting), how many sizes of wave, how high a crowd may stand off the layer's middle; how much unit waves curve. */
+const CROWD_PRESS = 1.6, CROWD_SIZES = 4, CROWD_UP = 0.7, CROWD_CURVING = 17.7;
+/** (D1186) As how many clouds the knot of gas in a galaxy's middle stands, and the share of it that stays thin. */
+const KNOT_CLOUDS = 90;
+export const KNOT_THIN = 0.2;
 const CLOUD_TOP = 3.6, CLOUD_VEIL = 0.42, KNOWN_REF = 0.25, KNOWN_SIZE = 2;
 /**
  * A pink cloud's whole light (stars of magnitude 0, from a kiloparsec) for a cluster's light of 1 and a radius of

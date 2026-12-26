@@ -67,6 +67,19 @@ await build({
   logLevel: 'warning',
 });
 
+// (Globe, D1186) The worker that makes the sky a planet sees from its place in a galaxy of the user's own.
+await build({
+  entryPoints: [join(root, 'src/globe3d/sky-worker.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'chrome120',
+  outfile: join(out, 'ui/sky-worker.js'),
+  sourcemap: true,
+  define,
+  logLevel: 'warning',
+});
+
 // The globe (D444): its own bundle, loaded only when the Globe studio first opens (the app's own does not grow).
 await build({
   entryPoints: [join(root, 'src/globe3d/entry.ts')],

@@ -3,6 +3,37 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1186. The sky of the place where a planet stands, made in half a minute (26 December 2026)
+
+**Why** (the step's second point; PLAN, 26). A planet in the user's own galaxy wore the Milky Way as seen from the Sun. Our sky's maker (D1040)
+could make any other, but takes ten minutes on four processors.
+**What.** A solar system linked into a **galaxy** (itself, or through its star map) has that place's sky on all its worlds: the galaxy's band
+as seen from there, out of the galaxy's own arms, bar, rings, patches, body and dust as its map draws them, and its stars. Linked into a **3D star
+map**: the map's own stars about it stand where they truly stand from there, as bright as their distance says, in their types' colours. At a star
+of the real nearby stars: the real band and the real bright stars, the near ones moved (from Tau Ceti the Sun is a star of magnitude 2.65).
+**Without a link: today's sky, the same files.** Until a new sky is there, today's; then softly over (1.2 s). No setting, no button.
+**How** (for whoever goes on). `sky-place.ts` keeps the maker's galaxy, clouds and laws and asks them far less often: the light in 30 shells outward
+at every fourth dot and drawn between, the clouds at every dot, blocks without dust at every second. Pieces of 128 dots go to as many workers as
+the computer has processors less one (8 at most; half of them while the globe is moved). It is kept on the computer (12 skies, 4 to 9 MB each; the
+one not looked at longest goes). `globe-place-sky.ts` says which sky the links ask for; `sky-near.ts` the neighbours; `sky-field.ts` draws it.
+**Two looks mended** (a place's sky only): clouds strewn one by one made a lane of equal blots, so they are now carried together into greater ones
+with gaps between, as the gas is within each (D1049); and the gas in a galaxy's very middle, seen from near it a field of specks, is made of clouds.
+
+| Measured here (four slow processors, the picture drawn in software) | |
+|---|---|
+| A new sky in the app, 4,096 dots round, three workers | 21 s (a galaxy's edge) to 31 s (near its middle) |
+| A kept one | at the globe's opening, with the ground |
+| Pieces of its own work over 50 ms on the page | none |
+| On the card | 62 MB, only while a place's sky is worn |
+| Its light against the slow maker's, same place | 2 % more; half the dots within 4 %; 12 % fewer faint stars |
+
+**Tests**: `test/globe-sky-place.test.ts` (8), `test/globe-near-sky.test.ts` (5): against the slow maker; the same whoever makes which part; six kinds
+of galaxies; the arms where the map has them; the neighbours' places and light; which sky the links ask for.
+**Found by the proof**: a bracket missing in the clouds' code took the streams (D1049) out of the app's own sky's maker. No file made with it was ever
+used; it makes the same sky to the last bit again, and a test now holds its clouds to known numbers.
+**Not in it**: what is painted by hand on a galaxy's picture, its halo and clusters, how thick it is set; the neighbours have no names in the sky.
+**A guess**: 10 to 15 s on a computer of eight processors.
+
 ### D1185. Zooming out goes on along the user's own links: star map, galaxy, and home again (25 December 2026)
 
 **Why** (the user: "the globe working with linked solar systems and all like that"; `overhaul/PLAN.md`, 21). Round a solar system of one's own

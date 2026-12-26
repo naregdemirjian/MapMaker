@@ -23,6 +23,7 @@ import { OUTSIDE, SystemCamera, type OwnSystem } from './system-flight.ts';
 import { overSystem, type InSystem, type Over } from './system-over.ts';
 import * as C from './camera.ts';
 import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
+import type { SkyField } from './sky-field.ts';
 import { ownSky, farWeights, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
 import { DEFAULT_SETTINGS, PRESETS, CLOCK_RUNS, CLOCK_OUTSIDE, CLOCK_FASTEST, EARTH_SKY, hexLinear, lampLit, mapPictureOf, lightText, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture, type CameraKind } from './settings.ts';
 
@@ -116,6 +117,8 @@ const PICTURES = ['world:invented', 'nrm:invented', 'water:invented', 'clouds:in
 export const WORLDS_KEPT = 3;
 /** (D1169) A world's picture that comes late comes over its ball in so many seconds. */
 const COMES_IN = 0.5;
+/** (D1186) ...and over how many a place's sky, once made, over the app's own. */
+const SKY_TURNS = 1.2;
 /** (D1169) How wide the clouds' picture is of a world the camera is not at (or still flying to). */
 const CLOUDS_AFAR = 2048;
 /** (D1169) What the space of a system gives a frame of one of its worlds, in place of what the view knows of a world alone. */
@@ -1263,18 +1266,36 @@ export class GlobeView {
     return [Math.max(16, Math.round(r.width * dpr)), Math.max(16, Math.round(r.height * dpr))];
   }
 
+  // ---------------------------------------------------------------- the sky of a place (D1186)
+  /** The sky's glow a frame reads: the app's own, or as much of a place's as shows. */
+  private get glow(): WebGLTexture { return this.renderer.sky?.glow ?? this.renderer.tex.stars; }
+  /** The sky of the place the system is in, for the app to lay as it is made or read (sky-field.ts); it shows once whole, the app's own passing into it. */
+  get skyField(): SkyField { return this.renderer.skyField; }
+  /** Whether anything was ever laid there. */
+  get hasSky(): boolean { return !!this.renderer.sky; }
+  /** How much of a place's sky shows; null: none is to. */
+  get skyShare(): number | null { const f = this.renderer.sky; return f?.key ? f.share : null; }
+  /** Something of the sky was changed that is not eased: drawn anew. */
+  skyChanged(): void { if (this.loaded) this.touch(); }
+  /** The place's sky, once whole, comes over the app's own: a little further (`dt` seconds; at once where the processor draws, or `now`). True when the picture changes. */
+  skyTurns(dt: number, now = false): boolean {
+    const f = this.renderer.sky;
+    if (!f?.whole || f.share >= 1 || !this.loaded || !this.renderer.tex.stars) return false;
+    return f.show(now || this.renderer.software || !this.drawn ? 1 : f.share + dt / SKY_TURNS, this.renderer.tex.stars);
+  }
+
   private textures(): Frame['textures'] & Record<string, WebGLTexture> {
     const t = this.renderer.tex, w = this.world(), own = w.id === 'invented';
     if (w.id !== 'earth' && !own) {
       // (D447) Another planet: its picture (grey until it is on the card) and its ring's.
-      const own: Partial<Record<Slot, WebGLTexture>> = { u_stars: t.stars, u_sunTex: t.sun };
+      const own: Partial<Record<Slot, WebGLTexture>> = { u_stars: this.glow, u_sunTex: t.sun };
       if (t[`world:${w.id}`]) own.u_day = t[`world:${w.id}`];
       if (t[`ring:${w.id}`]) own.u_ringTex = t[`ring:${w.id}`];
       return own as Frame['textures'] & Record<string, WebGLTexture>;
     }
     const look = this.look(), photo = look === 'photo' || look === 'tint' || look === 'night';
     // (D447) The invented planet: its own colours and relief (none until made), no clouds, lights or Moon.
-    const out: Partial<Record<Slot, WebGLTexture>> = own ? { u_stars: t.stars, u_sunTex: t.sun } : { u_day: t.day, u_nrm: t.nrm, u_stars: t.stars, u_sunTex: t.sun };
+    const out: Partial<Record<Slot, WebGLTexture>> = own ? { u_stars: this.glow, u_sunTex: t.sun } : { u_day: t.day, u_nrm: t.nrm, u_stars: this.glow, u_sunTex: t.sun };
     if (own && t[this.mine('world:invented')] && this.worn.invented) { out.u_day = t[this.mine('world:invented')]; out.u_nrm = t[this.mine('nrm:invented')]; }
     else if (own && t[this.mine('world:coming')]) out.u_day = t[this.mine('world:coming')];
     if (own && w.ring && t['ring:saturn']) out.u_ringTex = t['ring:saturn'];
@@ -1351,7 +1372,7 @@ export class GlobeView {
     const rings = this.ringOf(w), ring = rings ? { inner: rings.inner, outer: rings.outer, opacity: rings.opacity, color: rings.color, tint: !earth } : null;
     // (D1008) Hot ground's glow: its pictures made for the moment first, then named with the others.
     const heat = earth || on?.open ? null : this.heatFor(date, w);
-    const k = s.mapStrength, textures = on?.open ? ({ u_stars: this.renderer.tex.stars, u_sunTex: this.renderer.tex.sun } as Frame['textures'] & Record<string, WebGLTexture>) : this.textures();
+    const k = s.mapStrength, textures = on?.open ? ({ u_stars: this.glow, u_sunTex: this.renderer.tex.sun } as Frame['textures'] & Record<string, WebGLTexture>) : this.textures();
     const ovMode = textures.u_overlay || textures.u_ovDetail ? OV_MODE[look] : 0;
     const ovDetail = textures.u_ovDetail && this.maps.detail.box ? { box: this.maps.detail.box } : null;
     const ev = Math.pow(2, s.exposure);
@@ -1446,6 +1467,7 @@ export class GlobeView {
   settled(): boolean {
     const e = this.eye, w = this.world();
     // (D1169) ...the camera is at rest in its system, and every picture that was made for one of its worlds has come.
+    if (this.renderer.sky?.whole && this.renderer.sky.share < 1) return false;
     if (this.sys && (this.sys.flight || this.sys.eyeS !== null || [...this.bags.values()].some((b) => b.invented && b.came < 1) || [...this.faces.values()].some((f) => f.layer >= 0 && f.came < 1))) return false;
     // (D1135) ...its rings' picture is there, and the drawing with the worlds round it.
     if ((w.ring && !this.ringOf(w)) || this.renderer.ballsWait()) return false;
@@ -1508,6 +1530,7 @@ export class GlobeView {
     }
     if (this.sys && this.fitted && this.fitsAgain(this.sys)) changed = true;
     if (this.sys && this.travels(this.sys, dt)) changed = true;
+    if (!this.sys?.flight && this.skyTurns(dt)) changed = true;
     // The camera: a smooth move to a view, or flying with keys held.
     if (this.anim) {
       const t = Math.min(1, (now - this.anim.t0) / this.anim.ms);
@@ -1822,6 +1845,8 @@ export class GlobeView {
   async picture(W: number, H: number, over?: (ctx: CanvasRenderingContext2D, at: C.Projector, W: number, H: number, far: FarCamera) => void): Promise<Blob> {
     // (D1135) The rings' picture first, where it is still on its way.
     if (this.world().ring && !this.ringOf(this.world())) await this.worldPictures();
+    // (D1186) No sky caught half way between two.
+    this.skyTurns(0, true);
     this.cloudsFor(this.settings.time, W, H, this.view);
     // (Four samples a pixel up to about 4 million pixels; beyond, one. Drawn in bands, so that no single piece of
     // work holds the card long enough for the system to think it has stopped.)

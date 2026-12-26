@@ -6,6 +6,7 @@ import { galaxyModel, noiseSeedOf, type GalaxySettings } from '../src/space/gala
 import { paintedArms } from '../src/space/galaxy-picture.ts';
 import { newDesign, summaryOf } from '../src/space/galaxy-design.ts';
 import { applyStart, startById } from '../src/space/galaxy-starts.ts';
+import { Clouds, QUICK_RULES, type CloudRules } from '../src/globe3d/sky-clouds.ts';
 import { GLOW_UNIT, Sky, starMapLight } from '../src/globe3d/sky-maker.ts';
 import { PlaceSky, STAR_BYTES, piecesOf, placeIn, starLightOf, starPoints, type PlaceJob } from '../src/globe3d/sky-place.ts';
 
@@ -121,4 +122,15 @@ test('stars are kept in few bytes and come back where they were, as bright', () 
   assert.ok(inside > 0.97 * n, `${inside} of ${n}`);
   // (A star has the star map's light for its magnitude, whatever its colour and the dust before it.)
   for (const [mag, T, tau] of [[0, 5800, 0], [4, 25000, 2], [6, 3500, 0.5]]) { const l = starLightOf(mag, T, tau); assert.ok(Math.abs((0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]) / starMapLight(mag) - 1) < 1e-9); }
+});
+
+test('the app’s own sky’s clouds are what they were: the quick rules are the places’ alone', () => {
+  const clouds = (rules?: CloudRules): number[] => {
+    const c = new Clouds(5, [0, 0, 0], rules), id = c.cloud(0, [1, 0.2, 0.05], [0.1, 1, 0.2], 2, 0.05);
+    c.blot(id, 1, 0.2, 0.05, 0.055, 0.42); c.blot(id, 1.01, 0.22, 0.05, 0.02, 0.5); c.blot(id, 0.99, 0.17, 0.06, 0.015, 0.8);
+    return [[0.2, 0.05], [0.22, 0.05], [0.17, 0.06], [0.21, 0.03], [0.24, 0.07]].map(([y, z]) => { const n = Math.hypot(1, y, z); return c.toward(1 / n, y / n, z / n, Math.PI / 2048) ? +c.tau[0].toFixed(5) : 0; });
+  };
+  // (Read off the maker of D1049, whose sky the app wears.)
+  assert.deepEqual(clouds(), [0.76401, 1.31765, 1.45178, 0.63241, 0.55991]);
+  assert.notDeepEqual(clouds(QUICK_RULES), clouds());
 });
