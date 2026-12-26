@@ -2,7 +2,7 @@
 #   python3 -I film.py <out.mp4> <width> <quality: 28 is good, more is smaller> <folder of frames>...
 # Each flight begins and ends with a rest; only the pictures its own frames.json counts are taken (a folder can hold older ones).
 import json, os, subprocess, sys, tempfile
-out, width, crf, rest = sys.argv[1], int(sys.argv[2]), sys.argv[3], 0.7
+out, width, crf, rest = sys.argv[1], int(sys.argv[2]), sys.argv[3], float(os.environ.get('REST', 0.7))
 lines = []
 for d in map(os.path.abspath, sys.argv[4:]):
     n = len(json.load(open(os.path.join(d, 'frames.json')))); fs = [os.path.join(d, f'{i:04d}.jpg') for i in range(0, n, 2)]

@@ -157,6 +157,8 @@ const UP_TO = ((): { old: Float64Array; young: Float64Array } => {
   for (let i = 0; i < 97; i++) { const M = -9 + i / 4 + 0.125, f = M >= -7 && M < 12.9 ? starsPerPc3(M) * 0.25 * 0.8 : 0, y = table(YOUNG, M); old[i + 1] = old[i] + f * (1 - y); young[i + 1] = young[i] + f * y; }
   return { old, young };
 })();
+/** The light of a galaxy's middle: of cool giants (4,000 K) and dwarfs like the Sun (5,800 K), 62 to 38, as bright as white. */
+const GOLD = ((a: V3, b: V3): V3 => a.map((c, i) => 0.62 * c + 0.38 * b[i]) as V3)(skyColour(4000), skyColour(5800));
 const THIN_ARMS = 2, THIN_OUT = 4.3, FLARE = 0.16, DUST_HIGH = 1.1, KNOT = 27, SHEETS = 13, SHEET_FROM = 0.04, SHEET_RATIO = 1.6;
 
 /** A piece of a sky: its light as the picture's bytes (RGBA, `glowByte`), and its stars as they are kept (`STAR_BYTES` each, read by `starPoints`). */
@@ -191,6 +193,9 @@ export class PlaceSky extends Sky {
     for (let k = 0; k <= K; k++) this.edges[k] = FROM * Math.pow(RATIO, k);
     for (let k = 0; k < K; k++) this.mid[k] = Math.sqrt(this.edges[k] * this.edges[k + 1]);
     for (let i = 0; i < K * SUB; i++) { const a = FROM * Math.pow(RATIO, i / SUB), b = FROM * Math.pow(RATIO, (i + 1) / SUB); this.at0[i] = 0.5 * (a + b); this.ds[i] = b - a; }
+    // (The middle's old stars, giants and dwarfs together, are golden, as the galaxy's map has them. Ours, seen from where we are, keeps the colour fitted to it through its dust: D1051.)
+    const p = this.p.at, near = job.ours ? 1 - smooth(2.5, 7, Math.hypot(p[0], p[1], p[2])) : 1;
+    this.colBulge = this.colBulge.map((c, i) => c + (GOLD[i] - c) * near) as V3;
     this.look = this.firstLook();
     this.p.limit = this.look.limit;
   }

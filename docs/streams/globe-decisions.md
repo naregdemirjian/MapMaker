@@ -3,6 +3,16 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1190. The old stars of the user's own galaxies are golden; a view kept far out bears its map's name (26 December 2026)
+
+**Why.** Seen while the sheet was made. From a place near a galaxy's middle the whole sky was mauve. The maker gives the middle's old stars the
+colour D1051 fitted to the Milky Way's, seen from here through its dust; without dust between it is rose, and the galaxy's own map has a golden middle.
+**What.** In the sky of a place these stars have the colour giants and dwarfs together have (4,000 and 5,800 K, 62 to 38). In the real Milky Way the
+fitted colour stays as far out as the Sun and passes to the golden one towards the middle. The app's own sky is not touched. Skies kept before are
+made again (`LAWS`, 2). **Seen**: `overhaul/step7/way-out-and-skies.jpg`.
+**Also.** A view saved while the globe shows a star map or a galaxy is offered that map's name; it was the system's. Saved at both and opened again
+from home: the same place and the same picture.
+
 ### D1189. The first way out does not stand still where the star map has come; the check `globe` looks at step 7 (26 December 2026)
 
 **Why.** Found while the check's new part was tried: on the first way out the picture stood for 0.7 to 1.5 seconds here, just as the star map had

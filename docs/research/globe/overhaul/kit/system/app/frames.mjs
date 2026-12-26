@@ -19,7 +19,7 @@ export default async ({ page, log, out, args, world, wait, at }) => {
       return c.convertToBlob({ type: 'image/jpeg', quality: q }).then(async (b) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); });
     };
   });
-  const press = async (n) => { const id = n === null ? 'outside' : n.out ? `out-${n.out}` : await world(n); await page.getByTestId(`globe-fly-${id}`).click(); };
+  const press = async (n) => { const id = n === null ? 'outside' : n.out ? `out-${n.out}` : await world(n); await page.evaluate((x) => document.querySelector(`[data-testid=globe-fly-${x}]`).click(), String(id)); };
   await page.evaluate((all) => { window.__clock.hold(); if (all) { window.__globe.scale = 1; window.__globe.frameGaps = []; } }, sharp); await wait(100); await press(to); await wait(100);
   const got = [], step = 1000 / fps; let i = 0, came = null, second = false; const t0 = Date.now();
   for (; i < fps * 30; i++) {

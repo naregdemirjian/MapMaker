@@ -345,8 +345,8 @@ export const globeViewNow = (): unknown => {
   // (D1170) In a solar system, which of its worlds it is a view of, and whether that is the map open's.
   return state.system && view.at !== null ? { ...view.view, of: { system: state.system.id, world: view.at, home: view.at === state.system.home } } : view.view;
 };
-/** (D1170) What the globe looks at in a solar system, by name: another world than the map open's own, or the whole system (null: the map's own world, or no system). */
-export const globeLooksAt = (): string | null => (!host || !view || !state.system || atHome() ? null : rowOf(state.system.rows, state.system.at)?.name ?? state.system.name);
+/** (D1170) What the globe looks at in a solar system, by name: another world than the map open's own, or the whole system (null: the map's own world, or no system); (D1185) or the map further out that is seen. */
+export const globeLooksAt = (): string | null => (!host || !view || !state.system || atHome() ? null : (state.system.out.find((o) => o.id === state.system!.level) ?? rowOf(state.system.rows, state.system.at))?.name ?? state.system.name);
 let openAt: unknown = null;
 export function globeOpensAt(v: unknown): void { openAt = v; if (view && state.ready) void goOver(); }
 /** (D1011) Where the globe was brought as it opened: to the place its flat map was close over, or to a saved view; null else, and once another world is chosen. */

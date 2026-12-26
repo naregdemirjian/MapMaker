@@ -16,7 +16,7 @@ import type { Outward } from './globe-outward.ts';
 /** The size of the sky's picture (the app's own is as large), and of the pieces it is made in. */
 const W = 4096, H = 2048, PIECE = 128;
 /** The laws a sky is made by: another number, and the skies kept are made again. */
-const LAWS = 1;
+const LAWS = 2;
 
 /** What a system sees: the galaxy about it (what its sky is made from, and the name it is kept under); its neighbours; which of the app's own bright stars. */
 export interface SkyWanted { galaxy: { key: string; job: PlaceJob } | null; near: { key: string; ask: NearAsk } | null; bright: 'invented' | 'real' }
@@ -63,8 +63,8 @@ let now: Under | null = null;
 /** The neighbours in the sky, the brightest first (for their names). */
 let seen: SeenStar[] = [];
 export const neighbours = (): SeenStar[] => seen;
-/** How the sky under way stands (for tests, and for whoever measures): its stage, how much of it is made, and what it took (milliseconds: until the first worker was ready, from the start to the last piece, the workers' own work all together, the keeping; bytes kept), and the brightest neighbours. */
-export const skyUnder = (): { stage: Under['stage']; made: number; workers: number; key: string | null; took: Under['took']; near: SeenStar[] } | null => (now ? { stage: now.stage, made: now.made / ((W / PIECE) * (H / PIECE)), workers: now.pool.length, key: now.wanted.galaxy?.key ?? null, took: now.took, near: seen.slice(0, 5) } : null);
+/** How the sky under way stands (for tests, and for whoever measures): its stage, how much of it is made, and what it took (milliseconds: until the first worker was ready, from the start to the last piece, the workers' own work all together, the keeping; bytes kept), and the neighbours, the brightest first. */
+export const skyUnder = (): { stage: Under['stage']; made: number; workers: number; key: string | null; took: Under['took']; near: SeenStar[] } | null => (now ? { stage: now.stage, made: now.made / ((W / PIECE) * (H / PIECE)), workers: now.pool.length, key: now.wanted.galaxy?.key ?? null, took: now.took, near: seen } : null);
 
 const worker = (hear: (m: SkyTell, w: Worker) => void, failed: () => void): Worker | null => {
   try {
