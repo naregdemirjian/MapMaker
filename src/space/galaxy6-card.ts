@@ -22,7 +22,7 @@ export function guessMakeCosts(soft: boolean): Record<MakeKind, number> {
 }
 
 /** A picture on the card (`deep`: that many of them one on another, read as one body, or, `apart`, each for itself), with the frame to draw into it; `both`: a frame in which another is drawn beside it. */
-export interface Pic { tex: WebGLTexture; fb: WebGLFramebuffer | null; both?: WebGLFramebuffer; w: number; h: number; bytes: number; deep: number; apart?: boolean }
+export interface Pic { tex: WebGLTexture; fb: WebGLFramebuffer | null; both?: WebGLFramebuffer; w: number; h: number; bytes: number; deep: number; apart?: boolean; format: number; /** Read between its cells. */ smooth: boolean }
 export type Value = number | boolean | readonly number[] | Float32Array | Pic;
 interface Uniform { at: WebGLUniformLocation; type: number }
 export interface Program { p: WebGLProgram; u: Map<string, Uniform> }
@@ -111,7 +111,7 @@ export class Card6 {
     if (deep) gl.texStorage3D(on, levels, format, w, h, deep); else gl.texStorage2D(on, 1, format, w, h);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(on, k, v);
     this.held += bytes; this.most = Math.max(this.most, this.held);
-    const p: Pic = { tex, fb: null, w, h, bytes, deep, ...(apart ? { apart } : {}) };
+    const p: Pic = { tex, fb: null, w, h, bytes, deep, ...(apart ? { apart } : {}), format, smooth };
     if (data) this.fill(p, data);
     return p;
   }
@@ -138,6 +138,14 @@ export class Card6 {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, p.w, rows, whole ? gl.RG_INTEGER : n === 1 ? gl.RED : n === 2 ? gl.RG : gl.RGBA, whole ? gl.UNSIGNED_INT : data instanceof Uint16Array ? gl.HALF_FLOAT : gl.FLOAT, data);
   }
+  /** (D3030) Lays some rows of numbers of half the length in a picture (or in one of several). */
+  rows(p: Pic, data: Uint16Array, from: number, layer = 0): void {
+    const gl = this.gl, n = this.few(p), many = data.length / (p.w * n), kind = n === 1 ? gl.RED : n === 2 ? gl.RG : gl.RGBA, on = p.apart ? gl.TEXTURE_2D_ARRAY : p.deep ? gl.TEXTURE_3D : gl.TEXTURE_2D;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(on, p.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
+    if (p.deep) gl.texSubImage3D(on, 0, 0, from, layer, p.w, many, 1, kind, gl.HALF_FLOAT, data); else gl.texSubImage2D(on, 0, 0, from, p.w, many, kind, gl.HALF_FLOAT, data);
+  }
+  /** (D3030) How many numbers a cell of a picture of halves has; 0: it is another kind. */
+  few(p: Pick<Pic, 'format'>): number { const { gl } = this; return p.format === gl.RGBA16F ? 4 : p.format === gl.RG16F ? 2 : p.format === gl.R16F ? 1 : 0; }
   /** Stops where the card could not give what was asked of it (it says so only when asked, and that takes a moment: after the large pictures alone). */
   check(): void { const gl = this.gl; if (!gl.isContextLost() && gl.getError() === gl.OUT_OF_MEMORY) throw new Error('The graphics card has no room for this galaxy'); }
   /** Lets go of a picture. */
@@ -222,20 +230,20 @@ export class Card6 {
   /** Something done at once, that costs next to nothing (or whose cost is not the card's). */
   once(f: () => void): MakeJob<'cells'> { return { kind: 'cells', units: 1, step: 1, weight: 1, draw: f }; }
 
-  /** Brings a picture back to the processor, four numbers a cell, without holding the card up: one job asks, the next waits until it has come and hands it on. */
-  back(p: Pic, then: (a: Float32Array) => void): MakeJob<'cells'>[] {
+  /** Brings a picture back to the processor, four numbers a cell, without holding the card up: one job asks, the next waits until it has come and hands it on. (`from`, `rows`: some of its rows alone; `layer`: of one of several.) */
+  back(p: Pic, then: (a: Float32Array) => void, from = 0, rows = p.h, layer = 0): MakeJob<'cells'>[] {
     const gl = this.gl;
     let buf: WebGLBuffer | null = null, sync: WebGLSync | null = null;
     return [
       this.once(() => {
-        this.into(p);
-        buf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, p.w * p.h * 16, gl.STREAM_READ);
-        gl.readPixels(0, 0, p.w, p.h, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        this.into(p, layer);
+        buf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, p.w * rows * 16, gl.STREAM_READ);
+        gl.readPixels(0, from, p.w, rows, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
         sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
       }),
       {
         ...this.once(() => {
-          const a = new Float32Array(p.w * p.h * 4);
+          const a = new Float32Array(p.w * rows * 4);
           gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
           gl.deleteBuffer(buf); gl.deleteSync(sync);
           then(a);

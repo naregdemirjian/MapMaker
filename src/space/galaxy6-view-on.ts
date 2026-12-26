@@ -31,9 +31,10 @@ export const small6 = (): Fine6 => (on?.whole.clusters ? on.draft : SMALL);
 export interface On6 { soft?: Fine6Soft; draft: Fine6; whole: Fine6; quick?: number }
 const AS_SHIPPED: On6 = { soft: SOFT, draft: DRAFT, whole: WHOLE };
 let on: On6 | null = AS_SHIPPED;
-/** (Tests) 'shipped' or true: as the software has it; 'tiny': the same of small galaxies; false: off, every picture as it is without it. Which galaxies it draws is the same rule always (`draws6`). */
-export function setLook6(v: boolean | 'tiny' | 'shipped', quick?: number): void {
-  on = v ? { ...AS_SHIPPED, ...(v === 'tiny' ? TINY : {}), ...(quick === undefined ? {} : { quick }) } : null;
+/** (Tests) 'shipped' or true: as the software has it; 'tiny': the same of small galaxies, or of others; false: off, every picture as it is without it. Which galaxies it draws is the same rule always (`draws6`). */
+export type Look6On = boolean | 'tiny' | 'shipped' | Pick<On6, 'draft' | 'whole'>;
+export function setLook6(v: Look6On, quick?: number): void {
+  on = v ? { ...AS_SHIPPED, ...(v === 'tiny' ? TINY : typeof v === 'object' ? v : {}), ...(quick === undefined ? {} : { quick }) } : null;
 }
 export const look6 = (): On6 | null => on;
 
@@ -52,8 +53,12 @@ export function draws6(g: GalaxySettings | null | undefined): boolean {
 }
 /** What a new map of the Milky Way keeps to be the one with the new arms (galaxy-milky-way.ts), once look 6 draws it (D3012). */
 export const newMilkyWay = (): { layout?: 2 } => (on ? { layout: 2 } : {});
-/** What its making starts from, and the name of that. */
-export const plan6Of = (g: GalaxySettings): Plan6 => { const d = studioDesign(g); return d ? studioPlan(d) : milkyWayPlan(); };
+/** What its making starts from (the last few kept, D3030: some tens of ms each, and asked for by the map, by its card and by the gallery; not to be written into), and the name of that. */
+export function plan6Of(g: GalaxySettings): Plan6 {
+  const key = plan6Key(g); let p = plans.get(key); if (p) return p;
+  const d = studioDesign(g); p = d ? studioPlan(d) : milkyWayPlan(); plans.set(key, p); if (plans.size > 6) plans.delete(plans.keys().next().value!); return p;
+}
+const plans = new Map<string, Plan6>();
 export const plan6Key = (g: GalaxySettings): string => galaxyShapeKey(g);
 
 /** How far off the eye stands from a galaxy, in its radii (`makeSpaceView`): far for look 6, as in every photograph of a galaxy; else as in every map of space. */

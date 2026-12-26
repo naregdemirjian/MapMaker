@@ -9,7 +9,7 @@ import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow, MILKY_WAY_FACE } from '../space/galaxy-pictures.ts';
 import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf, faceShot } from '../space/galaxy-volume.ts';
 import { runGalaxyCardTest } from '../space/galaxy-card-test.ts';
-import { galaxyLens, newMilkyWay, setLook6 } from '../space/galaxy6-view-on.ts';
+import { galaxyLens, type Look6On, newMilkyWay, setLook6 } from '../space/galaxy6-view-on.ts';
 import { DEFAULT_GALAXY, galaxyModel, galaxyCached, type GalaxySettings } from '../space/galaxy.ts';
 import { DEFAULT_APPEARANCE, appearanceOf } from '../space/galaxy-look.ts';
 import { makeSpaceView, spaceCamera } from '../space/space-view.ts';
@@ -112,7 +112,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   // (The galaxy in three dimensions, D434: for the tests, drawing without it; how it stands; the render being made.)
   setGalaxyVolume,
   /** (D3011) Look 6 of the galaxies on or off, for the tests ('tiny': small galaxies, made in seconds); the map drawn again. */
-  setLook6(v: boolean | 'tiny' | 'shipped', quick?: number) { setLook6(v, quick); store.set({}); },
+  setLook6(v: Look6On, quick?: number) { setLook6(v, quick); store.set({}); },
   look6State() { return galaxyVolume()?.look6State ?? null; },
   /** (D502) The long jobs under way and the notes they left, for the tests. */
   jobs() { const j = jobsNow(); return { running: j.running.map((x) => ({ kind: x.kind, key: x.key, name: x.name, share: x.share, step: x.step ?? null })), notes: j.notes.map((n) => ({ kind: n.kind, text: n.text, how: n.how })), question: j.question?.text ?? null }; },

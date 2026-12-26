@@ -16,6 +16,7 @@ import { CUT_FS, HALF_FS, NEAR_FS, STANDS_FS } from './galaxy6-near-glsl.ts';
 import { middleOf, type Eye6, type V3 } from './galaxy6-photo.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 import { keptIn, paintedJobs, paintsOf } from './galaxy6-touches-make.ts';
+import { askWisps } from './galaxy6-view-work.ts';
 import { wispJobs, wispAt } from './galaxy6-wisps.ts';
 
 /** Cells a side of a piece; the cells beyond its edge it holds as well, for reading between cells; how far beyond those its gas is worked out, for the blurs. */
@@ -63,6 +64,8 @@ export interface Piece6 { level: number; x: number; y: number; layer: number; us
 /** The pieces as a photograph takes them (galaxy6-photo.ts). `fine`: how much more (or less) dust and glow there is than the broad part, a picture for each; `stands`: how high it stands and how deep it is; `wide`: that broad part, which lies deeper (Made6's `close.deep`); `wisps`: how it is shared out over the heights, laid how (galaxy6-wisps.ts); `pages`: which piece is in charge where, from `corner` on, a page `side` units; the pieces in charge; the finest cells of them; another name for another set. `under`: the whole view's pieces, where none of these is in charge. */
 export interface Close6 { fine: Pic; /** The same in cells twice as wide. */ half: Pic; stands: Pic; wide: Pic; wisps: Pic; wispsAt: readonly [number, number, number, number]; pages: Pic; under: { half: Pic; stands: Pic } | null; corner: readonly [number, number]; side: number; pieces: readonly Piece6[]; cell: number; of: string }
 
+/** (D3030) The pieces of whole views as they are kept: their pictures, and which piece is which. */
+export interface Wide6 { half: Pic; quarter: Pic; stands: Pic; pieces: Piece6[] }
 
 /** The programs of the pieces, to be begun before they are asked for. */
 export const nearPrograms = (): Array<readonly [string, string]> => [[PIECE_VS, PARCEL_FS], ...[PROBE_FS, CUT_FS, NEAR_FS, STANDS_FS, HALF_FS].map((fs) => [FULL_VS, fs] as const)];
@@ -104,7 +107,7 @@ export class Near6 {
   private card: Card6; private s: Make6; private m: Made6; private maps: () => Pick<Maps6, 'plan' | 'sheet' | 'bends'>;
   private store: { fine: Pic; half: Pic; quarter: Pic; stands: Pic; pages: Pic } | null = null;
   /** The pieces of whole views (WIDE_PIECES), and those there are; null: none yet. Whether whole views have them at all. */
-  private wide: { half: Pic; quarter: Pic; stands: Pic; pages: Pic; pieces: Piece6[] } | null = null; private wides: boolean; private finest: number;
+  private wide: (Wide6 & { pages: Pic }) | null = null; private wides: boolean; private finest: number;
   /** What pieces are made of, while there are some to be made: the foundation, one level's flows, the pictures worked in. */
   private ground: (Ground6 & { calm: Pic; calmed: boolean }) | null = null; private flows: { level: number; f: Flows; table: Pic } | null = null; private shop: { cold: Pic; one: Pic; two: Pic; fine: Pic | null; /** (D3030) The gas of all the whole view's pieces, once it is laid. */ all: Pic | null } | null = null;
   /** (D3030) The card has no room for that: each piece lays its own. */
@@ -115,6 +118,13 @@ export class Near6 {
   /** The piece being made, and what is still to do. */
   private making: { piece: Piece6; wide: boolean; list: MakeJob[]; at: { n: number }; pics: Set<Pic> } | null = null;
   private laid: { key: string; close: Close6 | null } = { key: '', close: null }; private sets = 0; private asked: { key: string; is: Wanted6 | null } = { key: '', is: null };
+  /** (D3030) What is kept on this computer of the whole view's pieces: all of them, once they are there; null: not yet. */
+  get kept(): Wide6 | null { const w = this.widely ? this.wide! : null; return w && { half: w.half, quarter: w.quarter, stands: w.stands, pieces: w.pieces }; }
+  /** Such pieces laid in, in place of their making. */
+  take(w: Wide6): MakeJob[] { return [...this.wispy(), this.card.once(() => { this.wide = { ...w, pages: this.widePages() }; })]; }
+  private wispy(): MakeJob[] { return this.wisps ? [] : wispJobs(this.card, askWisps, (p) => { this.card.free(this.wisps); this.wisps = p; }); }
+  /** Which of the whole view's pieces is in charge where. */
+  private widePages(): Pic { const data = new Uint32Array(2 * PAGES * PAGES); for (const [x, y] of WIDE_PIECES) data[2 * (y * PAGES + x)] = layerOf(x, y) + 1; return this.card.pic(PAGES, PAGES, this.card.gl.RG32UI, false, data); }
   /** The most pieces a view may ask for (as many as are kept, or as soon as they are to be there); how wide a cell may be (pixels), if there is room. */
   most: number; enough = FINE_ENOUGH;
   /**
@@ -257,8 +267,7 @@ export class Near6 {
     const { card, s, m } = this, gl = card.gl, keep = (q: Pic): Pic => { pics.add(q); return q; }, d = cellAt(p.level), side = sideAt(p.level), x0 = -EXT + p.x * side, y0 = -EXT + p.y * side, corner = [x0 - EDGE * d, y0 - EDGE * d], work = corner.map((v) => v - MARGIN * d);
     const rooms = (n: number, deep: number): Pic => card.pic(n, n, gl.RG16F, true, null, deep, true);
     if (wide && !this.wide) {
-      const n = WIDE_PIECES.length, data = new Uint32Array(2 * PAGES * PAGES); for (const [x, y] of WIDE_PIECES) data[2 * (y * PAGES + x)] = layerOf(x, y) + 1;
-      this.wide = { half: rooms(SIDE / 2, n), quarter: rooms(SIDE / 4, n), stands: rooms(SIDE / 4, n), pages: card.pic(PAGES, PAGES, gl.RG32UI, false, data), pieces: [] }; card.check();
+      const n = WIDE_PIECES.length; this.wide = { half: rooms(SIDE / 2, n), quarter: rooms(SIDE / 4, n), stands: rooms(SIDE / 4, n), pages: this.widePages(), pieces: [] }; card.check();
     }
     if (!wide && !this.store) { const n = this.room; this.store = { fine: rooms(SIDE, n), half: rooms(SIDE / 2, n), quarter: rooms(SIDE / 4, n), stands: rooms(SIDE / 4, n), pages: card.pic(PAGES, PAGES, gl.RG32UI, false) }; card.check(); }
     this.readied(p.level); const shop = this.shop!, ground = this.ground!, { f, table } = this.flows!; if (wide) shop.fine ??= rooms(SIDE, 1);
@@ -272,7 +281,7 @@ export class Near6 {
     const smaller = (from: Pic, to: Pic, at = p.layer): MakeJob => card.pass('cells', to, FULL_VS, HALF_FS, () => ({ u_from: from, u_layer: at }), 2, p.layer);
     const calm = (): MakeJob[] => { const { w, h } = ground.sheet, tmp = keep(card.pic(w, h, gl.R16F, false)); return [...blurJobs(card, ground.sheet, tmp, ground.calm, [(CALM * w) / (2 * EXT), 0, 0, 0], [0, 0, 0, 0]), card.once(() => { ground.calmed = true; })]; };
     return [
-      ...(ground.calmed ? [] : calm()), ...(this.wisps ? [] : wispJobs(card, (p) => { card.free(this.wisps); this.wisps = p; })),
+      ...(ground.calmed ? [] : calm()), ...this.wispy(),
       ...(all ? [card.pass('cells', shop.cold, FULL_VS, CUT_FS, () => ({ u_from: all, u_at: [p.x * PIECE, p.y * PIECE] }), 0.5)] : this.gasJobs(work, WORK, d, () => shop.cold, pics)),
       // (D3023: what is painted by hand)
       ...paintedJobs(card, s, this.paints, { cold: shop.cold, land: [work[0], work[1]], d, flows: f, table, ground, even: near, meanBy: near.meanBy, tighter: TIGHTER[p.level], ly: m.ly, part: true, pics }),

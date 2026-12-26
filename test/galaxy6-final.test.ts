@@ -2,7 +2,7 @@
 // made small, the camera of a picture and of a film's near lens, and the pieces of gas the parts ask for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawnLarger, Final6, gridOf, largerBy, shrunk, softly } from '../src/space/galaxy6-final.ts';
+import { drawnLarger, Final6, gridOf, largerBy, softly } from '../src/space/galaxy6-final.ts';
 import { Small6 } from '../src/space/galaxy6-small.ts';
 import { shotsAbout, type GalaxyShot } from '../src/space/galaxy-volume.ts';
 import type { Card6 } from '../src/space/galaxy6-card.ts';
@@ -12,7 +12,7 @@ import { layerOf, Near6, cellAt, shownPieces, sideAt, WIDE_PIECES } from '../src
 import { FAR_OFF, longLens, middleOf, partOf, perPixel, type Eye6 } from '../src/space/galaxy6-photo.ts';
 import { EXT, RADIUS } from '../src/space/galaxy6-settings.ts';
 import { milkyWayPlan } from '../src/space/galaxy6-plan.ts';
-import { eyeAt, eyeOf, eyeOfShot } from '../src/space/galaxy6-view-eye.ts';
+import { eyeAt, eyeOf, eyeOfShot, shrunk } from '../src/space/galaxy6-view-eye.ts';
 import { shotOf } from '../src/space/galaxy-volume.ts';
 import { filmCamera } from '../src/presentation/galaxy-film.ts';
 import { CAMERA_DISTANCE, makeSpaceView, spaceCamera } from '../src/space/space-view.ts';

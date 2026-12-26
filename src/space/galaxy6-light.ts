@@ -31,25 +31,30 @@ export function starOf(m: number, age: number, u: number, g: number): [number, n
 export const AGES_LIT = [0.5, 2, 4, 6, 8, 11, 15, 20, 28, 40, 60, 90, 130, 200, 300] as const;
 /** A cluster's whole light for each Sun of its mass at each of these ages, and that of its stars brighter than this magnitude (the usual law of masses, Kroupa's). */
 export function clusterLight(faintest: number): Readonly<{ total: readonly number[]; drawn: readonly number[] }> {
-  // (kept once worked out, D3023: some 20 ms each, and asked for many times a picture)
+  // (kept once worked out, D3023: asked for many times a picture)
   let kept = lightKept.get(faintest); if (!kept) { if (lightKept.size > 60) lightKept.clear(); lightKept.set(faintest, (kept = lightWorkedOut(faintest))); } return kept;
 }
 const lightKept = new Map<number, ReturnType<typeof clusterLight>>();
+/** (D3030) Every star of such a cluster at each of these ages, its magnitude and its light, and their light in all: 20 ms, once, whatever magnitude is asked for. */
+let clusterStars: { total: number[]; v: Float64Array[]; l: Float64Array[] } | null = null;
 function lightWorkedOut(faintest: number): { total: number[]; drawn: number[] } {
-  const N = 1500, a = Math.log(0.2), b = Math.log(110), dl = (b - a) / (N - 1), total: number[] = [], drawn: number[] = [];
+  const { total, v, l } = (clusterStars ??= starsWorkedOut()); return { total, drawn: v.map((m, i) => { const by = l[i]; let on = 0; for (let k = 0; k < m.length; k++) if (m[k] < faintest) on += by[k]; return on; }) };
+}
+function starsWorkedOut(): NonNullable<typeof clusterStars> {
+  const N = 1500, a = Math.log(0.2), b = Math.log(110), dl = (b - a) / (N - 1), total: number[] = [], v: Float64Array[] = [], by: Float64Array[] = [];
   for (const age of AGES_LIT) {
-    let all = 0, on = 0;
+    let all = 0; const m_: number[] = [], l_: number[] = [];
     for (let i = 0; i < N; i++) {
       const m = Math.exp(a + i * dl), n = ((0.01 * 1.35) / 8) * (m / 8) ** -2.35 * m * dl * (m < 0.5 ? m / 0.5 : 1) * (i && i < N - 1 ? 1 : 0.5);
       if (m < 2) { all += n * 10 ** (-0.4 * (along(m, [0.2, 0.5, 1, 1.5, 2], [11.5, 9, 4.8, 3, 1.8]) - 4.83)); continue; }
       for (const u of [0.2, 0.45, 0.8]) for (const g of [-1, 0, 1]) {
         const s = starOf(m, age, u, g);
-        if (s) { const l = (n * 10 ** (-0.4 * (s[0] - 4.83))) / 9; all += l; if (s[0] < faintest) on += l; }
+        if (s) { const l = (n * 10 ** (-0.4 * (s[0] - 4.83))) / 9; all += l; m_.push(s[0]); l_.push(l); }
       }
     }
-    total.push(all); drawn.push(on);
+    total.push(all); v.push(Float64Array.from(m_)); by.push(Float64Array.from(l_));
   }
-  return { total, drawn };
+  return { total, v, l: by };
 }
 
 /**

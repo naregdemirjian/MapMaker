@@ -7,7 +7,7 @@
 // (galaxy6-view-eye.ts, `follows`), passing softly into the next.
 import { type Card6, doJobs, type Pic } from './galaxy6-card.ts';
 import { liftPrograms } from './galaxy6-lifted.ts';
-import { makePrograms, slightPrograms } from './galaxy6-make.ts';
+import { slightPrograms } from './galaxy6-make.ts';
 import { along, small6 } from './galaxy6-light.ts';
 import { AROUND_PROGRAM } from './galaxy6-around.ts';
 import { aroundJobs, deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf, type Left6, type Look6, palePrograms, perPixel, type PhotoJob, type PhotoKind, photoPrograms, raysJob, showsLifted } from './galaxy6-photo.ts';
@@ -17,6 +17,8 @@ import { curveOf, tonePrograms } from './galaxy6-photo-tone.ts';
 import type { Print6 } from './galaxy6-print.ts';
 import type { Plan6 } from './galaxy6-plan.ts';
 import { ALL, begun, Frame6, Galaxy6, type Jobs6, type Kind6, MOST_PIXELS, nearer, once, type Parts6, type Ready6, SAMPLES } from './galaxy6-ready.ts';
+import { BROWSER, Shelf6 } from './galaxy6-shelf.ts';
+import { layAway } from './galaxy6-shelved.ts';
 import { exposureAt, eyeAt, eyeKey, eyeOf, follows, shownIn } from './galaxy6-view-eye.ts';
 import { COARSER_FS, GROWN_FS, SHOW_FS } from './galaxy6-view-glsl.ts';
 import type { On6 } from './galaxy6-view-on.ts';
@@ -79,6 +81,10 @@ interface Job6 { what: 'quick' | 'rest' | 'finer' | 'tone' | 'lift' | 'near'; ke
 /** What the map's frame asks for (`key`: the galaxy, the camera and what its light depends on; `seen`: without the galaxy). */
 interface Wish6 { key: string; seen: string; tone: string; eye: Eye6; look: Look6; dials: Look6 }
 
+/** (D3030) Where finished galaxies are kept on this computer; one of a map is laid away when it has been at rest for so long (ms). */
+export const SHELF = new Shelf6(BROWSER);
+const SHELVE_AFTER = 1500;
+
 export class View6 {
   readonly card: Card6;
   /** (Tests) What the studio's soft pictures have cost beside renders, by the prices known (ms). */
@@ -97,14 +103,14 @@ export class View6 {
   /** How far the far sky slides in a 60th of a second (pixels), lately; when it was last looked at. */
   private slides = 0; private looked = 0; private away: ReturnType<typeof setTimeout> | undefined;
   constructor(card: Card6, canvas: OffscreenCanvas, host: Host6, soft: boolean) {
-    this.card = card; this.canvas = canvas; this.host = host; this.soft = soft;
-    // (every program begun at once, while the processor lays the foundation)
-    if (!soft) for (const [vs, fs] of [...makePrograms(), ...liftPrograms(), ...photoPrograms(), ...tonePrograms(), ...[COARSER_FS, GROWN_FS, SAME_FS, SHOW_FS].map((f) => [WHOLE_VS, f] as const)]) card.ahead(vs, fs);
+    this.card = card; this.canvas = canvas; this.host = host; this.soft = soft; void SHELF.look();
+    // (every program of its pictures begun at once, while the processor lays the foundation; those of its making: galaxy6-ready.ts, unless it lies finished on this computer)
+    if (!soft) for (const [vs, fs] of [...photoPrograms(), ...tonePrograms(), ...[COARSER_FS, GROWN_FS, SAME_FS, SHOW_FS].map((f) => [WHOLE_VS, f] as const), ...liftPrograms()]) card.ahead(vs, fs);
   }
 
   /** How things stand, for the tests: how far the making is, its times (ms), what the pictures take on the card now and took at most (MB), how the last moving picture was made. */
-  get state(): { done: number; times: Record<string, number>; held: number; most: number; quick: Quick6; job: string; error: string | null; answered: boolean; pictures: number; waits: string } | null {
-    const g = this.galaxy; return g && { done: g.done, times: { ...g.times }, held: Math.round(this.card.held / 1e6), most: Math.round(this.card.most / 1e6), quick: this.quick, job: this.job ? `${this.job.what} ${this.job.list.length} ${this.job.list[0]?.kind} ${this.job.at.n}/${this.job.list[0]?.units}` : '', error: g.error ? String(g.error) : null, answered: this.answered, pictures: this.count, waits: `${g.waits}; ${g.now ? (g.now.faint ? 'soft there' : 'one there') : 'none there'}; lent ${g.lent}; shown ${this.is ? 'yes' : 'no'}` };
+  get state(): { done: number; times: Record<string, number>; held: number; most: number; quick: Quick6; job: string; error: string | null; answered: boolean; pictures: number; kept: boolean; waits: string } | null {
+    const g = this.galaxy; return g && { done: g.done, times: { ...g.times }, held: Math.round(this.card.held / 1e6), most: Math.round(this.card.most / 1e6), quick: this.quick, job: this.job ? `${this.job.what} ${this.job.list.length} ${this.job.list[0]?.kind} ${this.job.at.n}/${this.job.list[0]?.units}` : '', error: g.error ? String(g.error) : null, answered: this.answered, pictures: this.count, kept: g.kept6, waits: `${g.waits}; ${g.now ? (g.now.faint ? 'soft there' : 'one there') : 'none there'}; lent ${g.lent}; shown ${this.is ? 'yes' : 'no'}` };
   }
   /** After a frame: nothing new to show for so long (ms; 0: ask again at once). */
   get later(): number { return performance.now() - this.changed < MOVING_MS || this.was || this.job?.what === 'tone' ? 0 : LATER_MS; }
@@ -164,7 +170,7 @@ export class View6 {
    */
   private follow(key: string, plan: () => Plan6, fine: On6, now: number, held: boolean): Galaxy6 {
     this.asked = now; if (this.dials !== key) { this.dials = key; this.turned = now; }
-    const g = this.galaxy, make = (): Galaxy6 => new Galaxy6(this.card, key, plan(), fine, this.soft, true, 'soft');
+    const g = this.galaxy, make = (): Galaxy6 => new Galaxy6(this.card, key, plan(), fine, this.soft, true, 'soft', SHELF);
     const busy = !!g && !g.error && !g.lent && this.is?.of !== g.now && (!g.now || g.now.faint);
     if (g?.key === key) { this.coming?.release(); this.coming = null; }
     else if (this.parked?.key === key) { if (!busy || now - this.turned > STANDS_MS) this.turnTo(this.parked); }
@@ -194,7 +200,7 @@ export class View6 {
       if (!g || g.key !== key) {
         if (held) return null;
         // (the studio's galaxy, or the map's own after the studio, if it is still there; and the studio's stays for a while: it may be opened again)
-        const from = this.parked?.key === key ? this.parked : this.coming?.key === key ? this.coming : new Galaxy6(this.card, key, plan(), fine, this.soft);
+        const from = this.parked?.key === key ? this.parked : this.coming?.key === key ? this.coming : new Galaxy6(this.card, key, plan(), fine, this.soft, true, 'whole', SHELF);
         this.turnTo(from, now - this.asked < AWAY_MS); g = from; if (this.is) this.dropPictures();
       }
       this.coming?.release(); this.coming = null; g.aim('whole');
@@ -214,13 +220,26 @@ export class View6 {
     this.wish = wish;
     try {
       // (D3030: lent to a small picture it is given back before the next frame)
-      const on = g; if (!held) { if (!on.lent) { this.work(now); if (now - this.changed >= MOVING_MS && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish && !on.lent) this.work(performance.now()); }); } }
+      const on = g; if (!held) { if (!on.lent) { this.work(now); if (now - this.changed >= MOVING_MS && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish && !on.lent) this.work(performance.now()); }); if (!studio) this.shelveSoon(on); } }
       else if (studio && now >= this.heldNext) { const ms = this.work(now, true); this.beside += ms; this.heldNext = Math.max(this.heldNext, now - OWED_MS) + ms / HELD_SHARE; }
       return this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha, again);
     } catch (e) { g.error = e ?? new Error('look 6'); console.error('A galaxy of look 6 could not be drawn:', e); return null; }
     finally { this.leave(); }
   }
 
+  /** (D3030) The galaxy that is being laid away on this computer, or will be in a moment. */
+  private shelving: Galaxy6 | null = null;
+  /** The map's galaxy, finished and at rest, is kept on this computer (galaxy6-shelved.ts): a part at a time, and only while nothing moves and nobody else asks for the card. */
+  private shelveSoon(g: Galaxy6): void {
+    if (this.shelving || !g.name || g.kept6 || !this.settled(performance.now())) return;
+    this.shelving = g; setTimeout(() => { void this.shelve(g).catch(() => {}).finally(() => { this.shelving = null; }); }, SHELVE_AFTER);
+  }
+  private async shelve(g: Galaxy6): Promise<void> {
+    const r = g.now, { name } = g, all = r?.all6 ?? null; if (!r || !all || this.galaxy !== g) return;
+    const same = (): boolean => this.galaxy === g && g.now === r && g.name === name && !g.error && !this.card.gl.isContextLost();
+    // (whether it is kept or not to be had room for: it is not tried again)
+    if (await layAway(this.card, SHELF, name, all, async () => { for (;;) { await new Promise((then) => { setTimeout(then, 10); }); if (!same()) return false; if (this.still && !this.job && !g.lent && this.host.allow() > 0) return true; } }, () => this.leave()) || same()) g.kept6 = true;
+  }
   /** The finest way of making the moving pictures that keeps up on this card, by what each kind of work has cost. */
   private pace(e: Eye6, ways = QUICK, rays: 'rays' | 'soft' = 'rays'): Quick6 {
     const u = this.host.unit, n = e.width * e.height, stars = along(nearer(e), ...QUICK_STARS);

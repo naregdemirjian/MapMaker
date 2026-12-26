@@ -27,7 +27,7 @@ import { guessCosts, seedCosts, SLICE_AIM, SLICE_MOST, SliceCosts, sliceRows, sl
 import { Card6 } from './galaxy6-card.ts';
 import { type About6, Final6, type FinalAsk6 } from './galaxy6-final.ts';
 import { Galaxy6, guessCosts6, type Kind6, type Parts6 } from './galaxy6-ready.ts';
-import { View6 } from './galaxy6-view.ts';
+import { SHELF, View6 } from './galaxy6-view.ts';
 import { Costs6 } from './galaxy6-view-costs.ts';
 import { eyeOfShot } from './galaxy6-view-eye.ts';
 import { Small6 } from './galaxy6-small.ts';
@@ -2094,8 +2094,8 @@ export class GalaxyVolume {
     // (of a galaxy the map does not show only the finished one is made; `apart`: it is made as the studio makes one, a soft picture and a draft first, and nothing of it is kept)
     // (the map's view may have begun a picture while this one waited: what that draws into is let go of when this one ends)
     this.six?.rest();
-    const six = this.view6Of(), key = plan6Key(g), plan = plan6Of(g), { whole } = look6()!, lent = apart ? null : six.lend(key, () => new Galaxy6(six.card, key, plan, finesOf(g), this.soft));
-    const f = new Final6(six.card, { allow: () => this.allow('final', undefined, true), sent: this.sent6, unit: this.unit6, turn, check, ready }, lent ?? new Galaxy6(six.card, key, plan, apart ? finesOf(g) : { draft: whole, whole }, this.soft, !apart), !lent, look, ask);
+    const six = this.view6Of(), key = plan6Key(g), plan = plan6Of(g), { whole } = look6()!, lent = apart ? null : six.lend(key, () => new Galaxy6(six.card, key, plan, finesOf(g), this.soft, true, 'whole', SHELF));
+    const f = new Final6(six.card, { allow: () => this.allow('final', undefined, true), sent: this.sent6, unit: this.unit6, turn, check, ready }, lent ?? new Galaxy6(six.card, key, plan, apart ? finesOf(g) : { draft: whole, whole }, this.soft, !apart, 'whole', apart ? null : SHELF), !lent, look, ask);
     this.finals.add(f);
     try { return await f.begin(eyeOfShot(shot, plan.ly), this.about6(about, plan.ly)); } catch (e) { this.finalEnd(f); throw e; }
   }

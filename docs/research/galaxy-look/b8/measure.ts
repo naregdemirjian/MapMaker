@@ -2,7 +2,7 @@
 // card's drawing and the page's and the workers' part apart, memory too. After a build:
 //   node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b8/measure.ts <what> [arguments]      (what: `stages` below)
 // What it finds goes to e2e/output/b8-<port>: a table (.txt), the plain numbers (.json), pictures.
-// B8_LOOK=tiny: small galaxies (to try it out); B8_BARE=1: without the card's clock and the probe's own cost (true times);
+// B8_LOOK=tiny: small galaxies (to try it out); lean: small pictures of whole galaxies, so that the processor's own way through one is seen, as beside a fast card; B8_BARE=1: without the card's clock and the probe's own cost (true times);
 // B8_PROFILE=1: what the page was busy with whenever it stood still.
 import { chromium, type Page } from 'playwright';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,8 +20,11 @@ async function open(): Promise<void> {
   h.browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...(bare ? [] : ['--enable-privileged-webgl-extension', '--enable-webgl-developer-extensions']), ...(process.env.B8_ARGS ?? '').split(' ').filter(Boolean)] });
   h.context = await h.browser.newContext({ viewport, deviceScaleFactor: 1 }); await h.context.addInitScript({ path: join(import.meta.dirname, 'probe.js') });
   h.page = h.watch(await h.context.newPage()); page().setDefaultTimeout(1_800_000); await page().goto(h.baseUrl); await page().waitForFunction(() => !!(window as any).__mapmaker); await page().evaluate(() => (window as any).__mapmaker.allLists());
-  await page().evaluate((v) => (window as any).__mapmaker.setLook6(v === 'on' ? true : v === 'off' ? false : v), look); if (bare) await page().evaluate(() => (window as any).__b8.timing(false));
+  await looks();
 }
+/** Which galaxies it makes. */
+const LEAN = { draft: { ground: 512, gas: 768, warm: 384, past: 256, lights: 384 }, whole: { ground: 1024, gas: 768, warm: 384, past: 256, lights: 384 } };
+const looks = async (): Promise<void> => { await page().evaluate((v) => (window as any).__mapmaker.setLook6(v), look === 'on' ? true : look === 'off' ? false : look === 'lean' ? LEAN : look); if (bare) await page().evaluate(() => (window as any).__b8.timing(false)); };
 /** The browser's own memory now (MB): the page's process, and the card's (which without a card does the drawing). */
 function memory(): Record<string, number> {
   const out: Record<string, number> = {}; if (process.platform !== 'linux') return out;
@@ -40,6 +43,12 @@ function busy(p: { nodes: Array<{ id: number; callFrame: { functionName: string;
   p.samples.forEach((id, i) => { const d = (p.timeDeltas[i + 1] ?? 0) / 1000, idle = /^\((idle|program)\)$/.test(name(id)); if (idle) { pause += d; if (pause > 3) { if (run && run.ms > 80) runs.push(run); run = null; } } else { if (!run) run = { at: t, ms: 0, by: new Map() }; else if (pause) run.ms += pause; pause = 0; run.ms += d; run.by.set(id, (run.by.get(id) ?? 0) + d); } t += d; }); if (run && (run as (typeof runs)[0]).ms > 80) runs.push(run);
   return runs.sort((a, b) => b.ms - a.ms).slice(0, 24).map((r) => `  ${r.ms.toFixed(0)} ms at ${(r.at / 1000).toFixed(2)} s\n${[...r.by].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, ms]) => `      ${ms.toFixed(0)} ms  ${way(id)}`).join('\n')}`);
 }
+/** (B8_PROFILE=1) The page's own work in all, function by function: what stays on every computer, however fast its card. */
+function work(p: Parameters<typeof busy>[0]): string[] {
+  const names = new Map(p.nodes.map((n) => [n.id, n.callFrame.functionName || `line ${n.callFrame.lineNumber}`])), by = new Map<string, number>(); let all = 0;
+  p.samples.forEach((id, i) => { const n = names.get(id)!, ms = (p.timeDeltas[i + 1] ?? 0) / 1000; if (/^\((idle|program|root)\)$/.test(n)) return; by.set(n, (by.get(n) ?? 0) + ms); all += ms; });
+  return [`  in all ${sec(all)} s`, ...[...by].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([n, ms]) => `  ${left(n, 34)} ${pad(ms.toFixed(0), 7)} ms`)];
+}
 /** One thing done and watched until its galaxy is finished: `go` does it, `ends` tells when (asked in the page). Its table. */
 async function watched(name: string, go: () => Promise<void>, ends: string, seconds = 900): Promise<Taken> {
   await page().evaluate(() => { const w = window as any; w.__b8.start(); w.__b8had = w.__mapmaker.look6State()?.pictures ?? 0; }); const peak: Record<string, number> = {}, t0 = Date.now(), cdp = process.env.B8_PROFILE ? await h.context!.newCDPSession(page()) : null;
@@ -57,7 +66,7 @@ async function watched(name: string, go: () => Promise<void>, ends: string, seco
   say(`\n== ${name} ==`); say(got.marks.map(([k, t]) => `${k} ${sec(t)} s`).join(' · ')); say(`the card drew ${sec(drawn)} s of ${sec(got.ms)}; its pictures ${got.card.now.toFixed(0)} MB, at most ${got.card.most.toFixed(0)}; processes at most ${JSON.stringify(peak)} MB; the page's own ${got.page_mb.toFixed(0)} MB`);
   say(`the page stood still over 50 ms ${got.long.length} times, ${sec(got.long.reduce((a, l) => a + l[1], 0))} s in all, the longest: ${[...got.long].sort((a, b) => b[1] - a[1]).slice(0, 12).map((l) => `${l[1]} ms at ${sec(l[0])}`).join(', ')}`);
   say(`frames ${got.frames}; gaps over 100 ms: ${got.gaps.filter((g) => g[1] > 100).length}, the longest ${[...got.gaps].sort((a, b) => b[1] - a[1]).slice(0, 8).map((l) => `${l[1]} at ${sec(l[0])}`).join(', ')}`);
-  if (profile) { say('\nthe page without a pause for over 80 ms'); for (const l of busy(profile as Parameters<typeof busy>[0])) say(l); }
+  if (profile) { say('\nthe page without a pause for over 80 ms'); for (const l of busy(profile as Parameters<typeof busy>[0])) say(l); say('\nthe page\'s own work'); for (const l of work(profile as Parameters<typeof busy>[0])) say(l); }
   say('\nstage by stage'); for (const [k, ms, n] of by((d) => d.stage)) if (ms > 5) say(`  ${left(k, 34)} ${pad(sec(ms), 8)} s ${pad(((100 * ms) / drawn).toFixed(1), 6)} % ${pad(n, 7)} drawings`);
   say('\nprogram by program'); for (const [k, ms, n] of by((d) => d.program)) if (ms > 5) say(`  ${left(k, 40)} ${pad(sec(ms), 8)} s ${pad(((100 * ms) / drawn).toFixed(1), 6)} % ${pad(n, 7)} drawings`);
   say('\nthe page itself, waiting for the card or handing it things'); for (const [k, ms, n, most] of [...got.page].sort((a, b) => b[1] - a[1])) if (ms > 2) say(`  ${left(k, 34)} ${pad(sec(ms), 8)} s ${pad(n, 7)} times, the longest ${most.toFixed(0)} ms`);
@@ -75,6 +84,14 @@ const MAP_DONE = '!!v && v.done && s.done >= 2', STUDIO_DONE = "s.done >= 2 && s
 const stages: Record<string, () => Promise<void>> = {
   /** *Make one now* on the New map page, to the finished galaxy. */
   async now() { await newProject(); await galaxyPage(); await watched('make one now', () => page().getByTestId('new-map-create').click(), MAP_DONE); },
+  /** *Make one now*, kept on this computer once it is finished and the map at rest; the software opened anew, and the map. */
+  async again() {
+    const p = page(); await newProject(); await galaxyPage(); await watched('make one now', () => p.getByTestId('new-map-create').click(), MAP_DONE);
+    const t0 = Date.now(); await p.evaluate(() => (window as any).__b8.start()); await p.waitForFunction(() => (window as any).__mapmaker.look6State()?.kept, null, { polling: 100, timeout: 300_000 }).catch(() => say('NOT kept'));
+    const got = await p.evaluate(() => (window as any).__b8.take()) as Taken; say(`\nlaid away after ${sec(Date.now() - t0)} s; the page stood still over 50 ms ${got.long.length} times, the longest ${Math.max(0, ...got.long.map((l) => l[1]))} ms; asks the card took ${sec(got.draws.reduce((a, d) => a + d[1], 0))} s; workers ${JSON.stringify(got.tasks.slice(0, 5))} of ${got.tasks.length}`); all['laid away'] = got;
+    await p.reload(); await p.waitForFunction(() => !!(window as any).__mapmaker); await looks();
+    await p.getByTestId('project-Studio').dblclick(); await p.getByTestId('home-continue').waitFor(); await watched('the map opened again', () => p.getByTestId('home-continue').click(), MAP_DONE);
+  },
   /** The studio opened; a start chosen; a slider let go; a dial of the light alone; used for a new map. (Arguments: which of these.) */
   async studio() {
     const p = page(), wants = (x: string): boolean => !args.length || args.includes(x); await newProject(); await galaxyPage();

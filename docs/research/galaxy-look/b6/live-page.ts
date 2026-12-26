@@ -17,7 +17,7 @@ import { appearanceOf } from '../../../../src/space/galaxy-look.ts';
 import { summaryOf } from '../../../../src/space/galaxy-design.ts';
 import { GalaxyVolume } from '../../../../src/space/galaxy-volume.ts';
 import { makeSpaceView, spaceCamera } from '../../../../src/space/space-view.ts';
-import { shrunk } from '../../../../src/space/galaxy6-final.ts';
+import { shrunk } from '../../../../src/space/galaxy6-view-eye.ts';
 import { Near6 } from '../../../../src/space/galaxy6-near.ts';
 import { foundation6 } from '../../../../src/space/galaxy6-foundation.ts';
 import { trialDesign, type Trial } from '../b4/trial.ts';

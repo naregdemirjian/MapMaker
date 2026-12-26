@@ -252,6 +252,28 @@ export function dustJobs(card: Card6, s: Make6, more: Pic, gas: Pic, like: Pic, 
   const small = card.pic(WEIGH, WEIGH, card.gl.RGBA32F, false), k = like.w / WEIGH;
   return [card.pass('cells', small, GLSL.FULL_VS, GLSL.GLEAN_FS, () => ({ ...richly(s, more, gas, ly), u_soft: like, u_glow: like, u_n: k, u_what: 0 }), 3 * k * k), ...card.back(small, (a) => { card.free(small); then(Float32Array.from({ length: a.length / 4 }, (_, i) => a[4 * i + 3])); })];
 }
+/** What the haze's gas tells where its light is weighed (`hazeJobs`): the light of the stars drawn; where the light about a place, that from afar and the gas are strong; how much of the thin glow is left for the light put in by hand; how much of it lies there; the light from the knots about a place, two ways; the dust. */
+export interface Gleaned { drawn: number; half: number; full: number; half2: number; left: number; thin: number; two: Float32Array; dust: Float32Array }
+export function gleanedIn(s: Make6, hand: number, a: Float32Array): Gleaned {
+  const few = slight(s.unit), mean = (c: number): number => { let t = 0; for (let i = c; i < a.length; i += 4) t += a[i]; return t / (a.length / 4); }, pick = (c: number): Float32Array => Float32Array.from({ length: a.length / 4 }, (_, i) => a[i * 4 + c]);
+  // (the mean of a map weighed by itself: what most of its light has about it)
+  const whole = (v: Float32Array): number => { let one = 0, two = 0; for (const x of v) { one += x; two += x * x; } return two / Math.max(one, 1e-30); };
+  const over = (of: Float32Array, by: Float32Array, q: number, mid = 0.5): number => { const t = quantile(by, q), v: number[] = []; by.forEach((x, i) => { if (x > t) v.push(of[i]); }); return quantile(v, mid); };
+  // the light that reaches a place from the knots about it; where that and the gas are strong
+  const g = pick(2), [g1, g2] = thinFar(s.unit).map((f) => soften(g, WEIGH, f * (WEIGH / (2 * EXT)))), dust = pick(3), two = new Float32Array(WEIGH * WEIGH * 4), q = g1.map((x, i) => 0.5 * (x + g2[i])); let left = 1;
+  const drawn = mean(0), half = over(pick(1), pick(0), 0.8) * s.thrown.ref, full = THIN_FULL * Math.max(over(q, q, 0.85), CROWDED * whole(q)), half2 = over(dust, q, 0.85, 0.5 + 0.35 * few);          // (a small galaxy's gas lies in threads, with little between them)
+  // (arms lie close, and their light reaches all the gas between them; a ring's does not fill the wide disc it goes round, nor a stroke's what lies beside it: where only light from afar comes, the gas does not shine)
+  if (hand > 0) {
+    let had = 0, has = 0; const lit = (x: number, i: number): number => { const was = (x / (x + full + 1e-12)) * (dust[i] / (dust[i] + half2 + 1e-9)); if (!(few > 0)) return was; const u = x / (full + 1e-12), n = (dust[i] / (half2 + 1e-9)) ** 2; return was + ((u * n) / (u + n + 1e-9) - was) * few; };
+    for (let i = 0; i < g.length; i++) { const near = Math.min((2 * g1[i]) / (g1[i] + g2[i] + 1e-12), 1), f = 1 - hand * (1 - near * near * (3 - 2 * near)); had += lit(q[i], i); g1[i] *= f; g2[i] *= f; has += lit(q[i] * f, i); }
+    left = has / Math.max(had, 1e-30);
+  }
+  for (let i = 0; i < g.length; i++) { two[i * 4] = g1[i]; two[i * 4 + 1] = g2[i]; }
+  return { drawn, half, full, half2, left, thin: mean(2) * g.length, two, dust };
+}
+/** (D3030) What the processor works out between two of the card's pictures: in the app beside the page (galaxy6-view-work.ts), which stood still for it for some tenths of a second; else at once. */
+export interface Beside6 { haze(s: Make6, hand: number, a: Float32Array): Gleaned | Promise<Gleaned>; clouds(s: Make6, glow: Float32Array, n: number): Float32Array | Promise<Float32Array> }
+export const HERE: Beside6 = { haze: gleanedIn, clouds: (s, glow, n) => cloudWidths(s, glow, n) };
 /**
  * The haze: each cluster's light but for the stars brighter than `faintest`, which are drawn; what the dust throws about
  * of those stars' light; hydrogen's thin glow (its amount by law from `born`, the Suns born a year). Anew for each
@@ -261,20 +283,15 @@ export function dustJobs(card: Card6, s: Make6, more: Pic, gas: Pic, like: Pic, 
  * rest of the galaxy keeps its.
  * `alone`: of its own clusters alone, those painted by hand left out (so many of the young, the first of them, and of all).
  */
-export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, born: number, faintest: number, out: Pic, ly: number, then: (w: Weighed) => void, kept?: Pic, lain?: { laid: Pic; own: Pic }, alone?: { young: number; n: number }): MakeJob[] {
+export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, born: number, faintest: number, out: Pic, ly: number, then: (w: Weighed) => void, kept?: Pic, lain?: { laid: Pic; own: Pic }, alone?: { young: number; n: number }, beside: Beside6 = HERE): MakeJob[] {
   const gl = card.gl, n = out.w, d = (2 * EXT) / n, k = n / WEIGH, cell = (PC(s) * 2 * EXT) / n, coarse = ((PC(s) * 2 * EXT) / WEIGH) ** 2, light = clusterLight(faintest), sum = LINE * lineSeen(s.unit) * born, loose = looseIn(s);
   const raw = card.pic(n, n, gl.RGBA16F, false), tmp = card.pic(n, n, gl.RGBA16F, false), soft = card.pic(n, n, gl.RGBA16F, false), small = card.pic(WEIGH, WEIGH, gl.RGBA32F, false);
   const [near, far] = s.thrown.far.map((v) => Math.hypot(v, 0.025) / d), first = Math.min(far, 12), near0 = Math.min(near, 12), step = 3, wide = Math.hypot(0.02 + 0.3 * Math.max(2 * small6(s.unit) * (1 - slight(s.unit)), slight(s.unit)), 0.025) / d, wide0 = Math.min(wide, 12), less = Math.min((cell / 12) ** 2, 1);          // (`less`: a small galaxy's cells are so small that a cluster's light in one is more than the picture holds)
   const few = slight(s.unit), rich = { ...richly(s, more, gas, ly), u_soft: soft, ...(kept ? { u_kept: kept } : {}), ...(few > 0 ? { u_slight: few, u_thread: 0.3 / (2 * EXT) } : {}) }, [GLEAN_FS, HAZE_FS] = (kept ? [GLSL.KEPT_GLEAN_FS, lain ? GLSL.KEPT_LAIN_HAZE_FS : GLSL.KEPT_HAZE_FS] : [GLSL.GLEAN_FS, lain ? GLSL.LAIN_HAZE_FS : GLSL.HAZE_FS]).map((fs) => (few > 0 ? GLSL.slightly(fs) : fs));
   const v = { u_over: Math.min(Math.max(0.8 * (1 - 1.7 * s.unit), 0), 0.6), u_half: 1, u_full: 1, u_half2: 1, u_thrown: 0, u_thin: 0 };
   // (D3023: what share of the newborn is put in by hand, and how much of the thin glow is left for that: see below)
-  const hand = handIn(s, alone ? 0 : l.hand); let left = 1;
-  let glow: Pic | null = null, drawn = 0, weighed: Weighed = { glow: 0, dust: new Float32Array(0) };
-  const mean = (a: Float32Array, c: number): number => { let t = 0; for (let i = c; i < a.length; i += 4) t += a[i]; return t / (a.length / 4); };
-  const pick = (a: Float32Array, c: number): Float32Array => Float32Array.from({ length: a.length / 4 }, (_, i) => a[i * 4 + c]);
-  // (the mean of a map weighed by itself: what most of its light has about it)
-  const whole = (a: Float32Array): number => { let one = 0, two = 0; for (const x of a) { one += x; two += x * x; } return two / Math.max(one, 1e-30); };
-  const over = (of: Float32Array, by: Float32Array, q: number, mid = 0.5): number => { const t = quantile(by, q), a: number[] = []; by.forEach((x, i) => { if (x > t) a.push(of[i]); }); return quantile(a, mid); };
+  const hand = handIn(s, alone ? 0 : l.hand), mean = (a: Float32Array, c: number): number => { let t = 0; for (let i = c; i < a.length; i += 4) t += a[i]; return t / (a.length / 4); }; let left = 1;
+  let glow: Pic | null = null, drawn = 0, weighed: Weighed = { glow: 0, dust: new Float32Array(0) }, gleaned: Float32Array | null = null;
   // (how much of the light not drawn as stars is kept, in small galaxies: see below)
   const undrawn = (1 - 0.6 * small6(s.unit) * (1 - slight(s.unit))) * (1 + 2 * slight(s.unit) * (s.gas.blaze ?? 0)) * (1 - 0.6 * strewn(s.unit, s.gas.blaze));
   const strew = (many: number, first = 0): MakeJob => card.points('strew', raw, GLSL.STREW_VS, GLSL.STREW_FS, many, () => ({
@@ -287,19 +304,11 @@ export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, b
     ...(far > first || wide > wide0 ? blurJobs(card, soft, tmp, soft, [Math.sqrt(wide * wide - wide0 * wide0) / step, Math.sqrt(near * near - near0 * near0) / step, Math.sqrt(far * far - first * first) / step, 0], [0, 1, 2, 3], null, step) : []),
     card.once(() => card.free(raw, tmp)),
     card.pass('cells', small, GLSL.FULL_VS, GLEAN_FS, () => ({ ...rich, ...v, u_glow: soft, u_n: k, u_what: 0 }), 3 * k * k),
-    ...card.back(small, (a) => {
-      // the light that reaches a place from the knots about it; where that and the gas are strong
-      const g = pick(a, 2), [g1, g2] = thinFar(s.unit).map((f) => soften(g, WEIGH, f * (WEIGH / (2 * EXT)))), dust = pick(a, 3), two = new Float32Array(WEIGH * WEIGH * 4), q = g1.map((x, i) => 0.5 * (x + g2[i]));
-      drawn = mean(a, 0); v.u_half = over(pick(a, 1), pick(a, 0), 0.8) * s.thrown.ref; v.u_full = THIN_FULL * Math.max(over(q, q, 0.85), CROWDED * whole(q)); v.u_half2 = over(dust, q, 0.85, 0.5 + 0.35 * few);          // (a small galaxy's gas lies in threads, with little between them)
-      // (arms lie close, and their light reaches all the gas between them; a ring's does not fill the wide disc it goes round, nor a stroke's what lies beside it: where only light from afar comes, the gas does not shine)
-      if (hand > 0) {
-        let had = 0, has = 0; const lit = (x: number, i: number): number => { const was = (x / (x + v.u_full + 1e-12)) * (dust[i] / (dust[i] + v.u_half2 + 1e-9)); if (!(few > 0)) return was; const q = x / (v.u_full + 1e-12), n = (dust[i] / (v.u_half2 + 1e-9)) ** 2; return was + ((q * n) / (q + n + 1e-9) - was) * few; };
-        for (let i = 0; i < g.length; i++) { const near = Math.min((2 * g1[i]) / (g1[i] + g2[i] + 1e-12), 1), f = 1 - hand * (1 - near * near * (3 - 2 * near)); had += lit(q[i], i); g1[i] *= f; g2[i] *= f; has += lit(q[i] * f, i); }
-        left = has / Math.max(had, 1e-30);
-      }
-      for (let i = 0; i < g.length; i++) { two[i * 4] = g1[i]; two[i * 4 + 1] = g2[i]; }
-      glow = card.pic(WEIGH, WEIGH, gl.RGBA16F, true, two);
-      weighed = { glow: ((1 - loose) * sum) / Math.max(mean(a, 2) * g.length * coarse, 1e-30), dust };
+    ...card.back(small, (a) => { gleaned = a; }),
+    ...card.meanwhile(() => { const a = gleaned; gleaned = null; return beside.haze(s, hand, a!); }, (g) => {
+      ({ drawn, left } = g); v.u_half = g.half; v.u_full = g.full; v.u_half2 = g.half2;
+      glow = card.pic(WEIGH, WEIGH, gl.RGBA16F, true, g.two);
+      weighed = { glow: ((1 - loose) * sum) / Math.max(g.thin * coarse, 1e-30), dust: g.dust };
     }),
     card.pass('cells', small, GLSL.FULL_VS, GLEAN_FS, () => ({ ...rich, ...v, u_glow: glow!, u_n: k, u_what: 1 }), 3 * k * k),
     ...card.back(small, (a) => {
