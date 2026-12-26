@@ -1108,7 +1108,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   }
 
   /** Whether the card has a kind's programs ready, asked without waiting (they are given to it the first time they are asked for). */
-  able(kind: SceneKind): boolean { return this.everything ? this.linked && !!this.scenes.get('all')?.linked : this.linked && this.twinReady(kind, false); }
+  able(kind: SceneKind): boolean { return this.everything ? this.linked && !!this.scenes.get('all')?.linked : this.twinReady(kind, false) && this.linked; }
   /** Whether the card has refused a kind's programs (D1083's and D1135's: it is drawn without them for good). */
   refused(kind: SceneKind): boolean { return !!this.scenes.get(kind)?.broken; }
   /** (D1169) A picture of one layer of two numbers (the clouds') kept under a name, `w` dots wide, put there again as its own smaller copy `to` dots wide. */

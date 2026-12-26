@@ -3,6 +3,26 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1230. The real Earth in a system of one's own is seen at once, and never stays a plain ball (26 December 2026)
+
+**Why.** Timed for the first time where such a system is the first globe opened. By D1222 the Earth in it had come 6 s later than before it: its pictures were brought between the pictures drawn. And an
+older fault, seen on Windows alone: the Earth stood there as a plain ball until something moved (three openings of three, for the 100 s they were watched). All of it was on the card, but nothing drew
+the picture again once the card had its drawing prepared. By the code a world of glowing lava could meet the same (not tried). A minute went by so in the Windows check, in two runs of four.
+
+**What.** A world all of whose pictures have come waits for its drawing as a ball, is drawn as soon as the card has it, and until then the globe is not at rest. A system opened at a planet that is the real
+Earth asks for its drawing before all others, and its pictures come while the globe opens, as with the Earth's own globe: the Earth itself is the first picture.
+
+**Measured**, seconds from the click, each time in a browser never opened before, the middle of three (`[globe: first <commit>]`, `e2e/globe-first-card.ts`: now and earlier states turn about, on one machine):
+
+| | before this step | now |
+|---|---|---|
+| Windows, a first picture | 12.2 (a ball) | 6.5 (the Earth) |
+| Windows, the Earth itself | not until something moved | 6.5 |
+| the test browser here, the Earth itself | 9.7 | 7.7 to 8.0 |
+
+The picture is the same as before, but for the star in the sea (D1221). The Windows check now fails where the Earth is at rest as a ball.
+**Not kept**: the ball first and the Earth over it when it comes: 11.1 s on Windows.
+
 ### D1229. Step 9 as a whole: the sheet, what stayed the same, speed, memory (26 December 2026)
 
 **The sheet** (`docs/research/globe/overhaul/step9/`): `light-on-the-ground.jpg`, before, now, and NASA's photograph where there is one; `more-places.jpg`, eight further.
@@ -122,7 +142,7 @@ and the speed test wait for them.
 **Measured** (this machine, software drawing). *Memory on the card*: a system of one's own 480 MB, now 133; with its first world shown 511, now 170. *Opening* an
 invented planet's globe: its first picture after 4.3 s, now 2.6; the Earth's as before. *Going to the Earth*: on a globe opened at Mars 33 ms before, now 41 ms
 to the small Earth, sharp after 4.1 to 4.6 s (the first time only; then 22 ms). The page's own work is held at most 0.11 s at a time meanwhile. A real card
-is a guess: about as long as the Earth's globe takes to open there.
+is a guess: about as long as the Earth's globe takes to open there. (A system opened at the real Earth: D1230.)
 
 ### D1221. Water, ice and snow each mirror a star in their own way (26 December 2026)
 

@@ -893,10 +893,12 @@ export class GlobeView {
     const b = this.bags.get(id), r = this.renderer;
     if (!b || !(some ? b.came > 0 && b.came < 1 : b.came >= 1)) return false;
     if (!b.invented) return !!r.tex['world:coming' + b.tag];
-    // (D1230) With nothing drawn yet no ball stands there for the world the globe opened at: its own drawing is what is waited for (`prepared`).
-    if (!this.pictured && id === this.sys!.at) return !r.refused(this.drawnIn(b));
+    // (D1230) The first picture of all: no ball stands there for it, its own drawing is what is waited for (`prepared`), and the worlds round it come into the picture after it.
+    if (b === this.first && id === this.sys!.at) { const kind = this.kindOf(b); return r.able(kind) || !r.refused(kind); }
     return !this.awaitsCard(b) && !r.refused(this.drawnIn(b));
   }
+  /** (D1230) The world the globe opened at, where it is there before anything was drawn. */
+  private first: Worn | null = null;
   /** The drawing a world is drawn in full by: the one with the worlds round it, or where the card has refused that, the one without. */
   private drawnIn(b: Worn): SceneKind { const kind = this.kindOf(b), twin = BALLS_TWIN[kind]!; return this.renderer.refused(twin) ? kind : twin; }
   /**
@@ -1012,7 +1014,7 @@ export class GlobeView {
     this.foreseeEarth(body);
     if (!this.earthHigh) { this.earthSoon(false, () => { this.layEarth(body); }); return false; }
     b.invented = world; b.key = `${b.mark}earth`;
-    if (!this.pictured) b.came = 1;
+    if (!this.pictured) { b.came = 1; this.first = b; }
     this.touch();
     return true;
   }

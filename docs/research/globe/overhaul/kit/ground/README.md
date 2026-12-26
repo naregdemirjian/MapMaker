@@ -13,3 +13,6 @@
 - **Jobs**: `swap: true` takes a new build without opening anew; `times: {rounds, n}` times the shots (on the move, at rest); `screen` photographs the whole page, at rest and on the move; `quit`.
 
 Before and now: a copy of the app as it was (`git archive <commit>`, built) on another port. The same dot for dot: `../air/same.py`. At most three copies at once (2.6 GB each).
+
+`earth-in-system.mjs` (D1230), a job for `../system/app/app.mjs`: when a planet that is the real Earth is seen, in a system of one's own opened as the first globe, by which drawing, and when its pictures are
+there. On Windows, now beside an earlier state: `[globe: first <commit>]` in the last commit's message, then the check `globe`.

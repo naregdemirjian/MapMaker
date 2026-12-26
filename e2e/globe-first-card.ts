@@ -53,11 +53,14 @@ async function once(root: string, n: number, angle: string, out: string, log: (.
     await page.evaluate((id) => {
       const T: Record<string, number | null> = ((window as any).__when = { open: null, ball: null, first: null, pictures: null, full: null, rest: null, held: 0 }), W = window as any;
       const set = (k: string, now: boolean) => { if (now && T[k] === null) T[k] = (performance.now() - W.__clicked) / 1000; };
-      let last = performance.now();
+      let last = performance.now(), by = '';
+      // (What drew the picture, one after the other: a world once seen must not go back to a ball.)
+      W.__drew = [];
       setInterval(() => {
         const now = performance.now(), v = W.__globe, R = v?.renderer; T.held = Math.max(T.held!, (now - last) / 1000); last = now;
         if (!W.__clicked || !R) return;
         set('open', document.querySelector<HTMLElement>('[data-testid=globe-panel]')?.dataset.ready === 'yes');
+        if (String(R.drawnBy) !== by) { by = String(R.drawnBy); if (R.drawnBy) W.__drew.push(`${by} ${((now - W.__clicked) / 1000).toFixed(1)}`); }
         set('ball', !!v.ball || !!R.drawnBy); set('first', !!R.drawnBy); set('pictures', !!R.tex.day && !!R.tex.nrm && !!R.tex.night);
         set('full', v.at === id && /^cities/.test(String(R.drawnBy)) && v.isSeen()); set('rest', T.full !== null && v.settled());
       }, 40);
@@ -72,6 +75,7 @@ async function once(root: string, n: number, angle: string, out: string, log: (.
       })));
       await page.screenshot({ path: join(out, `first-${n}.png`) }).catch(() => undefined);
     });
+    log('drawn by, one after the other (seconds):', await page.evaluate(() => (window as any).__drew.join(', ')));
     return await page.evaluate(() => (window as any).__when);
   } finally { await app.close().catch(() => undefined); }
 }

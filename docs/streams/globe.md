@@ -765,13 +765,14 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (`clearStart`, `assets.ts`). **The credits** (D1210) go by what is seen (`stats.ringed`), not by the world the camera is at.
 - **The globe is there before the map** (D1212): `state.map.coming` until its first picture lies on it ("Drawing your map…"). A test that wants the
   map waits for `window.__globeMap().shown.base.key`, not for `data-ready`.
-- **The ground in the light and its kit** (step 9, D1220 to D1229). **The land's shadows**: `lowSuns` (`renderer.ts`) says whether a star stands low over
+- **The ground in the light and its kit** (step 9, D1220 to D1230). **The land's shadows**: `lowSuns` (`renderer.ts`) says whether a star stands low over
   ground in view, close enough; then `drawShades` draws `SHADES_FS` at half the scene's size into spare rows under the stars' picture (`starsInto`: no kind of
   world reads a picture more), and the part `SHADES` of the scene's programs reads them there. The heights lie on the card a second time as plain km
   (`Frame.high`; `layHeights`, for the Earth `earthHigh`). **What mirrors a star**: `shineOf`, `shineAt`, `roughFor` (`shaders.ts`), one rule for water, ice and
   snow by the ground's own colour; the star's picture in the near sea is left out of the eye's meter. **The real Earth's pictures** come by `bringEarth` the
   first time a world is shown that has them; a still, a film, a time wait for `earthHere()`. A new picture of the Earth's goes into `loadEarth` (`assets.ts`),
-  never into the opening. **Direct3D writes a function out at every place that calls it** (D1228: a star's spots were a third of every invented planet's
+  never into the opening. A system opened at the real Earth waits for them (`load`), and shows it first (D1230). **A drawing the card still prepares**: whoever waits for one
+  must ask for the picture again when it comes, or a ball stays (`awaitsCard`; at rest, `settled()`, only then); seen on Windows alone, timed by `[globe: first <commit>]`. **Direct3D writes a function out at every place that calls it** (D1228: a star's spots were a third of every invented planet's
   program): count with `kit/direct3d/weigh.py`, and time two states on one Windows machine by `[globe: prepare <commit>]` in the last commit's message
   (`e2e/globe-prepare-card.ts`); its seconds here mislead. The low star alone: `[globe: land]` (`e2e/globe-land-card.ts`: a range whose shadows sums foretell). A view
   long in coming to rest says in the check's log what it waited for. **The kit**: `kit/ground/README.md`. Speed: one copy at a time, turn about, the middle of
