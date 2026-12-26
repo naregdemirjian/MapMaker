@@ -3,6 +3,22 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1228. A star's spots a third as heavy, and what Windows' compiler takes measured before beside now on one machine (26 December 2026)
+
+**Why.** The check on Windows passed, but its programs took longer to prepare than in the run before this step (an invented planet's 2.0 s, now 3.2; the
+heaviest 8.5, now 22.4). Two runs are two machines, so a part of the check was made that times both states in one run (`[globe: prepare <commit>]`,
+`e2e/globe-prepare-card.ts`). Its answer: the Earth's the same, every invented planet's 1.14 to 1.26 of before (the first one 2.4 s, now 3.0).
+
+**What weighed**: neither the shadows, the clouds nor the sheen, but D1224's spots on stars. A star's face is in every invented planet's program, and its noise
+was called at seven places; Direct3D's compiler writes it out at each: 2,000 of 4,824 instructions. **Now** one rule for spot and grain (`skinOf`) calls it at one
+place, in a loop that ends at what the star asks for. The same faces dot for dot (six views of three stars, a rounding of one step at a few dots).
+
+**Instructions, before this step and now**: an invented planet 3,958 → 2,883; with its clouds' height 6,100 → 5,155; with moons 5,813 → 5,185; with both 7,981 → 7,493; a
+hot world with moons 6,456 → 5,836; the real planets' 1,671 → 1,215; the Earth 3,431 → 3,420.
+
+**Learnt**: the trial without Windows (`kit/direct3d`) comes to the same count of instructions as Windows (within 1 %), but its seconds wander by a fifth and had said "no
+slower": count there, time on Windows. `weigh.py` says what each function of a program weighs, in a minute.
+
 ### D1227. A low star over mountains in the Windows check; shadows end clean; nothing slower to prepare (26 December 2026)
 
 **Why.** The new light had been seen in the test browser alone. A straight range of the check's own, whose shadows plain sums can foretell, showed at once what

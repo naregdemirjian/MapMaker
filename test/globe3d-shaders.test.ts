@@ -221,16 +221,20 @@ test('no star is seen through lit air, and what lies before the sky takes its st
   }
 });
 
-test('a star\'s spots have a ragged heart and threads round it, finer than the picture\'s dots never, and one rule for one sun and several (D1224)', () => {
+test('a star\'s spots have a ragged heart and threads round it, finer than the picture\'s dots never, and one rule for one sun and several (D1224, D1228)', () => {
   for (const k of KINDS) {
     const src = compositeShader(k), parts = SCENE_PARTS[k];
-    assert.equal((src.match(/spotOn\(n, at, px, /g) ?? []).length, parts.includes('SUNS') ? 2 : parts.includes('STAR_FACE') ? 1 : 0, k);
+    assert.equal((src.match(/skinOf\(n, at, px, /g) ?? []).length, parts.includes('SUNS') ? 2 : parts.includes('STAR_FACE') ? 1 : 0, k);
     if (!parts.includes('STAR_FACE')) continue;
-    const spot = src.slice(src.indexOf('vec2 spotOn('), src.indexOf('vec3 shadeStar('));
+    const skin = src.slice(src.indexOf('vec2 skinOf('), src.indexOf('vec3 shadeStar('));
     // Each of its two sets of threads fades by how many of the picture's dots one is wide.
-    assert.equal((spot.match(/1\.0 - smoothstep\(0\.25, 0\.6, (17|38)\.0 \* dots\)/g) ?? []).length, 2);
-    // The nearest spot is found in a loop that ends at a uniform, and drawn once after it (Direct3D would write out one drawn in the loop six times).
-    assert.ok(!/for \([^]*?spotOn\([^]*?\}/.test(src.slice(src.indexOf('vec3 shadeStar('), src.indexOf('vec2 spot = '))), k);
+    assert.ok(skin.includes('(1.0 - smoothstep(0.25, 0.6, (i == 3 ? 17.0 : 38.0) * dots))'), k);
+    // (D1228) The noise is called at one place, in a loop that ends at what the star asks for: Direct3D writes it out at every call, and seven were a third
+    // of the program Windows prepares when a planet opens.
+    assert.equal((skin.match(/gnoise\(/g) ?? []).length, 1, k);
+    assert.ok(skin.includes('for (int i = sp.w > 0.0 ? 0 : 5, all = fine > 0.0 ? 7 : 5; i < all; i++) {'), k);
+    // The nearest spot is found in a loop that ends at a uniform, and drawn once after it.
+    assert.ok(!/for \([^]*?skinOf\([^]*?\}/.test(src.slice(src.indexOf('vec3 shadeStar('), src.indexOf('vec2 skin = '))), k);
   }
 });
 

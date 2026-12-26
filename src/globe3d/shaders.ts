@@ -1614,17 +1614,24 @@ vec3 shadeMoon(vec3 y, vec3 rd) {
 #endif
 
 #ifdef STAR_FACE
-// (D1224) A star's spot (sp: where it is, and w how wide from its middle; px: a dot of the picture there; off: its star's own lot): x how much of the light is
-// left, y how far the place is the spot's. As on the Sun: where the star's field stands straight out of it no heat is carried up (the dark heart); round that
-// the field leans outward and the gas lies along it in threads, which fray both edges. Threads finer than the picture's dots are left out.
-vec2 spotOn(vec3 n, vec4 sp, float px, vec3 off) {
-  vec3 q = (n - sp.xyz) / sp.w;
-  float r = length(q); vec3 e = q / max(r, 1e-4);
-  float uneven = 0.34 * gnoise(q * 1.3 + off) + 0.2 * gnoise(q.zxy * 2.9 + off.yzx) + 0.13 * gnoise(q.yzx * 6.7 + off.zxy);
-  float dots = px / (sp.w * max(r, 0.3));
-  float threads = (1.0 - smoothstep(0.25, 0.6, 17.0 * dots)) * gnoise(e * 17.0 + sp.xyz * (4.5 * r) + off) + 0.8 * (1.0 - smoothstep(0.25, 0.6, 38.0 * dots)) * gnoise(e * 38.0 + sp.xyz * (8.0 * r) + off.zxy);
+// (D1224) A star's skin at a place (n): x how much of the light is left, y how far the place is a spot's.
+// Its spot (sp: where, and w how wide from its middle; none: 0): as on the Sun, where the star's field stands straight out of it no heat is carried up (the
+// dark heart); round that the field leans outward and the gas lies along it in threads, which fray both edges. Threads finer than the picture's dots (px)
+// are left out. Its grain (cell: how fine, fine: how strong): bright cells with darker lanes between them, as a boiling skin's. (off: the star's own lot.)
+// (D1228: the noise is called at one place, in a loop: Direct3D's compiler writes it out in full at every call. Seven calls were a third of the program.)
+vec2 skinOf(vec3 n, vec4 sp, float px, vec3 off, float cell, float fine) {
+  vec3 q = (n - sp.xyz) / max(sp.w, 1e-6), p = n * cell + off;
+  float r = length(q), dots = px / (max(sp.w, 1e-6) * max(r, 0.3)), uneven = 0.0, threads = 0.0, lanes = 0.0, wide = 0.0;
+  vec3 e = q / max(r, 1e-4);
+  for (int i = sp.w > 0.0 ? 0 : 5, all = fine > 0.0 ? 7 : 5; i < all; i++) {
+    float v = gnoise(i == 0 ? q * 1.3 + off : i == 1 ? q.zxy * 2.9 + off.yzx : i == 2 ? q.yzx * 6.7 + off.zxy : i == 3 ? e * 17.0 + sp.xyz * (4.5 * r) + off : i == 4 ? e * 38.0 + sp.xyz * (8.0 * r) + off.zxy : i == 5 ? p : p * 0.41 + 7.0);
+    if (i < 3) uneven += (i == 0 ? 0.34 : i == 1 ? 0.2 : 0.13) * v;
+    else if (i < 5) threads += (i == 3 ? 1.0 : 0.8) * (1.0 - smoothstep(0.25, 0.6, (i == 3 ? 17.0 : 38.0) * dots)) * v;
+    else if (i == 5) lanes = v;
+    else wide = v;
+  }
   float s = r + uneven, heart = 1.0 - smoothstep(0.42, 0.50, s + 0.05 * threads), whole = 1.0 - smoothstep(0.84, 0.97, s + 0.10 * threads);
-  return vec2(mix(1.0 - whole * (0.37 - 0.13 * threads), 0.25, heart * whole), whole);
+  return vec2((1.0 + fine * (1.0 - whole) * (smoothstep(0.0, 0.35, abs(lanes)) - 0.7 + 0.5 * wide)) * mix(1.0 - whole * (0.37 - 0.13 * threads), 0.25, heart * whole), whole);
 }
 
 // (D1001, D1006) An invented star's face, drawn by rule: darker and redder toward its edge, the more the cooler it
@@ -1635,7 +1642,7 @@ vec3 shadeStar(vec3 s, vec3 rd) {
   vec3 n = normalize(s);
   float mu = max(dot(n, -rd), 0.0);
   float ld = 1.0 - u_starFace.x * (1.0 - mu);
-  float f = 1.0, px = max(length(dFdx(n)), length(dFdy(n))), near = 1.6;
+  float px = max(length(dFdx(n)), length(dFdy(n))), near = 1.6;
   vec4 at = vec4(0.0);
   for (int i = 0; i < 6; i++) {
     if (i >= u_starSpotN) break;
@@ -1643,13 +1650,9 @@ vec3 shadeStar(vec3 s, vec3 rd) {
     float d = length(n - sp.xyz) / sp.w;
     if (d < near) { near = d; at = sp; }
   }
-  vec2 spot = at.w > 0.0 ? spotOn(n, at, px, u_starOff) : vec2(1.0, 0.0);
-  vec3 limb = mix(u_starLimb, vec3(1.0), pow(mu, 0.6) * (1.0 - 0.45 * spot.y));   // (a spot's gas is cooler, as its edge's is)
-  vec3 q = n * u_starGrain.x + u_starOff;
-  float fine = u_starGrain.y * (1.0 - smoothstep(0.3, 0.7, max(length(dFdx(q)), length(dFdy(q)))));
-  // (Its grain: bright cells with darker lanes between them, as a boiling skin's.)
-  if (fine > 0.0) f *= 1.0 + fine * (1.0 - spot.y) * (smoothstep(0.0, 0.35, abs(gnoise(q))) - 0.7 + 0.5 * gnoise(q * 0.41 + 7.0));
-  float sh = ld * f * spot.x;
+  vec2 skin = skinOf(n, at, px, u_starOff, u_starGrain.x, u_starGrain.y * (1.0 - smoothstep(0.3, 0.7, px * u_starGrain.x)));
+  vec3 limb = mix(u_starLimb, vec3(1.0), pow(mu, 0.6) * (1.0 - 0.45 * skin.y));   // (a spot's gas is cooler, as its edge's is)
+  float sh = ld * skin.x;
   if (u_starFace.y != 1.0) sh = pow(max(sh, 0.0), u_starFace.y);
   return u_sunL * sh * limb;
 }
@@ -1670,9 +1673,8 @@ vec3 shadeFace(int i, vec3 s, vec3 rd) {
     float d = length(n - sp.xyz) / sp.w;
     if (d < near) { near = d; at = sp; }
   }
-  vec2 spot = at.w > 0.0 ? spotOn(n, at, px, off) : vec2(1.0, 0.0);
-  if (fine > 0.0) { vec3 q = n * K.x + off; f *= 1.0 + fine * (1.0 - spot.y) * (smoothstep(0.0, 0.35, abs(gnoise(q))) - 0.7 + 0.5 * gnoise(q * 0.41 + 7.0)); }
-  return u_faceL[i].rgb * pow(max(f * spot.x, 0.0), K.z) * mix(u_faceT[i].rgb, vec3(1.0), pow(mu, 0.6) * (1.0 - 0.45 * spot.y));
+  vec2 skin = skinOf(n, at, px, off, K.x, fine);
+  return u_faceL[i].rgb * pow(max(f * skin.x, 0.0), K.z) * mix(u_faceT[i].rgb, vec3(1.0), pow(mu, 0.6) * (1.0 - 0.45 * skin.y));
 }
 #endif
 
