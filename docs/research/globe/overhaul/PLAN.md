@@ -167,7 +167,7 @@ size with this kit; type check, `npm test`, build; a decision entry; joined into
 | 4. Our own sky | NASA's and ESA's picture gone | 20 | 1 |
 | 5. Many bodies | moons, two suns, shadows, neighbours' light, plain balls, rings | 5, 6, 7, 18, 19, 33 | 3 |
 | 6. Your solar system on the globe (**built**, D1150, D1151, D1167 to D1175) | its Globe view; planets wearing their maps; flying between; clocks | 23, 24, 25, 27, 28 | 3 |
-| 7. Outward | the zoom along your links; the sky of where you are; sister worlds | 26, 21, 22 | 2 |
+| 7. Outward (**built**, D1185 to D1191) | the zoom along your links; the sky of where you are; sister worlds (with step 5) | 26, 21, 22 | 2 |
 | 8. Use | looks kept per planet in the project; the panel; views | 29, 30, 31 | 2 |
 | 9. The ground | reflection by kind of ground; mountain shadows | 16, 17 | 1 |
 | 10. Extras | films of systems; dust, aurora, lightning; standing on your planet | 32, 14, 15, 31 | 2 |
@@ -254,6 +254,8 @@ For the sub-sessions:
 - `light/`: the light of D1019 as built (D1020 to D1026), between step 2 and step 3: sheets 1 to 10 (today, now, a photograph).
   Its departures from the proposal: `step3/BRIEF.md`, section 0, first paragraph.
 - `step2/`: step 2 as built: `sheets/` (before, now at True, now at × 8), `today/` and `now/` (single pictures).
+- `step7/`: outward along the user's links and the sky of a place: the sheet, the film out and home, the stars round the Sun
+  before and now.
 - `kit/planet.mjs`: makes a planet in the Planet Studio and photographs its globe (`node kit/planet.mjs <out> <port>
   <name> <preset or -> '<sliders>'`); `kit/own.mjs`: a solar system of one's own; `kit/planet-aim.mjs` with
   `kit/trial.diff`: the same in a scratch copy with the trial in it; `kit/make_sky.py`: the sky; `kit/sheets.py`:
