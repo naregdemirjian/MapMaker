@@ -71,31 +71,59 @@ export async function outwardOnCard(page: Page, out: string, log: (...a: unknown
   const w = await page.evaluate(() => { const s = (window as any).__mapmaker.store, r = (window as any).__outward.make(s); s.openMap(r.map); return r as { map: string; earth: number; from: number[] }; });
   await page.waitForTimeout(500);
   if (!(await page.getByTestId('globe-panel').count())) { await page.getByTestId('view-button').click(); await page.getByTestId('view-globe').click(); }
-  const rest = () => page.waitForFunction((id) => { const v = (window as any).__globe; return v?.at === id && !v.flying && v.isSeen() && v.settled() && v.cloudsShown() !== 'making'; }, w.earth, { timeout: 300000, polling: 300 });
-  await rest();
+  // (D1229) What keeps the globe from being at rest, in a word ('': nothing): a slow machine is told from a fault by it.
+  await page.evaluate(() => {
+    (window as any).__waits = (id: number): string => {
+      const v = (window as any).__globe; if (!v || v.at !== id || v.flying) return 'the globe';
+      const R = v.renderer, coming = (l: Iterable<any>, on: (x: any) => boolean) => [...l].some((x) => on(x) && x.came < 1);
+      if (v.earthWaits()) return 'the Earth\'s pictures';
+      if (!v.isSeen() || coming(v.bags.values(), (b) => !!b.invented) || coming(v.faces.values(), (f) => f.layer >= 0)) return 'the worlds\' pictures';
+      if (R.sky?.whole && R.sky.share < 1) return 'the sky of its place';
+      if (v.ringsWait() || R.ballsWait()) return 'its programs';
+      return v.settled() && v.cloudsShown() !== 'making' ? '' : R.meterPending ? 'the eye\'s meter' : 'the eye';
+    };
+  });
+  /** Until it is at rest; told back: what was waited for, over a second, the longest first. */
+  const rest = () => page.evaluate(async (id) => {
+    const why = (window as any).__waits as (id: number) => string, took = new Map<string, number>(), from = performance.now(); let was = from;
+    for (let w = why(id); w; w = why(id)) {
+      await new Promise((r) => setTimeout(r, 300));
+      const now = performance.now(); took.set(w, (took.get(w) ?? 0) + now - was); was = now;
+      if (now - from > 300000) throw new Error(`the globe does not come to rest: ${w}`);
+    }
+    return [...took].filter(([, ms]) => ms > 1000).sort((x, y) => y[1] - x[1]).map(([w, ms]) => `${w} ${(ms / 1000).toFixed(0)} s`).join(', ');
+  }, w.earth);
+  const waited = [await rest()], tell = () => { const l = waited.filter(Boolean).join('; '); waited.length = 0; return l ? ` (waited for ${l})` : ''; };
   const drawn = () => page.evaluate(() => String((window as any).__globe.renderer.drawnBy));
   // (A drawing not prepared yet is stood in for by another: waited for.)
   await page.waitForFunction(() => /^cities/.test(String((window as any).__globe.renderer.drawnBy)), undefined, { timeout: 240000, polling: 300 }).catch(() => undefined);
-  await rest();
-  log(`the real Earth in a solar system of one's own: its Globe open after ${((Date.now() - opened) / 1000).toFixed(1)} s, drawn by ${await drawn()}`);
+  waited.push(await rest());
+  log(`the real Earth in a solar system of one's own: its Globe open after ${((Date.now() - opened) / 1000).toFixed(1)} s, drawn by ${await drawn()}${tell()}`);
   if (!/^cities/.test(await drawn())) fail('the real Earth in a system of one\'s own is not drawn by its own programs');
   /** What stands on the globe, its far maps and names with it; counted: lit, blue, warm (a city's light), and how bright in all (0 to 1). */
   const picture = async (name: string) => {
     const r = await page.evaluate(async () => {
-      const v = (window as any).__globe, c = new OffscreenCanvas(v.canvas.width, v.canvas.height), x = c.getContext('2d')!;
+      const v = (window as any).__globe, c = new OffscreenCanvas(v.canvas.width, v.canvas.height), x = c.getContext('2d')!, from = performance.now();
       // (A view at rest draws nothing, and its canvas is then empty to whoever reads it: made to draw once more, each drawing is caught, and the last is the sharp one.)
-      const R = v.renderer, was = R.render, panel = document.querySelector('[data-testid=globe-panel]') as HTMLElement; let last = 0;
-      R.render = (...a: unknown[]) => { was.apply(R, a); x.drawImage(v.canvas, 0, 0); last = performance.now(); };
+      const R = v.renderer, was = R.render, panel = document.querySelector('[data-testid=globe-panel]') as HTMLElement, waits = new Map<string, number>(); let last = 0, drawings = 0, longest = 0;
+      R.render = (...a: unknown[]) => { const t = performance.now(); was.apply(R, a); x.drawImage(v.canvas, 0, 0); last = performance.now(); drawings++; longest = Math.max(longest, last - t); };
       v.set({}); v.invalidate();
-      for (const end = performance.now() + 60000; performance.now() < end;) { await new Promise((r) => setTimeout(r, 200)); if (last && performance.now() - last > 1200 && panel.dataset.kind === 'sharp' && v.settled()) break; }
+      for (const end = performance.now() + 60000; performance.now() < end;) {
+        const t = performance.now(); await new Promise((r) => setTimeout(r, 200));
+        if (last && performance.now() - last > 1200 && panel.dataset.kind === 'sharp' && v.settled()) break;
+        const w = (window as any).__waits(v.at) || (panel.dataset.kind === 'sharp' ? 'nothing' : 'the sharp picture'); waits.set(w, (waits.get(w) ?? 0) + performance.now() - t);
+      }
       R.render = was;
+      // (A view that is long in coming to rest says why.)
+      const took = performance.now() - from, late = took < 8000 ? '' : `at rest after ${(took / 1000).toFixed(0)} s: ${drawings} drawings, the longest ${longest.toFixed(0)} ms; waited for ${[...waits].filter(([, ms]) => ms > 500).sort((a, b) => b[1] - a[1]).map(([w, ms]) => `${w} ${(ms / 1000).toFixed(1)} s`).join(', ')}`;
       const layer = document.querySelector('[data-testid=globe-space]') as HTMLCanvasElement | null; if (layer && layer.style.display !== 'none' && layer.width) x.drawImage(layer, 0, 0, c.width, c.height);
       const d = x.getImageData(0, 0, c.width, c.height).data; let lit = 0, blue = 0, warm = 0, sum = 0;
       for (let i = 0; i < d.length; i += 4) { const s = d[i] + d[i + 1] + d[i + 2]; sum += s; if (s > 90) lit++; if (d[i + 2] > 60 && d[i + 2] > d[i] * 1.3) blue++; if (d[i] > 60 && d[i] > d[i + 2] * 1.25) warm++; }
       const b = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
-      const n = d.length / 4; return { png: btoa(s), lit: lit / n, blue: blue / n, warm: warm / n, all: sum / n / 765 };
+      const n = d.length / 4; return { png: btoa(s), lit: lit / n, blue: blue / n, warm: warm / n, all: sum / n / 765, late };
     });
     writeFileSync(join(out, `${name}.png`), Buffer.from(r.png, 'base64'));
+    if (r.late) log(`${name}: ${r.late}`);
     return r;
   };
   const share = (x: number) => `${(100 * x).toFixed(1)}%`, within = (what: string, x: number, least: number, most: number, say = share) => { if (!(x >= least && x <= most)) fail(`${what}: ${say(x)}, and should be ${say(least)} to ${say(most)}`); };
@@ -112,11 +140,11 @@ export async function outwardOnCard(page: Page, out: string, log: (...a: unknown
     await page.evaluate((t) => (window as any).__globe.set({ time: t }), Date.UTC(2026, 11, 24) + h * 1800000);
     lon = await over(0, 15, 14000); if (Math.abs(lon + 95) < 5) break;
   }
-  await page.waitForTimeout(500); await rest();
+  await page.waitForTimeout(500); waited.push(await rest());
   const day = await picture('own-earth-day');
-  await over(180, 30, 9000); await page.waitForTimeout(500); await rest(); await page.waitForTimeout(1500);
+  await over(180, 30, 9000); await page.waitForTimeout(500); waited.push(await rest()); await page.waitForTimeout(1500);
   const night = await picture('own-earth-night');
-  log(`the real Earth in it: by day ${share(day.lit)} lit, ${share(day.blue)} blue (its star over ${lon.toFixed(0)} degrees east); its night side ${share(night.lit)} lit, ${share(night.warm)} by its cities; drawn by ${await drawn()}`);
+  log(`the real Earth in it: by day ${share(day.lit)} lit, ${share(day.blue)} blue (its star over ${lon.toFixed(0)} degrees east); its night side ${share(night.lit)} lit, ${share(night.warm)} by its cities; drawn by ${await drawn()}${tell()}`);
   within('the Earth\'s day in a system of one\'s own, lit', day.lit, 0.1, 0.9); within('its seas and air, blue', day.blue, 0.03, 0.8); within('its cities by night', night.warm, 0.002, 0.2);
 
   // The sky of its place: looked for, not kept yet, made by the workers while the globe is looked at.
@@ -137,12 +165,12 @@ export async function outwardOnCard(page: Page, out: string, log: (...a: unknown
     v.goTo({ pos: d.map((x) => x * 60000), fwd: d, up, fov: 80 }, true);
   }, [l, b, own] as const);
   const middle = (Math.atan2(-w.from[1], -w.from[0]) * 180) / Math.PI;
-  await toward(middle, 0, false); await page.waitForTimeout(500); await rest(); await page.waitForTimeout(1500);
+  await toward(middle, 0, false); await page.waitForTimeout(500); waited.push(await rest()); await page.waitForTimeout(1500);
   const band = await picture('place-sky');
-  await toward(middle, 0, true); await page.waitForTimeout(500); await rest(); await page.waitForTimeout(1500);
+  await toward(middle, 0, true); await page.waitForTimeout(500); waited.push(await rest()); await page.waitForTimeout(1500);
   const before = await picture('place-sky-own');
   await toward(middle, 0, false); await page.waitForTimeout(500);
-  log(`looked at towards its galaxy's middle: ${share(band.lit)} lit, ${share(band.all)} as bright as white in all; the app's own sky there ${share(before.lit)} and ${share(before.all)}`);
+  log(`looked at towards its galaxy's middle: ${share(band.lit)} lit, ${share(band.all)} as bright as white in all; the app's own sky there ${share(before.lit)} and ${share(before.all)}${tell()}`);
   within('the galaxy from within, lit', band.lit, 0.05, 0.6); within('how bright it is in all', band.all, 0.02, 0.3);
 
   // (What the globe makes in quiet moments, as it has it for a user who looks about for a while: the maps further out drawn once unseen, the galaxy's picture painted.)

@@ -12,7 +12,7 @@ is 10 km: a range is a soft shape with a soft shadow where NASA's shows every pe
 while something sunlit is in view (D1023), left as it is.
 **The same as before**, stills to the last dot: Mercury, and Venus, Mars, Jupiter, Uranus and Neptune from low orbit. From afar every world with air differs by its thin lit edge alone (no stars through
 it, D1223), Saturn by its rings; an own planet and the Earth near at noon by the star in the sea alone; at a low star and straight down as meant (D1220, D1226).
-**Speed** (software, 17 views of four kinds of world, the middle of 10 to 52 rounds, now against before): on the move 0.99 to 1.09, at rest 1.00 to 1.08. The most: an own planet's bare range at a low star.
+**Speed** (software, 17 views of four kinds of world, the middle of 10 to 52 rounds, now against before): on the move 0.99 to 1.09, at rest 0.99 to 1.09. The most: an own planet's range at a low star (34 rounds).
 **Memory on the card**: an own system's globe 480 → 133 MB, with its first planet shown 511 → 170; the Earth's own map 516 → 538 (its heights a second time, for the shadows). The Earth's pictures come when
 the Earth is flown to: the small Earth at once (33 to 41 ms), sharp after 4.1 to 4.6 s the first time, 21 ms after that.
 
