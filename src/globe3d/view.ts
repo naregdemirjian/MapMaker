@@ -584,6 +584,25 @@ export class GlobeView {
   }
   /** A place or way on the world's axes, on the globe's turning ones. */
   private onGlobe(v: Vec3, time: number): Vec3 { return toOwn(this.world().axes(A.moment(new Date(time)).jdTT).frame, v); }
+  /**
+   * (D1250) The moment within the 24 hours from `from` when the place under the camera has its morning, its star some 40 degrees
+   * up; or (`dark`) its evening, the star well down. Null: it is so already, or never in that time.
+   */
+  hourFor(from: number, dark = false): number | null {
+    const w = this.world(), up = A.normalize(this.view.pos), goal = dark ? -32 : 40;
+    const high = (t: number): number => {
+      const suns = w.id === 'earth' ? [C.placePoint(...subSolar(new Date(t)), 0)] : this.around(w, t).suns.filter((s, i, all) => i === 0 || s.S > 0.1 * all[0].S).map((s) => this.onGlobe(s.at, t));
+      return Math.asin(Math.max(-1, ...suns.map((s) => Math.min(1, A.dot(A.normalize(s), up))))) / RAD;
+    };
+    const fits = (h: number) => (dark ? h < -8 : h > 6);
+    if (fits(high(this.settings.time))) return null;
+    let best: number | null = null, off = Infinity;
+    for (let i = 0; i < 144; i++) {
+      const t = from + i * 600_000, h = high(t), o = Math.abs(h - goal) + (high(t + 60_000) < h === dark ? 0 : 5);
+      if (fits(h) && o < off) { best = t; off = o; }
+    }
+    return best;
+  }
   /** The next time a pair stands in line after `from` (the last before it: `dir` -1), within `years`: null: not then. */
   meetingOf(pair: Pair, from: number, dir: 1 | -1, years: number): Meeting | null {
     const w = this.world(), s = this.round(w);

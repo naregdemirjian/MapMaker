@@ -472,6 +472,7 @@ async function goOver(): Promise<void> {
   const alt = Math.max(600, Math.min(16500, 16500 / Math.pow(2, Math.max(0, o.zoom - 0.5))));
   broughtTo = alt < 16500 ? 'map' : null;
   v.goTo(A.overPlace(o.lon, o.lat, alt, 0, -90), true);
+  hourOfLook();
   // (D447, D1011) An own planet opened the first time, or in a look its star lights: whole and by day, where it does not stay.
   if (state.settings.world === 'invented' && !(v.inventedShown() && lampLit(state.settings.mapLook)) && !staysThere(v)) v.goToPreset('photo', true);
 }
@@ -646,6 +647,7 @@ export function setGlobe(change: Partial<GlobeSettings>): void {
   if (Object.keys(own).length) { const d = dressHere(); if (d) { tryLook(d, own, wearLooks); wearLooks(); } }
   if (!Object.keys(patch).length) return;
   const look = state.settings.mapLook, speed = Math.abs(state.settings.speed), world = state.settings.world;
+  if (patch.speed) clockSet = true;
   set({ settings: { ...state.settings, ...patch } });
   if (patch.world !== undefined && patch.world !== world) { keepTried(wearLooks); wearLooks(); }
   // (D1013) A way to be shown chosen on this map is kept for it, the newest last; and is where the other maps start.
@@ -668,7 +670,7 @@ export function setGlobe(change: Partial<GlobeSettings>): void {
     set({ eclipse: null, eclipseNone: null });
     forgetSky();
     void refreshInvented().then(() => refreshMap());
-  } else if (patch.mapLook !== undefined && patch.mapLook !== look) void refreshMap();
+  } else if (patch.mapLook !== undefined && patch.mapLook !== look) { hourOfLook(); void refreshMap(); }
   // (The clock slowed: the sharper picture it waited for.)
   else if (patch.speed !== undefined && speed > CLOCK_SEEN && Math.abs(patch.speed) <= CLOCK_SEEN) void refreshDetail(mapJob);
 }
@@ -1125,7 +1127,20 @@ export const globeMapInfo = () => ({
 
 /** The time shown: now, or a moment. */
 export function setGlobeTime(time: number): void {
+  clockSet = true;
   setGlobe({ time });
+}
+/** (D1250) Whether the user has set the clock, let it run or gone to a moment: then its hour is the user's. Until then it is nobody's. */
+let clockSet = false;
+/**
+ * (D1250) A look the star lights, over a place that has its night, was a black ball, and "Night lines" by day showed no lines.
+ * While nobody has set the clock, its hour goes to that place's morning ("Night lines": its evening), on the map's own day.
+ */
+function hourOfLook(): void {
+  const look = state.settings.mapLook;
+  if (!view || clockSet || state.settings.speed || lampLit(look) || inSpace() || (state.system && !atHome()) || view.stands) return;
+  const { time } = state.settings, at = view.hourFor(Math.floor(time / DAY_MS) * DAY_MS, look === 'night');
+  if (at !== null) setGlobe({ time: at });
 }
 
 export function goToPreset(p: Preset): void {
@@ -1198,6 +1213,7 @@ export async function goToEclipse(kind: EclipseKind, dir: 1 | -1): Promise<void>
   const A = await loadApi();
   const e = A.findEclipse(kind, state.settings.time, dir);
   if (!e) { set({ eclipseNone: kind === 'solar' ? 'No eclipse of the Sun found within five years.' : 'No eclipse of the Moon found within five years.' }); return; }
+  clockSet = true;
   setGlobe({ time: e.time, speed: 0 });
   view.goTo(A.eclipseView(e, 'space'));
   set({ eclipse: { ...e, from: 'space' }, eclipseNone: null });
@@ -1263,6 +1279,7 @@ export async function goToMeeting(dir: 1 | -1, key: string = state.sky.asked): P
   });
   if (mine !== seeking || view !== v) return;
   if (!m) { set({ sky: { ...state.sky, found: null, says: `None found ${dir > 0 ? 'up to' : 'back to'} the year ${year(until)}.` } }); return; }
+  clockSet = true;
   setGlobe({ time: m.time, speed: 0 });
   const { lon, lat, from: ways } = v.meetingAt(m);
   v.seeMeeting(m, ways[0]);
