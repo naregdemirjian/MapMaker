@@ -346,3 +346,11 @@ joined copy as it stood; `main` not moved), green: city maps, the desktop app, t
 and all 2,746 tests pass on the same state (Linux). The installer 202 MB, kept 30 days. **In it since the Mac's `6b763958`**: moons,
 rings' light and eclipses (5c), own solar systems on the globe with flights (6b), the small pictures of new Milky Way maps.
 **Not run**: the long Windows suites. **Not checked**: a real Windows computer with a graphics card.
+
+### D12011. A thirteenth area: objects in space (26 December 2026)
+
+**Why.** The user, 26 December: things placed in space that are no star system (black holes, pulsars, quasars, wormholes, own stations
+and great structures), across several areas, "help me plan it out"; then "Start the planning". **What.** Area 13, `claude/space-objects`,
+its page (the user's words and the first sketch on it) and D14000 to D14999. A main session on the second model at `max`, planning
+only: a plan with pictures for the user; nothing built before the user's yes. Building later goes map side first (the Solar system's
+and Star maps' areas are at rest), the globe's part after the Globe's own steps.
