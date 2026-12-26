@@ -317,6 +317,8 @@ area's next task.
 - **Solar system**: in an own solar system's map "+ Star" is half covered by the ≡ button (reported by the Globe's step 5b, not tried).
 - **The flat map's drawing (Map Studio), not given out yet**: "Your map" on a planet's globe holds the page some 4.5 s in one piece
   (software browser; D1167): the flat map drawn as one picture.
+- **Star maps**: a star as bright as a real quasar seen close (magnitude -26.7) breaks Deep space's dust, a black square round it;
+  the star's own field stops at -10, so no user meets it today (found by area 13, `docs/research/space-objects/fault-too-bright-star.jpg`).
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
   26 December: the globe's own lists are all free now (D1188, `near-free-50ly.json`); left are the star maps' three: `nearby-50ly.json`,
