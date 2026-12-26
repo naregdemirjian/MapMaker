@@ -1,12 +1,12 @@
-// The Galaxy Studio's starting points, Surprise me and variations; star birth set by the kind (step 7b, D913).
+// The Galaxy Studio's starting points and variations; star birth set by the kind (step 7b, D913).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newDesign, designSet, designLock, designOf, shapeKeyOf, galaxyKeys, armsPart, designValue, type GalaxyDesign } from '../src/space/galaxy-design.ts';
-import { dialState, followKind, handOf, howCommon, kindOf, kindStop, twinOf, workedOut, birthAt, KIND_DEFAULT, KIND_LINKS } from '../src/space/galaxy-links.ts';
+import { dialState, followKind, handOf, howCommon, kindOf, kindStop, twinOf, workedOut, birthAt, linked, KIND_DEFAULT, KIND_LINKS } from '../src/space/galaxy-links.ts';
 import { galaxyOption, clampOption } from '../src/space/galaxy-options.ts';
 import { studioShape } from '../src/space/galaxy-shape.ts';
 import { volumeParams } from '../src/space/galaxy-content.ts';
-import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, FLEECY_START, LIVELY_STARTS, SIDE_STARTS, START_GROUPS, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, surprise, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
+import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, FLEECY_START, LIVELY_STARTS, SIDE_STARTS, START_GROUPS, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, variations, HOW_DIFFERENT, leastStep, type StartKey } from '../src/space/galaxy-starts.ts';
 
 const SIX = { seed: 4242, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
 const fresh = (): GalaxyDesign => newDesign(SIX, 7);
@@ -93,9 +93,8 @@ test('a start may give its bar a length of its own; a design without one is as b
   assert.deepEqual(designOf(JSON.parse(JSON.stringify(d)), SIX).dials, d.dials);
   assert.notEqual(keyOf(d), keyOf({ ...d, dials: { ...d.dials, barHalf: undefined } }));
   assert.equal(designOf({ ...d, dials: { ...d.dials, barHalf: 7 } }, SIX).dials.barHalf, 0.5, 'held within what can be drawn');
-  // Another start or Surprise me gives every bar's again, unless the bar is locked; as a start itself it goes along; turned off and on it is as long as it was.
+  // Another start gives every bar's again, unless the bar is locked; as a start itself it goes along; turned off and on it is as long as it was.
   assert.equal(applyStart(d, usual).dials.barHalf, undefined); assert.equal(keyOf(applyStart(d, usual)), keyOf(plain));
-  assert.equal(surprise(d, 5).dials.barHalf, undefined); assert.equal(surprise(designLock(d, 'bar', true), 5).dials.barHalf, long.barHalf);
   assert.equal(applyStart(designLock(d, 'bar', true), usual).dials.barHalf, long.barHalf);
   assert.equal(keyOf(fromDesign(fresh(), d)), keyOf(d));
   assert.equal(keyOf(designSet(designSet(d, 'bar', 0), 'bar', 1)), keyOf({ ...d, parts: designSet(designSet(d, 'bar', 0), 'bar', 1).parts }));
@@ -121,27 +120,44 @@ test('no start like a real galaxy is "not seen in nature", or its real twin is n
   }
 });
 
-test('Surprise me follows real spirals and keeps locked dials; past nature only when asked (D913)', () => {
-  const base = designLock(fresh(), 'arms', true);
-  const kinds: number[] = [], bars: number[] = [];
-  for (let i = 1; i <= 300; i++) {
-    const d = surprise(base, i);
-    assert.equal(armsPart(d)!.values!.count, 4, 'locked arms kept');
-    const t = kindOf(d);
-    assert.ok(t >= 1 && t <= 7);
-    kinds.push(t); bars.push(d.dials.bar);
-    assert.ok(d.dials.size >= 7500 && d.dials.size <= 100000, 'within the pale band of sizes');
-    assert.ok(allWorkedOut(d), 'the kind sets what it drives');
-    onTracks(d);
+test('a galaxy kept with Surprise me as its start, which is gone, opens and reads as any other (D3027)', () => {
+  const kept: GalaxyDesign = { ...followKind(designSet(designSet(fresh(), 'size', 30000), 'arms', 2), 5.05, worked), start: 'surprise' };
+  const d = designOf(JSON.parse(JSON.stringify(kept)), SIX);
+  assert.equal(d.start, 'surprise'); assert.deepEqual(d.dials, kept.dials); assert.equal(keyOf(d), keyOf(kept));
+  assert.equal(keyOf(d), keyOf((({ start: _, ...rest }) => rest)(kept) as GalaxyDesign), 'its start is a word alone: nothing of the galaxy goes by it');
+  assert.ok(twinOf(d).name && studioShape(d).ride && variations(d, 0).length === 6);
+  // Another start from it, its own changes brought back, and itself taken as a start.
+  const other = applyStart(d, SPIRAL_STARTS[1]), own = ownChanges(d, other);
+  assert.equal(other.start, 'm51'); assert.ok(own.keys.includes('arms') || own.keys.includes('size'));
+  assert.equal(bringBack(d, other, own.keys).dials.size, 30000);
+  assert.equal(keyOf(fromDesign(fresh(), d)), keyOf(d));
+});
+
+test('every variation is one that is seen: far enough, true to its word, a galaxy of nature (D3026)', () => {
+  const armsWord = /arms|wound/;
+  for (const s of START_GROUPS.flatMap((g) => g.starts)) for (const h of HOW_DIFFERENT) for (let round = 0; round < 6; round++) {
+    const d = applyStart(fresh(), s), at = (x: GalaxyDesign, k: StartKey) => (k === 'kind' ? kindOf(x) : designValue(x, opt(k))), v = variations(d, round, h.id), said = `${s.id}, ${h.id}, ${round}`;
+    assert.equal(v.length, 6, said);
+    assert.equal(new Set(v.map((x) => x.word)).size, 6, `${said}: ${v.map((x) => x.word).join('; ')}`);
+    for (const x of v) {
+      const t0 = kindOf(d), t1 = kindOf(x.design), words = x.word.split(', ');
+      assert.equal(words.length, h.id === 'lot' ? 2 : 1, `${said}: ${x.word}`);
+      // What moves one's own (not by the kind) moves by a step one sees, held in nature's band.
+      const hand = handOf(x.design);
+      for (const k of START_KEYS) {
+        const a = at(d, k), b = at(x.design, k), least = leastStep(k, t0, b > a), o = opt(k), band = o.band ?? [o.min, o.max];
+        if (a === b || !least || (linked(k) && !hand.has(k)) || (t1 !== t0 && linked(k))) continue;
+        assert.ok((o.log ? Math.max(a / b, b / a) >= 0.98 * Math.pow(least, 0.9) : Math.abs(a - b) >= 0.88 * least), `${said}: ${x.word}: ${k} ${a} to ${b} is not seen`);
+        assert.ok(b >= Math.min(a, band[0]) - 1e-9 && b <= Math.max(a, band[1]) + 1e-9, `${said}: ${x.word}: ${k} ${b} is not in nature`);
+      }
+      // A size twice or half yours at the most.
+      assert.ok(Math.max(at(d, 'size') / at(x.design, 'size'), at(x.design, 'size') / at(d, 'size')) < 2.05, `${said}: ${x.word}`);
+      // A spiral stays a spiral; a round galaxy of old stars gets no bar; no word of arms where none are seen.
+      if (t0 >= 1 && t0 <= 7.5) assert.ok(t1 >= 1 && t1 <= 7, `${said}: ${x.word}: kind ${t1}`);
+      if (t0 < -3.5 && t1 === t0) assert.equal(x.design.dials.bar, d.dials.bar, `${said}: ${x.word}`);
+      if (t1 === t0 && (t0 < 0.5 || t0 > 8.5 || (t0 > 7.5 && at(d, 'where') < 0.3 && at(x.design, 'where') < 0.3))) assert.ok(!armsWord.test(x.word), `${said}: ${x.word}`);
+    }
   }
-  const barShare = bars.reduce((a, b) => a + b, 0) / bars.length;
-  assert.ok(barShare > 0.55 && barShare < 0.78, `a bar in two of three (${barShare})`);
-  assert.ok(Math.max(...kinds) - Math.min(...kinds) > 5, 'kinds from Sa to Sd');
-  assert.deepEqual(surprise(base, 99), surprise(base, 99), 'the same number, the same surprise');
-  // Beyond real galaxies: the middle past its natural band sometimes.
-  let past = 0;
-  for (let i = 1; i <= 200; i++) { const d = surprise(fresh(), i, true); onTracks(d); const m = d.dials.middle ?? 1; if (m < 0.15 || m > 3.6) past++; }
-  assert.ok(past > 0);
 });
 
 test('six variations, each with its word, differing by "a little" to "a lot"; locked dials kept; after 1,000 random runs still six on their tracks (D913)', () => {
@@ -159,12 +175,12 @@ test('six variations, each with its word, differing by "a little" to "a lot"; lo
   // How far "a little" and "a lot" move the size.
   const sizeOf = (how: 'little' | 'lot') => { for (let r = 0; r < 40; r++) { const v = variations(d, r, how).find((x) => x.word.startsWith('larger')); if (v) return v.design.dials.size; } return 0; };
   assert.ok(sizeOf('lot') > sizeOf('little') && sizeOf('little') > d.dials.size);
-  // 1,000 random runs of dials, locks, set-by-hand values, Surprise me and variations.
+  // 1,000 random runs of dials, locks, set-by-hand values, starts and variations.
   const r = rng(7);
   let x = fresh();
   for (let i = 0; i < 1000; i++) {
     const a = r();
-    if (a < 0.2) x = surprise(x, Math.floor(r() * 1e6), r() < 0.2);
+    if (a < 0.2) { const all = START_GROUPS.flatMap((g) => g.starts); x = applyStart(x, all[Math.floor(r() * all.length)]); }
     else if (a < 0.35) { const k = START_KEYS[Math.floor(r() * START_KEYS.length)]; x = designLock(x, k, r() < 0.5); }
     else if (a < 0.55) { const k = START_KEYS[Math.floor(r() * START_KEYS.length)], o = opt(k); x = k === 'kind' ? followKind(x, -5 + r() * 12, worked) : designSet(x, k, o.min + r() * (o.max - o.min)); }
     else if (a < 0.65) { const all = [...SPIRAL_STARTS, SOMBRERO_START, ...SMOOTH_STARTS]; x = applyStart(x, all[Math.floor(r() * all.length)]); }
@@ -174,7 +190,9 @@ test('six variations, each with its word, differing by "a little" to "a lot"; lo
     // (D915: Branching, Arm shape and Corners per turn are not varied; Tidy or fleecy is, as the arms are.)
     // (D918: where stars are born and Lopsided vary a ragged galaxy, or one where they were set.)
     // (D919: the side view's dials are not varied; D920: nor those round the galaxy.)
-    const free = START_KEYS.filter((k) => !['branch', 'angular', 'corners', 'boxy', 'thick', 'flare', 'warp', 'lifted', 'faint', 'halo', 'haloSize', 'clusters'].includes(k) && !x.locked.includes(k) && !((k === 'round' || k === 'sersic') && kindOf(x) >= 1 && x.dials[k] === undefined) && !((k === 'where' || k === 'lop') && kindOf(x) <= 7.5 && x.dials[k] === undefined) && !((kindOf(x) < -0.5 || kindOf(x) > 9.5) && ['arms', 'reach', 'winding', 'start', 'seed', 'fleece'].includes(k))).length;
+    // (D3026: nor what one would not see: arms, a middle, a bar, how it lies, by the kind and where stars are born.)
+    const burst = kindOf(x) > 7.5 && designValue(x, opt('where')) < 0.3;
+    const free = START_KEYS.filter((k) => !['branch', 'angular', 'corners', 'boxy', 'thick', 'flare', 'warp', 'lifted', 'faint', 'halo', 'haloSize', 'clusters'].includes(k) && !x.locked.includes(k) && !((k === 'round' || k === 'sersic') && kindOf(x) >= 1 && x.dials[k] === undefined) && !((k === 'where' || k === 'lop') && kindOf(x) <= 7.5 && x.dials[k] === undefined) && !((kindOf(x) < 0.5 || kindOf(x) > 8.5 || burst) && ['arms', 'reach', 'winding', 'start', 'fleece'].includes(k)) && !(kindOf(x) < 0.5 && k === 'seed') && !((kindOf(x) > 8.5 || burst) && k === 'middle') && !(kindOf(x) > 8.5 && burst && k === 'lop') && !(burst && k === 'bar') && !(kindOf(x) < -3.5 && (k === 'bar' || k === 'birth'))).length;
     if (free >= 6) assert.ok(v.length >= 5, `${v.length} variations with ${free} dials free`);
     for (const y of v) { onTracks(y.design); for (const k of x.locked) assert.equal(k === 'kind' ? kindOf(y.design) : designValue(y.design, opt(k)), k === 'kind' ? kindOf(x) : designValue(x, opt(k)), `${k} locked`); }
     // The keys of a design held as kept are well formed.

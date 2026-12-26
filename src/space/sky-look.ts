@@ -214,44 +214,6 @@ export function warmth(spect: string): number {
   return Math.max(0, Math.min(1, (i + (9 - Math.min(9, sub)) / 10) / 7));
 }
 
-/** A colour from hue (degrees), saturation and lightness (0 to 1). */
-export function hsl(h: number, sat: number, l: number): string {
-  const k = (n: number) => (n + h / 30) % 12, a = sat * Math.min(l, 1 - l);
-  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return rgbHex([f(0) * 255, f(8) * 255, f(4) * 255]);
-}
-
-/**
- * A look made up by chance ("Surprise me"): a dark sky of one hue, lines and names of another, stars of
- * any colouring and shape, sometimes nebulae, spikes or halos; a chart when `chart`.
- */
-export function randomLook(rnd: () => number, chart: boolean): SkyLook {
-  const pickOf = <T,>(a: readonly T[]): T => a[Math.floor(rnd() * a.length) % a.length];
-  const h1 = rnd() * 360, h2 = (h1 + 90 + rnd() * 180) % 360, h3 = (h1 + 40 + rnd() * 60) % 360;
-  const light = chart && rnd() < 0.3;
-  const shape = pickOf(['disc', 'disc', 'soft', 'diamond', 'sparkle4', 'sparkle6', 'ring', 'square', 'cross', 'dot'] as const);
-  const spikes = pickOf([0, 0, 0, 2, 4, 4, 6, 8] as const);
-  return skyLookOf({
-    preset: 'surprise',
-    colours: light ? 'mono' : pickOf(['natural', 'vivid', 'pastel', 'mono', 'temperature'] as const),
-    tint: light ? hsl(h1, 0.35, 0.16) : hsl(h3, 0.7, 0.72), tintAmount: rnd() < 0.3 ? rnd() * 0.5 : 0,
-    cool: hsl(h1 + 10, 0.85, 0.6), hot: hsl(h2, 0.85, 0.72),
-    size: 0.7 + rnd() * 0.9, sizeByBrightness: 0.3 + rnd() * 0.7, shape,
-    glow: light ? 0 : rnd() * 2.4, glowStrength: light ? 0 : 0.2 + rnd() * 0.5,
-    spikes, spikeLength: 0.6 + rnd() * 1.2, spikeAngle: pickOf([0, 15, 30, 45] as const), halo: rnd() < 0.35 ? rnd() * 0.7 : 0,
-    twinkle: rnd() < 0.4 ? rnd() * 0.6 : 0, outline: light ? 1.2 : 0, outlineColour: light ? hsl(h1, 0.4, 0.92) : '#10161d',
-    background: light ? hsl(h1, 0.35, 0.88) : hsl(h1, 0.55, 0.025 + rnd() * 0.05),
-    backgroundGlow: rnd() < 0.6 ? (light ? hsl(h1, 0.35, 0.94) : hsl(h1, 0.5, 0.09 + rnd() * 0.06)) : null,
-    nebula: !light && rnd() < 0.5 ? 0.25 + rnd() * 0.55 : 0, nebulaA: hsl(h2, 0.6, 0.38), nebulaB: hsl(h3 + 60, 0.6, 0.32),
-    farStars: light ? 0 : rnd() * 2,
-    grid: light ? hsl(h2, 0.45, 0.35) : hsl(h2, 0.6, 0.68), gridOpacity: 0.2 + rnd() * 0.25,
-    names: light ? hsl(h1, 0.4, 0.15) : hsl(h2, 0.5, 0.9), nameFont: pickOf(['sans', 'serif', 'mono', 'display'] as const),
-    dropLines: rnd() < 0.7,
-    chart, chartGrid: pickOf(['rings', 'squares', 'squares', 'hexes', 'hexes'] as const), chartSpacing: 0, heights: pickOf(['numbers', 'symbols', 'none'] as const),
-    realms: pickOf(['borders', 'borders', 'borders', 'glow'] as const), realmFill: 0.12 + rnd() * 0.22, realmBorder: 1 + rnd() * 2, realmGlow: rnd() * 1.4,
-  });
-}
-
 /** A star's colour in a look, from its natural colour, its spectral class and its holder's colour. */
 export function starColourIn(look: SkyLook, natural: string, spect: string, owner?: string | null): string {
   let c: string;

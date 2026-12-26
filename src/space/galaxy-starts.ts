@@ -1,9 +1,10 @@
-// The Galaxy Studio's starting points, Surprise me and variations (step 7b, D913; the plan D488, section 2, "Starting
-// points", "Surprise me and variations", and section 6, "Variety"). Each changes what a start changes (the Shape and
-// Arms steps: the kind and what it sets, the middle, the bar, the size, star birth, the arms, the pattern number, how far
-// the arms reach) and never the Map step, the name or a view turned by hand; a locked dial is left alone. A start and
-// Surprise me let the kind set the dials it drives (none is left set by hand but what a start's own values set: M81's
-// middle, D3025); a variation moves a dial as a hand would.
+// The Galaxy Studio's starting points and variations (step 7b, D913; the plan D488, section 2, "Starting points", and
+// section 6, "Variety"). Each changes what a start changes (the dials of the pages Whole to Around it: the kind and what it
+// sets, the middle, the bar, the size, star birth, the arms, the pattern number, how far the arms reach) and never the
+// Map page, the name or a view turned by hand; a locked dial is left alone. A start lets the kind set the dials it
+// drives (none is left set by hand but what a start's own values set: M81's middle, D3025); a variation moves a dial as a
+// hand would. (Surprise me, a galaxy by lot, went at the user's wish, D3027; a design begun with it still says so, `start`
+// "surprise", and is read as any other.)
 // Pure: the studio draws the pictures.
 import { galaxyOption, type GalaxyOption } from './galaxy-options.ts';
 import { armsPart, copyDesign, designSet, designValue, PATTERN_KEYS, setBarHalf, type GalaxyDesign } from './galaxy-design.ts';
@@ -11,7 +12,7 @@ import { followKind, handOf, kindBand, kindOf, KIND_LINKS, linked, workedOut } f
 import { SIDE_KEYS } from './galaxy-side.ts';
 import { AROUND_KEYS } from './galaxy-around.ts';
 
-/** The dials a start, Surprise me and a variation may change (the plan: Shape, Arms, Stars and dust). */
+/** The dials a start and a variation may change (the plan: Shape, Arms, Stars and dust). */
 export const START_KEYS = ['kind', 'middle', 'birth', 'bar', 'size', 'arms', 'winding', 'seed', 'start', 'reach', 'round', 'sersic', 'fleece', 'branch', 'angular', 'corners', 'lop', 'where', 'boxy', 'thick', 'flare', 'warp', 'lifted', 'faint', 'halo', 'haloSize', 'clusters'] as const;
 /** (D919) The side view's among them: kept by a design only where set, so a galaxy as before keeps none. */
 const SIDE: readonly string[] = [...SIDE_KEYS, ...AROUND_KEYS];
@@ -168,7 +169,7 @@ export const applyStart = (d: GalaxyDesign, s: GalaxyStart): GalaxyDesign => set
   ...Object.fromEntries(AROUND_KEYS.filter((k) => !linked(k) || s.values[k] !== undefined).map((k) => [k, s.values[k] ?? opt(k).default])),
 }, s.id, s.barHalf);
 
-/** The values of a design a start, Surprise me or a variation sets (for "Bring back your own changes"). */
+/** The values of a design a start or a variation sets (for "Bring back your own changes"). */
 export function startValues(d: GalaxyDesign): Record<StartKey, number> {
   const out = {} as Record<StartKey, number>;
   for (const k of START_KEYS) out[k] = k === 'kind' ? kindOf(d) : designValue(d, opt(k));
@@ -194,8 +195,6 @@ export function bringBack(before: GalaxyDesign, now: GalaxyDesign, keys: readonl
   return n;
 }
 
-// ---------- Surprise me (L39) ----------
-
 /** A seeded random number (mulberry32). */
 export function rng(seed: number): () => number {
   let a = (seed >>> 0) || 1;
@@ -207,55 +206,14 @@ export function rng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-/** A normal deviate (Box–Muller). */
-const normal = (r: () => number): number => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
-const pick = <T>(r: () => number, weights: ReadonlyArray<[T, number]>): T => {
-  let x = r() * weights.reduce((s, w) => s + w[1], 0);
-  for (const [v, w] of weights) if ((x -= w) <= 0) return v;
-  return weights[weights.length - 1][0];
-};
-
-/**
- * Surprise me (the plan, L39): a family at equal chance (spirals alone so far); within it the kind and each big dial
- * follow real spirals' spread: kinds Sa to Sd, the commoner Sb to Sc most often (de Vaucouleurs' counts of bright
- * spirals, *estimate*); a bar in two of three; two arms most often, then three and four, rarely more; sizes lognormal
- * round the Milky Way's (15,000 to 200,000 light-years across); how far the arms reach and a new pattern at random.
- * `beyond` (its ▾ "Beyond real galaxies too"): every dial over its whole track, past nature too. Locked dials stay.
- */
-export function surprise(d: GalaxyDesign, seed: number, beyond = false): GalaxyDesign {
-  const r = rng(seed);
-  const kind = beyond ? 1 + r() * 6 : pick(r, [[1, 0.7], [1.5, 0.8], [2, 1], [2.5, 1.2], [3, 1.5], [3.5, 1.6], [4, 1.6], [4.5, 1.5], [5, 1.4], [5.5, 1.1], [6, 0.9], [6.5, 0.6], [7, 0.5]] as Array<[number, number]>) + (r() - 0.5) * 0.5;
-  const arms = beyond ? 1 + Math.floor(r() * 8) : pick(r, [[2, 0.55], [3, 0.18], [4, 0.17], [5, 0.06], [6, 0.03], [1, 0.01]] as Array<[number, number]>);
-  const size = beyond ? Math.exp(Math.log(2000) + r() * Math.log(300000 / 2000)) : Math.min(100000, Math.max(7500, 45000 * Math.exp(normal(r) * 0.45)));
-  const values: Partial<Record<StartKey, number>> = {
-    kind: Math.round(Math.max(1, Math.min(7, kind)) * 20) / 20, bar: r() < 2 / 3 ? 1 : 0, arms, size: Math.round(size / 500) * 500,
-    seed: 1 + Math.floor(r() * 999_999), reach: Math.round((beyond ? 0.5 + r() * 0.9 : 0.95 + r() * 0.3) * 100) / 100,
-    // (D914: a spiral's middle drawn out as before, after a smooth galaxy too.)
-    round: opt('round').default,
-  };
-  // (D915: the arm pattern's shape, drawn after the rest so the rest stays as it was for a seed: about a third of
-  // spirals fleecy (Elmegreen & Elmegreen 1987), fewer with a bar (L27); some arms branching; angular arms only beyond
-  // real galaxies.)
-  const fl = r(), br = r(), an = r();
-  values.fleece = fl < (values.bar ? 0.15 : 0.35) ? Math.round((0.5 + 0.45 * r()) * 100) / 100 : 0;
-  values.branch = br < 0.3 ? Math.round((0.25 + 0.5 * r()) * 100) / 100 : 0;
-  values.angular = beyond && an < 0.35 ? Math.round((0.6 + 0.4 * r()) * 100) / 100 : 0;
-  values.corners = beyond && values.angular ? 3 + Math.floor(r() * 6) : opt('corners').default;
-  let n = setAsStart(d, values, 'surprise');
-  if (beyond) {
-    // (Past nature: the middle and star birth anywhere on their tracks, as a hand would set them.)
-    for (const k of ['middle', 'birth', 'winding'] as const) if (!d.locked.includes(k)) {
-      const o = opt(k), v = o.log ? o.min * Math.pow(o.max / o.min, r()) : o.min + r() * (o.max - o.min);
-      n = designSet(n, k, v);
-    }
-  }
-  return n;
-}
 
 // ---------- Variations ----------
 
-/** How different the variations are (the plan: "a little", a tenth of each range, to "a lot", four tenths). */
-export const HOW_DIFFERENT = [{ id: 'little', name: 'a little', share: 0.1 }, { id: 'some', name: 'some', share: 0.22 }, { id: 'lot', name: 'a lot', share: 0.4 }] as const;
+/**
+ * How different the variations are (the plan: "a little", a tenth of each range, to "a lot", four tenths); (D3026) but no
+ * less than so many of the least steps one sees (`LEAST`), and the kind of a spiral by so many stages.
+ */
+export const HOW_DIFFERENT = [{ id: 'little', name: 'a little', share: 0.1, steps: 1, stages: 1 }, { id: 'some', name: 'some', share: 0.22, steps: 1.5, stages: 2 }, { id: 'lot', name: 'a lot', share: 0.4, steps: 2.2, stages: 3.5 }] as const;
 export type HowDifferent = typeof HOW_DIFFERENT[number]['id'];
 
 /** What a variation moves, with its word each way. */
@@ -283,28 +241,64 @@ const MOVES: ReadonlyArray<{ key: StartKey; up: string; down: string }> = [
 /** How finely a variation's values are kept (as the dials step). */
 const ROUND: Record<string, number> = { winding: 0.25, middle: 0.01, birth: 0.01, size: 500, reach: 0.01, start: 0.005, round: 0.1, sersic: 0.05, fleece: 0.01, where: 0.01, lop: 0.01 };
 /**
- * A value moved by a share of its range in nature (in log where the setting grows by factors), held within nature's
- * band (a value already past it is not pulled back): variations stay real unless you went beyond.
+ * (D3026) The least step of a dial that one sees in a small picture beside the galaxy's own, in a spiral or ragged one and
+ * (second) in one of old stars, the first spirals too, whose middle is most of its light and whose arms are faint: so many
+ * times as much where the dial grows by factors, else so much more. Measured in the new look (`docs/research/galaxy-look/`,
+ * D3026): a photograph sets itself by its galaxy's light, so a fifth more new stars is not brighter; the share of a range
+ * alone gave the same picture again and again.
  */
-function moved(o: GalaxyOption, v: number, share: number, t: number): number {
+const LEAST: Partial<Record<StartKey, readonly [number, number]>> = {
+  middle: [3, 2.2], birth: [1.8, 2.6], winding: [3, 5], start: [0.08, 0.15], reach: [0.25, 0.25], fleece: [0.2, 0.3], round: [3, 3], sersic: [1.7, 1.7], where: [0.2, 0.2], lop: [0.2, 0.2],
+};
+/** (New stars drawn in from all over the disc are crowded only once they are well inside half of it: twice the step that scatters a burst.) */
+export const leastStep = (k: StartKey, kind: number, up: boolean): number | undefined => { const s = LEAST[k]?.[kind < 2 ? 1 : 0]; return s && k === 'where' && !up ? 2 * s : s; };
+/**
+ * A value moved by a share of its range in nature (in log where the setting grows by factors), but by no less than so
+ * many of the least steps one sees; held within nature's band (a value already past it is not pulled back): variations
+ * stay real unless you went beyond. (D3026) Null where nature leaves no room for a step one sees.
+ */
+function moved(o: GalaxyOption, v: number, share: number, t: number, steps: number): number | null {
   // (The range: the pale band of this kind where there is one, else nature's band; held within nature's.)
   const lo = Math.min(o.band?.[0] ?? o.min, v), hi = Math.max(o.band?.[1] ?? o.max, v), pale = kindBand(o.key, t);
   const a = pale?.[0] ?? o.band?.[0] ?? o.min, b = pale?.[1] ?? o.band?.[1] ?? o.max;
-  const x = o.log ? v * Math.pow(b / a, share) : v + share * (b - a);
+  const up = Math.sign(share), least = leastStep(o.key as StartKey, t, up > 0), far = o.log ? Math.max(Math.abs(share) * Math.log(b / a), steps * Math.log(least ?? 1)) : Math.max(Math.abs(share) * (b - a), steps * (least ?? 0));
+  // (A size past twice or half yours is a speck in its frame, or the same picture framed anew.)
+  const x = o.log ? v * Math.exp(up * (o.key === 'size' ? Math.min(far, Math.LN2) : far)) : v + up * far;
   const y = Math.min(hi, Math.max(lo, x)), step = ROUND[o.key];
+  if (least && (o.log ? Math.abs(Math.log(y / v)) < 0.9 * Math.log(least) : Math.abs(y - v) < 0.9 * least)) return null;
   return o.whole && !step ? Math.round(y) : step ? Math.min(hi, Math.max(lo, Math.round(y / step) * step)) : y;
 }
 
 export interface GalaxyVariation { design: GalaxyDesign; word: string }
+/** (D3026) The last stage whose arms a variation moves; a burst: a late galaxy whose new stars are crowded in its middle (Where stars are born). */
+const ARMS_TO = 8.5;
+const isBurst = (d: GalaxyDesign): boolean => kindOf(d) > 7.5 && designValue(d, opt('where')) < 0.3;
+/** A galaxy whose arms one sees: not a smooth or lens-shaped one (D914), nor a ragged one or a burst (D918, D3026). */
+const armsSeen = (d: GalaxyDesign): boolean => kindOf(d) >= 0.5 && kindOf(d) <= ARMS_TO && !isBurst(d);
+/** (D3026) What one would not see beside the galaxy's own picture, however far its dial goes this way (measured as `LEAST` was), or what no such galaxy has. */
+function unseen(d: GalaxyDesign, k: StartKey, up: boolean): boolean {
+  const t = kindOf(d), v = k === 'kind' ? t : designValue(d, opt(k)), burst = isBurst(d);
+  switch (k) {
+    case 'reach': return (up && v > 0.85) || t <= 2 || t > 7.5 || designValue(d, opt('fleece')) > 0.5;   // arms past the edge of the disc; the ends of faint or patchy ones
+    case 'seed': return t < 0.5;                                                 // the pattern of a smooth galaxy
+    case 'middle': return t > ARMS_TO || burst || (t >= -3.5 && !up);            // next to nothing in a ragged one, twice as large too; made smaller, only a round galaxy's
+    case 'sersic': return up && v >= 3;                                          // a middle more peaked that is so already
+    case 'lop': return t > ARMS_TO && burst;                                     // how a small burst lies
+    case 'bar': return t < -3.5 || burst;                                        // no round galaxy of old stars has one; hidden under a burst
+    case 'birth': return t < -3.5;                                               // (nor a disc where new stars would show)
+    default: return false;
+  }
+}
 
 /**
  * Six variations of a design, each with a word ("bolder arms"): each moves one dial by `how` of its track, up or down,
  * as a hand would (the kind moves what it drives); "a lot" also moves a second. Locked dials and moves that change
- * nothing are left out; `round` gives another six. The same design, round and how give the same six.
+ * nothing are left out, (D3026) and those one would not see; where too few dials are left, one of them goes the other way
+ * too. `round` gives another six. The same design, round and how give the same six.
  */
 export function variations(d: GalaxyDesign, round: number, how: HowDifferent = 'some', count = 6): GalaxyVariation[] {
   if (d.gen.shape < 1) return [];
-  const share = HOW_DIFFERENT.find((h) => h.id === how)!.share, r = rng(0x9e3779b9 ^ (round * 7919 + d.seeds.look));
+  const { share, steps, stages } = HOW_DIFFERENT.find((h) => h.id === how)!, r = rng(0x9e3779b9 ^ (round * 7919 + d.seeds.look));
   const locked = new Set(d.locked);
   const one = (n: GalaxyDesign, m: typeof MOVES[number], up: boolean): GalaxyDesign | null => {
     if (locked.has(m.key)) return null;
@@ -314,8 +308,10 @@ export function variations(d: GalaxyDesign, round: number, how: HowDifferent = '
     if (!armsPart(n) && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start')) return null;
     // (D914: a galaxy whose arms the kind has faded away has none to vary; a spiral's middle as before keeps its shape.)
     const t = kindOf(n);
-    // (D918: nor one past Sm, whose arms the kind has faded too.)
-    if ((t < -0.5 || t > 9.5) && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start' || m.key === 'seed' || m.key === 'fleece')) return null;
+    if (!armsSeen(n) && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start' || m.key === 'fleece')) return null;
+    if (unseen(n, m.key, up)) return null;
+    // (The kind of a spiral is said by its arms: not where their winding is kept by hand.)
+    if (m.key === 'kind' && t >= 1 && t <= 7.5 && handOf(n).has('winding')) return null;
     if ((m.key === 'round' || m.key === 'sersic') && t >= 1 && n.dials[m.key] === undefined) return null;
     // (D918: where stars are born and how lopsided vary a ragged galaxy, or one where they were set.)
     if ((m.key === 'where' || m.key === 'lop') && t <= 7.5 && n.dials[m.key] === undefined) return null;
@@ -323,31 +319,41 @@ export function variations(d: GalaxyDesign, round: number, how: HowDifferent = '
     if (m.key === 'bar') { if ((v > 0) === up) return null; x = up ? 1 : 0; }
     else if (m.key === 'seed') x = 1 + Math.floor(r() * 999_999);
     else if (m.key === 'arms') x = Math.min(o.max, Math.max(o.min, v + (up ? 1 : -1) * Math.max(1, Math.round(share * 5))));
-    else x = moved(o, v, up ? share : -share, kindOf(n));
+    // (D3026: a spiral stays one: a quarter of the whole track, the smooth and the ragged kinds in it, made it a disc without arms.)
+    else if (m.key === 'kind' && t >= 1 && t <= 7.5) x = Math.min(7, Math.max(1, t + (up ? stages : -stages)));
+    else x = moved(o, v, up ? share : -share, t, steps) ?? v;
     if (Math.abs(x - v) < 1e-9 * Math.max(1, Math.abs(v))) return null;
     return m.key === 'kind' ? followKind(n, x, worked) : designSet(n, m.key, x);
   };
   // (The moves in an order of their own for this round, each way at random; the seed's "other arms" last, at most once.)
   const order = MOVES.map((m) => ({ m, up: r() < 0.5, k: m.key === 'seed' ? 2 : r() })).sort((a, b) => a.k - b.k);
   // (D914: below the spirals the kind moves towards a spiral or a smoother galaxy, not looser or tighter arms.)
-  // (D918: past Sd towards a spiral or more ragged.)
-  const said = (m: typeof MOVES[number], up: boolean) => (m.key === 'kind' && kindOf(d) < 1 ? (up ? 'nearer a spiral' : 'smoother') : m.key === 'kind' && kindOf(d) > 7.5 ? (up ? 'more ragged' : 'nearer a spiral') : up ? m.up : m.down);
-  const out: GalaxyVariation[] = [], seen = new Set<string>();
+  // (D918: past Sd towards a spiral or more ragged. D3026: a ragged galaxy has no arms to be others.)
+  const said = (m: typeof MOVES[number], up: boolean) => (m.key === 'kind' && kindOf(d) < 1 ? (up ? 'nearer a spiral' : 'smoother') : m.key === 'kind' && kindOf(d) > 7.5 ? (up ? 'more ragged' : 'nearer a spiral') : m.key === 'seed' && !armsSeen(d) ? 'another pattern' : up ? m.up : m.down);
+  const out: GalaxyVariation[] = [], seen = new Set<string>(), twice = new Map<string, number>(), pairs = new Set<string>();
   const same = (n: GalaxyDesign) => JSON.stringify([n.dials, n.parts, n.seeds.look]);
   seen.add(same(d));
-  for (const { m, up } of order) {
+  // (A second move, of another dial, said too: D3026, of one that was a second as seldom as any and not with this one
+  // before, so that the six differ; the kind says how the arms are wound, so not the two together; and what is said of it
+  // is true beside the galaxy as it was, also where the first moved it the other way.)
+  const second = (n: GalaxyDesign, m: typeof MOVES[number]): { n: GalaxyDesign; word: string } | null => {
+    const pair = (k: string) => [m.key, k].sort().join(' '), at = (x: GalaxyDesign, k: StartKey) => (k === 'kind' ? kindOf(x) : designValue(x, opt(k)));
+    const others = order.filter((x) => x.m.key !== m.key && x.m.key !== 'seed' && !pairs.has(pair(x.m.key)) && pair(x.m.key) !== 'kind winding')
+      .map((x, i) => ({ ...x, i: (twice.get(x.m.key) ?? 0) * 100 + (i + order.length - out.length) % order.length })).sort((a, b) => a.i - b.i);
+    for (const o2 of others) for (const up of [o2.up, !o2.up]) {
+      const n2 = one(n, o2.m, up), k = o2.m.key;
+      if (!n2 || (at(n2, k) > at(d, k)) !== up) continue;
+      twice.set(k, (twice.get(k) ?? 0) + 1); pairs.add(pair(k)); return { n: n2, word: said(o2.m, up) };
+    }
+    return null;
+  };
+  // (D3026: then, where these are too few, the dials that went one way go the other.)
+  for (const { m, up, again } of [...order.map((x) => ({ ...x, again: false })), ...order.filter((x) => x.m.key !== 'seed').map((x) => ({ ...x, up: !x.up, again: true }))]) {
     if (out.length >= count) break;
     let n = one(d, m, up), word = said(m, up);
-    if (!n) { n = one(d, m, !up); word = said(m, !up); }
+    if (!n && !again) { n = one(d, m, !up); word = said(m, !up); }
     if (!n) continue;
-    if (how === 'lot') {
-      // (A second move, of another dial, said too.)
-      const others = order.filter((x) => x.m.key !== m.key && x.m.key !== 'seed');
-      for (let i = 0; i < others.length; i++) {
-        const o2 = others[(i + out.length) % others.length], n2 = one(n, o2.m, o2.up);
-        if (n2) { n = n2; word = `${word}, ${said(o2.m, o2.up)}`; break; }
-      }
-    }
+    if (how === 'lot') { const two = second(n, m); if (two) { n = two.n; word = `${word}, ${two.word}`; } }
     if (seen.has(same(n))) continue;
     seen.add(same(n));
     out.push({ design: n, word });

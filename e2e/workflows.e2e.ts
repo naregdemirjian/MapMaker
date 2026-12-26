@@ -5791,14 +5791,10 @@ try {
     let changed = 0;
     for (let i = 0; i < after.length; i += 4) if (Math.abs(after[i] - before[i]) + Math.abs(after[i + 1] - before[i + 1]) + Math.abs(after[i + 2] - before[i + 2]) > 40) changed++;
     assert.ok(changed > 200, `drawn in the new look (${changed} pixels)`);
-    // Any part of it: the stars' shape and spikes; then a look by chance, undone in one step.
+    // Any part of it: the stars' shape and spikes.
     await page.getByTestId('sky-shape').selectOption('diamond');
     await page.getByTestId('sky-spikes').selectOption('4');
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; const l = JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look; return l.shape === 'diamond' && l.spikes === 4; });
-    await page.getByTestId('sky-surprise').click();
-    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look.preset === 'surprise'; });
-    await page.getByTestId('undo').click();
-    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; const l = JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look; return l.preset === 'neon' && l.shape === 'diamond'; });
     // Stars twinkling, as far as they can (the slider to its end).
     await page.getByTestId('sky-twinkle').focus();
     await page.keyboard.press('End');

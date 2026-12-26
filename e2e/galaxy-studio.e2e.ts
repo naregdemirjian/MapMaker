@@ -36,9 +36,10 @@
 // resumed from the studio's header, against the same made whole; a poster held and resumed against it made at once,
 // giving the map its photograph; Presentation's tabs and layers on a map of space.
 // Then (D913, step 7b) GALAXY_STUDIO_ONLY=starts; (D914, step 8a) GALAXY_STUDIO_ONLY=smooth: the round and lens-shaped starts;
-// (D917, step 11a) GALAXY_STUDIO_ONLY=rings: the Extras step and its Ring card.
+// (D917, step 11a) GALAXY_STUDIO_ONLY=rings: the Rings page.
 // (D920, step 14a) GALAXY_STUDIO_ONLY=around: the faint starts, the dials round the galaxy, the Little galaxies card.
 // (D921, step 16a) GALAXY_STUDIO_ONLY=brush: the brushes painted on the picture, kept, the same at every size.
+// (D3027) GALAXY_STUDIO_ONLY=topics: the bar of topics, what the kind moved.
 // (D922, step 17b) GALAXY_STUDIO_ONLY=film: a film of a galaxy beyond nature reached in counted moves from the New map
 // page; a tiny film round it, held by the header's Stop and resumed, saved; one exposure, no flicker; and through it.
 import assert from 'node:assert/strict';
@@ -119,6 +120,9 @@ async function main(): Promise<void> {
   });
 
   // (Waited for by the clock: without a graphics card the test browser sharpens a picture this size in minutes.)
+  // (D3027: the bar of topics; the button that makes the map stands on the Map page.)
+  const topic = async (t: string) => { await page.getByTestId(`gs-topic-${t}`).click(); await page.getByTestId(`gs-panel-${t}`).waitFor(); };
+  const finish = async () => { await topic('map'); await page.getByTestId('gs-finish').click(); };
   const sharp = () => page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-done') === '1', undefined, { timeout: 900000, polling: 1000 });
   const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
   const maps = () => page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').length as number);
@@ -142,33 +146,35 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor();
     assert.equal(await page.getByTestId('gs-name').inputValue(), 'The Veil of Aurin');
     assert.match((await page.getByTestId('gs-beta').getAttribute('title'))!, /In beta/);
-    assert.equal(await page.getByTestId('gs-finish').textContent(), 'Use this galaxy for a new map');
-    // The layout (the plan, section 2): a header of 48 px, the steps 340 px wide, what it is 300 px wide, the picture between.
-    const head = await page.locator('.gs-head').boundingBox(), left = await page.locator('.gs-left').boundingBox(), right = await page.locator('.gs-right').boundingBox(), pic = await box('gs-picture');
+    // The layout (the plan, section 2): a header of 48 px, the bar of topics 138 px wide, the topic's page 350, what it is 270, the picture between (D3027).
+    const head = await page.locator('.gs-head').boundingBox(), bar = await page.locator('.gs-topics').boundingBox(), left = await page.locator('.gs-page').boundingBox(), right = await page.locator('.gs-right').boundingBox(), pic = await box('gs-picture');
     assert.equal(Math.round(head!.height), 48);
-    assert.equal(Math.round(left!.width), 340);
-    assert.equal(Math.round(right!.width), 300);
-    assert.ok(pic.width > 1200 && pic.height > 900, `the picture ${Math.round(pic.width)} × ${Math.round(pic.height)}`);
+    assert.equal(Math.round(bar!.width), 138);
+    assert.equal(Math.round(left!.width), 350);
+    assert.equal(Math.round(right!.width), 270);
+    assert.ok(pic.width > 1100 && pic.height > 900, `the picture ${Math.round(pic.width)} × ${Math.round(pic.height)}`);
     console.log(`  (the picture: ${Math.round(pic.width)} × ${Math.round(pic.height)} px)`);
-    // (D913) A new galaxy opens on its starting points, step 1.
-    assert.deepEqual(await page.locator('.gs-steps button').allTextContents(), ['1Start', '2Shape', '3Arms', '4Extras', '5Map']);
-    // (D917: Extras, with the Ring card, between Arms and Map.)
+    // (D913) A new galaxy opens on its starting points.
+    assert.deepEqual(await page.locator('.gs-topic').allTextContents(), ['Start', 'Variations', 'Whole', 'Middle', 'Arms', 'New stars', 'Side view', 'Around it', 'Rings', 'Paint', 'Map']);
     await page.getByTestId('gs-panel-start').waitFor();
-    await page.getByTestId('gs-step-shape').click();
+    await topic('whole');
     const t0 = Date.now();
     await sharp();
     console.log(`  (sharp in ${((Date.now() - t0) / 1000).toFixed(0)} s without a graphics card)`);
-    await h.screenshot('studio-shape');
+    await h.screenshot('studio-whole');
     // Today's settings change the galaxy: no bar, larger; four arms to two, more open.
+    await topic('middle');
     await page.getByTestId('gs-bar-none').click();
     assert.equal(await page.getByTestId('gs-value-bar').textContent(), 'none');
+    await topic('whole');
     await page.getByTestId('gs-control-size').fill('800');
     assert.match((await page.getByTestId('gs-value-size').textContent())!, /light-years across/);
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     await page.getByTestId('gs-control-arms').fill('2');
     await page.getByTestId('gs-control-winding').fill('24');
     assert.equal(await page.getByTestId('gs-value-arms').textContent(), '2');
-    assert.match((await page.getByTestId('gs-about').textContent())!, /2 arms, wound open \(24°\), without a bar/);
+    assert.match((await page.getByTestId('gs-value-winding').textContent())!, /^24° · open/);
+    assert.match((await page.getByTestId('gs-what').textContent())!, /^A spiral \(Scd\) with 2 arms, about [\d,]+ light-years across\.$/);
     await sharp();
     await h.screenshot('studio-arms');
     // The views: from the side; drag to turn (no view chosen then); the whole screen and back.
@@ -188,7 +194,8 @@ async function main(): Promise<void> {
     await sharp();
     await h.screenshot('studio-whole-screen');
     await page.getByTestId('gs-whole-screen').click();
-    await page.getByTestId('gs-step-map').click();
+    await topic('map');
+    assert.equal(await page.getByTestId('gs-finish').textContent(), 'Use this galaxy for a new map');
     await page.getByTestId('gs-control-systems').fill('1200');
     assert.equal(await page.getByTestId('gs-value-systems').textContent(), '1,200');
     // Closed by ×: nothing made (the work kept on closing, and Use, come in step 1b).
@@ -203,10 +210,11 @@ async function main(): Promise<void> {
     await page.getByRole('button', { name: 'Make one now' }).click();
     await page.getByTestId('galaxy-edit').click({ timeout: 300000 });
     await page.getByTestId('galaxy-studio').waitFor();
+    await topic('map');
     assert.equal(await page.getByTestId('gs-finish').textContent(), 'Apply to this map');
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     assert.equal(await page.getByTestId('gs-value-arms').textContent(), '3');
-    assert.equal(await page.getByTestId('gs-value-seed').textContent(), '5');
+    assert.equal(await page.getByTestId('gs-control-seed').inputValue(), '5');
     assert.equal(await page.getByTestId('gs-control-arms').isDisabled(), true, 'arms fixed on a kept map');
     assert.equal(await page.getByTestId('gs-control-seed').isDisabled(), true, 'the pattern fixed on a kept map');
     await sharp();
@@ -221,6 +229,66 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor();
     await page.getByTestId('gs-close').click();
     // The Milky Way has no Edit the galaxy… (Make a galaxy like this one… comes in step 9).
+  });
+
+  if (only('topics')) await h.step('the bar of topics (D3027): every page whole without scrolling, nothing under the picture; Kind of galaxy says which pages it moved, their yellow dots, Put those back in one step', async () => {
+    page.setDefaultTimeout(300000);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Topics');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    for (const t of ['start', 'variations', 'whole', 'middle', 'arms', 'stars', 'side', 'around', 'rings', 'paint', 'map']) {
+      await topic(t);
+      const m = await page.evaluate(() => { const e = document.querySelector('.gs-page')!; return { tall: e.scrollHeight - e.clientHeight, wide: e.scrollWidth - e.clientWidth }; });
+      assert.ok(m.tall <= 0 && m.wide <= 0, `${t}: nothing to scroll (${m.tall}, ${m.wide} px over)`);
+    }
+    const pic = await box('gs-picture');
+    assert.ok(pic.y + pic.height > 1118 - 16, 'nothing under the picture');
+    // The kind moved: what it moved said under it, the moved pages dotted, the ones it left alone not.
+    const value = async (t: string, k: string) => { await topic(t); return Number(await page.getByTestId(`gs-control-${k}`).inputValue()); };
+    const was = { middle: await value('middle', 'middle'), winding: await value('arms', 'winding'), birth: await value('stars', 'birth') };
+    await topic('whole');
+    assert.equal(await page.getByTestId('gs-moved').count(), 0);
+    const kind = await page.getByTestId('gs-control-kind').inputValue();
+    await page.getByTestId('gs-control-kind').fill('6');
+    const said = (await page.getByTestId('gs-moved').textContent())!;
+    console.log(`  (${said})`);
+    for (const w of ['Middle', 'Arms', 'New stars']) assert.ok(said.includes(w), `${w} in "${said}"`);
+    for (const t of ['middle', 'arms', 'stars']) await page.getByTestId(`gs-dot-${t}`).waitFor();
+    for (const t of ['start', 'variations', 'side', 'rings', 'paint', 'map']) assert.equal(await page.getByTestId(`gs-dot-${t}`).count(), 0, `${t}: no dot`);
+    await sharp();
+    await h.screenshot('topics-kind-moved-others');
+    // A page opened loses its dot; the line stays under the kind.
+    assert.notEqual(await value('middle', 'middle'), was.middle, 'the middle follows the kind');
+    assert.equal(await page.getByTestId('gs-dot-middle').count(), 0);
+    await topic('whole');
+    await page.getByTestId('gs-dot-arms').waitFor();
+    // Put those back: held at the values they had, the kind as moved; one step of Undo.
+    await page.getByTestId('gs-put-back').click();
+    assert.equal(await page.locator('.gs-dot').count(), 0, 'no dots left');
+    assert.equal(await page.getByTestId('gs-moved').count(), 0);
+    assert.deepEqual({ middle: await value('middle', 'middle'), winding: await value('arms', 'winding'), birth: await value('stars', 'birth') }, was, 'the values they had');
+    assert.equal(await page.getByTestId('gs-dial-birth').getAttribute('data-hand'), '1', 'held, as set by hand');
+    assert.equal(await value('whole', 'kind'), 6, 'the kind stays');
+    await page.getByTestId('gs-undo').click();
+    assert.notEqual(await value('middle', 'middle'), was.middle, 'one Undo: they follow the kind again');
+    await page.getByTestId('gs-undo').click();
+    assert.equal(await value('whole', 'kind'), Number(kind));
+    assert.equal(await value('middle', 'middle'), was.middle);
+    // Another galaxy taken after the kind was moved: no dots of the one before.
+    await topic('whole');
+    await page.getByTestId('gs-control-kind').fill('6');
+    await topic('start');
+    await page.getByTestId('gs-dot-middle').waitFor();
+    await page.getByTestId('gs-start-m101').click();
+    assert.equal(await page.locator('.gs-dot').count(), 0, 'a new start: no dots');
+    await page.getByTestId('gs-close').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
   });
 
   if (only('keys')) await h.step('both studios keep the map\'s keys out; the Galaxy Studio\'s undo, Escape, work kept on closing, the note, Apply never below a held system, Use (D490)', async () => {
@@ -265,26 +333,31 @@ async function main(): Promise<void> {
     assert.equal(await page.getByTestId('gs-undo').isDisabled(), true);
 
     // The studio's own undo: each change a step; Ctrl+Z and Ctrl+Y act on the studio.
+    await topic('middle');
     await page.getByTestId('gs-bar-none').click();
+    await topic('whole');
     await page.getByTestId('gs-control-size').fill('800');
     assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /^Undo: Size: 100,000 light-years → /);
     await page.locator('.gs-right').click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('Control+z');
     assert.match((await page.getByTestId('gs-value-size').textContent())!, /^100,000 light-years/);
+    await topic('middle');
     assert.equal(await page.getByTestId('gs-value-bar').textContent(), 'none');
     await page.keyboard.press('Control+y');
+    // (Undo and Redo show the page of what they changed.)
+    await page.getByTestId('gs-panel-whole').waitFor();
     assert.doesNotMatch((await page.getByTestId('gs-value-size').textContent())!, /^100,000 light-years/);
     await page.getByTestId('gs-undo').click();
     await page.getByTestId('gs-redo').click();
+    await topic('map');
     assert.match((await page.getByTestId('gs-finish-line').textContent())!, /One holder holds 2 star systems .*they move out with the galaxy's size/);
     // Never below the highest held star system, saying why.
-    await page.getByTestId('gs-step-map').click();
     await page.getByTestId('gs-control-systems').fill('100');
     assert.equal(await page.getByTestId('gs-value-systems').textContent(), '342');
     assert.match((await page.getByTestId('gs-least').textContent())!, /At least 342 on this map: star system number 342 \(.+\) is held or on a lane/);
-    await page.getByTestId('gs-step-shape').click();
+    await topic('whole');
     await sharp();
-    await h.screenshot('1b-studio-shape-changed');
+    await h.screenshot('1b-studio-changed');
     // Escape: its inner things first (the whole screen closes, the studio stays), then the studio itself, as × does,
     // its work kept (D497; before, D490: never the studio).
     await page.getByTestId('gs-whole-screen').click();
@@ -313,6 +386,7 @@ async function main(): Promise<void> {
     await page.getByTestId('kept-note-back').click();
     await page.getByTestId('galaxy-studio').waitFor();
     assert.match((await page.getByTestId('gs-resumed').textContent())!, /Where you left off \(3 changes not applied\)/);
+    await topic('middle');
     assert.equal(await page.getByTestId('gs-value-bar').textContent(), 'none');
     assert.equal(await page.getByTestId('gs-undo').isDisabled(), false, 'the undo kept with the draft');
     await page.getByTestId('gs-close').click();
@@ -336,10 +410,12 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-edit').click();
     await page.getByTestId('galaxy-studio').waitFor();
     assert.equal(await page.getByTestId('gs-resumed').count(), 0, 'nothing left from before');
+    await topic('map');
     assert.equal(await page.getByTestId('gs-finish').isDisabled(), true, 'nothing to apply');
+    await topic('middle');
     await page.getByTestId('gs-bar-bar').click();
     await page.getByTestId('gs-name').fill('The Aurin Spiral');
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     assert.equal((await settings()).bar, true);
     assert.equal(await page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId).name; }), 'The Aurin Spiral');
@@ -352,7 +428,7 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     await page.getByTestId('gs-control-arms').fill('2');
     await page.getByTestId('gs-close').click();
     assert.equal(await page.getByTestId('kept-note-text').textContent(), 'Your galaxy design is kept, not made into a map yet');
@@ -455,7 +531,7 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-name').fill('The Veil of Aurin');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     await page.getByTestId('gs-control-seed').fill('7');
     const status = () => page.getByTestId('gs-status');
     await page.waitForFunction(() => /Sharpening/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? ''), undefined, { polling: 200 });
@@ -500,7 +576,7 @@ async function main(): Promise<void> {
     const ls = [...live].sort((a, b) => a - b);
     console.log(`  (the slices as seen while dragging and sharpening: ${ls.length}, the middle ${Math.round(ls[Math.floor(ls.length / 2)] ?? 0)} ms, the longest ${Math.round(ls[ls.length - 1] ?? 0)} ms, a frame's wait included)`);
     // Let go: the quick picture at full size, then the 3D after one cross-fade.
-    await page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0' && /Sharpening|Sharp/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? ''), undefined, { polling: 200 });
+    await page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0' && /Sharpening|Finished/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? ''), undefined, { polling: 200 });
     await h.screenshot('drag-3d-taken-over');
     // The 3D at low detail, as on a graphics card: it follows too (slowly here, without one).
     await page.evaluate(() => (window as any).__mapmaker.setDesignDraft('low'));
@@ -510,7 +586,7 @@ async function main(): Promise<void> {
     await h.screenshot('low-3d-taken-over');
     await page.evaluate(() => (window as any).__mapmaker.setDesignDraft(null));
     // The map: its Brightness changed while its 3D gathers light; the light gathered is kept.
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     await page.getByTestId('space-look').waitFor({ state: 'attached' }); // (behind the map's ☰ in Map Studio, D495)
     const drawn = () => page.evaluate(() => (window as any).__mapmaker.galaxyVolume()?.drawn as { samples: number } | null);
@@ -573,13 +649,13 @@ async function main(): Promise<void> {
     assert.ok(meanwhile > before * 0.8, 'the picture stays while the card is away');
     await h.screenshot('reset-meanwhile');
     await page.waitForFunction(() => (window as any).__mapmaker.galaxyVolume()?.ok === true, undefined, { polling: 200 });
-    await page.waitForFunction(() => /Sharpening|Sharp/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? '') && document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0', undefined, { polling: 200 });
+    await page.waitForFunction(() => /Sharpening|Finished/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? '') && document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0', undefined, { polling: 200 });
     const after = await lit();
     console.log(`  (the studio rebuilt by itself: ${(after * 100).toFixed(1)} % lit)`);
     assert.ok(after > before * 0.8, 'the 3D drawn again');
     await h.screenshot('reset-rebuilt');
     // The map: its 3D lost and drawn again.
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 2, undefined, { polling: 500 });
     assert.ok(await page.evaluate(() => (window as any).__mapmaker.loseGalaxyCard()), 'the card lost on the map');
@@ -629,10 +705,10 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-name').fill('The Veil of Aurin');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     await page.getByTestId('gs-control-seed').fill('5');
     const t0 = Date.now();
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     const used = Date.now() - t0;
     type Rec = { kept: { v?: number; design?: GalaxyDesign; arms: number; seed: number } & Record<string, unknown>; arms: string[] };
@@ -673,8 +749,9 @@ async function main(): Promise<void> {
     assert.equal(old.kept.v, undefined, 'made at once: today\'s galaxy');
     await page.getByTestId('galaxy-edit').click();
     await page.getByTestId('galaxy-studio').waitFor();
+    await topic('middle');
     await page.getByTestId('gs-bar-none').click();
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     const brought = (await h.hook<Rec | null>('galaxyRecord'))!;
     assert.equal(brought.kept.v, 2);
@@ -698,9 +775,9 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-name').fill('The Riding Spiral');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     await page.getByTestId('gs-control-seed').fill('5');
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     const made = await settings();
     // Three realms of the 24 systems nearest an arm system far out, as the map gives them.
@@ -725,17 +802,18 @@ async function main(): Promise<void> {
     // The studio: the arms, the winding and the pattern open on this kept map; Apply's line from the result.
     await page.getByTestId('galaxy-edit').click();
     await page.getByTestId('galaxy-studio').waitFor();
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     assert.equal(await page.getByTestId('gs-fixed').count(), 0, 'nothing fixed: its star systems ride it');
     for (const id of ['gs-control-arms', 'gs-control-winding', 'gs-control-seed']) assert.equal(await page.getByTestId(id).isDisabled(), false, `${id} open`);
     await page.getByTestId('gs-control-winding').fill('24');
     await page.getByTestId('gs-control-arms').fill('8');
+    await topic('map');
     const line = (await page.getByTestId('gs-finish-line').textContent())!;
     console.log(`  Apply's line: ${line}`);
     assert.match(line, /^3 holders hold 72 star systems \(held at some time or on a lane\): they ride the galaxy, half of them moving less than about [\d,]+ light-years, and every realm stays whole\. One step/);
     await sharp();
     await h.screenshot('ride-2-studio-eight-arms');
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     const after = await settings();
     assert.equal(after.arms, 8);
@@ -837,7 +915,7 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-name').fill('The Shared Card');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     await page.waitForFunction(() => /Sharpening/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? ''), undefined, { polling: 200 });
     const camS = { lon: -60, lat: 30, zoom: 0.4, rotation: 0, projection: 'equirectangular' };
     const run = async (drag: boolean) => {
@@ -880,10 +958,10 @@ async function main(): Promise<void> {
     // its draft maps included. The dial's own work on the page, its words and settings, comes on top: reported.)
     assert.ok(dragged.spent <= dragged.seconds * 0.1, `the quick picture takes at most a tenth of the render's time (${(100 * dragged.spent / dragged.seconds).toFixed(1)} %)`);
     await page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-held') === '0', undefined, { polling: 200 });
-    await page.waitForFunction(() => /Sharpening|Sharp/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? '') && document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0', undefined, { polling: 200 });
+    await page.waitForFunction(() => /Sharpening|Finished/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? '') && document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0', undefined, { polling: 200 });
     await h.screenshot('final-sharing-studio-after');
     // The map's 3D view waits too, saying so, while a big picture is made.
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 2, undefined, { polling: 500 });
     await page.evaluate(([g, c]) => (window as any).__mapmaker.galaxyFinalStart(g, c, 256, 160, 2), [MW, camS] as const);
@@ -1074,7 +1152,7 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-name').fill('The Far Spiral');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     await page.evaluate(() => (window as any).__mapmaker.setTinyFinals({ samples: 2, smallSamples: 2, map: 1024 }));
     const camera = await page.evaluate(() => (window as any).__mapmaker.store.camera);
@@ -1165,7 +1243,7 @@ async function main(): Promise<void> {
     await h.screenshot('resume-8-presentation-space-tabs-layers');
   });
 
-  if (only('starts')) await h.step('starting points, Surprise me, variations, Before, My galaxies and this project\'s galaxies; star birth set by the kind (D913)', async () => {
+  if (only('starts')) await h.step('starting points, variations, Before, My galaxies and this project\'s galaxies; star birth set by the kind (D913)', async () => {
     page.setDefaultTimeout(300000);
     const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
     const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300, ...(LOOK6 ? { timeout: 1500000 } : {}) });
@@ -1180,16 +1258,16 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
     // A new galaxy opens on its starting points: six spirals, Fleecy (D915) and the Sombrero, then three smooth ones (D914),
-    // three lively ones (D918), two seen from the side (D919) and the Square spiral beyond real galaxies (D915), each a
-    // small picture; nothing to vary or compare yet.
+    // three lively ones (D918), two seen from the side (D919; among the spirals, D3027) and the Square spiral beyond real
+    // galaxies (D915), each a small picture; nothing to compare yet.
     await page.getByTestId('gs-panel-start').waitFor();
     assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 20);
-    await thumbsReady('[data-testid=gs-starts]', 8);
-    assert.equal(await page.getByTestId('gs-variations').count(), 0, 'no variations before the first change');
+    await thumbsReady('[data-testid=gs-starts-spirals]', 8);
+    assert.equal(await page.getByTestId('gs-variations').count(), 0, 'the variations on a page of their own');
     assert.equal(await page.getByTestId('gs-before').count(), 0, 'no Before before the first change');
-    assert.ok((await box('gs-picture')).height > 900, 'the picture keeps its height above the strip');
+    assert.ok((await box('gs-picture')).height > 900, 'the picture keeps its height down to the foot of the window');
     await sharp();
-    await h.screenshot('starts-1-start-step');
+    await h.screenshot('starts-1-start-page');
     // Pointing at a start shows it big, saying so; moving away, your galaxy again.
     await page.getByTestId('gs-start-m51').hover();
     await page.getByTestId('gs-shown').waitFor();
@@ -1199,28 +1277,28 @@ async function main(): Promise<void> {
     await page.mouse.move(700, 1110);
     await page.getByTestId('gs-shown').waitFor({ state: 'detached' });
     // A dial set by hand, then a start: it replaces it and offers it back; Undo names the start.
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     await page.getByTestId('gs-control-arms').fill('6');
-    await page.getByTestId('gs-step-start').click();
+    await topic('start');
     await page.getByTestId('gs-start-m81').click();
     assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Big middle/);
     assert.match(await text('gs-bring'), /Bring back your own changes: Arms/);
-    assert.match(await text('gs-what'), /a spiral \(Sab\)/);
+    assert.match(await text('gs-what'), /^A spiral \(Sab\)/);
     await page.getByTestId('gs-bring-back').click();
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     assert.equal(await text('gs-value-arms'), '6', 'your arms brought back');
     await page.keyboard.press('Control+z');
-    // (Undo shows the step of what it took back: Start.)
+    // (Undo shows the page of what it took back: Start.)
     await page.getByTestId('gs-panel-start').waitFor();
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     assert.equal(await text('gs-value-arms'), '2', 'undone: the start\'s two arms');
     // Star birth follows the kind (the fault of D912): at Sab less than at the default kind, unless set by hand.
-    await page.getByTestId('gs-step-shape').click();
-    if (!(await page.getByTestId('gs-dial-birth').isVisible())) await page.getByTestId('gs-more-button').click();
+    await topic('stars');
     assert.equal(await page.getByTestId('gs-dial-birth').getAttribute('data-hand'), '0');
-    assert.match(await text('gs-line-birth'), /worked out from the kind/);
+    assert.match(await text('gs-line-birth'), /set by the kind/);
     assert.equal(await text('gs-value-birth'), 'little');
-    // Six variations after the first change, each with its word; How different; Six others.
+    // Six variations on their page, each with its word; How different; six others.
+    await topic('variations');
     await thumbsReady('[data-testid=gs-variations]', 6);
     const words = await page.getByTestId('gs-variation').allTextContents();
     assert.equal(words.length, 6);
@@ -1256,22 +1334,27 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-before-menu').click();
     await page.getByTestId('gs-before-opened').click();
     assert.match((await page.getByTestId('gs-before').getAttribute('title'))!, /when the studio opened/);
-    // Surprise me keeps a locked dial, and says so.
-    await page.getByTestId('gs-step-arms').click();
+    // A start keeps a locked dial, and says so.
+    await topic('arms');
     const arms = await text('gs-value-arms');
     await page.getByTestId('gs-dial-arms').hover();
     await page.getByTestId('gs-lock-arms').click();
-    assert.match(await text('gs-surprise-note'), /keeps 1 locked/);
-    for (let i = 0; i < 3; i++) {
-      await page.getByTestId('gs-surprise').click();
+    for (const id of ['m101', 'm51', 'milky-way']) {
+      await topic('start');
+      assert.match(await text('gs-panel-start'), /but the locked dial/);
+      await page.getByTestId(`gs-start-${id}`).click();
+      await topic('arms');
       assert.equal(await text('gs-value-arms'), arms, 'the locked arms kept');
     }
-    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Undo: Surprise me/);
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Undo: Starting point/);
+    // (D3027) *Surprise me* is gone from the studio.
+    assert.equal(await page.getByTestId('galaxy-studio').getByText(/surprise/i).count(), 0);
     await sharp();
-    await h.screenshot('starts-5-surprise-locked-arms');
+    await h.screenshot('starts-5-locked-arms');
     // My galaxies: kept on this computer, offered in every project.
-    await page.getByTestId('gs-step-start').click();
+    await topic('start');
     await page.getByTestId('gs-name').fill('The First Wheel');
+    await page.getByTestId('gs-own').click();
     await page.getByTestId('gs-keep-mine').click();
     assert.equal(await page.getByTestId('gs-mine-item').count(), 1);
     const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('mapmaker.myGalaxies') ?? '[]'));
@@ -1280,7 +1363,7 @@ async function main(): Promise<void> {
     assert.equal(kept[0].g.design.map.pins, undefined, 'no held star systems kept with it');
     // Used for a map; a second galaxy offers it twice: as one of this project's galaxies, and in My galaxies.
     const keyOf = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design.dials; });
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const firstDials = await keyOf();
     await page.getByTestId('studio-map').click();
@@ -1293,6 +1376,7 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
     await page.getByTestId('gs-panel-start').waitFor();
+    await page.getByTestId('gs-own').click();
     assert.equal(await page.getByTestId('gs-ours-item').count(), 1);
     assert.equal(await page.getByTestId('gs-mine-item').count(), 1);
     await thumbsReady('[data-testid=gs-ours]', 1);
@@ -1300,7 +1384,7 @@ async function main(): Promise<void> {
     assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: The First Wheel/);
     await sharp();
     await h.screenshot('starts-6-this-projects-galaxy');
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const second = await keyOf();
     for (const k of ['kind', 'bar', 'size', 'winding', 'middle']) assert.equal(second[k], firstDials[k], `${k} as the first galaxy's`);
@@ -1328,21 +1412,20 @@ async function main(): Promise<void> {
     await away();
     assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Fleecy/);
     assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 4414/);
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     assert.match(await text('gs-value-fleece'), /very fleecy, many pieces/);
     await sharp();
     await h.screenshot('arms-1-fleecy-like-ngc4414');
     // The Square spiral: angular arms, four corners a turn, not seen in nature.
-    await page.getByTestId('gs-step-start').click();
+    await topic('start');
     await page.getByTestId('gs-start-square').click();
     await away();
-    assert.match(await text('gs-common'), /not seen in nature/);
+    assert.match(await text('gs-common'), /Not seen in nature/);
     // (D916: no real twin beside a galaxy past nature; before, M51.)
     assert.equal(await page.getByTestId('gs-twin').count(), 0);
     assert.match(await text('gs-twin-none'), /No real galaxy is like yours: arm shape goes past nature/);
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     assert.match(await text('gs-value-fleece'), /tidy, long arms/);
-    if (!(await page.getByTestId('gs-dial-angular').isVisible())) await page.getByTestId('gs-more-button').click();
     assert.match(await text('gs-value-angular'), /straight between corners/);
     assert.match(await text('gs-value-corners'), /^4 · square/);
     await sharp();
@@ -1356,7 +1439,7 @@ async function main(): Promise<void> {
     await sharp();
     await h.screenshot('arms-3-six-sided-branching');
     // Used for a map: the arm pattern's shape kept with it; its star systems ride the angular arms.
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const g = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy; });
     const arms = g.design.parts.find((p: { type: string }) => p.type === 'arms').values;
@@ -1386,35 +1469,35 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-start-pic-sombrero').waitFor();
     await sharp();
     await h.screenshot('smooth-1-start-step-ten-starts');
-    // Smooth and round: a smooth galaxy (E), like IC 2006; no arms; the middle's light worked out from the kind.
+    // Smooth and round: a smooth galaxy (E), like IC 2006; no arms; the middle's light set by the kind.
     await page.getByTestId('gs-start-smooth').click();
     await away();
     assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Smooth and round/);
-    assert.match(await text('gs-common'), /common: most smooth galaxies look like this/);
-    assert.match(await text('gs-what'), /a smooth galaxy \(E\)/);
+    assert.match(await text('gs-common'), /^Common: most smooth galaxies look like this/);
+    assert.match(await text('gs-what'), /^A smooth galaxy \(E\)/);
     assert.match((await page.getByTestId('gs-twin').textContent())!, /IC 2006/);
-    await page.getByTestId('gs-step-shape').click();
+    await topic('whole');
     assert.match(await text('gs-value-kind'), /^E · smooth and round/);
-    if (!(await page.getByTestId('gs-dial-sersic').isVisible())) await page.getByTestId('gs-more-button').click();
+    await topic('middle');
     assert.match(await text('gs-value-sersic'), /peaked · Sérsic 4/);
-    assert.match(await text('gs-line-sersic'), /worked out from the kind/);
+    assert.match(await text('gs-line-sersic'), /set by the kind/);
     assert.match(await text('gs-value-round'), /^E1 · round/);
     await sharp();
     await h.screenshot('smooth-2-smooth-and-round');
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     await page.getByTestId('gs-armless').waitFor();
     // The Sombrero: from the side, its huge, peaked middle set by hand; like M104.
-    await page.getByTestId('gs-step-start').click();
+    await topic('start');
     await page.getByTestId('gs-start-sombrero').click();
     assert.match((await page.getByTestId('gs-twin').textContent())!, /M104/);
-    assert.doesNotMatch(await text('gs-common'), /not seen in nature/, 'M104 is real');
+    assert.doesNotMatch(await text('gs-common'), /Not seen in nature/, 'M104 is real');
     assert.equal(await page.locator('.gs-viewbar button.on').textContent(), 'From the side');
     await away();
     await sharp();
     await h.screenshot('smooth-3-sombrero-from-the-side');
     // Lens-shaped, like NGC 5866; then back to a spiral start: a spiral again.
     await page.getByTestId('gs-start-lens').click();
-    assert.match(await text('gs-what'), /a lens-shaped galaxy \(S0\)/);
+    assert.match(await text('gs-what'), /^A lens-shaped galaxy \(S0\)/);
     await away();
     await sharp();
     await h.screenshot('smooth-4-lens-shaped');
@@ -1424,16 +1507,16 @@ async function main(): Promise<void> {
     await sharp();
     await h.screenshot('smooth-5-giant');
     await page.getByTestId('gs-start-m51').click();
-    assert.match(await text('gs-what'), /a spiral \(Sbc\)/);
+    assert.match(await text('gs-what'), /^A spiral \(Sbc\)/);
     // Used for a map: kept with its kind and middle.
     await page.getByTestId('gs-start-smooth').click();
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const d = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design.dials; });
     assert.ok(d && d.kind === -5 && d.sersic === 4 && d.round === 1, `kept: ${JSON.stringify(d)}`);
   });
 
-  if (only('rings')) await h.step('rings (D917): the Extras step and its Ring card: an inner ring where the bar gathers gas, then an outer and a nuclear one; Where, Its light and More settings; taken away and brought back; kept with the map', async () => {
+  if (only('rings')) await h.step('rings (D917): the Rings page and its cards: an inner ring where the bar gathers gas, then an outer and a nuclear one; Where, Its light and its star birth; taken away and brought back; kept with the map', async () => {
     page.setDefaultTimeout(300000);
     const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
     const undoTitle = async () => (await page.getByTestId('gs-undo').getAttribute('title')) ?? '';
@@ -1451,18 +1534,18 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-panel-start').waitFor();
     await page.getByTestId('gs-start-ngc1300').click();
     await away();
-    // Extras, the fourth step: one Add picture so far, the Ring (the galaxy with the ring it would get).
-    await page.getByTestId('gs-step-extras').click();
+    // The Rings page: Add a ring, with a picture of the galaxy with the ring it would get.
+    await topic('rings');
     await page.getByTestId('gs-add-ring-pic').waitFor();
     assert.equal(await page.getByTestId('gs-ring-card').count(), 0);
-    assert.match(await text('gs-extras-note'), /round the bar first/);
+    assert.match(await text('gs-rings-note'), /round the bar/);
     await page.getByTestId('gs-add-ring').click();
     await away();
     assert.match(await undoTitle(), /Ring added: inner ring/);
     assert.equal(await page.getByTestId('gs-ring-card').count(), 1);
     assert.match(await text('gs-value-ringWhere'), /^Inner ring · round the bar/);
     assert.match(await text('gs-what'), /\(SB\(r\)bc\)/);
-    assert.match(await text('gs-about-rings'), /inner ring round the bar/);
+    assert.match(await text('gs-ring-open'), /Inner ring round the bar/);
     await sharp();
     await h.screenshot('rings-1-inner-ring-round-the-bar');
     // Then an outer ring and a nuclear one, each placed to suit the galaxy; its card the one open.
@@ -1477,11 +1560,10 @@ async function main(): Promise<void> {
     assert.match(await text('gs-what'), /\(\(R\)SB\(r\)bc\)/);
     await sharp();
     await h.screenshot('rings-2-three-rings');
-    // The open card's dials: Its light, then More settings: its star birth.
+    // The open card's dials: Its light, then its star birth.
     await page.getByTestId('gs-control-ringLight').fill('850');
     assert.match(await text('gs-value-ringLight'), /very bright/);
     assert.match(await undoTitle(), /Nuclear ring: Its light: as usual → very bright/);
-    if (!(await page.getByTestId('gs-dial-ringBirth').isVisible())) await page.getByTestId('gs-more-button').click();
     await page.getByTestId('gs-control-ringBirth').fill('0');
     assert.match(await text('gs-value-ringBirth'), /old stars only/);
     // Where: the nuclear ring moved out round the bar (a second inner ring), then back.
@@ -1499,7 +1581,7 @@ async function main(): Promise<void> {
     await sharp();
     await h.screenshot('rings-3-bright-nuclear-ring-old-stars');
     // Used for a map: its rings kept with it, its star systems as without them.
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const g = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy; });
     const rings = g.design.parts.filter((p: { type: string }) => p.type === 'ring').map((p: { values: Record<string, number> }) => p.values);
@@ -1533,49 +1615,49 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-start-ragged').click();
     await away();
     assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Ragged dwarf/);
-    assert.match(await text('gs-what'), /a barred ragged galaxy \(IBm\)/);
-    assert.match(await text('gs-common'), /common: most ragged galaxies look like this/);
+    assert.match(await text('gs-what'), /^A barred ragged galaxy \(IBm\)/);
+    assert.match(await text('gs-common'), /^Common: most ragged galaxies look like this/);
     assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 4449/);
-    assert.match(await text('gs-about-birth'), /scattered everywhere; lopsided, its bar off centre/);
-    assert.doesNotMatch(await text('gs-about'), /later step/, 'ragged galaxies are here now');
+    assert.doesNotMatch(await text('gs-right'), /later step/, 'ragged galaxies are here now');
     // (No arm to vary in a galaxy without arms.)
+    await topic('variations');
     const words = await page.locator('[data-testid=gs-variation] span').allTextContents();
     assert.ok(words.length >= 5 && words.every((w) => !/more arms|fewer arms|longer arms|shorter arms|wound/.test(w)), words.join('; '));
-    await page.getByTestId('gs-step-shape').click();
+    await topic('whole');
     assert.match(await text('gs-value-kind'), /^Im · ragged, no arms/);
-    if (!(await page.getByTestId('gs-dial-where').isVisible())) await page.getByTestId('gs-more-button').click();
-    assert.match(await text('gs-value-where'), /scattered everywhere/);
-    assert.match(await text('gs-line-where'), /worked out from the kind/);
     assert.match(await text('gs-value-lop'), /lopsided, its bar off centre/);
     await sharp();
-    await h.screenshot('lively-2-ragged-dwarf-shape-step');
+    await h.screenshot('lively-2-ragged-dwarf-whole');
+    await topic('stars');
+    assert.match(await text('gs-value-where'), /scattered everywhere/);
+    assert.match(await text('gs-line-where'), /set by the kind/);
     // Where stars are born moved by hand to the middle: a starburst; undo names it.
     await page.getByTestId('gs-control-where').fill('0.04');
     assert.match(await text('gs-value-where'), /crowded in the middle/);
     assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Where stars are born/);
-    assert.match(await text('gs-what'), /with a starburst/);
+    assert.match(await text('gs-what'), / a starburst/);
     await page.getByTestId('gs-undo').click();
     assert.match(await text('gs-value-where'), /scattered everywhere/);
-    await page.getByTestId('gs-step-arms').click();
+    await topic('arms');
     await page.getByTestId('gs-armless').waitFor();
     // The starburst, like M82 (tilted: edge on its dust hides the burst); the blue compact dwarf, like I Zwicky 18.
-    await page.getByTestId('gs-step-start').click();
+    await topic('start');
     await page.getByTestId('gs-start-starburst').click();
     assert.match((await page.getByTestId('gs-twin').textContent())!, /M82/);
-    assert.match(await text('gs-what'), /with a starburst/);
+    assert.match(await text('gs-what'), / a starburst/);
     await page.getByTestId('gs-view-tilted').click();
     await away();
     await sharp();
     await h.screenshot('lively-3-starburst-tilted');
     await page.getByTestId('gs-start-bcd').click();
     assert.match((await page.getByTestId('gs-twin').textContent())!, /I Zwicky 18/);
-    assert.match(await text('gs-what'), /a blue compact dwarf/);
+    assert.match(await text('gs-what'), /^A blue compact dwarf/);
     await page.getByTestId('gs-view-tilted').click();
     await away();
     await sharp();
     await h.screenshot('lively-4-blue-compact-dwarf');
     // Used for a map: kept with its kind, where its new stars are born and how lopsided.
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const d = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design.dials; });
     assert.ok(d && d.kind === 10 && d.where === 0.06 && d.lop === 0.2, `kept: ${JSON.stringify(d)}`);
@@ -1597,9 +1679,8 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
     await page.getByTestId('gs-panel-start').waitFor();
-    // The group seen from the side: two pictures, each from the side.
-    await thumbsReady('[data-testid=gs-starts-side]', 2);
-    await page.getByTestId('gs-starts-side').scrollIntoViewIfNeeded();
+    // The two seen from the side, among the spirals: each picture from the side.
+    await thumbsReady('[data-testid=gs-starts-spirals]', 10);
     await sharp();
     await h.screenshot('side-1-start-step-from-the-side');
     // Peanut middle, bent edges: like NGC 4013.
@@ -1607,9 +1688,9 @@ async function main(): Promise<void> {
     await away();
     assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Peanut middle, bent edges/);
     assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 4013/);
-    await page.getByTestId('gs-step-shape').click();
-    if (!(await page.getByTestId('gs-dial-warp').isVisible())) await page.getByTestId('gs-more-button').click();
-    assert.match(await text('gs-more-button'), /More settings: 15/);
+    // (All five on the Side view page, nothing folded away.)
+    await topic('side');
+    assert.equal(await page.locator('.gs-page .gs-dial').count(), 5);
     assert.match(await text('gs-value-boxy'), /a peanut/);
     assert.match(await text('gs-value-warp'), /^4\.0° · bent/);
     assert.match(await text('gs-value-thick'), /^25 % of the old stars/);
@@ -1623,7 +1704,7 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-control-warp').fill('12');
     assert.match(await text('gs-value-warp'), /bent past nature/);
     assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Bent edges/);
-    assert.match(await text('gs-common'), /not seen in nature/);
+    assert.match(await text('gs-common'), /Not seen in nature/);
     await page.getByTestId('gs-undo').click();
     assert.match(await text('gs-value-warp'), /^4\.0°/);
     // The flare and the dust above the plane by hand.
@@ -1632,7 +1713,7 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-control-lifted').fill('1');
     assert.match(await text('gs-value-lifted'), /thick with threads/);
     // Dusty, from the side: like NGC 891 (a start puts the side dials back as its picture shows them).
-    await page.getByTestId('gs-step-start').click();
+    await topic('start');
     await page.getByTestId('gs-start-ngc891').click();
     await away();
     assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 891/);
@@ -1646,7 +1727,7 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-start-ngc4013').click();
     await away();
     // Used for a map: kept with its side dials; its outer star systems lifted with the bent edges.
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const kept = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design.dials; });
     assert.ok(kept && kept.boxy === 1 && kept.warp === 4 && kept.thick === 0.25, `kept: ${JSON.stringify(kept)}`);
@@ -1683,10 +1764,11 @@ async function main(): Promise<void> {
     await away();
     assert.match(await text('gs-twin'), /Malin 1/);
     assert.equal(await page.locator('[data-testid=gs-twin] img').count(), 0);
-    await page.getByTestId('gs-step-shape').click();
-    if (!(await page.getByTestId('gs-dial-halo').isVisible())) await page.getByTestId('gs-more-button').click();
-    assert.match(await text('gs-more-button'), /More settings: 15/);
-    assert.match(await text('gs-value-faint'), /^25\.0 · very faint · 21 × fainter than most/);
+    await topic('whole');
+    assert.match(await text('gs-value-faint'), /^25\.0 · very faint/);
+    assert.match((await page.getByTestId('gs-value-faint').getAttribute('title'))!, /^25\.0 · very faint · 21 × fainter than most/);
+    await topic('around');
+    assert.equal(await page.locator('.gs-page .gs-dial').count(), 3);
     assert.match(await text('gs-value-halo'), /hardly seen/);
     assert.match(await text('gs-value-clusters'), /^none/);
     // The glow round it by hand: undo names it.
@@ -1696,14 +1778,14 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-dial-haloSize').scrollIntoViewIfNeeded();
     await sharp();
     await h.screenshot('around-2-ghostly-giant-glow-round-it');
-    // Little galaxies: added from the Extras step, worked out by the galaxy's size; how many by hand.
-    await page.getByTestId('gs-step-extras').click();
+    // Little galaxies: added below them, worked out by the galaxy's size; how many by hand.
     await page.getByTestId('gs-add-little').click();
     await page.getByTestId('gs-little-card').waitFor();
-    assert.match(await text('gs-little-open'), /15 round it/);
+    assert.match(await text('gs-little-count'), /15 round it/);
     await page.getByTestId('gs-control-littleCount').fill('8');
-    assert.match(await text('gs-little-open'), /8 round it/);
-    assert.equal(await page.getByTestId('gs-add-little').isDisabled(), true, 'one card a galaxy');
+    assert.match(await text('gs-little-count'), /8 round it/);
+    assert.equal(await page.getByTestId('gs-add-little').count(), 0, 'added once a galaxy');
+    assert.equal(await page.getByTestId('gs-shown').count(), 0, 'no preview left on the picture (D3027)');
     await page.getByTestId('gs-view-whole').click();
     await sharp();
     await h.screenshot('around-3-little-galaxies-card');
@@ -1713,7 +1795,7 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-undo').click();
     await page.getByTestId('gs-little-card').waitFor();
     // Used for a map: kept with its dials round it and its card.
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const kept = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design; });
     assert.ok(kept && kept.dials.faint === 25 && kept.dials.halo === 3 && kept.parts.some((p: { type: string; values?: { count?: number } }) => p.type === 'little' && p.values?.count === 8), `kept: ${JSON.stringify(kept.dials)}`);
@@ -1734,13 +1816,12 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor();
     // (A lens-shaped galaxy, without arms of its own: the arms painted on it are its only ones.)
     await page.getByTestId('gs-start-lens').click();
-    await page.getByTestId('gs-step-extras').click();
     await page.getByTestId('gs-view-above').click();
-    // The card: painting at once; what it paints, the brush's size; Tint's colours only for Tint.
-    await page.getByTestId('gs-add-touch').click();
+    // The Paint page: painting at once; what it paints, the brush's size; Tint's colours only for Tint.
+    await topic('paint');
     await page.getByTestId('gs-touch-card').waitFor();
     assert.equal(await page.getByTestId('gs-canvas').getAttribute('data-painting'), '1');
-    assert.match(await text('gs-touch-count'), /none yet/);
+    assert.match(await text('gs-touch-count'), /Nothing painted yet/);
     assert.equal(await page.getByTestId('gs-paints').locator('button').count(), 6);
     assert.equal(await page.getByTestId('gs-tints').count(), 0);
     assert.match(await text('gs-value-brushSize'), /^2,000 light-years across/);
@@ -1772,7 +1853,7 @@ async function main(): Promise<void> {
     await size(8000);
     await paint(140, 300, Math.PI + 1.4, Math.PI + 3.0);
     await page.getByTestId('gs-touch-count').filter({ hasText: '5 strokes' }).waitFor();
-    assert.match(await text('gs-about-touches'), /5 strokes painted on it/);
+    assert.match(await text('gs-touch-count'), /5 strokes painted/);
     await page.mouse.move(cx + 40, cy - 60);
     await sharp();
     await h.screenshot('brush-1-painted-from-above');
@@ -1788,7 +1869,7 @@ async function main(): Promise<void> {
     const draft = () => page.evaluate(() => { let best: { at: number; t: string } | null = null; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (/^mapmaker\.draft\..*\.galaxy\./.test(k)) { const d = JSON.parse(localStorage.getItem(k)!); if (!best || (d.savedAt ?? 0) > best.at) best = { at: d.savedAt ?? 0, t: JSON.stringify(d.work?.design?.touches ?? null) }; } } return best?.t ?? null; });
     const before = await draft();
     assert.ok(before && JSON.parse(before).length === 5, `the draft keeps 5 strokes: ${before?.slice(0, 80)}`);
-    await page.getByTestId('gs-step-shape').click();
+    await topic('whole');
     await page.getByTestId('gs-control-size').fill(String(Math.round(1000 * Math.log(70000 / 1000) / Math.log(500000 / 1000))));
     await page.getByTestId('gs-view-tilted').click();
     await sharp();
@@ -1797,12 +1878,12 @@ async function main(): Promise<void> {
     // Undo: the size, then the tint; Redo brings it back.
     await page.getByTestId('gs-undo').click();
     await page.getByTestId('gs-undo').click();
-    await page.getByTestId('gs-panel-extras').waitFor();
+    await page.getByTestId('gs-panel-paint').waitFor();
     assert.match(await text('gs-touch-count'), /4 strokes/);
     await page.getByTestId('gs-redo').click();
     assert.match(await text('gs-touch-count'), /5 strokes/);
     // Kept with the map.
-    await page.getByTestId('gs-finish').click();
+    await finish();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const kept = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy; });
     assert.deepEqual(kept.design.touches.map((t: { what: string }) => t.what), ['birth', 'birth', 'dust', 'dust', 'tint']);
@@ -1855,6 +1936,7 @@ async function main(): Promise<void> {
     await move('new-map-galaxy-studio');
     await page.getByTestId('galaxy-studio').waitFor();
     await move('gs-start-square');
+    await move('gs-topic-map');
     await move('gs-film');
     await page.getByTestId('gs-film-sheet').waitFor();
     // (The sheet's choices, kept on this computer: the shortest film for the test.)

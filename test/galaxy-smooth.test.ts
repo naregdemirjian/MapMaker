@@ -8,7 +8,7 @@ import { followKind, kindOf, kindStop, workedOut, handOf, kindBand, twinOf, star
 import { studioShape } from '../src/space/galaxy-shape.ts';
 import { volumeParams, starData } from '../src/space/galaxy-content.ts';
 import { kindFades, nuOfSersic, sersicOfNu, smoothParams, smoothLight, OLD_MIDDLE, OLD_ROUND, OLD_SERSIC, lnGamma, gammaMedian } from '../src/space/galaxy-smooth.ts';
-import { SMOOTH_STARTS, SOMBRERO_START, SPIRAL_STARTS, START_GROUPS, applyStart, allWorkedOut, startById, variations, surprise } from '../src/space/galaxy-starts.ts';
+import { SMOOTH_STARTS, SOMBRERO_START, SPIRAL_STARTS, START_GROUPS, applyStart, allWorkedOut, startById, variations } from '../src/space/galaxy-starts.ts';
 import { galaxyOption } from '../src/space/galaxy-options.ts';
 import * as GLSL from '../src/space/galaxy-glsl.ts';
 import type { GalaxySettings } from '../src/space/galaxy.ts';
@@ -130,8 +130,6 @@ test('the four new starts: smooth and round, lens-shaped, giant and the Sombrero
   assert.ok(!/arms/.test(words), words);
   assert.ok(!/looser|tighter/.test(words), words);
   assert.ok(/middle|rounder|flatter|larger|smaller|smoother|spiral/.test(words), words);
-  // Surprise me from a smooth galaxy: a spiral, its middle as before.
-  assert.equal(studioShape(surprise(applyStart(fresh(), SMOOTH_STARTS[0]), 5)).smooth, undefined);
 });
 
 test('a smooth galaxy\'s single stars lie in its round body, not in a disc (D914)', () => {

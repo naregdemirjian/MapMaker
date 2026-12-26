@@ -4,8 +4,8 @@
 import type { GalaxySettings, HeldMoves } from '../space/galaxy.ts';
 import { SYSTEM_ID_BASE, studioDesign } from '../space/galaxy.ts';
 import { SUMMARY_OPTIONS, GALAXY_OPTIONS, galaxyOption, type GalaxyOption } from '../space/galaxy-options.ts';
-import { armsPart, designValue, type GalaxyDesign as Design } from '../space/galaxy-design.ts';
-import { kindOf, kindStop } from '../space/galaxy-links.ts';
+import { armsPart, designSet, designValue, type GalaxyDesign as Design } from '../space/galaxy-design.ts';
+import { handOf, KIND_LINKS, kindOf, kindStop, type LinkedKey } from '../space/galaxy-links.ts';
 import { ringParts, ringValue, ringWhere, RING_KINDS, RING_OPTIONS } from '../space/galaxy-rings.ts';
 import { littlePart, littleValue, LITTLE_OPTIONS } from '../space/galaxy-around.ts';
 
@@ -75,6 +75,74 @@ export function dialWord(key: string, v: number): string {
   if (key === 'corners') { const n = Math.round(v); return `${n} · ${n === 3 ? 'three-sided' : n === 4 ? 'square' : n === 5 ? 'five-sided' : n === 6 ? 'six-sided' : n === 8 ? 'eight-sided' : `${n}-sided`}`; }
   return String(Math.round(v * 100) / 100);
 }
+/**
+ * (D3027) A value beside its dial's name, where `dialWord` says more than one line holds: the same said shorter (the
+ * whole of it is in the value's title, in Undo's words and in the settings that differ).
+ */
+export function dialShort(key: string, v: number): string {
+  const first = (n: number) => dialWord(key, v).split(' · ').slice(0, n).join(' · ');
+  if (key === 'where') return first(1);
+  if (key === 'faint') return first(2);
+  if (key === 'thick') return v > 0.6 ? `${first(1)} · past nature` : dialWord(key, v);
+  if (key === 'halo') return v < 0.05 ? 'none' : `${first(1)} · ${v < 0.6 ? 'fainter than most' : v <= 1.6 ? 'hardly seen' : v <= 4 ? 'bright' : 'past nature'}`;
+  if (key === 'haloSize') return v > 10 ? `${first(1)} · past nature` : first(1);
+  if (key === 'clusters') { const n = Math.round(v); return n === 0 ? 'none' : `${n.toLocaleString('en-GB')} · ${n < 50 ? 'a few' : n < 400 ? 'like the Milky Way' : n < 3000 ? 'many' : 'like a giant'}`; }
+  if (key === 'littleSize') return `${first(1)} · ${v < 0.05 ? 'tiny' : v < 0.15 ? 'small' : v < 0.3 ? 'medium' : 'large'}`;
+  if (key === 'littleKind') return v < 0.15 || v > 0.85 ? dialWord(key, v) : `a mix · ${Math.round((1 - v) * 100)} % like the Clouds`;
+  return dialWord(key, v);
+}
+
+// ---------- The studio's topics (D3027) ----------
+
+export type TopicId = 'start' | 'variations' | 'whole' | 'middle' | 'arms' | 'stars' | 'side' | 'around' | 'rings' | 'paint' | 'map';
+/** The bar on the left: every topic a short page of its own, opened in any order. */
+export const TOPICS: ReadonlyArray<{ group: string; topics: ReadonlyArray<{ id: TopicId; name: string }> }> = [
+  { group: 'Begin', topics: [{ id: 'start', name: 'Start' }] },
+  { group: 'Change', topics: [{ id: 'variations', name: 'Variations' }, { id: 'whole', name: 'Whole' }, { id: 'middle', name: 'Middle' }, { id: 'arms', name: 'Arms' }, { id: 'stars', name: 'New stars' }, { id: 'side', name: 'Side view' }, { id: 'around', name: 'Around it' }] },
+  { group: 'Add', topics: [{ id: 'rings', name: 'Rings' }, { id: 'paint', name: 'Paint' }] },
+  { group: 'Finish', topics: [{ id: 'map', name: 'Map' }] },
+];
+export const topicName = (id: TopicId): string => TOPICS.flatMap((g) => g.topics).find((t) => t.id === id)!.name;
+/** The settings on each topic's page (each on one page alone; the page's lock and "Back to worked out" reach them). */
+export const TOPIC_DIALS: Readonly<Record<TopicId, readonly string[]>> = {
+  start: [], variations: [], whole: ['kind', 'size', 'faint', 'lop'], middle: ['middle', 'sersic', 'round', 'bar'],
+  arms: ['arms', 'winding', 'fleece', 'branch', 'start', 'reach', 'angular', 'corners', 'seed'], stars: ['birth', 'where'],
+  side: ['boxy', 'thick', 'flare', 'warp', 'lifted'], around: ['halo', 'haloSize', 'clusters'], rings: [], paint: [], map: ['systems', 'lie', 'clear'],
+};
+const TOPIC_KEYS = Object.keys(TOPIC_DIALS) as TopicId[];
+/** The page where a step of the studio's undo was made (its key: a dial's, a page's button's, a card's), to show what it took back. */
+export function topicOfStep(key: string): TopicId | undefined {
+  const k = key.replace(/^(lock|worked)-/, '');
+  // (A dial before a page of the same name: "start" is where the arms start.)
+  const at = TOPIC_KEYS.find((t) => TOPIC_DIALS[t].includes(k));
+  if (at) return at;
+  if (k !== key && (TOPIC_KEYS as string[]).includes(k)) return k as TopicId;
+  if (/^(from-start|from-mine|bring-back)$/.test(key)) return 'start';
+  if (/^(seed-another|details-arms|arm-name)$/.test(key)) return 'arms';
+  if (/^other-(systems|names)$/.test(key)) return 'map';
+  return key === 'variation' ? 'variations' : key === 'put-back' ? 'whole' : key === 'details-disc' ? 'stars' : key.startsWith('ring') ? 'rings' : key.startsWith('little') ? 'around' : key.startsWith('touch') ? 'paint' : undefined;
+}
+/** A page kept with a draft (the steps before D3027 too: Shape, Extras). */
+export const topicKept = (step: string | undefined): TopicId => ((TOPIC_KEYS as string[]).includes(step ?? '') ? step as TopicId : step === 'extras' ? 'rings' : 'whole');
+
+/**
+ * (D3027) What Kind of galaxy moved: the dials it drives as they were before (`before`), the kind it was moved to, and
+ * the design it left (`after`), so that a further move of the kind alone counts from the same beginning.
+ */
+export interface KindMoved { kind: number; before: Record<LinkedKey, number>; after: string }
+export function kindMoved(was: KindMoved | null, from: Design, to: Design): KindMoved {
+  const before = was && was.after === JSON.stringify(from) ? was.before : Object.fromEntries(KIND_LINKS.map((k) => [k, designValue(from, galaxyOption(k)!)])) as Record<LinkedKey, number>;
+  return { kind: kindOf(to), before, after: JSON.stringify(to) };
+}
+/** The dials the kind moved that still stand where it put them (none once the kind stands elsewhere, or they were set by hand or put back). */
+export function movedDials(m: KindMoved | null, d: Design | null): LinkedKey[] {
+  if (!m || !d || Math.abs(kindOf(d) - m.kind) > 1e-9) return [];
+  const hand = handOf(d);
+  return KIND_LINKS.filter((k) => !hand.has(k) && Math.abs(designValue(d, galaxyOption(k)!) - m.before[k]) > 1e-9 * Math.max(1, Math.abs(m.before[k])));
+}
+/** "Put those back": each at the value it had, set by hand, so that the kind leaves it there. */
+export const putMovedBack = (m: KindMoved, d: Design): Design => movedDials(m, d).reduce((n, k) => designSet(n, k, m.before[k]), d);
+
 /** The settings kept in the design alone, which the studio's controls set (D912). */
 export const DESIGN_ONLY: readonly GalaxyOption[] = GALAXY_OPTIONS.filter((o) => !o.summary && !o.at.startsWith('look.'));
 const dialValue = (d: Design | null, o: GalaxyOption): number => (o.key === 'kind' ? kindOf(d) : d ? designValue(d, o) : o.default);

@@ -41,6 +41,10 @@ const DRAWN = {
   home: '<path d="M2.5 8L8 3l5.5 5"/><path d="M4.2 6.8V13h7.6V6.8"/>', map: '<path d="M2.5 4.4L6 3l4 1.4L13.5 3v8.6L10 13l-4-1.4L2.5 13z"/><path d="M6 3v8.6M10 4.4V13"/>',
   terrain: '<path d="M1.8 12.8L6.2 5l2.6 4.4 1.5-1.8 3.9 5.2z"/>', globe: '<circle cx="8" cy="8" r="5.6"/><path d="M2.4 8h11.2M8 2.4c2.6 2.6 2.6 8.6 0 11.2M8 2.4c-2.6 2.6-2.6 8.6 0 11.2"/>',
   orbits: `<circle cx="8" cy="8" r="1.7" ${FILL}/><ellipse cx="8" cy="8" rx="6.2" ry="3.6"/><circle cx="13.2" cy="6" r="1" ${FILL}/>`,
+  // The Galaxy Studio's topics (D3027)
+  begin: `<circle cx="8" cy="8" r="5.6"/><path d="M6.6 5.5l4 2.5-4 2.5z" ${FILL}/>`, four: '<path d="M2.8 2.8h4v4h-4zM9.2 2.8h4v4h-4zM2.8 9.2h4v4h-4zM9.2 9.2h4v4h-4z"/>', oval: '<ellipse cx="8" cy="8" rx="6.2" ry="3.8"/>',
+  arms: '<path d="M12.2 4.6C10.4 2.4 5 2.8 5 5.6 5 8 11 8 11 10.4c0 2.8-5.4 3.2-7.2 1"/>', edge: '<path d="M1.6 8h12.8"/><ellipse cx="8" cy="8" rx="3" ry="2.1" fill="currentColor"/>',
+  around: '<circle cx="8" cy="8" r="2.4"/><circle cx="8" cy="8" r="6" stroke-dasharray="1.2 2.57"/>', rings: '<ellipse cx="8" cy="8" rx="6.2" ry="4.2"/><ellipse cx="8" cy="8" rx="3" ry="1.7"/>', paint: '<path d="M13.4 2.6L7 9M7 9c-1.6-.4-2.8.6-3 2-.1.9-.6 1.6-1.4 2 2.4.6 5.2 0 5.4-2.2.1-.8-.3-1.5-1-1.8z"/>',
   row: '<circle cx="3.6" cy="8" r="2.2"/><circle cx="8.6" cy="8" r="1.4"/><circle cx="12.8" cy="8" r="1.6"/>', '3d': '<path d="M8 2.4l5 2.8v5.6l-5 2.8-5-2.8V5.2z"/><path d="M3 5.2L8 8l5-2.8M8 8v5.6"/>',
   chart: `<path d="M3 3v10h10"/><g ${FILL}><circle cx="6" cy="9.5" r="1.1"/><circle cx="8.6" cy="5.6" r="1.1"/><circle cx="11.4" cy="8.4" r="1.1"/></g>`,
   picture: '<path d="M2.5 3.5h11v9h-11z"/><path d="M3 11.5l3.2-3.4 2.4 2.4 1.8-1.7 2.8 2.7"/><circle cx="10.6" cy="6" r="1"/>',
