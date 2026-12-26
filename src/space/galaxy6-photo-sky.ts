@@ -102,6 +102,11 @@ void main() {
  * same sky, seen from the same place, and both are the page's own time: some 30 ms a picture.
  */
 const lastly = { of: '', D: null as Float32Array | null, view: '', a: null as Float32Array | null };
+/** (D3030) The sky of a galaxy of this lot, as its photographs show it: what its directions are worked out from (a worker does, galaxy6-view-work.ts, and the page is given them). */
+export const skyOf = (lot: number, print: Pick<Print6, 'front'>): { lot: number; stars: number } => ({ lot, stars: Math.ceil(FRONT_STARS * Math.max(print.front, 1)) });
+const nameOf = (s: ReturnType<typeof skyOf>): string => `${s.lot} ${s.stars}`;
+export const skyKnown = (s: ReturnType<typeof skyOf>): boolean => lastly.of === nameOf(s);
+export function skyGiven(s: ReturnType<typeof skyOf>, D: Float32Array): void { if (!skyKnown(s)) { lastly.of = nameOf(s); lastly.D = D; } }
 
 /** The sky of one galaxy: its directions once, and what of it is in a view, drawn into a picture (added to what is there). */
 export class Sky6 {
@@ -122,8 +127,8 @@ export class Sky6 {
       kind: 'sky', units: 1, step: 1, weight: 1, ready: () => this.card.ahead(SKY_VS, SKY_FS),
       draw: () => {
         if (e.chart) return;
-        const p = this.card.program(SKY_VS, SKY_FS), { lot, print, unit } = this.of, stars = Math.ceil(FRONT_STARS * Math.max(print.front, 1)), of = `${lot} ${stars}`, view = [of, eyeKey(e), e.sky ?? 1, big, print.front, print.far, unit].join();
-        if (!this.D) { if (lastly.of !== of) { lastly.D = skyDirections(lot, FAR_GALAXIES, stars); lastly.of = of; } this.D = lastly.D!; }
+        const p = this.card.program(SKY_VS, SKY_FS), { lot, print, unit } = this.of, sky = skyOf(lot, print), of = nameOf(sky), view = [of, eyeKey(e), e.sky ?? 1, big, print.front, print.far, unit].join();
+        if (!this.D) { if (!skyKnown(sky)) skyGiven(sky, skyDirections(lot, FAR_GALAXIES, sky.stars)); this.D = lastly.D!; }
         if (lastly.view !== view) { lastly.a = new Float32Array(skyInView(this.D, lot, e, FAR_GALAXIES, big, print, unit)); lastly.view = view; }
         const a = lastly.a!;
         this.many = a.length / SKY_NUMBERS;

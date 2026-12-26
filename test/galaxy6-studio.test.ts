@@ -9,7 +9,7 @@ import * as cmd from '../src/domain/commands.ts';
 import { WorkerPool, type WorkerLike } from '../src/planet/worker/pool.ts';
 import { ProjectRegistry } from '../src/server/projects.ts';
 import { DEFAULT_GALAXY, type GalaxySettings } from '../src/space/galaxy.ts';
-import { newDesign, type GalaxyFace } from '../src/space/galaxy-design.ts';
+import { newDesign, type GalaxyDesign, type GalaxyFace } from '../src/space/galaxy-design.ts';
 import { galaxyShapeKey } from '../src/space/galaxy-look.ts';
 import { near, twoFields, keptFields } from '../src/space/galaxy6-fields.ts';
 import { foundation6 } from '../src/space/galaxy6-foundation.ts';
@@ -20,6 +20,11 @@ import { Card6 } from '../src/space/galaxy6-card.ts';
 import { Galaxy6 } from '../src/space/galaxy6-ready.ts';
 import { givenBy, softLot, softTop, SOFT } from '../src/space/galaxy6-soft.ts';
 import { heightsAbout, measured, METERED } from '../src/space/galaxy6-view-eye.ts';
+import { askGround } from '../src/space/galaxy6-view-work.ts';
+import { liftKind } from '../src/space/galaxy6-lifted.ts';
+import { addRing } from '../src/space/galaxy-rings.ts';
+import { applyStart, startById } from '../src/space/galaxy-starts.ts';
+import { addTouch, type Touch } from '../src/space/galaxy-touches.ts';
 import { World } from '../src/world-model/world.ts';
 import { spaceSettingsOf } from '../src/world-model/world-settings.ts';
 
@@ -29,6 +34,24 @@ test('what hangs on a galaxy\'s lot alone is the same made anew or kept, and ano
   const one = near(1), two = near(3), fresh = twoFields(64, 11, one, two), kept = keptFields(64, 11, one, two), again = keptFields(64, 11, one, two);
   assert.deepEqual(kept[0], fresh[0]); assert.deepEqual(kept[1], fresh[1]); assert.equal(again[0], kept[0], 'the very same list');
   assert.notDeepEqual(keptFields(64, 12, one, two)[0], kept[0]);
+});
+
+/** With a ring of stars laid by hand, and an arm of them painted. */
+const ringed = (d: GalaxyDesign): GalaxyDesign => addRing(d, 1), painted = (d: GalaxyDesign): GalaxyDesign => addTouch(d, { what: 'birth', size: 3000, strength: 0.6, soft: 0.5, pts: [9000, -20000, 20000, -9000] } as Touch), byHand = (d: GalaxyDesign): GalaxyDesign => painted(ringed(d));
+const madeOf = (d: GalaxyDesign): GalaxySettings => ({ ...STUDIO, design: d });
+
+test('a foundation worked out by several workers, a part each, is the one worked out whole, to the last bit (D3030)', async () => {
+  const d = STUDIO.design!, all: Array<[string, GalaxyDesign]> = [['as it starts', d], ['barred', applyStart(d, startById('ngc1300')!)], ['without a bar', applyStart(d, startById('m51')!)], ['of a disc aside, with shells', applyStart(d, startById('ragged')!)], ['with a ring and a stroke by hand', byHand(d)]];
+  for (const [name, design] of all) {
+    const { s, courses } = plan6Of(madeOf(design)), whole = await askGround(s, courses, 64), parts = await askGround(s, courses, 64, undefined, true);
+    assert.deepEqual(Object.keys(parts).sort(), Object.keys(whole).sort()); for (const k of ['plan', 'sheet', 'more', 'lights', 'bends', 'ask'] as const) assert.deepEqual(parts[k], whole[k], `${name}: ${k}`);
+  }
+});
+
+test('the layer above the disc has broad patches only where stars are put in by hand: every other galaxy is the one it was (D3030)', () => {
+  const d = STUDIO.design!, kind = (e: GalaxyDesign) => liftKind(plan6Of(madeOf(e)).s);
+  for (const id of ['m51', 'ngc1300', 'ngc891', 'starburst', 'ragged']) assert.equal(kind(applyStart(d, startById(id)!)).broad, undefined, id);
+  for (const by of [ringed, painted, byHand]) assert.equal(kind(by(d)).broad, true);
 });
 
 test('the soft picture\'s light is that of the clusters to be expected, on a foundation of few cells', () => {

@@ -20,7 +20,7 @@ import { coveredIn } from './galaxy6-touches.ts';
 import { olderJobs, tintMap } from './galaxy6-touches-make.ts';
 import { burstIn, eyeKey, eyeMoved, heightsAbout, likeOf, measured, METERED, type Meter6 } from './galaxy6-view-eye.ts';
 import { COARSER_FS } from './galaxy6-view-glsl.ts';
-import { askBright, askGround, askSoft, askWisps, BESIDE, birthsWork, type Kept6 } from './galaxy6-view-work.ts';
+import { askBright, askGround, askSky, askSoft, askWisps, BESIDE, birthsWork, type Kept6 } from './galaxy6-view-work.ts';
 
 /** The kinds of work here, each with its own cost. */
 export type Kind6 = MakeKind | PhotoKind;
@@ -259,7 +259,7 @@ export class Galaxy6 {
   }
   private ahead(l: ReadonlyArray<readonly [string, string]>): void { for (const [vs, fs] of l) this.card.ahead(vs, fs); }
   private begin(j: Left6): void {
-    if (!this.soft && !this.begun) { this.begun = true; this.ahead(makePrograms()); }
+    if (!this.begun) { this.begun = true; void askSky(this.plan.s.lot, this.plan.s.print); if (!this.soft) this.ahead(makePrograms()); }
     const { s, courses } = this.plan, told = (): void => { this.times[`${j.name}Ground`] ??= Math.round(performance.now() - this.t0); }, bad = (e: unknown): void => { j.failed = e; };
     if (j.name === 'soft') { const maps = askSoft(this.land, s, courses, j.fine.ground); j.ground = maps as unknown as Promise<Kept6>; maps.then((m) => { j.soft = m; told(); }, bad); return; }
     if (this.keep && saved?.key !== this.land) saved = { key: this.land }; if (j.name === 'whole' && (j.fine as Fine6).pieces) askWisps().catch(() => {});
@@ -286,13 +286,13 @@ export class Galaxy6 {
   }
   private make(ms: number, unit: (k: Kind6) => number): Parts6 {
     const j = this.left[0], parts: Parts6 = [];
+    if (j && !this.next) this.card.stop();
     if (j?.failed && !this.next) throw j.failed;
     // (D3023: a soft picture's maps are let go of once it is made: what was left to do on it then was never done, and the map waited for ever)
     if (!j || this.next || this.error || !(j.have || j.soft || j.lies || this.ready)) return parts;
     if (!this.making && !this.relighting) {
       const { s, ly } = this.plan, pc = (1000 * s.unit * RADIUS) / (0.46 * FIRST_HIGH), fine = j.fine as Fine6;
       this.making = j.lies ? new Shelved6(this.card, this.shelf!, this.name, j.lies) : j.soft ? new Soft6(this.card, s, j.soft, { ly, pc, fine: j.fine as Fine6Soft }) : new Making6(this.card, s, j.have!, { ...birthsWork(s, j.ground!, this.stop.signal, j.known?.of === this.ground ? undefined : j.known?.born), ...(j.known?.of === this.ground ? { known: j.known.born } : {}) }, { ly, pc, fine, close: !!fine.pieces });
-      this.card.check();
     }
     if (this.making && !this.making.made) parts.push(...this.making.paint(ms, unit));
     const lay = this.making instanceof Shelved6 ? this.making : null; if (lay?.lost) { this.notFromShelf(); return parts; }
@@ -300,7 +300,7 @@ export class Galaxy6 {
     if (!this.ready) {
       if (lay) { j.have = lay.ground; if (this.keep) saved = { key: this.land, ground: lay.ground! }; }
       const making = this.making!, r = new Ready6(this.card, making, this.plan.s, j.soft ? null : j.fine as Fine6, this.soft, j.have, unit); j.soft = null; this.ready = { r, jobs: [...r.jobs(lay?.meter ?? undefined), ...(lay?.wide && r.near ? r.near.take(lay.wide) : [])], at: { n: 0 } };
-      this.times[`${j.name}Made`] = Math.round(performance.now() - this.t0); this.card.check();
+      this.times[`${j.name}Made`] = Math.round(performance.now() - this.t0);
       if (j.name !== 'soft' && this.keep && !this.card.gl.isContextLost() && saved?.key === this.land) { const births = { of: this.ground, born: making.made!.births }; if (j.name === 'whole') { saved.births = births; saved.draftBirths = saved.draftGround = undefined; } else saved.draftBirths = births; }
     }
     const spent = parts.reduce((a, p) => a + p.est, 0), q = this.ready; if (spent < 0.8 * ms) parts.push(...doJobs(q.jobs, q.at, ms - spent, unit));

@@ -37,8 +37,11 @@ export function clusterLight(faintest: number): Readonly<{ total: readonly numbe
 const lightKept = new Map<number, ReturnType<typeof clusterLight>>();
 /** (D3030) Every star of such a cluster at each of these ages, its magnitude and its light, and their light in all: 20 ms, once, whatever magnitude is asked for. */
 let clusterStars: { total: number[]; v: Float64Array[]; l: Float64Array[] } | null = null;
+/** That table: a worker works it out, and the page is given it (galaxy6-view-work.ts). */
+export const clusterTable = (): NonNullable<typeof clusterStars> => (clusterStars ??= starsWorkedOut());
+export const clustersGiven = (t: NonNullable<typeof clusterStars>): void => { clusterStars ??= t; };
 function lightWorkedOut(faintest: number): { total: number[]; drawn: number[] } {
-  const { total, v, l } = (clusterStars ??= starsWorkedOut()); return { total, drawn: v.map((m, i) => { const by = l[i]; let on = 0; for (let k = 0; k < m.length; k++) if (m[k] < faintest) on += by[k]; return on; }) };
+  const { total, v, l } = clusterTable(); return { total, drawn: v.map((m, i) => { const by = l[i]; let on = 0; for (let k = 0; k < m.length; k++) if (m[k] < faintest) on += by[k]; return on; }) };
 }
 function starsWorkedOut(): NonNullable<typeof clusterStars> {
   const N = 1500, a = Math.log(0.2), b = Math.log(110), dl = (b - a) / (N - 1), total: number[] = [], v: Float64Array[] = [], by: Float64Array[] = [];

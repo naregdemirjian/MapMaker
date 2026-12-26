@@ -85,11 +85,16 @@ export function twoFields(size: number, lot: number, one: Waves, two: Waves): [F
     const r = Math.sqrt(-Math.log((hsh(u, v, 0, lot) + 0.5) / 4294967296)), t = (T * hsh(u, v, 1, lot)) / 4294967296, c = (v + K) * side + u + K;
     wr[c] = r * Math.cos(t); wi[c] = r * Math.sin(t);
   }
-  const top = side * side - 1, h = Math.SQRT1_2;
-  for (let v = -K; v <= K; v++) for (let u = -K; u <= K; u++) {
+  // (how strong a wave is hangs on its number alone: worked out for a quarter of them, D3030)
+  const top = side * side - 1, h = Math.SQRT1_2, A = new Float64Array((K + 1) ** 2).fill(-1), B = new Float64Array((K + 1) ** 2);
+  for (let v = 0; v <= K; v++) for (let u = 0; u <= K; u++) {
     const k = Math.hypot(u, v); if (!k || k > K) continue;
+    const q = v * (K + 1) + u; A[q] = k <= one.most ? h * one.at(k) : 0; B[q] = k <= two.most ? h * two.at(k) : 0;
+  }
+  for (let v = -K; v <= K; v++) for (let u = -K; u <= K; u++) {
+    const q = (v < 0 ? -v : v) * (K + 1) + (u < 0 ? -u : u), a = A[q]; if (a < 0) continue;
     // (each wave and its opposite: what they share makes the first field, what they do not the second)
-    const c = (v + K) * side + u + K, o = top - c, a = k <= one.most ? h * one.at(k) : 0, b = k <= two.most ? h * two.at(k) : 0, at = ((v + n) % n) * n + ((u + n) % n);
+    const c = (v + K) * side + u + K, o = top - c, b = B[q], at = ((v + n) % n) * n + ((u + n) % n);
     re[at] = a * (wr[c] + wr[o]) + b * (wr[c] - wr[o]); im[at] = a * (wi[c] - wi[o]) + b * (wi[c] + wi[o]);
   }
   for (let v = -K; v <= K; v++) line.run(re, im, ((v + n) % n) * n);
@@ -104,7 +109,9 @@ export function twoFields(size: number, lot: number, one: Waves, two: Waves): [F
  * a galaxy's foundation as it was (its fields of chance hang on the lot alone). Kept by a name that holds all it hangs
  * on, the last used longest, so much of it in all (bytes); nothing of the finest maps, which are made once.
  */
-const KEPT_MOST = 96e6, KEPT_SIDE = 512;
+/** The most cells a side of what is kept. */
+export const KEPT_SIDE = 512;
+const KEPT_MOST = 96e6;
 const kept = new Map<string, readonly Float32Array[]>(); let keptBytes = 0;
 export function keep<T extends readonly Float32Array[]>(side: number, name: string, make: () => T): T {
   if (side > KEPT_SIDE) return make();

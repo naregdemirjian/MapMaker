@@ -38,13 +38,15 @@ const WIND = { reach: 3.4, wide: 0.25, far: 0.06, much: 8.25, high: 1.93, few: 0
  * (D3025; `torn`) What is thrown up, over all the disc one torn layer, in place of a tuft over each place (seen
  * from the side a hedge). `of`: how much of the dust of a usual place it holds, `much`: a factor by eye; `high`: how high it
  * stands, for the galaxy's own number; `fringe`: how much is left of the fringe; `wide`: how much larger its threads are;
- * `soft`: how far each place's share is spread over those beside it (cells of the map: each its own, small pictures showed them as upright strokes); `wider`: how far its patches are (units).
+ * `soft`: how far each place's share is spread over those beside it (cells of the map: each its own, small pictures showed them as upright strokes); `wider`: how far its patches are where they are broad (units).
  */
 const WEB = { of: 0.0936, much: 1.35, high: 2.6, fringe: 0.12, wide: 1.15, soft: 2.5, wider: 0.4 } as const;
 /** The body, the map of how much is lifted over each place, what the rays of a view at rest meet (`key`: of which), and how high it stands. */
-export interface Lifted6 { /** (D3025) Whether it is a great burst's wind; how far it is one torn layer, whose threads lie every way. */ blown?: boolean; web?: number; body: Pic; over: Pic; met: Pic | null; key: string; /** How high a soft picture's veil stands (0: as the map says); how large its threads are. */ high: number; wide: number; /** (A soft picture's galaxy has but the veil, laid from its gas: so much of that is lifted.) */ share?: number }
+export interface Lifted6 { /** (D3025) Whether it is a great burst's wind; how far it is one torn layer, whose threads lie every way. */ blown?: boolean; web?: number; broad?: boolean; body: Pic; over: Pic; met: Pic | null; key: string; /** How high a soft picture's veil stands (0: as the map says); how large its threads are. */ high: number; wide: number; /** (A soft picture's galaxy has but the veil, laid from its gas: so much of that is lifted.) */ share?: number }
 /** Of which kind it is, as a galaxy or its pictures say. */
-interface Kind6 { blown?: number | boolean; web?: number }
+interface Kind6 { blown?: number | boolean; web?: number; /** (D3030) Its layer's patches are no narrower than it is high. */ broad?: boolean }
+/** (D3030) That of a galaxy. Where stars are put in by hand, a ring of them or with a brush, gas is thrown up from all along it: patches finer than the layer is high stood side by side there as a row of upright tufts, seen edge on. */
+export const liftKind = (s: Make6): Kind6 => ({ ...(s.lifted.blown ? { blown: true } : {}), ...(s.lifted.web ? { web: s.lifted.web, ...(s.rings?.length || s.strokes?.list.some((k) => k.what === 'birth' || k.what === 'stars') ? { broad: true } : {}) } : {}) });
 /** How a picture takes it: from what its rays meet, or (moving) as a smooth veil. */
 export type Veil6 = 'still' | 'moving';
 
@@ -121,12 +123,13 @@ export const liftedOf = (s: Make6, m: { dust: Float32Array; mine?: Float32Array;
 /** That map times how unevenly gas is lifted (the ground's fourth number). */
 export const OVER_FS = `${HEAD}uniform sampler2D u_map, u_more; out vec4 o;
 void main() { o = texelFetch(u_map, ivec2(gl_FragCoord.xy), 0); o.x *= textureLod(u_more, gl_FragCoord.xy / vec2(textureSize(u_map, 0)), 0.0).w; }`;
-// (D3030: the layer's patches are no narrower than it is high: what rose so far has spread as far. Finer ones stood side by side as a row of upright tufts, seen edge on)
-const OVER_WEB_FS = OVER_FS.replace('uniform sampler2D u_map', 'uniform float u_web; uniform sampler2D u_map').replace('.w; }', `.w; if (u_web <= 0.0 || o.z <= 0.0) return;
+const OVER_WEB_FS = OVER_FS.replace('uniform sampler2D u_map', 'uniform float u_web; uniform sampler2D u_map').replace('.w; }', '.w; o.z *= mix(1.0, sqrt(textureLod(u_more, gl_FragCoord.xy / vec2(textureSize(u_map, 0)), 0.0).w), u_web); }');
+// (D3030, `broad`: what rose so far has spread as far)
+const OVER_BROAD_FS = OVER_FS.replace('uniform sampler2D u_map', 'uniform float u_web; uniform sampler2D u_map').replace('.w; }', `.w; if (u_web <= 0.0 || o.z <= 0.0) return;
   vec2 much = vec2(0.0); for (int i = 0; i < 49; i++) { vec2 a = vec2(i % 7 - 3, i / 7 - 3); float w = exp(-0.5 * dot(a, a) / 2.25); much += w * vec2(sqrt(textureLod(u_more, gl_FragCoord.xy / vec2(textureSize(u_map, 0)) + a * ${(WEB.wider / (2 * EXT) / 1.5).toExponential(4)}, 0.0).w), 1.0); }
   o.z *= mix(1.0, much.x / much.y, u_web); }`);
 /** Room for it. */
-export const liftedRoom = (card: Card6, s: Make6): Lifted6 => ({ body: card.bodyDrawn(LIFTED.n, LIFTED.high, LIFTED.levels, !!s.lifted.web && !s.lifted.blown), over: card.pic(WEIGH, WEIGH, card.gl.RGBA16F, true), met: null, key: '', high: 0, wide: s.lifted.high / 0.16, ...(s.lifted.blown ? { blown: true } : {}), ...(s.lifted.web ? { web: s.lifted.web } : {}) });
+export const liftedRoom = (card: Card6, s: Make6): Lifted6 => ({ body: card.bodyDrawn(LIFTED.n, LIFTED.high, LIFTED.levels, !!s.lifted.web && !s.lifted.blown), over: card.pic(WEIGH, WEIGH, card.gl.RGBA16F, true), met: null, key: '', high: 0, wide: s.lifted.high / 0.16, ...(liftKind(s) as Pick<Lifted6, 'blown' | 'web' | 'broad'>) });
 /** A soft picture's: the veil alone, as much over each place as its gas there has lifted on the whole (where stars are born, `liftedMap`, is not told apart). */
 export const veilOf = (card: Card6, s: Make6, gas: Pic): Lifted6 => ({ body: card.bodyDrawn(2, 2, 1), over: gas, met: null, key: '', high: s.lifted.high * (1 + 1.2 * (s.lifted.web ?? 0)), wide: 1, share: 0.35 * s.lifted.share });
 export const freeLifted = (card: Card6, l: Lifted6 | null): void => { if (l) card.free(l.body, l.over, l.met); };
@@ -134,7 +137,7 @@ export const freeLifted = (card: Card6, l: Lifted6 | null): void => { if (l) car
 export function liftJobs(card: Card6, s: Make6, more: Pic, map: Float32Array, into: Lifted6): MakeJob[] {
   const L = LIFTED, m = card.pic(WEIGH, WEIGH, card.gl.RGBA16F, false, map);
   return [
-    card.pass('gas', into.over, FULL_VS, into.web ? OVER_WEB_FS : OVER_FS, () => ({ u_map: m, u_more: more, ...(into.web ? { u_web: into.web } : {}) })), card.once(() => card.free(m)),
+    card.pass('gas', into.over, FULL_VS, into.broad ? OVER_BROAD_FS : into.web ? OVER_WEB_FS : OVER_FS, () => ({ u_map: m, u_more: more, ...(into.web ? { u_web: into.web } : {}) })), card.once(() => card.free(m)),
     ...Array.from({ length: L.high }, (_, i) => card.pass('gas', into.body, FULL_VS, into.blown ? BLOWN_FS : LIFT_FS, () => ({ u_z: ((i + 0.5) / L.high) * L.deep, u_cell: L.side / L.n, u_seed: s.lot * 1000 + 700 }), 3, i)),
     card.once(() => card.meaned(into.body)),
   ];
@@ -247,7 +250,7 @@ float lifted(vec2 k, float t, vec2 w, vec3 p, float z) {
 `;
 export const liftedValues = (l: Lifted6, veil: Veil6, shown: number): Record<string, Value> => ({ u_lifted: veil === 'still' && l.met ? l.met : l.body, u_over: l.over, u_shown: [shown, veil === 'still' ? 1 : 0, l.high] });
 /** The programs of it, to be begun before they are asked for. */
-export const liftPrograms = (own = false, l: Kind6 = {}): Array<readonly [string, string]> => [...(l.blown ? [BLOWN_FS] : l.web ? [OVER_WEB_FS] : own ? [] : [LIFT_FS, OVER_FS]), metFs(own, l)].map((fs) => [FULL_VS, fs] as const);
+export const liftPrograms = (own = false, l: Kind6 = {}): Array<readonly [string, string]> => [...(l.blown ? [BLOWN_FS] : l.web ? [l.broad ? OVER_BROAD_FS : OVER_WEB_FS] : own ? [] : [LIFT_FS, OVER_FS]), metFs(own, l)].map((fs) => [FULL_VS, fs] as const);
 /** (A burst's wind has lanes of its own.) */
 const lain = (l: Kind6): boolean => !!l.web && !l.blown;
 const metFs = (own: boolean, l: Kind6): string => (own || l.blown || lain(l) ? MET_FS.replace(HEAD, `${HEAD}${own ? '#define OWN\n' : ''}${l.blown ? '#define BLOWN\n' : ''}${lain(l) ? '#define LAIN\n' : ''}`) : MET_FS);

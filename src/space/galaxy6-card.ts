@@ -27,6 +27,8 @@ export type Value = number | boolean | readonly number[] | Float32Array | Pic;
 interface Uniform { at: WebGLUniformLocation; type: number }
 export interface Program { p: WebGLProgram; u: Map<string, Uniform> }
 
+/** From so many bytes on a picture is a large one. */
+const LARGE = 4e6;
 /** Bytes a cell of the formats used here. */
 const bytesOf = (gl: WebGL2RenderingContext, f: number): number =>
   new Map<number, number>([[gl.R8, 1], [gl.RG8, 2], [gl.R16F, 2], [gl.RG16F, 4], [gl.RGBA16F, 8], [gl.R32F, 4], [gl.RGBA32F, 16], [gl.RG32UI, 8], [gl.RGBA16UI, 8], [gl.RGBA32UI, 16]]).get(f) ?? 4;
@@ -36,6 +38,8 @@ export class Card6 {
   /** What its pictures take on the card now, and the most they have taken (bytes). */
   held = 0; most = 0;
   private programs = new Map<string, Program>();
+  /** (D3030) How many programs were used for the first time: a card without speed takes long over that drawing. */
+  firsts = 0;
   private none: WebGLVertexArrayObject;
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl;
@@ -76,7 +80,7 @@ export class Card6 {
       u.set(a.name.replace(/\[0\]$/, ''), { at: gl.getUniformLocation(p, a.name)!, type: a.type });
     }
     const made = { p, u };
-    this.programs.set(vs + fs, made);
+    this.programs.set(vs + fs, made); this.firsts++;
     return made;
   }
   /** Uses a program with these values (a picture goes to a reading place of its own). */
@@ -110,7 +114,7 @@ export class Card6 {
     gl.bindTexture(on, tex);
     if (deep) gl.texStorage3D(on, levels, format, w, h, deep); else gl.texStorage2D(on, 1, format, w, h);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(on, k, v);
-    this.held += bytes; this.most = Math.max(this.most, this.held);
+    this.held += bytes; this.most = Math.max(this.most, this.held); if (bytes >= LARGE) this.check();
     const p: Pic = { tex, fb: null, w, h, bytes, deep, ...(apart ? { apart } : {}), format, smooth };
     if (data) this.fill(p, data);
     return p;
@@ -146,8 +150,20 @@ export class Card6 {
   }
   /** (D3030) How many numbers a cell of a picture of halves has; 0: it is another kind. */
   few(p: Pick<Pic, 'format'>): number { const { gl } = this; return p.format === gl.RGBA16F ? 4 : p.format === gl.RG16F ? 2 : p.format === gl.R16F ? 1 : 0; }
-  /** Stops where the card could not give what was asked of it (it says so only when asked, and that takes a moment: after the large pictures alone). */
-  check(): void { const gl = this.gl; if (!gl.isContextLost() && gl.getError() === gl.OUT_OF_MEMORY) throw new Error('The graphics card has no room for this galaxy'); }
+  /** It is being asked whether it had room; it had not. */
+  private asking = false; private short = false;
+  /** After large pictures: whether the card had room for them. It says so only when asked, and the page stands still until it has come that far: asked once it has (D3030); `stop` tells. */
+  private check(): void {
+    const gl = this.gl; if (this.asking || gl.isContextLost()) return;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), look = (): void => {
+      if (gl.isContextLost()) { this.asking = false; return; }
+      if (sync && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED) { setTimeout(look, 8); return; }
+      gl.deleteSync(sync); this.asking = false; if (gl.getError() === gl.OUT_OF_MEMORY) this.short = true;
+    };
+    this.asking = true; gl.flush(); setTimeout(look, 8);
+  }
+  /** Stops where the card was found to have had no room for what was asked of it. */
+  stop(): void { if (this.short) { this.short = false; throw new Error('The graphics card has no room for this galaxy'); } }
   /** Lets go of a picture. */
   free(...pics: Array<Pic | null | undefined>): void {
     for (const p of pics) {
@@ -158,15 +174,17 @@ export class Card6 {
       this.held -= p.bytes; p.bytes = 0;
     }
   }
+  /** The kinds of pictures this card was seen to draw into: asked once for each, for the page stands still until it has answered (D3030). */
+  private sound = new Set<string>();
   /** Makes a picture (`layer`: that one of several) the one drawn into. */
   into(p: Pic, layer = 0): void {
-    const gl = this.gl, made = !p.fb;
+    const gl = this.gl, made = !p.fb, kind = `${p.format} ${p.deep ? 1 : 0} ${p.apart ? 1 : 0}`;
     if (!p.fb) p.fb = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, p.fb);
     if (p.deep) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, p.tex, 0, layer);
     else if (made) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, p.tex, 0);
-    const is = made ? gl.checkFramebufferStatus(gl.FRAMEBUFFER) : gl.FRAMEBUFFER_COMPLETE;
-    if (is !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`galaxy making: a picture that cannot be drawn into (${p.w} x ${p.h}, ${is}${gl.isContextLost() ? ', the card is lost' : ''})`);
+    const is = made && !this.sound.has(kind) ? gl.checkFramebufferStatus(gl.FRAMEBUFFER) : gl.FRAMEBUFFER_COMPLETE;
+    if (is === gl.FRAMEBUFFER_COMPLETE) this.sound.add(kind); else throw new Error(`galaxy making: a picture that cannot be drawn into (${p.w} x ${p.h}, ${is}${gl.isContextLost() ? ', the card is lost' : ''})`);
     gl.viewport(0, 0, p.w, p.h);
     gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     gl.colorMask(true, true, true, true);
@@ -252,12 +270,12 @@ export class Card6 {
       },
     ];
   }
-  /** (D3030) Room for large pictures taken (`make`), and then told whether the card had it: asked once the card has come that far, for the page stands still until then. */
+  /** (D3030) Room for large pictures taken (`make`), and then told whether the card had it, once it has come that far. */
   room(make: () => void, then: (had: boolean) => void): MakeJob<'cells'>[] {
     const gl = this.gl; let sync: WebGLSync | null = null;
     return [
       this.once(() => { make(); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }),
-      { ...this.once(() => { gl.deleteSync(sync); then(gl.isContextLost() || gl.getError() !== gl.OUT_OF_MEMORY); }), ready: () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED || gl.isContextLost() },
+      { ...this.once(() => { gl.deleteSync(sync); const no = this.short; this.short = false; then(gl.isContextLost() || (gl.getError() !== gl.OUT_OF_MEMORY && !no)); }), ready: () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED || gl.isContextLost() },
     ];
   }
   /** Something the processor does meanwhile (in a worker): the jobs after it wait for what it brings. */

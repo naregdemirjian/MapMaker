@@ -32,11 +32,9 @@ export const heldBy = (held: number): number => 1000 * Math.min(Math.max(Math.ro
 /** What the births need of the foundation, n cells a side: where stars may be born, how unevenly (two slow fields, spread 1, for each group's own mix), how the arms' pattern wanders, the height of the cold gas. */
 export interface BirthGround { n: number; may: Float32Array; uneven: (group: number) => Float32Array; wander: (group: number) => Float32Array; height: Float32Array; /** (D3023) How many are born in its rings, by their own amount (`Foundation6.born`). */ ringed?: Float32Array }
 /** What of a foundation the births ask for: where stars may be born, and the height of the cold gas. */
-export function groundFor(f: Pick<Foundation6, 'more' | 'sheet' | 'born'>): Pick<BirthGround, 'n' | 'may' | 'height' | 'ringed'> {
-  const n = Math.round(Math.sqrt(f.more.length / 4)), may = new Float32Array(n * n), height = new Float32Array(n * n);
-  for (let c = 0; c < may.length; c++) { may[c] = f.more[c * 4 + 2]; height[c] = f.sheet[c * 4]; }
-  return { n, may, height, ...(f.born ? { ringed: f.born } : {}) };
-}
+export const groundFor = (f: Pick<Foundation6, 'more' | 'sheet' | 'born'>): Pick<BirthGround, 'n' | 'may' | 'height' | 'ringed'> => ({ n: Math.round(Math.sqrt(f.more.length / 4)), may: oneIn(f.more, 2), height: oneIn(f.sheet, 0), ...(f.born ? { ringed: f.born } : {}) });
+/** Of a map with four numbers a cell, one of them. */
+export function oneIn(map: Float32Array, which: number): Float32Array { const out = new Float32Array(map.length / 4); for (let c = 0; c < out.length; c++) out[c] = map[c * 4 + which]; return out; }
 /** The births' ground, from a foundation or what they ask of one. Its slow fields are made when a group asks for them (two groups' at once), no more than those kept. */
 export function birthGround(s: Make6, f: Pick<Foundation6, 'more' | 'sheet' | 'born'> | Pick<BirthGround, 'n' | 'may' | 'height' | 'ringed'>): BirthGround {
   const lot = s.lot * 1000, g = 'may' in f ? f : groundFor(f), wave = several([0.45, 0.3], [0.6, 1], [0.66, 3]), slow = near(1);

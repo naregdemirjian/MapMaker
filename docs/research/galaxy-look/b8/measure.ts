@@ -50,12 +50,13 @@ function work(p: Parameters<typeof busy>[0]): string[] {
   return [`  in all ${sec(all)} s`, ...[...by].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([n, ms]) => `  ${left(n, 34)} ${pad(ms.toFixed(0), 7)} ms`)];
 }
 /** One thing done and watched until its galaxy is finished: `go` does it, `ends` tells when (asked in the page). Its table. */
-async function watched(name: string, go: () => Promise<void>, ends: string, seconds = 900): Promise<Taken> {
+async function watched(name: string, go: () => Promise<void>, ends: string, seconds = 900, kept = false): Promise<Taken> {
   await page().evaluate(() => { const w = window as any; w.__b8.start(); w.__b8had = w.__mapmaker.look6State()?.pictures ?? 0; }); const peak: Record<string, number> = {}, t0 = Date.now(), cdp = process.env.B8_PROFILE ? await h.context!.newCDPSession(page()) : null;
   if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start'); }
   await go();
   // (each new step of what is seen, by the page's own clock)
-  await page().evaluate(([ends]) => { const w = window as any, test = new Function('s', 'v', `return ${ends}`), was: Record<string, boolean> = {}; w.__b8done = false; const told = (n: string, on: boolean): void => { if (on && !was[n]) { was[n] = true; w.__b8.mark(n); } }; const step = (): void => { const s = w.__mapmaker.look6State(), v = w.__mapmaker.galaxyVolume()?.drawn; if (s && (was['first picture'] || s.pictures > w.__b8had)) { told('first picture', s.answered); told('all its shapes', s.done >= 1 && s.answered && /one there/.test(s.waits)); told('made', s.done >= 2); if (test(s, v)) { told('finished', true); w.__b8done = true; return; } } requestAnimationFrame(step); }; step(); }, [ends] as const);
+  // (`kept`: the galaxy may be one of the looks before, which look 6 knows nothing of)
+  await page().evaluate(([ends, kept]) => { const w = window as any, test = new Function('s', 'v', `return ${ends}`), was: Record<string, boolean> = {}; w.__b8done = false; const told = (n: string, on: boolean): void => { if (on && !was[n]) { was[n] = true; w.__b8.mark(n); } }; const step = (): void => { const s = w.__mapmaker.look6State(), v = w.__mapmaker.galaxyVolume()?.drawn; if (s && (was['first picture'] || s.pictures > w.__b8had)) { told('first picture', s.answered); told('all its shapes', s.done >= 1 && s.answered && /one there/.test(s.waits)); told('made', s.done >= 2); if (test(s, v)) { told('finished', true); w.__b8done = true; return; } } else if (kept && test(s, v)) { w.__b8done = true; return; } requestAnimationFrame(step); }; step(); }, [ends, kept] as const);
   while (Date.now() - t0 < seconds * 1000 && !(await page().evaluate(() => (window as any).__b8done))) { await page().waitForTimeout(500); for (const [k, v] of Object.entries(memory())) peak[k] = Math.max(peak[k] ?? 0, v); }
   for (let i = 0; i < 100 && (await page().evaluate(() => (window as any).__b8.waiting())) > 0; i++) await page().waitForTimeout(100);
   const profile = cdp && (await cdp.send('Profiler.stop')).profile; await cdp?.detach();
@@ -91,6 +92,11 @@ const stages: Record<string, () => Promise<void>> = {
     const got = await p.evaluate(() => (window as any).__b8.take()) as Taken; say(`\nlaid away after ${sec(Date.now() - t0)} s; the page stood still over 50 ms ${got.long.length} times, the longest ${Math.max(0, ...got.long.map((l) => l[1]))} ms; asks the card took ${sec(got.draws.reduce((a, d) => a + d[1], 0))} s; workers ${JSON.stringify(got.tasks.slice(0, 5))} of ${got.tasks.length}`); all['laid away'] = got;
     await p.reload(); await p.waitForFunction(() => !!(window as any).__mapmaker); await looks();
     await p.getByTestId('project-Studio').dblclick(); await p.getByTestId('home-continue').waitFor(); await watched('the map opened again', () => p.getByTestId('home-continue').click(), MAP_DONE);
+  },
+  /** A galaxy's map in the shot editor, its first shot made there (B8_LOOK=off: one of the looks before, as kept maps have): what the page is held up by. (Arguments: for how many seconds.) */
+  async shots() {
+    const p = page(); await newProject(); await galaxyPage(); await p.getByTestId('new-map-create').click(); await p.getByTestId('map-canvas').waitFor(); await p.waitForTimeout(4000); await h.goto('shots');
+    await watched('the shot editor', () => p.getByTestId('new-shot').click(), `(window.__b8end ??= performance.now() + ${1000 * Number(args[0] ?? 60)}) < performance.now()`, 900, true);
   },
   /** The studio opened; a start chosen; a slider let go; a dial of the light alone; used for a new map. (Arguments: which of these.) */
   async studio() {

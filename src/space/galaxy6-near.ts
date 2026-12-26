@@ -166,6 +166,7 @@ export class Near6 {
 
   /** The work on the next piece a view asks for (it goes on where it was left); null: all of them are there. First come a few coarser ones that cover the view, then its own. */
   next(e: Eye6): { list: MakeJob[]; at: { n: number } } | null {
+    if (this.none) { this.none = false; throw new Error('The graphics card has no room for them'); }
     const w = this.wanted(e); this.now++; if (!w) return this.nextWide();
     const own = w.list.map(([x, y]) => nameOf(w.level, x, y)), names = new Set(own), lack = w.list.filter(([x, y]) => !this.pieces.has(nameOf(w.level, x, y)));
     for (const [x, y] of w.list) { const p = this.standIn(w.level, x, y); if (p) p.used = this.now; }
@@ -266,10 +267,9 @@ export class Near6 {
   private jobs(p: Piece6, pics: Set<Pic>, last: boolean, wide = false): MakeJob[] {
     const { card, s, m } = this, gl = card.gl, keep = (q: Pic): Pic => { pics.add(q); return q; }, d = cellAt(p.level), side = sideAt(p.level), x0 = -EXT + p.x * side, y0 = -EXT + p.y * side, corner = [x0 - EDGE * d, y0 - EDGE * d], work = corner.map((v) => v - MARGIN * d);
     const rooms = (n: number, deep: number): Pic => card.pic(n, n, gl.RG16F, true, null, deep, true);
-    if (wide && !this.wide) {
-      const n = WIDE_PIECES.length; this.wide = { half: rooms(SIDE / 2, n), quarter: rooms(SIDE / 4, n), stands: rooms(SIDE / 4, n), pages: this.widePages(), pieces: [] }; card.check();
-    }
-    if (!wide && !this.store) { const n = this.room; this.store = { fine: rooms(SIDE, n), half: rooms(SIDE / 2, n), quarter: rooms(SIDE / 4, n), stands: rooms(SIDE / 4, n), pages: card.pic(PAGES, PAGES, gl.RG32UI, false) }; card.check(); }
+    const first = wide ? !this.wide : !this.store;
+    if (wide && !this.wide) { const n = WIDE_PIECES.length; this.wide = { half: rooms(SIDE / 2, n), quarter: rooms(SIDE / 4, n), stands: rooms(SIDE / 4, n), pages: this.widePages(), pieces: [] }; }
+    if (!wide && !this.store) { const n = this.room; this.store = { fine: rooms(SIDE, n), half: rooms(SIDE / 2, n), quarter: rooms(SIDE / 4, n), stands: rooms(SIDE / 4, n), pages: card.pic(PAGES, PAGES, gl.RG32UI, false) }; }
     this.readied(p.level); const shop = this.shop!, ground = this.ground!, { f, table } = this.flows!; if (wide) shop.fine ??= rooms(SIDE, 1);
     const store = wide ? { ...this.wide!, fine: shop.fine! } : this.store!, all = wide ? shop.all : null;
     // the clouds' widths; the pictures of the young clusters' holes and light
@@ -280,7 +280,9 @@ export class Near6 {
     const laid = { ...laidValues(s, { sheet: ground.calm, more: ground.more }), ...toldValues(s, m.ly), ...cloud };          // (only the height is in it: no waves)
     const smaller = (from: Pic, to: Pic, at = p.layer): MakeJob => card.pass('cells', to, FULL_VS, HALF_FS, () => ({ u_from: from, u_layer: at }), 2, p.layer);
     const calm = (): MakeJob[] => { const { w, h } = ground.sheet, tmp = keep(card.pic(w, h, gl.R16F, false)); return [...blurJobs(card, ground.sheet, tmp, ground.calm, [(CALM * w) / (2 * EXT), 0, 0, 0], [0, 0, 0, 0]), card.once(() => { ground.calmed = true; })]; };
-    return [
+    const list: MakeJob[] = []; list.push(
+      // (the room they are kept in is taken: if the card has none, they are done without, D3030)
+      ...(first ? card.room(() => {}, (had) => { if (!had) { this.none = true; this.drop(); list.length = 0; } }) : []),
       ...(ground.calmed ? [] : calm()), ...this.wispy(),
       ...(all ? [card.pass('cells', shop.cold, FULL_VS, CUT_FS, () => ({ u_from: all, u_at: [p.x * PIECE, p.y * PIECE] }), 0.5)] : this.gasJobs(work, WORK, d, () => shop.cold, pics)),
       // (D3023: what is painted by hand)
@@ -297,6 +299,8 @@ export class Near6 {
       }), 1, wide ? 0 : p.layer),
       card.pass('gas', store.stands, FULL_VS, STANDS_FS, () => laid, 1, p.layer), smaller(store.fine, store.half, wide ? 0 : p.layer), smaller(store.half, store.quarter),
       card.once(() => { card.free(...pics); if (wide) this.wide!.pieces.push(p); else this.pieces.set(nameOf(p.level, p.x, p.y), p); this.making = null; if (last) this.shut(); }),
-    ];
+    ); return list;
   }
+  /** The card had no room for them. */
+  private none = false;
 }

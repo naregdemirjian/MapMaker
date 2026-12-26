@@ -81,6 +81,9 @@ export class Final6 {
     while (list.length) { const ms = this.host.allow(); if (ms > 0) { const did = doJobs<Kind6>(list, at, ms, this.host.unit); if (did.length) { this.host.sent(did); tell?.(1 - list.length / all); } } await this.host.turn(); }
   }
 
+  /** Room taken for large pictures, if the card has it. */
+  private async room(make: () => void): Promise<void> { let had = true; await this.run(this.card.room(make, (v) => { had = v; })); if (!had) throw new Error('The graphics card has no room for this picture'); }
+
   /** The galaxy made, if it is not yet, and the view taken. */
   async begin(eye: Eye6, about?: About6): Promise<this> {
     const g = this.galaxy;
@@ -104,13 +107,13 @@ export class Final6 {
     // the view as the map shows it
     const e = by > 1 ? eyeAt(eye, 1 / by) : eye;
     if (this.whole && (this.whole.w !== e.width || this.whole.h !== e.height)) { this.whole.free(); this.whole = null; }
-    this.whole ??= new Frame6(card, e.width, e.height); card.check(); await this.lay(e, this.drawn.at(-1)!, tell);
+    if (!this.whole) await this.room(() => { this.whole = new Frame6(card, e.width, e.height); }); await this.lay(e, this.drawn.at(-1)!, tell);
     if (by > 1) {
       // its parts: as large as the pieces they need find room for
       this.grid = this.cuts(eye).best.grid;
       const w = this.grid.w + 2 * EDGE, h = this.grid.h + 2 * EDGE;
       if (this.part && (this.part.light.w !== w || this.part.light.h !== h)) this.letPart();
-      this.part ??= { light: new Light6(card, w, h), tone: new Part6(card, w, h) }; card.check();
+      if (!this.part) await this.room(() => { this.part = { light: new Light6(card, w, h), tone: new Part6(card, w, h) }; });
     } else { this.letPart(); this.grid = { across: 1, down: 1, w: eye.width, h: eye.height }; }
     return this;
   }

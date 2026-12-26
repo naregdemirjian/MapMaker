@@ -24,7 +24,7 @@
       if (own.isContextLost.call(c.gl)) { waiting -= c.left.length; c.left = []; continue; }
       while (c.left.length) { const x = c.left[0]; if (!own.getQueryParameter.call(c.gl, x.q, c.gl.QUERY_RESULT_AVAILABLE)) break; const ms = own.getQueryParameter.call(c.gl, x.q, c.gl.QUERY_RESULT) / 1e6; own.deleteQuery.call(c.gl, x.q); c.left.shift(); waiting--; const m = x.into.draws, d = m.get(x.key); if (d) { d.ms += ms; d.n++; d.units += x.units; d.most = Math.max(d.most, ms); } else m.set(x.key, { ms, n: 1, units: x.units, most: ms }); if (x.first) x.first.first = ms; }
     }
-    for (const p of programs) if (p.begun && !p.ready) { const c = p.card; if (own.isContextLost.call(c.gl) || !own.isProgram.call(c.gl, p.p)) p.ready = -1; else if (!c.beside || own.getProgramParameter.call(c.gl, p.p, c.beside.COMPLETION_STATUS_KHR)) p.ready = now() - p.begun; }
+    for (const p of programs) if (p.begun && !p.ready) { const c = p.card; if (own.isContextLost.call(c.gl)) p.ready = -1; else if (!c.beside || own.getProgramParameter.call(c.gl, p.p, c.beside.COMPLETION_STATUS_KHR)) p.ready = now() - p.begun; }
   };
   setInterval(poll, 50);
   P.shaderSource = function (s, src) { sources.set(s, src); return own.shaderSource.call(this, s, src); };

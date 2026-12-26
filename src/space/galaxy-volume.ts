@@ -302,7 +302,7 @@ interface SlicePart { kind: SliceKind; est: number; units: number; rows?: { acc:
  * The slices sent to the card in one frame (D900): which frame, when, their expected cost, their parts, the sync object
  * after them, who had one; when the card was seen to have done them (a fine timer looks every few ms).
  */
-interface Batch { tick: number; sent: number; spent: number; parts: SlicePart[]; fence: WebGLSync | null; served: Set<string>; done: number; aim: number; /** (D3011) What the page's own frame may have taken of its time. */ page?: number }
+interface Batch { tick: number; sent: number; spent: number; parts: SlicePart[]; fence: WebGLSync | null; served: Set<string>; done: number; aim: number; /** (D3011) What the page's own frame may have taken of its time. */ page?: number; /** (D3030) A program was used in it for the first time: nobody knows how long that takes. */ first?: boolean }
 /** A picture's small copy: its samples, its glow, and the exposure its light calls for (read back without waiting). */
 interface Small { acc: Accumulator; glow: Target; tmp: Target; key: string; exposure: number; metered: number; fence: WebGLSync | null; pbo: WebGLBuffer | null; pending: string; blurred: number; got: number }
 
@@ -697,11 +697,11 @@ export class GalaxyVolume {
    * further apart (a page busy drawing much else: the card would wait idle between short slices).
    */
   private allow(who: string, now = performance.now(), six = false): number {
-    let b = this.batch, aim = SLICE_AIM;
+    let b = this.batch, aim = SLICE_AIM; if (six && this.six?.due) return 0;
     if (b && b.tick !== this.tick) {
       if (!this.landed(now)) {
         // (D3030) Look 6 at rest: a second batch waits behind the one being drawn, or the card stood idle after each until the page had seen it (a seventh of all the time). Each is a good half as long: together no longer than one was.
-        const last = this.batch; if (!six || !last || this.under || !last.fence || !last.parts.every((p) => p.six) || !this.six?.still) { this.wanting.set(who, now); return 0; }
+        const last = this.batch; if (!six || !last || this.under || !last.fence || last.first || !last.parts.every((p) => p.six) || !this.six?.still) { this.wanting.set(who, now); return 0; }
         this.under = last;
       }
       b = null;
@@ -727,12 +727,15 @@ export class GalaxyVolume {
     const b = this.batch, gl = this.gl;
     if (!b || !parts.length) return;
     for (const part of parts) { b.spent += part.est; b.parts.push(part); }
+    const firsts = this.six?.card.firsts ?? 0; if (firsts !== this.firsts) { this.firsts = firsts; b.first = true; }
     if (b.fence) gl.deleteSync(b.fence);
     b.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     this.watch();
     if (!this.under && !this.behind && parts[0].six && this.six?.still) this.behind = setTimeout(() => { this.behind = 0; if (!this.under) this.pumpOn(); }, 0) as unknown as number;
   }
+  /** (D3030) How many programs look 6 had used by then. */
+  private firsts = 0;
   /** (D3030) The next batch about to be sent behind the one just sent. */
   private behind = 0;
   /**
@@ -2084,7 +2087,7 @@ export class GalaxyVolume {
     return { canvas: this.canvas, samples: acc.n, done, close: close?.texel ?? 0 };
   }
   /** The map's view of the galaxies of look 6 (it does nothing, between two frames either, while a final picture has the card and its galaxy). */
-  private view6Of(): View6 { return (this.six ??= new View6(new Card6(this.gl), this.canvas, { allow: () => this.allow('six', undefined, true), sent: this.sent6, pump: (f) => this.pump('six', () => { if (!this.finals.size) f(); }), unit: this.unit6 }, this.soft)); }
+  private view6Of(): View6 { return (this.six ??= new View6(new Card6(this.gl), this.canvas, { allow: () => this.allow('six', undefined, true), sent: this.sent6, pump: (f) => this.pump('six', () => { if (!this.finals.size) f(); }), unit: this.unit6, busy: () => !this.landed() }, this.soft)); }
   private sent6 = (parts: Parts6): void => this.sent(parts.map((p) => ({ kind: 'work', est: p.est, units: p.units, six: p.kind })));
   private unit6 = (kind: Kind6): number => this.costs6.unit(kind);
   /** (D3014) A final picture of a galaxy of look 6 begun (galaxy6-final.ts): of the galaxy the map's view has, or of one made for it. */
