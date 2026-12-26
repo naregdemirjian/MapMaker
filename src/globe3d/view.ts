@@ -318,12 +318,14 @@ export class GlobeView {
 
   /** Loads the pictures (once); the globe is drawn as soon as they and the shaders are ready. */
   async load(): Promise<void> {
-    const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r())), total = this.settings.world === 'earth' ? 9 : 3;
+    // (D1230) A system opened at a world of it that wears the real Earth waits for the Earth's pictures as the Earth's own globe does: while nothing is drawn yet they come in a third of the time.
+    const earth = this.settings.world === 'earth', own = !earth && this.earthWaits();
+    const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r())), total = earth ? 9 : own ? 7 : 3;
     let done = 0;
     const step = (what: string) => this.o.onProgress?.({ done: ++done, total, what });
     this.o.onProgress?.({ done, total, what: 'Reading the pictures' });
     // (All of it is asked for at once, and sent to the card as it comes: the Earth's own only where it is the world shown.)
-    await Promise.all([loadSky(this.renderer, frame, step), this.settings.world === 'earth' ? this.bringEarth(true, step) : null]);
+    await Promise.all([loadSky(this.renderer, frame, step), earth || own ? this.bringEarth(earth, step) : null]);
     step('Ready');
     await this.worldPictures();
     // (The shaders were given to the card first; they may still be preparing.)
@@ -709,8 +711,9 @@ export class GlobeView {
     next.course.ring = (id) => { const r = this.looks.get(id); return r?.rings ? r.ringOuter : id === this.ringsFor ? PLAIN_LOOK.ringOuter : 0; };
     this.sys = next; this.home = o.home ?? null;
     for (const b of own.space.bodies) this.dressFace(b.id);
-    // (D1222) A system with the real Earth among its worlds: its pictures are brought before anyone flies there.
-    if (!this.earthHigh && !this.earthComing && own.space.bodies.some((b) => own.seat(b.id)?.world?.wears)) this.earthSoon(false);
+    // (D1222) A system with the real Earth among its worlds: its pictures are brought before anyone flies there (D1230: where the globe opens at it, `load` brings them, and its drawing is asked of the card before all others).
+    if (!this.loaded && this.earthWaits()) this.foreseeEarth(next.at);
+    else if (!this.earthHigh && !this.earthComing && own.space.bodies.some((b) => own.seat(b.id)?.world?.wears)) this.earthSoon(false);
     this.wearHere();
     if (this.ringed()) void this.worldPictures();
     let fitted = false;
@@ -889,9 +892,17 @@ export class GlobeView {
     const b = this.bags.get(id), r = this.renderer;
     if (!b || !(some ? b.came > 0 && b.came < 1 : b.came >= 1)) return false;
     if (!b.invented) return !!r.tex['world:coming' + b.tag];
-    const kind = this.kindOf(b), twin = BALLS_TWIN[kind]!;
-    return r.able(r.refused(twin) ? kind : twin);
+    return !this.awaitsCard(b) && !r.refused(this.drawnIn(b));
   }
+  /** The drawing a world is drawn in full by: the one with the worlds round it, or where the card has refused that, the one without. */
+  private drawnIn(b: Worn): SceneKind { const kind = this.kindOf(b), twin = BALLS_TWIN[kind]!; return this.renderer.refused(twin) ? kind : twin; }
+  /**
+   * (D1230) Whether the card still prepares a world's drawing (asked without waiting). The world stands there as a ball meanwhile, and is drawn as soon as
+   * the card has it. (Before, nothing drew the picture again then: the first time a kind of world was shown, it stayed a plain ball until something moved.)
+   */
+  private awaitsCard(b: Worn): boolean { const by = this.drawnIn(b), awaits = !this.renderer.able(by) && !this.renderer.refused(by); this.cardAwaited ||= awaits; return awaits; }
+  /** ...one of them, when the clock last turned. */
+  private cardAwaited = false;
   /** Which worlds a frame draws in full: one, and which by themselves for their balls (those still coming first). */
   private stage(cam: V.Cam, time: number, W: number, H: number): V.Stage {
     const sys = this.sys!, st = sys.stage(cam, time, W, H, (id) => this.there(id));
@@ -995,13 +1006,18 @@ export class GlobeView {
     if (!world?.wears) return false;
     const b = this.bag(body);
     if (b.invented === world) return true;
-    // (Its drawing is asked of the card at once, while its pictures are on their way: both take seconds.)
-    const kind = this.kindOf({ ...b, invented: world });
-    this.renderer.foresee(kind); this.renderer.foresee(BALLS_TWIN[kind]!);
+    this.foreseeEarth(body);
     if (!this.earthHigh) { this.earthSoon(false, () => { this.layEarth(body); }); return false; }
     b.invented = world; b.key = `${b.mark}earth`;
     this.touch();
     return true;
+  }
+  /** (D1230) ...its drawing asked of the card at once, while its pictures are on their way: both take seconds. */
+  private foreseeEarth(body: number): void {
+    const world = this.sys?.sys.seat(body)?.world;
+    if (!world?.wears) return;
+    const kind = this.kindOf({ ...bare(), invented: world });
+    this.renderer.foresee(kind); this.renderer.foresee(BALLS_TWIN[kind]!);
   }
   /** (D1170) ...and its weather made ready in steps (null: it has none), if its pictures are still those of `pictures`. */
   async layWeather(body: number, pictures: string, spec: WeatherSpec | null, key = ''): Promise<void> {
@@ -1686,7 +1702,7 @@ export class GlobeView {
     // (D1169) ...the camera is at rest in its system, and every picture that was made for one of its worlds has come.
     if (this.sys && (this.sys.flight || this.sys.eyeS !== null || [...this.bags.values()].some((b) => b.invented && b.came < 1) || [...this.faces.values()].some((f) => f.layer >= 0 && f.came < 1))) return false;
     // (D1135) ...its rings' picture is there, and the drawing with the worlds round it.
-    if (this.ringsWait() || this.renderer.ballsWait() || this.earthWaits()) return false;
+    if (this.ringsWait() || this.renderer.ballsWait() || this.earthWaits() || this.cardAwaited) return false;
     // (D1060) ...and an invented planet's clouds are made, where it has or may yet get any.
     if ((w.id === 'invented' || this.weatherTrial) && (this.worn.weatherAwaited || this.cloudsShown() === 'making')) return false;
     if (this.settings.camera !== 'eye') return true;
@@ -1720,8 +1736,9 @@ export class GlobeView {
 
   private tick(now: number) {
     if (this.disposed || this.filming) return;
-    const dt = this.lastFrameAt ? Math.min(0.1, (now - this.lastFrameAt) / 1000) : 1 / 60;
+    const dt = this.lastFrameAt ? Math.min(0.1, (now - this.lastFrameAt) / 1000) : 1 / 60, awaited = this.cardAwaited;
     let changed = false;
+    this.cardAwaited = false;
     // (D1060) An invented planet's clouds in the making: a step further, and on with it next time.
     if (this.loaded && this.cloudsTurn()) this.invalidate();
     // The time runs on. (D1169: on a flight no faster than time itself.)
@@ -1782,14 +1799,16 @@ export class GlobeView {
       return;
     }
     this.preparing = this.ball = false;
+    // (D1230) The card has the drawing a world was waiting for as a ball.
+    if (awaited && !this.cardAwaited) changed = true;
     const still = performance.now() - this.lastMove > 450;
     const q = this.settings.quality;
     const sharp = q === 'sharp' || (q === 'auto' && still && !this.pointer);
     if (sharp && this.kind === 'sharp' && this.lastSharp >= this.lastMove && !changed && !this.once) {
       this.lastFrameAt = now;
       // (D1001) At rest, the eye's meter still has its word to say about the picture shown. (D1083: and the card,
-      // while it prepares the clouds' height for it.)
-      if (this.eyeAsk() || this.renderer.twinWaits()) this.invalidate();
+      // while it prepares the clouds' height for it; D1230: or the drawing of a world.)
+      if (this.eyeAsk() || this.renderer.twinWaits() || this.cardAwaited) this.invalidate();
       return;
     }
     this.once = false;
@@ -1816,7 +1835,7 @@ export class GlobeView {
     // (D1138) ...and, once still, while the card prepares the worlds round this one or the clouds' height: a camera without a
     // meter asks nothing else, and the picture stood without them until something moved.
     const eyeBusy = (frame.meter && this.eyeAsk()) || this.eye.stops !== this.eye.target;
-    if (this.settings.speed || this.anim || this.sys?.flight || this.keyMove() || (this.path && movesAlone(this.path.start.kind)) || eyeBusy || this.cloudsShown() === 'making' || ((sharp || q === 'quick') && this.renderer.twinWaits())) this.invalidate();
+    if (this.settings.speed || this.anim || this.sys?.flight || this.keyMove() || (this.path && movesAlone(this.path.start.kind)) || eyeBusy || this.cloudsShown() === 'making' || ((sharp || q === 'quick') && (this.renderer.twinWaits() || this.cardAwaited))) this.invalidate();
     else if (!sharp && q !== 'quick') window.setTimeout(() => this.invalidate(), 480);
   }
 
@@ -1838,10 +1857,10 @@ export class GlobeView {
     for (const f of this.faces.values()) if (f.layer >= 0 && f.came < 1) comes(f);
     return changed;
   }
-  /** (D1169) Whether all that is seen of a world from space is on the card: its ground, its heat, its clouds. */
+  /** (D1169) Whether all that is seen of a world from space is on the card: its ground, its heat, its clouds (D1230: and what it is drawn by). */
   private whole(b: Worn): boolean {
     if (b.weatherAwaited || b.heat === 'waiting') return false;
-    return this.wearing(b, () => { const month = this.cloudsMonth(new Date(this.settings.time)); return month < 0 || this.weatherFailed || b.cloudsOf >= 0; });
+    return this.wearing(b, () => { const month = this.cloudsMonth(new Date(this.settings.time)); return month < 0 || this.weatherFailed || b.cloudsOf >= 0; }) && !this.awaitsCard(b);
   }
   /** (D1169) A view the hand has moved: in a system never inside one of its bodies. */
   private free(v: C.View): C.View { return this.sys ? this.sys.clear(v, this.settings.time) : v; }

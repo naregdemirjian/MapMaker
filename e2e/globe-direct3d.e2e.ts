@@ -24,7 +24,7 @@ const PROJECTS = join(ROOT, '.tmp', 'globe-direct3d-projects');
  * (D1191) To look into a fault of the way out: `[globe: outward]` in the last commit's message (or GLOBE_ASKED=outward) has that part run alone, its flights
  * traced by the browser, in a quarter of the time (it never passes: only the whole check does); `[globe: rings]` the flight and the rings alone (D1209); `[globe: land]` the light on the ground alone (D1227); `[globe: prepare <commit>]` what Windows' compiler takes over each program, now and at that commit (D1228); `[globe: first <commit>]` how long the globe of a system with the real Earth takes, opened first, now and at that commit (D1230); `[globe: traced]` the whole check, those flights traced.
  */
-const ASKED = process.env.GLOBE_ASKED ?? /\[globe: (\w+)(?: \w+)?\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null, ONLY = ASKED === 'outward' || ASKED === 'rings' || ASKED === 'land' || ASKED === 'prepare' ? ASKED : null, TRACED = !!ONLY || ASKED === 'traced';
+const ASKED = process.env.GLOBE_ASKED ?? /\[globe: (\w+)(?: \w+)*\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null, ONLY = ASKED === 'outward' || ASKED === 'rings' || ASKED === 'land' || ASKED === 'prepare' ? ASKED : null, TRACED = !!ONLY || ASKED === 'traced';
 /** The longest the globe may take to be ready, in seconds. */
 const LIMIT = Number(process.env.GLOBE_READY_LIMIT ?? 90);
 
@@ -39,7 +39,7 @@ mkdirSync(OUT, { recursive: true });
 // (D1230) How long a system's globe takes, opened first, now and at an earlier commit: that part opens the app by itself, again and again.
 if (ASKED === 'first') {
   const from = Date.now();
-  await firstOnCard(OUT, (...a: unknown[]) => console.log(`[${((Date.now() - from) / 1000).toFixed(1)} s]`, ...a), process.env.GLOBE_WAS ?? /\[globe: first (\w+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null, process.env.GLOBE_ANGLE ?? 'd3d11');
+  await firstOnCard(OUT, (...a: unknown[]) => console.log(`[${((Date.now() - from) / 1000).toFixed(1)} s]`, ...a), (process.env.GLOBE_WAS ?? /\[globe: first ([\w ]+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? '').split(' ').filter(Boolean), process.env.GLOBE_ANGLE ?? 'd3d11');
   console.log('a part alone was asked for, and is no check'); process.exit(1);
 }
 

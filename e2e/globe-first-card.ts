@@ -1,8 +1,8 @@
 // How long the real Earth takes to stand there as a planet of a solar system of one's own, where that system's globe is the first one opened (D1230): in
-// the app as it is, and in the app as it was at an earlier commit, on one machine in one run, turn about, each time in a browser that has never been open
+// the app as it is, and in the app as it was at earlier commits, on one machine in one run, turn about, each time in a browser that has never been open
 // (nothing prepared, nothing kept). Two runs of the check are two machines, half as fast the one as the other. Not a part of the whole check; run alone by
 //
-//   [globe: first] or [globe: first <commit, all 40 letters>]       in the last commit's message, then the Windows check `globe`
+//   [globe: first] or [globe: first <commit, all 40 letters> <another>]       in the last commit's message, then the Windows check `globe`
 //
 // Here, in the desktop app drawing in software: GLOBE_ASKED=first GLOBE_WAS=<commit> GLOBE_ANGLE=swiftshader xvfb-run -a node e2e/globe-direct3d.e2e.ts
 import { _electron as electron, type Page } from 'playwright';
@@ -27,7 +27,7 @@ export function make(s) {
   return { map, earth };
 }`;
 
-/** One opening: seconds from the click to the first picture, to the Earth's pictures on the card, to the Earth drawn in full, to the view at rest. */
+/** One opening: seconds from the click to a plain ball, to the first picture, to the Earth's pictures on the card, to the Earth drawn in full, to the view at rest. */
 async function once(root: string, n: number, angle: string, out: string, log: (...a: unknown[]) => void): Promise<Record<string, number | null>> {
   const kit = await build({ stdin: { contents: MAKE, resolveDir: root, loader: 'ts' }, bundle: true, format: 'iife', globalName: '__first', platform: 'browser', target: 'es2022', write: false, define: { __APP_VERSION__: '"check"' } });
   const own = join(ROOT, '.tmp', `first-${Date.now()}-${n}`), projects = join(own, 'projects'), user = join(own, 'user');
@@ -51,14 +51,14 @@ async function once(root: string, n: number, angle: string, out: string, log: (.
     const earth = await page.evaluate(() => { const s = (window as any).__mapmaker.store, r = (window as any).__first.make(s); s.openMap(r.map); return r.earth as number; });
     await page.waitForTimeout(3000);
     await page.evaluate((id) => {
-      const T: Record<string, number | null> = ((window as any).__when = { open: null, first: null, pictures: null, full: null, rest: null, held: 0 }), W = window as any;
+      const T: Record<string, number | null> = ((window as any).__when = { open: null, ball: null, first: null, pictures: null, full: null, rest: null, held: 0 }), W = window as any;
       const set = (k: string, now: boolean) => { if (now && T[k] === null) T[k] = (performance.now() - W.__clicked) / 1000; };
       let last = performance.now();
       setInterval(() => {
         const now = performance.now(), v = W.__globe, R = v?.renderer; T.held = Math.max(T.held!, (now - last) / 1000); last = now;
         if (!W.__clicked || !R) return;
         set('open', document.querySelector<HTMLElement>('[data-testid=globe-panel]')?.dataset.ready === 'yes');
-        set('first', !!R.drawnBy); set('pictures', !!R.tex.day && !!R.tex.nrm && !!R.tex.night);
+        set('ball', !!v.ball || !!R.drawnBy); set('first', !!R.drawnBy); set('pictures', !!R.tex.day && !!R.tex.nrm && !!R.tex.night);
         set('full', v.at === id && /^cities/.test(String(R.drawnBy)) && v.isSeen()); set('rest', T.full !== null && v.settled());
       }, 40);
     }, earth);
@@ -76,20 +76,21 @@ async function once(root: string, n: number, angle: string, out: string, log: (.
   } finally { await app.close().catch(() => undefined); }
 }
 
-export async function firstOnCard(out: string, log: (...a: unknown[]) => void, commit: string | null, angle: string, rounds = 3): Promise<void> {
-  const dir = join(ROOT, '.tmp', 'was'), states: Array<[string, string]> = [['now', ROOT]];
-  if (commit) {
+export async function firstOnCard(out: string, log: (...a: unknown[]) => void, commits: string[], angle: string, rounds = 3): Promise<void> {
+  const states: Array<[string, string]> = [['now', ROOT]];
+  for (const commit of commits) {
+    const name = commit.slice(0, 8), dir = join(ROOT, '.tmp', `was-${name}`);
     if (!existsSync(dir)) { execSync(`git fetch --depth=1 origin ${commit}`, { cwd: ROOT }); execSync(`git worktree add --detach "${dir}" ${commit}`, { cwd: ROOT }); }
     if (!existsSync(join(dir, 'node_modules'))) symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'), 'junction');
     execSync('node scripts/build.mjs', { cwd: dir });
-    states.push(['before', dir]);
+    states.push([name, dir]);
   }
-  const all = new Map<string, Array<Record<string, number | null>>>(states.map(([name]) => [name, []]));
+  const all = new Map<string, Array<Record<string, number | null>>>(states.map(([name]) => [name, []])), s = (x: number | null | undefined) => (x === null || x === undefined || Number.isNaN(x) ? 'never' : x.toFixed(1));
   let n = 0;
-  for (let i = 0; i < rounds; i++) for (const [name, root] of i % 2 ? [...states].reverse() : states) {
-    const r = await once(root, n++, angle, out, log); all.get(name)!.push(r);
-    log(`the real Earth in a system of one's own, that globe opened first, ${name}: open ${r.open?.toFixed(1)} s, a first picture ${r.first?.toFixed(1)}, its pictures on the card ${r.pictures?.toFixed(1)}, drawn in full ${r.full?.toFixed(1)}, at rest ${r.rest?.toFixed(1)}; the page held ${r.held?.toFixed(1)} s at the longest`);
+  for (let i = 0; i < rounds; i++) for (let k = 0; k < states.length; k++) {
+    const [name, root] = states[(i + k) % states.length], r = await once(root, n++, angle, out, log); all.get(name)!.push(r);
+    log(`the real Earth in a system of one's own, that globe opened first, ${name}: open ${s(r.open)} s, a plain ball ${s(r.ball)}, a first picture ${s(r.first)}, its pictures on the card ${s(r.pictures)}, drawn in full ${s(r.full)}, at rest ${s(r.rest)}; the page held ${s(r.held)} s at the longest`);
   }
-  const mid = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1];
-  for (const [name, l] of all) log(`${name}, the middle of ${l.length}: a first picture ${mid(l.map((r) => r.first ?? NaN)).toFixed(1)} s, drawn in full ${mid(l.map((r) => r.full ?? NaN)).toFixed(1)}, at rest ${mid(l.map((r) => r.rest ?? NaN)).toFixed(1)}`);
+  const mid = (l: Array<number | null>) => l.map((x) => x ?? Infinity).sort((a, b) => a - b)[l.length >> 1];
+  for (const [name, l] of all) log(`${name}, the middle of ${l.length}: ${['open', 'ball', 'first', 'full', 'rest'].map((k) => { const m = mid(l.map((r) => r[k])); return `${{ open: 'open', ball: 'a plain ball', first: 'a first picture', full: 'drawn in full', rest: 'at rest' }[k]} ${m === Infinity ? 'never' : m.toFixed(1)}`; }).join(', ')} (seconds)`);
 }
