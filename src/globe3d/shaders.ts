@@ -270,6 +270,8 @@ const RAY = `vec3 rayOf(vec2 p) {
   return normalize(u_fwd + ndc.x * u_tanHalf * u_right + ndc.y * u_tanHalf * u_up);
 }`;
 
+/** (D1221) How rough the sea is close by (the slopes of its waves at some 5 m a second of wind; from afar `glintRough`, 0.25). */
+const SEA_NEAR = 0.16;
 const SCENE_COMMON = `
 precision highp sampler2D;
 ${MEDIUM}
@@ -1062,6 +1064,22 @@ vec3 glowUnder(vec3 x, vec3 l) {
 }
 #endif
 float ggx(float NdotH, float a) { float a2 = a * a; float d = NdotH * NdotH * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
+#ifdef RELIEF
+// (D1221) How a ground throws a star's light straight on, each kind in its own way. x: the share it throws where the light falls square on
+// it, y: how rough it is, z: how much of the ground does it. Water: as rough as a sea under a fresh breeze (Cox and Munk 1954) close by, and from
+// afar, where many winds are seen at once, as it was. Snow and ice, told by their colour: only toward a low star, as measured over
+// Antarctica (Hudson and others 2006: two to four times as bright that way).
+vec3 shineOf(float water, vec3 ground, float near) {
+  if (water > 0.5) return vec3(0.02, mix(u_glintRough, ${SEA_NEAR.toFixed(3)}, near), 1.0);
+  float low = min(min(ground.r, ground.g), ground.b), high = max(max(ground.r, ground.g), ground.b);
+  float white = smoothstep(0.35, 0.6, low) * smoothstep(0.72, 0.86, low / max(high, 1e-3));
+  return vec3(0.018, 0.5, white);
+}
+// ...how much of it shows at a height of the star (its sine): water's always, snow's only at a low star.
+float shineAt(vec3 shine, float up) { return shine.y < 0.45 ? shine.z : shine.z * (1.0 - smoothstep(0.2, 0.45, up)); }
+// ...and a star's width in the sky with it: its picture in the waves is as much wider (the Sun's is no wider for it).
+float roughFor(float a, float ang) { return ang > 0.02 ? sqrt(a * a + 0.125 * ang * ang) : a; }
+#endif
 #ifdef RINGS
 float ringDensity(float r);
 #ifdef FACES
@@ -1143,6 +1161,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   albedo = mix(albedo, u_heatRock.rgb * (dot(albedo, heatLum) / max(dot(u_heatRock.rgb, heatLum), 1e-6)), u_heatRock.a);
   albedo = mix(albedo, u_heatRock.rgb * heat.b, smoothstep(0.0, 0.1, heat.g)) * (1.0 - smoothstep(0.1, 1.0, heat.g));
 #endif
+#ifdef RELIEF
+  vec3 bareGround = albedo;
+#endif
 #ifdef OVERLAY
   vec2 wGrad = vec2(dFdx(wRaw), dFdy(wRaw));
   // The map laid over the ground (D445): its picture as drawn (sRGB bytes, their colours multiplied by how opaque
@@ -1188,6 +1209,14 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     }
   }
 #endif
+  // (D1221) What of it shines, and how it lies: water level, snow by its slopes.
+#ifdef RELIEF
+  float near = 1.0 - smoothstep(0.3, 1.2, length(u_pC + x) / u_Rg);
+  vec3 shine = shineOf(water, bareGround, near);
+  vec3 level = shine.y < 0.45 ? n : nrm;
+#else
+  vec3 level = n;
+#endif
 #ifdef SUNS
   // (D1120, D1122) Several suns, each by the same lines, the first among them: from its own side, through the air in its own
   // colour, with its own shadows (the relief's, the clouds', the rings'), its own sky and its own mirror in the sea; all by
@@ -1197,7 +1226,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #ifdef SHADES
   r += g_high;
 #endif
-  float day = 0.0, taken = 0.0, NdotV = max(dot(n, -rd), 1e-3), dip = dipOf(r + 0.01), rho = rhoOf(r);
+  float day = 0.0, taken = 0.0, NdotV = max(dot(level, -rd), 1e-3), dip = dipOf(r + 0.01), rho = rhoOf(r);
   vec3 straight = vec3(0.0), skyE = vec3(0.0), mirror = vec3(0.0);
 #ifdef LIGHTS
   float dark = 1.0;
@@ -1254,11 +1283,11 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     if (u_atmo > 0.5) skyE += Em * skyOf(i, m);
 #endif
 #ifdef RELIEF
-    if (water > 0.5) {
+    if (shine.z > 0.0) {
       vec3 h = normalize(lm - rd);
-      float NdotL = max(m, 0.0), F = 0.02 + 0.98 * pow(1.0 - max(dot(-rd, h), 0.0), 5.0), a = u_glintRough, k = a * 0.5;
+      float NdotL = max(dot(level, lm), 0.0), F = shine.x + (1.0 - shine.x) * pow(max(1.0 - max(dot(-rd, h), 0.0), 0.0), 5.0), a = roughFor(shine.y, ang), k = a * 0.5;
       float G = NdotL / (NdotL * (1.0 - k) + k) * NdotV / (NdotV * (1.0 - k) + k);
-      mirror += Eg * (F * ggx(max(dot(n, h), 0.0), a) * G / (4.0 * NdotV));
+      mirror += Eg * (F * ggx(max(dot(level, h), 0.0), a) * G / (4.0 * NdotV) * shineAt(shine, m));
     }
 #endif
     taken += u_sunEs[i].w * vm * squarely;
@@ -1270,7 +1299,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   }
   vec3 col = albedo / PI * (straight + skyE + u_sunE * u_fill * (0.35 + 0.65 * max(dot(nrm, -rd), 0.0)));
 #ifdef RELIEF
-  if (water > 0.5) col += u_glint * mirror + (0.02 + 0.98 * pow(1.0 - NdotV, 5.0)) * 2.0 / PI * skyE;
+  col += u_glint * mirror;
+  if (water > 0.5) g_sky += near * u_glint * mirror;
+  if (water > 0.5) col += (0.02 + 0.98 * pow(max(1.0 - NdotV, 0.0), 5.0)) * 2.0 / PI * skyE;
 #endif
 #else
   float muS = dot(n, l), muN = dot(nrm, l);
@@ -1364,16 +1395,18 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   vec3 fill = albedo / PI * u_sunE * u_fill * (0.35 + 0.65 * max(dot(nrm, -rd), 0.0));
   vec3 col = diffuse + sky + fill;
 #ifdef RELIEF
-  // Water (the relief's picture says where it is): Fresnel and the Sun's glint.
-  if (water > 0.5) {
-    vec3 v = -rd; vec3 h = normalize(l + v);
-    float NdotL = max(dot(n, l), 0.0), NdotV = max(dot(n, v), 1e-3), NdotH = max(dot(n, h), 0.0), VdotH = max(dot(v, h), 0.0);
-    float F = 0.02 + 0.98 * pow(1.0 - VdotH, 5.0);
-    float a = u_glintRough;
+  // Water (the relief's picture says where it is), and what else shines (D1221): Fresnel and the star's glint.
+  if (shine.z > 0.0) {
+    vec3 v = -rd, h = normalize(l + v);
+    float NdotL = max(dot(level, l), 0.0), NdotV = max(dot(level, v), 1e-3), NdotH = max(dot(level, h), 0.0), VdotH = max(dot(v, h), 0.0);
+    float F = shine.x + (1.0 - shine.x) * pow(max(1.0 - VdotH, 0.0), 5.0);
+    float a = roughFor(shine.y, u_sunAng);
     float k = a * 0.5, G = NdotL / (NdotL * (1.0 - k) + k) * NdotV / (NdotV * (1.0 - k) + k);
-    col += u_glint * u_sunE * sunT * vis * shadow * F * ggx(NdotH, a) * G / (4.0 * NdotV) ;
+    vec3 mirror = u_glint * u_sunE * sunT * vis * shadow * F * ggx(NdotH, a) * G / (4.0 * NdotV) * shineAt(shine, muS);
+    col += mirror;
+    if (water > 0.5) g_sky += near * mirror;
     // (The sky mirrored in the water: its own light, as bright as it is at that height of the star.)
-    col += (0.02 + 0.98 * pow(1.0 - NdotV, 5.0)) * 2.0 / PI * skyE * u_sunE;
+    if (water > 0.5) col += (0.02 + 0.98 * pow(max(1.0 - NdotV, 0.0), 5.0)) * 2.0 / PI * skyE * u_sunE;
   }
 #endif
 #endif

@@ -3,6 +3,23 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1221. Water, ice and snow each mirror a star in their own way (26 December 2026)
+
+**Why.** Close by, the Sun on the sea was a grey smudge, a twelfth as bright as white ground; in NASA's photographs it is the brightest thing in view. Ice under a
+low Sun was as flat as paint.
+**What.** *The sea close by* is as rough as one under a fresh breeze (Cox and Munk's measured slopes: 0.16 where it was 0.25), so each sun's picture in it is
+smaller and two and a half times as bright; the further off, the rougher, and from 1.2 planet radii exactly as it was. A sun large in the sky has a picture as
+much wider. *Ice and snow*, told by their own colour, get a soft sheen toward a star less than some 25 degrees high (over Antarctica measured two to four times as
+bright that way: Hudson and others 2006); at a high star nothing. All else stays dull. On invented planets, the Earth and planets that wear it.
+**The eye** leaves the star's picture in the near sea out of what it sets itself by, as it does a star's own face (D1024): the water burns out, land and sea stay
+as bright as when one looks the other way. Before, the brighter glint darkened all the rest by up to half a stop.
+**Beside NASA's photographs** (Cape Cod, iss028e009979; the Chesapeake, iss034e048455; same place, day and height): the bay with its white heart, the bays white
+gold in dark land. Under two suns one sea holds a white and a rose picture.
+**No control more**: "The Sun on the sea" switches it all; its hint says so.
+**Not kept**: molten rock as a mirror (tried on a world wholly molten under two suns: their pictures outshine its glow ten times, the eye closes, and the glowing world
+turns brown: the user wants hot worlds to glow, D1008). Wet and bare rock and cooled lava are dull and dark by the planet's own colours: nothing to add.
+**Known.** One breeze over all seas: no slicks, no calm bays (in the photographs a calm bay burns out more). The sea's frozen part is not water, so it has the sheen of ice.
+
 ### D1220. Mountains throw shadows when the star is low (26 December 2026)
 
 **Why.** "How light reacts and appears needs great improvement" (the user). A slope turned from its star was darker, but no mountain ever threw a shadow:
@@ -16,8 +33,8 @@ more. The card gets it after the first picture, so the opening waits for nothing
 **Measured.** At noon, from afar and by night nothing of it is reckoned: 11 views of a planet from space and at a high sun are the same to the last dot. The
 air's own numbers bear the gold out: light from 3 degrees reaches the sea as 255, 194, 86 and a peak of 4.5 km as 255, 223, 149.
 **The Earth** was tried and kept: beside NASA's photograph of dusk on the Himalaya (iss037e026714) its lit peaks reach past the day's edge as they do there.
-**Not kept**: the full picture's size (four times the work, the same look); a sharper edge (looked cut out on ground whose dots are 10 km wide); the way over
-the ground by its first terms in place of the ball (no quicker).
+**Not kept**: the full picture's size (four times the work, the same look); a sharper edge (looks cut out when enlarged; hardly seen at full size); the way over
+the ground by its first terms in place of the ball (a tenth slower).
 **What it cannot do**: a dot of the heights is 10 km, so single peaks throw nothing. The ground's own blur close by is the maps' matter.
 
 ### D1212. The globe says that your map is on its way (26 December 2026)

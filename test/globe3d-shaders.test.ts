@@ -195,6 +195,21 @@ test('land throws shadows at a low star, seen from close by, and at no other tim
   assert.ok('high' in frame(5, 410, { world: EARTH }) && !('high' in frame(5, 410, { world: PLANETS[0] })));
 });
 
+test('water, ice and snow mirror a star each in its own way, and the glint close by does not close the eye (D1221)', () => {
+  for (const k of KINDS) {
+    const src = compositeShader(k), has = SCENE_PARTS[k].includes('RELIEF');
+    // Every world with a ground of its own; a real planet's (a picture alone) as it was. Read from the ground's own colour: no picture more.
+    for (const said of ['vec3 shineOf(', 'float shineAt(', 'float roughFor(']) assert.equal(src.includes(said), has, `${said} in ${k}`);
+    // The star's picture in the water close by is left out of what the eye sets itself by, once in each way of lighting.
+    assert.equal((src.match(/if \(water > 0\.5\) g_sky \+= near \* /g) ?? []).length, has ? 1 : 0, k);
+    // Never a power of a number that may lie a hair under 0 (D1085).
+    if (has) for (const m of src.slice(src.indexOf('vec3 shadeGround(')).matchAll(/pow\(([^;]*?), 5\.0\)/g)) assert.match(m[1], /^max\(|^1\.0 - (clamp|min)\(/, `${k}: ${m[1]}`);
+  }
+  // From afar the sea is as rough as it was, whatever the look asks; close by calmer.
+  assert.match(compositeShader('invented'), /mix\(u_glintRough, 0\.160, near\)/);
+  assert.match(compositeShader('invented'), /float near = 1\.0 - smoothstep\(0\.3, 1\.2, length\(u_pC \+ x\) \/ u_Rg\);/);
+});
+
 test('an invented planet\'s clouds have their height close in alone, and by the dots of the picture shown (D1087)', () => {
   const own = inventedWorld({ name: 'Own', R: 6371, tiltDeg: 10, dayHours: 24, yearDays: 365, au: 1, locked: false, pressureBar: 1, gravityEarth: 1, scaleHeightKm: 8 });
   const picture = {} as WebGLTexture, scenes = new Map<string, { broken?: boolean }>();

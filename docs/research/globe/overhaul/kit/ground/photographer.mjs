@@ -93,8 +93,14 @@ const SWAP = `(async () => {
   const text = await (await fetch(new URL('globe3d.js', document.baseURI) + '?' + performance.now())).text(), url = URL.createObjectURL(new Blob([text + '\\nexport { GlobeRenderer as __Renderer };'], { type: 'text/javascript' })), A = await import(url), v = window.__globe, R = v.renderer;
   Object.setPrototypeOf(v, A.GlobeView.prototype); Object.setPrototypeOf(R, A.__Renderer.prototype); R.scenes.clear(); R.shades = null; R.finalSuns = null;
   v.touch?.(); v.invalidate?.();
-  await new Promise((r) => setTimeout(r, 300));
+  for (let i = 0; i < 600 && !R.ready(v.scene()); i++) await new Promise((r) => setTimeout(r, 100));
+  // (Proof that it draws by the new build: its program's text is a part of the new file's.)
+  const gl = R.gl, src = gl.getShaderSource(R.scenes.get(R.drawnBy ?? v.scene())?.comp.fs ?? [...R.scenes.values()][0].comp.fs), lines = src.split('\\n').filter((l) => l.length > 60 && !l.includes('0.')), held = lines.filter((l) => text.includes(l)).length;
+  if (held < 0.9 * lines.length) throw new Error('the globe still draws by an older build (' + held + ' of ' + lines.length + ' lines)');
+  return text.length + ' letters, ' + held + ' of ' + lines.length + ' lines of its program in the new file';
 })()`;
+/** The words a job may hold. */
+const WORDS = ['shots', 'only', 'size', 'out', 'again', 'reload', 'swap', 'eval', 'times', 'screen', 'quit'];
 let world = '', look = '';
 const setUp = async (s, was) => {
   if (s.world && s.world !== world) { world = s.world; await page.getByTestId('globe-world-quick').selectOption(world); await page.waitForFunction((x) => window.__globe.world().id === x, world, { timeout: 60000 }); await wait(page, 1500); await ready(); }
@@ -170,9 +176,10 @@ try {
       const name = f.slice(0, -5), taken = join(box, `${name}.taken`); renameSync(join(box, f), taken);
       const q = JSON.parse(readFileSync(taken, 'utf8')); let said = 'done';
       try {
+        const odd = Object.keys(q).filter((k) => !WORDS.includes(k)); if (odd.length) throw new Error(`this photographer does not know: ${odd.join(', ')} (started before it was taught?)`);
         if (q.quit) on = false;
         if (q.reload) { await page.reload(); await page.waitForFunction(() => !!window.__mapmaker); await page.waitForFunction(() => document.querySelector('.project-row') || document.querySelector('[data-testid=view-button]'), null, { timeout: 60000 }); if (await page.locator('.project-row').first().isVisible().catch(() => false)) await enter(); world = look = ''; await opened(); }
-        if (q.swap) await page.evaluate(SWAP);
+        if (q.swap) log('swapped:', await page.evaluate(SWAP));
         if (q.eval) { said = JSON.stringify(await page.evaluate(q.eval), null, 1) ?? 'nothing'; log('eval', said.slice(0, 600)); }
         if (q.shots && q.times) await times(await load(q.shots), q);
         else if (q.shots) await take(await load(q.shots), q);
