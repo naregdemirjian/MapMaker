@@ -11,6 +11,7 @@ import type { Vec3 } from '../src/globe3d/astro.ts';
 import { inventedWorld, toOwn, toWorld } from '../src/globe3d/worlds.ts';
 import * as V from '../src/globe3d/system-view.ts';
 import { aroundAt } from '../src/globe3d/bodies.ts';
+import { starRadiusKm } from '../src/globe3d/light.ts';
 import { instantOf, systemRound } from '../src/ui/globe-bodies.ts';
 import { FACE_H, FACE_W, LENT, faceOf, listedOf, mapOfBody, spaceOf, systemHere, type OwnSpace } from '../src/ui/globe-system.ts';
 import { ownOrbits, STAR_CLASSES, type OwnBody, type OwnSystem } from '../src/space/own-system.ts';
@@ -526,4 +527,19 @@ test('a world\'s face as a ball: the light of what each place stands for, from a
   near(lum(bare.hue), 1, 1e-12); near(bare.albedo, lum(mean), 1e-12); near(bare.hue[0] / bare.hue[2], 3, 1e-9);
   const under = (bar: number) => V.airDepth(inventedWorld({ name: '', R: 6371, tiltDeg: 0, dayHours: 24, yearDays: 365, au: 1, locked: false, pressureBar: bar, gravityEarth: 1, scaleHeightKm: 8, star: { lightSun: 1, teffK: 5772, S: 1, seed: 1 } })), blue = [0, 0.3, 1, 3].map((p) => { const a = V.afar(mean, under(p)); near(lum(a.hue), 1, 1e-12); return a.hue[2] / a.hue[0]; });
   assert.deepEqual(under(0), [0, 0, 0]); assert.ok(blue.every((b, i) => !i || b > blue[i - 1]), JSON.stringify(blue));
+});
+
+test('(D1248) with sizes enlarged each star shines as large as it is shown, its surface as bright as its own; at true sizes by its light and distance', () => {
+  const rnd = lots(1248); let pairs = 0;
+  for (let i = 0; i < 40; i++) {
+    const c = courseFor(randomSystem(rnd)), own = new Map(c.space.stars.map((s) => [s.id, starRadiusKm(s.lightSun, s.teffK)])), swell = new Map(c.space.stars.map((s) => [s.id, 1 + 60 * rnd()]));
+    const large: V.Space = { ...c.space, even: true, starR: (id) => own.get(id)! * swell.get(id)! };
+    for (const b of c.space.bodies) for (const [sp, shown] of [[c.space, false], [large, true]] as const) {
+      const st = c.stand(b.id, T)!, { suns } = V.roundAbout(sp, c.seat(b.id).world, st, T).around;
+      near(suns.reduce((m, x) => m + x.S, 0) / V.lightIn(sp, st.at, T), 1, 1e-9, 'all of the light');
+      const by = suns.map((x) => ({ x, light: x.S * len(x.at) ** 2, L: x.lightSun * (shown ? swell.get(x.id)! ** 2 : 1), face: (x.S * len(x.at) ** 2) / x.R ** 2, self: x.lightSun / own.get(x.id)! ** 2, far: len(x.at) > x.R }));
+      for (const o of by.slice(1)) if (o.far && by[0].far) { near((o.light / by[0].light) / (o.L / by[0].L), 1, 1e-6, 'by its light'); near((o.face / by[0].face) / (o.self / by[0].self), 1, 1e-6, 'its surface'); pairs++; }
+    }
+  }
+  assert.ok(pairs > 40, `${pairs} pairs of stars`);
 });

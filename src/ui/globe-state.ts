@@ -243,7 +243,7 @@ function letOthersGo(v: GlobeView, own: boolean): void {
   if (!sys) alone(v);
   if (openedFor !== here) {
     openedFor = here;
-    forgetSpot();
+    forgetSpot(); forgetSky();
     ++mapJob;
     if (flat.base && !ofMapOpen(flat.base.key)) noMapOn(v);
     if (sys) goInto(v, sys);

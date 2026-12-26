@@ -143,7 +143,9 @@ export function roundAbout(sp: Space, w: World, st: Stand, time: number): { worl
   const k = w.R / st.R, at = sp.places(time), all = discsOf(sp, time), S = lightIn(sp, st.at, time);
   const put = (p: Vec3): Vec3 => toOwn(st.globe, scale(sub(p, st.at), k));
   const lamps = sp.stars.flatMap((x) => { const d = all.find((o) => o.id === x.id); return d ? [{ x, d, km: Math.max(len(sub(d.at, st.at)), d.R) }] : []; });
-  const shares = lightShares(S, lamps.map((l) => ({ lightSun: l.x.lightSun, km: l.km })));
+  // (D1248) With sizes enlarged each star shines as large as it is shown, its surface as bright as its own: by its own light
+  // over its enlarged disc a star like the Sun beside a red giant was a dull grey ball, and its planets were lit by the other.
+  const shares = lightShares(S, lamps.map((l) => ({ lightSun: l.x.lightSun * (sp.starR ? (l.d.R / starRadiusKm(l.x.lightSun, l.x.teffK)) ** 2 : 1), km: l.km })));
   const suns: Sun[] = lamps.map(({ x, d }, i) => ({ id: x.id, name: x.name, at: put(d.at), R: d.R * k, teffK: x.teffK, lightSun: x.lightSun, massSun: x.massSun ?? massOfLight(x.lightSun), seed: x.seed, S: shares[i] })).sort((a, b) => b.S - a.S);
   const free = (d: Disc) => all.every((o) => o === d || len(sub(o.at, d.at)) >= o.R + d.R || (!o.star && (o.R < d.R || (o.R === d.R && o.id > d.id))));
   const glow = (p: Vec3): number => 1 / suns.reduce((m, s) => m + s.S * (Math.max(len(s.at), s.R) / Math.max(len(sub(s.at, p)), s.R)) ** 2, 0);
