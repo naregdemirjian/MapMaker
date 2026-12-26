@@ -44,6 +44,8 @@ export const DETAIL = {
 } as const;
 /** How long after the last change a view counts as moving (ms): the map's, the Galaxy Studio's at least (D491). */
 const MOVING_MS = 140, DESIGN_MOVING_MS = 300, DESIGN_SETTLE_MS = 200;
+/** (D3030) A view of a look before look 6 at rest that gives way to a picture made beside it: asked again after so long (ms). */
+const ASIDE_MS = 251;
 /**
  * The Galaxy Studio's picture (D491): the draft maps' texels across (painted at once when the shape changes, 0.16 s
  * without a graphics card); the 3D's pixels while moving on a card; the quick picture's most pixels; the 3D's samples
@@ -2168,8 +2170,8 @@ export class GalaxyVolume {
     // (A slice a frame, D900: while moving, a sample of a view just left is finished rather than dropped, so that the
     // picture follows, a little behind, where a sample takes more than one slice.)
     const vspec: SampleSpec = { key: acc.key, p, look, shot, x0: 0, y0: 0, detail: 'work', background: !alpha, close };
-    if (acc.n < (moving ? 1 : max) && this.sampleSlice('view', acc, vspec, moving, now) && !moving && acc.n > 0) this.tookSample(acc.took);
-    if (!moving) this.pump('view', () => { if (acc.key === vspec.key && acc.n < max && this.live(p, close) && this.sampleSlice('view', acc, vspec) && acc.n > 0) this.tookSample(acc.took); });
+    if (acc.n < (moving ? 1 : max) && !this.givesWay(acc) && this.sampleSlice('view', acc, vspec, moving, now) && !moving && acc.n > 0) this.tookSample(acc.took);
+    if (!moving) this.pump('view', () => { if (acc.key === vspec.key && acc.n < max && this.live(p, close) && !this.givesWay(acc) && this.sampleSlice('view', acc, vspec) && acc.n > 0) this.tookSample(acc.took); });
     const sm = this.smallStep(p, look, full, key);
     // (Until this view has a sample, the latest picture there is: D900.)
     const shown = this.latest(acc);
@@ -2178,6 +2180,7 @@ export class GalaxyVolume {
     const exposure = p.look >= 4 ? this.designExposure(g, look, 'slice') : sm.exposure;
     this.display(this.mean(shown), look.glow > 0 ? sm.glow : null, look, exposure, shown.shot ?? shot, 0, 0, alpha, null, 7, GRAIN, { p, sky: !alpha });
     const done = !moving && acc.n >= max && this.smallDone(sm) && !this.closes.next && (p.look < 4 || this.metered(g, look));
+    const there = !moving && acc.n > 0 && sm.acc.n > 0; this.olderView = { at: now, there }; if (there && this.asides) this.later = ASIDE_MS;
     return { canvas: this.canvas, samples: acc.n, done, close: close?.texel ?? 0 };
   }
   /** The map's view of the galaxies of look 6 (it does nothing, between two frames either, while a final picture has the card and its galaxy). */
@@ -2250,7 +2253,10 @@ export class GalaxyVolume {
     return r && { ...r, samples: r.done ? DETAIL.work.samples : r.samples, close: 0, ...(held ? { held } : {}) };
   }
   /** (D3030) The map at rest asks this in place of a frame while its galaxy of look 6 is made (`View6.waits`): so long till it is to ask again (ms); 0: a frame is wanted. */
-  waits(now = performance.now()): number { if (!this.ok || !this.six) return 0; this.tick++; this.glanced = now; return this.six.waits(now, this.finals.size > 0); }
+  waits(now = performance.now()): number {
+    // (one of the looks before that gives way to a picture made beside it has nothing new; its frames would only take that picture's time)
+    if (this.later === ASIDE_MS) { this.glanced = this.olderView.at = now; return this.ok && this.asides && !this.finals.size ? ASIDE_MS : 0; }
+    if (!this.ok || !this.six) return 0; this.tick++; this.glanced = now; return this.six.waits(now, this.finals.size > 0); }
   /** (D909) What the working view showed while it waited for a final picture (drawn again only when that changes). */
   private heldDrawn = '';
   /**
@@ -2335,8 +2341,8 @@ export class GalaxyVolume {
     // (A slice at a time, D900.)
     const sspec: SampleSpec = { key, p, look, shot: ss, x0: 0, y0: 0, detail: 'work', background: false, close: null };
     if (more && sm.acc.n < SMALL_SAMPLES) {
-      this.sampleSlice('small', sm.acc, sspec);
-      this.pump('small', () => { if (this.work.small === sm && sm.key === key && sm.acc.n < SMALL_SAMPLES && this.live(p)) this.sampleSlice('small', sm.acc, sspec); });
+      if (!this.givesWay(sm.acc)) this.sampleSlice('small', sm.acc, sspec);
+      this.pump('small', () => { if (this.work.small === sm && sm.key === key && sm.acc.n < SMALL_SAMPLES && this.live(p) && !this.givesWay(sm.acc)) this.sampleSlice('small', sm.acc, sspec); });
     }
     if (sm.acc.n < 1) return sm;
     if (look.glow > 0 && sm.blurred !== sm.acc.n) { this.blurGlow(this.mean(sm.acc), sm.glow, sm.tmp); sm.blurred = sm.acc.n; }
@@ -2481,8 +2487,8 @@ export class GalaxyVolume {
     const fading = fade > 0 && fade < 1;
     // (A slice a frame: D900.)
     const dspec: SampleSpec = { key: acc.key, p: big, look, shot, x0: 0, y0: 0, detail: 'work', background: true, close };
-    if (!fading && acc.n < max && this.sampleSlice('3d', acc, dspec, false, now) && acc.n > 0) this.tookSample(acc.took);
-    if (!fading) this.pump('3d', () => { if (acc.key === dspec.key && acc.n < max && this.live(big, close) && this.sampleSlice('3d', acc, dspec) && acc.n > 0) this.tookSample(acc.took); });
+    if (!fading && acc.n < max && !this.givesWay(acc) && this.sampleSlice('3d', acc, dspec, false, now) && acc.n > 0) this.tookSample(acc.took);
+    if (!fading) this.pump('3d', () => { if (acc.key === dspec.key && acc.n < max && this.live(big, close) && !this.givesWay(acc) && this.sampleSlice('3d', acc, dspec) && acc.n > 0) this.tookSample(acc.took); });
     const sm = this.smallStep(big, look, full, `${key}|full`, !fading);
     // (Look 4: the design's one exposure for the 3D as for the drafts, D906: metered by the draft's frames before the 3D is seen.)
     const exposure = big.look >= 4 ? this.designExposure(g, look, fade > 0 ? 'slice' : 'last') : sm.exposure;
@@ -2818,17 +2824,23 @@ export class GalaxyVolume {
     return this.after(() => this.stillMade(g, look, shotOf(view, k), alpha, samples, gone)).then(() => undefined);
   }
   private stills: Promise<unknown> = Promise.resolve();
+  /** (D3030) How many pictures are being made beside the views; a view at rest that shows something by now waits with its next samples until they are there: they had the card for themselves when they held the page. */
+  private asides = 0;
+  /** (D3030) When a map's view of a look before was last drawn, and whether it showed something: until it does the pictures made beside it wait. */
+  private olderView = { at: -1e9, there: true };
+  private givesWay(a: Accumulator): boolean { return this.asides > 0 && a.n > 0; }
   /** (D3030) A step of a picture made beside the views, again and again until it says that it is done; false: `over`, nobody wants it any more. (A view that moves and a final picture have the card first.) */
   private async each(over: () => boolean, step: () => boolean): Promise<boolean> {
     for (;;) {
       if (over() || !this.ok) return false;
-      if (!this.finals.size && performance.now() - this.work.changed >= MOVING_MS && step()) return true;
+      const now = performance.now(), view = this.olderView;
+      if (!this.finals.size && now - this.work.changed >= MOVING_MS && (view.there || now - view.at > 1000) && step()) return true;
       await new Promise<void>((r) => setTimeout(r, 0)); this.tick++;
     }
   }
   private stillHad: { key: string; canvas: OffscreenCanvas } | null = null;
   /** (D3030) Pictures of the looks before made beside the views: one after the other. */
-  private after<T>(f: () => Promise<T>): Promise<T | null> { const p = this.stills.then(f).catch((e) => { if (this.ok) console.warn('A picture of a galaxy could not be made ahead:', e); return null; }); this.stills = p; return p; }
+  private after<T>(f: () => Promise<T>): Promise<T | null> { const p = this.stills.then(() => { this.asides++; return f().finally(() => { this.asides--; }); }).catch((e) => { if (this.ok) console.warn('A picture of a galaxy could not be made ahead:', e); return null; }); this.stills = p; return p; }
   /** (D3030) A quick picture's rows drawn into a target, a slice at each turn: true once all are there. */
   private rowsOf(who: string, p: Prepared, look: GalaxyAppearance, s: GalaxyShot, into: Target, background: boolean, core = true): () => boolean {
     let r = 0; return () => {

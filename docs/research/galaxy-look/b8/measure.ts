@@ -162,4 +162,4 @@ const stages: Record<string, () => Promise<void>> = {
     if (wants('use')) { await p.getByTestId('gs-topic-map').click(); await watched('used for a new map', () => p.getByTestId('gs-finish').click(), MAP_DONE); }
   },
 };
-try { await open(); await stages[what](); await h.finish(); } catch (e) { await h.page?.screenshot({ path: join(h.out, 'FAILED.png') }).catch(() => undefined); await h.finish(e); }
+try { await open(); for (const w of what.split(',')) await stages[w](); await h.finish(); } catch (e) { await h.page?.screenshot({ path: join(h.out, 'FAILED.png') }).catch(() => undefined); await h.finish(e); }

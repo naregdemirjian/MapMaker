@@ -99,7 +99,7 @@ export class View6 {
   private host: Host6; private canvas: OffscreenCanvas; private soft: boolean; private shelf: Shelf6 | null;
   private galaxy: Galaxy6 | null = null; private frames: Frame6[] = [];
   /** The studio's: the galaxy of the dials as they are now, while the soft picture of a moment before is finished; the last one that was more than a soft picture, kept until the next is made: Before, a start under the pointer and back again cost nothing. When its dials last changed, and to what. */
-  private coming: Galaxy6 | null = null; private parked: Galaxy6 | null = null; private turned = 0; private asked = -1e9; private dials = ''; private heldNext = 0; private laid = ''; private saw = ''; private count = 0;
+  private coming: Galaxy6 | null = null; private parked: Galaxy6 | null = null; private turned = 0; private asked = -1e9; private mapped = 0; private dials = ''; private heldNext = 0; private laid = ''; private saw = ''; private count = 0;
   /** The picture shown and the one before it, while that passes into it. */
   private is: Shown6 | null = null; private was: Shown6 | null = null; private spare: Pic | null = null; private since = 0; private lasts = 0;
   private job: Job6 | null = null; private wish: Wish6 | null = null; private changed = 0; private quick: Quick6 = QUICK[QUICK.length - 1];
@@ -236,7 +236,8 @@ export class View6 {
     const show = (): Seen6 | null => this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha, again);
     try {
       // (D3030: without a graphics card shown first, then more work: the page, or the picture on its way, would wait for that. Lent to a small picture it is given back before the next frame.)
-      const on = g, first = this.soft && this.still, seen = first ? show() : null; if (!held) { if (!on.lent) { this.work(now); if (now - this.changed >= MOVING_MS && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish && !on.lent) this.work(performance.now()); }); if (!studio) this.shelveSoon(on); } }
+      // (So too the map's first frame after the studio's: what the studio showed, as the map has it.)
+      const on = g, first = this.soft && (this.still || (!studio && this.asked > this.mapped)), seen = first ? show() : null; if (!studio) this.mapped = now; if (!held) { if (!on.lent) { this.work(now); if (now - this.changed >= MOVING_MS && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish && !on.lent) this.work(performance.now()); }); if (!studio) this.shelveSoon(on); } }
       else if (studio && now >= this.heldNext) { const ms = this.work(now, true); this.beside += ms; this.heldNext = Math.max(this.heldNext, now - OWED_MS) + ms / HELD_SHARE; }
       if (on.error) { this.dropPictures(); return null; }
       return first ? seen : show();
