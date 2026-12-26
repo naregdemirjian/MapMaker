@@ -1,7 +1,7 @@
 // How space maps look (D130), seen as flat charts (D131), and realms as territories (D132).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_SKY, SKY_PRESETS, SKY_KINDS, presetLook, randomLook, skyLookOf, starColourIn, hexRgb, warmth, hsl } from '../src/space/sky-look.ts';
+import { DEFAULT_SKY, SKY_PRESETS, SKY_KINDS, presetLook, skyLookOf, starColourIn, hexRgb, warmth } from '../src/space/sky-look.ts';
 import { territoryField, territoryBorders, paintTerritory, realmLabels, type TerritorySite } from '../src/space/territory.ts';
 import { makeSpaceView, spaceCamera, turnChart, panSpaceCamera } from '../src/space/space-view.ts';
 import { World } from '../src/world-model/world.ts';
@@ -49,19 +49,11 @@ test('a look as kept is made whole and kept within bounds; every preset is a who
   assert.equal(presetLook('no such').preset, 'natural');
 });
 
-test('a look by chance is a whole look within bounds, a chart when asked, different each time', () => {
-  const seen = new Set<string>();
-  for (let i = 0; i < 40; i++) {
-    const chart = i % 2 === 0, look = randomLook(rnd, chart);
-    assert.deepEqual(skyLookOf(look), look, 'within bounds as it is');
-    assert.equal(look.chart, chart);
-    assert.equal(look.preset, 'surprise');
-    seen.add(JSON.stringify(look));
-  }
-  assert.equal(seen.size, 40);
-  assert.equal(hsl(0, 1, 0.5), '#ff0000');
-  assert.equal(hsl(120, 1, 0.5), '#00ff00');
-  assert.equal(hsl(240, 1, 0.25), '#000080');
+test('a look once made by the button that is gone ("Surprise me") stays as it was kept (D3028)', () => {
+  const kept = { ...DEFAULT_SKY, preset: 'surprise', colours: 'vivid' as const, shape: 'ring' as const, spikes: 6, background: '#0a0612' };
+  assert.deepEqual(skyLookOf(JSON.parse(JSON.stringify(kept))), skyLookOf(kept));
+  assert.equal(skyLookOf(kept).preset, 'surprise');
+  assert.equal(skyLookOf(kept).shape, 'ring');
 });
 
 test('stars\' colours in a look: natural, one colour, by temperature, by holder, tinted', () => {
