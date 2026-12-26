@@ -47,7 +47,8 @@ const DRAWN = 2;
 /** What a picture hangs on beside what it is of: the project as it was last changed, and how the map is seen. */
 function stampOf(of: PictureOf): string {
   const base = `${DRAWN}:${store.journal.head}`;
-  if ('shot' in of) return base;
+  // (D3029: one of a map of space is drawn without its names and rings.)
+  if ('shot' in of) return isSpaceMap(store.world?.get('map_space', settingsOf(store.world.get('sequence', of.shot) ?? null)?.spaceId ?? '')) ? `${base}:bare` : base;
   // (D3015: a galaxy's by the look that draws it.)
   const map = store.world?.get('map_space', of.space), head = isSpaceMap(map) && draws6(spaceSettingsOf(map)?.galaxy) ? `${base}:6` : base;
   const c = of.camera, r = (n: number | undefined) => (n === undefined ? '' : Math.round(n * 1000));
@@ -171,7 +172,8 @@ async function draw(w: Want, stamp: string): Promise<HTMLCanvasElement | 'more' 
   // (Drawn as the map itself or the shot is seen, but no names, marks or texts: they are too small to read.)
   const diagram = 'shot' in of ? undefined : of.plain, looked = set ? shotLooksAt(world, shot, frame) : diagram?.who ? othersGrey(world, diagram.who) : world, all = passDefsFor(world, shot).find((d) => d.name === 'all')!, def: ExportPassDef = { ...all, passes: all.passes.filter((x) => !WORDS.has(x)), overlays: false };
   if (three) { await galaxySmallReady(looked, shot, frame, W, H); if (store.world !== world) return null; }
-  if (three) { drawSpaceFrame(g, looked, engine, shot, frame, def, W, H, true, null, false, LARGER3); return pic; }
+  // (D3029: a shot's own names and rings lay over it, each as large as on the map, and hid what it shows.)
+  if (three) { drawSpaceFrame(g, looked, engine, { ...shot, labels: false, graticule: false }, frame, def, W, H, true, null, false, LARGER3); return pic; }
   g.setTransform(k, 0, 0, k, 0, 0);
   if (star) {
     const f = shotFrame(looked, shot, frame, shotPasses(shot, def.passes, false), false), v = makeView(f.camera, sw, sh);

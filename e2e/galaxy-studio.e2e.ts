@@ -841,6 +841,10 @@ async function main(): Promise<void> {
     await page.evaluate((cam) => (window as any).__mapmaker.store.setCamera(cam), above);
     await sharpMap(8);
     await h.screenshot('ride-3-realms-after');
+    // (D3029) Its project closed: its tile shows the galaxy as it was on the map (a galaxy's project had no picture).
+    await page.evaluate(() => (window as any).__mapmaker.store.closeProject());
+    await page.waitForFunction(() => ((document.querySelector('.pp-thumb img') as HTMLImageElement | null)?.naturalWidth ?? 0) === 640, undefined, { polling: 300, timeout: 60000 });
+    await h.screenshot('ride-4-the-project');
   });
 
   if (only('final')) await h.step('one final path (D909): the pieces match the whole close in; a poster and a zoomable picture written and read back; the poster window on a galaxy map; the studio and a big picture sharing the card', async () => {

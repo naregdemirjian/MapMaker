@@ -60,9 +60,9 @@ function ask(g: GalaxySettings, view: ThumbView, w: number, h: number, radius: n
 }
 
 /** (D3029) How long the picture before may stand in a new one's place (ms): it is another galaxy's, and one of the new look takes a second or more, without a graphics card half a minute. */
-const STANDS_MS = 500;
+export const STANDS_MS = 500;
 /** Then the place says that one is being drawn. */
-function sayDrawing(el: HTMLCanvasElement | null, w: number, h: number, dpr: number): void {
+export function sayDrawing(el: HTMLCanvasElement | null, w: number, h: number, dpr: number): void {
   if (!el) return;
   el.width = w; el.height = h;
   const k = el.getContext('2d')!;

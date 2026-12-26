@@ -29,6 +29,7 @@ import { JobBar, JobStops } from './Jobs.tsx';
 import { store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { shownSpace } from './SpaceView.tsx';
+import { sayDrawing, STANDS_MS } from './GalaxyThumb.tsx';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { appearanceOf, galaxyShapeKey } from '../../space/galaxy-look.ts';
 import { lensNote } from '../../space/galaxy6-view-on.ts';
@@ -122,7 +123,7 @@ export function PosterDialog() {
   const key = [paperId, landscape, dpi, pixels, format, bleedMm, s.spaceId, JSON.stringify(s.camera), JSON.stringify(s.time), s.branch, galaxy ? samples : 0, JSON.stringify(galaxy?.appearance ?? null)].join('|');
   useEffect(() => {
     if (!s.world || !s.engine || !space) return;
-    let gone = false;
+    let gone = false, late: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(async () => {
       // (A galaxy map: the camera as its view shows it, level as the 3D view is, D215; a flat chart as a chart.)
       const camera = galaxy && seen ? seen.view.camera : s.camera;
@@ -130,7 +131,10 @@ export function PosterDialog() {
       if (galaxy) {
         const gp = galaxyPosterPlan(req, galaxy, appearanceOf(galaxy.appearance), samples, !!seen?.view.chart);
         setGplan(gp);
+        // (D3029) One of the new look takes a while: meanwhile the sheet says that it is being drawn (it stood empty).
+        late = setTimeout(() => sayDrawing(preview.current, PREVIEW_W, Math.round((PREVIEW_W * gp.height) / gp.width), 1), STANDS_MS);
         await galaxyPosterPreviewReady(gp, PREVIEW_W);
+        clearTimeout(late);
         if (preview.current && !gone) drawGalaxyPosterPreview(preview.current, gp, PREVIEW_W);
         return;
       }
@@ -149,7 +153,7 @@ export function PosterDialog() {
         }
       } catch (e) { if (!gone) setError((e as Error).message); }
     }, 250);
-    return () => { gone = true; clearTimeout(timer); };
+    return () => { gone = true; clearTimeout(timer); clearTimeout(late); };
   }, [key]);
 
   const run = async () => {
