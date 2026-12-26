@@ -30,7 +30,7 @@ try {
       await new Promise((r) => setTimeout(r, 1500));
       for (let i = 0; i < 60 && !(v.settled?.() ?? true); i++) await new Promise((r) => setTimeout(r, 500));
       globalThis.__try = s.try ?? undefined; globalThis.__keepLight = (s.W ?? 900) * 100000 + (s.H ?? 900); const blob = await v.picture(s.W ?? 900, s.H ?? 900); globalThis.__keepLight = 0;
-      const peak = v.renderer.meterNow(); const L = globalThis.__light, b = (buf) => { const u = new Uint8Array(buf); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(t); };
+      const said = v.renderer.meterNow(), peak = said?.peak ?? said; const L = globalThis.__light, b = (buf) => { const u = new Uint8Array(buf); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(t); };
       const meta = { ...L, peak, px: undefined, frame: { exposure: L.frame.exposure, look: { ...L.frame.look, palette: undefined }, sun: { E: L.frame.sun.E, c: L.frame.sun.c, p: L.frame.sun.p }, planet: L.frame.planet, camera: L.frame.camera, light: L.frame.light, atmosphere: L.frame.atmosphere } };
       return { png: b(await blob.arrayBuffer()), px: b(L.px.buffer), meta };
     }, s);

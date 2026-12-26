@@ -12,7 +12,8 @@ from space, where that is a cloud; on the ground one arc of rings or one cloud h
 its gold when it was opened: tried, seen, not kept), nor through a long lens, by night, without air, from space, or with the other two cameras. Every number of the 376 kept views is as it was.
 **Tried**: a fixed step of 1.2, 1.9 and 2.6 stops: 1.2 is still dusk, 1.9 to 2.6 a clear day, but any fixed step burns ice white.
 **Names**: from the ground a world up to 11° under the horizon had its name written on the land. The rule for what hides a world now goes by how near the camera is to the ground.
-**Films** (D1253) wait for the finer colours of a world's own land too, and say so; a film begun in the first quarter of a minute showed the coarse ones first.
+**Films** (D1253) wait for the finer colours of a world's own land too, and say so; a film begun in the first quarter of a minute showed the coarse ones first. While any film is made its frames stand in the
+window in their own shape, without the live names and lines over them: they were pulled to the panel's shape, and the planet was an egg (the file was right).
 **Dust of dry worlds (idea 14): one trial, left out.** Dust from dry, low land (by the planet's own colours and heights), carried 2,000 km down the wind of its belt, standing still, thicker toward the rim. Beside NASA's
 Sahara of 16 June 2020 and Mars it was not better: over the Sahara it only veils the ground and tints the sea off Africa mauve, on a dry planet of the user's it draws streaks like brush strokes, and the app's Sahara without it is
 nearer to the photograph. Nothing of it is in the app; the sheet: `docs/research/globe/overhaul/step10/dust-not-kept.jpg`.

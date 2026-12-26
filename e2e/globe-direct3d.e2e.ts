@@ -209,8 +209,8 @@ try {
     const go = (preset: string, set: Record<string, unknown> = {}) => page.evaluate(([p, s]) => { const g = (window as any).__globe; g.set(s); g.goToPreset(p, true); }, [preset, set] as const);
     // (As a photograph: the map's own looks are lit by a lamp, which no camera meters.)
     await go('photo', { mapLook: 'photo', camera: 'eye' }); await sharp();
-    const l0 = await light(), m0 = await page.evaluate(() => (window as any).__globe.renderer.meterNow() as number | null);
-    log('the camera:', JSON.stringify(l0), '· the meter reads', m0);
+    const l0 = await light(), got = await page.evaluate(() => (window as any).__globe.renderer.meterNow() as { peak: number; mid: number } | null), m0 = got && got.peak;
+    log('the camera:', JSON.stringify(l0), '· the meter reads', JSON.stringify(got));
     if ((await clock()) !== MOMENT) fail('the globe\'s clock did not stay at the check\'s moment');
     if (l0.camera !== 'eye' || l0.eyeStops !== 0) fail('the sunlit Earth should be seen by the eye at the day\'s setting');
     if (!(m0 !== null && m0 > 0.02 && m0 < 5)) fail('the meter does not read the sunlit Earth');

@@ -98,7 +98,9 @@ What the user would see; in brackets, what it is made from.
 13. **The day's edge**: the thin bright line of air, twilight in the star's colours, the sky at a total eclipse
     (black today: a fault on record).
 14. **Dust and haze of dry and hot worlds**: dust where it is dry and windy, a glowing haze over molten ground.
+    **Still dust tried once beside NASA's Sahara and Mars and left out (D1254).**
 15. **Aurora, lightning, night glow**: only as settings the user turns on (the planet model has no cause for them).
+    **Not built: no cause, and nobody asked.**
 
 **C. The ground, without new pictures**
 
@@ -134,7 +136,7 @@ What the user would see; in brackets, what it is made from.
     effect can be switched off.
 31. **Views that fit any world**, and **standing on your planet**: the sky from a place on the map, its suns, moons
     and rings overhead.
-32. **Films and stills of systems**: a flight through the system, a year in a minute, an eclipse.
+32. **Films and stills of systems**: a flight through the system, a year in a minute, an eclipse. **Built (D1253).**
 33. **Speed**: the drawing remade for many bodies, 60 frames a second measured at every step.
 
 ## 4. The rules it keeps
@@ -170,7 +172,7 @@ size with this kit; type check, `npm test`, build; a decision entry; joined into
 | 7. Outward (**built**, D1185 to D1192) | the zoom along your links; the sky of where you are; sister worlds (with step 5) | 26, 21, 22 | 2 |
 | 8. Use (**built**, D1200 to D1212) | looks kept per planet in the project; rings easy to find; the panel; views; standing on a planet | 29, 30, 31 | 2 |
 | 9. The ground (**built**, D1220 to D1230) | reflection by kind of ground; mountain shadows | 16, 17 | 1 |
-| 10. Extras | films of systems; dust, aurora, lightning (standing on your planet: built with step 8) | 32, 14, 15 | 2 |
+| 10. A last look, films (**built**, D1240 to D1254) | the whole globe walked through, its faults mended; three ready films of your system; still dust tried and left out | 32, 14, 15 | 1 |
 
 For the sub-sessions:
 
@@ -256,6 +258,8 @@ For the sub-sessions:
 - `step2/`: step 2 as built: `sheets/` (before, now at True, now at × 8), `today/` and `now/` (single pictures).
 - `step7/`: outward along the user's links and the sky of a place: the sheet, the film out and home, the stars round the Sun
   before and now.
+- **`overview.jpg`: today's globe in twelve pictures, beside three from the start.** `step10/`: the faults mended, before beside now; a film of
+  an own system; the dust that was not kept.
 - `kit/planet.mjs`: makes a planet in the Planet Studio and photographs its globe (`node kit/planet.mjs <out> <port>
   <name> <preset or -> '<sliders>'`); `kit/own.mjs`: a solar system of one's own; `kit/planet-aim.mjs` with
   `kit/trial.diff`: the same in a scratch copy with the trial in it; `kit/make_sky.py`: the sky; `kit/sheets.py`:

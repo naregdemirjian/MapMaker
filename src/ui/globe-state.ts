@@ -1384,6 +1384,7 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
   const ready = o.path === 'past' || o.path === 'year' || o.path === 'eclipse' ? o.path : null, whose = fileStem(time0, ready === 'past' || ready === 'year');
   const v = view, start = v.beginFilm(ready ? 'still' : o.path as PathKind, time0, plan.width / plan.height);
   if (!start) return;
+  v.canvas.classList.add('filming');
   const file = new MemoryFile();
   const encoder = new VideoFileEncoder(plan, file.write);
   const canvas = Object.assign(document.createElement('canvas'), { width: plan.width, height: plan.height });
@@ -1439,6 +1440,7 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     encoder.close();
     filmNote({ running: false, prep: null, note: e instanceof Error ? e.message : String(e) });
   } finally {
+    v.canvas.classList.remove('filming');
     v.endFilm();
   }
 }
