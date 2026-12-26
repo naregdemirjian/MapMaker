@@ -15,7 +15,8 @@ checked step, to `claude/new-features`. The user is not a programmer and never s
 2. **Small pictures** (starts, variations, map cards, faces): the sky's stars are too large and too many for so small a picture (`b6-42`), worst with faint and round galaxies. A small picture is to look like the large one made small.
 3. **Shipped pictures of the 19 starts**, so that the studio shows them at once (today each has a galaxy made for it, 10 to 30 s): at the twin's angle, the starburst from 10 degrees or higher; small files, in twice the size they are shown at; a script that remakes them, and a test that tells when a start's numbers no longer fit its picture.
    Make them and one function that gives a start's picture; the layout session or the next step puts it in place. Say on the area's page how.
-4. **Surprise me and the variations** in the new look: forty galaxies by *Surprise me* (each of its sorts) and the six variations of eight starts, as finished small pictures on sheets. Find the poor ones, find why, and mend the look's laws or the lots they are drawn by; name in the record what changed.
+4. **The variations** in the new look: the six variations of eight starts, as finished small pictures on sheets. Find the poor ones, find why, and mend the look's laws or the lots they are drawn by; name in the record what changed.
+   (*Surprise me* is dropped, the user, 26 December: no work on it; the layout session takes its function out of `galaxy-starts.ts`.)
 5. **A new galaxy against a kept one**: work out and write down on the area's page exactly how the switch is to tell a galaxy made from then on (new look) from one kept before (its old look for ever, the user, 26 December), also when a kept one is opened in the studio again, copied, undone, or its project saved and read back. Do not build it.
 
 ## Marks, checks, rules
