@@ -1,0 +1,1 @@
+export default async ({ page, wait }) => { await page.evaluate(() => window.mock?.clean()); await page.locator('button', { hasText: 'View:' }).first().click(); await page.getByTestId('view-orbits').click(); await wait(400); };
