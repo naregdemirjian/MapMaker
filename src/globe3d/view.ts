@@ -1660,7 +1660,8 @@ export class GlobeView {
       look: {
         lights: 0.28 * NIGHT_SHOWN * s.lights * (look === 'night' ? 0.6 : 1), relief: 2.5 * s.relief, glint: s.sunOnSea ? 1 : 0, cloudGain: s.clouds ? s.cloudAmount : 0,
         cloudShadow: s.clouds && s.cloudShadows ? 0.5 : 0, starGain: 0.12 * NIGHT_SHOWN * s.stars * far.gain, starPoints: far.points, airglow: s.airglow ? AIRGLOW : [0, 0, 0],
-        ovMode, ovOpacity: (look === 'night' ? 1.8 : 0.55) * k, ring, ...tints,
+        // (D1249: the borders of "Night lines" as bright as they were before the picture had a film, whose dark tones are darker (D1023): they were 30 of 255.)
+        ovMode, ovOpacity: (look === 'night' ? 6 : 0.55) * k, ring, ...tints,
         // (D1060) An invented planet's clouds stand as high as its air is deep (the Earth's: 8 km).
         ...(!earth && this.worn.weather ? { cloudH: Math.max(2, Math.min(24, 0.94 * this.worn.weather.spec.scaleHeightKm)) } : {}),
         // (D1067) Its deck: an even layer, as closed as it is.
