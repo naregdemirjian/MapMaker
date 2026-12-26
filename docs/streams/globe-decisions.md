@@ -3,6 +3,18 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1253. Three ready films of an own system, and an eclipse left comes back (26 December 2026)
+
+**Why.** Idea 32: the flights, the year and the eclipses are there to be looked at, but a film could only stand still, go round one world or out to the galaxy.
+**What.** Three more choices of "Camera" in "Pictures and films", only in an own system and only where they fit. *Past its worlds*: from the world the camera is at to each one ticked (worlds with maps are
+ticked by themselves, four at most), by the globe's own flights, then a slow turn round each. *A year, from outside*: one year of the planet over the orbits, the camera swinging 40° round. *An eclipse,
+from the ground*: from the first touch to the last, the star kept in the middle through the dark glass; the greatest moment in the middle of the film, a quarter of the film while the star is hidden or a ring;
+the eclipse found last, else the next total or ring one within 30 years, else a partial one from a place where the star stands 12° up or more. The length goes by the path until one is chosen.
+**How.** Pure and tested apart (`system-films.ts`): a film is a list of parts, each a view and a time for each second. Before each part the live globe goes to where it plays and is drawn until its pictures
+have all come, so no frame shows a half laid world. Afterwards, stopped or done, the camera and the clock are back where they were.
+**Seen**: each film whole in the test browser (24 frames), the panel's two clicks, Stop. The frames of a film on the ground take the longest.
+**Mended on the way** (fault 25): the globe left at an eclipse opened later on empty sky: the camera's place was kept, the moment was not. An eclipse's view is now kept with its moment, in a saved view too.
+
 ### D1252. The clock and the eclipses name the star (26 December 2026)
 
 **Why.** On an own world with two stars the clock said "the Sun 63° up"; nobody knew which. Beside it stood "20:50" in full daylight, which reads as the hour of the place and is not. And an eclipse was called

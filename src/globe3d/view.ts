@@ -25,6 +25,7 @@ import * as C from './camera.ts';
 import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
 import { counts, fineness } from './pace.ts';
 import * as Ground from './stand.ts';
+import * as Films from './system-films.ts';
 import type { SkyField } from './sky-field.ts';
 import { ownSky, farWeights, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
 import { airOfLook, dyedFace, dyes, ringsOfLook } from './world-look.ts';
@@ -146,7 +147,7 @@ interface MapSlot {
  * clock's seconds a second of film), its frames a second and size; `decade`, the seconds of film each ten-fold takes
  * on the way out.
  */
-export interface FilmPlan { start: PathStart; time0: number; speed: number; fps: number; W: number; H: number; decade?: number; /** (D1185) How long the way out of a solar system of the user's own takes (seconds). */ way?: number }
+export interface FilmPlan { start: PathStart; time0: number; speed: number; fps: number; W: number; H: number; decade?: number; /** (D1185) How long the way out of a solar system of the user's own takes (seconds). */ way?: number; /** (D1253) A ready film's part: what it shows, and the film's second at which it begins. */ shot?: Films.Shot; from?: number }
 
 export interface GlobeViewOptions {
   settings?: Partial<GlobeSettings>;
@@ -606,9 +607,9 @@ export class GlobeView {
     return { lon: Math.atan2(p[1], p[0]) / RAD, lat: Math.asin(Math.max(-1, Math.min(1, p[2]))) / RAD, from: meetingFrom(m, this.around(w, m.time), w.R) };
   }
   /** The camera goes to see a meeting (the clock is the caller's to set). */
-  seeMeeting(m: Meeting, from: 'space' | 'ground'): void {
+  seeMeeting(m: Meeting, from: 'space' | 'ground', now = false): void {
     const w = this.world();
-    this.goTo(meetingView(m, this.around(w, m.time), (v) => this.onGlobe(v, m.time), w.R, from));
+    this.goTo(meetingView(m, this.around(w, m.time), (v) => this.onGlobe(v, m.time), w.R, from), now);
   }
 
   // ---------------------------------------------------------------- standing on its ground (D1204)
@@ -799,7 +800,8 @@ export class GlobeView {
    */
   flyTo(id: number, now = false): boolean {
     const sys = this.sys, time = this.settings.time;
-    if (!sys || !sys.has(id)) return false;
+    // (D1253: no flight while a film is made: it would leave the worlds it is of.)
+    if (!sys || !sys.has(id) || this.filming) return false;
     this.stopPath();
     if (!sys.flight && id === sys.at && !sys.away(this.view, time)) { if (id === OUTSIDE) this.toWhole(now); else this.goTo(sys.arrival(id, this.view, time, this.aspect()), now); return true; }
     this.anim = null;
@@ -2185,11 +2187,11 @@ export class GlobeView {
    * view and the moment its path and clock give, and where places are on it.
    */
   filmFrame(f: FilmPlan, i: number): { view: C.View; time: number; at: C.Projector; far: FarCamera } {
-    const time = f.time0 + (i / f.fps) * f.speed * 1000;
+    const shot = f.shot?.(i / f.fps - (f.from ?? 0)), time = shot?.time ?? f.time0 + (i / f.fps) * f.speed * 1000;
     // (D1169: in a system the film's clock is the space's, for what goes by the time of the settings; a camera that stands still far from a world stays among the stars.)
     const was = this.settings.time;
     if (this.sys) this.settings = { ...this.settings, time };
-    const view = this.wayOut ? this.sys!.at1(i / f.fps / (f.way ?? 10), time) : this.sys && f.start.kind === 'still' ? this.sys.carried(f.start.view, f.start.time, time) : this.free(pathView(f.start, time, i / f.fps, this.world(), f.decade));
+    const view = shot ? shot.view : this.wayOut ? this.sys!.at1(i / f.fps / (f.way ?? 10), time) : this.sys && f.start.kind === 'still' ? this.sys.carried(f.start.view, f.start.time, time) : this.free(pathView(f.start, time, i / f.fps, this.world(), f.decade));
     const r = this.renderer, q = allSteps(view, f.W * f.H > 4.2e6 ? { ...STILL, scale: 1 } : STILL);
     this.cloudsFor(time, f.W, f.H, view);
     // (D1001) The eye's camera on the film's own clock: settled at its first frame (or after a gap), then eased a
@@ -2207,8 +2209,46 @@ export class GlobeView {
     return drawn;
   }
 
+  // (D1253) The ready films of a solar system of the user's own (system-films.ts). Between their parts the globe is itself again: it
+  // goes to the next place and is drawn on the screen until all that is seen there has come, as for any flight; then the film goes on.
+  private filmHome: (Films.FilmAt & { time: number; feet: boolean; down: GlobeView['cameDown'] }) | null = null;
+  /** Where the camera of a film begun stands. It comes back there when the film ends. */
+  filmFrom(): Films.FilmAt | null {
+    const sys = this.sys;
+    if (!sys || !this.filming) return null;
+    const at: Films.FilmAt = { at: sys.at, left: sys.left, view: this.view };
+    this.filmHome = { ...at, time: this.settings.time, feet: this.onFeet, down: this.cameDown };
+    return at;
+  }
+  filmRests(go: () => void): void { this.busy = this.filming = false; this.lastFrameAt = 0; go(); this.touch(); }
+  filmGoesOn(): void { this.stopFlight(); this.anim = null; this.busy = this.filming = true; cancelAnimationFrame(this.raf); this.raf = 0; }
+  /** The part of a film past worlds at one of them; a year of one seen from outside; an eclipse from the ground (with how long it lasts there, ms). */
+  legShot(leg: Films.Leg, was: Films.FilmAt, clock: (s: number) => number, aspect: number): Films.Shot { return Films.legShot(this.sys!, leg, was, clock, aspect); }
+  yearShot(id: number, seconds: number, time0: number, days: number, aspect: number): Films.Shot { return Films.yearShot(this.sys!, id, seconds, time0, days, aspect); }
+  /** The world whose year is filmed from where the camera is (null: nothing goes round a star). */
+  yearOf(id: number): number | null { return this.sys && Films.yearOf(this.sys, id); }
+  /** An eclipse as it is filmed from the ground (null: it cannot be). */
+  filmable(m: Meeting): Meeting | null { const w = this.world(); return Films.filmable(m, this.around(w, m.time), w.R); }
+  eclipseShot(m: Meeting, seconds: number): Films.Shot | null {
+    if (!('front' in m.pair)) return null;
+    const w = this.world(), { front, back } = m.pair, first = meetingView(m, this.around(w, m.time), (v) => this.onGlobe(v, m.time), w.R, 'ground');
+    const pos = A.scale(first.pos, w.R / A.R_EARTH), up = A.normalize(first.pos);
+    const at = (t: number): Films.Pass => { const a = this.around(w, t), of = (id: number) => { const o = a.suns.find((s) => s.id === id) ?? a.balls.find((b) => b.id === id)!; return { at: A.sub(this.onGlobe(o.at, t), pos), R: o.R }; }; return { star: of(back), ball: of(front) }; };
+    const { clock } = Films.eclipseClock(at, (t) => Math.asin(A.dot(A.normalize(at(t).star.at), up)) - 1.5 * RAD, m.time, seconds);
+    return Films.eclipseShot(first, m.time, at, (t) => w.axes(A.moment(new Date(t)).jdTT).frame, clock);
+  }
+
   /** The film has ended (made or stopped): the globe is drawn again as it was. */
   endFilm(): void {
+    const home = this.filmHome;
+    if (home) {
+      // (D1253: also where it was stopped between two parts.)
+      this.filmHome = null; this.busy = this.filming = false;
+      this.anim = null; this.settings = { ...this.settings, time: home.time };
+      if (this.sys?.has(home.at)) { this.sys.stands(home.at, home.left); this.view = home.view; this.onFeet = home.feet; this.cameDown = home.down; this.wearHere(); this.layFaces(); this.viewMoved(); this.o.onTravel?.(); }
+      this.lastFrameAt = 0;
+      this.touch();
+    }
     if (!this.filming) return;
     this.busy = this.filming = false;
     if (this.wayOut) { this.sys?.stands(this.wayOut.at, this.wayOut.left); this.wayOut = null; this.wearHere(); }

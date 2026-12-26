@@ -8,9 +8,11 @@ import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
 import { EmptySystem, GlobeWorlds, hereIn, RoughLand, seenIn, WorldPick, WorldSelect } from './GlobeWorlds.tsx';
 import { eachRow, earthMap } from '../globe-system-state.ts';
-import { useGlobe, askGround, forgetSpot, leaveGround, showRings, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
+import { useGlobe, filmYear, filmEclipse, askGround, forgetSpot, leaveGround, showRings, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
+import type { ReadyFilm } from '../../globe3d/system-films.ts';
+import { timeWords } from '../../space/own-system.ts';
 import type { Reach } from '../../globe3d/far.ts';
 import { globeReach } from '../../domain/links.ts';
 import { globeScope } from '../map-views.ts';
@@ -765,6 +767,12 @@ const FILM_SIZES: Array<{ id: string; name: string; size: [number, number] }> = 
   { id: '4k', name: '3,840 × 2,160', size: [3840, 2160] },
 ];
 const LENGTHS = [5, 10, 20, 30, 60];
+/** (D1253) The worlds a film goes past until the user has ticked others: those with a map of their own, else all but the stars; four at most. */
+function filmStops(all: ReturnType<typeof eachRow>): number[] {
+  const worlds = all.filter((r) => r.kind !== 'star'), worn = worlds.filter((r) => r.worn), few = worn.length > 1 ? worn : worlds.length > 1 ? [...worn, ...worlds.filter((r) => !r.worn)] : all;
+  const on = new Set(few.slice(0, 4).map((r) => r.id));
+  return all.filter((r) => on.has(r.id)).map((r) => r.id);
+}
 
 /** How long is left, in words. */
 function timeLeft(ms: number): string {
@@ -778,10 +786,10 @@ function timeLeft(ms: number): string {
 function FilmSection() {
   const g = useGlobe();
   const earth = g.settings.world === 'earth';
-  const [picked, setPath] = useState<PathKind>(g.path);
+  const [picked, setPath] = useState<PathKind | ReadyFilm>(g.path);
   // (D1171: null, the clock that goes with the path; and only the paths there are where the camera is.)
   const [chosen, setClock] = useState<number | null>(null), whole = wholeSeen(g.system), worn = !g.system || !!hereIn(g.system)?.worn;
-  const [seconds, setSeconds] = useState(20);
+  const [length, setSeconds] = useState<number | null>(null);
   const [size, setSize] = useState('hd');
   const [fps, setFps] = useState(30);
   const [format, setFormat] = useState<VideoFormat>('mp4');
@@ -790,22 +798,36 @@ function FilmSection() {
   useEffect(() => { if (g.path !== 'still') { setPath(g.path); setClock(null); } }, [g.path]);
   const f = g.film;
   // (D1206: from the ground one stands on there is no way round the world.)
-  const paths = FILM_PATHS.filter((p) => (!g.stats?.stands || p.id === 'still' || p.id === 'shadow') && (earth || !p.earth) && (!p.far || (g.far && g.settings.world !== 'invented') || furtherOut(g.system)) && (p.id !== 'station' || worn)), path = paths.some((p) => p.id === picked) ? picked : 'still';
+  const plain = FILM_PATHS.filter((p) => (!g.stats?.stands || p.id === 'still' || p.id === 'shadow') && (earth || !p.earth) && (!p.far || (g.far && g.settings.world !== 'invented') || furtherOut(g.system)) && (p.id !== 'station' || worn));
+  // (D1253) The ready films of a solar system of the user's own, those that fit where the camera is (while one is made it goes from world to world: the choice stays).
+  const sys = outAt(g.system) ? null : g.system, all = sys ? eachRow(sys.rows) : [], year = sys && !f.running ? filmYear() : null, fits = useRef<Array<{ id: ReadyFilm; name: string }>>([]), yearDays = useRef<string>('');
+  if (!f.running) fits.current = [...(all.length > 1 ? [{ id: 'past' as const, name: 'Past its worlds' }] : []), ...(year ? [{ id: 'year' as const, name: 'A year, from outside' }] : []), ...(sys && filmEclipse() ? [{ id: 'eclipse' as const, name: 'An eclipse, from the ground' }] : [])];
+  if (year) yearDays.current = `One year of ${year.name} (${timeWords(year.days)}) goes by, seen from over the orbits.`;
+  const [ticked, setTicked] = useState<number[] | null>(null), stops = all.map((r) => r.id).filter((id) => (ticked ?? filmStops(all)).includes(id));
+  const paths: Array<{ id: PathKind | ReadyFilm; name: string }> = [...plain, ...fits.current], path = paths.some((p) => p.id === picked) ? picked : 'still', ready = path === 'past' || path === 'year' || path === 'eclipse';
+  // (A world has some eight seconds of a film past several.)
+  const seconds = length ?? (path === 'past' ? LENGTHS.reduce((a, b) => (Math.abs(b - 8 * stops.length) < Math.abs(a - 8 * stops.length) ? b : a)) : 20);
   const noShadow = path === 'shadow' && g.eclipse?.kind !== 'solar';
-  const choose = (p: PathKind) => { setPath(p); setClock(null); };
+  const choose = (p: PathKind | ReadyFilm) => { setPath(p); setClock(null); };
   const clocks = whole ? [...FILM_CLOCKS, SYSTEM_SPEEDS[SYSTEM_SPEEDS.length - 1]] : FILM_CLOCKS;
   // (D1206: at a map further out no clock moves anything.)
-  const beyond = !!outAt(g.system), clock = beyond ? 0 : clocks.some((c) => c.v === chosen) ? chosen! : whole && path === 'still' ? CLOCK_OUTSIDE : FILM_CLOCK_FOR[path];
+  const beyond = !!outAt(g.system), clock = beyond ? 0 : clocks.some((c) => c.v === chosen) ? chosen! : ready ? 0 : whole && path === 'still' ? CLOCK_OUTSIDE : FILM_CLOCK_FOR[path as PathKind];
   const left = f.running && f.done > 0 ? ((performance.now() - f.started) / f.done) * (f.total - f.done) : null;
   return (
     <Section title="A film">
       {paths.length > 1 && <label className="globe-row">
         <span className="globe-row-name">Camera</span>
-        <select value={path} onChange={(e) => choose(e.target.value as PathKind)} disabled={f.running} data-testid="globe-film-path">
+        <select value={path} onChange={(e) => choose(e.target.value as PathKind | ReadyFilm)} disabled={f.running} data-testid="globe-film-path">
           {paths.map((p) => <option key={p.id} value={p.id}>{p.id === 'out' ? (lastOut(g.system) ?? OUT[g.reach === 'moon' ? 'galaxy' : g.reach]).name : p.id === 'orbit' ? roundIt(g.system, p.name) : p.name}</option>)}
         </select>
       </label>}
-      {!beyond && <label className="globe-row">
+      {path === 'past' && <div className="globe-row" style={{ alignItems: 'start' }}>
+        <span className="globe-row-name">Worlds</span>
+        <span style={{ display: 'grid', gap: 4, maxHeight: 150, overflowY: 'auto' }} data-testid="globe-film-worlds">
+          {all.map((r) => <label key={r.id} className="check"><input type="checkbox" checked={stops.includes(r.id)} disabled={f.running} onChange={(e) => setTicked(e.target.checked ? [...stops, r.id] : stops.filter((x) => x !== r.id))} /> {r.name}</label>)}
+        </span>
+      </div>}
+      {!beyond && path !== 'year' && path !== 'eclipse' && <label className="globe-row">
         <span className="globe-row-name">The clock</span>
         <select value={clock} onChange={(e) => setClock(Number(e.target.value))} disabled={f.running} data-testid="globe-film-clock">
           {clocks.map((c) => <option key={c.v} value={c.v}>{c.name}</option>)}
@@ -842,16 +864,16 @@ function FilmSection() {
           {VIDEO_QUALITIES.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
         </select>
       </label>
-      {!f.running && <button className="primary" disabled={!g.ready || g.saving || noShadow} data-testid="globe-film-make"
+      {!f.running && <button className="primary" disabled={!g.ready || g.saving || noShadow || (path === 'past' && !stops.length)} data-testid="globe-film-make"
         title={noShadow ? 'Go to an eclipse of the Sun first' : 'Films from the camera and moment shown, at full quality; slower to make than watch.'}
-        onClick={() => void makeFilm({ path, seconds, fps, speed: clock, size: FILM_SIZES.find((x) => x.id === size)!.size, format, quality })}>Make the film</button>}
+        onClick={() => void makeFilm({ path, past: stops, seconds, fps, speed: clock, size: FILM_SIZES.find((x) => x.id === size)!.size, format, quality })}>Make the film</button>}
       {f.running && <div className="globe-film-progress" data-testid="globe-film-progress">
         <div className="globe-bar"><div style={{ width: `${Math.round((100 * f.done) / Math.max(1, f.total))}%` }} /></div>
         <span className="muted">{f.prep ?? `Frame ${f.done.toLocaleString('en-GB')} of ${f.total.toLocaleString('en-GB')}${left !== null ? ` · about ${timeLeft(left)} left` : ''}`}</span>
         <button className="small" onClick={stopFilm} data-testid="globe-film-stop">Stop</button>
       </div>}
       {f.note && !f.running && <div className="muted" data-testid="globe-film-note">{f.note}</div>}
-      <div className="muted">From the camera and the moment shown{path === 'shadow' && <> <Help text="Over the shadow, the moment shown is the film's middle." /></>}. Each frame is drawn at full quality, so a film takes longer to make than to watch.</div>
+      <div className="muted">{path === 'past' ? 'From where the camera is to each world ticked, one after the other' : path === 'year' ? yearDays.current.slice(0, -1) : path === 'eclipse' ? 'The next eclipse from the moment shown, from its beginning to its end, where it is seen best' : 'From the camera and the moment shown'}{path === 'shadow' && <> <Help text="Over the shadow, the moment shown is the film's middle." /></>}. Each frame is drawn at full quality, so a film takes longer to make than to watch.</div>
     </Section>
   );
 }

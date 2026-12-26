@@ -13,6 +13,7 @@ import type { GlobeGround, GlobeHand, GlobePoints, GlobeView } from '../globe3d/
 import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
+import type { FilmAt, ReadyFilm, Shot } from '../globe3d/system-films.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
 import { drawFlatMap, globeMapProblem, mapContentKey, newDrawer, ofMapOpen, playMoment, setMapPlanned, unplanned, type Drawer, type FlatMap, type MapPlanned } from './globe-map.ts';
 import { flatToLonLat, pictureSize, holds, inBox, mapNext } from './globe-boxes.ts';
@@ -27,6 +28,8 @@ import type { PlanetId } from '../globe3d/worlds.ts';
 import { cloudHeight, cloudWidthAsked, ownClouds } from './globe-weather.ts';
 import { bareMap, isEarthMap } from './globe-paint.ts';
 import { systemHere } from './globe-system.ts';
+import { ownSystemOn } from '../domain/own-system.ts';
+import { periodDays } from '../space/own-system.ts';
 import { spaceScene } from '../space/scene.ts';
 import { placeOf } from '../space/space-view.ts';
 import { photoFirst } from './globe-heat.ts';
@@ -429,9 +432,11 @@ const DAY_MS = 86400000;
 export const globeViewNow = (): unknown => {
   if (!host || !view) return keptView;
   // (D1170) In a solar system, which of its worlds it is a view of (D1191: told from; on a way out that is not where it goes), and whether that is the map open's.
-  const world = view.toldFrom;
-  return state.system && world !== null ? { ...view.view, of: { system: state.system.id, world, home: world === state.system.home } } : view.view;
+  const world = view.toldFrom, moment = ofMoment(state.sky.found?.m.time ?? state.eclipse?.time);
+  return state.system && world !== null ? { ...view.view, ...moment, of: { system: state.system.id, world, home: world === state.system.home } } : { ...view.view, ...moment };
 };
+/** (D1253) The view of an eclipse or passage gone to is one of that moment, and is kept with it: at another the camera would look where nothing stands any more. */
+const ofMoment = (time: number | undefined): { time?: number } => (time !== undefined && Math.abs(state.settings.time - time) < DAY_MS / 2 ? { time: state.settings.time } : {});
 /** (D1170) What the globe looks at in a solar system, by name: another world than the map open's own, or the whole system (null: the map's own world, or no system); (D1185) or the map further out that is seen. */
 export const globeLooksAt = (): string | null => (!host || !view || !state.system || atHome() ? null : (state.system.out.find((o) => o.id === state.system!.level) ?? rowOf(state.system.rows, state.system.at))?.name ?? state.system.name);
 let openAt: unknown = null;
@@ -455,10 +460,11 @@ async function goOver(): Promise<void> {
     openAt = null;
     const A = await loadApi();
     if (view === v && A.soundView(at)) {
-      const { of, ...cam } = at as View & { of?: { system?: unknown; world?: unknown } }, sys = state.system, to = of ? of.world : sys?.home ?? null;
+      const { of, time, ...cam } = at as View & { of?: { system?: unknown; world?: unknown }; time?: unknown }, sys = state.system, to = of ? of.world : sys?.home ?? null;
       // (D1170) At the world of the system it was made at; not where that is no longer there.
       if (sys && to !== v.at) { if (typeof to !== 'number' || (of && of.system !== sys.id) || !v.flyTo(to, true)) return; }
       else if (!sys && of && !(of as { home?: unknown }).home) return;
+      if (typeof time === 'number' && Number.isFinite(time)) { clockSet = true; setGlobe({ time, speed: 0 }); }
       broughtTo = 'saved'; v.goTo(cam as View, true);
       return;
     }
@@ -1314,10 +1320,10 @@ export async function runSpeedTest(): Promise<void> {
 }
 
 /** A file's name for the world shown and a moment: "globe 2026-12-10 18.00 UTC", "Mars …", or the planet's name. */
-function fileStem(time: number): string {
+function fileStem(time: number, system = false): string {
   const d = new Date(time);
   const pad = (n: number) => String(n).padStart(2, '0');
-  const who = state.system ? (rowOf(state.system.rows, state.system.at)?.name ?? state.system.name).replace(/[\\/:*?"<>|]/g, '') || 'planet' : state.settings.world === 'earth' ? 'globe' : state.settings.world === 'invented' ? (state.invented.name || 'planet').replace(/[\\/:*?"<>|]/g, '') : state.settings.world.replace(/^./, (c) => c.toUpperCase());
+  const who = state.system ? ((!system && rowOf(state.system.rows, state.system.at)?.name) || state.system.name).replace(/[\\/:*?"<>|]/g, '') || 'planet' : state.settings.world === 'earth' ? 'globe' : state.settings.world === 'invented' ? (state.invented.name || 'planet').replace(/[\\/:*?"<>|]/g, '') : state.settings.world.replace(/^./, (c) => c.toUpperCase());
   return `${who} ${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}.${pad(d.getUTCMinutes())} UTC`;
 }
 
@@ -1343,7 +1349,8 @@ export async function saveGlobePicture(W: number, H: number): Promise<void> {
 
 // ---------------------------------------------------------------- films (D448)
 /** What a film is: its camera's path, length (seconds), frames a second, the clock's speed in it, size, file and quality. */
-export interface FilmOptions { path: PathKind; seconds: number; fps: number; speed: number; size: [number, number]; format: VideoFormat; quality: VideoQuality }
+/** (D1253: or one of the ready films of a solar system of the user's own; `past`: the worlds one of them goes past.) */
+export interface FilmOptions { path: PathKind | ReadyFilm; past?: readonly number[]; seconds: number; fps: number; speed: number; size: [number, number]; format: VideoFormat; quality: VideoQuality }
 
 let filmStop = false;
 /** Stops the film being made (nothing is saved). */
@@ -1374,7 +1381,8 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
   await weatherComing;
   await view?.earthHere();
   if (!view) return;
-  const v = view, start = v.beginFilm(o.path, time0, plan.width / plan.height);
+  const ready = o.path === 'past' || o.path === 'year' || o.path === 'eclipse' ? o.path : null, whose = fileStem(time0, ready === 'past' || ready === 'year');
+  const v = view, start = v.beginFilm(ready ? 'still' : o.path as PathKind, time0, plan.width / plan.height);
   if (!start) return;
   const file = new MemoryFile();
   const encoder = new VideoFileEncoder(plan, file.write);
@@ -1399,10 +1407,20 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     // (D1186: the sky of the system's own place, where it is still being made; from the first frame on the same one.)
     if (skyWaits()) { filmNote({ prep: 'Making the sky of this place (first time only)…' }); await skyReady(); filmNote({ prep: null, started: performance.now() }); }
     v.skyTurns(0, true);
-    const f = { start, time0, speed: o.speed, fps: o.fps, W: plan.width, H: plan.height, decade, way: 0.85 * o.seconds };
+    let f: Parameters<GlobeView['filmFrame']>[0] = { start, time0, speed: o.speed, fps: o.fps, W: plan.width, H: plan.height, decade, way: 0.85 * o.seconds };
+    const reels = ready ? await readyReels(v, ready, o, time0, plan.width / plan.height) : [];
+    let was: FilmAt = { at: OUTSIDE, left: OUTSIDE, view: v.view }, here = OUTSIDE;
     for (let i = 0; i < total; i++) {
-      if (filmStop || view !== v) throw new Error('Stopped: no film was saved.');
+      if (filmStop || view !== v) throw new Error(STOPPED);
+      if (reels.length && i / o.fps >= reels[0].from - 1e-6) {
+        const reel = reels.shift()!;
+        await filmSees(v, reel);
+        f = { ...f, shot: reel.shot(was), from: reel.from };
+        here = reel.at;
+        filmNote({ prep: null, ...(i ? {} : { started: performance.now() }) });
+      }
       const { at, far, view: seen, time } = v.filmFrame(f, i);
+      if (ready) was = { at: here, left: here, view: seen };
       // (Copied out at once, while the drawing is there to read; the names drawn over it as over the globe.)
       ctx.drawImage(v.canvas, 0, 0);
       farOutOn(ctx, far, plan.width, plan.height);
@@ -1415,7 +1433,7 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     await encoder.finish();
     const blob = file.blob(plan.format === 'mp4' ? 'video/mp4' : 'video/webm');
     // (D577, feedback-27) "Saved" only once the file is written (in the project's exports, with Show in folder).
-    const saved = await saveToExports('Globe film', `${fileStem(time0)} film.${plan.format}`, blob);
+    const saved = await saveToExports('Globe film', `${whose} film.${plan.format}`, blob);
     filmNote({ running: false, note: !saved ? 'The film could not be saved.' : `${note ? `${note} ` : ''}${store.projectId ? 'Saved' : 'Handed to the browser to save'}: ${o.seconds} seconds, ${plan.width.toLocaleString('en-GB')} × ${plan.height.toLocaleString('en-GB')}, ${megabytes(blob.size)}.` });
   } catch (e) {
     encoder.close();
@@ -1423,6 +1441,75 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
   } finally {
     v.endFilm();
   }
+}
+
+// ---------------------------------------------------------------- the ready films of an own system (D1253)
+const STOPPED = 'Stopped: no film was saved.';
+/** A part of a ready film: the film's second at which it begins, where the globe itself goes for it first (and what is said meanwhile), and what it shows. */
+interface Reel { from: number; say: string; go: () => void; at: number; shot: (was: FilmAt) => Shot }
+
+/** The planet whose year a film of the system seen from outside shows, from where the camera is, and how long that is (days). Null: nothing goes round a star. */
+export function filmYear(): { id: number; name: string; days: number } | null {
+  const sys = state.system, own = sys && ownSystemOn(store.world?.get('map_space', sys.id)), id = sys && view ? view.yearOf(sys.at) : null, body = own?.bodies.find((b) => b.id === id);
+  return own && body ? { id: body.id, name: body.name, days: periodDays(own, body) } : null;
+}
+/** Whether a star can be hidden from the ground of the world the camera is at by a moon or a planet near it. */
+export function filmEclipse(): boolean { return !!state.system && !!view?.hasGround() && skyChoices().asked.some(eclipseOfAStar); }
+const eclipseOfAStar = (a: Asked): boolean => a.group === 'Eclipses' && a.pairs.some((p) => 'front' in p);
+
+/** (D1253) The parts of a ready film. The camera's own place, and the clock's, are there again when it ends. */
+async function readyReels(v: GlobeView, ready: ReadyFilm, o: FilmOptions, time0: number, aspect: number): Promise<Reel[]> {
+  const A = await loadApi(), sys = state.system, from = v.filmFrom(), clock = (s: number) => time0 + s * o.speed * 1000;
+  if (!sys || !from) throw new Error('No solar system is shown.');
+  if (ready === 'year') {
+    const y = filmYear();
+    if (!y) throw new Error('No planet goes round a star yet.');
+    return [{ from: 0, say: 'Going out…', at: OUTSIDE, go: () => { v.flyTo(OUTSIDE, true); }, shot: () => v.yearShot(y.id, o.seconds, time0, y.days, aspect) }];
+  }
+  if (ready === 'eclipse') {
+    // (The one the finder has found, or the next: one that hides the star whole or leaves a ring, if there is any in thirty years.)
+    const { asked } = skyChoices(), pairs = asked.filter(eclipseOfAStar).flatMap((a) => a.pairs), have = state.sky.found?.m, go = () => !filmStop && view === v;
+    const next = (types: readonly string[], years: number) => findMeeting((p, t0, d, n) => {
+      let m = v.meetingOf(p, t0, d, n);
+      for (let k = 0; m && k < 400; k++) {
+        const film = types.includes(m.type) ? v.filmable(m) : null, left = n - Math.abs(m.time - t0) / 31_557_600_000;
+        if (film) return film;
+        m = left > 0 && m.type !== 'transit' ? v.meetingOf(p, m.time + 3_600_000, d, left) : null;
+      }
+      return null;
+    }, pairs, time0, 1, go, { years, ms: 5000 });
+    filmNote({ prep: 'Looking for an eclipse…' });
+    const m = (have && v.filmable(have)) ?? (await next(['total', 'annular'], 30)).m ?? (await next(['total', 'annular', 'partial'], 1000)).m;
+    if (!go()) throw new Error(STOPPED);
+    if (!m) throw new Error('No eclipse of a star is seen from here.');
+    return [{ from: 0, say: 'Going to the eclipse…', at: from.at, go: () => { v.set({ time: m.time }); v.seeMeeting(m, 'ground', true); }, shot: () => v.eclipseShot(m, o.seconds)! }];
+  }
+  const ids = A.filmOrder((o.past ?? []).filter((id) => rowOf(sys.rows, id)), from.at);
+  if (!ids.length) throw new Error('No world is ticked.');
+  return A.filmLegs(ids, o.seconds, from.at).map((leg, i) => ({
+    from: leg.from, say: `Going to ${rowOf(sys.rows, leg.id)!.name}…`, at: leg.id, go: () => { if (v.at !== leg.id) v.flyTo(leg.id, true); },
+    // (From where the camera is, then from where each part ended.)
+    shot: (was) => v.legShot(leg, i ? was : from, clock, aspect),
+  }));
+}
+/** The globe goes where a part of a ready film begins, and is drawn there until all that is seen of it has come: its ground, its air and clouds, the sky. */
+async function filmSees(v: GlobeView, reel: Reel): Promise<void> {
+  filmNote({ prep: reel.say });
+  v.filmRests(reel.go);
+  const t0 = performance.now(), drawn = v.drawn;
+  for (;;) {
+    await new Promise((r) => window.setTimeout(r, 80));
+    if (filmStop || view !== v) throw new Error(STOPPED);
+    // (A hand on the globe meanwhile, or another world chosen: back to the film's.)
+    if (v.at !== reel.at) reel.go();
+    const waits = state.invented.waiting;
+    if (waits && state.film.prep !== waits) filmNote({ prep: waits });
+    const long = performance.now() - t0;
+    if (long > 600_000 || (long > 700 && v.drawn > drawn && !waits && v.resting && v.settled())) break;
+  }
+  await heatComing;
+  await weatherComing;
+  v.filmGoesOn();
 }
 
 /** For the studio's tests: the globe's frames drawn so far (a new one has been drawn when this has grown). */
