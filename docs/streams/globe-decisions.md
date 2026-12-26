@@ -7,7 +7,7 @@ what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.
 
 **Why.** Timed for the first time where such a system is the first globe opened. By D1222 the Earth in it had come 6 s later than before it: its pictures were brought between the pictures drawn. And an
 older fault, seen on Windows alone: the Earth stood there as a plain ball until something moved (three openings of three, for the 100 s they were watched). All of it was on the card, but nothing drew
-the picture again once the card had its drawing prepared. By the code a world of glowing lava could meet the same (not tried). A minute went by so in the Windows check, in two runs of four.
+the picture again once the card had its drawing prepared. With the card made slow by hand a world of glowing lava did the same. A minute went by so in the Windows check, in two runs of four.
 
 **What.** A world all of whose pictures have come waits for its drawing as a ball, is drawn as soon as the card has it, and until then the globe is not at rest. A system opened at a planet that is the real
 Earth asks for its drawing before all others, and its pictures come while the globe opens, as with the Earth's own globe: the Earth itself is the first picture, and the worlds round it come into it some
@@ -17,8 +17,8 @@ seconds later.
 
 | | before this step | now |
 |---|---|---|
-| Windows, a first picture | 12.2 (a ball) | 6.5 (the Earth) |
-| Windows, the Earth itself | not until something moved | 6.5 |
+| Windows, a first picture | 12.2 (a ball) | 6.5 (the Earth); on another machine 4.9 |
+| Windows, the Earth itself | not until something moved | 6.5 (4.9) |
 | the test browser here, the Earth itself | 9.7 | 7.7 to 8.0 |
 
 The picture is the same as before, but for the star in the sea (D1221). The Windows check now fails where the Earth is at rest as a ball.
@@ -36,6 +36,8 @@ it, D1223), Saturn by its rings; an own planet and the Earth near at noon by the
 **Speed** (software, 17 views of four kinds of world, the middle of 10 to 52 rounds, now against before): on the move 0.99 to 1.09, at rest 0.99 to 1.09. The most: an own planet's range at a low star (34 rounds).
 **Memory on the card**: an own system's globe 480 → 133 MB, with its first planet shown 511 → 170; the Earth's own map 516 → 538 (its heights a second time, for the shadows). The Earth's pictures come when
 the Earth is flown to: the small Earth at once (33 to 41 ms), sharp after 4.1 to 4.6 s the first time, 21 ms after that.
+**Windows** (the check `globe`, whole, on the step's last code): passed, ready after 5.4 s; an earlier state of it after 8.4 s on another machine, 8.1 before the step. A flight between two worlds:
+59 pictures, the longest wait 0.4 s. All its 58 pictures looked at at full size.
 
 ### D1228. A star's spots a third as heavy, and what Windows' compiler takes measured before beside now on one machine (26 December 2026)
 

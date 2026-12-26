@@ -503,6 +503,23 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 26 December 2026, 13:20 UTC: **the main session's judgement of step 8 (each planet's own look, joined at 6c827887): very
   good, it stays** (the sheet and the pictures of Windows run 51951049557 looked at). **Started: step 9**, the ground in the
   light and the older faults (D1220 to D1239). Then step 10, small, the last.
+- 26 December 2026, 20:45 UTC: **step 9, how the ground takes the light, and the globe's older faults: built, proved, joined** (D1220 to D1230; no switch,
+  no setting; the sheets: `docs/research/globe/overhaul/step9/light-on-the-ground.jpg`, `more-places.jpg`). **What the user sees**: from low orbit,
+  under a low star, mountains throw shadows (for each sun its own, soft at the edge, none at noon), and high tops keep the last light, gold, when the
+  sea beside them is dark; in the near sea stands the star's own picture, small and white-hot, with two suns one of each in its colour, and the rest of
+  the view no longer darkens for it; ice and snow shine softly toward a low star; no star shows through the day's blue edge; a star's spots have a
+  ragged dark heart with threads round it; Saturn's rings have neither stairs nor weave; small clouds close in are ragged clumps, no strings of balls.
+  All of it on invented planets and on the Earth. **As before**: the real planets from low orbit to the last dot; from afar a world differs by its thin
+  lit edge alone, Saturn by its rings, an own planet and the Earth near at noon by the star in the sea alone. **Measured** (software, before and now in
+  turns): on the move at most 1.09 of before, at rest 1.09; on the card an own system's globe 480 → 133 MB, for the real Earth's pictures now come only
+  where the Earth is shown (the small Earth at once, sharp after 4 to 5 s, the first time only); the Earth's own map 516 → 538. **Windows**: the check
+  `globe` passes, with a new part (a low star over mountains, a sea and ice, each count with a most and a least), all its pictures looked at; ready
+  after 5.4 and 8.4 s on two machines (8.1 before); an invented planet's programs are prepared in a tenth to a quarter less time. **Not good enough yet**: the shadows show only
+  at the second look: a dot of the maps is 10 km, so a range is a soft shape and a single peak throws nothing; low-star pictures are darker than NASA's
+  (the eye opens half way while something sunlit is in view, D1023); one breeze over all seas, no calm bays; the heaviest program (clouds' height and
+  moons at once) takes a tenth longer to prepare on Windows, never at the opening. **Found, older,
+  and mended** (D1230): on Windows the real Earth in a system of one's own stood there as a plain ball until something moved; it is now the first picture seen,
+  after 6.5 s on a machine that has never opened it (before, a ball after 12.2 s). **A guess**: a real card's speed.
 
 ## What the user asked for
 
