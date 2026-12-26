@@ -15,6 +15,7 @@ import { small6 } from './galaxy6-light.ts';
 import { HALF_FS, NEAR_FS, STANDS_FS } from './galaxy6-near-glsl.ts';
 import { middleOf, type Eye6, type V3 } from './galaxy6-photo.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
+import { keptIn, paintedJobs, paintsOf } from './galaxy6-touches-make.ts';
 import { wispJobs, wispAt } from './galaxy6-wisps.ts';
 
 /** Cells a side of a piece; the cells beyond its edge it holds as well, for reading between cells; how far beyond those its gas is worked out, for the blurs. */
@@ -105,7 +106,7 @@ export class Near6 {
   /** What pieces are made of, while there are some to be made: the foundation, one level's flows, the pictures worked in. */
   private ground: (Ground6 & { calm: Pic; calmed: boolean }) | null = null; private flows: { level: number; f: Flows; table: Pic } | null = null; private shop: { cold: Pic; one: Pic; two: Pic; fine: Pic | null } | null = null;
   /** The wisps the broad part of the dust is made of; made before the first piece. */
-  private wisps: Pic | null = null; private wispsAt: readonly [number, number, number, number];
+  private wisps: Pic | null = null; private wispsAt: readonly [number, number, number, number]; private paints: ReturnType<typeof paintsOf>;
   private pieces = new Map<string, Piece6>(); private spare: number[]; private now = 0; private young: Map<number, number[]> | null = null;
   /** The piece being made, and what is still to do. */
   private making: { piece: Piece6; wide: boolean; list: MakeJob[]; at: { n: number }; pics: Set<Pic> } | null = null;
@@ -119,7 +120,7 @@ export class Near6 {
   only: number | null = null;
   /** The card has no room for the finer ones: the whole view's are all there are. */
   private refused = false;
-  constructor(card: Card6, s: Make6, m: Made6, maps: () => Pick<Maps6, 'plan' | 'sheet' | 'bends'>, room: number, wides: boolean) { this.card = card; this.s = s; this.m = m; this.maps = maps; this.finest = levelsOf(s.unit); this.wides = wides && this.finest > 0; this.wispsAt = wispAt(s.lot); this.room = this.most = Math.min(room, MOST_PIECES); this.spare = Array.from({ length: this.room }, (_, i) => i); }
+  constructor(card: Card6, s: Make6, m: Made6, maps: () => Pick<Maps6, 'plan' | 'sheet' | 'bends'>, room: number, wides: boolean) { this.card = card; this.s = s; this.m = m; this.maps = maps; this.finest = levelsOf(s.unit); this.wides = wides && this.finest > 0; this.wispsAt = wispAt(s.lot); this.paints = paintsOf(s); this.room = this.most = Math.min(room, MOST_PIECES); this.spare = Array.from({ length: this.room }, (_, i) => i); }
 
   /** The pieces a view asks for: so fine that a cell is no larger than `enough` of a pixel, if there are no more of them than `most`; else as fine as that allows. Null: those of whole views do (or the whole galaxy's cells). */
   wanted(e: Eye6): Wanted6 | null {
@@ -248,10 +249,13 @@ export class Near6 {
         n = list.length / 2; const high = Math.max(Math.ceil(n / row), 1), data = new Uint32Array(2 * row * high); data.set(list); blocks = keep(card.pic(row, high, gl.RG32UI, false, data));
       }),
       { ...parcels, get units() { return n * BLOCK * BLOCK; } },
+      // (D3023: what is painted by hand)
+      ...paintedJobs(card, s, this.paints, { cold: shop.cold, land: [work[0], work[1]], d, flows: f, table, ground, even: near, meanBy: near.meanBy, tighter: TIGHTER[p.level], ly: m.ly, part: true, pics }),
       ...blurJobs(card, shop.cold, shop.one, shop.two, widths, [0, 0, 0, 0]),
       card.points('spots', spots, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'holes', norm), ...at1, u_mask: [1, 0, 0, 0] }), { weight: 1.5 }),
       card.points('spots', aims, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), u_what: 2, ...at1, u_between: [WIDE_LIGHT, 1e9] })),
       card.points('spots', lights, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), u_what: 2, u_corner: lightAt, u_px: 1 / lightCell, u_N: ln, u_between: [0, WIDE_LIGHT] })),
+      ...(m.kept ? [keptIn(card, m.kept, spots, 1.5, wideAt[0], wideAt[1], wideCell), keptIn(card, m.kept, aims, 3, wideAt[0], wideAt[1], wideCell), keptIn(card, m.kept, lights, 3, lightAt[0], lightAt[1], lightCell)] : []),
       card.pass('gas', store.fine, FULL_VS, NEAR_FS, () => ({
         ...laid, u_wings: near.wings, u_mean: near.mean, u_pmean: near.power, u_wide: near.wide, u_deep: near.deep, u_broad: near.broad, u_spots: spots, u_aims: aims, u_lights: lights, u_spotsAt: [...wideAt, 1 / (wn * wideCell)], u_lightsAt: [...lightAt, 1 / (ln * lightCell)],
         u_wing: s.sheet.wing[0], u_softly: soft, u_meanBy: near.meanBy, u_pow: s.sheet.power, u_tighter: TIGHTER[p.level], u_denser: DENSER[p.level],

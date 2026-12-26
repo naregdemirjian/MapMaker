@@ -14,8 +14,10 @@ import { galaxyShapeKey } from '../src/space/galaxy-look.ts';
 import { near, twoFields, keptFields } from '../src/space/galaxy6-fields.ts';
 import { foundation6 } from '../src/space/galaxy6-foundation.ts';
 import type { Eye6 } from '../src/space/galaxy6-photo.ts';
-import { plan6Of } from '../src/space/galaxy6-view-on.ts';
+import { plan6Of, TINY } from '../src/space/galaxy6-view-on.ts';
 import { EXT } from '../src/space/galaxy6-settings.ts';
+import { Card6 } from '../src/space/galaxy6-card.ts';
+import { Galaxy6 } from '../src/space/galaxy6-ready.ts';
 import { givenBy, softLot, softTop, SOFT } from '../src/space/galaxy6-soft.ts';
 import { heightsAbout, measured, METERED } from '../src/space/galaxy6-view-eye.ts';
 import { World } from '../src/world-model/world.ts';
@@ -75,4 +77,25 @@ test('a galaxy\'s view from above made after its map was opened: shown while it 
     const g = of(); run(cmd.setGalaxy(w, id, { ...g, pitch: g.pitch + 4 } as never)); assert.notEqual(galaxyShapeKey(of()), face.shape); assert.equal(of().design!.face, undefined);
     w.applyDiffs(db.undo()!.diffs); assert.deepEqual(of().design!.face, face);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+/** A graphics card that says yes to everything and draws nothing. */
+function yesCard(): Card6 {
+  const names = new Map<string, number>(), says: Record<string, (...a: unknown[]) => unknown> = {
+    isContextLost: () => false, getError: () => 0, getParameter: () => 16384, getExtension: () => ({}), checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE, clientWaitSync: () => gl.ALREADY_SIGNALED,
+    getProgramParameter: (_, what) => (what === gl.ACTIVE_UNIFORMS ? 0 : true), getShaderParameter: () => true,
+  };
+  const gl = new Proxy({}, { get: (_, k) => { const n = String(k); if (/^[A-Z][A-Z0-9_]*$/.test(n)) { if (!names.has(n)) names.set(n, names.size + 1); return names.get(n); } return says[n] ?? (n.startsWith('create') || n === 'fenceSync' ? () => ({}) : () => undefined); } }) as unknown as WebGL2RenderingContext;
+  return new Card6(gl);
+}
+
+test('a soft picture is finished however little of its work fits into a slice', async () => {
+  // (D3023: its last small jobs, the tint's among them, that did not fit into the slice it was made in were never done: the map waited for ever)
+  const tinted: GalaxySettings = { ...STUDIO, design: { ...STUDIO.design!, touches: [{ id: 1, what: 'tint', tint: '#46c8c0', size: 8000, strength: 0.5, soft: 0.5, pts: [0, 0, 20000, 0] }] } };
+  for (const g of [STUDIO, tinted]) {
+    const one = new Galaxy6(yesCard(), 'one', plan6Of(g), { soft: SOFT, ...TINY }, false, false, 'soft');
+    while (!one.times.softGround) await new Promise((r) => setTimeout(r, 20));
+    for (let n = 0; n < 20000 && !one.now; n++) one.work(40, () => 1e-3);
+    assert.ok(one.now, `${one.waits}`); one.free();
+  }
 });

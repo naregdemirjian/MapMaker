@@ -18,8 +18,12 @@ export const TINY: { draft: Fine6; whole: Fine6 } = {
   whole: { ground: 256, gas: 1536, warm: 384, past: 256, lights: 384, clusters: 0.02 },
 };
 
-/** The galaxy small pictures are taken of (galaxy6-small.ts). */
-const SMALL: Fine6 = { ground: 512, gas: 1024, warm: 512, past: 512, lights: 1024 };
+/**
+ * The galaxy small pictures are taken of (galaxy6-small.ts), in sizes that keep the law of `Fine6` (D3023). Until then the gas had
+ * 1024 cells and the lights 1024, which do not: of such a galaxy only the lower left three quarters were weighed, and the light its
+ * thin gas glows by and the widths of its pink clouds lay a third too large, out of place: dark red veils off the arms.
+ */
+const SMALL: Fine6 = { ground: 512, gas: 1536, warm: 768, past: 512, lights: 1152 };
 export const small6 = (): Fine6 => (on?.whole.clusters ? on.draft : SMALL);
 
 /**

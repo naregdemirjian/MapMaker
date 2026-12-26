@@ -1808,7 +1808,8 @@ async function main(): Promise<void> {
     assert.deepEqual(kept.design.touches.map((t: { what: string }) => t.what), ['birth', 'birth', 'dust', 'dust', 'tint']);
     // The same at every size: the picture at twice the size, halved, as the picture at once; the strokes far more than the difference.
     const cam = { lon: -60, lat: 89.9, zoom: 0, rotation: 0, projection: 'equirectangular' };
-    const still = (g: unknown, w: number, hh: number) => h.hook<number[]>('galaxyStill', g, cam, w, hh, 16);
+    // (D3023: with look 6 on, the small pictures of a galaxy made for them.)
+    const still = (g: unknown, w: number, hh: number) => h.hook<number[]>(LOOK6 ? 'galaxySmall' : 'galaxyStill', g, cam, w, hh, 16);
     const W2 = 320, H2 = 200, small = await still(kept, W2, H2), big = await still(kept, W2 * 2, H2 * 2);
     const bare = await still({ ...kept, design: { ...kept.design, touches: undefined } }, W2, H2);
     // (In blocks of 8 pixels (16 in the big one), so that the pictures' own grain, which differs with the size, averages

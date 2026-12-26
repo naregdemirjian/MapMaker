@@ -5,9 +5,12 @@
 // (galaxy6-make.ts). From the study's kit: make5.composition, make6.middle, make7.composition7, make8.sheets, light8.
 import { every, keep, keptFields, near, several, soften } from './galaxy6-fields.ts';
 import { SPIN } from './galaxy6-flow.ts';
-import { small6 } from './galaxy6-light.ts';
+import { small6, takenIn } from './galaxy6-light.ts';
+import { nearLine, placesOf, type Places, sideOf, sideways, smooth } from './galaxy6-lines.ts';
 import { pn, uni } from './galaxy6-lots.ts';
 import { wander, type Course6 } from './galaxy6-courses.ts';
+import { bornBy, knotsOf, type Region6, scatteredOf } from './galaxy6-regions.ts';
+import { ringsLaid } from './galaxy6-rings.ts';
 import { EXT, RADIUS, type Make6 } from './galaxy6-settings.ts';
 
 /** Cells a side of the foundation (a draft's has fewer); of the slow field that bends the flows. */
@@ -19,60 +22,14 @@ export interface Foundation6 {
   sheet: Float32Array;
   /** The radius with its ragged rim; how cold the gas is (1: in threads); how freely stars are born; how unevenly gas is lifted. */
   more: Float32Array;
-  /** The old light's wave on the arms; how unevenly far the rim reaches; the mottling of the stars of middle age; nothing. */
+  /** The old light's wave on the arms; how unevenly far the rim reaches; the mottling of the stars of middle age; the rings' old light (D3023). */
   lights: Float32Array;
   /** Two numbers a cell, BENDS a side: how the places are bent at which the flows are looked up (units). */
   bends: Float32Array;
+  /** (Only with rings, D3023) How many stars are born in them (1: as on the ridge of one of the Milky Way's arms). */
+  born?: Float32Array;
 }
 
-const smooth = (x: number): number => { const t = x < 0 ? 0 : x > 1 ? 1 : x; return t * t * (3 - 2 * t); };
-/** Cells a side of the blocks a line is looked for in: some 0.6 units (fewer cells make no quicker blocks). */
-const blockOf = (N: number): number => Math.max(Math.min(N / 64, 16), 4);
-/** Cells a side of a square of numbers. */
-const sideOf = (a: ArrayLike<number>): number => Math.round(Math.sqrt(a.length));
-/** Places of the cells (as they are, or pushed about), and for each block of cells the middle and half the breadth of its places. */
-interface Places { x: Float32Array; y: Float32Array; box: Float32Array }
-function placesOf(x: Float32Array, y: Float32Array): Places {
-  const N = sideOf(x), BLOCK = blockOf(N), B = N / BLOCK, box = new Float32Array(B * B * 3);
-  for (let b = 0; b < B * B; b++) {
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const j0 = Math.floor(b / B) * BLOCK, i0 = (b % B) * BLOCK;
-    for (let j = j0; j < j0 + BLOCK; j++) for (let i = i0; i < i0 + BLOCK; i++) { const c = j * N + i, u = x[c], v = y[c]; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; }
-    box[b * 3] = (x0 + x1) / 2; box[b * 3 + 1] = (y0 + y1) / 2; box[b * 3 + 2] = Math.sqrt((x1 - x0) ** 2 + (y1 - y0) ** 2) / 2;
-  }
-  return { x, y, box };
-}
-/** For every cell nearer than `reach` to a line: the point of the line before the nearest place on it, how far on from that (0 to 1), and how far off the cell lies. */
-function nearLine(px: ArrayLike<number>, py: ArrayLike<number>, n: number, reach: number, p: Places, each: (cell: number, i: number, t: number, d: number) => void): void {
-  const N = sideOf(p.x), BLOCK = blockOf(N), B = N / BLOCK, few = new Int32Array(n);
-  let step = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-  for (let i = 0; i < n; i++) { const x = px[i], y = py[i]; if (i) { const u = x - px[i - 1], v = y - py[i - 1]; step = Math.max(step, Math.sqrt(u * u + v * v)); } if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  for (let b = 0; b < B * B; b++) {
-    const cx = p.box[b * 3], cy = p.box[b * 3 + 1], h = p.box[b * 3 + 2], room = reach + h; let least = 1e9, m = 0;
-    if (cx < x0 - room || cx > x1 + room || cy < y0 - room || cy > y1 + room) continue;
-    for (let i = 0; i < n; i++) { const u = px[i] - cx, v = py[i] - cy, q = u * u + v * v; if (q < least) least = q; }
-    least = Math.sqrt(least); if (least > reach + h + step) continue;
-    const far = (least + 2 * h + step) ** 2; for (let i = 0; i < n; i++) { const u = px[i] - cx, v = py[i] - cy; if (u * u + v * v <= far) few[m++] = i; }
-    const j0 = Math.floor(b / B) * BLOCK, i0 = (b % B) * BLOCK;
-    for (let j = j0; j < j0 + BLOCK; j++) for (let e = i0; e < i0 + BLOCK; e++) {
-      const c = j * N + e, x = p.x[c], y = p.y[c]; let best = 1e9, k = 0;
-      for (let q = 0; q < m; q++) { const i = few[q], u = px[i] - x, v = py[i] - y, w = u * u + v * v; if (w < best) { best = w; k = i; } }
-      // (then along the two stretches that meet at the nearest point)
-      let at = Math.min(k, n - 2), t = k - at;
-      for (let q = k - 1; q <= k; q++) {
-        if (q < 0 || q >= n - 1) continue;
-        const u = px[q + 1] - px[q], v = py[q + 1] - py[q], f = Math.min(Math.max(((x - px[q]) * u + (y - py[q]) * v) / (u * u + v * v || 1), 0), 1), gx = x - px[q] - f * u, gy = y - py[q] - f * v, w = gx * gx + gy * gy;
-        if (w <= best) { best = w; at = q; t = f; }
-      }
-      const d = Math.sqrt(best); if (d <= reach) each(c, at, t, d);
-    }
-  }
-}
-/** A line's sideways direction at each of its points (length 1): to the left of its way. */
-function sideways(x: ArrayLike<number>, y: ArrayLike<number>, n: number): [Float64Array, Float64Array] {
-  const a = new Float64Array(n), b = new Float64Array(n);
-  for (let i = 0; i < n; i++) { const p = Math.max(i - 1, 0), q = Math.min(i + 1, n - 1), u = x[q] - x[p], v = y[q] - y[p], l = Math.hypot(u, v) || 1; a[i] = -v / l; b[i] = u / l; }
-  return [a, b];
-}
 /** The mean round each ring, smoothed (`w`: how many rings), as a function of the radius; `per` rings a unit. */
 function rings(a: Float32Array, R: Float32Array, per: number, w: number): (r: number) => number {
   const m = Math.ceil(30 * per), s = new Float64Array(m), c = new Float64Array(m), o = new Float64Array(m), r = Math.ceil(4 * w);
@@ -144,7 +101,7 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
   if (g.barGas > 0) { const [much, dx, dy] = barLanes(s, still); for (let c = 0; c < n2; c++) { sig[c] += much[c]; DX[c] += dx[c]; DY[c] += dy[c]; } }
   if (g.heart > 0) { const [much] = heart(s, N); for (let c = 0; c < n2; c++) sig[c] += much[c]; }
 
-  const rim = g.shells > 0 ? shells(s, pushed, sig) : null;
+  const blown = g.shells > 0 ? shells(s, pushed, sig) : null, rim = blown?.rim;
 
   // How strongly it is stirred: more by the arms and in the inner disc, less toward the rim, wandering. The gas's sheets, and how deep they are.
   const [stir, deeper] = keptFields(N, lot + 64, near(2), near(1.5)), [a, b] = keptFields(N, lot + 81, several([0.88, 1.5], [0.45, 0.6], [0.15, 0.25]), several([0.88, 1.2], [0.45, 0.5], [0.15, 0.22])), [mottle, patch] = keptFields(N, lot + 301, several([0.7, 1.6], [0.6, 0.5], [0.4, 0.15]), several([0.75, 0.9], [0.66, 0.35]));
@@ -171,8 +128,11 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
     more[o + 3] = Math.exp(s.lifted.patch * patch[c] - 0.5 * s.lifted.patch ** 2);
     lights[o] = wave[c] / Math.max(ringWave(r), 1e-6); lights[o + 1] = (0.8 * (X[c] * ca + Y[c] * sa)) / r + uneven[c]; lights[o + 2] = mot[c];
   }
-  if (t.born[2] < 1) elsewhere(s, plan, more, Rr);
-  return { plan, sheet, more, lights, bends: bendsOf(s) };
+  if (t.born[2] < 1) elsewhere(s, plan, more, Rr, blown?.left ?? null);
+  // (last of all, so that everything else is as it is without them)
+  if (s.faded) for (let c = 0; c < n2; c++) plan[c * 4] *= s.faded;
+  const born = s.rings?.length ? ringsLaid(s, still, { plan, more, lights }) : undefined;
+  return { plan, sheet, more, lights, bends: bendsOf(s), ...(born ? { born } : {}) };
 }
 /**
  * The great shells of a galaxy that hardly turns (D3020): the young of some ten million years ago have blown the gas about
@@ -180,37 +140,63 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
  * Nothing shears them apart, so they are what gives such a galaxy its shape. `sig` is changed; back comes where the rims are.
  */
 const SHELLS = 11;
-function shells(s: Make6, p: Places, sig: Float32Array): Float32Array {
-  const N = sideOf(sig), D = (2 * EXT) / N, rim = new Float32Array(N * N), [torn, thick] = keptFields(N, s.lot * 1000 + 404, several([0.8, 3], [0.5, 1.3], [0.2, 0.6]), near(2)), u = (i: number, k: number): number => uni(i, 0, k, s.lot * 1000 + 95);
-  for (let i = 0; i < SHELLS; i++) {
+interface Shell { a: number; x: number; y: number; flat: number; lie: number; side: number; much: number; /** How thin and whole its rim is (those of a small galaxy's burst). */ fine: number }
+function shellsOf(s: Make6): Shell[] {
+  const few = s.births.regions ?? 0, out: Shell[] = [];
+  if (few < 1) for (let i = 0; i < SHELLS; i++) {
+    const u = (k: number): number => uni(i, 0, k, s.lot * 1000 + 95);
     // (few great ones, more small ones; spread over the disc, not in its very middle)
-    const a = 1.1 * (1 - 0.84 * u(i, 0)) ** -0.62, r = 1.5 + 9.5 * Math.sqrt((i + u(i, 1)) / SHELLS), way = 2.39996 * i + 6.2832 * u(0, 2) + 0.9 * u(i, 3), x = s.gas.at[0] + r * Math.cos(way), y = s.gas.at[1] + r * Math.sin(way);
-    const flat = 0.7 + 0.3 * u(i, 4), lie = 3.1416 * u(i, 5), c0 = Math.cos(lie), s0 = Math.sin(lie), side = 6.2832 * u(i, 6), much = s.gas.shells * (0.6 + 0.4 * u(i, 7)), far = 1.9 * a, [i0, i1, j0, j1] = [x - far, x + far, y - far, y + far].map((v) => Math.min(Math.max(Math.round((v + EXT) / D), 0), N));
+    const a = 1.1 * (1 - 0.84 * u(0)) ** -0.62, r = 1.5 + 9.5 * Math.sqrt((i + u(1)) / SHELLS), way = 2.39996 * i + 6.2832 * uni(0, 0, 2, s.lot * 1000 + 95) + 0.9 * u(3);
+    out.push({ a, x: s.gas.at[0] + r * Math.cos(way), y: s.gas.at[1] + r * Math.sin(way), flat: 0.7 + 0.3 * u(4), lie: 3.1416 * u(5), side: 6.2832 * u(6), much: s.gas.shells * (0.6 + 0.4 * u(7)) * (1 - few), fine: 0 });
+  }
+  if (few > 0) {
+    // (D3024: a small galaxy's few regions have blown them, each several, one through another, and lie by their rims; those of a burst in the middle reach far out past its stars)
+    const middle = smooth(1.6 * s.births.born[0]), by = (list: readonly Region6[], kind: number, of: ReadonlyArray<readonly [number, number]>, share: number, fine: number): void => { if (share > 0) of.forEach(([n, size], i) => {
+      const u = (k: number): number => uni(i, kind, k, s.lot * 1000 + 95), r = list[n], a = size * (0.8 + 0.45 * u(0)), way = 2.39996 * i + 6.2832 * uni(0, kind, 2, s.lot * 1000 + 95) + 0.9 * u(3), far = a * (0.5 + 0.45 * u(1));
+      out.push({ a, x: r.x + far * Math.cos(way), y: r.y + far * Math.sin(way), flat: 0.62 + 0.38 * u(4), lie: 3.1416 * u(5), side: 6.2832 * u(6), much: s.gas.shells * (0.7 + 0.3 * u(7)) * few * share, fine });
+    }); }, c = s.births.core, wide = scatteredOf(s);
+    by(knotsOf(s), 1, [[0, 1.55 * c], [1, 1.15 * c], [0, 0.95 * c], [1, 0.7 * c], [0, 0.6 * c], [2, 0.75 * c], [3, 0.7 * c], [1, 0.42 * c], [0, 0.36 * c]], middle, few);
+    by(wide, 2, [[0, 2.4], [1, 1.9], [0, 1.4], [2, 1.7], [3, 1.6], [1, 1.1], [4, 1.5], [5, 1.3], [2, 0.9]], 1 - middle, 0);
+  }
+  return out;
+}
+/** What they do to the gas (`sig` is changed): where their rims are; and (small galaxies) how much gas they leave of what was there, for what is laid later. */
+function shells(s: Make6, p: Places, sig: Float32Array): { rim: Float32Array; left: Float32Array | null } {
+  const N = sideOf(sig), D = (2 * EXT) / N, rim = new Float32Array(N * N), [torn, thick] = keptFields(N, s.lot * 1000 + 404, several([0.8, 3], [0.5, 1.3], [0.2, 0.6]), near(2)), left = s.births.regions ? new Float32Array(N * N).fill(1) : null;
+  for (const { a, x, y, flat, lie, side, much, fine } of shellsOf(s)) {
+    const c0 = Math.cos(lie), s0 = Math.sin(lie), far = 1.9 * a, [i0, i1, j0, j1] = [x - far, x + far, y - far, y + far].map((v) => Math.min(Math.max(Math.round((v + EXT) / D), 0), N));
     for (let j = j0; j < j1; j++) for (let k = i0; k < i1; k++) {
       const c = j * N + k, dx = p.x[c] - x, dy = p.y[c] - y, v = dx * c0 + dy * s0, w = (dy * c0 - dx * s0) / flat, q = (Math.sqrt(v * v + w * w) / a) * (1 + 0.17 * torn[c]); if (q > 1.6) continue;
-      const wide = 0.12 * (1 + 0.4 * thick[c]) + 0.03, up = Math.exp(-0.5 * ((q - 1) / wide) ** 2) * smooth(0.55 + 0.6 * Math.cos(Math.atan2(dy, dx) - side) + 0.5 * thick[c]) * smooth(0.45 + 0.9 * torn[c]), hollow = 1 - smooth((q - 0.62) / 0.4);          // (torn into patches: whole, a rim was a dark stroke, D3022)
-      sig[c] *= (1 - 0.88 * much * hollow) * (1 + 2.6 * much * up); rim[c] = Math.max(rim[c] * (1 - much * hollow), much * up);
+      const wide = (0.12 * (1 + 0.4 * thick[c]) + 0.03) * (1 - 0.6 * fine), up = Math.exp(-0.5 * ((q - 1) / wide) ** 2) * smooth(0.55 + 0.25 * fine + 0.6 * Math.cos(Math.atan2(dy, dx) - side) + 0.5 * thick[c]) * smooth(0.45 + 0.35 * fine + 0.9 * torn[c]) * (1 + fine), hollow = 1 - smooth((q - 0.62) / 0.4);          // (torn into patches: whole, a rim was a dark stroke, D3022)
+      sig[c] *= (1 - 0.88 * much * hollow) * (1 + 2.6 * much * up); rim[c] = Math.max(rim[c] * (1 - much * hollow), much * up); if (left) left[c] *= (1 - 0.88 * much * hollow) * (1 + 2.6 * much * up);
     }
   }
-  return rim;
+  return { rim, left };
 }
 /**
  * Stars born elsewhere than on the arms (the studio's dial, D918; here D3020): crowded in the middle, or scattered over
- * the disc in clumps, drawn out along its long way. Each has the share the shape gives it, whatever gas lies there.
+ * the disc in clumps, drawn out along its long way. Each has the share the shape gives it, whatever gas lies there. (D3024:
+ * in a small galaxy both are its few unequal regions, over what little is born all along its body. `left`: how much gas its shells leave.)
  */
-function elsewhere(s: Make6, plan: Float32Array, more: Float32Array, Rr: Float32Array): void {
+function elsewhere(s: Make6, plan: Float32Array, more: Float32Array, Rr: Float32Array, left: Float32Array | null): void {
   const b = s.births, N = sideOf(Rr), [X, Y, R] = cellsOf(N), [clump, torn] = keptFields(N, s.lot * 1000 + 402, several([1, 1.6], [0.5, 0.6]), several([0.35, 0.3], [0.7, 0.7])), [gx, gy] = s.gas.at, c0 = Math.cos(b.axis[0]), s0 = Math.sin(b.axis[0]), all = [0, 0, 0];
-  const heap = new Float32Array(N * N), wide = new Float32Array(N * N), blaze = s.gas.blaze ?? 0, small = small6(s.unit), knots = small > 0 ? keptFields(N, s.lot * 1000 + 403, near(3), near(3))[0] : null;
+  const heap = new Float32Array(N * N), wide = new Float32Array(N * N), blaze = s.gas.blaze ?? 0, taken = s.gas.taken ?? 0, small = small6(s.unit), few = b.regions ?? 0, knots = small > 0 && few < 1 ? keptFields(N, s.lot * 1000 + 403, near(3), near(3))[0] : null;
+  const inner = few > 0 ? bornBy(knotsOf(s)) : null, outer = few > 0 ? bornBy(scatteredOf(s)) : null, edges = few > 0 ? keptFields(N, s.lot * 1000 + 405, several([0.8, 1.6], [0.6, 0.6]), near(2))[0] : null, cb = Math.cos(s.bar.angle), sb = Math.sin(s.bar.angle), B = Math.max(s.light.barLong * s.bar.half, 3);
   for (let c = 0; c < N * N; c++) {
     // (a burst feeds on gas that has gathered there)
-    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q + (knots ? (7.5 * knots[c] - 4) * small : 0)); if (blaze > 0) plan[c * 4] *= 1 - 0.9 * blaze * (1 - Math.exp(-((q / 2) ** 2)));
-    plan[c * 4] += 50 * b.born[0] * Math.exp(-((q / 1.4) ** 2)) * Math.exp((0.6 + 0.8 * blaze) * torn[c]);
+    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q + (knots ? (7.5 * knots[c] - 4) * small : 0)); if (blaze > 0) plan[c * 4] *= 1 - 0.9 * blaze * (1 - Math.exp(-((q / (2 + 0.4 * few + 2.5 * (1 - small) * takenIn(s.unit))) ** 2)));
+    plan[c * 4] += 50 * b.born[0] * (1 - 0.8 * taken) * Math.exp(-((q / 1.4) ** 2)) * Math.exp((0.6 + 0.8 * (blaze + taken)) * torn[c]) * (left ? left[c] : 1);
     const x = X[c] - gx, y = Y[c] - gy, u = x * c0 + y * s0, v = (y * c0 - x * s0) / b.axis[1];
     heap[c] = in_; wide[c] = Math.exp(-Math.sqrt(u * u + v * v) / b.far + 1.1 * clump[c]) * smooth((b.out - Rr[c]) / b.fade);
+    if (inner && outer && edges) {
+      const ub = X[c] * cb + Y[c] * sb, vb = Y[c] * cb - X[c] * sb, near = 0.2 * Math.exp((-1.9 * Math.hypot(ub, vb / 0.5)) / b.core) + inner(X[c], Y[c], edges[c]), far = (0.03 * Math.exp(-Math.sqrt(u * u + v * v) / b.far + 1.1 * clump[c]) + 0.1 * Math.exp(-0.5 * ((ub / (0.8 * B)) ** 2 + (vb / (0.3 * B)) ** 2)) + outer(X[c], Y[c], edges[c])) * smooth((b.out - Rr[c]) / b.fade);
+      heap[c] = heap[c] ** (1 - few) * near ** few; wide[c] = wide[c] ** (1 - few) * (far * Math.exp(0.5 * clump[c])) ** few;
+    }
     const gas = plan[c * 4] ** b.power; all[0] += gas * heap[c]; all[1] += gas * wide[c]; all[2] += gas * more[c * 4 + 2];
   }
   const k = b.born.map((v, i) => (all[i] > 0 ? (v * all[2]) / all[i] : 0)); if (!(all[2] > 0)) { k[0] = b.born[0]; k[1] = b.born[1]; }
-  for (let c = 0; c < N * N; c++) more[c * 4 + 2] = k[0] * heap[c] + k[1] * wide[c] + b.born[2] * more[c * 4 + 2];
+  const bits = b.born[2] * (1 - 0.7 * few * Math.min(s.gas.shells, 1));
+  for (let c = 0; c < N * N; c++) more[c * 4 + 2] = k[0] * heap[c] + k[1] * wide[c] + bits * more[c * 4 + 2];
 }
 /** How the places are bent at which the flows are looked up. */
 const bendsOf = (s: Make6): Float32Array => keep(BENDS, `bends ${s.lot} ${s.bend}`, () => {

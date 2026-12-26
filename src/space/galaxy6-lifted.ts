@@ -9,7 +9,7 @@ import type { Card6, MakeJob, Pic, Value } from './galaxy6-card.ts';
 import { quantile, soften } from './galaxy6-fields.ts';
 import { gauss, pn, uni } from './galaxy6-lots.ts';
 import { FULL_VS, HEAD, NOISE } from './galaxy6-glsl.ts';
-import { WEIGH } from './galaxy6-make.ts';
+import { WEIGH, type Born6 } from './galaxy6-make.ts';
 import type { Eye6 } from './galaxy6-photo.ts';
 import { FLARE_FROM } from './galaxy-side.ts';
 import { bendMost, type Side6 } from './galaxy6-own.ts';
@@ -59,21 +59,23 @@ void main() {
 /**
  * How gas is lifted over each place (WEIGH cells a side): of the fringe how much (of the dust's column) and by what height it
  * thins out; the same of what is thrown up. The places are chosen by lot where gas lies and stars were born of late (`recent`: their masses).
+ * `mine`: the galaxy's own alone, where something is painted by hand (D3023): the places are chosen by that, so that no stroke
+ * moves any of them; where dust was taken away less is lifted.
  */
-export function liftedMap(s: Make6, dust: Float32Array, recent: Float32Array): Float32Array {
-  const n = WEIGH, k = n / (2 * EXT), wide = s.lifted.high / 0.16, col = soften(dust, n, 0.3 * k), born = soften(recent, n, 0.22 * k), ring: number[] = [], gas: number[] = [], out = new Float32Array(4 * n * n), lot = s.lot * 1000 + 760;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.hypot(i + 0.5 - n / 2, j + 0.5 - n / 2) / k; if (r > 4 && r < 9) { ring.push(born[j * n + i]); gas.push(col[j * n + i]); } }
+export function liftedMap(s: Make6, dust: Float32Array, recent: Float32Array, mine?: { dust: Float32Array; recent: Float32Array }): Float32Array {
+  const n = WEIGH, k = n / (2 * EXT), wide = s.lifted.high / 0.16, col = soften(dust, n, 0.3 * k), born = soften(recent, n, 0.22 * k), col0 = mine ? soften(mine.dust, n, 0.3 * k) : col, born0 = mine ? soften(mine.recent, n, 0.22 * k) : born, ring: number[] = [], gas: number[] = [], out = new Float32Array(4 * n * n), lot = s.lot * 1000 + 760;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.hypot(i + 0.5 - n / 2, j + 0.5 - n / 2) / k; if (r > 4 && r < 9) { ring.push(born0[j * n + i]); gas.push(col0[j * n + i]); } }
   const usual = quantile(ring, 0.8) || 1, median = quantile(gas, 0.5), sum = new Float64Array(n * n); let all = 0;
   for (let c = 0; c < n * n; c++) {
     const young = born[c] / (usual + born[c]), x = (c % n) / k - EXT, y = Math.floor(c / n) / k - EXT, u = Math.min(Math.max(0.38 + 0.42 * pn(x / 2.3 + 0.37, y / 2.3 + 0.61, 0.5, lot) + 0.4 * pn(x / 0.8 + 0.21, y / 0.8 + 0.43, 0.5, lot + 1), 0), 1), v = u * u;
     out[4 * c] = s.lifted.share * col[c] * (0.2 + 0.8 * young) * (0.1 + 2.9 * v); out[4 * c + 1] = s.lifted.high * (PLACES.low[0] + (PLACES.low[1] - PLACES.low[0]) * v); out[4 * c + 3] = s.lifted.high;
-    all += (Math.min(col[c], median) * young * (x * x + y * y)) / (x * x + y * y + 16); sum[c] = all;
+    all += (Math.min(col0[c], median) * (mine ? born0[c] / (usual + born0[c]) : young) * (x * x + y * y)) / (x * x + y * y + 16 * (1 - 0.95 * (s.gas.taken ?? 0))); sum[c] = all;
   }
   if (!(all > 0)) return out;
   const P = PLACES, many = Math.max(Math.round(P.many * Math.min(s.unit, 1.4)), P.least), up = new Float32Array(n * n), tall = new Float32Array(n * n);
   for (let i = 0; i < many; i++) {
     const U = (m: number): number => uni(i, m, 0, lot + 2), want = U(0) * all; let a = 0, b = n * n - 1; while (a < b) { const m = (a + b) >> 1; if (sum[m] < want) a = m + 1; else b = m; }
-    const cx = (a % n) + U(1), cy = Math.floor(a / n) + U(2), far = P.size * wide * (0.55 + 1.1 * U(3) ** 1.5) * k, flat = 0.5 + 0.5 * U(4), lie = Math.PI * U(5), c0 = Math.cos(lie), s0 = Math.sin(lie), much = P.much * s.lifted.share * median * Math.exp(0.8 * gauss(i, 6, 0, lot + 2) - 0.32), high = s.lifted.high * Math.min(P.high * Math.exp(P.uneven * gauss(i, 8, 0, lot + 2)), P.most), R = Math.ceil(2.6 * far);
+    const cx = (a % n) + U(1), cy = Math.floor(a / n) + U(2), far = P.size * wide * (0.55 + 1.1 * U(3) ** 1.5) * k, flat = 0.5 + 0.5 * U(4), lie = Math.PI * U(5), c0 = Math.cos(lie), s0 = Math.sin(lie), much = P.much * s.lifted.share * median * Math.exp(0.8 * gauss(i, 6, 0, lot + 2) - 0.32) * (mine ? Math.min(col[a] / Math.max(col0[a], 1e-9), 1) : 1), high = s.lifted.high * Math.min(P.high * Math.exp(P.uneven * gauss(i, 8, 0, lot + 2)), P.most), R = Math.ceil(2.6 * far);
     for (let y = Math.max(Math.floor(cy) - R, 0); y <= Math.min(Math.floor(cy) + R, n - 1); y++) for (let x = Math.max(Math.floor(cx) - R, 0); x <= Math.min(Math.floor(cx) + R, n - 1); x++) {
       const dx = x + 0.5 - cx, dy = y + 0.5 - cy, v = dx * c0 + dy * s0, w = (dy * c0 - dx * s0) / flat, q = (v * v + w * w) / far ** 2; if (q > 6) continue;
       const c = y * n + x, g = much * Math.exp(-0.5 * q * (1 + q)); up[c] += g; tall[c] += g * high;
@@ -82,6 +84,8 @@ export function liftedMap(s: Make6, dust: Float32Array, recent: Float32Array): F
   for (let c = 0; c < n * n; c++) if (up[c] > 1e-6) { out[4 * c + 2] = up[c]; out[4 * c + 3] = tall[c] / up[c]; }
   return out;
 }
+/** The map of a galaxy that is made. */
+export const liftedOf = (s: Make6, m: { dust: Float32Array; mine?: Float32Array; births: Pick<Born6, 'recent' | 'mine'> }): Float32Array => liftedMap(s, m.dust, m.births.recent, m.births.mine ? { dust: m.mine ?? m.dust, recent: m.births.mine.recent } : undefined);
 /** That map times how unevenly gas is lifted (the ground's fourth number). */
 export const OVER_FS = `${HEAD}uniform sampler2D u_map, u_more; out vec4 o;
 void main() { o = texelFetch(u_map, ivec2(gl_FragCoord.xy), 0); o.x *= textureLod(u_more, gl_FragCoord.xy / vec2(textureSize(u_map, 0)), 0.0).w; }`;

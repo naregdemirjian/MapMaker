@@ -45,29 +45,14 @@ float left(float glow, float deep) {
 /** The most sizes of flow a parcel is carried by. */
 export const MOST_SIZES = 20;
 
-/**
- * A parcel's way (plan, B). From its number it finds its place, takes the gas laid there, and is carried a short way by
- * each size of flow, the largest first, and twice by the arms' own pull to their lanes. (The kit's `flow7.carry`; the
- * test of it: kit5/card/.) `carried`: false where there is no gas; else where it comes to lie, how much gas it brings, its height.
- */
-const CARRY = `
-uniform int u_no, u_laneO, u_lane2O, u_nt, u_l;
+/** What the flows' programs ask. */
+export const FLOWS = `uniform int u_no, u_laneO, u_lane2O, u_nt, u_l;
 uniform float u_x0, u_y0, u_q, u_share, u_dr, u_wand, u_swirl, u_wid, u_lane2, u_zc, u_dz, u_soft; uniform uint u_seed;
 uniform sampler2D u_plan, u_bends, u_tab;
 uniform float u_L[${MOST_SIZES}], u_zsc[${MOST_SIZES}]; uniform mat3 u_R[${MOST_SIZES}]; uniform vec3 u_off[${MOST_SIZES}];
-vec4 plan(vec2 p) { return textureLod(u_plan, (p + EXT) / (2.0 * EXT), 0.0); }
-bool carried(int ii, int jj, out vec2 p, out float w, out float zj) {
-  uint h = hsh(ii, jj, u_l, u_seed + 77u); w = zj = 0.0;
-  p = vec2(u_x0, u_y0) + (vec2(ii, jj) + vec2(float(h & 1023u), float((h >> 10) & 1023u)) / 1023.0) * u_q;
-  if (dot(p, p) > 380.0) return false;
-  vec4 m0 = plan(p); w = m0.x * u_share; if (w < 2.5e-5) return false;
-  float st = m0.y; zj = u_zc + (float((h >> 20) & 1023u) / 1023.0 - 0.5) * u_dz;
-  for (int o = 0; o <= u_no; o++) {
-    // the lanes gather their gas once more before the smallest flows net them, here a crisp lane, there a feathered one
-    if (o == u_lane2O && u_lane2 > 0.0) { float q1 = pn(vec3(p.x / 1.3 + 13.7, p.y / 1.3 + 4.9, 0.5), u_seed + 905u); p += u_lane2 * clamp(0.55 + 0.7 * q1, 0.1, 1.0) * plan(p).zw; }
-    if (o == u_laneO) p += plan(p).zw;
-    if (o == u_no) break;
-    // where the flow is looked up is bent by a slow field and wound by the turning
+`;
+/** One size of flow (the `o`-th) carries a parcel on, `st` times as strongly as it does the gas in an arm (`wide`: how wide each strand is). */
+export const FLOWN = (wide: string): string => `    // where the flow is looked up is bent by a slow field and wound by the turning
     vec2 b = textureLod(u_bends, (p + EXT) / (2.0 * EXT), 0.0).xy;
     float L = u_L[o], r = length(p) + 1e-6, t = r / u_dr; int it = min(int(t), u_nt - 2); float ft = t - float(it);
     vec4 t0 = texelFetch(u_tab, ivec2(it, o), 0), t1 = texelFetch(u_tab, ivec2(it + 1, o), 0); float ph = mix(t0.x, t1.x, ft), s = t0.y, am = mix(t0.z, t1.z, ft);
@@ -79,9 +64,28 @@ bool carried(int ii, int jj, out vec2 p, out float w, out float zj) {
     p += k * (dd + w3 * vec2(-dd.y, dd.x));
     if (u_wid > 0.0) {
       uint h2 = hsh(ii + 7919 * o, jj, u_l, u_seed + 78u), h3 = hsh(jj, ii + 7919 * o, u_l, u_seed + 79u);
-      p += u_wid * L * 2.0 * (vec2(float((h2 & 1023u) + ((h2 >> 10) & 1023u)), float((h3 & 1023u) + ((h3 >> 10) & 1023u))) / 1023.0 - 1.0);
+      p += ${wide} * L * 2.0 * (vec2(float((h2 & 1023u) + ((h2 >> 10) & 1023u)), float((h3 & 1023u) + ((h3 >> 10) & 1023u))) / 1023.0 - 1.0);
     }
-  }
+`;
+/**
+ * A parcel's way (plan, B). From its number it finds its place, takes the gas laid there, and is carried a short way by
+ * each size of flow, the largest first, and twice by the arms' own pull to their lanes. (The kit's `flow7.carry`; the
+ * test of it: kit5/card/.) `carried`: false where there is no gas; else where it comes to lie, how much gas it brings, its height.
+ */
+const CARRY = `
+${FLOWS}vec4 plan(vec2 p) { return textureLod(u_plan, (p + EXT) / (2.0 * EXT), 0.0); }
+bool carried(int ii, int jj, out vec2 p, out float w, out float zj) {
+  uint h = hsh(ii, jj, u_l, u_seed + 77u); w = zj = 0.0;
+  p = vec2(u_x0, u_y0) + (vec2(ii, jj) + vec2(float(h & 1023u), float((h >> 10) & 1023u)) / 1023.0) * u_q;
+  if (dot(p, p) > 380.0) return false;
+  vec4 m0 = plan(p); w = m0.x * u_share; if (w < 2.5e-5) return false;
+  float st = m0.y; zj = u_zc + (float((h >> 20) & 1023u) / 1023.0 - 0.5) * u_dz;
+  for (int o = 0; o <= u_no; o++) {
+    // the lanes gather their gas once more before the smallest flows net them, here a crisp lane, there a feathered one
+    if (o == u_lane2O && u_lane2 > 0.0) { float q1 = pn(vec3(p.x / 1.3 + 13.7, p.y / 1.3 + 4.9, 0.5), u_seed + 905u); p += u_lane2 * clamp(0.55 + 0.7 * q1, 0.1, 1.0) * plan(p).zw; }
+    if (o == u_laneO) p += plan(p).zw;
+    if (o == u_no) break;
+${FLOWN('u_wid')}  }
   if (u_soft > 0.0) {
     // gas leaves a line on the side it is carried to by the turning: that side is soft, the other sharp
     float f = (float((ii & 1) + 2 * (jj & 1) + 4 * (u_l & 1)) + float((h >> 5) & 1023u) / 1024.0) / 8.0;
@@ -129,6 +133,8 @@ void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID
 
 /** The most cells to each side a blur reaches. */
 export const MOST_REACH = 40;
+/** The most a picture's numbers hold. Where flows fold, gas can pile up beyond it in one cell (seen in a burst, whose gas is dense; by lot); blurred, that cell became a wide square of what is no number, and the whole picture black (D3024). */
+const HOLDS = '65504.0';
 /**
  * Up to four blurs of different widths at once, along one side of the picture. u_from: each blur's own number of the
  * source (0 to 3); u_w: their shares at 0, 1, 2 … cells off. u_sum: the four are added with these weights into one (the
@@ -136,11 +142,11 @@ export const MOST_REACH = 40;
  */
 export const BLUR_FS = `${HEAD}
 uniform sampler2D u_src; uniform ivec2 u_dir; uniform int u_reach; uniform vec4 u_w[${MOST_REACH + 1}], u_sum; uniform ivec4 u_from; uniform bool u_one; out vec4 o;
-vec4 at(ivec2 p) { vec4 v = texelFetch(u_src, clamp(p, ivec2(0), textureSize(u_src, 0) - 1), 0); return vec4(v[u_from.x], v[u_from.y], v[u_from.z], v[u_from.w]); }
+vec4 at(ivec2 p) { vec4 v = min(texelFetch(u_src, clamp(p, ivec2(0), textureSize(u_src, 0) - 1), 0), ${HOLDS}); return vec4(v[u_from.x], v[u_from.y], v[u_from.z], v[u_from.w]); }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy); vec4 s = u_w[0] * at(p);
   for (int k = 1; k <= u_reach; k++) s += u_w[k] * (at(p + k * u_dir) + at(p - k * u_dir));
-  o = u_one ? vec4(dot(s, u_sum), 0.0, 0.0, 1.0) : s;
+  o = min(u_one ? vec4(dot(s, u_sum), 0.0, 0.0, 1.0) : s, ${HOLDS});
 }`;
 
 /** The mean of blocks of cells; u_pow > 0: of (a cell over the smooth picture u_mean) raised to that power (the kit's `even`). */
@@ -256,12 +262,21 @@ void main() {
   vec2 z = a.yz / u_ly - vec2(slow, 0.0); o = vec4(a.x, z.x, dot(z, z), a.w);
 }`;
 
+/** Where the map ends for what is painted by hand: from here to there (units) its haze and its glow go. */
+export const PAST_MAP = [18.6, 19.8] as const;
+/** A cluster's age as it is kept (million years): a thousand more for each eighth of a halving of how far (units) its stars may stray at most (D3023: those a brush has painted stay under it; galaxy6-touches.ts, `heldBy`). */
+export const HELD = `float ageIn(float a) { return a < 1000.0 ? a : a - 1000.0 * floor(a / 1000.0); }
+float strayIn(float a) { return a < 1000.0 ? 1e9 : exp2(-0.125 * floor(a / 1000.0)); }
+// (D3023: how much of a cluster's light is seen so far out: a galaxy's young light ends with its disc (\`ends\`: where, over how much), what a brush has painted shines wherever it is; and how near the map's end, or past it, a painted one is: there no haze can hold what is not drawn of it as stars, and it shines as a point)
+float shinesAt(float a, vec2 p, vec2 ends) { float e = clamp((ends.x - length(p)) / ends.y, 0.0, 1.0); return a < 1000.0 ? e * e * (3.0 - 2.0 * e) : 1.0; }
+float pastMap(float a, vec2 p) { return a < 1000.0 ? 0.0 : smoothstep(${PAST_MAP[0].toFixed(1)}, ${PAST_MAP[1].toFixed(1)}, max(abs(p.x), abs(p.y))); }
+`;
 /** The clusters' list: their places (x, y, height, mass) and, in a second picture, their ages (million years) and keys. */
 const LIST = `
 uniform highp sampler2D u_list; uniform highp usampler2D u_keys; uniform int u_wide;
 vec4 cluster(int n) { return texelFetch(u_list, ivec2(n % u_wide, n / u_wide), 0); }
 uvec2 more(int n) { return texelFetch(u_keys, ivec2(n % u_wide, n / u_wide), 0).xy; }
-float ageOf(int n) { return uintBitsToFloat(more(n).x); }
+${HELD}float ageOf(int n) { return ageIn(uintBitsToFloat(more(n).x)); }
 `;
 /** The widest glow of one cluster (units): a card draws no spot of more than some 1,020 dots, and a wider one would end in a square. Only the great clusters of the smallest galaxies come to it (D3022). */
 const WIDEST = 0.89;
@@ -282,7 +297,7 @@ void main() {
     float bu = exp(u_burst * (0.85 * pn(vec3(c.xy / u_burstL + vec2(3.3, 6.1), 0.5), u_seed + 960u) + 0.55 * pn(vec3(c.xy / (0.4 * u_burstL) + vec2(3.3, 6.1), 0.5), u_seed + 961u)) - 0.5 * u_burst * u_burst);
     r = u_size * pow(c.w, 0.42) * (0.5 + a / 8.0) * pow(bu, 0.2) * px; r = min(r, ${WIDEST} * px); k = pow(1.0 - a / u_age, 0.6) * pow(c.w / 60.0, u_steep) * bu * u_norm;
     // (far out, where a cluster's stars fade from the map, its cloud goes with them)
-    k *= min(3.0 * smoothstep(0.0, 1.0, (u_fades.x - length(c.xy)) / u_fades.y), 1.0);
+    float kept = uintBitsToFloat(more(gl_VertexID).x); k *= kept < 1000.0 ? min(3.0 * smoothstep(0.0, 1.0, (u_fades.x - length(c.xy)) / u_fades.y), 1.0) : 1.0 - pastMap(kept, c.xy);
     if (r < u_between.x * px || r >= u_between.y * px) { gone(); return; }
     // three spots in one: each no narrower than half a cell, its light kept
     vec3 w = max(vec3(1.0, 0.55, 0.33) * r, 0.5), q = vec3(1.0, 0.55, 0.33) * r / w; v_s = vec4(q.x * q.x, -clamp(a / 4.0, 0.0, 1.0) * u_hollow * q.y * q.y, u_core * q.z * q.z, 0.0);
@@ -304,14 +319,18 @@ void main() {
  * a round body, wide faint wings, and how high these stand; the stars of 0.3 to 1 billion years, mottled as star birth
  * left them. u_plan: the arms' wave, how unevenly far the rim reaches, the mottling.
  */
-export const LIGHT_FS = `${HEAD}
+export const LIGHT_FS = LIGHTS(false), RINGED_LIGHT_FS = LIGHTS(true);
+function LIGHTS(ringed: boolean): string {
+  return `${HEAD}
 uniform sampler2D u_plan; uniform float u_d, u_ly, u_scale, u_on, u_sun, u_h, u_rb, u_ho, u_rag, u_dip, u_dipR, u_bar, u_barW, u_barH, u_taper, u_turn, u_box, u_boxH, u_boxWaist, u_boxAt, u_wing, u_wingR, u_wingH, u_ball, u_ballR, u_ballQ, u_ballN, u_ballB, u_mid, u_mottle, u_mottleIn; uniform vec2 u_boxR, u_off, u_at; uniform vec3 u_dipQ, u_barAt, u_soft; uniform vec2 u_oval; uniform float u_cut; out vec4 o;
 float smooth01(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 void main() {
   // (u_at: a lopsided disc's own middle; u_oval: the middle drawn out along the bar's line)
   vec2 x = gl_FragCoord.xy * u_d - 20.0; float R = length(x - u_at) + 1e-3; vec4 pl = textureLod(u_plan, (x + 20.0) / 40.0, 0.0);
   float Rr = R * (1.0 - 0.12 * u_rag * pl.y * smooth01((R - 7.0) / 6.0)), rim = smooth01((19.6 - max(R, length(x))) / (2.5 + 1.5 * length(u_at))), past = max(Rr - u_rb, 0.0);
-  float disc = u_sun * exp(-(min(Rr, u_rb) - 8.18) / u_h - past / u_ho) * rim * pl.x;
+  float disc = u_sun * exp(-(min(Rr, u_rb) - 8.18) / u_h - past / u_ho) * rim * pl.x;${ringed ? `
+  // (a ring's own old stars: what empties the disc beside a bar leaves them)
+  float ring = u_sun * exp(-(min(R, u_rb) - 8.18) / u_h) * rim * pl.w;` : ''}
   float mot = exp(-(Rr - 8.18) / (1.15 * u_h) - past * (1.0 / (1.4 * u_ho) - 1.0 / (1.15 * u_h))) * rim * u_mid * 5.0 * max(1.0 + mix(u_mottleIn, u_mottle, smooth01((R - 1.1 * u_scale) / (0.8 * u_scale))) * (clamp(pl.z, 0.2, 3.0) - 1.0), 0.1);
   vec2 y = x - u_off; float B = u_barAt.x; R = length(y) + 1e-3;
   // the bar: brightest at the heart, narrower and fainter outward, its ends turning over into the arms that trail from them
@@ -319,12 +338,13 @@ void main() {
   vec2 b = abs(vec2(dot(yb, u_barAt.yz), dot(yb, vec2(-u_barAt.z, u_barAt.y))));
   float s, wide = u_barW * B * (1.0 - u_taper * min(pow(b.x / B, 2.0), 1.0)), bar = u_bar * u_on * exp(-pow(b.x / (u_soft.x * B), u_soft.y) - pow(b.y / wide, u_soft.z)), in7 = smooth01((u_cut - R) / 2.0);
   // (a bar is made of the disc's own stars, old and of middle age: beside it few are left, in an oval drawn out along it, unevenly)
-  float gone = u_dip * u_on * exp(-pow(length(vec2(b.x, b.y / u_dipQ.x)) * (1.0 + u_dipQ.y * pl.y) / (u_dipR * B), 4.0)); disc *= 1.0 - gone; mot *= 1.0 - u_dipQ.z * gone;
+  float gone = u_dip * u_on * exp(-pow(length(vec2(b.x, b.y / u_dipQ.x)) * (1.0 + u_dipQ.y * pl.y) / (u_dipR * B), 4.0)); disc *= 1.0 - gone; mot *= 1.0 - u_dipQ.z * gone;${ringed ? ' disc += ring;' : ''}
   if (u_oval.x < 1.0) R = length(vec2(dot(y, u_barAt.yz), dot(y, vec2(-u_barAt.z, u_barAt.y))) * vec2(sqrt(u_oval.x), 1.0 / sqrt(u_oval.x))) + 1e-3;
   s = length((u_oval.y == 1.0 ? b : b * vec2(sqrt(u_oval.y), 1.0 / sqrt(u_oval.y))) / u_boxR); float box = u_box * exp(-s), bh = (b.x - u_boxAt * B) / (0.13 * B), hb = u_boxH * (1.0 + u_boxWaist * u_on * (exp(-bh * bh) - 0.5)) * (1.0 - 0.4 * smooth01((s - 3.0) / 3.0));
   float wing = u_wing * exp(-R / u_wingR) * in7, ball = u_ball * exp(-u_ballB * pow(max(R / u_ballR, 0.012), 1.0 / u_ballN)) * in7, hq = u_ballQ * length(vec2(0.7 * R, 0.04)), mid = bar + box + wing + ball;
   o = vec4(disc, mid, max((bar * u_barH + box * hb + wing * u_wingH + ball * hq) / max(mid, 1e-6), 0.1) * u_ly, mot);
 }`;
+}
 
 /** The ages (million years) at which a cluster's light is known (galaxy6-light.ts). */
 export const LIGHT_AGES = 15;
@@ -349,15 +369,17 @@ vec2 strewn(uint key, uint k) { uint a = hsh(int(key), int(6.0 * un(k, 0)), 7100
  * what is, for the light the dust throws about.
  */
 export const STREW_VS = `${HEAD}${NOISE}${LIST}${CLUMPS}
-uniform float u_N, u_ages[${LIGHT_AGES}], u_total[${LIGHT_AGES}], u_drawn[${LIGHT_AGES}], u_unit, u_gain; uniform vec3 u_young; flat out ivec2 v_c; flat out vec4 v_w;
+uniform float u_N, u_ages[${LIGHT_AGES}], u_total[${LIGHT_AGES}], u_drawn[${LIGHT_AGES}], u_unit, u_gain, u_apart; uniform vec3 u_young; flat out ivec2 v_c; flat out vec4 v_w;
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_c = ivec2(0); v_w = vec4(0.0); }
 void main() {
   int n = gl_VertexID / ${STREW}, a = gl_VertexID % ${STREW}; vec4 c = cluster(n); int many = min(${STREW}, 3 + int(2.0 * sqrt(c.w))); if (a >= many) { gone(); return; }
-  uvec2 m = more(n); float age = uintBitsToFloat(m.x), e = clamp((u_young.x - length(c.xy)) / u_young.y, 0.0, 1.0), w = e * e * (3.0 - 2.0 * e) * u_young.z * c.w * 64.0; if (w <= 0.0) { gone(); return; }
+  uvec2 m = more(n); float kept = uintBitsToFloat(m.x), age = ageIn(kept), w = shinesAt(kept, c.xy, u_young.xy) * u_young.z * c.w * 64.0; if (w <= 0.0) { gone(); return; }
   int i = 1; while (i < ${LIGHT_AGES - 1} && age >= u_ages[i]) i++; float t = clamp((age - u_ages[i - 1]) / (u_ages[i] - u_ages[i - 1]), 0.0, 1.0), all = mix(u_total[i - 1], u_total[i], t) * w, on = mix(u_drawn[i - 1], u_drawn[i], t) * w, off = all - on;
   if (holds(m.y)) { float f = one(age); if (off * f > ONE_LEAST) off *= 1.0 - f; }
+  // (u_apart, D3024: about a small galaxy's burst such light is made more, painted groups' is not)
+  if (kept >= 1000.0) off *= u_apart * (1.0 - pastMap(kept, c.xy));
   // (the youngest still shine through the dust they were born in)
-  float veil = 0.35 + 0.65 * min(age / 4.0, 1.0); vec2 p = c.xy + min(0.026 + 0.0015 * age, 0.30) / u_unit * strewn(m.y, hsh(int(m.y), a, 7301, 7300u)), u = (p + 20.0) / 40.0 * u_N - 0.5, i0 = floor(u);
+  float veil = 0.35 + 0.65 * min(age / 4.0, 1.0); vec2 p = c.xy + min(min(0.026 + 0.0015 * age, 0.30) / u_unit, strayIn(kept)) * strewn(m.y, hsh(int(m.y), a, 7301, 7300u)), u = (p + 20.0) / 40.0 * u_N - 0.5, i0 = floor(u);
   if (u.x < 0.0 || u.y < 0.0 || u.x >= u_N - 1.0 || u.y >= u_N - 1.0) { gone(); return; }
   v_c = ivec2(i0); v_w = vec4(u - i0, vec2(off, on) * veil * u_gain / float(many)); gl_PointSize = 2.0; gl_Position = vec4((i0 + 1.0) / u_N * 2.0 - 1.0, 0.0, 1.0);
 }`;
@@ -378,6 +400,36 @@ uniform float u_half, u_full, u_half2, u_over;
 float thrown(vec4 s, float d) { return 0.5 * (s.y + s.z) * d / (d + u_half + 1e-9); }
 // (it stands high over the layer: in a small galaxy it closes over the holes, \`u_over\`)
 float thin(float g, float d) { return g / (g + u_full + 1e-12) * mix(d / (d + u_half2 + 1e-9), 0.5, u_over); }
+// (SLIGHT, D3024: in a small galaxy hardly any dust stops the light of its young on the way, and it goes far out through the holes. What gas it comes upon shines as its density squared, or, where that is much, as the light that comes: threads and torn shells, and dark between them; and where a cloud has more than its light is enough for, its threads still stand out from it: by the gas for that beside it, so far off: u_thread, on the two sides where there is least)
+#ifdef SLIGHT
+uniform float u_slight, u_thread;
+float threaded(sampler2D gas, vec2 k, float d) { float s = 1e9; for (int i = 0; i < 6; i++) { float a = 0.5235988 * float(i); vec2 v = u_thread * vec2(cos(a), sin(a)); s = min(s, dustAt(textureLod(gas, k + v, 0.0)) + dustAt(textureLod(gas, k - v, 0.0))); } s = d / (0.5 * s + 0.25 * d + 1e-9); return min(s * s, 3.0); }
+float alight(float g, float d) { float q = g / (u_full + 1e-12), n = d / (u_half2 + 1e-9); n *= n; return q * n / (q + n + 1e-9); }
+#endif
+// (KEPT: less of both where dust is painted in a galaxy with few metals: galaxy6-touches-glsl.ts, D3023)
+#ifdef KEPT
+uniform sampler2D u_kept;
+float keptAt(vec2 k) { float v = textureLod(u_kept, k, 0.0).x; return v * v * v; }
+#define THROWN(s, d, k) (keptAt(k) * thrown(s, d))
+float thinly(float g, float d, float kept) { return g / (g + u_full + 1e-12) * mix(kept * d / (d + u_half2 + 1e-9), 0.5, u_over); }
+#ifdef SLIGHT
+#define THIN(g, d, k) mix(thinly(g, d, keptAt(k)), keptAt(k) * alight(g, d) * threaded(u_gas, k, d), u_slight)
+#else
+#define THIN(g, d, k) thinly(g, d, keptAt(k))
+#endif
+#else
+#define THROWN(s, d, k) thrown(s, d)
+#ifdef SLIGHT
+#define THIN(g, d, k) mix(thin(g, d), alight(g, d) * threaded(u_gas, k, d), u_slight)
+#else
+#define THIN(g, d, k) thin(g, d)
+#endif
+#endif
+// (LAIN: where Star birth is painted, the gas is measured against what was laid there as well, as a galaxy's own is against its own: else any of it shone as much as all, and the veil was flat up to a hard edge; but the galaxy's own gas, \`m\` of it, shines half as strongly as by its own measure all the same, or a stroke had a dark seam about it, D3023)
+#ifdef LAIN
+uniform sampler2D u_lain, u_own;
+#define LAIN_OF(d, half, p, m) ((d + half + 1e-9) * max(1.0 / (d + half + p + 1e-9), 0.5 * min(m, d) / ((min(m, d) + half + 1e-9) * (d + 1e-9))))
+#endif
 `;
 /**
  * What must be measured over a whole galaxy before its haze can be laid, each cell the mean of a block of u_n by u_n
@@ -390,7 +442,7 @@ void main() {
   vec4 s = vec4(0.0); vec2 S = vec2(textureSize(u_soft, 0)); ivec2 p = ivec2(gl_FragCoord.xy) * u_n;
   for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) {
     ivec2 q = p + ivec2(i, j); vec2 k = (vec2(q) + 0.5) / S; vec4 a = texelFetch(u_soft, q, 0), g = textureLod(u_gas, k, 0.0); g.x = dustAt(g); float gas = g.x / (max(richAt(u_more, k), 0.02) * u_kappa);
-    s += u_what == 0 ? vec4(0.5 * (a.y + a.z), gas, g.w, g.x) : vec4(thrown(a, gas), thin(dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5)), g.x), a.x, 0.0);
+    s += u_what == 0 ? vec4(0.5 * (a.y + a.z), gas, g.w, g.x) : vec4(THROWN(a, gas, k), THIN(dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5)), g.x, k), a.x, 0.0);
   }
   o = s / float(u_n * u_n);
 }`;
@@ -399,8 +451,16 @@ export const HAZE_FS = `${HEAD}${RICH}
 uniform sampler2D u_soft, u_gas, u_glow, u_more; uniform float u_thrown, u_thin; out vec4 o;
 void main() {
   vec2 k = gl_FragCoord.xy / vec2(textureSize(u_soft, 0)); vec4 s = texelFetch(u_soft, ivec2(gl_FragCoord.xy), 0); float d = dustAt(textureLod(u_gas, k, 0.0));
-  o = vec4(s.x + u_thrown * thrown(s, d / (max(richAt(u_more, k), 0.02) * u_kappa)), u_thin * thin(dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5)), d), 0.0, 1.0);
+  o = vec4(s.x + u_thrown * THROWN(s, d / (max(richAt(u_more, k), 0.02) * u_kappa), k), u_thin * THIN(dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5)), d, k), 0.0, 1.0);
+#ifdef LAIN
+  float metal = max(richAt(u_more, k), 0.02) * u_kappa, p = textureLod(u_lain, k, 0.0).x, m = dustAt(textureLod(u_own, k, 0.0));
+  o.xy = vec2(s.x + (o.x - s.x) * LAIN_OF(d / metal, u_half, p, m / metal), o.y * LAIN_OF(d, u_half2, p * metal, m));
+#endif
 }`;
+
+/** (D3024) One of these programs for a small galaxy. */
+export const slightly = (fs: string): string => fs.replace(HEAD, `${HEAD}#define SLIGHT\n`);
+export const KEPT_GLEAN_FS = GLEAN_FS.replace(HEAD, `${HEAD}#define KEPT\n`), KEPT_HAZE_FS = HAZE_FS.replace(HEAD, `${HEAD}#define KEPT\n`), LAIN_HAZE_FS = HAZE_FS.replace(HEAD, `${HEAD}#define LAIN\n`), KEPT_LAIN_HAZE_FS = HAZE_FS.replace(HEAD, `${HEAD}#define KEPT\n#define LAIN\n`);
 
 /** Four cells of a picture of one number as the four numbers of one cell, to be brought back at a quarter of the cost. */
 export const PACK_FS = `${HEAD}
@@ -409,5 +469,5 @@ void main() { ivec2 p = 2 * ivec2(gl_FragCoord.xy); o = vec4(texelFetch(u_src, p
 /** The mean of blocks of u_n by u_n cells: the picture's u_of-th number. */
 export const MEAN_FS = `${HEAD}
 uniform sampler2D u_src; uniform int u_n, u_of; out vec4 o;
-void main() { ivec2 p = ivec2(gl_FragCoord.xy) * u_n; float s = 0.0; for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) s += texelFetch(u_src, p + ivec2(i, j), 0)[u_of]; o = vec4(s / float(u_n * u_n), 0.0, 0.0, 1.0); }`;
+void main() { ivec2 p = ivec2(gl_FragCoord.xy) * u_n; float s = 0.0; for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) s += min(texelFetch(u_src, p + ivec2(i, j), 0)[u_of], ${HOLDS}); o = vec4(s / float(u_n * u_n), 0.0, 0.0, 1.0); }`;
 

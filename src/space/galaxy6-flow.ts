@@ -32,6 +32,8 @@ export interface FlowLaw {
   laneAt: number; lane2: number; lane2At: number;
   /** Clouds along the lines, as beads on a string: how strong, how long. */
   clump: number; clumpL: number;
+  /** (D3023) Where a small ring lies, the great flows leave it whole: how far out that goes, over what distance it ends, the size of flow that is half as strong there. */
+  calm?: readonly [number, number, number];
 }
 
 /** The diffuse half of the gas: only the larger flows move it, further, and each strand is as wide as its flow (the kit's `WARM`). */
@@ -69,6 +71,7 @@ export function flowsOf(l: FlowLaw, cell: number, lot: number, age = 0, group = 
       const r = (i + 0.5) * TABLE_STEP, strain = -SPIN * less * Math.min((life * V0 * r * r) / (r * r + RC * RC) ** 1.5, l.strain) * (l.windIn + (1 - l.windIn) * smooth((r - l.windFrom) / l.wind)), at = (o * TABLE_N + i) * 4;
       wound += (strain / r) * TABLE_STEP;
       table[at] = wound; table[at + 1] = strain; table[at + 2] = amp * (1 - weak * (1 - smooth((r - l.innerR[0]) / l.innerR[1])));
+      if (l.calm) { const v = (x / l.calm[2]) ** 2; table[at + 2] *= 1 - (1 - smooth((r - l.calm[0]) / l.calm[1])) * (v / (1 + v)); }
     }
   });
   return { L, zsc: L.map((x) => l.z / Math.max(x, l.zL)), rot, off, table, lane: L.filter((x) => x >= l.laneAt).length, lane2: L.filter((x) => x >= l.lane2At).length };

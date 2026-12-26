@@ -8,10 +8,12 @@ import { PEANUT_SHARE } from './galaxy-side.ts';
 import { kindFades } from './galaxy-smooth.ts';
 import type { Body6 } from './galaxy6-body.ts';
 import type { FlowLaw } from './galaxy6-flow.ts';
-import { small6 } from './galaxy6-light.ts';
+import { slight, small6, strewn, takenIn, thickIn } from './galaxy6-light.ts';
 import { uni } from './galaxy6-lots.ts';
 import type { Own6 } from './galaxy6-own.ts';
 import { type Print6, printOf } from './galaxy6-print.ts';
+import type { Ring6 } from './galaxy6-rings.ts';
+import type { Strokes6 } from './galaxy6-touches.ts';
 
 /** Half the map's width, and a galaxy's radius, in units of the plan. */
 export const EXT = 20, RADIUS = 18.396;
@@ -60,7 +62,7 @@ export interface Make6 {
     wander: number; armFrom: number; armRise: number; strongFrom: number; strongRise: number; vary: number; patch: number; gap: number;
     laneOff: number; laneIn: number; laneShare: number; laneFall: number; lop: number; lopAt: number; rimRag: number; lumps: number; cloud: number; reach: number;
     floor: number; bay: number; gain: number; atSun: number; swirl: number; swirls: number; swirlPitch: readonly [number, number]; swirlWide: readonly [number, number];
-    ring: number; ringR: number; ringW: number; /** Great shells blown into the gas by the young: how strongly. */ shells: number; /** (D3022) How much of the gas a burst in the middle has drawn together there. */ blaze?: number; heart: number; heartPitch: number; heartR: number;
+    ring: number; ringR: number; ringW: number; /** Great shells blown into the gas by the young: how strongly. */ shells: number; /** (D3022) How much of the gas a burst in the middle has drawn together there. */ blaze?: number; /** (D3024) How far the burst has taken hold of all the galaxy (`takenIn`). */ taken?: number; heart: number; heartPitch: number; heartR: number;
     barGas: number; barWide: number; barPull: number; barSweep: number; barClear: number; barClearW: number; barLane: number; barLaneW: number; barBow: number; barReach: number; barTurn: number; bayThreads: number; bayGas: number; bayWide: number;
     laneC: readonly [number, number]; laneW: readonly [number, number]; stir: number; stirArm: number; stirWander: number;
     /** Where the gas's disc has its middle; from where on the inner disc's gas is no longer all cold, over what distance. */
@@ -72,7 +74,9 @@ export interface Make6 {
   births: {
     out: number; fade: number; from: number; fromW: number; rag: number;
     clusters: number; power: number; uneven: number; hold: number; pattern: number; own: number; cross: number; shear: number;
-    complexes: number; most: number; rich: number; grow: number; size: number; sub: number; lightOut: readonly [number, number]; light: number; burst: number; burstL: number; strays: number; /** (D3022) How many stars are born away from every arm, for the most on one; how much gas on an arm gives half of that. */ apart: readonly [number, number]; /** How much of what is older than some twenty million years was never born; the heaviest cluster (1: 64 Suns). */ quiet: number; heavy: number;
+    complexes: number; most: number; rich: number; grow: number; size: number; sub: number; lightOut: readonly [number, number]; light: number; burst: number; burstL: number; strays: number; /** (D3024) How much brighter a ring is than what is born in the galaxy today says (`ringOf`). */ ringLit?: number; /** (D3022) How many stars are born away from every arm, for the most on one; how much gas on an arm gives half of that. */ apart: readonly [number, number]; /** How much of what is older than some twenty million years was never born; the heaviest cluster (1: 64 Suns). */ quiet: number; heavy: number;
+    /** (D3024, small galaxies) How far its births lie in a few very unequal regions (galaxy6-regions.ts). */ regions?: number;
+    /** (D3024) How deep a burst in the middle stands (units); how much deeper than usual the clusters lie. */ high?: number; deeper?: number;
     /** (Studio galaxies) The shares born in the middle, scattered, on the arms; how far the middle's reach; the scattered ones' long way and how wide they lie for it, how far. */
     born: readonly [number, number, number]; core: number; axis: readonly [number, number]; far: number;
   };
@@ -91,6 +95,7 @@ export interface Make6 {
     wing: number; wingR: number; wingH: number; wingBar: number; ball: number; ballR: number; ballQ: number; ballN: number; ballBar: number; bulge: number; bulgeR: number; heart: number; heartR: number; off: readonly [number, number];
     /** How wide the middle is for its length, and its box against the one it was found with; how far out it is cut; where the old disc has its middle. */
     oval: number; boxOval: number; cut: number; at: readonly [number, number];
+    /** (D3024) How deep the stars of middle age lie, if not as usual (units), and the young too faint to part. */ midDeep?: number; youngDeep?: number;
     mid: number; mottle: number; mottleIn: number; mottleOwn: number; mottleSoft: number; midArm: number; midLength: number;
   };
   /** Light thrown about by the dust near the young; how much of it, how far; the gas that throws half of what it could. */
@@ -101,6 +106,14 @@ export interface Make6 {
   print: Print6;
   /** (D3021) What a studio galaxy has beside a plain spiral's: its middle a body in three dimensions, a glow round it, how faint it is, how it stands from the side. All of it light, laid when a photograph is taken. */
   own?: Own6; body?: Body6;
+  /** (D3023) Its rings: gas gathered round the heart, round the bar or far out (none: not there). */
+  rings?: Ring6[];
+  /** (D3023) What the user has painted by hand (nothing: not there): the brushes of gas and stars; Old light and the tints, which change light alone. */
+  strokes?: Strokes6; older?: Strokes6; tints?: Strokes6;
+  /** (Tests) The share of all clusters that is made. */
+  few?: number;
+  /** (D3023) Below the lens-shaped, where the user has put something in by hand: how much of its own gas and births it has for one of these (`byHand`). */
+  faded?: number;
 }
 
 const clamp = (x: number, a: number, b: number): number => Math.min(Math.max(x, a), b);
@@ -137,7 +150,7 @@ export function settings6(d: Design6): Make6 {
   const s = lens > 0 && lens < 1 ? mixed(spiral, kindOf6(d, 'lens'), lens) : ragged > 0 && ragged < 1 ? mixed(spiral, kindOf6(d, 'ragged'), ragged) : spiral;
   // (D3022: and its old stars lie thinner)
   const faint = 1 - 0.92 * small6(s.unit); if (faint < 1) for (const k of ['sun', 'mid', 'bar'] as const) s.light[k] *= faint;
-  if (d.shape) shapedBy(s, d.shape, d.kind); return s;
+  if (d.shape) shapedBy(s, d.shape, d.kind, d.birth ?? birthOf(d.kind)); return s;
 }
 /** (D3021) How much of a middle's light is that of a body in three dimensions: all of it below the spirals (it comes in between Sa and S0), and where its light is made to fall off otherwise than a spiral's. */
 export const bodied = (kind: number, peaked: number): number => 1 - smooth((kind + 1) / 2) * (1 - turnedBy(peaked));
@@ -162,7 +175,7 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
     bend: 0.06, warm: { share: 0.15, inner: churned ? 0.15 : 0.4, outer: 0.2, zL: 0.2, least: 0.12, cell: 0.02, blur: 0.025, soft: 0.03, coldAt: [0.7, 1.4] },
     // (a small galaxy's gas is deeper for its size, not steeper)
     sheet: { heave: 0.03 * Math.min(q, 1.2), cold: 0.018 * Math.min(q, 1.2), warm: 0.045 * Math.min(q, 1.8), flare: 0.8, vary: 0.3, warp: 0.35, wave: [0.5, 0.12, 0.04], cloud: 1.3, soft: 0.7, wing: [0.3, 0.02], tall: 2 * Math.min(q / 1.2, 1.3), power: 0.6, over: 0.3 },
-    dust: { kappa: 0.15, grade: 0.035, out: 19, fade: 5, core: 0.9, coreR: 0.35, hole: 0.15, holeAge: 30, holeR: 0.012 / u, clear: 0.75 },
+    dust: { kappa: HIDES, grade: 0.035, out: 19, fade: 5, core: 0.9, coreR: 0.35, hole: 0.15, holeAge: 30, holeR: 0.012 / u, clear: 0.75 },
     glow: { age: 8, least: 0.4, steep: 0.45, reach: 0.006 / u, hollow: 0.8, core: 1, cap: 3, ball: 0.3, ballH: 0.016 / u, rag: 0.6, ragL: 0.14 / u, warp: 0.05 / u, leak: 1, ref: 60 * glowOf(t), gain: 0.18 * glowOf(t) },
     light: {
       sun: 14, length: 1.05, breakAt: 0.9, out: 0.45, arm: 0.7 * (1 - 0.8 * f), rag: 0.5, ragAt: d.leans?.[1] ?? 2 * Math.PI * uni(0, 0, 1, d.lot * 1000 + 90), armOut: [19, 8], dip: 0.95, dipR: 1, dipQ: [0.9, 0.2, 0.8], depth: 0.3, younger: along(t, [[-2, 0], [0, 0.35], [3.25, 1]]), barLong: 1.25, taper: 0.25, turn: -0.4, bar: 380, barW: 0.132, barSoft: [0.65, 2.6, 1.7], barH: 0.18,
@@ -189,25 +202,48 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
   // (D3022) a small galaxy has few clusters in all, and one or two great complexes hold much of its young light, with wide gaps between
   const small = small6(u), young = 0.05 * s.births.clusters; if (small > 0) Object.assign(s.births, { most: s.births.most + (Math.max((0.1 + 0.4 * small) * young, s.births.most) - s.births.most) * small, complexes: s.births.complexes + (0.96 - s.births.complexes) * small, strays: s.births.strays * (1 - 0.7 * small), quiet: 0.95 * small, size: s.births.size * (1 - 0.7 * small), sub: s.births.sub * (1 - 0.6 * small), own: s.births.own * (1 - 0.88 * small) });
   if (small > 0) { Object.assign(s.dust, { hole: s.dust.hole * (1 + 5 * small), holeR: s.dust.holeR * (1 + 0.8 * small) }); s.glow.cap *= 1 - 0.5 * small; s.glow.ball *= 1 - 0.85 * small; s.glow.leak = 1 - 0.75 * small; }
+  // (D3024) and those few regions, very unequal, hold all its ages: nothing carries the older ones round, they only drift apart; it has hardly any dust to throw light about
+  const few = slight(u); if (few > 0) { const b = s.births; Object.assign(b, { regions: few, cross: b.cross * (1 - 0.92 * few), pattern: b.pattern * (1 - 0.6 * few), own: b.own * (1 + 0.6 * few), hold: b.hold * 25 ** few }); s.thrown.share *= 1 - 0.85 * few - 0.1 * small; }
+  if (few > 0) { const [old, young] = thickIn(few); Object.assign(s.light, { depth: s.light.depth * old, midDeep: MID_DEEP * young, youngDeep: YOUNG_DEEP * young }); s.births.deeper = young; s.births.heavy *= 1 + few; s.glow.steep += 0.5 * few; s.glow.gain *= 1 + 1.6 * few * (1 - small); s.sheet.cold *= 1 + 2 * few; s.sheet.warm *= 1 + 2 * few; }
+  // (its great holes are its shells: galaxy6-foundation.ts)
+  if (few > 0) Object.assign(s.dust, { hole: s.dust.hole * (1 - 0.65 * few), holeR: s.dust.holeR * (1 - 0.35 * small * few) });
   if (ragged) {       // no arms, little turning to draw things out, the bar off its middle, births in clumps anywhere, little dust (few metals)
     Object.assign(s.arms, { bits: 44, bitR: [0.5, 13], bitLength: [1.5, 7], bitPitch: [5, 9], bitWide: 2.2, pieces: 0 });
-    Object.assign(s.gas, { shells: 1, swirl: 0, lop: 0.35, rimRag: 0.13, bay: 0, barClear: 0, barGas: 0.6, bayThreads: 0 }); Object.assign(s.births, { from: -4, uneven: 2.1 + 0.9 * small, out: 17 });
-    s.flow.strain = 0.3; s.glow.leak = Math.min(s.glow.leak, 0.45); s.flow.innerR = [1, 1]; s.dust.kappa = 0.15 * Math.min(u, 0.4) ** 0.6; s.lifted.share = 0.9;
+    Object.assign(s.gas, { shells: 1, swirl: 0, lop: 0.35, rimRag: 0.13, bay: 0, barClear: 0, barGas: 0.6, bayThreads: 0 }); Object.assign(s.births, { from: -4, uneven: (2.1 + 0.9 * small) * (1 - 0.5 * few), out: 17 });
+    s.flow.strain = 0.3; s.glow.leak = Math.min(s.glow.leak, 0.45); s.flow.innerR = [1, 1]; s.dust.kappa = 0.15 * Math.min(u, 0.4) ** 0.6 * (1 - 0.85 * small) * (1 + 0.7 * few * (1 - small)); s.lifted.share = 0.9;
     // (its dust: few metals, wide soft wisps)
     Object.assign(s.sheet, { cloud: 1.8, wing: [0.7, 0.11], power: 0.32 });
     // (its old stars: a bright body like a bar, off the middle, that melts into the sky)
     Object.assign(s.dust, { out: 14, fade: 8 });
     Object.assign(s.light, { rag: 1, sun: 3.2, length: 0.76, mid: 0.5 * s.light.mid, bar: bar ? 120 : 0, barW: 0.3, barSoft: [0.6, 1.5, 1.3], turn: 0, dip: 0, dipQ: [1, 0, 1], off: [1.6, -0.9], heart: 2e6 / s.light.bulge, heartR: 0.012 / u });
+    // (D3024: long and broad, half of what is seen of a small one)
+    if (few > 0) { const l = s.light, much = few * (1 - small); Object.assign(l, { sun: l.sun * (1 + 1.4 * much), length: l.length * (1 + 0.25 * few), bar: l.bar * (1 + 0.15 * much), barW: l.barW * (1 + 0.35 * few), barLong: l.barLong * (1 + 0.6 * few) }); }
   }
   return s;
 }
 
+/** How deep the stars of middle age lie, and the young too faint to part (units). */
+export const MID_DEEP = 0.09, YOUNG_DEEP = 0.035;
 /** How wide a barred middle is for its length unless its dial says otherwise (galaxy-smooth.ts, OLD_ROUND). */
 const OVAL = 1 - 3.0435 / 10;
 /** How much wider the disc of a studio galaxy is, for its map, than the Milky Way's: its size is half its width as it is seen. */
 const WIDER = 1.22;
+/** (D3021) How much of its disc, and with it of its gas, dust and births, a galaxy below the lens-shaped still has, for one of these (1: all; never quite nothing). */
+export const discLeft = (kind: number): number => (kind < -2 ? Math.min(Math.max(kindFades(kind).disc / kindFades(-2).disc, LEAST_LEFT), 1) : 1);
+const LEAST_LEFT = 1e-3;
+/**
+ * (D3023) A smooth galaxy's own gas and births are all but gone (`shapedBy`, below), what the user puts in by hand is not: it
+ * is weighed as in a lens-shaped one, and only what the galaxy has of its own is as much less (`faded`: its gas, in the
+ * foundation; its clusters' masses, in galaxy6-births.ts: they stay the same ones).
+ */
+export function byHand(s: Make6, kind: number): void {
+  const own = discLeft(kind); if (own >= 1) return;
+  s.faded = own; s.dust.kappa /= own; s.glow.gain /= own; s.births.light /= own;
+}
+/** How much a Sun's worth of gas a square parsec hides, but where there are few metals (`dust.kappa`). */
+export const HIDES = 0.15;
 /** Everything laid where the shape says. */
-function shapedBy(s: Make6, h: Shape6, kind: number): void {
+function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
   const g = s.gas, b = s.births, l = s.light;
   if (s.bar.on) {
     // (what lies about a bar goes by its length: the numbers were found with one of 4.5 units)
@@ -234,18 +270,26 @@ function shapedBy(s: Make6, h: Shape6, kind: number): void {
   Object.assign(b, { born: h.born, core: h.burst, axis: h.axis, far: 7.5 }); g.at = h.young;
   // (D3022) a burst in the middle has drawn the gas together there: great clusters, half of them behind torn lanes that cross it; the disc about it is quiet, smooth and older
   const blaze = smooth((h.born[0] - 0.3) / 0.5);
+  // (D3024: `hard`: how much of a burst it is: where few are born, a galaxy's light is that of its old stars. In the tiniest, where they are born all over, those of every age are still there)
+  const taken = blaze * takenIn(s.unit), hard = taken * smooth(birth / 2.4), aged = h.body ? 1 : 1 + 8 * strewn(s.unit, hard); b.quiet *= 1 - 0.7 * strewn(s.unit, blaze); for (const k of ['sun', 'mid', 'bar'] as const) l[k] *= aged;
   if (blaze > 0) {
-    Object.assign(b, { quiet: Math.max(b.quiet, 0.7 * blaze), heavy: clamp(0.03 * b.clusters, b.heavy, b.heavy * (1 + 11 * blaze)) }); g.blaze = blaze;
+    Object.assign(b, { quiet: Math.max(b.quiet, 0.7 * blaze), heavy: clamp(0.03 * b.clusters, b.heavy, b.heavy * (1 + 11 * blaze)) }); g.blaze = blaze; if (taken > 0) g.taken = taken;
     Object.assign(l, { mottleOwn: l.mottleOwn * (1 - 0.6 * blaze), mottle: l.mottle * (1 - 0.6 * blaze), arm: l.arm * (1 - 0.5 * blaze), midArm: l.midArm * (1 - 0.6 * blaze) });
+    // (D3024: all of the disc burst out before, some hundred million years ago: its light is those stars', blue-white, and little of it old. The burst's clusters stand as deep as it is wide, and its dust, blown through, in torn lanes)
+    const large = hard * (1 - small6(s.unit)), tiny = 1 - 0.65 * (hard - large);
+    Object.assign(l, { sun: l.sun * (1 - 0.6 * hard - 0.15 * large), bar: l.bar * (1 - 0.6 * hard), mid: l.mid * (1 + 4 * hard + large), length: l.length * (1 - 0.42 * large), depth: l.depth * (1 + large), midDeep: (l.midDeep ?? MID_DEEP) * (1 + 2 * large) }); l.mottleSoft += 0.8 * large * ((l.midDeep ?? MID_DEEP) - MID_DEEP);          // (patches finer than their layer is deep stood in it as upright streaks, a curtain, from aslant)
+    b.high = (0.15 + 0.07 * large) * h.burst * taken; l.youngDeep = Math.max(l.youngDeep ?? YOUNG_DEEP, 0.6 * b.high); b.strays *= 1 - 0.75 * large; if (large > 0) b.ringLit = 1 + 2 * large; s.flow.amp *= 1 - 0.45 * slight(s.unit) * blaze;          // (a small galaxy's shells hold together, loops of gas)
+    // (the smallest has hardly an old star to show beside its burst)
+    for (const k of ['box', 'wing', 'ball', 'heart'] as const) l[k] *= tiny;
+    Object.assign(s.lifted, { share: s.lifted.share * (1 + 0.1 * large), high: s.lifted.high * (1 + 1.2 * large) }); s.glow.gain *= 1 - 0.5 * large;
   }
   // (D3021) the body: as much light as the middle has otherwise, which is so much less; below the lens-shaped the disc goes, and with it gas, dust and births
   if (h.body) {
     const f = bodied(kind, h.peaked) * (1 - PEANUT_SHARE * (h.boxy ?? 0)), all = l.bulge * (2 * Math.PI * ((on ? l.boxA * l.boxB * B * B : (1.6 * l.bulgeR) ** 2) * l.box * part(l.boxBar) + l.wing * part(l.wingBar) * l.wingR ** 2) + (l.ball / 1e6) * part(l.ballBar)), far = RADIUS / h.body.size;
     if (f > 0) { s.body = { ...h.body, light: f * all, way: h.angle, ends: [1.3 * far, 3.2 * far] }; for (const k of ['box', 'wing', 'ball'] as const) l[k] *= 1 - f; l.heart *= smooth((kind + 1) / 2); }
   }
-  const { disc, dust } = kindFades(kind), S0 = kindFades(-2);
   if (kind < -2) {
-    const least = 1e-3, out = Math.min(Math.max(disc / S0.disc, least), 1), gas = Math.min(Math.max(dust / S0.dust, least), 1);          // (the making measures itself by what little there is)
+    const out = discLeft(kind), gas = Math.min(Math.max(kindFades(kind).dust / kindFades(-2).dust, LEAST_LEFT), 1);          // (the making measures itself by what little there is)
     for (const k of ['sun', 'mid', 'bar', 'dip'] as const) l[k] *= out; s.dust.kappa *= gas; b.clusters = Math.max(Math.trunc(b.clusters * out * out), 200); b.strays *= out; b.light *= out; s.glow.gain *= out;
   }
 }

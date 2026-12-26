@@ -92,6 +92,15 @@ import { shownStars, starPoint } from '../render-engine/stars.ts';
 import { stripLayout } from './star/side-strip.ts';
 import { uiFont } from './ui-font.ts';
 
+/** A picture's pixels (red, green, blue), for the tests. */
+function rgbOf(c: OffscreenCanvas, w: number, h: number): number[] {
+  const o = new OffscreenCanvas(w, h), ctx = o.getContext('2d')!;
+  ctx.drawImage(c, 0, 0);
+  const px = ctx.getImageData(0, 0, w, h).data, rgb: number[] = new Array(w * h * 3);
+  for (let i = 0; i < w * h; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
+  return rgb;
+}
+
 /** (D909) The final picture begun in the background by the tests. */
 let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
 
@@ -118,12 +127,12 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   galaxyStill(g: GalaxySettings, camera: Camera, w: number, h: number, samples = 24): number[] | null {
     const v = galaxyVolume();
     const c = v?.still(g, DEFAULT_APPEARANCE, makeSpaceView(camera, w, h, galaxyModel(g).radiusLy, false, galaxyLens(g)), 1, false, samples);
-    if (!c) return null;
-    const o = new OffscreenCanvas(w, h), ctx = o.getContext('2d')!;
-    ctx.drawImage(c, 0, 0);
-    const px = ctx.getImageData(0, 0, w, h).data, rgb: number[] = new Array(w * h * 3);
-    for (let i = 0; i < w * h; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
-    return rgb;
+    return c ? rgbOf(c, w, h) : null;
+  },
+  /** (D3023) The same of the galaxy's small picture, waited for: a galaxy of the new look is made first. */
+  async galaxySmall(g: GalaxySettings, camera: Camera, w: number, h: number): Promise<number[] | null> {
+    const c = await galaxyVolume()?.thumbSoon(g, DEFAULT_APPEARANCE, makeSpaceView(camera, w, h, galaxyModel(g).radiusLy, false, galaxyLens(g)));
+    return c ? rgbOf(c, w, h) : null;
   },
   /** (D900) The galaxy's part of the computer test (`quick`: small sizes), and the card lost on purpose, as a reset would. */
   galaxyCardTest(quick = false) { return runGalaxyCardTest({ quick }); },

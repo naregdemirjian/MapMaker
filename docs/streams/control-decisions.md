@@ -315,6 +315,8 @@ area's next task.
 - **Map Studio**: the Planet Studio has no control for a second star, though a planet's description can hold one and the globe
   shows it (D1120); only an own solar system reaches it.
 - **Solar system**: in an own solar system's map "+ Star" is half covered by the ≡ button (reported by the Globe's step 5b, not tried).
+- **The flat map's drawing (Map Studio), not given out yet**: "Your map" on a planet's globe holds the page some 4.5 s in one piece
+  (software browser; D1167): the flat map drawn as one picture.
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
 
@@ -334,3 +336,11 @@ on the same state. The installer 202 MB, kept 30 days. **In it since `26e37310`*
 the eye comes close, on GitHub's Mac), the pauses at quick planets and rivers gone, the small faults of D12007. **Looked into**: Earth's
 small picture was empty in one of its photographs: taken too early (it comes 1.3 s after the map is made, as before). **Not checked**: the user's
 own Mac. **Not in it**: moons and rings on the globe, the Galaxy Studio's new galaxies (switched off).
+
+### D12010. A Windows installer (25 December 2026)
+
+**Why.** The user, 25 December: "Ok make the windows build". **What.** Run 51854305462 (the installer with the short checks), of `d6f4652a` (the
+joined copy as it stood; `main` not moved), green: city maps, the desktop app, the globe through Direct3D; its pictures looked at. Type check
+and all 2,746 tests pass on the same state (Linux). The installer 202 MB, kept 30 days. **In it since the Mac's `6b763958`**: moons,
+rings' light and eclipses (5c), own solar systems on the globe with flights (6b), the small pictures of new Milky Way maps.
+**Not run**: the long Windows suites. **Not checked**: a real Windows computer with a graphics card.

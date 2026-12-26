@@ -507,7 +507,7 @@ export class GalaxyVolume {
   /** After a frame of the working view: nothing new to show for so long (ms; 0: ask again at once). */
   later = 0;
   /** (Tests) How look 6's galaxy stands. */
-  get look6State(): (View6['state'] & { costs: Record<string, number> }) | null { const s = this.six?.state; return s ? { ...s, costs: this.costs6.book } : null; }
+  get look6State(): (View6['state'] & { costs: Record<string, number>; batch: string }) | null { const s = this.six?.state, b = this.batch; return s ? { ...s, costs: this.costs6.book, batch: b ? `tick ${b.tick} of ${this.tick}, ${b.parts.length} parts, ${b.fence ? 'fenced' : 'no fence'}, ${b.done ? 'done' : 'under way'}, sent ${Math.round(performance.now() - b.sent)} ms ago; frame ${Math.round(performance.now() - this.frameAt)} ms ago; finals ${this.finals.size}; small ${this.smalls?.asked ?? 0}; ${this.ok ? 'ok' : 'LOST'}` : 'none' } : null; }
   /** The frame (D900): each call of the working view, the studio's picture or a render's turn is one; the slices sent in it are one batch. */
   private tick = 0;
   /** The slices sent and not known to be done (D900). */

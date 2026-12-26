@@ -164,9 +164,9 @@ export class Card6 {
     gl.colorMask(true, true, true, true);
   }
 
-  /** Points without data added up in a picture (`units` of them, `each` for one unit), emptied first unless `on`. */
-  points<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, units: number, values: () => Record<string, Value>, o: { each?: number; weight?: number; on?: boolean; mask?: readonly [boolean, boolean, boolean, boolean] } = {}): MakeJob<K> {
-    const gl = this.gl, each = o.each ?? 1;
+  /** Points without data added up in a picture (`units` of them, beginning with the `first`-th, `each` for one unit), emptied first unless `on`. */
+  points<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, units: number, values: () => Record<string, Value>, o: { each?: number; weight?: number; first?: number; on?: boolean; mask?: readonly [boolean, boolean, boolean, boolean] } = {}): MakeJob<K> {
+    const gl = this.gl, each = o.each ?? 1, first = o.first ?? 0;
     return {
       kind, units, step: 1, weight: o.weight ?? 1, ready: () => this.ahead(vs, fs),
       draw: (from, n) => {
@@ -177,13 +177,33 @@ export class Card6 {
         gl.bindVertexArray(this.none);
         gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE);
         if (o.mask) gl.colorMask(...o.mask);
-        gl.drawArrays(gl.POINTS, from * each, n * each);
+        gl.drawArrays(gl.POINTS, (first + from) * each, n * each);
         gl.colorMask(true, true, true, true); gl.disable(gl.BLEND);
       },
     };
   }
-  /** A program over a whole picture, some rows at a time. */
-  pass<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, values: () => Record<string, Value>, weight = 1, layer = 0): MakeJob<K> {
+  /**
+   * Squares without data laid over a picture (`units` of them, two triangles each; what the picture holds stays): added to
+   * it, or it times them, or over it as much as their fourth number says.
+   */
+  squares<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, units: number, values: () => Record<string, Value>, how: 'add' | 'times' | 'over' = 'add', weight = 1, layer = 0): MakeJob<K> {
+    const gl = this.gl;
+    return {
+      kind, units, step: 1, weight, ready: () => this.ahead(vs, fs),
+      draw: (from, n) => {
+        if (!n) return;
+        const prog = this.program(vs, fs);
+        this.into(target, layer);
+        this.use(prog, values());
+        gl.bindVertexArray(this.none);
+        gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); if (how === 'times') gl.blendFunc(gl.ZERO, gl.SRC_COLOR); else gl.blendFunc(gl.ONE, how === 'over' ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
+        gl.drawArrays(gl.TRIANGLES, from * 6, n * 6);
+        gl.disable(gl.BLEND);
+      },
+    };
+  }
+  /** A program over a whole picture, some rows at a time (`least`: only where it gives less than the picture holds; `times`: so many times what that holds). */
+  pass<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, values: () => Record<string, Value>, weight = 1, layer = 0, how?: 'least' | 'times'): MakeJob<K> {
     const gl = this.gl;
     return {
       kind, units: target.w * target.h, step: target.w, weight, ready: () => this.ahead(vs, fs),
@@ -192,9 +212,10 @@ export class Card6 {
         this.into(target, layer);
         this.use(prog, values());
         gl.bindVertexArray(this.none);
-        gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from / target.w, target.w, n / target.w);
+        if (how) { gl.enable(gl.BLEND); gl.blendEquation(how === 'least' ? gl.MIN : gl.FUNC_ADD); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); } else gl.disable(gl.BLEND);
+        gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from / target.w, target.w, n / target.w);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.disable(gl.SCISSOR_TEST);
+        gl.disable(gl.SCISSOR_TEST); if (how) { gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); }
       },
     };
   }

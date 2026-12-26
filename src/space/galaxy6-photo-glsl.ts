@@ -1,7 +1,7 @@
 // Look 6 of the galaxies (D3010; docs/research/galaxy-look/PLAN.md, section 3): the graphics card's programs that photograph
 // a made galaxy (galaxy6-photo.ts hands them out). Lengths are in units of the plan (20 to each side of the middle).
 import { BODIES } from './galaxy6-body.ts';
-import { CLUMPS } from './galaxy6-glsl.ts';
+import { CLUMPS, HELD } from './galaxy6-glsl.ts';
 import { LIFTED_AT, WITHIN } from './galaxy6-lifted.ts';
 import { WISPS } from './galaxy6-wisps.ts';
 
@@ -155,6 +155,14 @@ vec3 leftOver(vec2 p) {
   int i = min(int(few), ${SHARES - 2}); return mix(vec3(1.0), mix(u_left[i], u_left[i + 1], few - float(i)), on);
 }
 #endif
+#ifdef TINTED
+// (D3023) a colour the user has laid over the light, not over the single stars: its brightness kept, as much as is painted; with the disc: fading out over and under it, or the glow round the galaxy would be tinted too (z: how near the plane the ray comes in this step)
+uniform sampler2D u_tint;
+vec3 tinted(vec2 p, float z, float h) {
+  if (off(p)) return vec3(1.0); vec4 t = textureLod(u_tint, onMap(p), 0.0); if (t.a < 0.003) return vec3(1.0);
+  vec3 c = t.rgb / t.a; return mix(vec3(1.0), min(c / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.05), vec3(4.0)), t.a * (1.0 - smoothstep(3.0 * h, 9.0 * h, z)));
+}
+#endif
 // the mean of the stars' law of height between two heights
 vec3 layer(vec3 a, vec3 b, vec3 h) { vec3 d = b - a, c = 1.0 / cosh(clamp(0.5 * (a + b) / h, -20.0, 20.0)); return mix(0.5 * (tanh(clamp(b / h, -9.0, 9.0)) - tanh(clamp(a / h, -9.0, 9.0))) / mix(d, vec3(1.0), equal(d, vec3(0.0))), 0.5 * c * c / h, lessThan(abs(d), 0.02 * h)); }
 // the heart's light from p to q (its mean): towards the middle stars stand ever closer, by one over the square of the way, up to one small cluster: four bells, each a third as wide as the one before it and as much less light; none narrower than a pixel
@@ -229,9 +237,15 @@ void main() {
 #ifdef LIFTED
     rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));
 #endif
-    tau += rho * ds; vec3 k0 = exp(-max(tau, 0.0) * u_dust), W = 0.5 * ds * (T + k0); L += W * j;
+    tau += rho * ds; vec3 k0 = exp(-max(tau, 0.0) * u_dust), W = 0.5 * ds * (T + k0);
+#ifdef TINTED
+    vec3 PAINT = tinted(m.xy, A * B <= 0.0 ? 0.0 : min(abs(A), abs(B)), fl * u_old.x); W *= PAINT;
+#else
+#define PAINT 1.0
+#endif
+    L += W * j;
 #ifdef OWN
-    b1 = partTo(ball, u_ball, t + ds); h1 = partTo(halo, u_halo, t + ds); L += 0.5 * (T + k0) * ((b1 - b0) * ofBall * mix(vec3(1.0), mix(u_left[i], u_left[i + 1], few), overMap(m.xy)) + (h1 - h0) * ofHalo); b0 = b1; h0 = h1;
+    b1 = partTo(ball, u_ball, t + ds); h1 = partTo(halo, u_halo, t + ds); L += 0.5 * (T + k0) * PAINT * ((b1 - b0) * ofBall * mix(vec3(1.0), mix(u_left[i], u_left[i + 1], few), overMap(m.xy)) + (h1 - h0) * ofHalo); b0 = b1; h0 = h1;
 #endif
     float dense = 0.395 * max(G, 0.0) / max(0.5 * (a.s2 + g.s2), 1e-3); P += W * pink * mix(u_rose, u_salmon, dense / (dense + 25.0)); Y += W * (l.w * u.y * u_aged * mix(u_less[i], u_less[i + 1], few) + hz.x * u.z * u_young + hz.y * u.w * u_thin);
     T = k0; t += ds; p = q; w = wq; a = g; e = f; e2 = f2;
@@ -399,6 +413,10 @@ void main() {
 }`;
 export const FIELD_VS = (parts: string): string => `${PHOTO_HEAD}${parts}${CHANCE}${LAWS}${FIELD}${FIND}${SPACE}${LAY}
 uniform usampler2D u_cells; uniform vec3 u_in, u_out, u_body, u_aged; uniform vec4 u_old, u_deep;
+// (PALE, D3024: a small galaxy's young stars have few metals, and are paler both ways: by this)
+#ifdef PALE
+uniform float u_pale;
+#endif
 void main() {
   uvec3 f = find(mine()); ivec2 c = ivec2(f.xy); int n = int(f.z), kind = 0, b = 0, all = 0, k; uint key = 0u; uvec4 has = texelFetch(u_cells, c, 0); g_sooner = sooner(lightOver(c));
   for (; kind < 3 && n >= int(has[kind]); kind++) n -= int(has[kind]);
@@ -422,7 +440,11 @@ void main() {
 #endif
   vec3 at; if (!inPicture(p, at)) { gone(); return; }
   int row = kind == 3 ? 1 : 0; float M = (kind == 3 ? -9.0 : -4.05) + 0.5 * (float(b) + t), g = round_(s) * (kind == 3 ? 0.25 : 0.22); vec2 col = mix(law(row, b).yz, law(row, b + 1).yz, t), own = kind == 3 ? vec2(0.55, 0.35) : vec2(1.05, 0.86);
-  if (kind == 3) { vec4 w = law(6, b); float a = g_strays * w.x; if (lot(s) * (law(1, b).x + a) < a) { bool red = lot(s) < w.y; col = red ? vec2(2.0, 1.7) : w.zw; g *= red ? 1.2 : 0.4; } }
+  if (kind == 3) { vec4 w = law(6, b); float a = g_strays * w.x; if (lot(s) * (law(1, b).x + a) < a) { bool red = lot(s) < w.y; col = red ? vec2(2.0, 1.7) : w.zw; g *= red ? 1.2 : 0.4;
+#ifdef PALE
+    col = own + u_pale * (col - own); g *= u_pale;
+#endif
+  } }
   vec3 as = vec3(0.4 * (col.x + g - own.x), -0.14 * g, -0.4 * (col.y + 1.1 * g - own.y)) - 0.4 * (M + col.x - 4.83);
   lay(p, at, exp(2.3025851 * as) * (kind == 2 ? u_body : kind == 3 ? u_aged : mix(u_in, u_out, clamp((length(p.xy) - u_old.y) / u_old.z, 0.0, 1.0))), 0.0);
 }`;
@@ -433,7 +455,7 @@ void main() {
  * of that row, and only these are counted. One cluster in eight holds together: what of its light is not drawn star by
  * star shines, by a half and less with age, as one point at its place.
  */
-const YOUNG = `
+const YOUNG = `${HELD}
 #ifdef OWN
 uniform float u_fewer; uniform vec2 u_seenTo;
 #define HIGH (0.4 * u_seenTo.x + u_seenTo.y)
@@ -441,17 +463,17 @@ uniform float u_fewer; uniform vec2 u_seenTo;
 #define HIGH 0.4
 #endif
 uniform highp sampler2D u_list; uniform highp usampler2D u_keys; uniform ivec2 u_row; uniform vec3 u_young; uniform float u_size, u_loose;
-struct Group { vec4 c; uint key; float age, suns, off; vec2 seen; };
+struct Group { vec4 c; uint key; float age, suns, off, stray; vec2 seen; };
 bool group(ivec2 at, out Group g) {
   if (at.x >= u_row.x || at.y * u_row.x + at.x >= u_row.y) return false;
-  g.c = texelFetch(u_list, at, 0); uvec2 m = texelFetch(u_keys, at, 0).xy; g.age = uintBitsToFloat(m.x); g.key = m.y;
+  g.c = texelFetch(u_list, at, 0); uvec2 m = texelFetch(u_keys, at, 0).xy; g.stray = uintBitsToFloat(m.x); g.age = ageIn(g.stray); g.stray = strayIn(g.stray); g.key = m.y;
 #ifdef OWN
   if (part(hsh(int(g.key), 5, 9, 5005u)) > u_fewer) return false;          // (a faint galaxy has fewer of them)
 #endif
-  float e = clamp((u_young.x - length(g.c.xy)) / u_young.y, 0.0, 1.0); g.suns = e * e * (3.0 - 2.0 * e) * u_young.z * g.c.w * 64.0; if (g.suns <= 0.0) return false;
-  vec4 l = lawAt(4, log(g.age), LN_AGE); g.seen = l.xy; g.off = l.z * g.suns; g.off = holds(g.key) ? g.off * one(g.age) : 0.0; if (g.off <= ONE_LEAST) g.off = 0.0; return true;
+  float kept = uintBitsToFloat(m.x), past = pastMap(kept, g.c.xy); g.suns = shinesAt(kept, g.c.xy, u_young.xy) * u_young.z * g.c.w * 64.0; if (g.suns <= 0.0) return false;
+  vec4 l = lawAt(4, log(g.age), LN_AGE); g.seen = l.xy; g.off = l.z * g.suns; float whole = g.off; g.off = holds(g.key) ? g.off * one(g.age) : 0.0; if (g.off <= ONE_LEAST) g.off = 0.0; if (past > 0.0) g.off = mix(g.off, whole, past); return true;
 }
-float wideOf(float age) { return min(0.026 + 0.0015 * age, 0.30) / u_loose; }          // how far a loose group's stars stand from its middle: some 80 pc across when born; they drift apart until nothing of the group is left
+float wideOf(Group g) { return min(min(0.026 + 0.0015 * g.age, 0.30) / u_loose, g.stray); }          // how far a loose group's stars stand from its middle: some 80 pc across when born; they drift apart until nothing of the group is left
 float standing(uint key, int k) { return part(hsh(int(key), k, 1, 5001u)); }
 int upTo(float x, int all, uint key) { x = clamp(x, 0.0, 1.0) * float(all); int k = int(x); return k >= all ? all : k + (standing(key, k) < x - float(k) ? 1 : 0); }
 // of a bin's stars, the heaviest first: how many are to be seen, from which on
@@ -464,12 +486,15 @@ int shining(Group g, int b, out int from, out int all, out uint key) {
 export const COUNT_YOUNG_FS = `${PHOTO_HEAD}${CHANCE}${CLUMPS}${LAWS}${YOUNG}${SEEN}
 out uvec4 o;
 uint of(ivec2 at) {
-  Group g; if (!group(at, g)) return 0u; if (!seen(g.c.xyz - vec3(0.0, 0.0, HIGH), g.c.xyz + vec3(0.0, 0.0, HIGH), 3.0 * wideOf(g.age))) return 0u;
+  Group g; if (!group(at, g)) return 0u; if (!seen(g.c.xyz - vec3(0.0, 0.0, HIGH), g.c.xyz + vec3(0.0, 0.0, HIGH), 3.0 * wideOf(g))) return 0u;
   int n = g.off > 0.0 ? 1 : 0, from, all; uint key; for (int b = 14; b >= 0; b--) n += shining(g, b, from, all, key); return uint(n);
 }
 void main() { ivec2 c = ivec2(gl_FragCoord.xy) * 2; o.x = of(c); o.y = o.x + of(c + ivec2(1, 0)); o.z = o.y + of(c + ivec2(0, 1)); o.w = o.z + of(c + ivec2(1, 1)); }`;
 export const YOUNG_VS = (parts: string): string => `${PHOTO_HEAD}${parts}${CHANCE}${CLUMPS}${LAWS}${YOUNG}${FIND}${SPACE}${LAY}
 uniform float u_faintest, u_kept; uniform vec3 u_glare;
+#ifdef PALE
+uniform float u_pale;
+#endif
 // a star of so many Suns (their logarithm) in a cluster of this age: its magnitude and colours (V, V-I, B-V)
 vec3 star(float lm, float age, float u, float g) {
   vec2 k = lawAt(3, lm, LN_MASS).xy; float T = exp(k.x), m = exp(lm), q = age / T;
@@ -493,10 +518,13 @@ void main() {
   }
   n += from; vec2 lo = law(2, b).xy, hi = law(2, b + 1).xy; float lm = log(hi.x + (lo.x - hi.x) * (float(n) + standing(key, n)) / float(all)) / -1.35; uint s = hsh(int(key), n, 2, 5002u), own = s;
   vec3 V = star(lm, g.age, lot(s), clamp(round_(s), -2.0, 2.0)); if (V.x > u_faintest) { gone(); return; }
+#ifdef PALE
+  V.yz = vec2(0.9, 0.55) + u_pale * (V.yz - vec2(0.9, 0.55));
+#endif
   // half of a cluster that holds stands close together; the others have spread, in clumps within clumps, more with age
   if (lot(s) < (holds(g.key) ? 0.6 : 0.04) * exp(-g.age / 60.0)) { float r = 0.0022 / u_size * (0.6 + 0.12 * sqrt(min(g.c.w, 60.0))) * exp(0.5 * round_(s)); p += r * vec3(round_(s), round_(s), round_(s)); }
   else {
-    float w = wideOf(g.age); p.xy += w * strewn(g.key, own); p.z = g.c.z + plane(p.xy) + 0.5 * min(w, 0.05 / u_size) * (bell(hsh(int(g.key), int(6.0 * un(own, 0)), 7100, 7300u), 4) + round_(s));
+    float w = wideOf(g); p.xy += w * strewn(g.key, own); p.z = g.c.z + plane(p.xy) + 0.5 * min(w, 0.05 / u_size) * (bell(hsh(int(g.key), int(6.0 * un(own, 0)), 7100, 7300u), 4) + round_(s));
   }
   if (!inPicture(p, at)) { gone(); return; }
   lay(p, at, exp(2.3025851 * (vec3(0.4 * (V.y - 0.9), 0.0, -0.4 * (V.z - 0.55)) - 0.4 * (V.x - 4.83))) * (u_kept * (0.35 + 0.65 * min(g.age / 4.0, 1.0))) * u_glare, 1.0);
