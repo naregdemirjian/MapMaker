@@ -217,9 +217,14 @@ export const TURN_SECONDS = 0.8;
 /** How far from its middle a body of radius `R` fills `share` of the picture's height (`aspect`: width over height). */
 export const fillsAt = (R: number, fov: number, aspect: number, share = FILLS): number => R / Math.sin(Math.atan((share * Math.tan((fov * RAD) / 2)) / aspect));
 
+/** (D1185) A flight among the maps further out than the system (outward.ts): how much is to be seen at a place on its way; its pace goes by that. */
+export interface Deep { sights(eye: Vec3): number }
+/** ...and how long it takes at most (seconds): many times as far as between two worlds, and each map to be seen as it goes by. */
+export const DEEP_SECONDS = 9;
+
 interface Way {
-  /** About what it winds: both ends ('two': out of the one and into the other), or one of them. */
-  about: 'two' | 'from' | 'to';
+  /** About what it winds: both ends ('two': out of the one and into the other), or one of them; (D1185) or the system's middle, where neither is a body and it is far out. */
+  about: 'two' | 'from' | 'to' | 'middle';
   /** How far it bows out of the straight way (radians), and to which side (0: north). */
   bow: number; side: number;
   /** It turns out of the one body's neighbourhood and into the other's close by them (a moon near its planet, that planet in the way). */
@@ -248,6 +253,8 @@ export interface Flight {
   length: number; clear: number;
   /** The flight it was turned out of, and how far that had come (0 to 1). */
   before: { flight: Flight; at: number } | null;
+  /** (D1185) It goes among the maps further out. */
+  deep?: Deep;
 }
 
 type Quat = [number, number, number, number];
@@ -329,11 +336,12 @@ function endsOf(f: Pick<Flight, 'from' | 'to' | 'off0' | 'off1'>, c: Course, tim
   return { A: A0, B: B0, p0, p1 };
 }
 
+const MIDDLE: Vec3 = [0, 0, 0];
 /** A place on the way, `u` of it along (0 to 1), between the two ends as they stand now. */
 function placeOn(w: Way, e: Ends, u: number): Vec3 {
   if (u <= 0) return e.p0;
   if (u >= 1) return e.p1;
-  const two = w.about === 'two' && e.A && e.B, c = two ? null : w.about === 'from' ? e.A ?? e.B : e.B ?? e.A;
+  const two = w.about === 'two' && e.A && e.B, c = two ? null : w.about === 'middle' ? MIDDLE : w.about === 'from' ? e.A ?? e.B : e.B ?? e.A;
   if (!two && !c) return add(scale(e.p0, 1 - ease(u)), scale(e.p1, ease(u)));
   let a: Vec3, b: Vec3, D = 1, d: Vec3 = [1, 0, 0];
   if (two) { const v = sub(e.A!, e.B!); D = len(v); d = scale(v, 1 / D); a = unroll(scale(sub(e.p0, e.A!), 1 / D), d); b = unroll(scale(sub(e.p1, e.A!), 1 / D), d); }
@@ -387,7 +395,7 @@ const finer = (x: number): number => 0.4 * x + 0.6 * x * x * (3 - 2 * x);
  * at (what it leaves, then what it comes to, `aim`), where that is more than a dot; told at each of its parts; and how clear it is of everything (1 and more: as it
  * should be; `bare`: under 1 it goes through something).
  */
-function walk(way: Way, e: Ends, ids: readonly number[], discs: readonly Disc[], parts: number, need: ReadonlyMap<number, number>, aim: Pick<Disc, 'at' | 'R'>, fov: number): { length: number; at: number[]; clear: number; bare: number; empty: number } {
+function walk(way: Way, e: Ends, ids: readonly number[], discs: readonly Disc[], parts: number, need: ReadonlyMap<number, number>, aim: Pick<Disc, 'at' | 'R'>, fov: number, deep?: Deep): { length: number; at: number[]; clear: number; bare: number; empty: number } {
   const left = e.A && e.B ? discs.find((d) => d.id === ids[0]) : undefined;
   let length = 0, clear = Infinity, bare = Infinity, empty = 0, over = !left, was = e.p0;
   const at = [0];
@@ -404,7 +412,8 @@ function walk(way: Way, e: Ends, ids: readonly number[], discs: readonly Disc[],
     // (What it looks at: the one it leaves, until the look has gone over.)
     const on = over || !left ? aim : left, seen = Math.min(1, dotsFrom(mid, on, fov) / 12), turned = apart(sub(on.at, was), sub(on.at, p));
     const step = Math.hypot(len(sub(p, was)) / near, (seen * turned) / (TURN_LENGTH * RAD));
-    length += step * (QUICK + (1 - QUICK) * smooth(POINTS[0], POINTS[1], large));
+    const much = QUICK + (1 - QUICK) * smooth(POINTS[0], POINTS[1], large);
+    length += step * (deep ? Math.max(deep.sights(mid), much) : much);
     if (!over && left) { const dots = dotsFrom(mid, aim, fov); const had = dotsFrom(mid, left, fov); if (dots >= had || had < 10) { over = true; empty = smooth(TOGETHER[0] * RAD, TOGETHER[1] * RAD, apart(sub(left.at, mid), sub(aim.at, mid))) * (1 - smooth(STILL_LARGE[0], STILL_LARGE[1], dots)); } }
     at.push(length);
     was = p;
@@ -451,8 +460,8 @@ export function comesFrom(c: Course, from: number, to: number, eye: Vec3, time: 
   return up && b ? add(b.at, scale(up.come, 1000 * b.R)) : eye;
 }
 
-/** The view from outside (`outsideCam`) as a flight's end. */
-export const outsideGoal = (c: Cam): Goal => ({ id: 0, off: c.eye, up: c.up, fov: c.fov, aim: add(c.eye, scale(c.fwd, Math.max(-dot(c.eye, c.fwd), 0.1 * len(c.eye)))) });
+/** The view from outside (`outsideCam`) as a flight's end; (D1185) or that of all of a map about another `middle` than the system's. */
+export const outsideGoal = (c: Cam, middle: Vec3 = [0, 0, 0]): Goal => { const off = sub(c.eye, middle); return { id: 0, off: c.eye, up: c.up, fov: c.fov, aim: add(c.eye, scale(c.fwd, Math.max(-dot(off, c.fwd), 0.1 * len(off)))) }; };
 
 /**
  * The place over a body a flight comes to: the day's edge a little in sight, so that it looks round; not far from where
@@ -501,13 +510,13 @@ export function goalAt(c: Course, id: number, eye: Vec3, time: number, aspect: n
  * clear of every body and out of the stars' light. (D1169) Between two worlds it climbs to the north, so far that from the
  * middle of it both are in the picture, with the orbits and their star under it: there is never only sky before the camera.
  */
-export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: number, before: Flight['before'] = null): Flight {
+export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: number, before: Flight['before'] = null, deep?: Deep): Flight {
   const home = from ? c.stand(from, time) : null, B = goal.id ? c.stand(goal.id, time) : null, same = from === goal.id;
   const f: Flight = {
     from: home ? from : 0, to: B ? goal.id : 0, seconds: FLIGHT_SECONDS[1],
     off0: home ? toOwn(home.own, sub(cam.eye, home.at)) : cam.eye, off1: B ? toOwn(B.own, goal.off) : goal.off,
     looks: [quatOf(cam.fwd, cam.up)], fov0: cam.fov, fov1: goal.fov, up1: goal.up, over: [0, TURNED], wide: 1, aim: goal.aim ?? [0, 0, 0],
-    way: { about: 'to', bow: 0, side: 0 }, along: [0, 1], pace: null, length: 0, clear: 0, before,
+    way: { about: 'to', bow: 0, side: 0 }, along: [0, 1], pace: null, length: 0, clear: 0, before, ...(deep ? { deep } : {}),
   };
   const e = endsOf(f, c, time), ids = [f.from, f.to], discs = c.discs(time), aim = discs.find((d) => d.id === f.to) ?? { at: f.aim, R: 0 };
   // How near it may come (radii): to a body, its radius and most of another; to a star, not into its light. Nearer only
@@ -517,30 +526,34 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
     return [d.id, Math.min(Math.max(Math.min(want, 0.97 * ends), 1.0001), ends)];
   }));
   const best = (ways: Way[], parts: number) => ways.map((way) => {
-    const got = walk(way, e, ids, discs, parts, need, aim, goal.fov), north = way.about === 'two' ? 1.6 * Math.sin(Math.min(way.bow, 0.5 * Math.PI)) * Math.cos(way.side) : 0;
+    const got = walk(way, e, ids, discs, parts, need, aim, goal.fov, deep), north = way.about === 'two' ? 1.6 * Math.sin(Math.min(way.bow, 0.5 * Math.PI)) * Math.cos(way.side) : 0;
     return { way, got, cost: got.length + 0.35 * way.bow * way.bow + EMPTY * got.empty - north + (got.clear < 1 ? 40 + 60 * (1 - got.clear) : 0) + (got.bare < 1.02 ? 1e4 * (2 - got.bare) : 0) };
   }).reduce((a, b) => (b.cost < a.cost ? b : a));
   // (Two that stand close together, against how near the camera is to the other of them: round one of them alone, too.)
   const D = home && B ? len(sub(home.at, B.at)) : 0, near0 = D < 40 * len(f.off0), near1 = D < 40 * len(goal.off);
-  const about: Way['about'][] = home && B && !same ? ['two', ...(near0 ? ['to' as const] : []), ...(near1 ? ['from' as const] : [])] : B ? ['to'] : ['from'];
+  const about: Way['about'][] = home && B && !same ? ['two', ...(near0 ? ['to' as const] : []), ...(near1 ? ['from' as const] : [])] : B ? ['to'] : deep && !home ? ['middle'] : ['from'];
   const ways = (bows: number[], sides: number): Way[] => about.flatMap((a) => bows.flatMap((b) => (b ? Array.from({ length: sides }, (_, i): Way => ({ about: a, bow: b * RAD, side: (i / sides) * 2 * Math.PI })) : [{ about: a, bow: 0, side: 0 }])));
   const up = climbOf(c, f.from, f.to, time);
   let got = best([...ways([0, 25, 60, 100], 8), ...(up ? [{ about: 'two' as const, bow: up.bow, side: up.side }] : [])], 44);
   if (got.got.clear < 1) { const more = ways([12, 40, 80, 115, 126, 145], 12); got = best([got.way, ...more, ...more.filter((w) => w.about === 'two').map((w) => ({ ...w, tight: true }))], 64); }
-  const { length, at, clear } = walk(got.way, e, ids, discs, 96, need, aim, goal.fov);
-  Object.assign(f, { way: got.way, length, clear, wide: clamp(MID_FOV / Math.max(cam.fov, goal.fov), 1, 1.6), seconds: clamp(2.9 + 0.17 * length, ...FLIGHT_SECONDS) });
+  const { length, at, clear } = walk(got.way, e, ids, discs, deep ? 384 : 96, need, aim, goal.fov, deep);
+  Object.assign(f, { way: got.way, length, clear, wide: clamp(MID_FOV / Math.max(cam.fov, goal.fov), 1, 1.6), seconds: clamp(2.9 + 0.17 * length, FLIGHT_SECONDS[0], deep ? DEEP_SECONDS : FLIGHT_SECONDS[1]) });
   // The way by its length: how far along it is at each of 64 even steps of that.
-  f.along = Array.from({ length: 65 }, (_, i) => {
-    const l = (i / 64) * length;
+  const evenly = deep ? 256 : 64;
+  f.along = Array.from({ length: evenly + 1 }, (_, i) => {
+    const l = (i / evenly) * length;
     let j = 1;
     while (j < at.length - 1 && at[j] < l) j++;
-    return i === 64 ? 1 : finer((j - 1 + (at[j] > at[j - 1] ? clamp((l - at[j - 1]) / (at[j] - at[j - 1]), 0, 1) : 0)) / (at.length - 1));
+    return i === evenly ? 1 : finer((j - 1 + (at[j] > at[j - 1] ? clamp((l - at[j - 1]) / (at[j] - at[j - 1]), 0, 1) : 0)) / (at.length - 1));
   });
   // (D1169) The looks: held on what it leaves as that grows small (from where the camera looked at the start), then over to what it
   // comes to, and held on that; out of open space, turned to that at once. The way it looks goes round by the shortest arc, or by
   // the star where the two stand nearly opposite each other; its head is carried along, and what it is then aslant of the end's
   // is taken out in rolling, most of it while both are only small.
-  const places = Array.from({ length: LOOKS + 1 }, (_, i) => placeAt(f, c, i / LOOKS, time)), goalAim = aimOf(f, c, time), to = places.map((p) => normalize(sub(goalAim, p))), last = to[LOOKS], look0 = f.looks[0], none: Quat = [0, 0, 0, 1];
+  // (D1185: far out, on the way to a map's middle, so much of the way toward that as the camera has gone: the system then stays
+  // where it will stand in the picture at the end, and the maps close in round it.)
+  const places = Array.from({ length: LOOKS + 1 }, (_, i) => placeAt(f, c, i / LOOKS, time)), goalAim = aimOf(f, c, time), out = deep && !B ? len(places[LOOKS]) : 0;
+  const to = places.map((p) => normalize(sub(out ? scale(goalAim, Math.min(1, len(p) / out)) : goalAim, p))), last = to[LOOKS], look0 = f.looks[0], none: Quat = [0, 0, 0, 1];
   let m = TURNED / 2;
   if (home && B && !same) {
     // (Round where the two look as large, or soon after the one has shrunk to a small ball; as long as a head takes for so much of a turn.)
@@ -608,7 +621,7 @@ function paced(f: Flight, c: Course, time: number): Flight {
   for (let i = 1; i <= PACES; i++) at.push(at[i - 1] + 2 / (Math.sqrt(v2[i - 1]) + Math.sqrt(v2[i])));
   let j = 1;
   f.pace = Array.from({ length: LOOKS + 1 }, (_, i) => { const t = (i / LOOKS) * at[PACES]; while (j < PACES && at[j] < t) j++; return i === LOOKS ? 1 : (j - 1 + (t - at[j - 1]) / (at[j] - at[j - 1])) / PACES; });
-  f.seconds = Math.min(FLIGHT_SECONDS[1], (f.seconds * at[PACES]) / PACES);
+  f.seconds = Math.min(f.deep ? DEEP_SECONDS : FLIGHT_SECONDS[1], (f.seconds * at[PACES]) / PACES);
   return f;
 }
 const pacedAt = (f: Flight, share: number): number => (f.pace ? clamp(readSmooth(f.pace, share), 0, 1) : share);
@@ -658,7 +671,11 @@ export function flightAt(f: Flight, c: Course, share: number, time: number): Cam
   const b = f.before, t = s0 * f.seconds;
   if (b && t < TURN_SECONDS) {
     const on = (x: number) => Math.min(1, b.at + brake(x) / b.flight.seconds), old = flightAt({ ...b.flight, before: null }, c, on(t), time), rest = placeAt(b.flight, c, on(TURN_SECONDS), time);
-    at = add(eye, sub(old.eye, rest));
+    // (D1185: far out the old way's last part of a second may cross a thousand times its distance: taken as so much of the distance, and so much round.)
+    if (f.deep) {
+      const m = f.to ? c.stand(f.to, time)?.at ?? MIDDLE : MIDDLE, o = sub(old.eye, m), r = sub(rest, m), v = sub(eye, m), turn = turnOf(normalize(r), normalize(o));
+      at = add(m, scale(lookOf(qmul(turn, quatOf(v, aside(normalize(v))))).fwd, (len(v) * len(o)) / len(r)));
+    } else at = add(eye, sub(old.eye, rest));
     q = qslerp(quatOf(old.fwd, old.up), facing(q, quatOf(old.fwd, old.up)), ease(t / TURN_SECONDS));
   }
   const l = lookOf(q);
@@ -677,14 +694,14 @@ export function outOf(p: Vec3, c: Course, time: number): Vec3 {
  * A second click on the way: the flight turned to another body. It starts where the old one would come to rest within
  * `TURN_SECONDS`, and that one's motion is added until it has died away.
  */
-export function turnFlight(f: Flight, share: number, c: Course, goal: (eye: Vec3) => Goal | null, time: number): Flight | null {
+export function turnFlight(f: Flight, share: number, c: Course, goal: (eye: Vec3) => Goal | null, time: number, deep?: Deep): Flight | null {
   const cam = flightAt(f, c, share, time), rest = placeAt(f, c, Math.min(1, share + brake(TURN_SECONDS) / f.seconds), time), g = goal(rest);
   if (!g) return null;
   // (What it is at now: the end it has come nearer to, if it is near it.)
   const near = [f.from, f.to].filter(Boolean).map((id) => c.stand(id, time)).filter((s): s is Stand => !!s).sort((a, b) => len(sub(rest, a.at)) / a.R - len(sub(rest, b.at)) / b.R)[0];
   const D = near ? len(sub(near.at, add(g.off, g.id ? c.stand(g.id, time)?.at ?? [0, 0, 0] : [0, 0, 0]))) : 0;
   const at = near && len(sub(rest, near.at)) < 0.3 * D ? near.id : 0;
-  return planFlight(c, { ...cam, eye: rest }, at, g, time, { flight: { ...f, before: null }, at: share });
+  return planFlight(c, { ...cam, eye: rest }, at, g, time, { flight: { ...f, before: null }, at: share }, deep);
 }
 
 // ---------------------------------------------------------------- the system seen from outside

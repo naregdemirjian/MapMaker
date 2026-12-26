@@ -12,6 +12,7 @@ import {
   STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, DEEP_TWIN, DEEP_ZONE, PLAIN_OF, type SceneOptions, type SceneKind,
 } from './shaders.ts';
 import { starLight } from './assets.ts';
+import { SkyField } from './sky-field.ts';
 import { FILM_EXPOSURE, besideStar, type Film } from './light.ts';
 import { duskOf } from './suns.ts';
 import { BLOCK_BYTES, WORN_BALLS, bodiesBlock, type Bodies } from './bodies-frame.ts';
@@ -48,7 +49,7 @@ export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_cloudsHigh' | 'u_nrm' |
  * program does not hold is not drawn), or `all` for a frame that asks for what only that one holds (a made-up world,
  * the sharper picture of one place).
  */
-export type OwnScene = 'invented' | 'hot' | 'inventedSuns' | 'hotSuns' | 'planetBalls' | 'inventedBalls' | 'hotBalls' | 'inventedSunsBalls' | 'hotSunsBalls';
+export type OwnScene = 'invented' | 'hot' | 'inventedSuns' | 'hotSuns' | 'planetBalls' | 'inventedBalls' | 'hotBalls' | 'inventedSunsBalls' | 'hotSunsBalls' | 'cities' | 'citiesSuns' | 'citiesBalls' | 'citiesSunsBalls';
 export function sceneOf(f: { planet: { kind: number }; scene?: OwnScene; detail?: unknown; cloudsDeep?: unknown }): SceneKind {
   const k = f.planet.kind;
   if (f.detail || (k !== 0 && k !== 5)) return 'all';
@@ -237,6 +238,8 @@ export class GlobeRenderer {
   /** The stars as points (starField), and the picture of the scene's size they are drawn into each frame. */
   private stars: { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number; texelSr: number; parts: { common: number; real: number; invented: number } | null } | null = null;
   private starLayer: Target | null = null;
+  /** (D1186) What a solar system of the user's own sees in place of the app's own sky (sky-field.ts); null: nothing but that. */
+  sky: SkyField | null = null;
   private maxPoint = 64;
   private linked = false;
   readonly tex: Record<string, WebGLTexture> = {};
@@ -623,6 +626,9 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     this.stars = { vao, buffers: [bDir, bLight], count: n, texelSr: ((2 * Math.PI) / stars.w) * (Math.PI / stars.h), parts };
   }
 
+  /** (D1186) The sky of a place, for whoever lays one (made when first asked for). */
+  get skyField(): SkyField { return (this.sky ??= new SkyField(this.gl, this.aniso)); }
+
   private dropStars() {
     const s = this.stars;
     if (!s) return;
@@ -656,15 +662,18 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const tr = f.starsTrue;
     gl.uniform4f(u('u_starTrue'), tr?.k ?? 0, tr?.invAt ?? 0, tr?.power ?? 0, tr?.floor ?? 0);
     // (Their light added up, as much of it as shows.)
-    gl.enable(gl.BLEND); gl.blendColor(pts, pts, pts, pts); gl.blendFunc(gl.CONSTANT_COLOR, gl.ONE);
+    // (D1186: the app's own as far as another place's do not show in their stead.)
+    const sky = this.sky, k = pts * (1 - (sky?.share ?? 0));
+    gl.enable(gl.BLEND); gl.blendColor(k, k, k, k); gl.blendFunc(gl.CONSTANT_COLOR, gl.ONE);
     gl.bindVertexArray(st.vao);
-    if (st.parts) {
+    if (k <= 0) { /* (none of them) */ } else if (st.parts) {
       // (D1040) The faint stars, then the bright ones of this kind of world.
-      const own = f.scene !== undefined && f.scene !== 'planetBalls', from = st.parts.common + (own ? st.parts.real : 0), n = own ? st.parts.invented : st.parts.real;
+      const own = f.scene !== undefined && f.scene !== 'planetBalls' && sky?.bright !== 'real', from = st.parts.common + (own ? st.parts.real : 0), n = sky?.bright === 'none' ? 0 : own ? st.parts.invented : st.parts.real;
       gl.drawArrays(gl.POINTS, 0, st.parts.common);
       if (n > 0) gl.drawArrays(gl.POINTS, from, n);
     } else gl.drawArrays(gl.POINTS, 0, st.count);
     if (f.bodies?.points.length) this.drawPoints(f, f.bodies.points, st.texelSr);
+    sky?.draw(pts, (sr) => gl.uniform1f(u('u_texelSr'), sr));
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.vao);
     return true;
@@ -1353,6 +1362,20 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     }
   }
 
+  /** (D1191) Where a processor draws: the pictures it was given and has not done yet, each with when it was given. */
+  private given: Array<{ mark: WebGLSync; at: number }> = [];
+  /** Marks the picture just given to it. (Not pushed on to it at once: it goes at the end of the page's own work, which is drawn by the same processor.) */
+  mark(): void {
+    const mark = this.software ? this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null;
+    if (mark) this.given.push({ mark, at: performance.now() });
+  }
+  /** Whether it still has two of them to do. (On a card never. One that is not heard of again is waited for no longer than four seconds.) */
+  behind(): boolean {
+    const gl = this.gl;
+    while (this.given.length && (gl.getSyncParameter(this.given[0].mark, gl.SYNC_STATUS) === gl.SIGNALED || performance.now() - this.given[0].at > 4000)) gl.deleteSync(this.given.shift()!.mark);
+    return this.given.length > 1;
+  }
+
   /** Waits until the card has done all it was given (for measuring only: a read waits, `finish` does not). */
   sync(): void { const px = new Uint8Array(4); this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, px); }
 
@@ -1363,7 +1386,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     for (const P of [...Object.values(this.progs), ...(this.finalSuns ? [this.finalSuns] : []), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])]) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
     [...[...this.airs.values()].flatMap((a) => [a.trans, a.msT]), this.hdr, this.starLayer, this.meterT, ...this.blooms, ...this.spills].forEach((t) => this.freeTarget(t));
     if (this.meterRead) { gl.deleteSync(this.meterRead.sync); gl.deleteBuffer(this.meterRead.buf); this.meterRead = null; }
-    this.dropStars();
+    this.dropStars(); this.sky?.dispose();
+    for (const { mark } of this.given.splice(0)) gl.deleteSync(mark);
     if (this.points) { gl.deleteVertexArray(this.points.vao); gl.deleteBuffer(this.points.buf); }
     if (this.bodies) gl.deleteBuffer(this.bodies.buf);
     if (this.airFb) { gl.deleteTexture(this.airFb.tex); gl.deleteFramebuffer(this.airFb.fb); }

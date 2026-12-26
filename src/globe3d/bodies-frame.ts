@@ -56,6 +56,8 @@ export interface Bodies {
   /** The light of the corona round the first star, hidden whole by a small ball (0: none). */
   corona: Vec3;
 }
+/** (D1189) None at all: for the kinds of drawing with bodies where nothing is left but the sky. */
+export const NO_BODIES: Bodies = { balls: [], shades: [], onWorld: 0, onRings: 0, lamps: [], ring: null, points: [], corona: [0, 0, 0] };
 
 /**
  * The look's way with light too faint for the picture (as D446's with the shadowed Moon): on a squeezed scale, as the

@@ -359,6 +359,8 @@ function globeNote(w: NonNullable<typeof store.world>, sp: MapSpaceRow, on: MapS
   const to = globeReach(w, on), st = spaceSettingsOf(on);
   // (D1170) A planet of a solar system of the user's own is seen in it.
   if (mapSort(sp) === 'planet' && globeScope(sp) === 'invented') return st?.own ? ` Its globe then shows ${on.name} round it: you can fly from one world to the next.` : '';
+  // (D1185) A solar system of the user's own goes out to the star map or the galaxy itself.
+  if (spaceSettingsOf(sp)?.own) return mapSort(on) === 'stars' || mapSort(on) === 'galaxy' ? ` Its globe can then go out to ${on.name}.` : '';
   if (to !== 'moon' && widerReach(globeReach(w, sp), to) !== globeReach(w, sp)) return ` ${mapSort(sp) === 'planet' ? 'Its globe' : 'The globes under it'} can then go ${REACH_WORDS[to]}.`;
   return '';
 }
@@ -367,10 +369,11 @@ function globeNote(w: NonNullable<typeof store.world>, sp: MapSpaceRow, on: MapS
 function globeTip(w: NonNullable<typeof store.world>, sp: MapSpaceRow, on: MapSpaceRow | null) {
   if (!on) return null;
   const to = globeReach(w, on), st = spaceSettingsOf(on);
-  const words = mapSort(sp) === 'planet' && globeScope(sp) === 'invented' ? (to === 'moon' || st?.own ? '' : "An invented planet's globe can't zoom out past its sky yet.")
+  const words = mapSort(sp) === 'planet' && globeScope(sp) === 'invented' ? (to === 'moon' || st?.own ? '' : 'Its globe goes out along these links once the planet is in a solar system of your own.')
+    : spaceSettingsOf(sp)?.own ? ''
     : to !== 'moon' && widerReach(globeReach(w, sp), to) !== globeReach(w, sp) ? ''
-    : mapSort(on) === 'stars' && st?.catalogue !== 'nearby' ? 'Globes show the real stars far out, not your own star map.'
-    : mapSort(on) === 'galaxy' && (st?.galaxy?.kind ?? 'milkyway') !== 'milkyway' ? 'Globes show the real Milky Way far out, not your own galaxy.' : '';
+    : mapSort(on) === 'stars' && st?.catalogue !== 'nearby' ? 'The globes of your own solar systems go out to it; the Earth’s shows the real stars.'
+    : mapSort(on) === 'galaxy' && (st?.galaxy?.kind ?? 'milkyway') !== 'milkyway' ? 'The globes of your own solar systems go out to it; the Earth’s shows the real Milky Way.' : '';
   return words ? <Help text={words} /> : null;
 }
 

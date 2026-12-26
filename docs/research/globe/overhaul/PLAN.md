@@ -92,7 +92,8 @@ What the user would see; in brackets, what it is made from.
 9. **Clouds for every planet with weather**: where its rain falls each month, where its winds meet and rise, as much
    as its own cloud setting says; none without air, a closed deck on a hothouse. (The planet's own climate.)
 10. **Clouds with height**: two layers, their shadows on the ground and each other, pink at the day's edge.
-11. **Clouds that move**: drifting with the planet's own winds as the clock runs, changing with its seasons.
+11. **Clouds that move**: drifting with the planet's own winds as the clock runs, changing with its seasons. **Dropped
+    by the user, 25 December: "the clouds shouldn't move".**
 12. **Air by what it is made of**: the colour of sky and haze from its gases, its pressure and its star's colour.
 13. **The day's edge**: the thin bright line of air, twilight in the star's colours, the sky at a total eclipse
     (black today: a fault on record).
@@ -162,11 +163,11 @@ size with this kit; type check, `npm test`, build; a decision entry; joined into
 |---|---|---|---|
 | 1. Light (**built**, D1001 to D1006) | the star as it is; true light; the camera's three ways; glare | 1 to 4 | 1 |
 | 2. Heat (**built**, D1007 to D1010) | hot worlds glow | 8 | 1 |
-| 3. Clouds and air | clouds of the planet's own weather, moving; air by its makeup; the day's edge | 9 to 13 | 3 |
+| 3. Clouds and air | clouds of the planet's own weather (standing still: the user); air by its makeup; the day's edge | 9 to 13 | 3 |
 | 4. Our own sky | NASA's and ESA's picture gone | 20 | 1 |
 | 5. Many bodies | moons, two suns, shadows, neighbours' light, plain balls, rings | 5, 6, 7, 18, 19, 33 | 3 |
 | 6. Your solar system on the globe (**built**, D1150, D1151, D1167 to D1175) | its Globe view; planets wearing their maps; flying between; clocks | 23, 24, 25, 27, 28 | 3 |
-| 7. Outward | the zoom along your links; the sky of where you are; sister worlds | 26, 21, 22 | 2 |
+| 7. Outward (**built**, D1185 to D1192) | the zoom along your links; the sky of where you are; sister worlds (with step 5) | 26, 21, 22 | 2 |
 | 8. Use | looks kept per planet in the project; the panel; views | 29, 30, 31 | 2 |
 | 9. The ground | reflection by kind of ground; mountain shadows | 16, 17 | 1 |
 | 10. Extras | films of systems; dust, aurora, lightning; standing on your planet | 32, 14, 15, 31 | 2 |
@@ -253,6 +254,8 @@ For the sub-sessions:
 - `light/`: the light of D1019 as built (D1020 to D1026), between step 2 and step 3: sheets 1 to 10 (today, now, a photograph).
   Its departures from the proposal: `step3/BRIEF.md`, section 0, first paragraph.
 - `step2/`: step 2 as built: `sheets/` (before, now at True, now at × 8), `today/` and `now/` (single pictures).
+- `step7/`: outward along the user's links and the sky of a place: the sheet, the film out and home, the stars round the Sun
+  before and now.
 - `kit/planet.mjs`: makes a planet in the Planet Studio and photographs its globe (`node kit/planet.mjs <out> <port>
   <name> <preset or -> '<sliders>'`); `kit/own.mjs`: a solar system of one's own; `kit/planet-aim.mjs` with
   `kit/trial.diff`: the same in a scratch copy with the trial in it; `kit/make_sky.py`: the sky; `kit/sheets.py`:

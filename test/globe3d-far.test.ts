@@ -7,7 +7,9 @@ import { startPath, outView, outDone, amongStars, pathView, axesAt, OUT_DECADE }
 import { EARTH, worldOf, toWorld } from '../src/globe3d/worlds.ts';
 import { moment, normalize, dot, cross, len, sub, scale, R_EARTH } from '../src/globe3d/astro.ts';
 import * as C from '../src/globe3d/camera.ts';
-import { solarLayer, galacticView } from '../src/ui/globe-space.ts';
+import { solarLayer, galacticView, roundTheSun } from '../src/ui/globe-space.ts';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 const RAD = Math.PI / 180;
 const T0 = Date.parse('2026-12-10T12:00:00Z');
@@ -185,4 +187,23 @@ test('the maps over the globe see as its camera: the world in the middle, the Su
   assert.ok(moon && near(s3.view.project([moon.x, moon.y, moon.z])![0], want[0], 1e-6));
   const ring = s3.orbits.find((o) => o.small && o.points.length === 97)!;
   assert.ok(ring && Math.min(...ring.points.map((q) => Math.hypot(q[0] - moon!.x, q[1] - moon!.y, q[2] - moon!.z))) < 1, 'the ring through the Moon');
+});
+
+test('the stars round the Sun, from a list free of terms (D1188): the known ones where they are, none twice, the file as its record says', () => {
+  const file = readFileSync('data/stars/near-free-50ly.json'), cat = roundTheSun(JSON.parse(file.toString())), of = (name: string) => cat.stars.find((s) => s.name === name)!;
+  const sets = JSON.parse(readFileSync('data/datasets.json', 'utf8')) as Array<{ id: string; licence: string; sources: Array<{ file: string; sha256: string }> }>, rec = sets.find((d) => d.id === 'near-stars-free')!;
+  assert.equal(createHash('sha256').update(file).digest('hex'), rec.sources[0].sha256); assert.match(rec.licence, /public domain/);
+  assert.ok(cat.stars.length > 1000 && cat.radiusLy === 50); assert.equal(new Set(cat.stars.map((s) => s.name)).size, cat.stars.length, 'no name twice'); assert.equal(cat.byId.size, cat.stars.length);
+  assert.deepEqual([of('Sun').id, of('Sun').dist, cat.stars.filter((s) => s.dist === 0).length], [0, 0, 1]); assert.ok(cat.stars.every((s) => s.dist <= 50 && Number.isFinite(s.absmag) && s.absmag > -1 && s.absmag < 21 && /^(sd|esd|d)?[OBAFGKM]|^D/.test(s.spect)));
+  // How far off (light-years), where on the sky (the galaxy's longitude and latitude) and how bright for the eye the best known are.
+  for (const [name, ly, l, b, v] of [['Proxima Centauri', 4.25, 313.9, -1.9, 11.1], ['Alpha Centauri', 4.37, 315.7, -0.7, 0], ["Barnard's Star", 5.96, 31, 14.1, 9.5], ['Sirius', 8.6, 227.2, -8.9, -1.46], ['Epsilon Eridani', 10.5, 195.8, -48, 3.7], ['Procyon', 11.5, 213.7, 13, 0.34], ['Tau Ceti', 11.9, 173.1, -73.4, 3.5],
+    ['Altair', 16.7, 47.7, -8.9, 0.76], ['Vega', 25, 67.4, 19.2, 0.03], ['Fomalhaut', 25.1, 20.5, -64.9, 1.16], ['Pollux', 33.8, 192.2, 23.4, 1.14], ['Arcturus', 36.7, 15.1, 69.1, -0.05], ['Capella', 42.9, 162.6, 4.6, 0.08]] as Array<[string, number, number, number, number]>) {
+    const s = of(name), way: Vec3 = [Math.cos(b * RAD) * Math.cos(l * RAD), Math.cos(b * RAD) * Math.sin(l * RAD), Math.sin(b * RAD)];
+    assert.ok(near(s.dist, ly, 0.02 * ly), `${name} ${s.dist} light-years`); assert.ok(dot(normalize([s.x, s.y, s.z]), way) > Math.cos(0.4 * RAD), `${name}'s place on the sky`); assert.ok(near(s.absmag + 5 * Math.log10(s.dist / 32.61563777), v, 0.15), `${name}'s light`);
+  }
+  // Two that go round each other are one system, as far off; a bare number of a long list is not written beside its star.
+  assert.equal(of('Sirius B').system, of('Sirius').id); assert.ok(near(of('Sirius B').dist, of('Sirius').dist, 0.02)); for (const s of cat.stars) if (s.system) assert.ok(cat.byId.has(s.system) && !cat.byId.get(s.system)!.system, s.name);
+  assert.ok(cat.stars.filter((s) => s.minor).every((s) => s.absmag > 9)); assert.ok(!of('Vega').minor && !cat.stars.some((s) => /^(Gl|GJ|HD|HIP) /.test(s.name) && s.minor));
+  // The globe reads this list; the user's star maps of the nearby stars keep their own, whose numbers their links hold.
+  const code = readFileSync('src/ui/globe-space.ts', 'utf8'); assert.ok(!code.includes('nearbyStarsNow') && code.includes('near-free-50ly.json')); assert.ok(readFileSync('src/space/catalogue.ts', 'utf8').includes('nearby-50ly.json'));
 });

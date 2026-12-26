@@ -159,6 +159,19 @@ test('a frame of a world with bodies is drawn by its kind with them; without the
   assert.equal(sceneOf(makeFrame({ ...base, world: jupiter, bodies: { around: { suns: [sun], balls: [ball(2, [0, 400000, 0], 1800)] } } })), 'planetBalls');
 });
 
+test('a system left so far behind that only the sky is there is drawn on by the kind that drew the space round it, with no body in it (D1189)', () => {
+  const base = { W: 640, H: 360, cam, date: new Date(Date.parse('2026-06-21T12:00:00Z')), textures: {}, world: own, sunHidden: true }, celestial = [1, 0, 0, 0, 1, 0, 0, 0, 1] as const;
+  const around = { suns: [sun], balls: [] }, was = makeFrame({ ...base, bodies: { around }, system: { celestial: [...celestial], open: true } });
+  assert.equal(sceneOf(was), 'invented');
+  for (const [left, kind] of [['invented', 'inventedBalls'], ['inventedSuns', 'inventedSunsBalls']] as const) {
+    const f = makeFrame({ ...base, bodies: { around }, system: { celestial: [...celestial], open: true, left } });
+    assert.equal(sceneOf(f), kind);
+    // (Nothing is in the block the card is given; all else of the frame is as it was.)
+    assert.deepEqual(new Uint8Array(bodiesBlock(f.bodies!, true)), new Uint8Array(BLOCK_BYTES));
+    const { bodies, scene, ...rest } = f, { scene: _, ...before } = was; assert.deepEqual(rest, before); assert.ok(bodies && scene);
+  }
+});
+
 test('a ball before the star hides it, and its corona shows round a small one alone (D1135)', () => {
   const eye: Vec3 = [0, 0, 0], s = { at: [AU, 0, 0] as Vec3, R: 696000 };
   assert.deepEqual(hiddenBy([], eye, s), { lets: 1, corona: 0 });

@@ -3,10 +3,12 @@
 // drawn. A line goes behind the worlds and into the white of a star, steps back near a world, and a moon's comes only once
 // it stands clear of its planet; a name stands beside its world, never on another, nor on what lies over the globe.
 import * as V from './system-view.ts';
+import { OUTSIDE } from './settings.ts';
 import type { OwnSystem } from './system-flight.ts';
+import type { Shown } from './outward.ts';
 
 /** The camera in the space as a picture has it (GlobeView.inSystem). */
-export interface InSystem { sys: OwnSystem; course: V.Course; cam: V.Cam; time: number; at: number; focus: { from: number; to: number; share: number }; eyeS: number; stops: number }
+export interface InSystem { sys: OwnSystem; course: V.Course; cam: V.Cam; time: number; at: number; focus: { from: number; to: number; share: number }; eyeS: number; stops: number; /** (D1185) What the maps further out leave of what is written over it (none: it is linked no further). */ shown?: Shown }
 export interface Over {
   names: boolean; lines: boolean;
   /** How many of the picture's dots one of the page's is; the names' face. */
@@ -16,7 +18,7 @@ export interface Over {
   /** Where the names stood in the picture before (each keeps its place). */
   was?: readonly V.NameAt[];
 }
-/** A name written: whose, and its box (left, top, right, bottom). */
+/** A name written: whose (OUTSIDE: the whole system's), and its box (left, top, right, bottom). */
 export interface Written { id: number; text: string; box: [number, number, number, number]; x: number; y: number }
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -35,14 +37,43 @@ let kept: { sys: OwnSystem; time: number; lines: ReturnType<OwnSystem['lines']> 
 
 /** The lines and the names over a picture of the system, W by H dots. What was written, and where the names stand. */
 export function overSystem(ctx: CanvasRenderingContext2D, on: InSystem, W: number, H: number, o: Over): { names: Written[]; at: V.NameAt[] } {
-  const { cam, time } = on, discs = on.course.discs(time), dots = new Map(discs.map((d) => [d.id, V.dotsOf(cam.eye, d, cam.fov, W)]));
+  const { cam, time } = on, left = on.shown?.lines ?? 1;
+  // (D1185: far out the lines and the names have gone; what stays is where the system is.)
+  const home = on.shown ? homeMark(ctx, on, W, H, o, on.shown.mark) : [];
+  if (left < 0.01) return { names: home, at: [] };
+  const discs = on.course.discs(time), dots = new Map(discs.map((d) => [d.id, V.dotsOf(cam.eye, d, cam.fov, W)]));
   // How far from its middle a star is white, by the light there.
   const white = V.glareWhite((V.lightIn(on.course.space, cam.eye, time) / on.eyeS) * 2 ** on.stops, W);
-  if (o.lines) lines(ctx, on, discs, dots, white, W, H, o.u);
-  return o.names ? names(ctx, on, discs, dots, white, W, H, o) : { names: [], at: [] };
+  if (o.lines) lines(ctx, on, discs, dots, white, W, H, o.u, left);
+  return o.names ? names(ctx, on, discs, dots, white, W, H, o, left) : { names: [], at: [] };
 }
 
-function lines(over: CanvasRenderingContext2D, on: InSystem, discs: readonly V.Disc[], dots: ReadonlyMap<number, number>, white: number, W: number, H: number, u: number): void {
+/** (D1185) Where the solar system is, seen from far out where no star map marks its star: a ring in the colour of a chosen star's there, and its name. */
+function homeMark(ctx: CanvasRenderingContext2D, on: InSystem, W: number, H: number, o: Over, share: number): Written[] {
+  const p = share > 0.01 && (o.names || o.lines) ? V.onPicture(on.cam, W, H, [0, 0, 0]) : null, u = o.u, r = 9 * u, out: Written[] = [];
+  if (!p || p[0] < -r || p[1] < -r || p[0] > W + r || p[1] > H + r) return out;
+  ctx.save();
+  ctx.globalAlpha = share;
+  ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 2 * Math.PI);
+  // (With an edge of its own: a galaxy's arm is as bright as it.)
+  ctx.strokeStyle = 'rgba(4, 7, 12, 0.7)'; ctx.lineWidth = 4 * u; ctx.stroke();
+  ctx.strokeStyle = '#ffe9a6'; ctx.lineWidth = Math.max(1, 1.6 * u); ctx.stroke();
+  // (Its name once its worlds' names are gone: its star's stands in the same place.)
+  ctx.globalAlpha = share * Math.max(0, 1 - 2.5 * (on.shown?.lines ?? 0));
+  if (o.names && on.sys.name && ctx.globalAlpha > 0.01) {
+    ctx.font = `600 ${(SIZE.world * u).toFixed(1)}px ${o.font}`;
+    ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 3.2 * u;
+    ctx.strokeStyle = 'rgba(4, 7, 12, 0.78)'; ctx.fillStyle = '#dbe2ea';
+    // (On its other side where it would run out of the picture.)
+    const w = ctx.measureText(on.sys.name).width, x = p[0] + r + 7 * u + w > W ? p[0] - r - 7 * u - w : p[0] + r + 7 * u;
+    ctx.strokeText(on.sys.name, x, p[1]); ctx.fillText(on.sys.name, x, p[1]);
+    out.push({ id: OUTSIDE, text: on.sys.name, box: [x - 2 * u, p[1] - 10 * u, x + w + 2 * u, p[1] + 10 * u], x, y: p[1] });
+  }
+  ctx.restore();
+  return out;
+}
+
+function lines(over: CanvasRenderingContext2D, on: InSystem, discs: readonly V.Disc[], dots: ReadonlyMap<number, number>, white: number, W: number, H: number, u: number, share: number): void {
   const { cam, time, sys } = on, by = new Map(discs.map((d) => [d.id, d]));
   if (kept?.sys !== sys || kept.time !== time) kept = { sys, time, lines: sys.lines(time) };
   // (At a world the lines step back.)
@@ -85,10 +116,12 @@ function lines(over: CanvasRenderingContext2D, on: InSystem, discs: readonly V.D
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = fade; ctx.beginPath(); ctx.arc(p.x, p.y, r1, 0, 2 * Math.PI); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
   }
+  if (share < 1) { over.save(); over.globalAlpha = share; }
   over.drawImage(sheet, 0, 0);
+  if (share < 1) over.restore();
 }
 
-function names(ctx: CanvasRenderingContext2D, on: InSystem, discs: readonly V.Disc[], dots: ReadonlyMap<number, number>, white: number, W: number, H: number, o: Over): { names: Written[]; at: V.NameAt[] } {
+function names(ctx: CanvasRenderingContext2D, on: InSystem, discs: readonly V.Disc[], dots: ReadonlyMap<number, number>, white: number, W: number, H: number, o: Over, share: number): { names: Written[]; at: V.NameAt[] } {
   const { cam, course: { space } } = on, u = o.u, by = new Map(discs.map((d) => [d.id, d])), at = new Map<number, [number, number, number]>(), all: V.Named[] = [], said = new Map<number, string>();
   const list = [...space.stars.map((s) => ({ id: s.id, name: s.name, kind: 'star', around: 0 })), ...space.bodies.map((b) => ({ id: b.id, name: b.name, kind: b.around > 0 && !space.stars.some((s) => s.id === b.around) ? 'moon' : 'planet', around: b.around })).sort((a, b) => Number(a.kind === 'moon') - Number(b.kind === 'moon'))];
   const font = (moon: boolean) => `${moon ? 400 : 600} ${((moon ? SIZE.moon : SIZE.world) * u).toFixed(1)}px ${o.font}`;
@@ -111,7 +144,7 @@ function names(ctx: CanvasRenderingContext2D, on: InSystem, discs: readonly V.Di
   ctx.strokeStyle = 'rgba(4, 7, 12, 0.78)'; ctx.fillStyle = '#dbe2ea';
   for (const n of put) {
     const k = all.find((x) => x.id === n.id)!, text = said.get(n.id)!;
-    ctx.font = font(k.rank === 2); ctx.lineWidth = 3.2 * u; ctx.globalAlpha = 1 - smooth(NAMED[0], NAMED[1], dots.get(n.id)! / H);
+    ctx.font = font(k.rank === 2); ctx.lineWidth = 3.2 * u; ctx.globalAlpha = share * (1 - smooth(NAMED[0], NAMED[1], dots.get(n.id)! / H));
     ctx.strokeText(text, n.x, n.y + k.h / 2); ctx.fillText(text, n.x, n.y + k.h / 2);
     out.push({ id: n.id, text, box: [n.x - 2 * u, n.y - 2 * u, n.x + k.w + 2 * u, n.y + k.h + 2 * u], x: n.x, y: n.y + k.h / 2 });
   }

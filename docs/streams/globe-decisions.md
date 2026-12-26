@@ -3,6 +3,176 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1192. Without a graphics card a flight no longer stands still; a place kept on the way out opens as it was (26 December 2026)
+
+**Why.** The check `globe` on Windows, where a processor draws, failed three times: on the way out, or on a flight between two worlds, the picture
+stood still for 0.9 to 1.5 s (its limit: half a second and three usual waits).
+**The cause**, by the browser's trace and by asking the card when it was done with each picture: the pictures were handed over faster than they
+could be drawn. Up to nine lay waiting (1.9 s), and the browser, which draws the page with the same processor, waits for all of them whenever it
+shows letters or the page anew. And a picture that took over a quarter of a second was taken for a pause: the globe stayed as fine as at rest.
+**What.** Where a processor draws (`renderer.software`): no third picture while it still has two (`mark`, `behind`; asked where the globe calls for
+its next picture by itself; a change of its box is drawn at once as before). A picture that takes long is counted, and the fineness goes down at once
+by as much as it is too slow (`src/globe3d/pace.ts`). **On a graphics card nothing changes**: the same rule in the same steps (a test holds it).
+First tried and kept: each map further out is drawn once where nobody sees it, in a quiet moment before its sky is made (`tryOutward`; 0.08 s for a
+star map with countries, 0.10 for a galaxy): a galaxy's picture got its drawing context in the middle of the flight (0.6 s). Alone it was not enough.
+
+| The longest wait for a picture | to the star map | on to the galaxy | home | between two worlds |
+|---|---|---|---|---|
+| Windows, before (the worst of three runs; the way: 19 s, 8.6, 18; 11.5) | 1.53 s | 0.54 | 0.86 | 1.39 |
+| Windows, now (12.5 s, 6.7, 14.3; 8.6) | 0.50 s | 0.33 | 0.32 | 0.53 |
+| Here, before (the way: 24 s, 8.5, 16) | 1.01 s | 0.28 | 0.46 | |
+| Here, now (12 s, 7.6, 15.6) | 0.37 s | 0.24 | 0.32 | |
+
+The globe turned by hand at a world here: a picture every 0.14 s, it was 0.44. **Not kept**: pushing each picture on to the processor at once; the
+page's own drawing, by the same processor, then took twice as long (a galaxy 0.09 s for 0.045).
+**Also mended.** A view kept while the camera flew to a map further out (the window closed then, or a view saved) opened in black nowhere,
+"75,370,952 light-years" off: its goal's name with the system's numbers. It opens as it was now, and a view kept too far out opens on all of what
+the camera is at. On the first visits, in a narrower window, the distance lay over the line of help; they stand apart now.
+**To look into such a thing again**: each flight's log in the check says how long the card had with each picture round the longest wait.
+`[globe: traced]` in the last commit's message has the whole check trace its flights; `[globe: outward]` runs the way out alone, traced, in four
+minutes (it then always ends as failed, for a part is no check).
+
+### D1191. Step 7 proved: the sheet, the film, the rest as it was, speed, memory, Windows (26 December 2026)
+
+**Seen** (`overhaul/step7/`, made in the app at 1,916 × 1,118): `way-out-and-skies.jpg` (six stills from the ground of a planet to its galaxy; the
+sky from the galaxy's middle, arm and edge beside today's; the star map's neighbours; the real Earth in an own system), `out-and-home.mp4` (17 s,
+as a card that keeps up shows it: no jump from picture to picture), `stars-round-the-sun.jpg` (before, now).
+
+| As before | against the build of 25 December (850f9e41) |
+|---|---|
+| The real Earth, Mars, Jupiter, Saturn (10 views) | the same dot for dot |
+| A planet without links (3), a system linked no further (8) | the same dot for dot |
+| The Earth's own way out (8) | 6 the same; the two between the stars have the new list (D1188): 0.3 and 3 % of the dots |
+| The 54 programs there were | the same letter for letter; four new ones, for the real Earth in an own system |
+
+| Speed (here a processor draws; window 1,258 × 936) | |
+|---|---|
+| The way out, the first time | 8.8 s to the star map, 6.0 s on to the galaxy, 11.9 s home: a picture every 0.14 s, the longest wait 0.21 s |
+| One picture at full fineness | whole system 302 ms, star map 256, galaxy 124; the Earth's globe 268: never dearer than the dearer of two views |
+| The globe's own work over 50 ms on the way | none. The maps' own drawing holds longer now and then (countries 111 ms, a galaxy's picture 184), there as in their own views and on the Earth's globe before; it is other areas' code and was only read |
+| A sky made | 15 to 27 s with three workers; nothing of it over 50 ms on the page; the globe turned meanwhile is as fast as without |
+| Memory | on the card 547 MB with a world and a place's sky (60 of them the sky), the same after six places; while one is made some 150 MB a worker, given back after |
+
+**Mended on the way**: while the globe was moved all workers went on with half the pieces each; now half of the workers do, so that processors are free
+for the picture. Six workers at most (it was eight).
+**The first way out on Windows** stood still for up to 1.5 s, and the check failed by it: D1192.
+**Windows**: the check `globe` passes (13 minutes; four processors, no card). In it a sky is made in 29.7 s: 606,368 stars, 101 neighbours, 62 MB on the
+card. Its 48 pictures looked at; none has changed by the last mend (one level of 255 at most, but for the hour in the window's picture).
+**Tests**: all 2,782 pass; type check, build.
+**Not good enough yet.** While a star map with countries or a galaxy comes over, its own drawing holds the page for 0.1 to 0.2 s now and then (above).
+The neighbours have no names in the sky. What is painted by hand on a galaxy's picture, its halo and its clusters are not in its sky.
+**For later**: the sky takes the arms as today's look draws them (`paintedArms`). When the galaxies' new look (D3008) is switched on for the user's own
+galaxies too, compare a place's sky with the map again.
+**Found, older**: near the ground the stars and the band show through the blue of the day's edge (today's own sky too).
+The real Earth's pictures (350 MB) are on the card on every globe (D1168).
+**A guess**: a real card's speed; that a computer of eight processors needs 10 to 15 s for a sky.
+
+### D1190. The old stars of the user's own galaxies are golden; a view kept far out bears its map's name (26 December 2026)
+
+**Why.** Seen while the sheet was made. From a place near a galaxy's middle the whole sky was mauve. The maker gives the middle's old stars the
+colour D1051 fitted to the Milky Way's, seen from here through its dust; without dust between it is rose, and the galaxy's own map has a golden middle.
+**What.** In the sky of a place these stars have the colour giants and dwarfs together have (4,000 and 5,800 K, 62 to 38). In the real Milky Way the
+fitted colour stays as far out as the Sun and passes to the golden one towards the middle. The app's own sky is not touched. Skies kept before are
+made again (`LAWS`, 2). **Seen**: `overhaul/step7/way-out-and-skies.jpg`.
+**Also.** A view saved while the globe shows a star map or a galaxy is offered that map's name; it was the system's. Saved at both and opened again
+from home: the same place and the same picture.
+
+### D1189. The first way out does not stand still where the star map has come; the check `globe` looks at step 7 (26 December 2026)
+
+**Why.** Found while the check's new part was tried: on the first way out the picture stood for 0.7 to 1.5 seconds here, just as the star map had
+come. There the globe has nothing left to draw but the sky, and changed to another program for it, which the card had prepared but never used.
+**What.** The program that drew the system goes on drawing, with no body in it (`left`, `NO_BODIES`). The picture is the same dot for dot (at 120
+and at 200,000 light-years). The longest wait on the way out fell from 748 to 127 ms in the check's window.
+**The check `globe`** (`e2e/globe-outward-card.ts`) has a new last part, in the app as a user has it: the real Earth in an own system, by day and by
+night; the sky of its place, made while it is looked at, with a least and a most on its stars (300,000 to 720,000), its neighbours, its memory
+and how light it is; out to the star map, on to the galaxy and home, with nothing new asked of the card and no wait on the way.
+
+### D1188. The stars round the Sun, far out, from a list free of terms (26 December 2026)
+
+**Why** (the step's fourth point; D1043). The last thing the globe drew under a share-alike licence was the list of nearby stars it shows when it is
+left far behind (the HYG database, CC BY-SA 4.0).
+**What.** A list of the globe's own: 1,119 stars in 995 systems within 50 light-years (`data/stars/near-free-50ly.json`, 72 KB, the same form),
+made from Wikidata, whose data is in the public domain (CC0), as our own sky's bright stars already are. The globe of the Earth and of the real
+planets reads it. `scripts/fetch-near-stars.mjs` makes it again: no planets, no brown dwarfs, none twice; pairs as far off as their brighter star.
+**Measured.** Thirteen known stars, from Proxima to Capella: right within 2 % in distance, 0.4° on the sky and 0.15 of a magnitude (a test). The
+light of stars Wikidata has only in two other bands is reckoned by a curve through 758 that have all three: off by 0.045 in the middle.
+**Seen** (`overhaul/step7/`): from 14 and from 75 light-years off, before and now, the same stars at the same places.
+**Better**: names in plain words ("Epsilon Eridani", "Alpha Centauri", not "Ran", "Rigil Kentaurus", "κ¹ Cet"); 137 stars more, mostly faint red ones.
+**Lost**: two or three bright stars without a measured distance in Wikidata (Alpha Comae Berenices); some stars stand a little elsewhere, by
+its newer distances (Alula Australis at 29 light-years, not 34).
+**Still under HYG's licence, and not the globe's**: the user's star maps of the nearby stars (`nearby-50ly.json`) and the flat star maps' two lists
+(`hyg-50ly.json`, `hyg-100ly.json`). The licence allows selling, with the name said (the Credits do) and those lists passed on under the same
+terms. The new list has the first one's form and could take its place in new maps; kept maps' links and countries hold its star numbers.
+**A guess**: that a list of facts taken from Wikidata is as free as Wikidata says; who sells should have a lawyer say so once, for this and the sky.
+
+### D1187. A map of the real Earth is the real Earth in a solar system of the user's own (26 December 2026)
+
+**Why** (the step's third point). An Earth map linked to a planet of an own system was a plain blue ball on that system's globe.
+**What.** It is the Earth there: its ground, sea, relief, clouds and their shadows from the pictures the globe has had all along, its air, and its
+cities' lights on the night side; as large as its map says, turning in a day, leaning 23°, lit by that system's star or stars (its cities go out
+where any of them is up; a far one no brighter than some full moons leaves them on). From its moon and its neighbours it is the Earth too: a small
+picture of it, clouds and all, comes with the app (`earth-face.webp`, 57 KB). Of several maps linked to one planet an invented planet's is worn
+first, as before, then the Earth's.
+**The Earth map's own globe stays as it was**: the real Sun, Moon, stars and way out. Its "Go to" has one entry more when it is linked so:
+"〈system〉, your solar system", which opens that system's globe at the Earth.
+**Seen**: at the same place under the same light the two globes show the same Earth, from 15,000 km and from 160 km; its night side with the
+cities; a crescent over its moon; and under two suns.
+**Tests**: `test/globe3d-system.test.ts`, `test/globe3d-shaders.test.ts`. Four programs more (12 to 14 pictures), made only when such a world is seen;
+all 54 there were are the same letter for letter.
+**Not in it.** The real planets (Mars and on): the app has no maps of them, only their sizes for blank maps. "The Earth through time" cannot be shown
+on a globe at all yet, and stays a plain ball. What is drawn on the Earth's map (countries, names) is on its own globe alone, as with every world
+that is not the one open; the photographs of a day too.
+
+### D1186. The sky of the place where a planet stands, made in half a minute (26 December 2026)
+
+**Why** (the step's second point; PLAN, 26). A planet in the user's own galaxy wore the Milky Way as seen from the Sun. Our sky's maker (D1040)
+could make any other, but takes ten minutes on four processors.
+**What.** A solar system linked into a **galaxy** (itself, or through its star map) has that place's sky on all its worlds: the galaxy's band
+as seen from there, out of the galaxy's own arms, bar, rings, patches, body and dust as its map draws them, and its stars. Linked into a **3D star
+map**: the map's own stars about it stand where they truly stand from there, as bright as their distance says, in their types' colours. At a star
+of the real nearby stars: the real band and the real bright stars, the near ones moved (from Tau Ceti the Sun is a star of magnitude 2.65).
+**Without a link: today's sky, the same files.** Until a new sky is there, today's; then softly over (1.2 s). No setting, no button.
+**How** (for whoever goes on). `sky-place.ts` keeps the maker's galaxy, clouds and laws and asks them far less often: the light in 30 shells outward
+at every fourth dot and drawn between, the clouds at every dot, blocks without dust at every second. Pieces of 128 dots go to as many workers as
+the computer has processors less one (six at most; half of them while the globe is moved). It is kept on the computer (12 skies, 4 to 9 MB each;
+the one not looked at longest goes). `globe-place-sky.ts` says which sky the links ask for; `sky-near.ts` the neighbours; `sky-field.ts` draws it.
+**Two looks mended** (a place's sky only): clouds strewn one by one made a lane of equal blots, so they are now carried together into greater ones
+with gaps between, as the gas is within each (D1049); and the gas in a galaxy's very middle, seen from near it a field of specks, is made of clouds.
+
+| Measured here (four slow processors, the picture drawn in software) | |
+|---|---|
+| A new sky in the app, 4,096 dots round, three workers | 21 s (a galaxy's edge) to 31 s (near its middle) |
+| A kept one | at the globe's opening, with the ground |
+| Pieces of its own work over 50 ms on the page | none |
+| On the card | 62 MB, only while a place's sky is worn |
+| Its light against the slow maker's, same place | 2 % more; half the dots within 4 %; 12 % fewer faint stars |
+
+**Tests**: `test/globe-sky-place.test.ts` (8), `test/globe-near-sky.test.ts` (5): against the slow maker; the same whoever makes which part; seven kinds
+of galaxies; the arms where the map has them; the neighbours' places and light; which sky the links ask for.
+**Found by the proof**: a bracket missing in the clouds' code took the streams (D1049) out of the app's own sky's maker. No file made with it was ever
+used; it makes the same sky to the last bit again, and a test now holds its clouds to known numbers.
+**Not in it**: what is painted by hand on a galaxy's picture, its halo and clusters, how thick it is set; the neighbours have no names in the sky.
+**A guess**: 10 to 15 s on a computer of eight processors.
+
+### D1185. Zooming out goes on along the user's own links: star map, galaxy, and home again (25 December 2026)
+
+**Why** (the user: "the globe working with linked solar systems and all like that"; `overhaul/PLAN.md`, 21). Round a solar system of one's own
+the globe ended at twice its size, whatever map the user had linked it to.
+**What.** A solar system map linked to a star of a **3D star map** (invented, or the real nearby stars), or to a star system of a **galaxy**,
+has these maps round it, at their true distance and size: planet, moons, system, star map with its countries, lanes and names, galaxy. Each is
+drawn by its own map's code, read only, seen by the globe's camera, and laid over the next at its share (`globe-space.ts` as D448's; the
+shares: `outward.ts`). The wheel goes through them and back home; a click on a name in "Worlds", in "Go to" or Camera flies (4 to 9 s, at most
+one long journey, the home system in the picture all the way); the film's path "Out to 〈galaxy〉" is that flight. Far out a ring with
+the system's name says where home is, and a press on it goes there. It ends where the links end; without a link nothing changed.
+**Not gone out to, a plain button instead** ("Open 〈map〉", at the right place): a **flat star map with borders** (its stars have no place in
+space: the globe would have to invent their depth), and a link to "a place of its own" (tied to no star, so there is no place to be at).
+**How** (for whoever goes on): the camera's place has numbers under -1 for the maps (`levelId`), so flights, views and lists treat them as places;
+a way out is told from the system's middle, not from the galaxy's: at 10^17 km its last digits are planets wide (the first try showed only stars
+for a second and a half), and the galaxy's axes on the system's are made square to the last digit.
+**Tests**: `test/globe-outward.test.ts` (7): no jump of any share over the whole way, flights from planet, moon, giant, star and system to both
+maps, home again, the wheel there and back, a system linked no further the same as before to the last number, the links as the user makes them.
+Seen in the app: a chain of four maps, a system at Tau Ceti on the real nearby stars in the real Milky Way, a flat star map, a place of its own.
+
 ### D1175. Step 6b proved: the sheets, two films, Windows, the rest as it was; the switch taken out (25 December 2026)
 
 **Seen**: `overhaul/step6/app/`: `sheet.jpg` and `more.jpg` (made in the app, 1,916 × 1,118), `flight-true.mp4` and `flight-enlarged.mp4`

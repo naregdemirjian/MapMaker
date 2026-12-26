@@ -4,13 +4,13 @@
 import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import type { Atmosphere, Frame, Look, Mat3, OwnScene, Slot } from './renderer.ts';
-import { BALLS_TWIN } from './shaders.ts';
+import { BALLS_TWIN, type SceneKind } from './shaders.ts';
 import { EARTH, type World } from './worlds.ts';
 import { ECLIPSE_SKY, FILM, GLOW_KEPT, HAZE_HIGH, NIGHT_SHOWN, type Film } from './light.ts';
 import { starColour, adaptedColour, eyeGain, glowSeen, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, FACE_WHITE, FACE_EDGE, SPILL, DARK_LIT, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
 import { drawSuns, inOrder, partUp, trueColour, type SunsDrawn } from './suns.ts';
 import { hiddenBy, type Around, type Sun } from './bodies.ts';
-import { bodiesFrame, type BodiesAsk } from './bodies-frame.ts';
+import { NO_BODIES, bodiesFrame, type BodiesAsk } from './bodies-frame.ts';
 import type { CameraKind } from './settings.ts';
 import { glowLight, glowPower } from './heat.ts';
 
@@ -207,7 +207,9 @@ export interface FrameOptions {
    * world's axes; no world is drawn in full (the frame's own is a speck behind the camera); the world drawn by itself, for its ball in
    * another frame; sizes enlarged; what the other worlds wear.
    */
-  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; fill?: number; starlight?: number | null; glareWide?: number; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics'] } | null;
+  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; fill?: number; starlight?: number | null; glareWide?: number; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics'];
+    /** (D1189) So far out that nothing of it is left but the sky: the kind that drew the space round it on the way here (without its bodies), which goes on drawing. */
+    left?: SceneKind } | null;
 }
 
 /** (The last star's face: the same star is drawn frame after frame.) */
@@ -504,12 +506,15 @@ export function makeFrame(o: FrameOptions): Frame {
     // frames say nothing of it, and are as they were).
     // (D1008) ...and one whose ground glows now, the kind with its heat.
     // (D1120) ...and one of two suns or more, those with the further suns.
-    ...(w.id === 'invented' ? (many ? { scene: heat ? 'hotSuns' as const : 'inventedSuns' as const, ...(heat ? { heat } : {}), suns: many.more } : heat ? { scene: 'hot' as const, heat } : { scene: 'invented' as const }) : {}),
+    // (D1187) ...and one that wears the real Earth, the kind with its cities' lights.
+    ...(w.wears ? { scene: many ? 'citiesSuns' as const : 'cities' as const, ...(many ? { suns: many.more } : {}) } : w.id === 'invented' ? (many ? { scene: heat ? 'hotSuns' as const : 'inventedSuns' as const, ...(heat ? { heat } : {}), suns: many.more } : heat ? { scene: 'hot' as const, heat } : { scene: 'invented' as const }) : {}),
     // (D1135) ...and one with bodies round it, or rings that light its night, the same with them.
-    ...(bodies ? { bodies, scene: BALLS_TWIN[w.id !== 'invented' ? 'planet' : many ? (heat ? 'hotSuns' : 'inventedSuns') : heat ? 'hot' : 'invented'] as OwnScene } : {}),
+    ...(bodies ? { bodies, scene: BALLS_TWIN[w.wears ? (many ? 'citiesSuns' : 'cities') : w.id !== 'invented' ? 'planet' : many ? (heat ? 'hotSuns' : 'inventedSuns') : heat ? 'hot' : 'invented'] as OwnScene } : {}),
+    // (D1189) ...and where a system is left so far behind that only the sky is there, the kind that drew it until then: the card takes a moment for each kind it draws for the first time.
+    ...(!bodies && o.system?.left ? { bodies: NO_BODIES, scene: BALLS_TWIN[o.system.left] as OwnScene } : {}),
     // (D1060) ...and its own weather for clouds, where it has one.
     ...((w.id === 'invented' || w.id === 'earth') && o.cloudsMade && textures.u_clouds ? { cloudsMade: true as const } : {}),
-    ...(w.id === 'earth' && o.cloudsFine && textures.u_clouds ? { cloudsFine: true as const } : {}),
+    ...((w.id === 'earth' || w.wears) && o.cloudsFine && textures.u_clouds ? { cloudsFine: true as const } : {}),
     ...((w.id === 'invented' || w.id === 'earth') && o.cloudsDeep && textures.u_clouds ? { cloudsDeep: true as const } : {}),
   };
 }

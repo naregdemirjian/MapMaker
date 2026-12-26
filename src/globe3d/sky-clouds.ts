@@ -67,6 +67,8 @@ export interface CloudRules {
   massRough: number; massGrain: number; massSizes: number; massGain: number;
   gather: number; gatherGrain: number; gatherSizes: number; gatherFall: number; gatherLong: number;
   soft: number;
+  /** (D1186) Each size of the streams' waves turned its own way, so that no thread or edge follows the waves' own grid (which, unturned, stands square to every cloud: near ones before a bright body then looked cut with a rule); and drawn out less than the cloud is (they looked combed). */
+  turned?: boolean;
 }
 export const CLOUD_RULES: CloudRules = {
   grain: 3, sizes: 9, gain: 0.7, depth: 1.3, denser: 1, rough: 0.8, warp: 0, drawn: 1, drawnSizes: 3, knots: 0, knotAt: 1.2, calm: 1, edgeAt: 1.0, edgeJump: 1.0, edgeSoft: 0.4,
@@ -76,6 +78,13 @@ export const CLOUD_RULES: CloudRules = {
   gather: 0.6, gatherGrain: 1.0, gatherSizes: 5, gatherFall: 0.7, gatherLong: 1.3,
   soft: 0.7,
 };
+/** (D1186) The same clouds followed once a dot: a sky made in seconds (sky-place.ts). */
+export const QUICK_RULES: CloudRules = { ...CLOUD_RULES, steps: 1, turned: true, gatherSizes: 4 };
+/** The turns (rows of nine), one for each size of the streams' waves: about a way askew to all three axes, a golden angle on from size to size. */
+const TURNS = Float64Array.from(Array.from({ length: 8 }, (_, k) => {
+  const a = 0.62 + 2.399963 * k, c = Math.cos(a), s = Math.sin(a), x = 0.48, y = 0.36, z = 0.8, t = 1 - c;
+  return [c + x * x * t, x * y * t - z * s, x * z * t + y * s, y * x * t + z * s, c + y * y * t, y * z * t - x * s, z * x * t - y * s, z * y * t + x * s, c + z * z * t];
+}).flat());
 /** How much unit waves curve (two ways summed: the spread of it), measured. */
 const CURVING = 17.7;
 /** A cloud's picture: the most dots it may hold, the widest it may reach across and up (radians), and the coarsest it is made (dots doubled so many times). */
@@ -236,6 +245,13 @@ export class Clouds {
     return m;
   }
 
+  /** Whether a cloud may stand toward a direction: its cell of the sky holds one. */
+  any(dx: number, dy: number, dz: number): boolean {
+    if (!this.ready) this.sort();
+    const j = clamp(Math.floor((Math.asin(clamp(dz, -1, 1)) / Math.PI + 0.5) * CELL_LAT), 0, CELL_LAT - 1), i = ((Math.floor((Math.atan2(dy, dx) / (2 * Math.PI) + 0.5) * CELL_LON) % CELL_LON) + CELL_LON) % CELL_LON, cell = j * CELL_LON + i;
+    return this.cellFrom[cell + 1] > this.cellFrom[cell];
+  }
+
   /** A cloud's optical depth toward a direction from its picture (for dots `texel` wide), or -1 if it has none. */
   private seen(g: number, dx: number, dy: number, dz: number, texel: number): number {
     let f = this.gFrame[g];
@@ -326,7 +342,7 @@ export class Clouds {
       }
     }
     // The gas before it is carried (uneven by lot), and the streams' wave (their slope is the stream).
-    const wv = this.waves, bend = this.bend, unit = ref / size, long = Math.max(c.gatherLong, this.gLong[g]), sl2 = Math.sqrt(long);
+    const wv = this.waves, bend = this.bend, unit = ref / size, long = Math.max(c.gatherLong, c.turned ? 1 + 0.45 * (this.gLong[g] - 1) : this.gLong[g]), sl2 = Math.sqrt(long);
     const dotSize = (step * ref) / size;                                               // (a dot, in the cloud's sizes)
     // (A size of wave counts while its half covers a dot or more.)
     const mAmp: number[] = [], mAll = (() => { let a = 0; for (let k = 0; k < c.massSizes; k++) a += Math.pow(c.massGain, 2 * k); return a; })();
@@ -341,13 +357,23 @@ export class Clouds {
     const kk = c.massRough / Math.sqrt(mAll);
     const M = new Float32Array(wq * hq), phi = new Float32Array((wq + 2) * (hq + 2));
     const anyStream = c.gather > 0 && gAmp.some((a) => a > 0);
+    // (The streams are asked for only beside gas: their slope there is what carries it.)
+    const beside = new Uint8Array((wq + 2) * (hq + 2));
+    for (let j = 0; j < hq; j++) for (let i = 0; i < wq; i++) if (S[j * wq + i] > 0) { const a = (j + 1) * (wq + 2) + i + 1; beside[a - 1] = 1; beside[a + 1] = 1; beside[a - wq - 2] = 1; beside[a + wq + 2] = 1; }
     for (let j = -1; j <= hq; j++) {
       const cl = cosLat[j + 1], sl = sinLat[j + 1], v = sl * unit;
       for (let i = -1; i <= wq; i++) {
         const u = cl * sinLon[i + 1] * unit, z = cl * cosLon[i + 1] * unit;
-        if (anyStream) {
+        if (anyStream && beside[(j + 1) * (wq + 2) + i + 1]) {
           let p = 0;
-          for (let k = 0; k < gAmp.length; k++) if (gAmp[k] > 0) { const wl = gWave[k]; p += gAmp[k] * bend(u / (wl * sl2) + sh + 7.7 * k, (v * sl2) / wl + 1.7 * sh + 3.1 * k, z / wl + 0.3 * sh + 1.3 * k); }
+          for (let k = 0; k < gAmp.length; k++) {
+            if (!(gAmp[k] > 0)) continue;
+            const wl = gWave[k], qa = u / (wl * sl2), qb = (v * sl2) / wl, qc = z / wl;
+            if (c.turned) {
+              const o = 9 * (k & 7);
+              p += gAmp[k] * bend(TURNS[o] * qa + TURNS[o + 1] * qb + TURNS[o + 2] * qc + sh + 7.7 * k, TURNS[o + 3] * qa + TURNS[o + 4] * qb + TURNS[o + 5] * qc + 1.7 * sh + 3.1 * k, TURNS[o + 6] * qa + TURNS[o + 7] * qb + TURNS[o + 8] * qc + 0.3 * sh + 1.3 * k);
+            } else p += gAmp[k] * bend(qa + sh + 7.7 * k, qb + 1.7 * sh + 3.1 * k, qc + 0.3 * sh + 1.3 * k);
+          }
           phi[(j + 1) * (wq + 2) + i + 1] = p;
         }
         if (i < 0 || j < 0 || i >= wq || j >= hq) continue;

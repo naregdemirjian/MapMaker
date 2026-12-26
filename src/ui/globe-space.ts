@@ -2,20 +2,37 @@
 // nearby stars (D110), then the Milky Way (D116, D193), each faded into the next as the camera goes out (far.ts), drawn
 // by the Space maps' own renderer through views that see as the globe's camera sees. The world, its Moon and its Sun
 // are left to the globe while it draws them a pixel or more across, then drawn here, where they are.
-import { SpaceRenderer } from '../space/space-renderer.ts';
+// (D1185) And round a solar system of the user's own the maps the user linked it to, each as it is drawn by itself: a star map
+// with its countries, lanes and names, a galaxy with its star systems.
+import { SpaceRenderer, type SpaceDrawOptions } from '../space/space-renderer.ts';
 import type { SpaceView } from '../space/space-view.ts';
 import type { Camera } from '../render-engine/camera.ts';
 import { solarCatalogue, solarOrbits, MOONS, RADIUS_KM } from '../space/solar.ts';
-import { nearbyStarsNow, loadNearbyStars, type Star, type StarCatalogue } from '../space/catalogue.ts';
+import { decodeStars, loadNearbyStars, type Star, type StarCatalogue } from '../space/catalogue.ts';
 import { galaxyCached, DEFAULT_GALAXY, type GalaxySettings } from '../space/galaxy.ts';
 import { draws6, newMilkyWay } from '../space/galaxy6-view-on.ts';
 import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
 import { presetLook, type SkyLook } from '../space/sky-look.ts';
-import { instant } from '../core-time/index.ts';
+import { instant, type Instant } from '../core-time/index.ts';
+import { spaceScene } from '../space/scene.ts';
+import type { SpaceSettings } from '../world-model/world-settings.ts';
 import { farWeights, FAR_KM, LY_KM, AU_KM, GALACTIC, SUN_FROM_CENTRE_LY, type FarCamera, type Vec3 } from '../globe3d/far.ts';
 
 /** The Milky Way of new maps: with its new arms once the new look draws it (D3015). */
 const milkyWay = (): GalaxySettings => ({ ...DEFAULT_GALAXY, ...newMilkyWay() });
+/**
+ * (D1188) The stars round the Sun as the globe has them, out to 50 light-years: a list of the app's own, made from Wikidata, whose data
+ * is free of terms (scripts/fetch-near-stars.mjs). The user's star maps of the nearby stars keep theirs (space/catalogue.ts), whose numbers
+ * their links and countries hold.
+ */
+let near: StarCatalogue | null = null, nearAsked: Promise<void> | null = null;
+export const nearStars = (): Promise<void> => (nearAsked ??= fetch('data/stars/near-free-50ly.json').then(async (r) => { if (!r.ok) throw new Error(`Could not load the stars round the Sun (${r.status}).`); near = roundTheSun(await r.json()); }));
+/** ...read. (A star with nothing but a number of some long list is not named: the drawing knows the known lists' numbers, and leaves the faint ones of those out itself.) */
+export function roundTheSun(file: Parameters<typeof decodeStars>[0]): StarCatalogue {
+  const cat = decodeStars(file);
+  for (const s of cat.stars) if (s.id && !/[a-zà-ž]{3}/.test(s.name) && !/^(Gl|GJ|HD|HIP) /.test(s.name)) s.minor = true;
+  return cat;
+}
 /** The bodies of the solar system maps by the globe's worlds. */
 const BODY_OF: Record<string, number> = { mercury: 1, venus: 2, earth: 3, mars: 4, jupiter: 5, saturn: 6, uranus: 7, neptune: 8 };
 const EPS = (23.4392911 * Math.PI) / 180, CE = Math.cos(EPS), SE = Math.sin(EPS);
@@ -64,8 +81,8 @@ const look = (): SkyLook => (photoLook ??= presetLook('photographic'));
 
 /** A layer of its own for each map (faded as a whole), and a renderer for each (each keeps its own pictures). */
 interface Layer { canvas: HTMLCanvasElement; r: SpaceRenderer }
-const layers = new Map<'solar' | 'stars' | 'galaxy', Layer>();
-function layerOf(id: 'solar' | 'stars' | 'galaxy', W: number, H: number): { ctx: CanvasRenderingContext2D; r: SpaceRenderer; canvas: HTMLCanvasElement } {
+const layers = new Map<string, Layer>();
+function layerOf(id: string, W: number, H: number): { ctx: CanvasRenderingContext2D; r: SpaceRenderer; canvas: HTMLCanvasElement } {
   let l = layers.get(id);
   if (!l) layers.set(id, (l = { canvas: document.createElement('canvas'), r: new SpaceRenderer() }));
   if (l.canvas.width !== W || l.canvas.height !== H) { l.canvas.width = W; l.canvas.height = H; }
@@ -73,6 +90,19 @@ function layerOf(id: 'solar' | 'stars' | 'galaxy', W: number, H: number): { ctx:
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
   return { ctx, r: l.r, canvas: l.canvas };
+}
+
+/** A map drawn on its layer and laid over a picture at its share. Whether it was (under a two hundred and fiftieth part nothing would be seen). */
+function layOver(ctx: CanvasRenderingContext2D, id: string, share: number, W: number, H: number, draw: (g: CanvasRenderingContext2D, r: SpaceRenderer) => void): boolean {
+  if (share < 0.004) return false;
+  const l = layerOf(id, W, H);
+  draw(l.ctx, l.r);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = Math.min(1, share);
+  ctx.drawImage(l.canvas, 0, 0);
+  ctx.restore();
+  return true;
 }
 
 /** An instant of the maps from a time (ms). */
@@ -148,24 +178,14 @@ export function drawSpaceOn(ctx: CanvasRenderingContext2D, c: FarCamera, W: numb
   if (d < FAR_KM || c.world === 'invented' || !(c.world in BODY_OF)) return false;
   const wgt = farWeights(d), sky = look();
   let drawn = false;
-  const lay = (id: 'solar' | 'stars' | 'galaxy', share: number, draw: (g: CanvasRenderingContext2D, r: SpaceRenderer) => void) => {
-    if (share < 0.004) return;
-    const l = layerOf(id, W, H);
-    draw(l.ctx, l.r);
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = Math.min(1, share);
-    ctx.drawImage(l.canvas, 0, 0);
-    ctx.restore();
-    drawn = true;
-  };
+  const lay = (id: 'solar' | 'stars' | 'galaxy', share: number, draw: (g: CanvasRenderingContext2D, r: SpaceRenderer) => void) => { if (layOver(ctx, id, share, W, H, draw)) drawn = true; };
   lay('solar', wgt.solar, (g, r) => {
     const s = solarLayer(c, W, H);
     r.render(g, s.view, s.cat, { transparent: true, grid: false, dropLines: false, names: 'auto', orbits: s.orbits, look: sky });
   });
   lay('stars', wgt.stars, (g, r) => {
-    const cat = nearbyStarsNow(onLoad);
-    if (!cat) return;
+    const cat = near;
+    if (!cat) { if (!nearAsked) void nearStars().then(() => onLoad?.(), () => undefined); return; }
     // (Stars nearer than 15 light-years drawn larger, further ones smaller.)
     r.render(g, galacticView(c, W, H, [0, 0, 0], 15 * LY_KM), cat, { transparent: true, grid: false, dropLines: false, names: 'auto', look: sky });
   });
@@ -185,5 +205,55 @@ export function drawSpaceOn(ctx: CanvasRenderingContext2D, c: FarCamera, W: numb
  */
 export async function spaceReady(galaxy = true): Promise<void> {
   // (D442: the galaxy only where the camera may go that far.)
-  await Promise.all([loadNearbyStars().catch(() => null), galaxy ? galaxyImageReady(milkyWay(), true).catch(() => null) : null]);
+  await Promise.all([nearStars().catch(() => null), galaxy ? galaxyImageReady(milkyWay(), true).catch(() => null) : null]);
+}
+
+// ---------------------------------------------------------------- the user's own maps further out (D1185)
+/**
+ * A map the solar system on the globe is linked to, as its own view has it now: its settings, the moment it is seen at, what
+ * its stars belong to; where the system is on it (light-years, its own axes) and the star there; its middle from the
+ * system's (km, the system's axes) and how far it reaches (km).
+ */
+export interface OutMap { settings: SpaceSettings; time: Instant; here: Vec3; body: number; at: Vec3; R: number; held: Pick<SpaceDrawOptions, 'holdings' | 'lanes' | 'wars'> }
+/**
+ * These maps over the globe, each at its share (`FarCamera.shares`), as `drawSpaceOn` does the real sky's: the widest first,
+ * a star map over the galaxy it is in. Each by its own map's drawing, from where the globe's camera is.
+ */
+export function drawOutwardOn(ctx: CanvasRenderingContext2D, c: FarCamera, W: number, H: number, maps: readonly OutMap[], onLoad?: () => void): boolean {
+  let drawn = false;
+  for (let i = maps.length - 1; i >= 0; i--) if (layOver(ctx, `own${i}`, c.shares?.[i] ?? 0, W, H, (g, r) => { drawOutMap(g, r, c, W, H, maps[i], onLoad); })) drawn = true;
+  return drawn;
+}
+/** One of them on a layer of its own. False: its stars are not loaded yet. */
+function drawOutMap(g: CanvasRenderingContext2D, r: SpaceRenderer, c: FarCamera, W: number, H: number, m: OutMap, onLoad?: () => void): boolean {
+  const scene = spaceScene(m.settings, m.time, onLoad), off = len(sub(m.at, c.eye));
+  if (!scene.cat) return false;
+  // (Sizes as the map itself has them from there: its own eye stands three of its radii from the middle where all of it is seen.)
+  const v = galacticView(c, W, H, [-m.here[0], -m.here[1], -m.here[2]], Math.max(0.3 * m.R, off)), zoom = scene.galaxy ? 0 : Math.max(0, Math.min(4, Math.log2((3 * m.R) / Math.max(1, off))));
+  const pic = scene.galaxy && galaxyImageNow(scene.galaxy, true);
+  r.render(g, { ...v, camera: { ...v.camera, zoom: Math.round(zoom * 64) / 64 } }, scene.cat, {
+    transparent: true, grid: false, dropLines: false, names: 'auto', selected: scene.galaxy ? null : m.body, realmReach: scene.realmReach, planets: scene.planets, look: m.settings.look, ...m.held,
+    ...(scene.galaxy ? { dust: scene.dust, picture: pic || undefined, armNames: scene.armNames, atlas: scene.atlas } : {}),
+  });
+  return true;
+}
+/**
+ * (D1191) One of them drawn where nobody sees it, the way the camera looks now and from as far as all of it is seen. What a browser and a card prepare when
+ * something is drawn for the first time (glows, letters, borders, a galaxy's picture laid in space) is prepared then, and the first way out does
+ * not stand still for it. False: its stars, or its galaxy's picture, are not there yet (they are on their way then).
+ */
+export function tryOutward(c: FarCamera, W: number, H: number, m: OutMap, i: number): boolean {
+  const g = m.settings.catalogue === 'galaxy' ? m.settings.galaxy : null;
+  if (g && !galaxyImageNow(g, true)) return false;
+  const l = layerOf(`own${i}`, W, H), k = 3 * m.R;
+  if (!drawOutMap(l.ctx, l.r, { ...c, eye: [m.at[0] - k * c.fwd[0], m.at[1] - k * c.fwd[1], m.at[2] - k * c.fwd[2]] }, W, H, m)) return false;
+  // (Laid over another at a share, as on the way; and asked for as a picture, for else the browser puts the drawing off until it is seen.)
+  const o = layerOf('tried', 32, 32);
+  o.ctx.globalAlpha = 0.5; o.ctx.drawImage(l.canvas, 0, 0); o.ctx.globalAlpha = 1;
+  void createImageBitmap(o.canvas).then((b) => b.close(), () => undefined);
+  return true;
+}
+/** What they need before a film's or a still's first frame (as `spaceReady`). */
+export async function outwardReady(maps: readonly OutMap[]): Promise<void> {
+  await Promise.all(maps.flatMap((m) => [m.settings.catalogue === 'nearby' ? loadNearbyStars().catch(() => null) : null, m.settings.catalogue === 'galaxy' && m.settings.galaxy ? galaxyImageReady(m.settings.galaxy, true).catch(() => null) : null]));
 }

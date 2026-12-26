@@ -1,17 +1,23 @@
 // (D1170) The worlds of a solar system of the user's own, beside and over its globe: the list (stars; planets, each with its
-// moons; which have a map), a click on a name flies there; the whole system, its sizes, its names and lines. The globe's
-// state is globe-state.ts's; these only set and show.
+// moons; which have a map), a click on a name flies there; the whole system, its sizes, its names and lines. (D1185) Over
+// them the maps further out that the system is linked to: its star map, its galaxy. The globe's state is globe-state.ts's;
+// these only set and show.
 import { OUTSIDE } from '../../globe3d/settings.ts';
 import type { Row } from '../../globe3d/system-view.ts';
 import { ownSystemOn } from '../../domain/own-system.ts';
 import { flyToWorld, openItsMap, setGlobe, useGlobe, type GlobeUi } from '../globe-state.ts';
+import { openThingOf } from '../link-actions.ts';
 import { store } from '../store.ts';
 import { Help } from './Help.tsx';
 import { Icon } from './Icon.tsx';
 
 type Sys = NonNullable<GlobeUi['system']>;
+/** What is before the camera, or where it flies to: one of the worlds, the whole system (OUTSIDE), or (D1185) a map further out. */
+export const seenIn = (sys: Sys): number => (sys.flying ? sys.at : sys.level ?? Math.max(sys.at, OUTSIDE));
 /** The row of the world the camera is at, or flies to (null: outside). */
-export const hereIn = (sys: Sys): Row | null => sys.rows.flatMap((r) => [r, ...r.moons]).find((r) => r.id === sys.at) ?? null;
+export const hereIn = (sys: Sys): Row | null => sys.rows.flatMap((r) => [r, ...r.moons]).find((r) => r.id === seenIn(sys)) ?? null;
+/** (D1185) A map further out opened where the system is on it. */
+const openOut = (sys: Sys, id: number) => { const i = sys.out.findIndex((m) => m.id === id); openThingOf(i > 0 ? sys.out[i - 1].map : sys.id); };
 
 /** Its sizes: as they are, or enlarged. */
 export function SizesSwitch() {
@@ -26,22 +32,24 @@ export function SizesSwitch() {
 
 /** Over the globe: the world it shows, chosen; the whole system (and there its sizes); and that world's own map. */
 export function WorldPick({ sys, listed }: { sys: Sys; listed: boolean }) {
-  const here = hereIn(sys);
+  const here = hereIn(sys), seen = seenIn(sys), out = sys.out.find((m) => m.id === seen);
   if (!sys.rows.length) return null;
   return (
     <>
-      {!listed && <label className="globe-pick">World <select value={sys.at} onChange={(e) => flyToWorld(Number(e.target.value))} data-testid="globe-system-world" title="Fly to a world of this system">
+      {!listed && <label className="globe-pick">World <select value={seen} onChange={(e) => flyToWorld(Number(e.target.value))} data-testid="globe-system-world" title="Fly to a world of this system">
+        {[...sys.out].reverse().map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         <option value={OUTSIDE}>The whole system</option>
         {sys.rows.flatMap((r) => [<option key={r.id} value={r.id}>{r.name}</option>, ...r.moons.map((m) => <option key={m.id} value={m.id}>{`   ${m.name}`}</option>)])}
       </select></label>}
-      {sys.at === OUTSIDE ? <SizesSwitch /> : <button className="small" onClick={() => flyToWorld(OUTSIDE)} title={`Fly out until the whole of ${sys.name} is in view`} data-testid="globe-system-whole">The whole system</button>}
+      {seen === OUTSIDE ? <SizesSwitch /> : <button className="small" onClick={() => flyToWorld(OUTSIDE)} title={`Fly out until the whole of ${sys.name} is in view`} data-testid="globe-system-whole">The whole system</button>}
       {here?.map && here.map !== store.spaceId && <button className="small" onClick={() => openItsMap(here.id)} title={`Open the map of ${here.name}`} data-testid="globe-system-open">Open its map</button>}
+      {out && !sys.flying && <button className="small" onClick={() => openOut(sys, out.id)} title={`Open the map “${out.name}” where ${sys.name} is on it`} data-testid="globe-out-open">Open its map</button>}
     </>
   );
 }
 
 function World({ r, sys, colour, moon }: { r: Row; sys: Sys; colour: string | undefined; moon?: boolean }) {
-  const here = sys.at === r.id, what = r.kind === 'star' ? 'a star' : r.kind === 'moon' ? 'a moon' : 'a planet';
+  const here = seenIn(sys) === r.id, what = r.kind === 'star' ? 'a star' : r.kind === 'moon' ? 'a moon' : 'a planet';
   return (
     <div className={`globe-world ${here ? 'on' : ''} ${moon ? 'moon' : ''}`} data-testid={`globe-world-${r.id}`} data-here={here ? (sys.flying ? 'coming' : 'yes') : undefined}>
       <button className="link globe-world-name" onClick={() => flyToWorld(r.id)} aria-current={here || undefined} title={here && !sys.flying ? `${r.name}, ${what}: seen whole again` : `Fly to ${r.name}, ${what}`} data-testid={`globe-fly-${r.id}`}>
@@ -53,16 +61,35 @@ function World({ r, sys, colour, moon }: { r: Row; sys: Sys; colour: string | un
   );
 }
 
+/** (D1185) A map further out: a click flies out until all of it is in view; and it can be opened, where the system is on it. */
+function Further({ m, sys }: { m: Sys['out'][number]; sys: Sys }) {
+  const here = seenIn(sys) === m.id, n = OUTSIDE - m.id;
+  return (
+    <div className={`globe-world ${here ? 'on' : ''}`} data-testid={`globe-out-${n}`} data-here={here ? (sys.flying ? 'coming' : 'yes') : undefined}>
+      <button className="link globe-world-name" onClick={() => flyToWorld(m.id)} aria-current={here || undefined} title={`Fly out until all of ${m.name} is in view`} data-testid={`globe-fly-out-${n}`}>
+        <Icon name="stars" size={14} /><span className="cut">{m.name}</span>
+      </button>
+      <span className="muted">{m.kind === 'galaxy' ? 'galaxy' : 'star map'}</span>
+      {m.map === store.spaceId ? <span className="muted" title="The map you have open">open</span>
+        : <button className="link icon-only" onClick={() => openOut(sys, m.id)} title={`Open the map “${m.name}” where ${sys.name} is on it`} aria-label={`Open the map ${m.name}`} data-testid={`globe-open-out-${n}`}><Icon name="map" size={14} /></button>}
+    </div>
+  );
+}
+
 /** The list of the system's worlds, in the sheet beside the globe, with what is drawn over them. */
 export function GlobeWorlds() {
   const { system: sys, settings: s } = useGlobe();
   if (!sys) return null;
-  const colours = new Map((ownSystemOn(store.world?.get('map_space', sys.id))?.bodies ?? []).map((b) => [b.id, b.color]));
+  const seen = seenIn(sys), colours = new Map((ownSystemOn(store.world?.get('map_space', sys.id))?.bodies ?? []).map((b) => [b.id, b.color]));
   return (
     <div className="globe-settings" data-testid="globe-worlds-list">
       {sys.rows.length > 0 && <div className="globe-worlds-rows">
-        <div className={`globe-world ${sys.at === OUTSIDE ? 'on' : ''}`} data-here={sys.at === OUTSIDE ? (sys.flying ? 'coming' : 'yes') : undefined}>
-          <button className="link globe-world-name" onClick={() => flyToWorld(OUTSIDE)} aria-current={sys.at === OUTSIDE || undefined} title={`Fly out until the whole of ${sys.name} is in view`} data-testid="globe-fly-outside"><Icon name="full" size={14} /><span className="cut">The whole system</span></button>
+        {sys.then && <div className="globe-world">
+          <button className="link globe-world-name" onClick={() => openThingOf(sys.then!.from)} title={`Open the map “${sys.then.name}”: the globe does not go out to it`} data-testid="globe-open-then"><Icon name="map" size={14} /><span className="cut">Open {sys.then.name}</span></button>
+        </div>}
+        {[...sys.out].reverse().map((m) => <Further key={m.id} m={m} sys={sys} />)}
+        <div className={`globe-world ${seen === OUTSIDE ? 'on' : ''}`} data-here={seen === OUTSIDE ? (sys.flying ? 'coming' : 'yes') : undefined}>
+          <button className="link globe-world-name" onClick={() => flyToWorld(OUTSIDE)} aria-current={seen === OUTSIDE || undefined} title={`Fly out until the whole of ${sys.name} is in view`} data-testid="globe-fly-outside"><Icon name="full" size={14} /><span className="cut">The whole system</span></button>
         </div>
         {sys.rows.flatMap((r) => [<World key={r.id} r={r} sys={sys} colour={colours.get(r.id)} />, ...r.moons.map((m) => <World key={m.id} r={m} sys={sys} colour={colours.get(m.id)} moon />)])}
       </div>}
