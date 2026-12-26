@@ -3,7 +3,7 @@
 //   the fine gas, the diffuse gas; the gas of nine older ages; the clusters born in all these (galaxy6-births.ts, on the
 //   processor); their holes and their light on the gas; the gas picture; the smooth lights; the haze.
 // What comes out is `Made6`: the contract with the camera.
-import { brushOf, type Clusters6 } from './galaxy6-births.ts';
+import { ringOf, type Clusters6 } from './galaxy6-births.ts';
 import { Card6, doJobs, type MakeJob, type MakeKind, type MakePart, type Pic, type Value } from './galaxy6-card.ts';
 import { quantile, soften } from './galaxy6-fields.ts';
 import { AGES_LIT, LINE, lineSeen, LINE_THIN, looseUnit, slight, small6, strewn, SUNS, thinFar, THIN_FULL, clusterLight, gamma } from './galaxy6-light.ts';
@@ -209,7 +209,7 @@ export function listPics(card: Card6, c: Born6): List6 {
   return { list: card.pic(WIDE, high, card.gl.RGBA32F, false, c.list), keys: card.pic(WIDE, high, card.gl.RG32UI, false, c.keys), wide: WIDE, n: c.n, young: c.young, ...(c.mine && c.born > 0 ? { hand: 1 - c.mine.born / c.born } : {}) };
 }
 /** (D3023) What share of a galaxy's newborn is put in by hand: in its rings, and of all that so much (`painted`) in strokes. */
-export function handIn(s: Make6, painted = 0): number { const ring = ringBirths(s) * brushOf(s), r = ring / (ring + s.births.clusters * (s.faded ?? 1)); return painted ? 1 - (1 - r) * (1 - painted) : r; }
+export function handIn(s: Make6, painted = 0): number { const ring = ringBirths(s) * ringOf(s), r = ring / (ring + s.births.clusters * (s.faded ?? 1)); return painted ? 1 - (1 - r) * (1 - painted) : r; }
 
 /** Parsecs a unit of the plan. */
 const PC = (s: Make6): number => 1000 * s.unit;

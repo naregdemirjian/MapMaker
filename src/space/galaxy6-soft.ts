@@ -4,7 +4,7 @@
 // they fall, how old they are, how far the turning has carried them since), without a single cluster. What comes out is a
 // `Made6` as the draft's and the finished galaxy's, so that the same camera, lens and developing take its pictures.
 import type { Card6, MakeJob, MakeKind, Pic, Value } from './galaxy6-card.ts';
-import { AGES, brushOf, manyIn, freed, STAYED, usually } from './galaxy6-births.ts';
+import { AGES, manyIn, ringOf, freed, STAYED, usually } from './galaxy6-births.ts';
 import { keptFields, several, soften } from './galaxy6-fields.ts';
 import { flowsOf, SPIN } from './galaxy6-flow.ts';
 import type { Foundation6 } from './galaxy6-foundation.ts';
@@ -165,7 +165,7 @@ const starsOf = (s: Make6): Laid6[] => (s.strokes?.list ?? []).flatMap((stroke):
 export function givenBy(s: Make6, cell: number, mean: readonly [number, number, number] = [0, 0, 0], most: readonly [number, number, number] = [0, 0, 0]): { n: number; time: Float32Array; give: Float32Array; more: Float32Array; born: number } {
   const b = s.births, light = clusterLight(-2), time = new Float32Array(TIMES * 4), give = new Float32Array(TIMES * 3), more = new Float32Array(TIMES * 3), pc = (1000 * s.unit * 2 * EXT) ** 2, map = (2 * EXT) ** 2, fade = s.faded ?? 1; let n = 0, born = 0;
   for (let g = 0; g < AGES.length - 1; g++) {
-    const a0 = AGES[g], a1 = AGES[g + 1], each = g < 5 ? 2 : 3, clusters = (manyIn(s, g) / each) * fade, own = [(STAYED[g] * brushOf(s) * map) / b.clusters, ...(mean[1] || mean[2] ? [bornIn(s, 'birth', g, manyIn(s, g)), bornIn(s, 'stars', g, manyIn(s, g))] : [0, 0])].map((v) => v / fade);
+    const a0 = AGES[g], a1 = AGES[g + 1], each = g < 5 ? 2 : 3, clusters = (manyIn(s, g) / each) * fade, own = [(STAYED[g] * ringOf(s) * map) / b.clusters, ...(mean[1] || mean[2] ? [bornIn(s, 'birth', g, manyIn(s, g)), bornIn(s, 'stars', g, manyIn(s, g))] : [0, 0])].map((v) => v / fade);
     for (let i = 0; i < each; i++, n++) {
       // (of a bell cut in three equal parts the outer two lie at 1.09 of its spread)
       const a = a0 + ((a1 - a0) * (i + 0.5)) / each, veil = 0.35 + 0.65 * Math.min(a / 4, 1), suns = clusters * meanMass(b.heavy) * SUNS, on = each > 2 ? [1.09, -1.09, 0][(i + g) % 3] : 0;

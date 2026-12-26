@@ -2,6 +2,7 @@
 // without a jump, and that no galaxy of a usual size has any of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { brushOf, ringOf } from '../src/space/galaxy6-births.ts';
 import { faintestYoung, lineSeen, slight, small6, strewn, thickIn } from '../src/space/galaxy6-light.ts';
 import { longLens } from '../src/space/galaxy6-photo.ts';
 import { SKY, SKY_NUMBERS, skyDirections, skyInView } from '../src/space/galaxy6-photo-sky.ts';
@@ -53,6 +54,13 @@ test('how old the light about a burst is goes by how many stars are born in it',
     assert.ok(at(0.4)[0] > 1.9 * at(3.4)[0], told); assert.ok(at(0.4)[1] > 4 * at(3.4)[1], told); assert.deepEqual(at(2.5), at(4), told);
     let was = at(0.1); for (let b = 0.1; b < 4; b *= 1.03) { const v = at(b); v.forEach((x, i) => assert.ok(Math.abs(Math.log(x / was[i])) < 0.17, `${told}, star birth ${b.toFixed(2)}, number ${i}: ${was[i]} to ${x}`)); was = v; }
   }
+});
+
+test("a ring in a burst's galaxy is as much brighter as its disc; in any other as ever", () => {
+  const by = (o: Record<string, number>): number => { const s = of(o); return ringOf(s) / brushOf(s); };
+  const others: Array<Record<string, number>> = [{ size: 100000, kind: 4 }, { size: 21000, kind: 8 }, { size: 10000, kind: 10 }, { size: 2500, kind: 10, where: 0.06, birth: 3.6 }];
+  for (const o of others) assert.equal(by(o), 1, JSON.stringify(o));
+  assert.ok(by({ size: 18500, kind: 8, where: 0.08, birth: 3.2 }) > 2.9); assert.ok(by({ size: 18500, kind: 8, where: 0.08, birth: 0.4 }) < 1.3);
 });
 
 test('the stars of a small galaxy are born in few and very unequal regions, no two galaxies alike', () => {

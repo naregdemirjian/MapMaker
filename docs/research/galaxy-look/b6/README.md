@@ -1,4 +1,4 @@
-# b6: the studio with look 6, and a bench that stays open (D3020 to D3023)
+# b6: the studio with look 6, and a bench that stays open (D3020 to D3024)
 
 - `studio.ts`: the app itself in the test browser: a dial dragged, dials of the light, a start on a map from any side (its head says how).
   By hand (D3023): `paint on lens "birth:3000+dust:1000+tint:8000"` paints strokes as a user does and tells how soon each is
@@ -20,7 +20,9 @@
   `stages/births.js`: how many star groups a kept galaxy has, by the distance from its middle; `stages/across.js`: how much dust
   lies across a kept galaxy's rings.
 - (6s) `stages/parts.js`: a picture with one part after another left out (sky, haze, old light ...); `stages/maps.js`: the maps under a galaxy
-  (its star groups by age, gas, glow, hazes, old light); `stages/mix.js`: its lights weighed otherwise, the camera set anew. What they told: `CAUSES_6S.md`.
+  (its star groups by age, gas, glow, hazes, old light); `stages/mix.js`: its lights weighed otherwise (`stars`: those of the sky; `share`: how fast light may rise where it is held back), the camera
+  set anew. What they told: `CAUSES_6S.md`. `stages/fullest.js`: every picture of a galaxy's making and photograph read back: how full its fullest cell is, for what its
+  numbers hold, and whether any holds no number (a black picture: try it on more pattern numbers after any change of flows, births or blurs).
 - **`tiny` (here and in the app's tests) has only 2 % of the star groups**: painted young stars hardly show there. Judge a stroke
   or a ring in `draft`, and once in `whole`.
 - What a change of the making's laws did is seen only after `forget`; one of the light or of the lifted gas at once.

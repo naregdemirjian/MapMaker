@@ -19,3 +19,17 @@ under each galaxy looked at (`maps.js`). "Proof" is what was seen or measured; w
 
 So it is not the wish for "more" or "less" of anything: **three laws hold only for galaxies as large and as dusty as the Milky Way** (what dust throws about, how
 thin hydrogen glows, how the camera sets itself), the births' ages know nothing of one another, and the sky is developed with the wrong exposure.
+
+## Found while building (the same way: seen first, then one part turned off or weighed otherwise)
+
+| | What was wrong | Proof | Mended |
+|---|---|---|---|
+| **All small ones: from the side** | a plate, not a lens | their layers of light were as thin for their width as a great galaxy's; a real one's are as many parsecs deep | old stars up to 4.4, the young up to 8 times as deep for the width |
+| **Ragged, dwarf: pink and blue clouds** | many of like size | the glow went evenly to all newborn groups | it goes by the heaviest groups, and these are born only where much is born |
+| **Dwarf: its body** | grey, never white | the developing holds clouds of the young back, so that a spiral's knots keep their colour; here they are the body | held back less about a small galaxy's burst |
+| **its fog** | light not drawn as stars had been cut to 40 parts of 100 | that was right while its births lay all over (D3022); now they lie together it is what burns white in their midst | the cut only where births lie strewn |
+| **its stars** | burnt to one size, blue as paint | drawn down to so faint a one that all were alike | only the brightest, and paler |
+| **far from its regions** | grey balls in the empty sky | a heavy group born alone, its stars strewn wide | heavy ones only where many are |
+| **A black picture** (the dwarf, pattern 5) | nothing at all | flows fold gas together: one cell of 9.4 million held more than the picture's numbers reach (65,504) and was "no number"; blurred, a square of 255 cells, and in the end the exposure itself | no blur reads or gives more than its numbers hold |
+| **Star birth's dial on a burst** | the galaxy stayed blue-white with few births | my own law took its old light away by where births lie, not by how many | by both |
+| **The tiniest, births all over** | round balls of cotton in a net of mist | few groups, their stars hardly drawn, nine tenths of the older ones never born, the old light cut to a twelfth | fainter stars drawn, older groups kept, the old light back: a crowd of stars |

@@ -58,6 +58,8 @@ export const ridgeOf = (s: Make6): number => Math.max(6500 * Math.min(s.unit ** 
 export const thinnedIn = (s: Make6): number => (s.faded ? thinIn(s.unit) : 1);
 /** What the light of a ring and of a brush is measured by (D3023): the same but that they are as bright in the largest galaxies as in any, whose own clusters are held to a number a card can draw. (A ring there has as many as `ridgeOf` says, a long stroke fewer, and as much heavier ones: `gathered`; galaxy6-touches.ts. In the tiniest smooth ones fainter: `thinnedIn`.) */
 export const brushOf = (s: Make6): number => thinnedIn(s) * Math.max(6500 * s.unit ** 2 * (s.few ?? 1), OWN * s.births.clusters);
+/** (D3024) The light of a ring for all that is said of it: a burst's galaxy shines by what was born all over it of late, more than its clusters of today say, and a ring in it as much more, or it was lost there. */
+export const ringOf = (s: Make6): number => brushOf(s) * (s.births.ringLit ?? 1);
 /** (Ragged galaxies, bursts and the smallest bear their stars all over, or in one place, more to a unit squared than an arm: there a ring and a stroke are measured by the galaxy's own births, 2.4 times their mean over its disc.) */
 const OWN = 2.4 / 707;
 /** How many of a ring's clusters of each group are still there, for one just born (D3023): as on the ridge of an arm, which the older have left. All of them kept, a ring was a band of milk, its new stars lost in it. */
@@ -152,7 +154,7 @@ export function gathered(s: Make6, groups: readonly Group6[]): Clusters6 {
   const at = groups.reduce<number[]>((a, g) => [...a, a[a.length - 1] + g.n], [0]), all = { ...room(at[at.length - 1]), young: 0 }, b = s.births; all.n = at[at.length - 1];
   groups.forEach((g, i) => { for (const k of EACH) all[k].set(g[k], at[i]); });
   const many = s.rings?.length ? Math.max(b.clusters, all.n) : b.clusters, out = together(s, all, at[3], at[4], Math.ceil(many * 1.06 + 6 * Math.sqrt(many) + 2000));
-  if (s.faded || s.rings?.length) { const mine = s.faded ?? 1, ring = -brushOf(s) / ridgeOf(s); for (let i = 0; i < out.n; i++) out.mass[i] *= out.mass[i] < 0 ? ring : mine; } return out;
+  if (s.faded || s.rings?.length) { const mine = s.faded ?? 1, ring = -ringOf(s) / ridgeOf(s); for (let i = 0; i < out.n; i++) out.mass[i] *= out.mass[i] < 0 ? ring : mine; } return out;
 }
 /** The clusters of a galaxy, from the gas as it is (`now`) and the gas of each older group's age (`past`, at PAST_AGES). */
 export const birthsOf = (s: Make6, g: BirthGround, now: GasMap, past: readonly GasMap[]): Clusters6 => gathered(s, [now, ...past].map((gas, group) => groupBorn(s, g, gas, group)));
