@@ -679,6 +679,8 @@ function letDrawersGo(): void {
 let mapJob = 0;
 /** The whole world's picture: 4,096 by 2,048. */
 const BASE_PER_RAD = 4096 / (2 * Math.PI);
+/** (D1205) How much larger the disasters' signs and words are on it, so that they are as large as on the flat map with the whole globe in view (they are part of the picture: at the size of its lines they were specks there). */
+const SIGNS_FROM_FAR = 2;
 
 function setMap(patch: Partial<GlobeUi['map']>): void { set({ map: { ...state.map, ...patch } }); }
 
@@ -885,7 +887,7 @@ async function drawMap(quick: boolean): Promise<void> {
       const [W] = v.shownSize();
       // (D1012: by the drawer of a picture that is let go; the other side's keeps its names in its own.)
       const by = [was?.by, flat.turned?.by].find((d) => d && d !== other?.by) ?? newDrawer();
-      m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, by, () => job === mapJob);
+      m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, by, () => job === mapJob, SIGNS_FROM_FAR);
       if (job !== mapJob || view !== v) return;
       if (!m) { setMap({ drawing: false }); return; }
     }
@@ -901,7 +903,9 @@ async function drawMap(quick: boolean): Promise<void> {
 }
 
 /** Whether the whole world's picture is not sharp enough for what is in view (the sharper one is wanted). */
-const closeIn = (v: GlobeView): boolean => { const fp = v.footprintNow(); return !!fp && fp.perRad > BASE_PER_RAD * 1.3; };
+const closeIn = (v: GlobeView): boolean => { const fp = v.footprintNow(); return !!fp && fp.perRad > sharpEnough(flat.base); };
+/** Up to how sharp a view the whole world's picture serves (pixels a radian). (D1205: with disasters' signs on it not so close, or they would stand there twice their size.) */
+const sharpEnough = (base: FlatMap | null): number => BASE_PER_RAD * (base?.signs ? 0.75 : 1.3);
 
 /**
  * The sharper picture of what the globe shows, drawn when it rests (as D127's globe): where the whole world's picture
@@ -924,7 +928,7 @@ async function refreshDetail(job: number, quick = false): Promise<void> {
   if (round) { west = -180; east = 180; }
   const need = fp.perRad;
   // The whole world's picture is sharp enough: no other is wanted.
-  if (need <= base.perRad * 1.3) {
+  if (need <= sharpEnough(base)) {
     if (flat.detail) { flat.detail = null; void v.setMapPicture('detail', null, '', ''); }
     return;
   }
@@ -937,7 +941,7 @@ async function refreshDetail(job: number, quick = false): Promise<void> {
   const free = () => job === mapJob && dj === detailJob && view === v && v.moves === moves && v.resting && Math.abs(state.settings.speed) <= CLOCK_SEEN;
   if (!free()) return;
   const [W] = v.shownSize();
-  const size = pictureSize([west, south, east, north], round, need, most);
+  const sharp = Math.max(need, base.perRad), size = pictureSize([west, south, east, north], round, sharp, most);
   // (Lines and names as wide and as large where the ground is nearest as on a flat map of the globe's size, D127.)
   const unit = (W / 1920) * (size.perRad / need);
   if (!quick) {
@@ -945,7 +949,7 @@ async function refreshDetail(job: number, quick = false): Promise<void> {
     await new Promise((r) => setTimeout(r, 30));
     if (!free()) { if (job === mapJob && dj === detailJob) setMap({ drawing: false }); return; }
   }
-  const m = await drawFlatMap(kind, [west, south, east, north], round, need, unit, most, viewDrawer ??= newDrawer());
+  const m = await drawFlatMap(kind, [west, south, east, north], round, sharp, unit, most, viewDrawer ??= newDrawer());
   if (job !== mapJob || dj !== detailJob || view !== v || !m || flat.base !== base) { if (job === mapJob && dj === detailJob) setMap({ drawing: false }); return; }
   flat.detail = { ...m, key };
   const dkey = `${key}|${m.box.join(',')}|${m.perRad.toFixed(2)}`;

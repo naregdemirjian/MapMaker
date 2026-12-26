@@ -306,6 +306,8 @@ export interface RenderOptions {
    * sphere from where they were placed on its flat picture.
    */
   textsApart?: boolean;
+  /** (D1205, the globe) The disasters' signs, words and lines so many times as large: on the picture of the whole world, which is mostly seen from far. */
+  signsLarger?: number;
   /** (D7002; points: D7010) People and points left out as well: drawn upright over the sphere (the round Earth of a flat view). */
   peopleApart?: boolean;
   /**
@@ -3538,7 +3540,7 @@ export class MapRenderer {
       if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
       else this.lastFields = [];
       // Disasters with a ready-made look (D13001): drawn by their own file, over the conditions.
-      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, engine, spaceId, t, view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: (whole) => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey }, whole), layers: opts.layerIds, alone: opts.passes.size === 1 && opts.layerIds.length === 1, onSphere: !!opts.textsApart });
+      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, engine, spaceId, t, view: opts.signsLarger ? { ...view, unit: view.unit * opts.signsLarger } : view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: (whole) => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey }, whole), layers: opts.layerIds, alone: opts.passes.size === 1 && opts.layerIds.length === 1, onSphere: !!opts.textsApart });
     };
     if (!flatHere) fieldsNow();
     // One label per country: a country on several layers (its land, and its military control, say) is

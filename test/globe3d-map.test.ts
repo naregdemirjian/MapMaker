@@ -6,7 +6,9 @@ import * as C from '../src/globe3d/camera.ts';
 import { R_EARTH, dot, normalize, sub } from '../src/globe3d/astro.ts';
 import { cleanChosen, cleanSettings, DEFAULT_SETTINGS, MAP_LOOKS, mapPictureOf, lampLit, openingLook, paleNames } from '../src/globe3d/settings.ts';
 import { flatToLonLat, pictureSize, holds, inBox, mapNext } from '../src/ui/globe-boxes.ts';
-import { mapContentKey, playMoment } from '../src/ui/globe-map.ts';
+import { asWorkedOn, mapContentKey, playMoment } from '../src/ui/globe-map.ts';
+import { exportTerrain } from '../src/ui/map-views.ts';
+import { terrainLook } from '../src/world-model/world-settings.ts';
 import { store } from '../src/ui/store.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { World } from '../src/world-model/world.ts';
@@ -164,4 +166,28 @@ test('the flat pictures: their places, their sizes within what the card takes, a
   assert.ok(!holds(across, { west: -180, east: 180, south: -20, north: -10, round: true }));
   assert.ok(holds({ box: [-180, -50, 180, 90], round: true }, { west: 10, east: 20, south: 0, north: 80, round: false }));
   assert.ok(inBox(across, -170, -5) && inBox(across, 175, -5) && !inBox(across, 160, -5) && !inBox(across, 175, 5));
+});
+
+test('"Your map" has the relief the map is worked on with, whatever its shots show, and the project stays as it was (D1205)', () => {
+  const was = { world: store.world, spaceId: store.spaceId, engine: store.engine, kept: store.keptViews }, w = new World();
+  try {
+    store.world = w;
+    const id = cmd.createWorld(w, 'Earth', 6371.0088, 'natural-earth').result, row = () => w.get('map_space', id)!;
+    store.spaceId = id; store.engine = new Engine(w); store.keptViews = {};
+    assert.equal(asWorkedOn(w, id), w, 'worked on plain: the project itself');
+    const plain = mapContentKey(), settings = row().settings;
+    store.setFlatView(id, 'terrain');
+    const seen = asWorkedOn(w, id), its = seen.get('map_space', id)!;
+    assert.ok(exportTerrain(its) && terrainLook(its), 'in Terrain: with its relief');
+    assert.equal(seen.all('map_space').find((r) => r.id === id), its);
+    assert.equal(seen.rows('map_space').find((r) => r.id === id), its);
+    assert.equal(asWorkedOn(w, id), seen, 'made once while nothing changes');
+    assert.notEqual(seen.revision, w.revision, 'what is kept of the project\'s pictures is not taken for it');
+    assert.notEqual(mapContentKey(), plain, 'drawn anew for the globe');
+    assert.equal(row().settings, settings, 'nothing written'); assert.ok(!exportTerrain(row()));
+    store.setFlatView(id, 'map');
+    assert.equal(mapContentKey(), plain); assert.equal(asWorkedOn(w, id), w);
+    cmd.setExportTerrain(w, id, true);
+    assert.equal(asWorkedOn(w, id), w, 'shots that show the relief: as before, in the plain view too');
+  } finally { Object.assign(store, { world: was.world, spaceId: was.spaceId, engine: was.engine, keptViews: was.kept }); }
 });

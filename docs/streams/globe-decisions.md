@@ -3,6 +3,30 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1205. "Your map" on the globe is the map as you work on it, and disasters can be read from afar (26 December 2026)
+
+**Why.** Disasters' four wishes for step 8 (their D13010). The one that matters: "Your map" was darker than the flat map.
+**The cause.** The globe's picture of the map is drawn as a shot's is, and a shot shows the relief only where the map keeps
+it for its presentation and exports. A map worked on in the Terrain view came out plain and dull on the globe: its land at
+0.82 of the flat map's light and its sea at 0.76 (387 places over Europe). Nothing was wrong with the lamp.
+**What.**
+- **The relief of the Terrain view is on the globe** (`asWorkedOn` in `globe-map.ts`: the project read with it, nothing
+  written). Now 0.996 and 1.013 of the flat map's light, 4.6 to 5.7 of 255 apart. A map whose shots show the relief keeps
+  it in the plain view too, as before; one worked on plain is as it was.
+- **Disasters' signs and words from afar**: on the picture of the whole world twice as large (`signsLarger`), so that with
+  the whole globe in view they are as large as on the flat map (they were 0.45 of it, specks); nearer than some 14,000 km
+  the closer picture is asked for earlier where there are any (from 0.75 of the whole one's sharpness, not 1.3).
+- **The Atlas look shows disasters and conditions**; Tint washes them over the photograph as it does all of the map.
+**Their four, judged.** (1) Signs over the globe as the names are: done halfway, as said: they lie on the ground, slanted
+near the rim; upright ones need a way in their drawing to leave the signs out of the map's picture (`disaster-draw.ts`,
+theirs: a wish back to them). (2) Darker: found and mended. (3) Atlas and Tint: done; Photo shows no map by its nature,
+Night lines and Glass draw borders alone. (4) A thousand strikes playing: here 23 pictures in 14 seconds, each held 100 ms,
+of which 75 the drawing card's (software here) and 40 ours at most: nothing to mend on our side; not measured on a card.
+**Shared file**: `map-renderer.ts`, one setting and its use in the call of the disasters' drawing.
+**Checked.** "Your map", Atlas and Tint of the Earth and of an own planet, without disasters and worked on plain: the same
+dot for dot as before this step. With the relief on, the closer picture takes the drawing card's time (5 seconds in software
+here, our own code 0.1); as it did for maps whose shots had it. One new test.
+
 ### D1204. Standing on a world, and only the views that fit it (26 December 2026)
 
 **Why.** The brief's point 4: "a click on a place, then 'Stand here'": the sky from there with its suns, moons and rings overhead. The camera

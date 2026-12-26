@@ -914,7 +914,7 @@ export function GlobeSpeedPanel() {
         </div> : <div className="muted globe-credits" data-testid="globe-credits">
           The Earth by day: NASA Earth Observatory, Blue Marble: Next Generation. The lights at night: NASA Earth Observatory, Black Marble 2016.
           The clouds: Solar System Scope (CC BY 4.0). The Moon: NASA's Scientific Visualization Studio, from the Lunar Reconnaissance Orbiter.
-          The Milky Way and the faint stars: made in this app. The bright stars' places: Wikidata (public domain, CC0).
+          The Milky Way and the faint stars: made in this app. The bright stars' places and the dust clouds': Wikidata (public domain, CC0).
           The heights: the app's own (Help, Data sources).
           The other planets and Saturn's rings: Solar System Scope (CC BY 4.0), from NASA's pictures.
         </div>}
