@@ -21,7 +21,7 @@ interface Made { map: string; bodies: Record<string, number>; maps: Record<strin
 export function make(s: Store, which: string): Made {
   const run = <T,>(f: (w: never) => unknown): T => s.execute((w) => f(w)) as T;
   const system = (name: string): string => run((w) => createSpaceMap(w, name, 'solar', undefined, undefined, true));
-  const map = system({ asta: 'The Asta system', twins: 'Two suns', empty: 'Nothing yet', dark: 'Without a star', alone: 'Only a star', crowd: 'Many worlds', chain: 'The Asta system', real: 'At a real star', earths: 'My own system' }[which] ?? which), bodies: Record<string, number> = {}, maps: Record<string, string> = {};
+  const map = system({ asta: 'The Asta system', twins: 'Two suns', empty: 'Nothing yet', dark: 'Without a star', alone: 'Only a star', crowd: 'Many worlds', chain: 'The Asta system', real: 'At a real star', earths: 'My own system', home: 'A spare system' }[which] ?? which), bodies: Record<string, number> = {}, maps: Record<string, string> = {};
   const body = (b: NewBody): number => (bodies[b.name] = run<{ id: number }>((w) => addOwnBody(w, map, b)).id);
   const link = (id: number, name: string, m: string) => { maps[name] = m; run((w) => linkMap(w, { spaceId: m, on: map, link: { kind: 'body', body: id, name } })); };
   /** A quick planet (the generator's) as a body's map. */
@@ -121,6 +121,14 @@ export function make(s: Store, which: string): Made {
     const two = maps['Two suns'] = system('Two suns'), of = (x: NewBody): number => (bodies[x.name] = run<{ id: number }>((w) => addOwnBody(w, two, x)).id);
     of({ kind: 'star', name: 'Lume', star: 'G' }); of({ kind: 'star', name: 'Ember', star: 'K', orbit: { au: 0.18, start: 0 } });
     earth(two, of({ kind: 'planet', name: 'Gaia', orbit: { au: 1.3, start: 60 }, radiusKm: 6371, color: '#5a8fc0' }), 'An Earth of two suns');
+  }
+  else if (which === 'home') {
+    // (Step 7, D1188) The real Earth's own way out: its map linked to the planets', that to the stars around the Sun, that to the Milky Way.
+    const earth = maps['The Earth'] = run<string>((w) => createWorld(w, 'The Earth', 6371.0088, 'natural-earth')), planets = maps['The planets'] = run<string>((w) => createSpaceMap(w, 'The planets', 'solar'));
+    const around = maps['The stars around the Sun'] = run<string>((w) => createSpaceMap(w, 'The stars around the Sun', 'nearby')), milky = maps['The Milky Way'] = run<string>((w) => createSpaceMap(w, 'The Milky Way', 'galaxy', undefined, { seed: 1, systems: 600, kind: 'milkyway', ...newMilkyWay() } as never));
+    run((w) => linkMap(w, { spaceId: earth, on: planets, link: { kind: 'body', body: 3, name: 'Earth' } }));
+    run((w) => linkMap(w, { spaceId: planets, on: around, link: { kind: 'star', body: 0, name: 'Sun' } }));
+    run((w) => linkMap(w, { spaceId: around, on: milky, link: { kind: 'system', body: 0, name: 'Sun' } }));
   }
   return { map, bodies, maps };
 }

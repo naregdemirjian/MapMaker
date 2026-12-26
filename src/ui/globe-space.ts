@@ -8,7 +8,7 @@ import { SpaceRenderer, type SpaceDrawOptions } from '../space/space-renderer.ts
 import type { SpaceView } from '../space/space-view.ts';
 import type { Camera } from '../render-engine/camera.ts';
 import { solarCatalogue, solarOrbits, MOONS, RADIUS_KM } from '../space/solar.ts';
-import { nearbyStarsNow, loadNearbyStars, type Star, type StarCatalogue } from '../space/catalogue.ts';
+import { decodeStars, loadNearbyStars, type Star, type StarCatalogue } from '../space/catalogue.ts';
 import { galaxyCached, DEFAULT_GALAXY, type GalaxySettings } from '../space/galaxy.ts';
 import { draws6, newMilkyWay } from '../space/galaxy6-view-on.ts';
 import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
@@ -20,6 +20,19 @@ import { farWeights, FAR_KM, LY_KM, AU_KM, GALACTIC, SUN_FROM_CENTRE_LY, type Fa
 
 /** The Milky Way of new maps: with its new arms once the new look draws it (D3015). */
 const milkyWay = (): GalaxySettings => ({ ...DEFAULT_GALAXY, ...newMilkyWay() });
+/**
+ * (D1188) The stars round the Sun as the globe has them, out to 50 light-years: a list of the app's own, made from Wikidata, whose data
+ * is free of terms (scripts/fetch-near-stars.mjs). The user's star maps of the nearby stars keep theirs (space/catalogue.ts), whose numbers
+ * their links and countries hold.
+ */
+let near: StarCatalogue | null = null, nearAsked: Promise<void> | null = null;
+export const nearStars = (): Promise<void> => (nearAsked ??= fetch('data/stars/near-free-50ly.json').then(async (r) => { if (!r.ok) throw new Error(`Could not load the stars round the Sun (${r.status}).`); near = roundTheSun(await r.json()); }));
+/** ...read. (A star with nothing but a number of some long list is not named: the drawing knows the known lists' numbers, and leaves the faint ones of those out itself.) */
+export function roundTheSun(file: Parameters<typeof decodeStars>[0]): StarCatalogue {
+  const cat = decodeStars(file);
+  for (const s of cat.stars) if (s.id && !/[a-zà-ž]{3}/.test(s.name) && !/^(Gl|GJ|HD|HIP) /.test(s.name)) s.minor = true;
+  return cat;
+}
 /** The bodies of the solar system maps by the globe's worlds. */
 const BODY_OF: Record<string, number> = { mercury: 1, venus: 2, earth: 3, mars: 4, jupiter: 5, saturn: 6, uranus: 7, neptune: 8 };
 const EPS = (23.4392911 * Math.PI) / 180, CE = Math.cos(EPS), SE = Math.sin(EPS);
@@ -171,8 +184,8 @@ export function drawSpaceOn(ctx: CanvasRenderingContext2D, c: FarCamera, W: numb
     r.render(g, s.view, s.cat, { transparent: true, grid: false, dropLines: false, names: 'auto', orbits: s.orbits, look: sky });
   });
   lay('stars', wgt.stars, (g, r) => {
-    const cat = nearbyStarsNow(onLoad);
-    if (!cat) return;
+    const cat = near;
+    if (!cat) { if (!nearAsked) void nearStars().then(() => onLoad?.(), () => undefined); return; }
     // (Stars nearer than 15 light-years drawn larger, further ones smaller.)
     r.render(g, galacticView(c, W, H, [0, 0, 0], 15 * LY_KM), cat, { transparent: true, grid: false, dropLines: false, names: 'auto', look: sky });
   });
@@ -192,7 +205,7 @@ export function drawSpaceOn(ctx: CanvasRenderingContext2D, c: FarCamera, W: numb
  */
 export async function spaceReady(galaxy = true): Promise<void> {
   // (D442: the galaxy only where the camera may go that far.)
-  await Promise.all([loadNearbyStars().catch(() => null), galaxy ? galaxyImageReady(milkyWay(), true).catch(() => null) : null]);
+  await Promise.all([nearStars().catch(() => null), galaxy ? galaxyImageReady(milkyWay(), true).catch(() => null) : null]);
 }
 
 // ---------------------------------------------------------------- the user's own maps further out (D1185)

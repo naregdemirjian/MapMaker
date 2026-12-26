@@ -415,6 +415,23 @@
     ]
   },
   {
+    "id": "near-stars-free",
+    "name": "The stars round the Sun, as the Globe shows them when it is left far behind",
+    "version": "Wikidata's query service: everything with a parallax of more than 65.2 thousandths of a second of arc (1,565 things)",
+    "source": "https://www.wikidata.org",
+    "licence": "Wikidata's structured data, in the public domain under Creative Commons Zero (CC0 1.0): https://www.wikidata.org/wiki/Wikidata:Licensing. No credit is required; one is given.",
+    "credit": "The stars round the Sun: Wikidata (public domain, CC0).",
+    "usedFor": "The stars within 50 light-years on the globe of the Earth and the real planets, far out (D448, D1188). The star maps of the nearby stars keep the HYG database's list.",
+    "retrieved": "2026-12-26",
+    "converted": "Planets, brown dwarfs and stars listed twice left out; 1,119 stars in 995 systems kept, each with its place in light-years on the galaxy's own axes, its absolute magnitude (for those without a visual one, reckoned from two other bands), the class of its spectrum, and its name written out or its number in Gliese's list of near stars, Draper's or the Hipparcos satellite's (scripts/fetch-near-stars.mjs)",
+    "sources": [
+      {
+        "file": "near-free-50ly.json",
+        "sha256": "265d00b7d82845bec94da0232e86707f411d6c5de9306144b3decd3b6cc192d6"
+      }
+    ]
+  },
+  {
     "id": "hyg",
     "name": "HYG star database",
     "version": "v4.4",

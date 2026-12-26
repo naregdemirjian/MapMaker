@@ -3,6 +3,24 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1188. The stars round the Sun, far out, from a list free of terms (26 December 2026)
+
+**Why** (the step's fourth point; D1043). The last thing the globe drew under a share-alike licence was the list of nearby stars it shows when it is
+left far behind (the HYG database, CC BY-SA 4.0).
+**What.** A list of the globe's own: 1,119 stars in 995 systems within 50 light-years (`data/stars/near-free-50ly.json`, 72 KB, the same form),
+made from Wikidata, whose data is in the public domain (CC0), as our own sky's bright stars already are. The globe of the Earth and of the real
+planets reads it. `scripts/fetch-near-stars.mjs` makes it again: no planets, no brown dwarfs, none twice; pairs as far off as their brighter star.
+**Measured.** Thirteen known stars, from Proxima to Capella: right within 2 % in distance, 0.4° on the sky and 0.15 of a magnitude (a test). The
+light of stars Wikidata has only in two other bands is reckoned by a curve through 758 that have all three: off by 0.045 in the middle.
+**Seen** (`overhaul/step7/`): from 14 and from 75 light-years off, before and now, the same stars at the same places.
+**Better**: names in plain words ("Epsilon Eridani", "Alpha Centauri", not "Ran", "Rigil Kentaurus", "κ¹ Cet"); 137 stars more, mostly faint red ones.
+**Lost**: two or three bright stars without a measured distance in Wikidata (Alpha Comae Berenices); some stars stand a little elsewhere, by
+its newer distances (Alula Australis at 29 light-years, not 34).
+**Still under HYG's licence, and not the globe's**: the user's star maps of the nearby stars (`nearby-50ly.json`) and the flat star maps' two lists
+(`hyg-50ly.json`, `hyg-100ly.json`). The licence allows selling, with the name said (the Credits do) and those lists passed on under the same
+terms. The new list has the first one's form and could take its place in new maps; kept maps' links and countries hold its star numbers.
+**A guess**: that a list of facts taken from Wikidata is as free as Wikidata says; who sells should have a lawyer say so once, for this and the sky.
+
 ### D1187. A map of the real Earth is the real Earth in a solar system of the user's own (26 December 2026)
 
 **Why** (the step's third point). An Earth map linked to a planet of an own system was a plain blue ball on that system's globe.
