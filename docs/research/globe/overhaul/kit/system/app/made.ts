@@ -1,6 +1,6 @@
 // (Step 6b) The kit's project, made in the app by its own commands (bundled by app.mjs, given to the page as window.__kit):
 // solar systems of a user's own to fly through. Seeds are held, so that the same worlds come again.
-import { createPlanet, createSimPlanet, createSpaceMap, createStarMap, holdStars, insertEntity, run as command, setLane } from '../../../../../../../src/domain/commands.ts';
+import { createPlanet, createSimPlanet, createSpaceMap, createStarMap, createWorld, holdStars, insertEntity, run as command, setLane } from '../../../../../../../src/domain/commands.ts';
 import { addOwnBody, definitionForBody, ownSystemOn, type NewBody } from '../../../../../../../src/domain/own-system.ts';
 import { linkMap } from '../../../../../../../src/domain/links.ts';
 import { planetParamsOf, type PlanetPreset } from '../../../../../../../src/terrain/planet.ts';
@@ -21,7 +21,7 @@ interface Made { map: string; bodies: Record<string, number>; maps: Record<strin
 export function make(s: Store, which: string): Made {
   const run = <T,>(f: (w: never) => unknown): T => s.execute((w) => f(w)) as T;
   const system = (name: string): string => run((w) => createSpaceMap(w, name, 'solar', undefined, undefined, true));
-  const map = system({ asta: 'The Asta system', twins: 'Two suns', empty: 'Nothing yet', dark: 'Without a star', alone: 'Only a star', crowd: 'Many worlds', chain: 'The Asta system', real: 'At a real star' }[which] ?? which), bodies: Record<string, number> = {}, maps: Record<string, string> = {};
+  const map = system({ asta: 'The Asta system', twins: 'Two suns', empty: 'Nothing yet', dark: 'Without a star', alone: 'Only a star', crowd: 'Many worlds', chain: 'The Asta system', real: 'At a real star', earths: 'My own system' }[which] ?? which), bodies: Record<string, number> = {}, maps: Record<string, string> = {};
   const body = (b: NewBody): number => (bodies[b.name] = run<{ id: number }>((w) => addOwnBody(w, map, b)).id);
   const link = (id: number, name: string, m: string) => { maps[name] = m; run((w) => linkMap(w, { spaceId: m, on: map, link: { kind: 'body', body: id, name } })); };
   /** A quick planet (the generator's) as a body's map. */
@@ -110,6 +110,17 @@ export function make(s: Store, which: string): Made {
     const chart = maps['The chart'] = run<string>((w) => createStarMap(w, 'The chart', { radiusLy: 60, stars: Array.from({ length: 40 }, (_, i) => ({ name: `S${i + 1}`, x: 45 * Math.cos(i * 2.4) * Math.sqrt(i / 40), y: 45 * Math.sin(i * 2.4) * Math.sqrt(i / 40), spect: 'G2V', mag: 5 }) as never) }));
     run((w) => linkMap(w, { spaceId: one('On a chart', 'Carta'), on: chart, link: { kind: 'part' } as never }));
     run((w) => linkMap(w, { spaceId: one('Somewhere', 'Sola'), on: milky, link: { kind: 'part' } as never }));
+  }
+  else if (which === 'earths') {
+    // (Step 7, D1187) A map of the real Earth as a planet of a system of one's own, with a moon and a neighbour that have maps too; and as a planet of two suns.
+    const earth = (sys: string, id: number, name: string) => { const m = maps[name] = run<string>((w) => createWorld(w, name, 6371.0088, 'natural-earth')); run((w) => linkMap(w, { spaceId: m, on: sys, link: { kind: 'body', body: id, name } })); };
+    body({ kind: 'star', name: 'Sunna', star: 'G' });
+    const a = body({ kind: 'planet', name: 'Earth', orbit: { au: 1, start: 100 }, radiusKm: 6371, color: '#4f86c6' }); earth(map, a, 'My Earth');
+    const m = body({ kind: 'moon', name: 'Luna', around: a, orbit: { au: 384400 / AU_KM, start: 60, tilt: 5 }, radiusKm: 1737, color: '#b9b2a6' }); quick(m, 'Luna', 1737, 'moon', 3);
+    const b = body({ kind: 'planet', name: 'Kesh', orbit: { au: 1.55, start: 168, tilt: 1.5, e: 0.05 }, radiusKm: 5200, color: '#c98a4b' }); quick(b, 'Kesh', 5200, 'desert', 11);
+    const two = maps['Two suns'] = system('Two suns'), of = (x: NewBody): number => (bodies[x.name] = run<{ id: number }>((w) => addOwnBody(w, two, x)).id);
+    of({ kind: 'star', name: 'Lume', star: 'G' }); of({ kind: 'star', name: 'Ember', star: 'K', orbit: { au: 0.18, start: 0 } });
+    earth(two, of({ kind: 'planet', name: 'Gaia', orbit: { au: 1.3, start: 60 }, radiusKm: 6371, color: '#5a8fc0' }), 'An Earth of two suns');
   }
   return { map, bodies, maps };
 }

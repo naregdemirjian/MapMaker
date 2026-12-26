@@ -48,6 +48,8 @@ export interface World {
   star?: Star;
   /** (D1001) The light it gets from its star at Julian day `jdTT`: the Earth's sunlight 1. */
   light(jdTT: number): number;
+  /** (D1187) A world of the user's own system whose map is of the real Earth: the Earth's own pictures are its, its clouds and its cities' lights with them. */
+  wears?: 'earth';
 }
 
 /** The axes of a world whose pole points to (ra, dec) and whose prime meridian has turned `w` (degrees, IAU). */
@@ -183,6 +185,9 @@ export function inventedWorld(s: InventedSpec): World {
     light: () => star.S,
   };
 }
+
+/** (D1187) The real Earth as a world of a system of the user's own: as large as its map says, turning in its day, leaning as it leans, in its own air; lit by that system's star. */
+export const earthWorn = (s: InventedSpec): World => ({ ...inventedWorld(s), air: {}, deck: null, wears: 'earth' });
 
 /** Where a world's Sun stands overhead (longitude, latitude in degrees) at Julian day `jdTT`. */
 export function subSolarOn(w: World, jdTT: number): [number, number] {

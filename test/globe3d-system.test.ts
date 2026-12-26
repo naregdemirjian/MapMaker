@@ -4,6 +4,8 @@
 // names and the orbits' lines on the picture; the list of worlds; and that nothing breaks where something is missing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import * as A from '../src/globe3d/astro.ts';
 import type { Vec3 } from '../src/globe3d/astro.ts';
 import { inventedWorld, toOwn, toWorld } from '../src/globe3d/worlds.ts';
@@ -16,6 +18,8 @@ import { World } from '../src/world-model/world.ts';
 import { worldSettings } from '../src/world-model/world-settings.ts';
 import type { MapSpaceRow } from '../src/world-model/schema.ts';
 import * as cmd from '../src/domain/commands.ts';
+import { linkMap } from '../src/domain/links.ts';
+import { isEarthMap } from '../src/ui/globe-paint.ts';
 import { addOwnBody, createBodyMap, ownSystemOn, removeOwnBody } from '../src/domain/own-system.ts';
 
 const { add, sub, scale, dot, cross, len, normalize } = A;
@@ -412,6 +416,26 @@ test('from the project: the system a map stands in, its worlds and their maps, a
   assert.equal(systemHere(w, get(luna.map!)), null); assert.equal(systemHere(w, old), null); assert.equal(mapOfBody(w, on, luna.id), null);
   const after = spaceOf(w, get(on))!; assert.equal(after.seat(luna.id), null); assert.equal(V.courseOf(after.space, after.seat).stand(luna.id, T), null);
   assert.equal(V.opensOn(V.worldList(listedOf(w, get(on))), luna.id), vesper.id);
+});
+
+test('a map of the real Earth as a world of an own system: the globe wears the Earth there, as large as its map, lit by that system\'s star (D1187)', () => {
+  const { w, on, get, terra, giant } = project(), earth = (name: string) => cmd.createWorld(w, name, 6371.0088, 'natural-earth').result, link = (map: string, body: number, name: string) => linkMap(w, { spaceId: map, on, link: { kind: 'body', body, name } });
+  const mine = earth('My Earth'), blank = cmd.createWorld(w, 'A blank ball', 6371.0088).result, flat = cmd.createFlatMap(w, 'A sheet', 1000).result;
+  assert.deepEqual([mine, blank, flat, on, terra.map!].map((id) => isEarthMap(get(id))), [true, false, false, false, false]); assert.equal(isEarthMap(null), false);
+  // The blank map first, then the Earth's: the globe takes the one it can wear; an invented planet's still before it.
+  link(blank, giant.id, 'Magnus'); assert.deepEqual([mapOfBody(w, on, giant.id)!.id, listedOf(w, get(on)).find((b) => b.id === giant.id)!.worn], [blank, false]);
+  link(mine, giant.id, 'Magnus'); assert.deepEqual([mapOfBody(w, on, giant.id)!.id, listedOf(w, get(on)).find((b) => b.id === giant.id)!.worn], [mine, true]);
+  link(earth('Another'), terra.id, 'Terra'); assert.equal(mapOfBody(w, on, terra.id)!.id, terra.map);
+  const s = spaceOf(w, get(on))!, seat = s.seat(giant.id)!, own = s.seat(terra.id)!;
+  assert.deepEqual([seat.world.wears, seat.world.id, seat.world.R, seat.world.deck], ['earth', 'invented', 6371.0088, null]); assert.equal(own.world.wears, undefined);
+  assert.deepEqual(seat.world.air, {}, 'the Earth\'s own air');
+  // It turns in a day of 24 hours, leaning as the Earth leans.
+  const turned = (h: number) => { const f = seat.world.axes(A.moment(new Date(T + h * 3_600_000)).jdTT).frame; return f; }, a = turned(0), b = turned(24), q = turned(6);
+  assert.ok(Math.max(...a.map((x, i) => Math.abs(x - b[i]))) < 0.03 && Math.max(...a.map((x, i) => Math.abs(x - q[i]))) > 0.5);
+  assert.deepEqual([systemHere(w, get(mine))!.on.id, systemHere(w, get(mine))!.home], [on, giant.id]);
+  // Its picture as a small ball comes with the app, and is the one its record names.
+  const file = readFileSync('data/globe/earth-face.webp'), rec = (JSON.parse(readFileSync('data/datasets.json', 'utf8')) as Array<{ id: string; sources: Array<{ file: string; sha256: string }> }>).find((d) => d.id === 'earth-clouds-sss')!;
+  assert.equal(createHash('sha256').update(file).digest('hex'), rec.sources.find((f) => f.file === 'earth-face.webp')!.sha256);
 });
 
 test('a system without a star is lit all the same, a little one of a planet and its moons too; an empty one is empty', () => {

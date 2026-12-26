@@ -44,7 +44,8 @@ the picture; what the planning costs).
 enlarged, as the app has them where the whole system is seen.
 
 `app/app.mjs` opens the app itself, as a user has it, on a project it makes once (`app/made.ts`: a system of eight bodies, one of two suns,
-one without a star, an empty one, one of ten planets to open in a row), goes to the Globe view and waits for jobs in a folder:
+one without a star, an empty one, one of ten planets to open in a row; step 7's: `chain`, a system linked on to a star map and a galaxy, and three
+at three places of that galaxy; `real`, at a real star; `earths`, maps of the real Earth as planets), goes to the Globe view and waits for jobs in a folder:
 
     KEEP=<projects> USER_DIR=<browser's folder> node app/app.mjs <root of a built copy> <out> 5131 <box> asta,twins,empty,dark &
     sh app/job.sh <box> <name> '{"run": "<this folder>/app/tour.mjs", "args": {"steps": [{"map": "The Asta system"}, {"fly": "Kesh", "shot": "kesh"}]}}' 200

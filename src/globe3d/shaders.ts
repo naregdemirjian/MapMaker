@@ -1178,6 +1178,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   float r = length(x), foot = length(u_pC + x) * 2.0 * u_tanHalf / u_res.y, footV = foot / sqrt(max(abs(dot(rd, n)), 0.05));
   float day = 0.0, taken = 0.0, NdotV = max(dot(n, -rd), 1e-3), dip = dipOf(r + 0.01), rho = rhoOf(r);
   vec3 straight = vec3(0.0), skyE = vec3(0.0), mirror = vec3(0.0);
+#ifdef LIGHTS
+  float dark = 1.0;
+#endif
 #ifdef DEEP
   // (Clouds with height, D1081, close in: the first sun's shadow as one star's; the others' by the picture, as from afar.)
   float deep = (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5 ? cloudDeepAt(foot) : 0.0, under = 1.0;
@@ -1232,6 +1235,10 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #endif
     taken += u_sunEs[i].w * vm * squarely;
     day = max(day, smoothstep(-0.25, 0.35, m));
+#ifdef LIGHTS
+    // (D1187) The cities' lights are out where one of the suns is up; one that lights hardly more than a full moon leaves them on.
+    dark *= 1.0 - smoothstep(-0.12, 0.03, m) * min(1.0, 200.0 * dot(Em, vec3(0.2126, 0.7152, 0.0722)) / max(dot(u_sunE, vec3(0.2126, 0.7152, 0.0722)), 1e-9));
+#endif
   }
   vec3 col = albedo / PI * (straight + skyE + u_sunE * u_fill * (0.35 + 0.65 * max(dot(nrm, -rd), 0.0)));
 #ifdef RELIEF
@@ -1337,7 +1344,11 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #endif
 #ifdef LIGHTS
   // Lights on the night side.
+#ifdef SUNS
+  float night = dark;
+#else
   float night = smoothstep(0.03, -0.12, muS);
+#endif
   if (u_hasNight > 0.5 && u_lights > 0.0 && u_kind == 0 && night > 0.0) {
     // (One channel, its bytes sRGB-encoded as photographed: made linear here. The picture's moonlit land is left out.)
     vec3 lights = vec3(pow(sphereTex(u_night, uv).r, 2.2));
@@ -2386,10 +2397,13 @@ export interface SceneOptions {
  * shadows between them, the light they and the rings give a night): `planetBalls`, `inventedBalls` and on. Made only for a
  * world that has neighbours or rings. (D1168) Those of invented planets hold the part `FACES` too: a neighbour with a map of
  * its own wears it (its face, or that world drawn in full and small): with two pictures more, the last that were free.
+ * (D1187) And `cities` with its like: a world of the user's own system that wears the real Earth, an invented planet's
+ * drawing with the lights of its cities at night. (Its clouds are the Earth's photograph: no twin with their height.)
  */
 export type SceneKind = 'earth' | 'planet' | 'invented' | 'hot' | 'all' | 'inventedDeep' | 'hotDeep' | 'allDeep'
   | 'inventedSuns' | 'hotSuns' | 'inventedSunsDeep' | 'hotSunsDeep'
-  | 'planetBalls' | 'inventedBalls' | 'hotBalls' | 'inventedSunsBalls' | 'hotSunsBalls' | 'inventedBallsDeep' | 'hotBallsDeep' | 'inventedSunsBallsDeep' | 'hotSunsBallsDeep';
+  | 'planetBalls' | 'inventedBalls' | 'hotBalls' | 'inventedSunsBalls' | 'hotSunsBalls' | 'inventedBallsDeep' | 'hotBallsDeep' | 'inventedSunsBallsDeep' | 'hotSunsBallsDeep'
+  | 'cities' | 'citiesSuns' | 'citiesBalls' | 'citiesSunsBalls';
 export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'SUNS' | 'DETAIL' | 'MADE_UP' | 'HEAT' | 'BALLS' | 'FACES';
 export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
   earth: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'SUN_PHOTO'],
@@ -2413,9 +2427,14 @@ export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
   hotBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
   inventedSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
   hotSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
+  cities: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+  citiesSuns: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
+  citiesBalls: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  citiesSunsBalls: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
 };
 /** (D1135) A kind with the bodies round its worlds (the part `BALLS`): for a world that has neighbours, or rings that light its night. */
-export const BALLS_TWIN: Partial<Record<SceneKind, SceneKind>> = { planet: 'planetBalls', invented: 'inventedBalls', hot: 'hotBalls', inventedSuns: 'inventedSunsBalls', hotSuns: 'hotSunsBalls' };
+export const BALLS_TWIN: Partial<Record<SceneKind, SceneKind>> = { planet: 'planetBalls', invented: 'inventedBalls', hot: 'hotBalls', inventedSuns: 'inventedSunsBalls', hotSuns: 'hotSunsBalls',
+  cities: 'citiesBalls', citiesSuns: 'citiesSunsBalls' };
 /** (D1135) ...and the other way: the kind without them, which draws until the card has prepared the kind with them. */
 export const PLAIN_OF: Partial<Record<SceneKind, SceneKind>> = Object.fromEntries(Object.entries(BALLS_TWIN).map(([plain, balls]) => [balls, plain]));
 /** What follows from a kind's parts: the rings asked for once; the first sun's second table read from the list of them all. */

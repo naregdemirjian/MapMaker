@@ -10,7 +10,7 @@ import { BALLS_TWIN, DEEP_TWIN, FINAL_SUNS_FS, PLAIN_OF,
 } from '../src/globe3d/shaders.ts';
 import { GlobeRenderer, sceneOf } from '../src/globe3d/renderer.ts';
 import { makeFrame, lookAt } from '../src/globe3d/scene.ts';
-import { EARTH, PLANETS, inventedWorld } from '../src/globe3d/worlds.ts';
+import { EARTH, PLANETS, earthWorn, inventedWorld } from '../src/globe3d/worlds.ts';
 
 /** The pictures a shader's source declares (each `uniform sampler… a, b;` counted name by name). */
 function pictures(src: string): string[] {
@@ -40,7 +40,9 @@ test('no program of the globe reads more than 16 pictures, the most Direct3D all
   assert.deepEqual(counts, { earth: 14, planet: 8, invented: 11, hot: 13, all: 16, inventedDeep: 12, hotDeep: 14, allDeep: 16, inventedSuns: 12, hotSuns: 14, inventedSunsDeep: 13, hotSunsDeep: 15,
     // (D1135) ...with the bodies round the world none more, and with two suns or more one less. (D1168) Two more for what the
     // neighbours of an invented planet wear: a hot world of two suns with its clouds' height reads all sixteen.
-    planetBalls: 8, inventedBalls: 13, hotBalls: 15, inventedSunsBalls: 13, hotSunsBalls: 15, inventedBallsDeep: 14, hotBallsDeep: 16, inventedSunsBallsDeep: 14, hotSunsBallsDeep: 16 });
+    planetBalls: 8, inventedBalls: 13, hotBalls: 15, inventedSunsBalls: 13, hotSunsBalls: 15, inventedBallsDeep: 14, hotBallsDeep: 16, inventedSunsBallsDeep: 14, hotSunsBallsDeep: 16,
+    // (D1187) The real Earth worn in a system of the user's own: an invented planet's, with the picture of its cities' lights.
+    cities: 12, citiesSuns: 13, citiesBalls: 14, citiesSunsBalls: 14 });
 });
 
 test('each kind of world\'s programs declare the pictures the renderer binds for them, and no others (D1007)', () => {
@@ -101,7 +103,11 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
   // (D1135) The bodies round a world are in their own kinds alone, each of those its kind with that part: a world without
   // neighbours is given no line of them.
   for (const k of KINDS) for (const kept of ['uniform Bodies', 'keptOn', 'nightLight', 'ringGlow', 'shadeBall', 'ballsAt', 'ringLitBy']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('BALLS'), `${kept} in ${k}`);
-  assert.deepEqual(Object.keys(BALLS_TWIN).sort(), ['hot', 'hotSuns', 'invented', 'inventedSuns', 'planet']);
+  assert.deepEqual(Object.keys(BALLS_TWIN).sort(), ['cities', 'citiesSuns', 'hot', 'hotSuns', 'invented', 'inventedSuns', 'planet']);
+  // (D1187) A world that wears the real Earth is an invented planet's kind with its cities' lights, and no other of those holds a line of them.
+  for (const [k, one] of [['cities', 'invented'], ['citiesSuns', 'inventedSuns'], ['citiesBalls', 'inventedBalls'], ['citiesSunsBalls', 'inventedSunsBalls']] as Array<[SceneKind, SceneKind]>) assert.deepEqual(SCENE_PARTS[k].filter((x) => x !== 'LIGHTS'), SCENE_PARTS[one], `${k} is ${one} with the cities`);
+  for (const k of KINDS) for (const kept of ['u_night', 'u_lights > 0.0', 'float night']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('LIGHTS'), `${kept} in ${k}`);
+  for (const k of KINDS) assert.equal(compositeShader(k).includes('float dark = 1.0'), SCENE_PARTS[k].includes('LIGHTS') && SCENE_PARTS[k].includes('SUNS'), `the suns that put the lights out, in ${k}`);
   for (const [k, balls] of Object.entries(BALLS_TWIN) as Array<[SceneKind, SceneKind]>) {
     assert.deepEqual(SCENE_PARTS[balls].filter((x) => x !== 'BALLS' && x !== 'FACES'), SCENE_PARTS[k], `${balls} is ${k} with the bodies`);
     assert.equal(PLAIN_OF[balls], k);
@@ -154,6 +160,11 @@ test('a frame is drawn by its kind of world\'s program: the Earth\'s, a real pla
   assert.equal(sceneOf(makeFrame({ ...base, world: own, heat, textures: { u_heat: picture }, sunHidden: true })), 'invented');
   // (The Earth's and the real planets' frames never carry it.)
   assert.ok(!('heat' in earth) && !('heat' in makeFrame({ ...base, world: PLANETS[0] })));
+  // (D1187) ...one that wears the real Earth, by the kind with its cities' lights; its clouds are the Earth's photograph, with the fine shapes close in.
+  const worn = earthWorn({ name: 'Home', R: 6371, tiltDeg: 23.4, dayHours: 24, yearDays: 365, au: 1, locked: false, pressureBar: 1, gravityEarth: 1, scaleHeightKm: 8 });
+  assert.equal(sceneOf(makeFrame({ ...base, world: worn })), 'cities');
+  assert.equal(sceneOf(makeFrame({ ...base, world: worn, heat, textures: { u_heat: picture } })), 'cities', 'it never glows');
+  assert.ok('cloudsFine' in makeFrame({ ...base, world: worn, cloudsFine: true, textures: { u_clouds: picture } }) && !('cloudsFine' in makeFrame({ ...base, world: own, cloudsFine: true, textures: { u_clouds: picture } })));
   // ...lit by a lamp too (the map's own looks), and the Earth lit by one.
   assert.equal(sceneOf(makeFrame({ ...base, world: own, sunAt: [0.3, -0.8, 0.5] })), 'invented');
   assert.equal(sceneOf(makeFrame({ ...base, world: EARTH, sunAt: [0.3, -0.8, 0.5] })), 'earth');

@@ -504,12 +504,13 @@ export function makeFrame(o: FrameOptions): Frame {
     // frames say nothing of it, and are as they were).
     // (D1008) ...and one whose ground glows now, the kind with its heat.
     // (D1120) ...and one of two suns or more, those with the further suns.
-    ...(w.id === 'invented' ? (many ? { scene: heat ? 'hotSuns' as const : 'inventedSuns' as const, ...(heat ? { heat } : {}), suns: many.more } : heat ? { scene: 'hot' as const, heat } : { scene: 'invented' as const }) : {}),
+    // (D1187) ...and one that wears the real Earth, the kind with its cities' lights.
+    ...(w.wears ? { scene: many ? 'citiesSuns' as const : 'cities' as const, ...(many ? { suns: many.more } : {}) } : w.id === 'invented' ? (many ? { scene: heat ? 'hotSuns' as const : 'inventedSuns' as const, ...(heat ? { heat } : {}), suns: many.more } : heat ? { scene: 'hot' as const, heat } : { scene: 'invented' as const }) : {}),
     // (D1135) ...and one with bodies round it, or rings that light its night, the same with them.
-    ...(bodies ? { bodies, scene: BALLS_TWIN[w.id !== 'invented' ? 'planet' : many ? (heat ? 'hotSuns' : 'inventedSuns') : heat ? 'hot' : 'invented'] as OwnScene } : {}),
+    ...(bodies ? { bodies, scene: BALLS_TWIN[w.wears ? (many ? 'citiesSuns' : 'cities') : w.id !== 'invented' ? 'planet' : many ? (heat ? 'hotSuns' : 'inventedSuns') : heat ? 'hot' : 'invented'] as OwnScene } : {}),
     // (D1060) ...and its own weather for clouds, where it has one.
     ...((w.id === 'invented' || w.id === 'earth') && o.cloudsMade && textures.u_clouds ? { cloudsMade: true as const } : {}),
-    ...(w.id === 'earth' && o.cloudsFine && textures.u_clouds ? { cloudsFine: true as const } : {}),
+    ...((w.id === 'earth' || w.wears) && o.cloudsFine && textures.u_clouds ? { cloudsFine: true as const } : {}),
     ...((w.id === 'invented' || w.id === 'earth') && o.cloudsDeep && textures.u_clouds ? { cloudsDeep: true as const } : {}),
   };
 }

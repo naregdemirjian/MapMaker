@@ -4,7 +4,7 @@
 // all is globe-state.ts's; the camera and the drawing are the globe's own (src/globe3d/).
 import { store } from './store.ts';
 import { faceSoon, listedOf, spaceOf, systemHere, type Face, type Sizes } from './globe-system.ts';
-import { isInventedMap } from './globe-paint.ts';
+import { isEarthMap, isInventedMap } from './globe-paint.ts';
 import { outwardOf, type Outward } from './globe-outward.ts';
 import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
 import type { OutMap } from './globe-space.ts';
@@ -63,6 +63,8 @@ let held: { at: string; of: OutMap['held'][] } = { at: '', of: [] };
 export const eachRow = (rows: readonly Row[]): Row[] => rows.flatMap((r) => [r, ...r.moons]);
 /** A body's row in it. */
 export const rowOf = (rows: readonly Row[], id: number | null): Row | null => eachRow(rows).find((r) => r.id === id) ?? null;
+/** (D1187) Whether a map of the project is of the real Earth: its pictures are the globe's own, there from the start. */
+export const earthMap = (map: string | null): boolean => !!map && isEarthMap(store.world?.get('map_space', map));
 /** The map of a body's planet that the globe wears (null: none). */
 export const wornMap = (s: Pick<SystemNow, 'rows'>, id: number | null): string | null => { const r = rowOf(s.rows, id); return r?.worn ? r.map : null; };
 /** Where the globe of a system's own map opens: at the world looked at there last, else as `opensOn` says, else outside. */
@@ -93,9 +95,19 @@ export function giveFaces(v: GlobeView, s: SystemNow): void {
     if (have) { v.setFace(r.id, have); continue; }
     if (asked.has(key)) continue;
     asked.add(key);
-    void keptFace(key).then((f) => { if (f) { faces.set(key, f); giveIt(v, r.map!, key, f); } });
+    // (D1187: the real Earth's comes with the app.)
+    void (isEarthMap(map) ? earthFace() : keptFace(key)).then((f) => { if (f) { faces.set(key, f); giveIt(v, r.map!, key, f); } });
   }
 }
+/** (D1187) The real Earth's face, its clouds over it (docs/research/globe/overhaul/kit/system/earth-face.py made it): read once. */
+let earths: Promise<Face | null> | null = null;
+const earthFace = (): Promise<Face | null> => (earths ??= (async () => {
+  try {
+    const img = await createImageBitmap(await (await fetch('data/globe/earth-face.webp')).blob()), c = new OffscreenCanvas(img.width, img.height).getContext('2d', { willReadFrequently: true })!;
+    c.drawImage(img, 0, 0);
+    return await faceSoon(c.getImageData(0, 0, img.width, img.height));
+  } catch (e) { console.error(e); return null; }
+})());
 /** The faces asked for of this computer's store (each once a visit). */
 const asked = new Set<string>();
 function giveIt(v: GlobeView, map: string, key: string, f: Face): void {

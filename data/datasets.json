@@ -344,11 +344,15 @@
     "credit": "The Earth's clouds: Solar System Scope (solarsystemscope.com), from NASA's pictures, CC BY 4.0.",
     "usedFor": "The clouds of the Globe and their shadows (D401)",
     "retrieved": "2026-12-10",
-    "converted": "Grey, WebP quality 75 (docs/research/globe/pack.py)",
+    "converted": "Grey, WebP quality 75 (docs/research/globe/pack.py); and small, over the ground of the Blue Marble, in the Earth's face as a ball far off (earth-face.webp, 512 × 256; docs/research/globe/overhaul/kit/system/earth-face.py)",
     "sources": [
       {
         "file": "earth-clouds-8k.webp",
         "sha256": "e2d5a918d67cb8481c02a0a39cca39f60c84509dac026299657db121678026a3"
+      },
+      {
+        "file": "earth-face.webp",
+        "sha256": "b400ffdd0591339a62275788d9564f0079855856a6d65d062de5b1bce7d2d336"
       }
     ]
   },

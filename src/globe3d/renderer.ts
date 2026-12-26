@@ -49,7 +49,7 @@ export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_cloudsHigh' | 'u_nrm' |
  * program does not hold is not drawn), or `all` for a frame that asks for what only that one holds (a made-up world,
  * the sharper picture of one place).
  */
-export type OwnScene = 'invented' | 'hot' | 'inventedSuns' | 'hotSuns' | 'planetBalls' | 'inventedBalls' | 'hotBalls' | 'inventedSunsBalls' | 'hotSunsBalls';
+export type OwnScene = 'invented' | 'hot' | 'inventedSuns' | 'hotSuns' | 'planetBalls' | 'inventedBalls' | 'hotBalls' | 'inventedSunsBalls' | 'hotSunsBalls' | 'cities' | 'citiesSuns' | 'citiesBalls' | 'citiesSunsBalls';
 export function sceneOf(f: { planet: { kind: number }; scene?: OwnScene; detail?: unknown; cloudsDeep?: unknown }): SceneKind {
   const k = f.planet.kind;
   if (f.detail || (k !== 0 && k !== 5)) return 'all';

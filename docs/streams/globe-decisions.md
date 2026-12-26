@@ -3,6 +3,24 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1187. A map of the real Earth is the real Earth in a solar system of the user's own (26 December 2026)
+
+**Why** (the step's third point). An Earth map linked to a planet of an own system was a plain blue ball on that system's globe.
+**What.** It is the Earth there: its ground, sea, relief, clouds and their shadows from the pictures the globe has had all along, its air, and its
+cities' lights on the night side; as large as its map says, turning in a day, leaning 23°, lit by that system's star or stars (its cities go out
+where any of them is up; a far one no brighter than some full moons leaves them on). From its moon and its neighbours it is the Earth too: a small
+picture of it, clouds and all, comes with the app (`earth-face.webp`, 57 KB). Of several maps linked to one planet an invented planet's is worn
+first, as before, then the Earth's.
+**The Earth map's own globe stays as it was**: the real Sun, Moon, stars and way out. Its "Go to" has one entry more when it is linked so:
+"〈system〉, your solar system", which opens that system's globe at the Earth.
+**Seen**: at the same place under the same light the two globes show the same Earth, from 15,000 km and from 160 km; its night side with the
+cities; a crescent over its moon; and under two suns.
+**Tests**: `test/globe3d-system.test.ts`, `test/globe3d-shaders.test.ts`. Four programs more (12 to 14 pictures), made only when such a world is seen;
+all 54 there were are the same letter for letter.
+**Not in it.** The real planets (Mars and on): the app has no maps of them, only their sizes for blank maps. "The Earth through time" cannot be shown
+on a globe at all yet, and stays a plain ball. What is drawn on the Earth's map (countries, names) is on its own globe alone, as with every world
+that is not the one open; the photographs of a day too.
+
 ### D1186. The sky of the place where a planet stands, made in half a minute (26 December 2026)
 
 **Why** (the step's second point; PLAN, 26). A planet in the user's own galaxy wore the Milky Way as seen from the Sun. Our sky's maker (D1040)
@@ -27,7 +45,7 @@ with gaps between, as the gas is within each (D1049); and the gas in a galaxy's 
 | On the card | 62 MB, only while a place's sky is worn |
 | Its light against the slow maker's, same place | 2 % more; half the dots within 4 %; 12 % fewer faint stars |
 
-**Tests**: `test/globe-sky-place.test.ts` (8), `test/globe-near-sky.test.ts` (5): against the slow maker; the same whoever makes which part; six kinds
+**Tests**: `test/globe-sky-place.test.ts` (8), `test/globe-near-sky.test.ts` (5): against the slow maker; the same whoever makes which part; seven kinds
 of galaxies; the arms where the map has them; the neighbours' places and light; which sky the links ask for.
 **Found by the proof**: a bracket missing in the clouds' code took the streams (D1049) out of the app's own sky's maker. No file made with it was ever
 used; it makes the same sky to the last bit again, and a test now holds its clouds to known numbers.

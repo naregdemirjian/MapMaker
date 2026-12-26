@@ -9,11 +9,11 @@ import { linkOf, mapsOfThing } from '../domain/links.ts';
 import { ownSystemOn } from '../domain/own-system.ts';
 import { ownCatalogue, ownOrbits, ownRadius, ownScalePoint, placesAt, type OwnBody, type OwnSystem } from '../space/own-system.ts';
 import { AU_KM, type Vec3 } from '../globe3d/astro.ts';
-import { inventedWorld, type InventedSpec } from '../globe3d/worlds.ts';
+import { earthWorn, inventedWorld, type InventedSpec } from '../globe3d/worlds.ts';
 import type { StarOf } from '../globe3d/bodies.ts';
 import type { Listed, Seat, Space } from '../globe3d/system-view.ts';
 import { instantOf, systemRound } from './globe-bodies.ts';
-import { isInventedMap, specOf } from './globe-paint.ts';
+import { isEarthMap, isInventedMap, specOf } from './globe-paint.ts';
 
 /** Sizes as they are, or the bodies large and their distances drawn together, as on the system's own map. */
 export type Sizes = 'true' | 'enlarged';
@@ -27,17 +27,19 @@ export function systemHere(world: World, space: MapSpaceRow | null | undefined):
   return l && sys && sys.bodies.some((b) => b.id === body && b.kind !== 'star') ? { on: l.on, sys, home: body! } : null;
 }
 
-/** The map linked to a body of a system (the first in the project's order; one of an invented planet before any other: the globe can wear that). */
+/** (D1187) Whether the globe can wear a map as one of a system's worlds: an invented planet's, or the real Earth's. */
+const canWear = (m: MapSpaceRow | null | undefined): m is MapSpaceRow => isInventedMap(m) || isEarthMap(m);
+/** The map linked to a body of a system (the first in the project's order; one of an invented planet before any other: the globe can wear that; then one of the real Earth). */
 export function mapOfBody(world: World, on: string, body: number): MapSpaceRow | null {
   const maps = mapsOfThing(world, { body, name: '' }, on);
-  return maps.find(isInventedMap) ?? maps[0] ?? null;
+  return maps.find(isInventedMap) ?? maps.find(isEarthMap) ?? maps[0] ?? null;
 }
 
 /** The bodies of a system for the list of its worlds (`worldList`). */
 export function listedOf(world: World, on: MapSpaceRow): Listed[] {
   return (ownSystemOn(on)?.bodies ?? []).map((b) => {
     const map = b.kind === 'star' ? null : mapOfBody(world, on.id, b.id);
-    return { id: b.id, name: b.name, kind: b.kind, around: b.around, au: b.orbit.au, map: map?.id ?? null, worn: isInventedMap(map) };
+    return { id: b.id, name: b.name, kind: b.kind, around: b.around, au: b.orbit.au, map: map?.id ?? null, worn: canWear(map) };
   });
 }
 
@@ -66,7 +68,7 @@ export function spaceOf(world: World, on: MapSpaceRow, sizes: Sizes = 'true', sp
   if (!sys) return null;
   const maps = new Map(sys.bodies.filter((b) => b.kind !== 'star').map((b) => [b.id, mapOfBody(world, on.id, b.id)])), mapOf = (id: number) => maps.get(id)?.id ?? null;
   const any = systemRound({ ...sys, bodies: [...sys.bodies, NOBODY] }, NOBODY.id, mapOf)!, big = sizes === 'enlarged' ? enlargedOf(sys) : null;
-  const worn = (id: number): MapSpaceRow | null => { const m = maps.get(id) ?? null; return isInventedMap(m) ? m : null; };
+  const worn = (id: number): MapSpaceRow | null => { const m = maps.get(id) ?? null; return canWear(m) ? m : null; };
   // (Without a star nothing would be seen. The planet maker gives each planet a star; one space has one light: the first's.)
   const first = sys.bodies.map((b) => worn(b.id)).find((m) => !!m), star = first ? spec(first).star : undefined;
   const lent: StarOf | null = any.stars.length ? null : { id: LENT, name: '', lightSun: star?.lightSun ?? 1, teffK: star?.teffK ?? 5772, massSun: star?.massSun ?? 1, seed: star?.seed ?? 1 };
@@ -85,7 +87,7 @@ export function spaceOf(world: World, on: MapSpaceRow, sizes: Sizes = 'true', sp
       ...(sys.bodies.length ? {} : { empty: true }),
     },
     seat: (id) => {
-      if (!seats.has(id)) { const m = worn(id), round = m && systemRound(sys, id, mapOf); seats.set(id, m && round ? { world: inventedWorld(spec(m)), sys: { ...round, places } } : null); }
+      if (!seats.has(id)) { const m = worn(id), round = m && systemRound(sys, id, mapOf); seats.set(id, m && round ? { world: isEarthMap(m) ? earthWorn(spec(m)) : inventedWorld(spec(m)), sys: { ...round, places } } : null); }
       return seats.get(id)!;
     },
     lines: (time) => {

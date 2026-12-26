@@ -5,7 +5,7 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { cleanSettings, cleanLooks, cleanChosen, openingLook, planetLookOf, mapPictureOf, paleNames, lampLit, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
 import { globeScope, type GlobeScope } from './map-views.ts';
-import { eachRow, faceMade, giveFaces, makeAFace, onStarsRead, opensAt, OUTSIDE, cleanPlaces, outwardMaps, rowOf, systemNow, wornMap, type OutRow, type SystemNow } from './globe-system-state.ts';
+import { earthMap, eachRow, faceMade, giveFaces, makeAFace, onStarsRead, opensAt, OUTSIDE, cleanPlaces, outwardMaps, rowOf, systemNow, wornMap, type OutRow, type SystemNow } from './globe-system-state.ts';
 import type { Row } from '../globe3d/system-view.ts';
 import { simOf } from '../world-model/world-settings.ts';
 import type { GlobeHand, GlobePoints, GlobeView } from '../globe3d/view.ts';
@@ -24,7 +24,8 @@ import { askable, drawSkyNames, drawSystemOver, findMeeting, meetingWords, names
 import type { Meeting } from '../globe3d/bodies.ts';
 import type { PlanetId } from '../globe3d/worlds.ts';
 import { cloudHeight, cloudWidthAsked, ownClouds } from './globe-weather.ts';
-import { bareMap } from './globe-paint.ts';
+import { bareMap, isEarthMap } from './globe-paint.ts';
+import { systemHere } from './globe-system.ts';
 import { photoFirst } from './globe-heat.ts';
 import { borderPlayRuns } from './border-play.ts';
 import { looksUnderWay } from './disaster-globe.ts';
@@ -303,6 +304,20 @@ export const globeOnMap = (): boolean => !inSpace() && atHome();
 export function flyToWorld(id: number): void { view?.flyTo(id); }
 /** (D1170) The map of a world of the system opened, as any map is. */
 export function openItsMap(id: number): void { const map = rowOf(state.system?.rows ?? [], id)?.map; if (map && store.world?.get('map_space', map)) store.openMap(map); }
+
+/** (D1187) The solar system of the user's own that a map of the real Earth is a planet of (null: none). The Earth's own globe keeps the real sky and the real way out; that system's shows the Earth among its worlds. */
+export function earthsSystem(): { id: string; name: string; home: number } | null {
+  const w = store.world, space = w?.get('map_space', store.spaceId), here = w && isEarthMap(space) ? systemHere(w, space) : null;
+  return here && here.home !== null ? { id: here.on.id, name: here.on.name, home: here.home } : null;
+}
+/** (D1187) ...opened on the globe, at the Earth. */
+export function goToEarthsSystem(): void {
+  const to = earthsSystem();
+  if (!to) return;
+  places = { ...places, [to.id]: to.home };
+  store.openMap(to.id);
+  store.chooseView('globe');
+}
 
 /** The map the globe was last opened for. */
 let openedFor = '';
@@ -668,6 +683,14 @@ async function refreshWorld(v: GlobeView): Promise<boolean> {
   if (map === null) {
     ++inventedJob;
     setInvented({ name: rowOf(sys.rows, id)?.name ?? sys.on.name, air: false, hot: false, clouds: false, problem: null, waiting: null });
+    awaitFaces();
+    return false;
+  }
+  // (D1187) A map of the real Earth: the globe has its pictures from the start.
+  if (earthMap(map)) {
+    ++inventedJob;
+    v.layEarth(id);
+    setInvented({ name: rowOf(sys.rows, id)!.name, air: true, hot: false, clouds: true, problem: null, waiting: null });
     awaitFaces();
     return false;
   }

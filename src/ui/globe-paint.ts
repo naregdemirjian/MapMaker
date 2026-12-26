@@ -38,6 +38,8 @@ function colouredAsMade(space: MapSpaceRow | undefined): boolean {
   return (['palette', 'colours', 'relief', 'strength', 'seaFloor', 'climate', 'lightFrom'] as const).every((k) => look[k] === plain[k]);
 }
 
+/** (D1187) Whether a map is of the real Earth: a sphere that shows the Earth's own land (the globe of a solar system of the user's own wears it as the Earth). */
+export const isEarthMap = (space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): boolean => !!space && space.kind === 'sphere' && terrainSourceOf(space) === 'earth';
 /** (D1017) A planet's settings as it is now: its place is beside the model's own rules since D4019. */
 export { asItIsNow };
 

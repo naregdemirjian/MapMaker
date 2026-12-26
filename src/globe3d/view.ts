@@ -702,6 +702,7 @@ export class GlobeView {
   /** The kind that draws one of the system's worlds (null: open space), as `sceneOf` says of its frame, without the bodies round it. */
   private kindOf(b: Worn | null): SceneKind {
     const many = this.severalStars() && !this.oneSun, hot = !!b && !!b.heat && b.heat !== 'waiting' && this.settings.heatGlow > 0;
+    if (b?.invented?.wears) return many ? 'citiesSuns' : 'cities';
     return many ? (hot ? 'hotSuns' : 'inventedSuns') : hot ? 'hot' : 'invented';
   }
   /** Whether a world can be drawn in full now: all of it has come, and the card has its drawing prepared. */
@@ -799,6 +800,18 @@ export class GlobeView {
       this.wearing(b, step);
     }
     b.invented = inventedWorld(p.spec); b.spec = p.spec; b.key = p.key;
+    this.touch();
+    return true;
+  }
+  /** (D1187) The same for a world that wears the real Earth, whose pictures are on the card from the globe's start: nothing is made or kept for it. False: they are not there yet, or no such world is. */
+  layEarth(body: number): boolean {
+    const world = this.sys?.sys.seat(body)?.world, t = this.renderer.tex;
+    if (!world?.wears || !t.day || !t.nrm) return false;
+    const b = this.bag(body);
+    if (b.invented === world) return true;
+    b.invented = world; b.key = `${b.mark}earth`;
+    const kind = this.kindOf(b);
+    this.renderer.foresee(kind); this.renderer.foresee(BALLS_TWIN[kind]!);
     this.touch();
     return true;
   }
@@ -1285,7 +1298,7 @@ export class GlobeView {
   }
 
   private textures(): Frame['textures'] & Record<string, WebGLTexture> {
-    const t = this.renderer.tex, w = this.world(), own = w.id === 'invented';
+    const t = this.renderer.tex, w = this.world(), own = w.id === 'invented', wears = !!w.wears;
     if (w.id !== 'earth' && !own) {
       // (D447) Another planet: its picture (grey until it is on the card) and its ring's.
       const own: Partial<Record<Slot, WebGLTexture>> = { u_stars: this.glow, u_sunTex: t.sun };
@@ -1298,6 +1311,8 @@ export class GlobeView {
     const out: Partial<Record<Slot, WebGLTexture>> = own ? { u_stars: this.glow, u_sunTex: t.sun } : { u_day: t.day, u_nrm: t.nrm, u_stars: this.glow, u_sunTex: t.sun };
     if (own && t[this.mine('world:invented')] && this.worn.invented) { out.u_day = t[this.mine('world:invented')]; out.u_nrm = t[this.mine('nrm:invented')]; }
     else if (own && t[this.mine('world:coming')]) out.u_day = t[this.mine('world:coming')];
+    // (D1187) A world of the user's own system that wears the real Earth: the Earth's own pictures, its clouds' photograph and its lights with them.
+    if (wears) { out.u_day = t.day; out.u_nrm = t.nrm; if (this.settings.clouds && photo) out.u_clouds = t.clouds; if (photo) out.u_night = t.night; }
     if (own && w.ring && t['ring:saturn']) out.u_ringTex = t['ring:saturn'];
     // (D1008) Its heat's pictures, where made for the moment (heatFor).
     if (own && t[this.mine('heat:place')]) { out.u_heat = t[this.mine('heat:place')]; if (t[this.mine('heat:day')]) out.u_heatDay = t[this.mine('heat:day')]; }
@@ -1405,7 +1420,7 @@ export class GlobeView {
         ...(deck ? { cloudCover: deck.cover, cloudH: deck.cloudH } : {}),
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
-      light: this.lightFor(w, date, far.gain, eyeStops, on), ...(on ? this.amongThem(on) : earth ? {} : { suns: this.sunsAt(w, time) ?? undefined, bodies: this.bodiesFor(w, time) }), starGrain: s.starFace, heat, cloudsMade: !earth || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && (!earth || this.weatherTrial),
+      light: this.lightFor(w, date, far.gain, eyeStops, on), ...(on ? this.amongThem(on) : earth ? {} : { suns: this.sunsAt(w, time) ?? undefined, bodies: this.bodiesFor(w, time) }), starGrain: s.starFace, heat, cloudsMade: (!earth && !w.wears) || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && (!earth || this.weatherTrial),
     });
   }
 
