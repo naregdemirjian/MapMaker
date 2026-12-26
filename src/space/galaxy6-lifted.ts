@@ -37,9 +37,10 @@ const WIND = { reach: 3.4, wide: 0.25, far: 0.06, much: 8.25, high: 1.93, few: 0
 /**
  * (D3025) A studio galaxy's: what is thrown up, over all the disc one torn layer, in place of a tuft over each place (seen
  * from the side a hedge). `of`: how much of the dust of a usual place it holds, `much`: a factor by eye; `high`: how high it
- * stands, for the galaxy's own number; `fringe`: how much is left of the fringe; `wide`: how much larger its threads are.
+ * stands, for the galaxy's own number; `fringe`: how much is left of the fringe; `wide`: how much larger its threads are;
+ * `soft`: how far each place's share is spread over those beside it (cells of the map: each its own, small pictures showed them as upright strokes).
  */
-const WEB = { of: 0.0936, much: 1.35, high: 2.6, fringe: 0.4, wide: 1.15 } as const;
+const WEB = { of: 0.0936, much: 1.35, high: 2.6, fringe: 0.12, wide: 1.15, soft: 2.5 } as const;
 /** The body, the map of how much is lifted over each place, what the rays of a view at rest meet (`key`: of which), and how high it stands. */
 export interface Lifted6 { /** (D3025) Whether it is a great burst's wind; how far it is one torn layer, whose threads lie every way. */ blown?: boolean; web?: number; body: Pic; over: Pic; met: Pic | null; key: string; /** How high a soft picture's veil stands (0: as the map says); how large its threads are. */ high: number; wide: number; /** (A soft picture's galaxy has but the veil, laid from its gas: so much of that is lifted.) */ share?: number }
 /** Of which kind it is, as a galaxy or its pictures say. */
@@ -104,9 +105,9 @@ export function liftedMap(s: Make6, dust: Float32Array, recent: Float32Array, mi
     }
   }
   const blown = s.lifted.blown ?? 0, W = WIND, web = s.lifted.web ?? 0, L = WEB, usually = L.of * s.dust.kappa * Math.max(s.gas.atSun, s.gas.ring);
-  if (web > 0) for (let c = 0; c < n * n; c++) {
-    const v = (out[4 * c + 1] / s.lifted.high - P.low[0]) / (P.low[1] - P.low[0]), g = web * L.much * Math.sqrt((usually * out[4 * c]) / (0.1 + 2.9 * v)) * (0.6 + 0.8 * v);
-    out[4 * c] *= 1 - web * (1 - L.fringe); up[c] = up[c] * (1 - web) + g; tall[c] = tall[c] * (1 - web) + g * L.high * s.lifted.high;
+  if (web > 0) {
+    const g = soften(Float32Array.from(up, (_, c) => { const v = (out[4 * c + 1] / s.lifted.high - P.low[0]) / (P.low[1] - P.low[0]); return web * L.much * Math.sqrt((usually * out[4 * c]) / (0.1 + 2.9 * v)) * (0.6 + 0.8 * v); }), n, L.soft);
+    for (let c = 0; c < n * n; c++) { out[4 * c] *= 1 - web * (1 - L.fringe); up[c] = up[c] * (1 - web) + g[c]; tall[c] = tall[c] * (1 - web) + g[c] * L.high * s.lifted.high; }
   }
   if (blown > 0) for (let c = 0; c < n * n; c++) {
     const q = Math.hypot(((c % n) + 0.5) / k - EXT, (Math.floor(c / n) + 0.5) / k - EXT) / (W.reach * s.births.core), g = blown * W.much * s.lifted.share * median * (Math.exp(-(q ** 3)) + W.wide * Math.exp(-W.far * q ** 3)) * (mine ? Math.min(col[c] / Math.max(col0[c], 1e-9), 1) : 1);
