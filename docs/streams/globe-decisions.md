@@ -3,6 +3,19 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1229. Step 9 as a whole: the sheet, what stayed the same, speed, memory (26 December 2026)
+
+**The sheet** (`docs/research/globe/overhaul/step9/`): `light-on-the-ground.jpg`, before, now, and NASA's photograph where there is one; `more-places.jpg`, eight further.
+**Strictly.** At the first look: the star in the sea (Cape Cod on 14 February 2013 with the Sun 7 degrees up stands beside NASA's iss034e048455 as the same scene), each of two suns with a picture of its
+own there, the ice towards its star, the day's blue edge, a star's spots, Saturn. Only at the second look: the mountains' shadows from low orbit. They are right by the sums (D1227), but a dot of the maps
+is 10 km: a range is a soft shape with a soft shadow where NASA's shows every peak. The last light on high tops is the most of it. Low-star pictures stay darker than NASA's: the eye opens half way
+while something sunlit is in view (D1023), left as it is.
+**The same as before**, stills to the last dot: Mercury, and Venus, Mars, Jupiter, Uranus and Neptune from low orbit. From afar every world with air differs by its thin lit edge alone (no stars through
+it, D1223), Saturn by its rings; an own planet and the Earth near at noon by the star in the sea alone; at a low star and straight down as meant (D1220, D1226).
+**Speed** (software, 17 views of four kinds of world, the middle of 10 to 52 rounds, now against before): on the move 0.99 to 1.09, at rest 1.00 to 1.08. The most: an own planet's bare range at a low star.
+**Memory on the card**: an own system's globe 480 → 133 MB, with its first planet shown 511 → 170; the Earth's own map 516 → 538 (its heights a second time, for the shadows). The Earth's pictures come when
+the Earth is flown to: the small Earth at once (33 to 41 ms), sharp after 4.1 to 4.6 s the first time, 21 ms after that.
+
 ### D1228. A star's spots a third as heavy, and what Windows' compiler takes measured before beside now on one machine (26 December 2026)
 
 **Why.** The check on Windows passed, but its programs took longer to prepare than in the run before this step (an invented planet's 2.0 s, now 3.2; the
@@ -15,6 +28,9 @@ place, in a loop that ends at what the star asks for. The same faces dot for dot
 
 **Instructions, before this step and now**: an invented planet 3,958 → 2,883; with its clouds' height 6,100 → 5,155; with moons 5,813 → 5,185; with both 7,981 → 7,493; a
 hot world with moons 6,456 → 5,836; the real planets' 1,671 → 1,215; the Earth 3,431 → 3,420.
+**Seconds to prepare on Windows, one run, before this step and now**: the Earth 1.1 → 1.1; an invented planet 1.3 → 1.0; with its clouds' height 3.6 → 3.1; with two suns 1.9 → 1.4; with moons
+3.2 → 2.8; a planet with lit cities 3.0 → 2.8; a hot world 1.5 → 1.2; the real planets 1.0 → 0.8. One alone is slower: clouds' height and moons together, 5.8 → 6.4; it is prepared as the eye comes near,
+never at the opening.
 
 **Learnt**: the trial without Windows (`kit/direct3d`) comes to the same count of instructions as Windows (within 1 %), but its seconds wander by a fifth and had said "no
 slower": count there, time on Windows. `weigh.py` says what each function of a program weighs, in a minute.
@@ -35,7 +51,7 @@ more a dot, near an edge alone. Held against the exact answer behind that range 
 
 **Windows' compiler** (the trial in `kit/direct3d`): D1221, D1225 and D1226 had made the program an invented planet opens with half as slow again to prepare. The clouds' lumps are now written out once, in a
 loop whose end is told, and every kind asks for its rings once a dot (D1122 did so for some). 9.7 s there, before this step 9.8; with the clouds' height 18.5 (17.7);
-the Earth's 8.2 (7.9); the shadows' own program 0.14.
+the Earth's 8.2 (7.9); the shadows' own program 0.14. (These seconds misled, and Windows said so: D1228.)
 
 ### D1226. Small clouds close in: no round puffs, no weave, on own planets and on the real Earth (26 December 2026)
 

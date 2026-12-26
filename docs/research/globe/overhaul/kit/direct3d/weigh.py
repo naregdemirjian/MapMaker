@@ -40,7 +40,7 @@ def count(job):
 
 calls = lambda f: len(re.findall(rf'\b{f}\(', text)) - 1
 long_ = {f: (b - a) * calls(f) for f, (a, b, _, _) in functions(text).items() if f not in ('main', 'frag_main')}
-asked = sys.argv[3].split(',') if len(sys.argv) > 3 else sorted(long_, key=long_.get, reverse=True)[:12]
+asked = [f for f in sys.argv[3].split(',') if f in long_] if len(sys.argv) > 3 else sorted(long_, key=long_.get, reverse=True)[:12]
 with cf.ThreadPoolExecutor(4) as pool:
     got = dict(pool.map(count, [('whole', text)] + [(f, without(text, f)) for f in asked]))
 print(f'{name}: {got["whole"]} instructions')
