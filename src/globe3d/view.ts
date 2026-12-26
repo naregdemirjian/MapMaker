@@ -368,6 +368,8 @@ export class GlobeView {
    * wears what is told with the settings.
    */
   private looks: ReadonlyMap<number, WorldLook> = new Map();
+  /** (D1208) The world that is about to be given rings: the camera comes to it as far off as they need, so that they are seen whole when they come. */
+  ringsFor: number | null = null;
   private lookedAs = new Map<number, { of: GlobeSettings; look: Readonly<WorldLook>; all: GlobeSettings }>();
   /** The settings for the world worn (or another that is kept): the eye's, with the look of that world. */
   private dressed(b = this.worn): GlobeSettings {
@@ -658,7 +660,7 @@ export class GlobeView {
     }
     const marks = new Set(own.space.bodies.map((x) => own.mark(x.id)));
     for (const m of [...this.faces.keys()]) if (!marks.has(m)) this.faces.delete(m);
-    next.course.ring = (id) => { const r = this.looks.get(id); return r?.rings ? r.ringOuter : 0; };
+    next.course.ring = (id) => { const r = this.looks.get(id); return r?.rings ? r.ringOuter : id === this.ringsFor ? PLAIN_LOOK.ringOuter : 0; };
     this.sys = next; this.home = o.home ?? null;
     for (const b of own.space.bodies) this.dressFace(b.id);
     this.wearHere();

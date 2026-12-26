@@ -63,6 +63,24 @@ test('in a system of the user\'s own a point of light by its star is no brighter
   }
 });
 
+test('no point of light is more than the picture it is drawn into can hold, in any colour, wherever it stands and whatever the lens; those that were not are as they were (D1208)', () => {
+  // (As shaders.ts STARS_VS draws it at the picture's own size: a spot of 0.7 dots, by the sky's law.)
+  const middle = (p: { to: Vec3; light: Vec3 }, c: ReturnType<typeof lookAt>, law: { k: number; invAt: number; power: number; floor: number } | null) => {
+    const k = (2 * Math.tan((c.fov * Math.PI) / 360)) / 1916, n = len(p.to), z = (p.to[0] * c.fwd[0] + p.to[1] * c.fwd[1] + p.to[2] * c.fwd[2]) / n, e = 0.2126 * p.light[0] + 0.7152 * p.light[1] + 0.0722 * p.light[2];
+    return p.light.map((v) => (v / (k * k * z ** 3) / (2 * Math.PI * 0.49)) * (law ? Math.max(law.floor, law.k * (e * law.invAt) ** law.power) : 1));
+  };
+  let held = 0, let_ = 0;
+  for (const law of [null, { k: 9.66, invAt: 23095, power: 0.592, floor: 0 }, { k: 3.5e-5, invAt: 23095, power: 0.592, floor: 1 }])
+    for (const fov of [84, 58, 3]) for (const [far, R] of [[4e6, 5800], [6e6, 2400], [9e7, 6371], [2e9, 6371]]) for (const own of [true, false]) {
+      const red = ball(2, [-AU + 0.6 * far, far, 0.2 * far], R, { albedo: 0.3, hue: [1, 0.7, 0.3] }), c = lookAt([-AU, 0, 0], [-AU + 0.2 * far, far, 0], [0, 0, 1], fov);
+      const [p] = bodiesFrame(ask({ suns: [sun], balls: [red] }, { cam: c, open: true, sky: { gain: 1, law }, ...(own ? { faces: () => null } : {}) })).points;
+      if (!p) continue;
+      const top = Math.max(...middle(p, c, law)); assert.ok(top <= 60001, `${top}`); near(p.light[1] / p.light[0], red.hue[1] / red.hue[0], 0.25, 'its own colour');
+      if (top > 59999) held++; else let_++;
+    }
+  assert.ok(held > 3 && let_ > 10, `${held} held, ${let_} as they were`);
+});
+
 test('the shadows of a frame: on the world first, then its rings, then the balls drawn (D1135)', () => {
   // A moon between the star and the world; the world between the star and another moon.
   const front = ball(2, [-100000, 0, 0], 2250), back = ball(3, [120000, 5500, 0], 2000);

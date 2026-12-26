@@ -11,7 +11,7 @@ export function GlobeLookButton({ spaceId, body }: { spaceId: string; body?: { i
   if (!w || !space || body?.kind === 'star' || (!body && globeScope(space) !== 'invented') || !s.viewsNow().some((v) => v.id === 'globe' && !v.disabled)) return null;
   const bare = !!body && !mapsOfThing(w, { body: body.id, name: body.name }, spaceId).length;
   return (
-    <button className="small prop-act" onClick={() => (body ? openGlobeLook(spaceId, body.id) : openGlobeLook())} title={`${body?.name ?? 'The planet'} on the globe, with its look beside it`} data-testid="globe-look-of">
+    <button className="small prop-act" onClick={() => (body ? openGlobeLook(spaceId, body.id, bare) : openGlobeLook())} title={`${body?.name ?? 'The planet'} on the globe, with its look beside it`} data-testid="globe-look-of">
       {bare ? 'Rings…' : 'Rings, colours, air…'}
     </button>
   );

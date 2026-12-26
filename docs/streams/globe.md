@@ -541,6 +541,9 @@ New files of the area are yours too: name them so that it shows.
   (2) "Your map" is darker than the flat map's ground, so dried land is faint and smoke bright; (3) the photograph, the
   atlas and the night look draw no conditions, so disasters show in "Your map" alone; (4) while 1,000 strikes play each
   new picture of the map holds the page 2.6 to 3.3 s in software drawing (not measured on a real card).
+  **Answered in step 8** (D1205, told on their page): (2) mended (the relief the map is worked on with was missing); (3) Atlas and Tint
+  show them; (1) halfway: twice as large from afar, not upright: that waits for a way in their `disaster-draw.ts` to leave the signs out
+  of the map's picture; (4) the playing holds the page 40 ms at most by our own code, the rest is the card's (software here).
 
 ## Read first
 
@@ -716,6 +719,23 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `view.turnTo` is where a flight sets off. **What the card prepares later must be asked for by a still picture too** (the end
   of `view.ts`'s tick: `twinWaits`); Windows alone shows a fault there, or `kit/moons/slow-card.mjs`. The kit:
   `kit/moons/README.md` (systems made as a user makes them, views, times, both proofs of worlds without neighbours).
+- **Each world's own look** (step 8, D1200 to D1207). **A new setting of the look**: is it the world's own (`WORLD_LOOK_KEYS` in
+  `src/globe3d/settings.ts`: kept with its map, a step of Undo) or the eye's (all others: this computer's)? A world's key needs its plain
+  value (`PLAIN_LOOK`: as an untouched world looks), its bounds (`cleanWorldLook`), and its part for the step's name (`partChanged`). Kept:
+  `src/domain/globe-look.ts` (`globe.look` in the map's settings, only what differs from plain; `globe.bodies[id]` in the system's map
+  for a body without one; `globe.own` on a map made since: it starts plain; a map without either wears `lookBefore()`, this computer's
+  one look of old). Which world the panel speaks of, and a slider's drag seen before it is kept: `src/ui/globe-looks.ts` (`dressOf`,
+  `tryLook`, `keepTried`). In the view: alone, a world's look is in `view.settings`; in a system each world's is in `view.looks` (`setLooks`),
+  and `dressed()` joins it to the eye's. So `window.__globe.set({ rings: … })` does nothing in a system, and alone it lasts until the
+  project next changes. From afar: `world-look.ts` (`dyedFace`, `ringsOfLook`, `airOfLook`).
+- **Rings** (D1201): one rule near and far, `ringsOver` and `ringShade` in `shaders.ts`; own worlds' are lit by `ringSun` (never from
+  their very plane), the real planets' by the true rule. Far ones: `ballRings`, their numbers in the balls' block (`WORN_ROWS`: `rings`, `ringsCol`).
+- **Standing on a world** (D1204): `src/globe3d/stand.ts` (where the camera looks at first, the turn of the head, the lens, the stars by
+  day; tested in Node), `view.standAt(lon, lat)`, `view.stands`. What it shows for the while (true sizes, a Sun-lit look, no orbit lines)
+  is never kept.
+- **"Your map" on the globe** (D1205) is drawn as the map is worked on, not as its shots are: `asWorkedOn` in `globe-map.ts`.
+- **The kit of step 8**: `kit/use/` (`kit/README.md`, its last section): looks given and photographed, what every menu offers at every
+  world, which setting changes a dot under which look, short films at any place, the user's walk from an empty project with its clicks.
 - **Clouds with height and their kit** (steps 3d and 3e, D1080 to D1091): the part `DEEP` of the scene's programs, in the
   kinds' twins alone (`DEEP_TWIN` in `shaders.ts`; never in a kind's own programs: Direct3D is long at it, and the
   Windows check's log names what a twin costs). **Two pictures of an invented planet's weather**: the plain one

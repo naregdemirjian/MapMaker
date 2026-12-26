@@ -3,6 +3,22 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1208. What the proof of step 8 found, and mended (26 December 2026)
+
+**Why.** The mark: untouched worlds the same dot for dot, a project from before opened, the user's own way walked.
+**Found and mended.**
+- **Under "True brightness" a hot planet right by its star stood there as a red glow with a black dot in it.** The picture points of light are first
+  drawn into holds numbers up to 65,504 (half floats); that planet's point passed it, since D1206 in red before the other colours. (Before, in all
+  colours at once, which looked like a white glow of the star's.) The middle of no point passes 60,000 now (`heldPoint`, `bodies-frame.ts`), whatever
+  the camera, the lens and the place in the picture; every other point is as it was, number for number.
+- **"Rings…" came so near that the rings, once ticked, ran out of the picture.** At a planet without a map, which can wear nothing else, the camera
+  comes as far as rings need. A world with a map is come to as before: there one wants to see its ground too.
+**Checked.** An old project with a look set in its browser before this step (green sea, orange land, more haze), opened with the app now: a lone planet from
+two places, two worlds of an own system and the Earth: the same dot for dot; then rings given to one of its planets: the others the same dot for dot.
+17 stills of untouched worlds (own systems, two suns, moons, an Earth in an own system) against the app before: the same dot for dot but the two
+said below. A project made now, opened with the app before: no fault, the looks not read, and still there after that app changed these maps.
+From an empty project to rings again: 10 clicks, 2 of them from the finished planet.
+
 ### D1207. The look's panel shows only what the look shown can show; a look kept by name is the planet's alone (26 December 2026)
 
 **Why.** The panel (D1203) was looked at for every kind of world, and every setting tried by itself under every "Shown as": a control that

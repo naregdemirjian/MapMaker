@@ -86,6 +86,17 @@ const FACE_OPEN = 4;
  * POINT_UNTIL dots so many times the picture's white. (A hot planet, seen from its star, glowed like a second sun.)
  */
 const POINT_WHITE = 3, POINT_DAZZLES = starLightFor(10 ** ((SUN_MAGNITUDE + 8) / 2.5));
+/**
+ * (D1208) The picture the points are drawn into holds numbers up to 65,504 (half floats): past that they are endless. A bright planet
+ * right by its star passed it in red before the other colours, and stood there as a red glow with a black dot in it. The middle of no
+ * point (shaders.ts STARS_VS: a spot of 0.7 dots) is more than this; every other point is as it was, number for number.
+ */
+const POINT_HOLDS = 6e4;
+function heldPoint(l: Vec3, to: Vec3, cam: Camera, W: number, law: BodiesAsk['sky']['law']): Vec3 {
+  const z = Math.max(1e-3, dot(normalize(to), cam.fwd)), spot = 2 * Math.PI * 0.49 * ((2 * Math.tan((cam.fov * RAD) / 2)) / W) ** 2 * z ** 3, most = Math.max(...l) / spot / POINT_HOLDS;
+  const least = most * (law ? law.floor : 1), grown = law ? most * law.k * ((0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]) * law.invAt) ** law.power : 0;
+  return least > 1 || grown > 1 ? scale(l, Math.min(least > 0 ? 1 / least : Infinity, law && grown > 0 ? (1 / grown) ** (1 / (1 + law.power)) : Infinity)) : l;
+}
 export const faintShown = (x: number, law = FAINT): number => { const p = Math.pow(Math.max(x, 0), law.power); return Math.max(x, (law.most * p) / (p + Math.pow(law.half, law.power))); };
 /**
  * How much of that raising there is, by how much of the disc the camera sees lies in the day (0 to 1): all of it over the
@@ -267,7 +278,7 @@ export function bodiesFrame(q: BodiesAsk): Bodies {
   }
   const m = q.sky.law, top = q.faces ? (POINT_WHITE * area(POINT_UNTIL)) / Math.max(q.sky.gain, 1e-30) : Infinity;
   const brightest = Math.max(POINT_DAZZLES, m && q.faces ? Math.min(top / Math.max(m.floor, 1e-30), (top / (m.k * m.invAt ** m.power)) ** (1 / (1 + m.power))) : top);
-  const points = seen.points.map((p) => ({ to: p.to, light: scale(p.lamp.hue, Math.min(starLightFor(p.lamp.E), brightest) * (p.share ?? 1)) }));
+  const points = seen.points.map((p) => ({ to: p.to, light: heldPoint(scale(p.lamp.hue, Math.min(starLightFor(p.lamp.E), brightest) * (p.share ?? 1)), p.to, cam, W, m) }));
   return { balls, shades: kept.map(({ rank: _, ...s }) => s), onWorld: kept.filter((s) => s.rank === 0).length, onRings: kept.filter((s) => s.rank < 2).length, lamps, ring, points, corona };
 }
 

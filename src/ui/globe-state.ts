@@ -304,6 +304,7 @@ export function plainWorld(): void { setGlobe({ ...PLAIN_LOOK }); keepTried(wear
 function tellSystem(v: GlobeView, at?: number, anew = false): void {
   const sys = systemNow(state.settings.sizes);
   if (sys) {
+    v.ringsFor = ringsFor;
     v.setOwnSystem(sys.told, { home: sys.home, other: anew, looks: looksOf(sys), at: at ?? (v.at === null ? sys.home ?? opensAt(sys, places[sys.on.id]) : undefined) });
     giveFaces(v, sys);
     skyHere(v, sys.outward);
@@ -324,6 +325,7 @@ function travelled(v: GlobeView, sys: SystemNow): void {
   if (!was || (Object.keys(next) as Array<keyof typeof next>).some((k) => next[k] !== was[k])) set({ system: next });
   // (What was found or turned to in the sky of another world goes with that.)
   if (was?.id !== sys.on.id || was.at !== at || any !== state.sky.any) forgetSky({ any, asked: 'any' });
+  if (!flying && at !== ringsFor && v.ringsFor !== null) v.ringsFor = ringsFor = null;
   if (places[sys.on.id] !== at) { const { [sys.on.id]: _before, ...others } = places; places = { ...others, [sys.on.id]: at }; save(); }
   if (was?.id !== sys.on.id || was.at !== at || !state.wears) wearLooks(v);
 }
@@ -362,9 +364,11 @@ export function goToEarthsSystem(): void {
   store.chooseView('globe');
 }
 
-/** (D1202) The globe opened with its look beside it, of the map open; or of a world (`body`) of a solar system of the user's own (`system`, its map): the camera goes there. */
-export function openGlobeLook(system?: string, body?: number): void {
+/** (D1202) The globe opened with its look beside it, of the map open; or of a world (`body`) of a solar system of the user's own (`system`, its map): the camera goes there; (D1208) for `rings`, all it can wear, to where they will be seen whole. */
+export function openGlobeLook(system?: string, body?: number, rings = false): void {
   set({ lookAsked: true });
+  ringsFor = rings && body !== undefined ? body : null;
+  if (view) view.ringsFor = ringsFor;
   const there = !!host && !!view && state.system?.id === system;
   if (system !== undefined && body !== undefined) {
     if (there) flyToWorld(body); else places = { ...places, [system]: body };
@@ -373,6 +377,7 @@ export function openGlobeLook(system?: string, body?: number): void {
   if (store.viewNow() !== 'globe') store.chooseView('globe');
 }
 export const lookOpened = (): void => set({ lookAsked: false });
+let ringsFor: number | null = null;
 
 /** The map the globe was last opened for. */
 let openedFor = '';
