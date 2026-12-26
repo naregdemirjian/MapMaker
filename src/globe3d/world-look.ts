@@ -21,17 +21,22 @@ const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.072
 
 /** Whether a look colours the sea or the land. */
 export const dyes = (s: WorldLook): boolean => s.seaStrength > 0 || s.landStrength > 0;
-/** A world's face (globe-system.ts Face) in the colours its look gives its sea and its land, by the drawing's own rule (shaders.ts colourOver), and its mean light then. `sea`: how much of each dot is water (0 to 255). */
-export function dyedFace(f: { width: number; height: number; data: Uint8ClampedArray }, sea: Uint8Array | Uint8ClampedArray, s: WorldLook): { data: Uint8ClampedArray; mean: Vec3 } {
+/** A world's face (globe-system.ts Face) in the colours its look gives its sea and its land, by the drawing's own rule (shaders.ts colourOver), and its mean light then. `sea`: how much of each dot is water (0 to 255).
+ * (D1207) `clouded`: its clouds are on the picture (the real Earth's): what is grey in a dot, beyond what sea or land has of it, is taken for
+ * them, set aside, and laid over the coloured ground again, as thick as such a grey is there (docs/research/globe/overhaul/kit/system/earth-face.py). */
+export function dyedFace(f: { width: number; height: number; data: Uint8ClampedArray; clouded?: boolean }, sea: Uint8Array | Uint8ClampedArray, s: WorldLook): { data: Uint8ClampedArray; mean: Vec3 } {
   const { width: W, height: H, data } = f, out = new Uint8ClampedArray(data.length), mean: Vec3 = [0, 0, 0];
   const inks = [{ c: hexLinear(s.landColour), a: s.landStrength }, { c: hexLinear(s.seaColour), a: s.seaStrength }].map(({ c, a }) => ({ c: c.map((v) => v / Math.max(1e-4, lum(c[0], c[1], c[2]))), a }));
   let all = 0;
   for (let y = 0; y < H; y++) {
     const area = Math.cos(((y + 0.5) / H - 0.5) * Math.PI);
     for (let x = 0; x < W; x++) {
-      const o = 4 * (y * W + x), c = [LINEAR[data[o]], LINEAR[data[o + 1]], LINEAR[data[o + 2]]], l = lum(c[0], c[1], c[2]), t = Math.min(1, Math.max(0, (l - 0.55) / 0.25)), keeps = 1 - t * t * (3 - 2 * t), w = sea[y * W + x] / 255;
+      const o = 4 * (y * W + x), c = [LINEAR[data[o]], LINEAR[data[o + 1]], LINEAR[data[o + 2]]], w = sea[y * W + x] / 255;
+      const grey = f.clouded ? Math.max(0, Math.min(c[0], c[1], c[2]) - 0.05 + 0.046 * w) : 0, clear = grey > 0 ? Math.max(0.02, 1 - (Math.sqrt(0.4556 + 0.9 * grey) - 0.675) / 0.45) : 1;
+      for (let k = 0; k < 3 && grey > 0; k++) c[k] = (c[k] - grey) / clear;
+      const l = lum(c[0], c[1], c[2]), t = Math.min(1, Math.max(0, (l - 0.55) / 0.25)), keeps = 1 - t * t * (3 - 2 * t);
       for (let k = 0; k < 3; k++) {
-        const v = c[k] + keeps * ((1 - w) * inks[0].a * (inks[0].c[k] * l - c[k]) + w * inks[1].a * (inks[1].c[k] * l - c[k]));
+        const v = grey + clear * (c[k] + keeps * ((1 - w) * inks[0].a * (inks[0].c[k] * l - c[k]) + w * inks[1].a * (inks[1].c[k] * l - c[k])));
         out[o + k] = byte(v); mean[k] += v * area;
       }
       out[o + 3] = 255; all += area;

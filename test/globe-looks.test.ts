@@ -10,7 +10,7 @@ import { addOwnBody, createBodyMap } from '../src/domain/own-system.ts';
 import { contentRevision, lookOfBody, lookOfMap, partChanged, settingsButLook, setWorldLook, startsPlain, type LookPlace } from '../src/domain/globe-look.ts';
 import { worldSettings } from '../src/world-model/world-settings.ts';
 import { invertDiffs, type MapSpaceRow } from '../src/world-model/schema.ts';
-import { cleanWorldLook, DEFAULT_SETTINGS, EARTH_SKY, hexLinear, lookKept, PLAIN_LOOK, PLANET_LOOK_KEYS, WORLD_LOOK_KEYS, worldLookOf, type WorldLook } from '../src/globe3d/settings.ts';
+import { cleanLooks, cleanWorldLook, DEFAULT_SETTINGS, EARTH_SKY, hexLinear, lookKept, PLAIN_LOOK, PLANET_LOOK_KEYS, planetLookOf, WORLD_LOOK_KEYS, worldLookOf, type WorldLook } from '../src/globe3d/settings.ts';
 import { airOfLook, dyedFace, dyes, ringsOfLook } from '../src/globe3d/world-look.ts';
 import { EARTH, inventedWorld, PLANETS } from '../src/globe3d/worlds.ts';
 import * as V from '../src/globe3d/system-view.ts';
@@ -44,6 +44,16 @@ test('what is a world\'s own look, and what is the eye\'s: its parts, cleaned, a
   const c = cleanWorldLook({ rings: 'yes', haze: 1e9, seaColour: 'red', exposure: 2, ringInner: 3, ringOuter: 1.2, relief: 2 });
   assert.equal(c.rings, false); assert.equal(c.seaColour, PLAIN_LOOK.seaColour); assert.equal(c.relief, 2); assert.ok(c.haze <= 4 && c.ringOuter > c.ringInner); assert.ok(!('exposure' in c));
   assert.deepEqual(cleanWorldLook({ ...c }), c);
+});
+
+test('a look kept by name is the world\'s alone: put on another planet it leaves the light and the camera; one kept before does as it did', () => {
+  const now = { ...DEFAULT_SETTINGS, ...look({ rings: true, landColour: '#cc3300', landStrength: 0.8 }), camera: 'true' as const, exposure: 2, stars: 0 };
+  const kept = cleanLooks(JSON.parse(JSON.stringify(cleanLooks([{ name: 'Rust', look: worldLookOf(now) }]))));
+  assert.deepEqual(kept, [{ name: 'Rust', look: worldLookOf(now) }], 'as it was, through being stored and read');
+  assert.deepEqual(Object.keys(kept[0].look).sort(), [...WORLD_LOOK_KEYS].sort());
+  assert.equal(cleanLooks([{ name: 'Odd', look: { rings: true, ringOuter: 99 } }])[0].look.ringOuter, 4);
+  const [old] = cleanLooks([{ name: 'Before', look: planetLookOf(now) }]);
+  assert.deepEqual([old.look.camera, old.look.exposure, old.look.stars, old.look.rings], ['true', 2, 0, true]);
 });
 
 // ---------------------------------------------------------------- kept in the project
@@ -135,6 +145,13 @@ test('from afar a world\'s sea and land have the colours of its look: each its o
   assert.ok(at(green, 2).every((v, k) => Math.abs(v - px[2][k]) <= 1), 'the land is as it was');
   const red = dyedFace(f, sea, look({ landColour: '#d04020', landStrength: 1 })), l = at(red.data, 2); assert.ok(l[0] > 2 * l[1], `the land is red: ${l}`); assert.ok(at(red.data, 0).every((v, k) => Math.abs(v - px[0][k]) <= 1));
   assert.ok(at(red.data, 3).every((v, k) => Math.abs(v - px[3][k]) <= 1), 'snow stays white');
+  // (D1207) A face with its clouds on it (the real Earth's): sea, land and dots half under cloud; the clouds keep their grey, what shows between them has the colour.
+  const under = (c: number[], much: number) => c.map((v) => 255 * ((x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055))(lin(v) * (1 - much) + 0.9 * (0.75 + 0.25 * much) * much)), deep = [3, 14, 40], green1 = [60, 66, 20];
+  const cloudy = [deep, under(deep, 0.5), under(deep, 1), green1], cf = { width: 4, height: 1, data: Uint8ClampedArray.from(cloudy.flatMap((c) => [...c, 255])), clouded: true }, wet = Uint8Array.from([255, 255, 255, 0]);
+  dyedFace(cf, wet, PLAIN_LOOK).data.forEach((v, i) => near(v, cf.data[i], 1, 'no colour given'));
+  const sea1 = dyedFace(cf, wet, look({ seaColour: '#c02020', seaStrength: 1 })).data, open1 = at(sea1, 0), half = at(sea1, 1);
+  assert.ok(open1[0] > 3 * open1[2], `open sea is red: ${open1}`); assert.ok(half[0] - half[2] < 12 && Math.abs(half[1] - cloudy[1][1]) < 6, `half under cloud it is grey with a little red: ${half}`);
+  assert.ok(at(sea1, 2).every((v, k) => Math.abs(v - cloudy[2][k]) <= 2), `cloud stays white: ${at(sea1, 2)}`); assert.ok(at(sea1, 3).every((v, k) => Math.abs(v - green1[k]) <= 1), 'the land as it was');
   near(red.mean[0], [0, 1, 2, 3].reduce((m, i) => m + lin(at(red.data, i)[0]) / 4, 0), 0.004, 'its mean light');
 });
 

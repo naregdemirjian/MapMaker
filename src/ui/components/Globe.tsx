@@ -78,7 +78,7 @@ const lastOut = (sys: ReturnType<typeof useGlobe>['system']) => { const l = sys?
 /** (D1206) Whether there is still a way out to it; the map further out that the camera is at (null: it is nearer); and what a turn goes round. */
 const furtherOut = (sys: ReturnType<typeof useGlobe>['system']) => !!sys && !!lastOut(sys) && seenIn(sys) !== lastOut(sys)!.id;
 const outAt = (sys: ReturnType<typeof useGlobe>['system']) => (sys && !sys.flying && sys.out.find((m) => m.id === seenIn(sys))) || null;
-const roundIt = (sys: ReturnType<typeof useGlobe>['system'], world: string) => (outAt(sys) ? `Round ${outAt(sys)!.name}` : wholeSeen(sys) ? 'Round the system' : world);
+const roundIt = (sys: ReturnType<typeof useGlobe>['system'], world: string) => (outAt(sys) ? `Round ${outAt(sys)!.name}` : wholeSeen(sys) ? 'Round the system' : sys && hereIn(sys)?.kind === 'star' ? 'Round the star' : world);
 
 const SHEET_KEY = 'mapmaker.globeSheet', HELP_KEY = 'mapmaker.globeHelpSeen';
 type Sheet = 'look' | 'films' | 'worlds';
@@ -544,6 +544,8 @@ export function GlobeLookPanel() {
   // (D1001) The looks lit by a lamp (the map as drawn, the atlas, glass) have no star's light to set a camera for.
   const lamp = (earth || own) && !away && scope !== 'system' && lampLit(s.mapLook), light = stats ? lightText(stats.light, stats.suns) : '';
   const mapped = scope !== 'solar' && scope !== 'system' && !away && (earth || own), others = (sky.any || !!system) && !lamp;
+  // (D1207) What a look under the lamp does not show is not offered in it: tried one by one, no dot of the picture changed.
+  const glass = lamp && s.mapLook === 'glass';
   const name = own && !system ? invented.name : wears?.name ?? '';
   const kept = invented.problem ?? invented.waiting;
   return (
@@ -554,6 +556,7 @@ export function GlobeLookPanel() {
           {own && kept ? kept : wears.shared && !plain ? `All your maps had this look. Change it here, and it is ${earth && !system ? 'this map' : name}’s own.`
             : bare ? `${name} has no map, so rings are all it can wear.` : `Kept with ${scope === 'solar' ? 'this map' : 'its map'}. Undo takes a change back.`}
         </div>
+        {glass ? <div className="muted" data-testid="globe-lamp-note">Glass shows your map’s lines alone. Choose Photo or Map with “Shown as” over the globe to see this look.</div> : <>
         {(own || bare) && <Part title="Rings" check={{ value: s.rings, onChange: (v) => set({ rings: v }), testId: 'globe-rings', hint: 'Rings round its equator, as Saturn’s, with their shadows' }}>
           <Range label="Inner edge" value={s.ringInner} def={d.ringInner} min={1.05} max={3.5} step={0.05} format={times} onChange={(v) => set({ ringInner: v, ringOuter: Math.max(s.ringOuter, Math.min(4, v + 0.05)) })} testId="globe-ring-inner" hint="Where the rings begin, in the planet's radii from its centre" />
           <Range label="Outer edge" value={s.ringOuter} def={d.ringOuter} min={1.1} max={4} step={0.05} format={times} onChange={(v) => set({ ringOuter: v, ringInner: Math.min(s.ringInner, v - 0.05) })} testId="globe-ring-outer" hint="Where the rings end, in the planet's radii from its centre" />
@@ -561,29 +564,31 @@ export function GlobeLookPanel() {
           <Colour label="Colour" value={s.ringColour} def={d.ringColour} onChange={(v) => set({ ringColour: v })} testId="globe-ring-colour" hint="The rings' colour (their bands as Saturn's)" />
         </Part>}
         {(own || earth) && <Part title="Ground">
-          {own && <Colour label="Sea" value={s.seaColour} def={d.seaColour} onChange={(v) => set({ seaColour: v })} testId="globe-sea-colour" hint="Tints the sea; its depths still show. 0 %: the sea as made."
+          {own && !lamp && <Colour label="Sea" value={s.seaColour} def={d.seaColour} onChange={(v) => set({ seaColour: v })} testId="globe-sea-colour" hint="Tints the sea; its depths still show. 0 %: the sea as made."
             amount={{ value: s.seaStrength, def: d.seaStrength, onChange: (v) => set({ seaStrength: v }), testId: 'globe-sea-strength' }} />}
-          {own && <Colour label="Land" value={s.landColour} def={d.landColour} onChange={(v) => set({ landColour: v })} testId="globe-land-colour" hint="Tints the land; light, shade, snow and ice stay. 0 %: as made."
+          {own && !lamp && <Colour label="Land" value={s.landColour} def={d.landColour} onChange={(v) => set({ landColour: v })} testId="globe-land-colour" hint="Tints the land; light, shade, snow and ice stay. 0 %: as made."
             amount={{ value: s.landStrength, def: d.landStrength, onChange: (v) => set({ landStrength: v }), testId: 'globe-land-strength' }} />}
           <Range label="Relief" value={s.relief} def={d.relief} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ relief: v })} testId="globe-relief" hint={own ? 'The planet’s mountains lit and shaded from its own heights' : 'Mountains lit and shaded from the app’s own heights of the Earth'} />
-          {earth && <Range label="City lights" value={s.lights} def={d.lights} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ lights: v })} testId="globe-lights" hint="The lights at night (NASA's Black Marble), coming on through dusk" />}
+          {earth && !lamp && <Range label="City lights" value={s.lights} def={d.lights} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ lights: v })} testId="globe-lights" hint="The lights at night (NASA's Black Marble), coming on through dusk" />}
           {/* (D1008) Hot ground's own light: where the planet has ground hot enough, and its own star lights it. (Not "Glow": that is the lens's, under the camera.) */}
           {own && invented.hot && !lamp && <Range label="Heat glow" value={heatStep(s.heatGlow)} def={heatStep(d.heatGlow)} min={0} max={HEAT_GLOWS.length - 1} step={1} format={(v) => heatGlowName(HEAT_GLOWS[v] ?? 0)} onChange={(v) => set({ heatGlow: HEAT_GLOWS[v] ?? 0 })} testId="globe-heat" hint="Hot ground gives light of its own: dull red from about 550 °C in the dark, then orange, yellow, white. True: as bright as it truly is beside its star’s light. Higher: its light that many times stronger. Off: none, and the ground is lit by its star alone" />}
-          <Check label="The Sun on the sea" value={s.sunOnSea} onChange={(v) => set({ sunOnSea: v })} testId="globe-glint" hint="The bright glint of the Sun on water; land does not shine" />
+          {!lamp && <Check label="The Sun on the sea" value={s.sunOnSea} onChange={(v) => set({ sunOnSea: v })} testId="globe-glint" hint="The bright glint of the Sun on water; land does not shine" />}
         </Part>}
         {/* (D1060) The planet's own weather, where it has any (air and clouds asked for in the Planet Studio); the Earth's from a picture. */}
-        {(earth || (own && invented.clouds && !lamp)) && <Part title="Clouds" check={{ value: s.clouds, onChange: (v) => set({ clouds: v }), testId: 'globe-clouds', hint: earth ? 'A picture of clouds over the ground' : "The planet's own weather, from its climate: storms where its storms run, clear skies over its deserts" }}>
+        {!lamp && (earth || (own && invented.clouds)) && <Part title="Clouds" check={{ value: s.clouds, onChange: (v) => set({ clouds: v }), testId: 'globe-clouds', hint: earth ? 'A picture of clouds over the ground' : "The planet's own weather, from its climate: storms where its storms run, clear skies over its deserts" }}>
           <Range label="Amount" value={s.cloudAmount} def={d.cloudAmount} min={0} max={1.5} step={0.05} format={pct} onChange={(v) => set({ cloudAmount: v })} testId="globe-cloud-amount" hint="How thick the clouds show: thinner or thicker than made" />
           <Check label="Clouds' shadows" value={s.cloudShadows} onChange={(v) => set({ cloudShadows: v })} testId="globe-cloud-shadows" hint="The clouds' shadows on the ground" />
         </Part>}
         {hasAir && !bare && <Part title="Air" check={{ value: s.air, onChange: (v) => set({ air: v }), testId: 'globe-air', hint: 'The blue edge, red sunsets and the band of twilight, from how air scatters light' }}>
           <Range label="Thickness" value={s.airThickness} def={d.airThickness} min={0.25} max={3} step={0.05} format={times} onChange={(v) => set({ airThickness: v })} testId="globe-air-thickness" hint="How deep the air looks: a wider blue edge, longer twilight" />
           <Range label="Haze" value={s.haze} def={d.haze} min={0} max={4} step={0.05} format={times} onChange={(v) => set({ haze: v })} testId="globe-haze" hint="Dust and droplets in the air: a paler, whiter edge" />
-          {earth && <Check label="Night glow" value={s.airglow} onChange={(v) => set({ airglow: v })} testId="globe-airglow" hint="The faint green line about 95 km up, seen over the night side's edge" />}
+          {earth && !lamp && <Check label="Night glow" value={s.airglow} onChange={(v) => set({ airglow: v })} testId="globe-airglow" hint="The faint green line about 95 km up, seen over the night side's edge" />}
           {own && <Colour label="Sky" value={s.skyColour} def={d.skyColour} onChange={(v) => set({ skyColour: v })} testId="globe-sky-colour" hint="Colour of the sky and rim; sunsets get the opposite (red sky, blue sunsets)" />}
         </Part>}
+        {lamp && <div className="muted" data-testid="globe-lamp-note">{earth ? 'Clouds, city lights and the shine of the sea' : invented.clouds ? 'Its colours and clouds' : 'Its colours'} show in Photo: choose it with “Shown as” over the globe.</div>}
         {own && <More id="looks" title="Keep this look for other planets" open={looks.length > 0}><KeptLooks looks={looks} /></More>}
         <button className="small" disabled={plain} onClick={plainWorld} title="Its rings, ground, clouds and air as they were made. Undo brings this look back" data-testid="globe-world-reset">Reset this look</button>
+        </>}
       </PropGroup>}
       {/* (D1202) At a star, or the whole system in view: whose look it is to be is chosen here. */}
       {system && !wears && system.rows.some((r) => r.kind !== 'star' || r.moons.length > 0) && <PropGroup id="globe:world" title="Rings, colours, air">
@@ -592,11 +597,11 @@ export function GlobeLookPanel() {
       </PropGroup>}
       <PropGroup id="globe:light" title="Light and sky">
         {/* (At a world. At a star, or with the whole system in view, it was the light at the star's own skin.) */}
-        {light && !(system && !wears) && <div className="globe-light-here" data-testid="globe-light-here">{light}</div>}
+        {light && !lamp && !(system && !wears) && <div className="globe-light-here" data-testid="globe-light-here">{light}</div>}
         <Range label="Stars" value={s.stars} def={d.stars} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ stars: v })} testId="globe-stars" hint="The stars and the Milky Way (made in this app)" />
-        {s.world === 'earth' && !away && <Check label="The Moon" value={s.moon} onChange={(v) => set({ moon: v })} testId="globe-moon" hint="The Moon where it really is for the date, lit by the Sun" />}
+        {s.world === 'earth' && !away && !lamp && <Check label="The Moon" value={s.moon} onChange={(v) => set({ moon: v })} testId="globe-moon" hint="The Moon where it really is for the date, lit by the Sun" />}
         {others && !(system && away) && <Check label="Moons and other worlds" value={s.worlds} onChange={(v) => set({ worlds: v })} testId="globe-worlds-on" hint="The worlds of its system in the sky, where they are at that moment, with their shadows and their light" />}
-        {own && <Check label="The star’s grain and spots" value={s.starFace} onChange={(v) => set({ starFace: v })} testId="globe-star-face" hint="Your star’s spots, and on a great cool giant the grain of its boiling skin (which places is by lot, the same for a star always). They show where the camera is set for its face: through a long lens, or True brightness toward A star’s face. Off: its face plain, darker toward its edge" />}
+        {own && !lamp && <Check label="The star’s grain and spots" value={s.starFace} onChange={(v) => set({ starFace: v })} testId="globe-star-face" hint="Your star’s spots, and on a great cool giant the grain of its boiling skin (which places is by lot, the same for a star always). They show where the camera is set for its face: through a long lens, or True brightness toward A star’s face. Off: its face plain, darker toward its edge" />}
       </PropGroup>
       <PropGroup id="globe:camera" title="Camera">
         {/* (D1001) Light in true amounts: the camera chosen, how bright it truly is there, and the star's glare. */}

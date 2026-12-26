@@ -3,7 +3,7 @@
 // its ball, kept on this computer so that a world never opened this time is seen as itself from afar. What the globe does with it
 // all is globe-state.ts's; the camera and the drawing are the globe's own (src/globe3d/).
 import { store } from './store.ts';
-import { faceSoon, listedOf, spaceOf, systemHere, type Face, type Sizes } from './globe-system.ts';
+import { FACE_H, FACE_W, faceSoon, listedOf, spaceOf, systemHere, type Face, type Sizes } from './globe-system.ts';
 import { isEarthMap, isInventedMap } from './globe-paint.ts';
 import { outwardOf, type Outward } from './globe-outward.ts';
 import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
@@ -104,15 +104,16 @@ export function giveFaces(v: GlobeView, s: SystemNow): void {
     void (isEarthMap(map) ? earthFace() : keptFace(key)).then((f) => { if (f) { faces.set(key, f); giveIt(v, r.map!, key, f); } });
   }
 }
-/** (D1187) The real Earth's face, its clouds over it (docs/research/globe/overhaul/kit/system/earth-face.py made it): read once. */
-let earths: Promise<Face | null> | null = null;
-const earthFace = (): Promise<Face | null> => (earths ??= (async () => {
-  try {
-    const img = await createImageBitmap(await (await fetch('data/globe/earth-face.webp')).blob()), c = new OffscreenCanvas(img.width, img.height).getContext('2d', { willReadFrequently: true })!;
+/** (D1187) The real Earth's face, its clouds over it (docs/research/globe/overhaul/kit/system/earth-face.py made it): read once. (D1207) `sea`: with its sea known apart, for a look that colours it. */
+const earths = new Map<boolean, Promise<Face | null>>();
+const earthFace = (sea = false): Promise<Face | null> => earths.get(sea) ?? earths.set(sea, (async () => {
+  const read = async (name: string, as?: ImageBitmapOptions) => {
+    const img = await createImageBitmap(await (await fetch(`data/globe/${name}`)).blob(), as), c = new OffscreenCanvas(img.width, img.height).getContext('2d', { willReadFrequently: true })!;
     c.drawImage(img, 0, 0);
-    return await faceSoon(c.getImageData(0, 0, img.width, img.height));
-  } catch (e) { console.error(e); return null; }
-})());
+    return c.getImageData(0, 0, img.width, img.height);
+  };
+  try { return { ...await faceSoon(await read('earth-face.webp'), 6, sea ? await read('earth-water-4k.png', { resizeWidth: 2 * FACE_W, resizeHeight: 2 * FACE_H, resizeQuality: 'high' }) : undefined), clouded: true }; } catch (e) { console.error(e); return null; }
+})()).get(sea)!;
 /** The faces asked for of this computer's store (each once a visit). */
 const asked = new Set<string>();
 function giveIt(v: GlobeView, map: string, key: string, f: Face): void {
@@ -139,11 +140,12 @@ export async function makeAFace(v: GlobeView, s: SystemNow, free: () => boolean)
   if (making) return true;
   // (D1200: or whose face was kept before its sea was known apart, where its look colours sea or land.)
   const wants = (r: Row) => !v.hasFace(r.id) || (!v.hasFace(r.id, true) && dyes(dressOfRow(s.on.id, r)!.look));
-  const next = eachRow(s.rows).find((r) => r.worn && wants(r) && !none.has(r.map!) && !!planetOf(store.world!.get('map_space', r.map!)!));
+  const next = eachRow(s.rows).find((r) => r.worn && wants(r) && !none.has(r.map!) && (earthMap(r.map) ? v.hasFace(r.id) : !!planetOf(store.world!.get('map_space', r.map!)!)));
   if (!next) return false;
   making = true;
   try {
     const map = next.map!, from = performance.now();
+    if (earthMap(map)) { const key = faceKey(store.world!.get('map_space', map)!), f = await earthFace(true); if (f) { faces.set(key, f); giveIt(v, map, key, f); } if (!f || !v.hasFace(next.id, true)) none.add(map); return true; }
     let now = inventedNow(map);
     for (; !now.ready && !now.problem && free() && performance.now() - from < 60000; now = inventedNow(map)) await new Promise((r) => setTimeout(r, 120));
     if (now.ready && free()) await faceMade(v, map, await now.make());

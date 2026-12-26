@@ -147,12 +147,12 @@ export const PLAIN_LOOK: Readonly<WorldLook> = Object.freeze(worldLookOf(DEFAULT
 export const cleanWorldLook = (raw: unknown): WorldLook => worldLookOf(cleanSettings(raw, 0));
 export const lookKept = (look: WorldLook): Partial<WorldLook> => Object.fromEntries(WORLD_LOOK_KEYS.filter((k) => look[k] !== PLAIN_LOOK[k]).map((k) => [k, look[k]]));
 
-/** (D447) Your planet's look, kept and chosen again by name: these settings and no others. */
+/** (D447) Your planet's look, kept and chosen again by name: these settings and no others. (D1207) One kept since each world has its own look is that alone (WORLD_LOOK_KEYS). */
 export const PLANET_LOOK_KEYS = ['seaColour', 'seaStrength', 'landColour', 'landStrength', 'skyColour', 'rings', 'ringInner', 'ringOuter', 'ringOpacity', 'ringColour',
   'air', 'airThickness', 'haze', 'relief', 'sunOnSea', 'stars', 'exposure', 'glow', 'grain',
   'camera', 'trueStops', 'trueSky', 'glare', 'starFace', 'heatGlow', 'clouds', 'cloudAmount', 'cloudShadows'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
 export type PlanetLook = Pick<GlobeSettings, (typeof PLANET_LOOK_KEYS)[number]>;
-export interface KeptLook { name: string; look: PlanetLook }
+export interface KeptLook { name: string; look: Partial<PlanetLook & WorldLook> }
 export const planetLookOf = (s: GlobeSettings): PlanetLook => Object.fromEntries(PLANET_LOOK_KEYS.map((k) => [k, s[k]])) as PlanetLook;
 /** Looks as kept (whatever was stored, made valid; at most 24, names unique and short). */
 export function cleanLooks(raw: unknown): KeptLook[] {
@@ -160,6 +160,8 @@ export function cleanLooks(raw: unknown): KeptLook[] {
   for (const r of Array.isArray(raw) ? raw : []) {
     const name = typeof r?.name === 'string' ? r.name.trim().slice(0, 40) : '';
     if (!name || out.some((l) => l.name === name) || out.length >= 24) continue;
+    // (D1207) A world's look alone: worn by another planet, it leaves the light, the camera and the stars as they are.
+    if (typeof r.look?.exposure !== 'number') { out.push({ name, look: cleanWorldLook(r.look) }); continue; }
     const look = planetLookOf(cleanSettings(r.look, 0));
     // (D1001) A look kept before the cameras shows as it did: everything visible.
     if (!CAMERAS.some((c) => c.id === r.look?.camera)) look.camera = 'visible';

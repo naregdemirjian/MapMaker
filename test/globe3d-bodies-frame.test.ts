@@ -151,6 +151,9 @@ test('the places of the block are those of the drawing\'s own text, without face
   const even = bodiesFrame(ask({ suns: [sun], balls: many.slice(0, 3) }, { cam: lookAt([0, 0, 0], [1, 0, 0], [0, 0, 1], 60), open: true, even: true }));
   for (const q of even.balls) { near(q.lamp!.to[0] * q.c[0] + q.lamp!.to[1] * q.c[1] + q.lamp!.to[2] * q.c[2], -len(q.c), 1e-3 * len(q.c)); near(q.lamp!.E[1] / q.suns[0].E[1], fillLight(0), 1e-6); }
   assert.ok(fillLight(0) > 0.03 && fillLight(0) < 0.12 && fillLight(0.15) < fillLight(0.08) && fillLight(0.3) === 0);
+  // (D1207) A world with air has a thin lit rim, also behind its face; one whose look has its air off has none.
+  const airy = (airOff?: true) => bodiesFrame(ask({ suns: [sun], balls: [ball(1, [300000, 0, 0], 6000, { surface: 'soft' })] }, { cam: lookAt([0, 0, 0], [1, 0, 0], [0, 0, 1], 60), open: true, faces: () => ({ layer: 0, turn: [1, 0, 0, 0, 1, 0, 0, 0, 1], air: [0, 0, 0], came: 1, ...(airOff && { airOff }) }) })).balls[0].rim;
+  assert.ok(airy() > 0); assert.equal(airy(true), 0);
   const x = new Float32Array(bodiesBlock(own, true));
   own.balls.forEach((q, i) => { near(x[4 * (WORN_ROWS.ballC + i) + 3], q.R, 1e-2); assert.equal(x[4 * (WORN_ROWS.turn + 3 * i) + 3], q.face!.layer); assert.equal(x[4 * (WORN_ROWS.turn + 3 * i + 1) + 3], 1); });
 });

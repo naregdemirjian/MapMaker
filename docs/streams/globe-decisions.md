@@ -3,6 +3,25 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1207. The look's panel shows only what the look shown can show; a look kept by name is the planet's alone (26 December 2026)
+
+**Why.** The panel (D1203) was looked at for every kind of world, and every setting tried by itself under every "Shown as": a control that
+changes no dot is a question the user must ask.
+**What.**
+- **Under "Your map" and Atlas** the colours of sea and land, clouds, city lights, night glow and the sea's shine change nothing, and are
+  not offered; one line says that they show in Photo. In Glass, which shows the map's lines alone, none of a planet's look shows, and one
+  line stands in its place. Nothing that is set is touched by it.
+- **"Looks kept"** keeps the planet's own look alone. It kept the light and the camera too, so that putting one planet's look on another
+  moved the camera's settings. A look kept before this step does as it did.
+- **A planet whose air is switched off** has no thin lit rim from afar either. **An Earth in a system of one's own** takes the colours of
+  its look also seen from its moon: its small picture has its clouds on it, which are told apart by their grey and stay white.
+- A star's camera path is called "Round the star".
+**Checked.** Every setting of the look tried one by one under Photo, Your map, Atlas, Tint and Glass, two pictures compared dot by dot; the
+panel at full length for the Earth, Saturn, Mars, Mercury, own planets with and without a map. Standing on Mercury (black sky, the Sun with its
+rays). Plan mode: a click there writes a note, and "Stand here" is not offered. Two new tests. No drawing program changed.
+**Known.** The clouds on the Earth's small picture are found by a rule, not known: under a strong colour the pale deserts come out a shade too pale
+from afar (looked at: the whole picture under three looks).
+
 ### D1206. "Make the film" tried at every kind of place, and what was wrong there (26 December 2026)
 
 **Why.** The brief's point 6. Tried by short films, their frames looked at: a ringed planet of one's own (still, round it, the
@@ -89,7 +108,8 @@ size): under the fold now are only the names.
 solar system of the user's own, and with a made planet's own map in Properties. It opens the globe at that world with its look beside it, the rings first.
 "Find…" knows it too ("add rings"). With the whole system in view, or at a star, the look's panel says that every world has its own and flies to the one
 chosen there; "Light here" is left out there (it gave the light at the star's own skin, 46,200 times the Earth's: a fault).
-**Counted, from an empty project**: 8 clicks to a star with a planet, then 2 to its rings ("Rings…", the tick). Before: 5, and one had to know of them.
+**Counted, from an empty project**: 8 clicks to a star with a planet, then 2 to its rings ("Rings…", the tick). Walked in the app before this step: that
+planet could have none at all, as it had no map; one with a map took 4 (View, Globe, "Globe look…", the tick, fifth thing down), and every planet got them.
 **Shared files**: one line and its import in `OwnSystem.tsx` (area 5) and `Properties.tsx`, one command and two imports in `commands.ts`.
 **Not kept**: a tick for rings in the system's own form: its flat drawing shows no rings of the user's own yet (a wish, on that area's page).
 

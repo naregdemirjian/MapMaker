@@ -3,7 +3,7 @@
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { cleanSettings, cleanLooks, cleanChosen, openingLook, planetLookOf, mapPictureOf, paleNames, lampLit, worldLookOf, PLAIN_LOOK, SPEED_SIZES, GLOBE_WORLDS, WORLD_LOOK_KEYS, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset, type WorldLook } from '../globe3d/settings.ts';
+import { cleanSettings, cleanLooks, cleanChosen, openingLook, mapPictureOf, paleNames, lampLit, worldLookOf, PLAIN_LOOK, SPEED_SIZES, GLOBE_WORLDS, WORLD_LOOK_KEYS, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset, type WorldLook } from '../globe3d/settings.ts';
 import { dressOf, dressOfRow, keepTried, lookBefore, sameLook, asTried, tryLook, wornBefore, type Dress } from './globe-looks.ts';
 import { globeScope, type GlobeScope } from './map-views.ts';
 import { earthMap, eachRow, faceMade, giveFaces, makeAFace, onStarsRead, opensAt, OUTSIDE, cleanPlaces, outwardMaps, rowOf, systemNow, wornMap, type OutRow, type SystemNow } from './globe-system-state.ts';
@@ -646,11 +646,11 @@ export function setGlobe(change: Partial<GlobeSettings>): void {
 export function keepLook(name: string): void {
   const n = name.trim().slice(0, 40);
   if (!n) return;
-  const looks = cleanLooks([{ name: n, look: planetLookOf(state.settings) }, ...state.looks.filter((l) => l.name !== n)]);
+  const looks = cleanLooks([{ name: n, look: worldLookOf(state.settings) }, ...state.looks.filter((l) => l.name !== n)]);
   set({ looks });
   save();
 }
-/** (D447) A kept look shown again. */
+/** (D447) A kept look shown again: worn by the world shown. (One kept before D1207 sets the light and the camera too, as it did.) */
 export function showLook(name: string): void {
   const l = state.looks.find((x) => x.name === name);
   if (l) { setGlobe({ ...l.look }); keepTried(wearLooks); }

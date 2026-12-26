@@ -186,7 +186,7 @@ export function faceOf(p: Picture, W = FACE_W, H = FACE_H): Face {
 }
 interface Picture { width: number; height: number; data: Uint8ClampedArray | Uint8Array }
 /** A ball's face, and its mean light. */
-export interface Face { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer>; mean: Vec3; /** (D1200) How much of each dot is water (0 to 255), where that was known. */ sea?: Uint8ClampedArray<ArrayBuffer> }
+export interface Face { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer>; mean: Vec3; /** (D1200) How much of each dot is water (0 to 255), where that was known; (D1207) whether clouds are on the picture. */ sea?: Uint8ClampedArray<ArrayBuffer>; clouded?: boolean }
 /** (D1170) The same, a few milliseconds at a time, the page answering between. (D1200) `water`: where water stands (its red), on a picture of any size. */
 export async function faceSoon(p: Picture, ms = 6, water?: Picture): Promise<Face> {
   const steps = faceSteps(p, FACE_W, FACE_H, water);

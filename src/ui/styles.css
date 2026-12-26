@@ -2005,6 +2005,7 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-settings > .prop-group:first-child { border-top: none; }
 .globe-settings .prop-body { padding-bottom: 12px; }
 .globe-settings .prop-body > .muted { line-height: 1.45; }
+.globe-settings .prop-body > .muted + button { margin-top: 8px; }
 .globe-part { margin: 12px 0; }
 .globe-part-head { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 0; font-weight: 600; color: var(--text); }
 label.globe-part-head { cursor: pointer; }

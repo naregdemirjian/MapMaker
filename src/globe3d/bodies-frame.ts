@@ -22,8 +22,8 @@ export const BALLS = 8, SHADES = 8, BALL_SUNS = 3, LAMPS = 2, RING_ROWS = 16, RI
 /** (D1172) The most balls in a solar system of the user's own: a planet more is a world more, not a point of light. */
 export const WORN_BALLS = 16;
 
-/** (D1168) A ball's face, a small picture of its world's own map: its layer in the picture of all faces, the turning from the globe's axes onto that world's own, how deep its air is straight down (each colour), how much of it is there (0 to 1). */
-export interface Face { layer: number; turn: Mat3; air: Vec3; came: number }
+/** (D1168) A ball's face, a small picture of its world's own map: its layer in the picture of all faces, the turning from the globe's axes onto that world's own, how deep its air is straight down (each colour), how much of it is there (0 to 1). (D1207) `airOff`: its look has no air: no thin lit rim round it. */
+export interface Face { layer: number; turn: Mat3; air: Vec3; came: number; airOff?: boolean }
 /**
  * (D1168) A ball's world drawn in full by its own program, by itself and small (renderer.ts ownPicture), to be laid in the ball's
  * place: its layer and the share of that used, how that picture looks (on the frame's axes) with the tangent of half its width,
@@ -214,7 +214,7 @@ export function bodiesFrame(q: BodiesAsk): Bodies {
     });
     if (q.even) lamp = { to: normalize(scale(s.to, -1)), wide: FILL.wide, E: scale(allLight(lights.map((x) => x.E)), fillLight(s.dots / W)) };
     return {
-      c: s.to, R: b.R, col: scale(b.hue, b.albedo), rock: b.surface === 'rock', rim: b.surface === 'soft' ? 0.004 : 0, there: 1 - (share.get(s.index) ?? 0), lamp, suns: lights,
+      c: s.to, R: b.R, col: scale(b.hue, b.albedo), rock: b.surface === 'rock', rim: b.surface === 'soft' && !face?.airOff ? 0.004 : 0, there: 1 - (share.get(s.index) ?? 0), lamp, suns: lights,
       ...(rings.has(b.id) ? { rings: rings.get(b.id)! } : {}), ...(face && face.came > 0 ? { face } : {}), ...(pic && pic.came > 0 ? { pic: { ...pic, light: (bright(s) * gain) / pic.gain } } : {}),
     };
   });

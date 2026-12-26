@@ -410,7 +410,7 @@ export class GlobeView {
     const mark = this.sys!.sys.mark(id), f = mark ? this.faces.get(mark) : undefined, seat = this.sys!.sys.seat(id), b = this.sys!.course.space.bodies.find((x) => x.id === id), s = this.looks.get(id) ?? PLAIN_LOOK;
     if (!f || !seat || !b) return;
     const ink = f.sea && dyes(s) ? JSON.stringify([s.seaColour, s.seaStrength, s.landColour, s.landStrength]) : '', new1 = ink !== f.ink;
-    if (new1) { const d = ink ? dyedFace({ width: f.w, height: f.h, data: f.bare.data }, f.sea!, s) : f.bare; f.ink = ink; f.data = d.data; f.mean = d.mean; }
+    if (new1) { const d = ink ? dyedFace({ width: f.w, height: f.h, ...f.bare }, f.sea!, s) : f.bare; f.ink = ink; f.data = d.data; f.mean = d.mean; }
     f.air = s.air && seat.world.air ? V.airDepth({ R: seat.world.R, air: airOfLook(seat.world.air, s) }) : [0, 0, 0];
     Object.assign(b, V.afar(f.mean, f.air));
     if (new1 && f.layer >= 0) this.renderer.faceLayer(f.layer, f.w, f.h, f.data);
@@ -616,7 +616,7 @@ export class GlobeView {
   private bags = new Map<number, Worn>();
   private uses = 0;
   /** What the balls wear of their worlds' maps, by the mark of each map's pictures: the face, how deep the air over it is, its layer on the card (-1: none), how much of it has come; (D1200) the face as it was made, how much of each dot of it is water, and the colours of the look that are in it ('': none). */
-  private faces = new Map<string, { data: Uint8ClampedArray; w: number; h: number; mean: Vec3; air: Vec3; layer: number; came: number; bare: { data: Uint8ClampedArray; mean: Vec3 }; sea?: Uint8Array | Uint8ClampedArray; ink: string }>();
+  private faces = new Map<string, { data: Uint8ClampedArray; w: number; h: number; mean: Vec3; air: Vec3; layer: number; came: number; bare: { data: Uint8ClampedArray; mean: Vec3; clouded?: boolean }; sea?: Uint8Array | Uint8ClampedArray; ink: string }>();
 
   /**
    * A solar system of the user's own round what the globe shows: every world in one space, the camera at one of its bodies
@@ -799,11 +799,11 @@ export class GlobeView {
     return { ...V.SPECK, name, R: st.R, gravity: (9.81 * st.R) / A.R_EARTH, sun: () => sun, light: () => sys.lit(st.id, time) };
   }
 
-  /** A world's face for its ball: a small picture of its own map (longitude -180 to 180 across, rows from the north), and its colour from afar as the space tells it from now on. (D1200) `sea`: how much of each dot is water, for a look that colours it. */
-  setFace(body: number, face: { width: number; height: number; data: Uint8ClampedArray; mean: Vec3; sea?: Uint8Array | Uint8ClampedArray }): void {
+  /** A world's face for its ball: a small picture of its own map (longitude -180 to 180 across, rows from the north), and its colour from afar as the space tells it from now on. (D1200) `sea`: how much of each dot is water, for a look that colours it (`clouded`: its clouds are on it). */
+  setFace(body: number, face: { width: number; height: number; data: Uint8ClampedArray; mean: Vec3; sea?: Uint8Array | Uint8ClampedArray; clouded?: boolean }): void {
     const mark = this.sys?.sys.mark(body), was = mark ? this.faces.get(mark) : undefined;
     if (!mark || !this.sys?.sys.seat(body) || !this.sys.course.space.bodies.some((x) => x.id === body)) return;
-    this.faces.set(mark, { data: face.data, w: face.width, h: face.height, mean: face.mean, air: [0, 0, 0], layer: -1, came: was?.came ?? 0, bare: { data: face.data, mean: face.mean }, sea: face.sea, ink: '' });
+    this.faces.set(mark, { data: face.data, w: face.width, h: face.height, mean: face.mean, air: [0, 0, 0], layer: -1, came: was?.came ?? 0, bare: { data: face.data, mean: face.mean, clouded: face.clouded }, sea: face.sea, ink: '' });
     this.dressFace(body);
     this.faces.get(mark)!.layer = was?.layer ?? -1;
     this.layFaces(body);
@@ -875,7 +875,7 @@ export class GlobeView {
     const more: Partial<Among> = {
       ...(shown ? { sky: { points: shown.points, gain: shown.gain, gone: shown.gone } } : {}),
       closes: sys.closes(view, time, W / H), starlight: sys.starlight(view, time), glareWide: sys.glareWide(),
-      faces: (id) => { const m = sys.sys.mark(id), f = m ? this.faces.get(m) : undefined; return f && f.layer >= 0 ? { layer: f.layer, turn: V.after(sys.stand(time, id).own, undo), air: f.air, came: f.came } : null; },
+      faces: (id) => { const m = sys.sys.mark(id), f = m ? this.faces.get(m) : undefined; return f && f.layer >= 0 ? { layer: f.layer, turn: V.after(sys.stand(time, id).own, undo), air: f.air, came: f.came, ...(this.looks.get(id)?.air === false ? { airOff: true } : {}) } : null; },
       pics: (id) => pics.get(id) ?? null,
       rings: this.ballRings((id) => V.after(sys.stand(time, id).own, undo)),
     };
