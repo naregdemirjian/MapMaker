@@ -707,7 +707,7 @@ export class SpaceRenderer {
   }
 
   /** How the galaxy in three dimensions stands after the last frame (null: not drawn so): samples taken, whether it rests, and the texel of its close map (D435; 0 none). */
-  lastVolume: { samples: number; done: boolean; ready: boolean; close?: number; /** (D3011) Nothing new to show for so long (ms). */ later?: number; /** (D3015) How far it has come in the place of its picture from above (none: wholly). */ coming?: number } | null = null;
+  lastVolume: { samples: number; done: boolean; ready: boolean; close?: number; /** (D3011) Nothing new to show for so long (ms). */ later?: number; /** (D3015) How far it has come in the place of its picture from above (none: wholly). */ coming?: number; /** (D3029) How far the galaxy itself is, while it is being made (0..1; none: all of it is there). */ making?: number } | null = null;
   /**
    * A galaxy in three dimensions (D434): its light from the graphics card, added to the sky (on a transparent frame or
    * a light sky, its light as the opacity instead). False where the card cannot draw it (the caller draws its flat
@@ -732,23 +732,24 @@ export class SpaceRenderer {
     }
     const r = vol.view(v.galaxy, v.look, view, k, alpha);
     if (!r) {
-      this.lastVolume = vol.ok ? { samples: 0, done: false, ready: false, later: vol.later } : null;
+      this.lastVolume = vol.ok ? { samples: 0, done: false, ready: false, later: vol.later, making: 0 } : null;
       const pic = this.lastVolume && v.first?.(); this.sight = pic ? { pic, since: 0, from: seenFrom(view) } : null;
       if (pic) this.firstSight(ctx, view, pic, look, transparent, 1);
       return false;
     }
     // (D3015: there at last, it comes softly in the place of the picture seen meanwhile, which is then let go of. That one is sharp and the draft is not: seen well from above it stays till the
     // galaxy has all its detail, or the view is moved.)
+    const making = r.share !== undefined && r.share < 1 ? { making: r.share } : {};
     let s = 1; if (this.sight && v.first?.() !== this.sight.pic) this.sight = null;
     const sight = this.sight;
     if (sight) {
       const now = performance.now();
-      if (!sight.since && r.draft && seenFrom(view) === sight.from && (view.chart || Math.abs(view.forward[2]) > SIGHT_UP)) { this.lastVolume = { samples: 0, done: false, ready: true, later: vol.later, coming: 0 }; this.firstSight(ctx, view, sight.pic, look, transparent, 1); return true; }
+      if (!sight.since && r.draft && seenFrom(view) === sight.from && (view.chart || Math.abs(view.forward[2]) > SIGHT_UP)) { this.lastVolume = { samples: 0, done: false, ready: true, later: vol.later, coming: 0, ...making }; this.firstSight(ctx, view, sight.pic, look, transparent, 1); return true; }
       sight.since ||= now; const t = Math.min(1, (now - sight.since) / SIGHT_MS); s = t * t * (3 - 2 * t);
       if (s === 1) { this.sight = null; this.between = null; this.pictureLayer = null; galaxyGL()?.forget(); sightPassed(); }
     }
     // (close: the texel of the close map in use, light-years, D435; 0 none.)
-    this.lastVolume = { samples: r.samples, done: r.done && s === 1, ready: true, close: r.close, later: s < 1 ? undefined : vol.later, ...(s < 1 ? { coming: s } : {}) };
+    this.lastVolume = { samples: r.samples, done: r.done && s === 1, ready: true, close: r.close, later: s < 1 ? undefined : vol.later, ...making, ...(s < 1 ? { coming: s } : {}) };
     this.lay(ctx, sight && s < 1 ? this.passing(ctx, view, sight.pic, r.canvas, look, transparent, s) : r.canvas, view, alpha);
     return true;
   }

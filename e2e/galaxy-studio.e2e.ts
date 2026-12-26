@@ -59,8 +59,8 @@ const h = new Harness(process.env.GALAXY_PORT ? `galaxy-studio-${process.env.GAL
 const REF = join(ROOT, 'e2e', 'reference', 'galaxy-stills');
 const WRITE = process.env.GALAXY_FINGERPRINTS === 'write', ADD = process.env.GALAXY_FINGERPRINTS === 'add';
 const ONLY = process.env.GALAXY_STUDIO_ONLY;
-// (D3014) With look 6 on (GALAXY_LOOK6): a draft is a finished picture with one ray, and one no larger than a map is drawn in one go, so what is to be stopped half way is larger.
-const LOOK6 = !!process.env.GALAXY_LOOK6;
+// (D3014) With look 6 (as the software is, D3029): a draft is a finished picture with one ray, and one no larger than a map is drawn in one go, so what is to be stopped half way is larger.
+const LOOK6 = process.env.GALAXY_LOOK6 !== 'off';
 // (D911) Several steps at once: GALAXY_STUDIO_ONLY=face,ride.
 const ONLY_LIST = ONLY?.split(',');
 const only = (k: string): boolean => !ONLY_LIST || ONLY_LIST.includes(k);
@@ -92,9 +92,9 @@ const W = 240, H = 150;
 async function main(): Promise<void> {
   await h.open();
   const { page } = h;
-  // (D3011: GALAXY_LOOK6=tiny (or on): the same steps with look 6 switched on, its galaxies small ones. D3015: without it every galaxy has the look of the
-  // studio's and of the kept ones, also the Milky Way of new maps, which has look 6 in the software: that one is in workflows.e2e.ts.)
-  await page.evaluate((v) => (window as any).__mapmaker.setLook6(v === 'tiny' ? 'tiny' : !!v), process.env.GALAXY_LOOK6 ?? '');
+  // (D3029: as the software is, each galaxy drawn by the look its number says, but those of the new look small ones, so that the steps take minutes and not hours without a
+  // graphics card. GALAXY_LOOK6=on: whole ones; =off: the new look off, as it was tested before it was in the software.)
+  await page.evaluate((v) => (window as any).__mapmaker.setLook6(v === 'on' ? 'shipped' : v === 'off' ? false : 'tiny'), process.env.GALAXY_LOOK6 ?? '');
 
   // (D916, step 9c: today's galaxies and the studio's made at steps 4b and 5a drawn as look 5 on their own shapes, decision 1:
   // their 15 pictures renewed with that decision entry; look 4's 3 as at step 9a.)
@@ -1897,7 +1897,7 @@ async function main(): Promise<void> {
     if (LOOK6) await look6(true);
     const W2 = 320, H2 = 200, small = await still(kept, W2, H2), big = await still(kept, W2 * 2, H2 * 2);
     const bare = await still({ ...kept, design: { ...kept.design, touches: undefined } }, W2, H2);
-    if (LOOK6) await look6(process.env.GALAXY_LOOK6 === 'tiny' ? 'tiny' : true);
+    if (LOOK6) await look6(process.env.GALAXY_LOOK6 === 'on' ? 'shipped' : 'tiny');
     // (In blocks of 8 pixels (16 in the big one), so that the pictures' own grain, which differs with the size, averages
     // out; where the strokes change the picture by more than 4 levels.)
     const K = 8, BW = W2 / K, BH = H2 / K, mean = (img: number[], w: number, k: number, bx: number, by: number, c: number) => { let t = 0; for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) t += img[((by * k + y) * w + bx * k + x) * 3 + c]; return t / (k * k); };

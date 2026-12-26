@@ -1342,8 +1342,6 @@ label.sky-row > .slider { width: 58%; }
 label.sky-row > input[type=color] { width: 58px; height: 24px; padding: 2px 2px; }
 label.sky-row-check { justify-content: flex-start; }
 label.sky-row-check input[type=color] { margin-left: auto; width: 58px; height: 24px; padding: 2px 2px; }
-.map-hud .space-look-buttons { flex-direction: row; }
-.map-hud .space-look-buttons button { width: auto; }
 .space-note { background: var(--over); padding: 2px 8px; border-radius: 3px; }
 p.small { font-size: 11px; }
 /* How changes look in a shot (D137): the live preview and the amounts. */
@@ -2341,7 +2339,6 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .quiet-panel .quiet-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .quiet-panel .quiet-row:empty { display: none; }
 .quiet-panel .hud-buttons { flex-direction: row; }
-.quiet-panel .space-look-buttons button { width: auto; }
 .quiet-panel .compare-bar { position: static; transform: none; flex-wrap: wrap; white-space: normal; }
 .quiet-panel .globe-hud { position: static; max-width: none; text-shadow: none; align-items: flex-start; }
 .quiet-panel .globe-time { width: 100%; }

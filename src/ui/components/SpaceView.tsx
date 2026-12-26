@@ -108,6 +108,8 @@ export function SpaceView() {
   useEffect(() => whenCardBack(() => force((n) => n + 1)), []);
   // (The galaxy in three dimensions takes a sample more each frame while the view rests, until it has enough.)
   const frameAsked = useRef(0), laterAsked = useRef(0);
+  // (D3029) How far the map's galaxy is, once its making has taken a second (null: it is there, or as good as at once).
+  const comingFrom = useRef(0), [coming, setComing] = useState<number | null>(null);
   const [renderPanel, setRenderPanel] = useState(false);
   // (D551, views-49) The View button's Picture, with no picture yet: the Render… choices open.
   const renderAsk = s.galaxyRenderAsk;
@@ -221,6 +223,9 @@ export function SpaceView() {
     });
     // (Not yet as smooth as it gets: drawn again next frame.)
     const lv = renderer.current.lastVolume;
+    // (D3029) The galaxy still being made after a second: said at the foot of the map, in steps of five in a hundred.
+    if (lv?.making === undefined) comingFrom.current = 0; else comingFrom.current ||= performance.now();
+    setComing(lv?.making === undefined || performance.now() - comingFrom.current < 1000 ? null : 5 * Math.floor(20 * lv.making));
     // ((D3011) `later`: nothing new for so long (ms), while a galaxy at rest is made: the page's own drawing would only slow that.)
     window.clearTimeout(laterAsked.current);
     if (lv && !lv.done && lv.later) laterAsked.current = window.setTimeout(() => force((n) => n + 1), lv.later);
@@ -497,7 +502,7 @@ export function SpaceView() {
   const remake = calm.remakes && space ? <>
     {settings?.catalogue === 'galaxy' && settings.galaxy && <button className="small space-scale" onClick={() => { store.execute((w) => cmd.setGalaxy(w, space.id, { ...settings.galaxy!, seed: settings.galaxy!.seed + 1 })); remade(); }} data-testid="galaxy-again" title={`${settings.galaxy.kind === 'milkyway' ? 'Star systems elsewhere along the arms' : 'Another galaxy'}, number ${settings.galaxy.seed + 1} (held systems and lanes keep their numbers)${heldWords ? `\n${heldWords}` : ''}`}>{settings.galaxy.kind === 'milkyway' ? 'Other star systems' : 'Another galaxy'}</button>}
     {settings?.catalogue === 'invented' && settings.invented && <button className="small space-scale" onClick={() => { store.execute((w) => cmd.setInventedStars(w, space.id, { ...settings.invented!, seed: settings.invented!.seed + 1 })); remade(); }} data-testid="invented-again" title={`Other stars, number ${settings.invented.seed + 1} (held stars and lanes keep their numbers)${heldWords ? `\n${heldWords}` : ''}`}>Other stars{held ? <span className="space-held-note" data-testid="remake-held"> ({held} held)</span> : null}</button>}
-    {galaxy?.kind === 'invented' && <div className="hud-buttons space-look-buttons"><button onClick={() => store.set({ dialog: 'galaxy-studio', studioSpaceId: space.id })} data-testid="galaxy-edit" title="Open this galaxy in the Galaxy Studio">Edit the galaxy…</button></div>}
+    {galaxy?.kind === 'invented' && <button className="small space-scale" onClick={() => store.set({ dialog: 'galaxy-studio', studioSpaceId: space.id })} data-testid="galaxy-edit" title="Open this galaxy in the Galaxy Studio">Edit the galaxy…</button>}
   </> : null;
   // (space-34) An empty system of one's own shows only its card: nothing to find, scale or chart yet.
   const empty = !!scene.own && !cat?.stars.length;
@@ -552,6 +557,8 @@ export function SpaceView() {
           {renderHeld && job && <div className="on-map plan-away"><RenderHeldChip job={job} /></div>}
           {finalElsewhere && <div className="scalebar space-note galaxy-rendering" data-testid="galaxy-held" title="The graphics card is drawing the big picture; the 3D view goes on when it is done">{finalElsewhere} · the 3D view waits</div>}
           {remake && <div className="on-map plan-away">{remake}</div>}
+          {/* (last: the buttons stay where they are when it goes) */}
+          {coming !== null && !finalElsewhere && !rendering && <div className="scalebar space-note" data-testid="galaxy-coming">Getting the galaxy ready…{coming ? ` ${coming}%` : ''}</div>}
         </div>
       )}
       {/* (D911) In Presentation the Shots | Export switch over the preview, as on the Earth's maps (D529; it was missing here). */}
