@@ -12,12 +12,13 @@ import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart
 import { SpaceRenderer, type DrawnStar } from '../../space/space-renderer.ts';
 import { spaceScene, spaceReach } from '../../space/scene.ts';
 import { rowPivot, turnRow } from '../../space/solar-row.ts';
-import { firstSight, galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
+import { currentFace, firstSight, galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
 import type { GalaxySettings } from '../../space/galaxy.ts';
 import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
-import { appearanceOf, currentRender } from '../../space/galaxy-look.ts';
-import { galaxyLens, renderLens } from '../../space/galaxy6-view-on.ts';
+import { appearanceOf, currentRender, galaxyShapeKey } from '../../space/galaxy-look.ts';
+import { draws6, galaxyLens, renderLens } from '../../space/galaxy6-view-on.ts';
 import { pictureView, panPicture, zoomPicture, turnPicture, pictureCamera, isPictureCamera, pictureFit, toPicture } from '../../space/galaxy-picture-view.ts';
+import { faceLater } from '../studio-drafts.ts';
 import { galaxyRenderJob, onGalaxyRender, renderGalaxy, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST, renderPace, renderUnits } from '../galaxy-render-job.ts';
 import { JobStops } from './Jobs.tsx';
 import { jobFor, guessSeconds, timeWords, leftWords, secondsLeft, useJobs } from '../jobs.ts';
@@ -146,6 +147,9 @@ export function SpaceView() {
   // A galaxy map (D434): its render, shown flat when the map is set to be seen so (a shot: when its camera is the
   // picture's); else the galaxy in three dimensions. A render being made is shown as it fills in.
   const galaxy = settings?.catalogue === 'galaxy' ? settings.galaxy : undefined;
+  // (D3029) A new galaxy without a picture from above of its own (what a computer without 3D graphics shows, and a globe far off) gets one once it is finished here.
+  const faceless = galaxy && draws6(galaxy) && !currentFace(galaxy) ? galaxyShapeKey(galaxy) : '';
+  useEffect(() => { if (faceless) void faceLater(s.spaceId, () => !!shown?.volume?.done); }, [s.spaceId, faceless]);
   const render = currentRender(galaxy);
   const job = galaxyRenderJob();
   // (D911) A render held by its Stop holds nothing: the map is seen as before, with its Resume.

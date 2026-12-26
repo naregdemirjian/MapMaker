@@ -137,8 +137,9 @@ export async function galaxyFace(g: GalaxySettings, spaceId: string | null): Pro
   try {
     const f = await vol.faceSoon(g, look);
     if (!f) return null;
-    const blob = await f.canvas.convertToBlob({ type: 'image/png' });
-    const up = await Api.uploadAsset(projectId, new File([blob], 'galaxy-face.png', { type: 'image/png' }));
+    // (D3029: look 6 is single stars and grain to the pixel, 6 to 8 MB as a PNG: kept as the default Milky Way's is, a tenth of that and nothing to see of it. A browser that cannot write it gives a PNG.)
+    const blob = await f.canvas.convertToBlob(faceLook === 6 ? { type: 'image/webp', quality: 0.95 } : { type: 'image/png' });
+    const up = await Api.uploadAsset(projectId, new File([blob], `galaxy-face.${blob.type === 'image/webp' ? 'webp' : 'png'}`, { type: blob.type }));
     if (store.projectId !== projectId) return null;
     return { file: up.file, size: f.canvas.width, extent: f.extent, shape, look: faceLook, at: new Date().toISOString() };
   } catch (e) {
@@ -151,19 +152,32 @@ export async function galaxyFace(g: GalaxySettings, spaceId: string | null): Pro
 export async function finishGalaxy(work: GalaxySettings, name: string, spaceId: string | null): Promise<boolean> {
   const { g } = galaxyToUse(work, spaceId);
   // (D3020: one of look 6 takes longer: the map opens at once with the galaxy as far as it is made, and the picture follows when it is done)
-  if (draws6(g)) { const ok = applyGalaxy(g, name, spaceId); if (ok) void faceLater(spaceId ?? store.spaceId); return ok; }
+  if (draws6(g)) return applyGalaxy(g, name, spaceId);
   const face = await galaxyFace(g, spaceId);
   return applyGalaxy(face ? { ...g, design: { ...g.design!, face } } : g, name, spaceId);
 }
 
-/** The face-on picture of a map's galaxy made once the map has its finished one, and kept with the map (no step of Undo). (D3029: also of one made at once, on the New map page.) */
-export async function faceLater(spaceId: string): Promise<void> {
+/** The faces waited for: one of each galaxy of a map. */
+const facesComing = new Set<string>();
+/**
+ * The face-on picture of a map's galaxy made once the map has its finished one, and kept with the map (no step of Undo). (D3029:
+ * the map's view asks, whenever its galaxy has none: from the studio, made at once, made again as another, or its map closed
+ * before it was finished; `rests` tells whether the view's picture is finished.)
+ */
+export async function faceLater(spaceId: string, rests: () => boolean): Promise<void> {
   const projectId = store.projectId, now = (): GalaxySettings | null => { const sp = store.projectId === projectId ? store.world?.get('map_space', spaceId) : null; return (sp && spaceSettingsOf(sp)?.galaxy) || null; }, first = now(), shape = first && galaxyShapeKey(first);
-  if (!shape || !draws6(first) || !galaxyVolume()) return;
-  const same = (): boolean => { const g = now(); return !!g && galaxyShapeKey(g) === shape; };
-  while (same() && !galaxyVolume()?.finished6(now()!)) await new Promise((r) => setTimeout(r, 1000));
-  const g = now(), face = g && same() ? await galaxyFace(g, spaceId) : null;
-  if (face && same() && face !== now()!.design?.face && !store.savingStopped && !store.lookingOnly) store.execute((w) => cmd.setGalaxyFace(w, spaceId, face));
+  if (!shape || !first.design || !draws6(first) || !galaxyVolume() || store.lookingOnly) return;
+  const one = `${projectId} ${spaceId} ${shape}`; if (facesComing.has(one)) return; facesComing.add(one);
+  try {
+    const same = (): boolean => { const g = now(); return !!g && galaxyShapeKey(g) === shape; };
+    // (The map goes first: all of its galaxy, then its picture at rest, waited for two minutes at most: a view that is turned on and on never rests.)
+    for (let whole = 0; same(); await new Promise((r) => setTimeout(r, 1000))) {
+      if (galaxyVolume()?.finished6(now()!) === false) continue;
+      whole ||= performance.now(); if (rests() || performance.now() - whole > 120_000) break;
+    }
+    const g = now(), face = g && same() ? await galaxyFace(g, spaceId) : null;
+    if (face && same() && face !== now()!.design?.face && !store.savingStopped && !store.lookingOnly) store.execute((w) => cmd.setGalaxyFace(w, spaceId, face));
+  } finally { facesComing.delete(one); }
 }
 
 /**

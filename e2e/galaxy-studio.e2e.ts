@@ -754,6 +754,13 @@ async function main(): Promise<void> {
     await page.evaluate((cam) => (window as any).__mapmaker.store.setCamera(cam), camera);
     await h.screenshot('face-4-tilted-without-3d');
     await page.evaluate(() => (window as any).__mapmaker.setGalaxyVolume(true));
+    // (D3029) Another galaxy, by the button on the map: it gets a picture from above of its own too.
+    if (LOOK6) {
+      await page.getByTestId('galaxy-again').click();
+      await page.waitForFunction((was) => { const s = (window as any).__mapmaker.store, f = JSON.parse(s.world.get('map_space', s.spaceId).settings).space.face; return f && f.shape !== was; }, face.shape, { polling: 500 });
+      const next = (await h.hook<Rec | null>('galaxyRecord'))!, own = (await faceKept())!;
+      assert.ok(own.size === 2048 && own.shape === galaxyShapeKey(next.kept as never) && own.file !== face.file, 'another galaxy, another picture');
+    }
 
     // An older galaxy (its six numbers alone) brought into the studio and applied: its record, its arm names and its look as they were, a face.
     await keptSix('The Old Spiral');
