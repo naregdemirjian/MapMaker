@@ -45,6 +45,9 @@ import { keepGalaxyWorkers } from '../galaxy-workers.ts';
 import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadius, finishGalaxy, newStudioGalaxy, type StudioDraft } from '../studio-drafts.ts';
 import { Icon, Fold, type IconName } from './Icon.tsx';
 
+/** Brought into sight as it opens (the film's sheet, on a small screen). */
+const intoView = (e: HTMLElement | null): void => e?.scrollIntoView({ block: 'nearest' });
+
 /** The badge's explanation, as on the New map page (D489). */
 export const GALAXY_BETA = 'In beta: the Galaxy Studio is being built, step by step (the plan of 16 December 2026). What it makes works and is kept; more settings, kinds of galaxy and finished pictures come as it grows.';
 
@@ -225,7 +228,11 @@ export function GalaxyStudio() {
   // through it, so that a value set by hand is marked so, a worked-out one is not, and the six follow.
   const d = studioDesign(g);
   const d1 = d && d.gen.shape >= 1 ? d : null;
-  const putDesign = (key: string, next: Design, label?: string) => change(key, { v: 2, design: next, ...sixOf(next) }, undefined, label);
+  const putDesign = (key: string, next: Design, label?: string) => {
+    // (Another galaxy, or a variation: what the kind moved before is past.)
+    if (/^(from-start|from-mine|bring-back|variation)$/.test(key)) setKindMove(null);
+    change(key, { v: 2, design: next, ...sixOf(next) }, undefined, label);
+  };
   /** A design as this galaxy's settings (a start's, a variation's: for their pictures and previews). */
   const gOf = (next: Design): GalaxySettings => ({ ...g, v: 2, design: next, ...sixOf(next) });
   const worked = (dd: Design, k: string, v: number) => designSet(dd, k, v, false);
@@ -414,9 +421,9 @@ export function GalaxyStudio() {
   const startLine = `Point at one to see it. A click replaces the whole galaxy${stays ? ` but your ${stays}` : ''}${lockedKept ? `${stays ? ', and' : ' but'} ${lockedKept === 1 ? 'the locked dial' : `the ${lockedKept} locked dials`}` : ''}; Undo brings yours back.`;
   const page = PAGES[topic];
   const pageTitle = topic === 'start' && ownShown ? 'My galaxies' : page.title;
-  const pageLine = topic === 'start' ? startLine : topic === 'variations' ? `Each is your galaxy with ${how === 'lot' ? 'two things' : 'one thing'} changed. A click takes it; Undo brings yours back.`
+  const pageLine = !d1 && !['whole', 'middle', 'arms', 'map'].includes(topic) ? '' : topic === 'start' ? startLine : topic === 'variations' ? `Each is your galaxy with ${how === 'lot' ? 'two things' : 'one thing'} changed. A click takes it; Undo brings yours back.`
     : topic === 'map' ? (kept ? 'The star systems on it, then your galaxy on the map.' : 'Its star systems, then the map itself.')
-      : topic === 'paint' && painting ? 'Drag on the picture to paint. Done, or another topic, and dragging turns it again.' : page.line;
+      : topic === 'paint' && painting ? 'Drag on the picture to paint. After Done, dragging turns it again.' : page.line;
   /** A row of the Start page: a galaxy kept or of this project. */
   const ownCard = (m: { id: string; name: string; g: GalaxySettings }, testId: string, title: string) => (
     <button key={m.id} className="gs-start" onClick={() => takeYours(m.name, m.g)} data-testid={testId} title={title}
@@ -459,7 +466,7 @@ export function GalaxyStudio() {
             <button className="link icon-only" onClick={() => setResumed(null)} aria-label="Put this away" title="Put this away" data-testid="gs-resumed-hide"><Icon name="close" size={12} /></button>
           </div>
         </div>}
-        {replaced && <div className="gs-bring" data-testid="gs-bring">
+        {replaced && topic === 'start' && <div className="gs-bring" data-testid="gs-bring">
           <span>Bring back your own changes: {replaced.names.join(', ')}</span>
           <span className="gs-resumed-do">
             <button className="link" onClick={bring} data-testid="gs-bring-back">Bring back</button>
@@ -467,7 +474,7 @@ export function GalaxyStudio() {
           </span>
         </div>}
         <h3>{pageTitle}</h3>
-        <p className="gs-page-line">{pageLine}</p>
+        {pageLine && <p className="gs-page-line">{pageLine}</p>}
 
         {topic === 'start' && (!d1 ? <p className="gs-fixed" data-testid="gs-starts-older">{older}</p> : ownShown ? <>
           <button className="gs-own-back" onClick={() => setOwnShown(false)} data-testid="gs-own-back"><Icon name="arrow-left" size={12} /> The starting galaxies</button>
@@ -680,7 +687,7 @@ export function GalaxyStudio() {
           {/* (D922, step 17b) A simple film of the galaxy as designed, from the view shown. */}
           {vol && <div className="gs-film-at">
             <div className="gs-more-row"><span>A film of your galaxy, from the view shown</span><button className={filmOpen ? 'on' : ''} aria-haspopup="dialog" aria-expanded={filmOpen} onClick={() => setFilmOpen(!filmOpen)} data-testid="gs-film" title="The camera round it or through it, saved as a video file">Film…</button></div>
-            {filmOpen && <GalaxyFilmSheet g={g} camera={camera} radius={model.radiusLy} name={name} onClose={() => setFilmOpen(false)} />}
+            {filmOpen && <div ref={intoView}><GalaxyFilmSheet g={g} camera={camera} radius={model.radiusLy} name={name} onClose={() => setFilmOpen(false)} /></div>}
           </div>}
         </>}
 
