@@ -799,14 +799,15 @@ float cloudFine(vec3 b, float c, float kind, float foot) {
   if (w1 <= 0.0) return c;
   float wS = clamp(1.0 - 2.0 * kind, 0.0, 1.0), wD = clamp(2.0 * kind - 1.0, 0.0, 1.0), wH = 1.0 - wS - wD;
   vec3 q = CLOUD_TURN * b * (u_Rg / s);
-  float l1 = cloudLump(q), z = l1, n = 1.0;
-  s /= 2.4; q = CLOUD_TURN * q * 2.4 + 7.31;
-  // (In a quick picture, u_cloudFine a half: the largest lumps alone.)
-  float w2 = u_cloudFine > 0.75 ? 1.0 - smoothstep(0.12, 0.3, foot / s) : 0.0;
-  if (w2 > 0.0) {
-    z += 0.62 * w2 * cloudLump(q); n += 0.38 * w2 * w2;
-    float w3 = 1.0 - smoothstep(0.12, 0.3, 2.4 * foot / s);
-    if (w3 > 0.0) { z += 0.4 * w3 * cloudLump(CLOUD_TURN * q * 2.4 + 7.31); n += 0.16 * w3 * w3; }
+  float l1 = 0.0, z = 0.0, n = 0.0;
+  // (In a quick picture, u_cloudFine a half: the largest lumps alone. One loop whose end is told: the card's compiler writes the lumps out once.)
+  for (int i = 0, sizes = u_cloudFine > 0.75 ? 3 : 1; i < sizes; i++) {
+    float w = i == 0 ? 1.0 : 1.0 - smoothstep(0.12, 0.3, foot / s), much = i == 0 ? 1.0 : i == 1 ? 0.62 : 0.4;
+    if (w <= 0.0) break;
+    float l = cloudLump(q);
+    if (i == 0) l1 = l;
+    z += much * w * l; n += much * much * w * w;
+    s /= 2.4; q = CLOUD_TURN * q * 2.4 + 7.31;
   }
   z /= sqrt(n);
   // (The Earth's photograph, which is a blur close in: thick cloud keeps a lumpy top without deep cracks between its
@@ -2585,7 +2586,7 @@ export const PLAIN_OF: Partial<Record<SceneKind, SceneKind>> = Object.fromEntrie
 /** What follows from a kind's parts: the rings asked for once; the first sun's second table read from the list of them all. */
 const settled = (kind: SceneKind): string[] => {
   const p = SCENE_PARTS[kind], suns = p.includes('SUNS'), balls = p.includes('BALLS');
-  return [...p, ...(suns || balls ? ['RING_ONCE'] : []), ...(suns && balls ? ['ONE_TABLE'] : [])];
+  return [...p, ...(p.includes('RINGS') ? ['RING_ONCE'] : []), ...(suns && balls ? ['ONE_TABLE'] : [])];
 };
 /** (D1083) A kind's twin with the clouds' height (none: the kind's clouds have none). */
 export const DEEP_TWIN: Partial<Record<SceneKind, SceneKind>> = { invented: 'inventedDeep', hot: 'hotDeep', all: 'allDeep', inventedSuns: 'inventedSunsDeep', hotSuns: 'hotSunsDeep',
@@ -2762,15 +2763,18 @@ precision highp float;
 uniform highp sampler2D u_high;            // the heights over the sea (km), with their smaller copies
 uniform vec3 u_right, u_up, u_fwd, u_pC; uniform mat3 u_pFrame;
 uniform vec2 u_res, u_jit, u_low, u_far; uniform float u_tanHalf, u_Rg, u_top;   // (u_top: the row this picture begins at)
-uniform int u_sunN, u_paces;
+uniform int u_sunN, u_paces, u_looks;
 uniform vec4 u_sunP[3];                    // to each sun, and how wide it is (its radius, radians)
 uniform vec4 u_land;                       // one dot of the heights (km), the highest land (km), how much steeper it is drawn: close by, far off
-uniform vec3 u_pace;                       // the first step (in dots of the heights), how much longer each is than the one before; how many times as high the land stands
+uniform vec3 u_pace;                       // the first stride (in dots of the heights), and at least which share of the way come so far; how many times as high the land stands
 out vec4 o;
 const float PI = 3.14159265358979;
 ${SPHERE}
 ${RAY}
 float highAt(vec3 b, float lod) { return textureLod(u_high, vec2(atan(b.y, b.x) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(b.z, -1.0, 1.0)) / PI), lod).r; }
+// How high the land d km on toward a sun stands against a place (as a slope: b0 where it is, to the way there, h0 how high it lies), and how high any land there could.
+float steeper(float d) { return mix(u_land.w, u_land.z, exp(-d / (4.0 * u_land.x))); }
+float against(vec3 b0, vec3 to, float h0, float d, float lod) { float a = d / u_Rg; return (highAt(b0 * cos(a) + to * sin(a), lod) - h0) * steeper(d) / d - 0.5 * a; }
 void main() {
   vec3 rd = rayOf((gl_FragCoord.xy - vec2(0.0, u_top)) * 2.0), cp;
   vec2 t = sphere(u_pC, rd, u_Rg, cp);
@@ -2788,17 +2792,23 @@ void main() {
     // The sun's height and the land's, as slopes.
     float flat2 = sqrt(max(1.0 - m * m, 1e-6)), sun = m / flat2, wide = max(u_sunP[s].w, 0.005) / (flat2 * flat2), most = -1.0, by = 1.0;
     vec3 to = u_pFrame * ((l - m * n) / flat2);
-    float d = u_pace.x * max(u_land.x, 2.0 * foot);
+    // Strides of a dot of the heights, farther out longer, until nothing beyond can stand higher.
+    float stride = u_pace.x * max(u_land.x, 2.0 * foot), d = stride, round = stride;
     for (int i = 0; i < u_paces; i++) {
-      float k = mix(u_land.w, u_land.z, exp(-d / (4.0 * u_land.x))), drop = d / (2.0 * u_Rg);
-      if ((u_land.y - h0) * k / d - drop < max(most, sun - wide)) break;      // (nothing from here on can stand higher)
-      float a = d / u_Rg;
-      float high = (highAt(b0 * cos(a) + to * sin(a), max(log2(0.3 * d / u_land.x), lod0)) - h0) * k / d - drop;
-      if (high > most) { most = high; by = d; }
-      d *= u_pace.y;
+      float high = against(b0, to, h0, d, max(log2(0.7 * stride / u_land.x), lod0));
+      if (high > most) { most = high; by = d; round = stride; }
+      if ((u_land.y - h0) * steeper(d) / d - 0.5 * d / u_Rg < max(most, sun - max(wide, 0.5 * sun * u_land.x / d))) break;
+      stride = max(stride, u_pace.y * d); d += stride;
     }
-    // (The edge as soft as the star is wide, and at least as the heights are: half a dot of them to either side.)
+    // The edge as soft as the star is wide, and at least as the heights are: half a dot of them to either side. Where it may lie, a closer look round
+    // the highest place, for the crest that lies between two strides (without it a shadow's end was bitten in steps).
     wide = max(wide, 0.5 * max(sun, 0.0) * u_land.x / by);
+    if (most < sun + wide && most > sun - 0.4 * abs(sun) - wide) for (int i = 0; i < u_looks; i++) {
+      round *= 0.5;
+      float lod = max(log2(1.4 * round / u_land.x), lod0), back = by - round, on = by + round, hb = against(b0, to, h0, back, lod), ho = against(b0, to, h0, on, lod);
+      if (hb > most) { most = hb; by = back; }
+      if (ho > most) { most = ho; by = on; }
+    }
     float left = 1.0 - low * (1.0 - smoothstep(-wide, wide, sun - most));
     if (s == 0) o.r = left; else if (s == 1) o.g = left; else o.b = left;
   }

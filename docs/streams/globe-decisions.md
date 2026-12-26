@@ -3,6 +3,24 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1227. A low star over mountains in the Windows check; shadows end clean; nothing slower to prepare (26 December 2026)
+
+**Why.** The new light had been seen in the test browser alone. A straight range of the check's own, whose shadows plain sums can foretell, showed at once what
+my planets' rugged land had hidden.
+
+**The check** (`e2e/globe-land-card.ts`, in `e2e/globe-direct3d.e2e.ts`; alone by `[globe: land]` in a commit's message, a minute and a half here). Three planets of one kind each, every view held
+against the same without it, each count with a least and a most: *a range* 2 to 8 km high, its star 8 degrees up: the picture darker by its shadows, at the least by the sums at its true
+height, at the most at 2.5 times (as steep as the globe draws slopes); *a sea*: how much the star's picture burns out, and that it stands where a mirror must have it; *ice* toward a star 10 degrees
+high: how much lighter by its sheen.
+
+**What it showed**: the shadows' far ends were bitten in steps, with small dark islands beyond. The walk toward the star took long strides and stopped before the last of them. **Now**: strides
+of one dot of the heights, farther out longer; the walk ends after a reading, not before; and where an edge may lie, three closer looks round the highest place. One to three readings
+more a dot, near an edge alone. Held against the exact answer behind that range (8 degrees): wrong by 0.4 % of the light a dot, before 5 %.
+
+**Windows' compiler** (the trial in `kit/direct3d`): D1221, D1225 and D1226 had made the program an invented planet opens with half as slow again to prepare. The clouds' lumps are now written out once, in a
+loop whose end is told, and every kind asks for its rings once a dot (D1122 did so for some). 9.7 s there, before this step 9.8; with the clouds' height 18.5 (17.7);
+the Earth's 8.2 (7.9); the shadows' own program 0.14.
+
 ### D1226. Small clouds close in: no round puffs, no weave, on own planets and on the real Earth (26 December 2026)
 
 **Why.** From low orbit straight down small clouds were balls of one size, strung in rows and columns; from some 1,500 to 3,000 km a field looked woven

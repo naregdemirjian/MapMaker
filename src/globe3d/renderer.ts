@@ -455,8 +455,9 @@ export class GlobeRenderer {
     gl.uniform2f(u('u_far'), SHADES_FAR[0] * high.cell * dots, SHADES_FAR[1] * high.cell * dots);
     // (Close by as much steeper as its slopes are drawn: a dot of the heights is wider than the slopes it holds. Far off as high as it is.)
     gl.uniform4f(u('u_land'), high.cell, high.top, f.look.relief * high.tall, f.look.relief * high.tall * 0.4);
-    const paces = 12, first = 0.8, reach = Math.sqrt(2 * Rg * high.top * high.tall) / high.cell;
-    gl.uniform1i(u('u_paces'), paces); gl.uniform3f(u('u_pace'), first, Math.max(1.2, Math.pow(reach / first, 1 / (paces - 1))), high.tall);
+    const first = 1, longer = 0.16, reach = Math.sqrt(2 * Rg * high.top * high.tall) / high.cell;
+    let paces = 1; for (let d = first; d < reach && paces < 24; paces++) d += Math.max(first, longer * d);
+    gl.uniform1i(u('u_paces'), paces); gl.uniform1i(u('u_looks'), 3); gl.uniform3f(u('u_pace'), first, longer, high.tall);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return [w, h, IH];

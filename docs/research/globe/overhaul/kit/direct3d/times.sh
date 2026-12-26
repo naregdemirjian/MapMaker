@@ -11,7 +11,7 @@ if [ ! -f "$work/fxc.exe" ]; then
 fi
 node --disable-warning=ExperimentalWarning "$here/texts.ts" "$file" "$work/out" "$@"
 cd "$work"
-for k in "$@"; do for p in air scene; do b=out/$p-$k
+for k in "$@"; do for p in air scene; do b=out/$p-$k; [ -f $b.frag ] || continue
   glslangValidator -G --auto-map-locations --auto-map-bindings -S frag -o $b.spv $b.frag > $b.log
   spirv-cross --hlsl --shader-model 50 $b.spv --output $b.hlsl
   sed -i -E 's/ : register\([a-z0-9]+\)//' $b.hlsl

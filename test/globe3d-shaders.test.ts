@@ -248,6 +248,8 @@ test('every world\'s rings are drawn by one rule, soft by the dots of the pictur
   }
   // Saturn's own colours (its picture's) for Saturn; another world's in the colour chosen.
   assert.match(compositeShader('planetBalls'), /u_hasRingTex > 0\.5 && u_ringTint < 0\.5 \? vec3\(-1\.0\) : u_ringCol/);
+  // (D1227) ...and each program asks for them once for a dot: written out twice, Windows' compiler took a fifth longer.
+  for (const k of KINDS) if (SCENE_PARTS[k].includes('RINGS')) assert.equal((compositeShader(k).match(/= ringAt\(/g) ?? []).length, 1, k);
 });
 
 test('small clouds close in stand in no rows and are no balls: each size of lumps in a lattice of its own turn, its space bent (D1226)', () => {
@@ -263,7 +265,7 @@ test('small clouds close in stand in no rows and are no balls: each size of lump
   assert.match(src, /cloudCells\(cloudBent\(q\), d\)\.x/);
   for (const k of KINDS) if (SCENE_PARTS[k].includes('CLOUDS')) {
     const s = compositeShader(k), fine = s.slice(s.indexOf('float cloudFine('), s.indexOf('float cloudFine(') + 2600);
-    assert.equal((fine.match(/cloudLump\(/g) ?? []).length, 3, k);
+    assert.equal((fine.match(/cloudLump\(/g) ?? []).length, 1, `${k}: written out once, in a loop whose end is told`);
     assert.ok(!/q\.yzx \* 2\.4/.test(s), `${k}: a lattice along the axes of the one before`);
   }
 });
