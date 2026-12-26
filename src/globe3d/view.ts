@@ -7,7 +7,7 @@ import type { Vec3 } from './astro.ts';
 import { GlobeRenderer, OWN_PICTURE, OWN_PICTURES, QUICK, SHARP, STILL, sceneOf, type Frame, type Mat3, type OwnDraw, type Quality, type Slot, type Vec4 } from './renderer.ts';
 import type { SceneKind } from './shaders.ts';
 import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera, type FrameOptions, type LightOptions } from './scene.ts';
-import { darkTarget, darkMost, darkMore, easeEye, EYE_HOLDS, NIGHT_SHOWN, LAMP_FILM, GLASS_FILM, GLASS_SHOWN } from './light.ts';
+import { darkTarget, darkMost, darkMore, groundOpen, easeEye, EYE_HOLDS, NIGHT_SHOWN, LAMP_FILM, GLASS_FILM, GLASS_SHOWN } from './light.ts';
 import { DAY_ROWS, DAY_STEPS, declinationAt, glows, monthsAt, noonK, placePicture, storedHeat, type HeatSpec } from './heat.ts';
 import { prepareSteps, prepareWeather, weatherSteps, type Weather, type WeatherFields, type WeatherSpec } from './weather.ts';
 import { WeatherMaker, cloudPictureWidth, type CloudJob } from './weather-gl.ts';
@@ -258,7 +258,7 @@ export class GlobeView {
    * (the meter's last word); the setting the picture on the screen was drawn with, and which frames the meter was
    * asked about and has answered for (by their count).
    */
-  private eye = { stops: 0, target: 0, shown: 0, asked: -1, read: -1, askedSharp: false };
+  private eye = { stops: 0, target: 0, shown: 0, asked: -1, read: -1, askedSharp: false, day: 0 };
   /** (D1001) The same for a film, on the film's own clock: its last frame, the eye's setting in it and where it was heading. */
   private filmEye: { i: number; stops: number; target: number } | null = null;
   /**
@@ -1611,13 +1611,15 @@ export class GlobeView {
     const all = this.glowing() ? most + darkMore(this.world().light(A.moment(new Date(time)).jdTT), solar) : most;
     return this.sys ? all * this.sys.by(view, time) : all;
   }
+  /** (D1254) How far day stands over a camera on the ground (light.ts groundOpen goes by it). */
+  private dayOver(f: Frame, view: C.View): number { return C.altitude(view) <= Ground.STANDS_KM ? f.under : 0; }
   /**
    * (D1001) Where the eye should head after a reading; the same, unless the reading asks for clearly more or less (or
    * for the day's setting again). A reading of a quick frame (drawn while something moves) must ask for much more or
    * less: it reads a little otherwise than the sharp frame that follows, and the two would send the eye to and fro.
    */
-  private eyeHeading(peak: number, used: number, heading: number, sharp = true, most = this.eyeMost()): number {
-    const t = darkTarget(peak, used, most);
+  private eyeHeading(got: { peak: number; mid: number }, used: number, heading: number, day: number, sharp = true, view: C.View = this.view, time = this.settings.time): number {
+    const t = Math.max(groundOpen(day, view.fov, got.mid / Math.pow(2, used)), darkTarget(got.peak, used, this.eyeMost(view, time)));
     return Math.abs(t - heading) > (sharp ? EYE_HOLDS : 4 * EYE_HOLDS) || (t === 0 && heading !== 0 && sharp) ? t : heading;
   }
 
@@ -1724,7 +1726,7 @@ export class GlobeView {
     const got = r.meterPoll();
     if (this.settings.camera !== 'eye') { e.stops = e.target = 0; return false; }
     // (D1169) On a flight it closes to the day's setting and reads nothing: the sky would pump as stars and worlds go by.
-    if (this.sys?.flight) { e.read = e.asked; e.target = 0; } else if (got) { e.read = e.asked; e.target = this.eyeHeading(got.peak, got.tag, e.target, e.askedSharp); }
+    if (this.sys?.flight) { e.read = e.asked; e.target = 0; } else if (got) { e.read = e.asked; e.target = this.eyeHeading(got, got.tag, e.target, e.day, e.askedSharp); }
     if (e.stops === e.target) return false;
     e.stops = easeEye(e.stops, e.target, dt);
     // (D1174) A little more or less asked for by a sharp picture at rest: eased in sharp pictures, however few a second, for nothing
@@ -1765,9 +1767,9 @@ export class GlobeView {
       const f = this.frame(w, h, view, time, stops, { wide: W });
       if (!f.meter) return 0;
       r.render(f, { ...SHARP, scale: 1 });
-      const peak = r.meterNow();
-      if (peak === null) return stops;
-      const t = darkTarget(peak, stops, this.eyeMost(view, time));
+      const got = r.meterNow();
+      if (!got) return stops;
+      const t = Math.max(groundOpen(this.dayOver(f, view), view.fov, got.mid / Math.pow(2, stops)), darkTarget(got.peak, stops, this.eyeMost(view, time)));
       if (Math.abs(t - stops) < 0.05) return t;
       stops = t;
     }
@@ -1863,6 +1865,7 @@ export class GlobeView {
     const quality = allSteps(this.view, sharp ? { ...SHARP, scale: 1 } : { ...QUICK, scale: this.scale });
     const seen = this.seen();
     const frame = this.frame(W, H, seen, this.settings.time, this.eye.stops, { scale: quality.scale });
+    this.eye.day = this.dayOver(frame, seen);
     this.renderer.render(frame, quality, this.renderer.software && sharp ? 8 : 1);
     this.renderer.mark();
     this.pictured = w.id;
@@ -2202,7 +2205,7 @@ export class GlobeView {
     else eye = { i, stops: easeEye(eye.stops, eye.target, 1 / f.fps), target: eye.target };
     const frame = this.frame(f.W, f.H, view, time, eye?.stops ?? 0, { scale: q.scale });
     r.render(frame, q, Math.max(1, Math.ceil((f.W * f.H * q.scale * q.scale) / (r.software ? 0.25e6 : 2e6))));
-    if (eye && frame.meter) { const peak = r.meterNow(); if (peak !== null) eye.target = this.eyeHeading(peak, eye.stops, eye.target, true, this.eyeMost(view, time)); }
+    if (eye && frame.meter) { const got = r.meterNow(); if (got) eye.target = this.eyeHeading(got, eye.stops, eye.target, this.dayOver(frame, view), true, view, time); }
     this.filmEye = eye;
     const drawn = { view, time, at: C.projector(view, f.W, f.H), far: this.farCamera(view, time) };
     if (this.sys) this.settings = { ...this.settings, time: was };

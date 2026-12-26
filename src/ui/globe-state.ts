@@ -1497,19 +1497,27 @@ async function filmSees(v: GlobeView, reel: Reel): Promise<void> {
   filmNote({ prep: reel.say });
   v.filmRests(reel.go);
   const t0 = performance.now(), drawn = v.drawn;
+  let calm = t0;
   for (;;) {
     await new Promise((r) => window.setTimeout(r, 80));
     if (filmStop || view !== v) throw new Error(STOPPED);
     // (A hand on the globe meanwhile, or another world chosen: back to the film's.)
     if (v.at !== reel.at) reel.go();
-    const waits = state.invented.waiting;
+    const waits = state.invented.waiting ?? finerSoon(v), now = performance.now();
     if (waits && state.film.prep !== waits) filmNote({ prep: waits });
-    const long = performance.now() - t0;
-    if (long > 600_000 || (long > 700 && v.drawn > drawn && !waits && v.resting && v.settled())) break;
+    // (Quiet for so long that a ground just made, which is asked for up to 0.4 s later, would be on its way.)
+    if (waits || !v.resting || !v.settled() || v.drawn <= drawn) calm = now;
+    if (now - t0 > 600_000 || now - calm > 700) break;
   }
   await heatComing;
   await weatherComing;
   v.filmGoesOn();
+}
+
+/** What the world the camera is at still waits for though it is shown already: its land in detail being read, or the colours of that (the coarse ones of its history meanwhile). Null: nothing. */
+function finerSoon(v: GlobeView): string | null {
+  const sys = systemNow(state.settings.sizes), map = sys && v.at !== null ? wornMap(sys, v.at) : null, space = map ? store.world?.get('map_space', map) : null, def = space ? simOf(space) : null;
+  return space && def && (store.reliefState(def) === 'loading' || store.groundMaking(def)) ? `${space.name}: its colours are being made…` : null;
 }
 
 /** For the studio's tests: the globe's frames drawn so far (a new one has been drawn when this has grown). */

@@ -128,6 +128,8 @@ export interface Frame {
   starsTrue: { k: number; invAt: number; power: number; floor: number } | null;
   /** (D1001) The eye's camera: the frame's brightest lit thing is measured (`meterBegin`, `meterNow`). */
   meter: boolean;
+  /** (D1254) How far day stands over a camera low in the world's air (0: from space, by night, without air; 1: broad day on its ground). */
+  under: number;
   /**
    * (D1024) A small star's face in the picture (its middle, from the left and from below, and the stretch about it
    * that is its own: all in widths of the picture): the meter reads it apart from what is lit beside it (light.ts besideStar).
@@ -1364,31 +1366,35 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   }
 
   // ---------------------------------------------------------------- the eye's meter (D1001)
-  private meterPeak(px: Uint8Array, n: number, of: GlobeRenderer['meterOf']): number {
-    const light = (v: number) => Math.pow(2, (v / 255) * 64 - 40), known = n === of.w * of.h;
-    let top = 0, near = 0;
+  private meterSays(px: Uint8Array, n: number, of: GlobeRenderer['meterOf']): { peak: number; mid: number } {
+    const light = (v: number) => Math.pow(2, (v / 255) * 64 - 40), known = n === of.w * of.h, bins = new Uint16Array(256);
+    let top = 0, near = 0, at = 0;
     for (let i = 0; i < n; i++) {
       const v = px[4 * i] + px[4 * i + 1] / 255;
+      bins[px[4 * i]]++;
       // (D1024) A star's face and the stretch about it (a dot of this small picture more: each is the brightest of its patch). (D1120: any star's.)
       if (known && of.stars.some((s) => Math.hypot((i % of.w) + 0.5 - s.x * of.w, Math.floor(i / of.w) + 0.5 - s.y * of.h) < s.r * of.w + 1.2)) near = Math.max(near, v);
       else top = Math.max(top, v);
     }
-    if (!of.stars.length) return light(top);
+    // (D1254) The middle of its patches: as many are brighter as darker (to a quarter of a stop).
+    for (let k = bins[0]; k * 2 < n && at < 255;) k += bins[++at];
+    const mid = light(at + 0.5);
+    if (!of.stars.length) return { peak: light(top), mid };
     const open = Math.pow(2, of.stops);
-    return besideStar(light(top) / open, light(near) / open) * open;
+    return { peak: besideStar(light(top) / open, light(near) / open) * open, mid };
   }
   /**
-   * The brightest lit thing in the frame just drawn (the picture's numbers; a frame made with `meter`), read at once:
-   * waits for the card, so for stills and films only. Null where the frame kept no meter.
+   * The brightest lit thing in the frame just drawn (`peak`, the picture's numbers; a frame made with `meter`) and how bright
+   * the middle of it is (`mid`), read at once: waits for the card, so for stills and films only. Null where the frame kept no meter.
    */
-  meterNow(): number | null {
+  meterNow(): { peak: number; mid: number } | null {
     const t = this.meterT, gl = this.gl;
     if (!t || !this.meterDrawn) return null;
     const px = new Uint8Array(t.w * t.h * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
     gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return this.meterPeak(px, t.w * t.h, this.meterOf);
+    return this.meterSays(px, t.w * t.h, this.meterOf);
   }
   /**
    * The same without waiting: asks the card for the meter of the frame just drawn (`tag`: what the caller wants back
@@ -1412,20 +1418,20 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   }
   /** Whether a reading is on its way back. */
   get meterPending(): boolean { return !!this.meterRead; }
-  meterPoll(): { peak: number; tag: number } | null {
+  meterPoll(): { peak: number; mid: number; tag: number } | null {
     const m = this.meterRead, gl = this.gl;
     if (!m) return null;
     const st = gl.clientWaitSync(m.sync, 0, 0);
     if (st === gl.TIMEOUT_EXPIRED) return null;
     this.meterRead = null;
     gl.deleteSync(m.sync);
-    let out: { peak: number; tag: number } | null = null;
+    let out: { peak: number; mid: number; tag: number } | null = null;
     if (st !== gl.WAIT_FAILED) {
       const px = new Uint8Array(m.n * 4);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, m.buf);
       gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      out = { peak: this.meterPeak(px, m.n, m.of), tag: m.tag };
+      out = { ...this.meterSays(px, m.n, m.of), tag: m.tag };
     }
     gl.deleteBuffer(m.buf);
     return out;

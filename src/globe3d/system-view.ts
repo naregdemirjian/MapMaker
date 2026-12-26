@@ -773,10 +773,14 @@ export function pressedOn(c: Cam, W: number, H: number, discs: readonly Disc[], 
   // (A moon before or beside its planet's disc is meant when the pointer is on it, small as it is.)
   return by?.id ?? hit?.id ?? null;
 }
-/** Whether a body stands before a place as the camera sees it. */
+/**
+ * Whether a body stands before a place as the camera sees it. (From afar its outermost fiftieth hides nothing: a world whose middle is
+ * just behind the edge is half seen still. (D1254) From near its ground so much less: from the ground, worlds up to 11° under
+ * the horizon had their names written on the land.)
+ */
 export function hidden(eye: Vec3, p: Vec3, discs: readonly Pick<Disc, 'at' | 'R'>[], but?: Pick<Disc, 'at' | 'R'>): boolean {
   const v = sub(p, eye), l = len(v), u = scale(v, 1 / l);
-  return discs.some((d) => { if (d === but) return false; const w = sub(d.at, eye), b = dot(w, u); return b > 0 && b < l && len(sub(w, scale(u, b))) < d.R * 0.98 && len(sub(p, d.at)) > d.R; });
+  return discs.some((d) => { if (d === but) return false; const w = sub(d.at, eye), b = dot(w, u); return b > 0 && b < l && len(sub(w, scale(u, b))) < d.R - 0.02 * Math.min(d.R, Math.max(0, len(w) - d.R)) && len(sub(p, d.at)) > d.R; });
 }
 
 /** A body that would have its name on the picture: where it is, half its disc's width and height, the name's size (dots), and how much it counts (the less the sooner). */

@@ -311,6 +311,9 @@ test('from outside: every orbit in the picture, close about it; places, orbits\'
     assert.ok(edges.some((r) => Math.abs(r - o.out) < 0.01 * o.out + 0.5), `case ${k}: ${edges} against ${o.out}`);
   }
   assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [50, 0, 0], R: 10 }]), true); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [150, 0, 0], R: 10 }]), false); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [-50, 0, 0], R: 10 }]), false);
+  // (D1254) Standing on a world: a moon a degree under the horizon is behind the ground, one a degree over it is not.
+  const over = (up: number): [number, number, number] => [6371.5 + 384400 * Math.sin((up * Math.PI) / 180), 384400 * Math.cos((up * Math.PI) / 180), 0], ground = [{ at: [0, 0, 0] as [number, number, number], R: 6371 }];
+  assert.equal(V.hidden([6371.5, 0, 0], over(-2), ground), true); assert.equal(V.hidden([6371.5, 0, 0], over(1), ground), false);
 });
 
 test('a body counts as in the picture whenever some of it can be there; its disc is the oval the lens makes of it', () => {

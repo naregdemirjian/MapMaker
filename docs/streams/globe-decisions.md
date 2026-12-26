@@ -3,6 +3,20 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1254. By day it is day on the ground; no dust; step 10 as a whole (26 December 2026)
+
+**Why.** With fresh eyes the ground by day was the worst picture left: the star 39° up over the user's own planet, and the land lay as at late dusk. The eye's camera goes by the brightest thing in the picture, as
+from space, where that is a cloud; on the ground one arc of rings or one cloud held it shut.
+**What.** Standing on a world by day the eye goes by the middle of the picture: as many patches are brighter as darker (the meter's own small reading, nothing new is drawn). It opens until that middle is as bright as
+0.16 (white ground under the star: 0.32), by 2.2 stops at most: a dark sea under a clear sky all of it, ice next to nothing. Not with a star in the picture or just outside it, which sets the eye as before (a sunset lost
+its gold when it was opened: tried, seen, not kept), nor through a long lens, by night, without air, from space, or with the other two cameras. Every number of the 376 kept views is as it was.
+**Tried**: a fixed step of 1.2, 1.9 and 2.6 stops: 1.2 is still dusk, 1.9 to 2.6 a clear day, but any fixed step burns ice white.
+**Names**: from the ground a world up to 11° under the horizon had its name written on the land. The rule for what hides a world now goes by how near the camera is to the ground.
+**Films** (D1253) wait for the finer colours of a world's own land too, and say so; a film begun in the first quarter of a minute showed the coarse ones first.
+**Dust of dry worlds (idea 14): one trial, left out.** Dust from dry, low land (by the planet's own colours and heights), carried 2,000 km down the wind of its belt, standing still, thicker toward the rim. Beside NASA's
+Sahara of 16 June 2020 and Mars it was not better: over the Sahara it only veils the ground and tints the sea off Africa mauve, on a dry planet of the user's it draws streaks like brush strokes, and the app's Sahara without it is
+nearer to the photograph. Nothing of it is in the app; the sheet: `docs/research/globe/overhaul/step10/dust-not-kept.jpg`.
+
 ### D1253. Three ready films of an own system, and an eclipse left comes back (26 December 2026)
 
 **Why.** Idea 32: the flights, the year and the eclipses are there to be looked at, but a film could only stand still, go round one world or out to the galaxy.

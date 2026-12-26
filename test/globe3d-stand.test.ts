@@ -89,3 +89,15 @@ test('by day the air hides the stars from the ground; from space, by night, with
   assert.ok(G.starsByDay(m, [m.Rg + 0.27, 0, 0], sun(56)) < 0.05, 'Mars by day'); assert.equal(G.starsByDay(m, [m.Rg + 200, 0, 0], sun(56)), 1, 'over Mars');
   assert.equal(G.starsByDay(a, at(0.5), () => []), 1, 'no sun');
 });
+
+test('(D1254) day all round a camera on the ground that looks away from its suns; none of it with one in the picture', () => {
+  const at = (x: number, y = 0, up = 0.5, S = 1) => ({ at: [x, y] as const, up, S });
+  assert.equal(G.awayFromSuns(1, 0.7, [{ at: null, up: 0.5, S: 1 }]), 1, 'the sun behind it');
+  assert.equal(G.awayFromSuns(1, 0.7, [at(0.1)]), 0, 'in the picture'); assert.equal(G.awayFromSuns(1, 0.7, [at(-0.5)]), 0, 'at its edge');
+  const by = G.awayFromSuns(1, 0.7, [at(0, 0.425)]); near(by, 0.5, 1e-9, 'half a seventh over its upper edge');
+  assert.equal(G.awayFromSuns(1, 0.7, [at(0.7)]), 1, 'well beside it');
+  assert.equal(G.awayFromSuns(0.4, 0.7, [at(0.7)]), 0.4, 'at dusk as much as the day is');
+  assert.equal(G.awayFromSuns(1, 0.7, [at(0.1, 0, -0.1)]), 1, 'under the horizon, behind the ground');
+  assert.equal(G.awayFromSuns(1, 0.7, [{ at: null, up: 0.5, S: 1 }, at(0, 0, 0.5, 0.25)]), 0, 'a second sun in it');
+  assert.equal(G.awayFromSuns(1, 0.7, [{ at: null, up: 0.5, S: 1 }, at(0, 0, 0.5, 0.001)]), 1, 'a far companion, a bright star of the day');
+});
