@@ -112,6 +112,22 @@ test('home again: a flight from the galaxy to a world ends as any flight to it; 
   assert.ok(n < 200, `${n} turns of the wheel`); assert.ok(off(sys.cam(view, T).fwd, sub(st.at, sys.cam(view, T).eye)) < 2, 'the world is before it');
 });
 
+test('a view kept with what it is told from is the same picture again, at whatever moment of a way out or home it was kept', () => {
+  const a = new SystemCamera(told(LEVELS), 1002);
+  let view = at(a, 1002);
+  for (const to of [-2, -3, 1002]) {
+    assert.ok(a.fly(to, view, T, ASPECT));
+    const seconds = a.flight!.f.seconds;
+    for (const share of [0.01, 0.3, 0.6, 0.9, 0.99, 1]) {
+      view = a.step(share * seconds - (a.flight?.t ?? 0) + (share === 1 ? 0.01 : 0), T);
+      const x = a.cam(view, T), y = new SystemCamera(told(LEVELS), a.base).cam(view, T);
+      near(len(sub(x.eye, y.eye)) / len(x.eye), 0, 1e-12, `to ${to} at ${share}: the eye`); near(len(sub(x.fwd, y.fwd)), 0, 1e-12, `to ${to} at ${share}: the look`);
+      assert.ok(len(x.eye) < a.reach * 1.001, 'within the links');
+    }
+    assert.equal(a.flight, null); assert.equal(a.base, to);
+  }
+});
+
 test('the wheel goes out from a world to the end of the links and back, one step after the other the same way, and no further', () => {
   const sys = new SystemCamera(told(LEVELS), 1002), st = sys.stand(T, 1002); let view = at(sys, 1002), d = len(sub(sys.cam(view, T).eye, st.at)); const d0 = d; let n = 0;
   for (; n < 400; n++) { const v = sys.zoomed(view, -1, T), e = len(sub(sys.cam(v, T).eye, st.at)); if (e < d * 1.0001) break; assert.ok(e / d < 3.75, `a step ${e / d} times further`); d = e; view = v; }

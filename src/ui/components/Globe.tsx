@@ -178,7 +178,8 @@ export function GlobePanel() {
               <button className={`small ${sheet === 'films' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'films' ? null : 'films')} title="Save pictures and films; drawing quality; speed test" data-testid="globe-open-films">Pictures and films</button>
             </div>
             {/* (D551, planets-64) Shown while the pointer is over the globe or it moves. */}
-            {st && g.ready && <div className={`globe-where ${st.kind === 'quick' ? 'moving' : ''}`} data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world, sys)}</div>}
+            {/* (D1191) Beside the help line of the first visits a long map's name goes on in a second line: the room kept free there is 260 dots wide. */}
+            {st && g.ready && <div className={`globe-where ${st.kind === 'quick' ? 'moving' : ''}`} style={sys && helpFull ? { maxWidth: 240, textAlign: 'right', textWrap: 'balance' } : undefined} data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world, sys)}</div>}
           </div>
   </>;
   return (

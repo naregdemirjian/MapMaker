@@ -70,7 +70,7 @@ export class SystemCamera {
   has(id: number): boolean { return id === OUTSIDE || this.wider.has(id) || (this.isStar(id) || this.sys.space.bodies.some((b) => b.id === id)) && !!this.course.stand(id, 0); }
   isStar(id: number): boolean { return this.sys.space.stars.some((s) => s.id === id); }
   /** (D1185) What a view is told from: what the camera is at; on the way to a map further out still the system's middle: from the map's own, light-years off, a world's place would be lost in the rounding. */
-  private get base(): number { return this.flight && this.at < OUTSIDE ? OUTSIDE : this.at; }
+  get base(): number { return this.flight && this.at < OUTSIDE ? OUTSIDE : this.at; }
   /** How what the camera is at stands in the space. */
   stand(time: number, id = this.base): V.Stand { return (id === OUTSIDE ? null : id < OUTSIDE ? this.wider.get(id) : this.course.stand(id, time)) ?? this.middle; }
   /** The camera in the space, of a view of what it is at; and back. */

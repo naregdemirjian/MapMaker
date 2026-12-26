@@ -563,6 +563,8 @@ export class GlobeView {
   }
   /** The body the camera is at, or flies to (OUTSIDE: the whole system; null: the globe shows a world alone), and whether it is on its way. */
   get at(): number | null { return this.sys?.at ?? null; }
+  /** (D1191) What `view` is told from: what the camera is at, but on the way to a map further out the whole system. A view kept with this one is the same picture again. */
+  get toldFrom(): number | null { return this.sys?.base ?? null; }
   get flying(): boolean { return !!this.sys?.flight; }
   /** The camera in the space as the picture on the screen has it (for what the app draws over it), with the light its eye is set for and how far it has opened. Null: no system is drawn. */
   inSystem(view: C.View = this.seen(), time = this.settings.time): InSystem | null {
@@ -1199,6 +1201,8 @@ export class GlobeView {
   goTo(v: C.View, now = false, ms = 1600): void {
     this.stopPath();
     this.stopFlight();
+    // (D1191: a view kept from farther out than the links lead now: all of what the camera is at.)
+    if (this.sys && C.altitude(v) > this.sys.top(this.settings.time) * 1.001) v = this.sys.arrival(this.sys.at, this.view, this.settings.time, this.aspect());
     if (now) { this.anim = null; this.view = v; this.viewMoved(); } else { this.anim = { from: this.view, to: v, t0: performance.now(), ms }; this.cameraMoves(); }
     this.touch();
   }
