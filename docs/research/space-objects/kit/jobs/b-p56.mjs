@@ -1,0 +1,34 @@
+import { readFileSync } from 'node:fs';
+const S = process.env.SCRATCH, pic = (f) => `data:image/png;base64,${readFileSync(S + 'draw/' + f).toString('base64')}`;
+export default async ({ page, wait, shot, store }) => {
+  await page.evaluate(readFileSync(S + 'kit/mock.js', 'utf8')); await page.evaluate(() => window.mock.clean()); await page.mouse.move(1740, 900); await store(() => { const s = window.__mapmaker.store; s.openMap(s.world.all('map_space').find((x) => x.name === 'The Asta system').id); s.set({ selection: null }); }); await wait(900);
+  // ---- an own station in a system's list and map
+  await page.evaluate(() => {
+    const m = window.mock; m.clean(); const cv = [...document.querySelectorAll('canvas')].find((c) => c.getBoundingClientRect().height > 600 && c.offsetParent), g = m.over(cv), [x, y] = [1155, 457];
+    g.fillStyle = '#010203'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.fillStyle = '#d5dbe3'; g.beginPath(); g.moveTo(x, y - 5.2); g.lineTo(x + 5.2, y); g.lineTo(x, y + 5.2); g.lineTo(x - 5.2, y); g.fill();
+    const bar = document.querySelector('[data-testid=own-bar]'), b = bar.lastElementChild.cloneNode(true); b.textContent = '+ Object'; b.classList.add('mock-add'); bar.append(b);
+    const list = document.querySelector('[data-testid=own-list-add-moon]'), c = list.cloneNode(true); c.textContent = '+ Object'; c.classList.add('mock-add'); list.after(c);
+    const r = document.querySelector('[data-testid="own-row-Halcyon Station"]'); r.querySelector('.muted').textContent = ' · station, 2.9 au'; const w = r.querySelector('.swatch'); w.innerHTML = ''; w.style.cssText = 'background:#d5dbe3'; w.style.transform = 'rotate(45deg) scale(.72)'; r.classList.add('sel');
+    for (const e of document.querySelectorAll('.prop-head')) if (e.textContent.trim() === 'Stars, planets and moons') e.lastChild.textContent = 'Stars, planets, moons, objects';
+    for (const e of document.querySelectorAll('.muted, p, div')) if (e.childElementCount === 0 && /1 star, 4 planets/.test(e.textContent)) e.textContent = 'Your own solar system: 1 star, 3 planets, 1 object';
+  });
+  await wait(250); await shot('p6', { png: true });
+  await page.evaluate((P) => { const w = document.querySelector('[data-testid="own-row-Halcyon Station"] .swatch'); w.style.cssText = `background:none;border:none;box-shadow:none;outline:none;width:22px;height:19px;margin:0 2px 0 -3px`; w.innerHTML = `<img src="${P}" style="width:22px;height:auto;display:block">`; }, pic('st-picture-small.png')); await wait(120); await shot('p6-own', { png: true });
+  // ---- the window where one is made, twice
+  await page.evaluate(() => window.mock.clean());
+  await page.getByTestId('own-add-planet').click(); await page.getByTestId('own-body-dialog').waitFor(); await wait(200);
+  await page.evaluate(() => {
+    const m = window.mock, back = document.querySelector('.modal-back'), one = back.querySelector('.modal');
+    const sel = (now, more = []) => `<select><option>${now}</option>${more.map((x) => `<option>${x}</option>`).join('')}</select>`, seg = (names, on) => `<span class="seg" role="group">${names.map((n, i) => `<button class="${i === on ? 'on' : ''}">${n}</button>`).join('')}</span>`;
+    const win = (body, x) => { const w = one.cloneNode(true); w.classList.add('mock-add'); w.querySelector('h2').textContent = 'Add an object'; const f = w.querySelector('.link-form'); f.innerHTML = body + '<div class="modal-actions"><button>Cancel</button><button class="primary">Add the object</button></div>'; w.querySelector('.link-form').style.paddingBottom = '2px'; Object.assign(w.style, { position: 'absolute', left: `${x}px`, top: '150px', transform: 'none', margin: 0, width: '470px' }); return w; };
+    const a = win(`<label>Name<input value="Ossa"></label><label>What it is${sel('Black hole')}</label><label>Mass, Suns<input value="10"></label><p class="muted small-note">Its dark middle looks 153 km across. Black holes left by stars weigh some 5 to 100 Suns; the giants in the middles of galaxies, hundreds of thousands to billions.</p><label>Gas falling in${seg(['None', 'A little', 'As much as it can'], 1)}</label><p class="muted small-note">The gas is what shines: as 320 Suns, nearly all of it X-rays. With none it is dark, and only the stars bent round it show it.</p><label>Its orbit${sel('In the middle of the system')}</label>`, 600);
+    const shape = (d, on) => `<button class="${on ? 'on' : ''}" style="width:34px;padding:4px 0"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">${d}</svg></button>`;
+    const b = win(`<label>Name<input value="Halcyon Station"></label><div class="own-orbit"><label>What it is${sel('Something of my own')}</label><label>What you call it<input value="station"></label></div><label>Shown as${seg(['A plain shape', 'A picture of mine…'], 0)}</label><div class="own-orbit"><label>Its shape<span class="seg">${shape('<circle cx="8" cy="8" r="5.5"/>')}${shape('<rect x="3" y="3" width="10" height="10"/>')}${shape('<path d="M8 2l6 6-6 6-6-6z"/>', 1)}${shape('<path d="M8 2.5l6 10.5H2z"/>')}${shape('<circle cx="8" cy="8" r="4.6" fill="none" stroke="currentColor" stroke-width="2.2"/>')}</span></label><label>Colour<input type="color" value="#d5dbe3"></label></div><div class="own-orbit"><label>True size across, km<input value="12"></label><label>Goes round${sel('Asta')}</label></div><label>Distance from it, au<input value="2.9"></label><p class="muted small-note">Once round in 4.9 years. Its size is far under a dot here, so it is drawn as a small sign; close to, on the globe, at its true size.</p><label class="check"><input type="checkbox"> It shines by itself</label>`, 1090);
+    const kinds = m.html(`<div class="mock-add" style="position:absolute;left:320px;top:311px;width:262px;background:#26272a;border:1px solid #46494f;border-radius:4px;padding:5px 0;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:13px">${[['Black hole', 1], ['Supermassive black hole'], ['Quasar'], ['Neutron star'], ['Pulsar'], ['Wormhole'], ['Something of my own']].map(([n, on]) => `<div style="padding:6px 12px;color:#e6ebf2;${on ? 'background:#1f3f66' : ''}">${n}</div>`).join('')}</div>`);
+    const cap = m.html('<div class="mock-add muted" style="position:absolute;left:320px;top:287px;width:262px;font-size:12.5px">The list “What it is”, opened</div>');
+    one.style.display = 'none'; back.append(a, b, kinds, cap);
+    const bar = document.querySelector('[data-testid=own-bar]'), o = bar.lastElementChild.cloneNode(true); o.textContent = '+ Object'; o.classList.add('mock-add'); bar.append(o); const list = document.querySelector('[data-testid=own-list-add-moon]'), q = list.cloneNode(true); q.textContent = '+ Object'; q.classList.add('mock-add'); list.after(q);
+  });
+  await wait(300); await shot('p5', { png: true });
+  await page.evaluate(() => { document.querySelector('.modal-back .modal').style.display = ''; window.mock.clean(); }); await page.keyboard.press('Escape');
+};

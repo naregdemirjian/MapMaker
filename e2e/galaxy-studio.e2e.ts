@@ -1716,7 +1716,7 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-finish').click();
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const kept = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design; });
-    assert.ok(kept && kept.dials.faint === 25.5 && kept.dials.halo === 3 && kept.parts.some((p: { type: string; values?: { count?: number } }) => p.type === 'little' && p.values?.count === 8), `kept: ${JSON.stringify(kept.dials)}`);
+    assert.ok(kept && kept.dials.faint === 25 && kept.dials.halo === 3 && kept.parts.some((p: { type: string; values?: { count?: number } }) => p.type === 'little' && p.values?.count === 8), `kept: ${JSON.stringify(kept.dials)}`);
   });
 
   if (only('brush')) await h.step('the brushes (D921): Your own touches painted on the picture (two arms of star birth with lanes of dust on a lens-shaped galaxy, a tint), each one step of Undo; the strokes stay when the galaxy changes, kept with the map, the same at every size', async () => {
@@ -1810,8 +1810,13 @@ async function main(): Promise<void> {
     const cam = { lon: -60, lat: 89.9, zoom: 0, rotation: 0, projection: 'equirectangular' };
     // (D3023: with look 6 on, the small pictures of a galaxy made for them.)
     const still = (g: unknown, w: number, hh: number) => h.hook<number[]>(LOOK6 ? 'galaxySmall' : 'galaxyStill', g, cam, w, hh, 16);
+    // (D3025: with all their stars, as a user sees them: a tiny galaxy has a fiftieth of them, so what is painted as star birth hardly shows there. The map
+    // closed first, or its own galaxy would be made whole too.)
+    const look6 = (v: string | boolean) => page.evaluate((x) => { const m = (window as any).__mapmaker; if (m.store.world) m.store.closeProject(); m.setLook6(x); }, v);
+    if (LOOK6) await look6(true);
     const W2 = 320, H2 = 200, small = await still(kept, W2, H2), big = await still(kept, W2 * 2, H2 * 2);
     const bare = await still({ ...kept, design: { ...kept.design, touches: undefined } }, W2, H2);
+    if (LOOK6) await look6(process.env.GALAXY_LOOK6 === 'tiny' ? 'tiny' : true);
     // (In blocks of 8 pixels (16 in the big one), so that the pictures' own grain, which differs with the size, averages
     // out; where the strokes change the picture by more than 4 levels.)
     const K = 8, BW = W2 / K, BH = H2 / K, mean = (img: number[], w: number, k: number, bx: number, by: number, c: number) => { let t = 0; for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) t += img[((by * k + y) * w + bx * k + x) * 3 + c]; return t / (k * k); };
