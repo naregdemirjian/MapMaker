@@ -319,6 +319,8 @@ area's next task.
   (software browser; D1167): the flat map drawn as one picture.
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
+  26 December: the globe's own lists are all free now (D1188, `near-free-50ly.json`); left are the star maps' three: `nearby-50ly.json`,
+  `hyg-50ly.json`, `hyg-100ly.json` (choices in D1188; kept maps hold their star numbers).
 
 ### D12008. A second Mac test build (25 December 2026)
 
