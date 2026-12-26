@@ -3,6 +3,44 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3029 (26 December 2026): every galaxy made from now on has the new look, kept ones keep theirs (step 6f, second part)
+
+**Why.** The user, 26 December: old galaxy maps stay as they are, "I just want the new ones" (`BRIEF_6F2.md`).
+
+**The switch** is built as the area's page had it (its table and what holds the rule: `docs/streams/galaxy.md`, "The switch"). `test/galaxy6-kept.test.ts` walks the whole table on a project really saved by eight versions before (`b6/save-kept.ts`). One thing simpler than planned: `On6` has no `of`; who has the look is one rule, always (`draws6`). **The starts' pictures** stand on their tiles the moment the page opens.
+
+**Faults seen with the new look on, mended** (looked at in the app, before and after):
+- *Barred, "fewer arms" showed more* (`b6-58`): with one arm, the second's births went to the short pieces all round it. One arm alone now has fewer births, fewer loose pieces and a dimmer disc between (`Shape6.lone`); so has the arms' slider at one. A kind past Sd, whose others have faded, is as it was.
+- *A map without a galaxy, and no word of one coming* (seen by the parent): a line at the map's foot counts ("Getting the galaxy ready… 40%"); a map opened again shows its own kept picture from above from the first second, as the Milky Way does (D3015).
+- *A map just made could stand empty for twenty seconds* (two runs of six): a small picture asked for on the page before, which nobody looked at any more, had the card for itself. Small pictures wait now until the map shows its galaxy with all its shapes: after 43 s, before 60 to 95 (`b6-60`).
+- *A slider beside a render, poster or film was not answered at all* (0 times in 24 s), and the render took 90 % longer: the page's own drawing was booked as the soft picture's cost, which so grew without end; and a drag over the finished galaxy's own place threw the soft picture away. Now every 3 to 4 s without a graphics card, the render 6 to 10 % longer.
+- *The zoomable picture* (2.38 levels from the render since D909's mark of 2): not the new look's making but its stars and grain, single dots, smudged by the tiles' compression. Tiles of these galaxies are kept closer (0.97; others as before, 0.92): 1.13.
+- *The picture from above* that a computer without 3D graphics shows was made for the studio's galaxies alone, and only if the map stayed open until it was done: now for every new galaxy that has none (*Make one now*, *Another galaxy*, a map closed too early), after the map's own picture, and 0.8 MB in place of 6 to 8.
+- *Small pictures* kept the one before under a new word until their own was made, which takes a second or more now: after half a second they say "Drawing…"; so does a poster's preview, which stood empty for a minute.
+- *A shot's small picture* lay under the map's names and rings, each as large as on the map (every map of space, before the switch too). *A project whose map is a galaxy* had no picture on its tile but the one taken as the window closes: now the map as it is on screen.
+- The bar under the studio's picture stood at nought and then was full: it tells how far the finished galaxy is. A render's, poster's and film's guessed time went by the old look's pace: they have their own now, by the rays they take. *Edit the galaxy…* as high as its neighbour (seen by the parent); *Winding* on the New map page stood under *Radius*. *Surprise me* is gone from the last comments.
+
+**Help's computer test** makes a new galaxy once, from letting go of a slider to its finished picture (two minutes at most, then "more than 2 minutes"), and says beside it what one of the look before takes; the time left counts the galaxies in (it said "less than a minute" for three).
+
+**What it is like to use**, at 1,916 x 1,118, **without a graphics card** (on one: not known, step 8), whole galaxies, nothing else running. There is always a galaxy to see and to work on, soft, then sharp; the studio says which, the map counts. Six variations come one by one, 28 s each.
+
+| | the first picture | with all its shapes | finished |
+|---|---|---|---|
+| the studio opened (there in 0.4 s) | 4 s | 37 s | 4 min 43 s |
+| a start chosen | 0.9 s | 31 s | 4 min 31 s |
+| a slider dragged: every 0.6 to 0.9 s; let go | 0.8 s | 31 s | 4 min 40 s |
+| a dial of light alone | 0.4 s | 16 s | 27 s |
+| *Use this galaxy*: the map | 0.8 s, the studio's finished one | | |
+| *Make one now* (the page just opened) | 7 s | 43 s | about 6 min |
+
+**Checked.** Types, all 2,832 tests, the build, on the joined code. The whole browser test with the new look, part by part (`stills`: 18 kept galaxies the same to the last byte), and the galaxy step of the shared one. `b6/studio.ts`, every stage, on the pages of D3027 (no program reads more than 9 pictures, D437). Looked at with a new galaxy and a kept one (`b6-59`): the New map page, the list of maps, the map, the studio, render, poster, film, shot, export, the projects page, the map without 3D, Help's computer test, and a planet's globe flown out along its links to the galaxy. Six galaxies before and now, each from above, aslant and from the side: `b6-54` to `b6-56`; the studio on three topics: `b6-57`; what a map shows meanwhile: `b6-60`.
+
+**The browser test's expectations changed.** Because a galaxy made at once is a studio galaxy now: in `studio` its arms, winding and pattern are open on the map, and the older galaxy with these fixed (there, in `keys` and in `face`) is made by the test itself (`keptSix`). Because of the look: the number it carries is 6 (`face`, `arms`); its picture from above comes after the map has opened, at `space.face` (`face`). The test runs with the new look and its small galaxies unless `GALAXY_LOOK6=off`. In the shared `workflows` one's own galaxy is a small one too (it had the look before). Not the look's doing: `shots` and `resume` open the Shots page themselves. New: `ride` ends on the project's picture, in `face` *Another galaxy* gets its own.
+
+**Shared files touched**: `commands.ts` (`setGalaxy`), `MapGallery.tsx`, `SpaceView.tsx`, `space-renderer.ts`, `PosterDialog.tsx`, `poster.ts` (an option), `map-pictures.tsx`, `thumbnail.ts`, `detail-test.ts`, `styles.css` (two unused rules), `main.tsx` (a comment), `workflows.e2e.ts`.
+
+**Not good enough, said plainly.** Without a graphics card a finished galaxy takes over four minutes and a small picture half a minute (the map's own in the list stays empty until the map's galaxy is finished): step 8. A kept galaxy in the shot editor holds the page some two minutes there, as before the switch. How long a new galaxy's render will take is not said until one was made on that computer. On *Barred* two faint smooth blue strokes stand near the ends of the bar. The example project's Milky Way has the look before (left alone: the user wants no work on it). **A fault outside the area, not touched**: the Export page of a project without shots tells of a button "+ Shot", which stands on the Shots page alone (`Presentation.tsx`).
+
 ## D3028 (26 December 2026): no "Surprise me" anywhere in the app
 
 **Why.** The user: "also get rid of the surprise me thing", then "nah i want all "surprise me" type things to be removed from the software".
