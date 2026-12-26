@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newDesign, designSet, designLock, designOf, shapeKeyOf, galaxyKeys, armsPart, designValue, type GalaxyDesign } from '../src/space/galaxy-design.ts';
-import { dialState, followKind, handOf, kindOf, workedOut, birthAt, KIND_DEFAULT, KIND_LINKS } from '../src/space/galaxy-links.ts';
+import { dialState, followKind, handOf, kindOf, kindStop, workedOut, birthAt, KIND_DEFAULT, KIND_LINKS } from '../src/space/galaxy-links.ts';
 import { galaxyOption, clampOption } from '../src/space/galaxy-options.ts';
 import { studioShape } from '../src/space/galaxy-shape.ts';
 import { volumeParams } from '../src/space/galaxy-content.ts';
-import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, surprise, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
+import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, FLEECY_START, LIVELY_STARTS, SIDE_STARTS, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, surprise, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
 
 const SIX = { seed: 4242, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
 const fresh = (): GalaxyDesign => newDesign(SIX, 7);
@@ -100,6 +100,14 @@ test('a start may give its bar a length of its own; a design without one is as b
   assert.equal(keyOf(fromDesign(fresh(), d)), keyOf(d));
   assert.equal(keyOf(designSet(designSet(d, 'bar', 0), 'bar', 1)), keyOf({ ...d, parts: designSet(designSet(d, 'bar', 0), 'bar', 1).parts }));
   assert.ok(variations(d, 1, 'lot').every((v) => v.design.dials.barHalf === long.barHalf));
+});
+
+test('a start is of the class its own line names, as the studio reads it from the kind (D3025)', () => {
+  // (Left out: "Like the Milky Way", the default kind, between Sb and Sbc; M82's class, no stop of the Kind dial; the starts whose lines name none.)
+  for (const s of [...SPIRAL_STARTS.filter((x) => x.id !== 'milky-way'), SOMBRERO_START, ...SMOOTH_STARTS, FLEECY_START, LIVELY_STARTS[0], ...SIDE_STARTS]) {
+    const named = /\(([SEI][^()]*?)1?\)$/.exec(s.about)?.[1], code = kindStop(kindOf(applyStart(fresh(), s))).code;
+    assert.equal(s.values.bar ? code.replace(/^[SI]/, '$&B') : code, named, s.id);
+  }
 });
 
 test('Surprise me follows real spirals and keeps locked dials; past nature only when asked (D913)', () => {

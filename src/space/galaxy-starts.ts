@@ -45,7 +45,7 @@ export const SPIRAL_STARTS: readonly GalaxyStart[] = [
   { id: 'milky-way', name: 'Like the Milky Way', like: 'the Milky Way', about: 'a barred spiral with four arms, about 100,000 light-years across (SBbc)', values: { kind: 3.25, bar: 1, arms: 4, size: 50000, seed: 41 } },
   { id: 'm51', name: 'Two bold arms', like: 'M51, the Whirlpool', about: 'two strong arms round a small middle, about 76,000 light-years across (Sbc)', values: { kind: 4, bar: 0, arms: 2, size: 38000, seed: 1014 } },
   { id: 'm101', name: 'Many arms', like: 'M101, the Pinwheel', about: 'many loose arms, about 170,000 light-years across (Scd)', values: { kind: 6, bar: 0, arms: 5, size: 85000, seed: 23, reach: 1.25 } },
-  { id: 'ngc1300', name: 'Barred', like: 'NGC 1300', about: 'a long bar with two arms from its ends, about 110,000 light-years across (SBbc)', values: { kind: 3.25, bar: 1, arms: 2, size: 55000, seed: 262 }, barHalf: 0.46 },
+  { id: 'ngc1300', name: 'Barred', like: 'NGC 1300', about: 'a long bar with two arms from its ends, about 110,000 light-years across (SBbc)', values: { kind: 3.6, bar: 1, arms: 2, size: 55000, seed: 262 }, barHalf: 0.46 },
   { id: 'm81', name: 'Big middle', like: 'M81', about: 'a big bright middle and tightly wound arms, about 90,000 light-years across (Sab)', values: { kind: 2, bar: 0, arms: 2, size: 45000, seed: 1251, middle: 2.8, start: 0.35, faint: 22.5 } },
   { id: 'ngc5907', name: 'Thin, from the side', like: 'NGC 5907', about: 'a thin disc seen edge on, about 150,000 light-years across (Sc)', values: { kind: 5.4, bar: 0, arms: 2, size: 75000, seed: 1611, thick: 0.05, lifted: 0.1 }, side: true },
 ];
