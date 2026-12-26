@@ -520,6 +520,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   moons at once) takes a tenth longer to prepare on Windows, never at the opening. **Found, older,
   and mended** (D1230): on Windows the real Earth in a system of one's own stood there as a plain ball until something moved; it is now the first picture seen,
   after 6.5 s on a machine that has never opened it (before, a ball after 12.2 s). **A guess**: a real card's speed.
+- 26 December 2026, 20:55 UTC: **the main session's judgement of step 9 (the ground in the light, joined at 090d8c9a): good,
+  it stays** (its sheet and the pictures of Windows run 52004911459 looked at); mountains' shadows are a quiet gain, the
+  maps' 10 km dots set the limit. **Started: step 10, the last**: films of an own system, a last look over the whole globe,
+  one trial of still dust (D1240 to D1254). Aurora and lightning left out.
 
 ## What the user asked for
 
