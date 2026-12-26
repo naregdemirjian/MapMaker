@@ -3,6 +3,42 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3024 (26 December 2026): the small galaxies: compact dwarf, ragged, starburst (step 6s)
+
+**Why.** After 6c these three were not good enough by the parent's eye (`BRIEF_6S.md`): a pale fog dotted with blue, star clouds strewn evenly over a carpet, a dim red disc. Their numbers had been mended twice already; so this time first the cause: one part after another turned off on the open bench, and the table written before anything was built (`CAUSES_6S.md`). Behind the tests' switch (`AS_SHIPPED` stays).
+
+**The cause.** A small galaxy was a large one drawn small. Three laws hold only for one as large and as dusty as the Milky Way: how much light dust throws about (39 parts of 100 of the dwarf's young light: a ball of mist), how thin hydrogen glows (a flat plate of it), and how the camera sets itself (by the mean of all places with young light, most of them faint skirts: the dwarf was exposed 21 times as long as a spiral, its body burnt grey). The births of each age had a pattern of their own, so their sum lay evenly. And the sky was developed with the galaxy's own exposure: large orange stars.
+
+**What is new** (laws of size in `galaxy6-light.ts`: nought from 21,000 light-years up, whole from some 10,000 down).
+- *Births* (`galaxy6-regions.ts`): in few, very unequal regions that hold all ages: one giant by the end of the body, others in a broken arc on one side, the rest nearly empty. A burst: two unequal knots on one long body, its loose end, a small patch by itself.
+- *Gas*: hardly any light thrown about by dust. The pink goes by the heaviest groups; the thin glow comes only where gas stands out against what lies on both sides of it, so in threads, loops and torn shells with dark between them.
+- *Layers* as many parsecs deep as in a great galaxy: from the side a lens, no plate.
+- *The camera* is set by all the galaxy's light, the burst too, which may burn white. *The sky* is exposed as behind any galaxy: few, small, pale stars.
+- *The starburst*: its disc shines by stars some hundred million years old, blue-white (M82's was lit by a burst before this one); the burst stands as deep as it is wide and its dust is thrown up in torn shreds. That is M82's own story, so it ends with its size (`takenIn`: whole at 18,500 light-years, nought from 38,000): in a large spiral the heart bursts in an ordinary disc.
+- *The tiniest with births all over* (Where stars are born): a crowd of single stars of every age, a few star clouds and lit clouds of gas.
+
+**Seen.** Finished pictures: beside their twins, before and now, `b6-29`; from above, the side and close in `b6-30`; three patterns of each `b6-31`. The dwarf and the ragged one are the same kind of thing as their twins at a glance; no two patterns are alike, none poor. The starburst passes from above and aslant (a blue-white disc, torn lanes), at M82's own low angle not wholly (below). Drafts: dials `b6-32`; painted and with a ring `b6-33`; Kind from 8 to 10, and the starburst from 18,500 to 38,000 light-years, without a jump `b6-35`. Small pictures `b6-34`. How much a dial changes a start's picture (mean of 255, before and now):
+
+| | Star birth 0.4 | Where stars are born 0.5 | Dust 0 | Dust 3 |
+|---|---|---|---|---|
+| compact dwarf | 21, 45 | 80, 45 | 0.6, 0.5 | 0.9, 0.9 |
+| ragged | 20, 25 | 13, 22 | 0.9, 4.2 | 1.5, 5.6 |
+| starburst | 9, 19 | 12, 12 | 4.9, 5.8 | 5.4, 6.2 |
+
+**Faults found on the way, mended.** (1) A black picture (the dwarf, pattern 5): the flows had folded so much gas into one cell of nine million that it was past the picture's numbers. (2) In the dwarf a stroke of star birth lay as balls of cotton and a ring did not show at all. (3) My own, each by a law that asked too little: Star birth hardly told on a burst; a ring was washed out on the brighter starburst; from aslant faint upright streaks stood in its disc; a burst in M51's heart turned all of M51 blue-white.
+
+**Checked.** Types, TESTS tests, the build, on the joined code. In the test browser `lively` with the look on and `stills` with it off: every kept galaxy the same. Against the code before, 32 pictures (the default Milky Way, fourteen other starts, a ringed and a painted galaxy, the ragged one at 21,000 light-years, a burst in M51's heart; quick, tiny and as drafts): the same to the last byte. Of the 21 starts only the five small ones have other numbers. The faint dwarfs (Fornax, the ghostly one) look as before, their light within 2 %. The most pictures one program reads: 9 (of 16).
+
+**Measured here, without a graphics card** (finished, 1,278 by 746, one galaxy at a time, nothing beside, one run each; before and now): the dwarf made in 75 and 66 s, the ragged one in 61 and 59, the starburst in 57 and 59, with its finer pieces 103 and 105 more; a picture from any side 2 to 12 s, as before; memory the same (196 to 252 MB).
+
+**Not good enough, said plainly** (the two rounds a kind are used up).
+- *The starburst at M82's own angle* (10 degrees): its white-hot middle is small and pinkish beside M82's; the dust thrown up stands as a hedge of upright tufts, where M82's lanes run aslant over the whole body; M82's red plumes were not asked for and are not there.
+- *The dwarf's* threads are shorter than I Zwicky 18's long loops and soft when seen close in (its cells are half a parsec already, but the gas is smooth at that size). From the side one young group stands over it like a small crown of dots.
+- *The ragged one's* pink breaks into crumpled wisps close in, and it has far less of NGC 4449's brown dust before its body.
+- Drafts show a little more pink than the finished pictures. Dust does next to nothing on the dwarf, as before: it has hardly any.
+
+**Tried and not kept.** The brighter places weighing more for the camera (the dwarf far too dark: its burst must count whole); more of the brightest allowed to burn, ten to twenty parts of 100 in place of one (holding all that is bright back less does it better); a heavy group alone within each region (the ragged one's giant pink regions gone); drawing only the very brightest stars of the dwarf (a body like cotton); threads measured against all that lies about them (dots); a thin glow deep enough to show from the edge (upright stripes); half as much dust again, and more, thrown up in the starburst (black tufts); a ring five times as bright in it (whitish).
+
 ## D3023 (25 December 2026): what the user puts in by hand: rings, brushes and tint (step 6d)
 
 **Why.** The new look drew no ring, no stroke and no tint. Now they are gas, dust, births and stars of the galaxy's own making. Behind the tests' switch (`AS_SHIPPED` stays). A galaxy with none of them is drawn by the programs before, the same to the last byte: 48 pictures of twelve galaxies against the code before, quick and as drafts, from two sides (two finished ones too, close in).

@@ -24,7 +24,7 @@ Start with `PLAN.md`. Nothing here is in the app; nothing in the app was changed
 ## The texts
 
 `THE_WISH.md` the user's words · `PLAN.md` the plan · `LOG.md` every trial with its verdict · `BLIND.md` the blind
-tests.
+tests · `CAUSES_6S.md` why the small galaxies looked wrong.
 
 ## The kit (`kit/`)
 
