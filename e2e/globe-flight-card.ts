@@ -82,7 +82,9 @@ export async function flightOnCard(page: Page, out: string, log: (...a: unknown[
     window.cancelAnimationFrame = (i) => { if (!q.delete(i)) caf(i); };
     performance.now = () => (on ? t : now());
     const run = (go: (f: FrameRequestCallback) => void) => { const l = [...q.values()]; q.clear(); l.forEach(go); };
-    W.__clock = { hold() { t = now(); on = true; }, step(ms: number) { t += ms; run((f) => f(t)); }, go() { on = false; run((f) => raf(f)); } };
+    // (By hand every picture asked for is drawn, however many the processor still has to do: D1191.)
+    const R = W.__globe.renderer;
+    W.__clock = { hold() { t = now(); on = true; R.behind = () => false; }, step(ms: number) { t += ms; run((f) => f(t)); }, go() { on = false; delete R.behind; run((f) => raf(f)); } };
   });
   await page.evaluate(() => (window as any).__clock.hold());
   await page.waitForTimeout(200);

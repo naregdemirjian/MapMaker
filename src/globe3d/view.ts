@@ -23,6 +23,7 @@ import { OUTSIDE, SystemCamera, type OwnSystem } from './system-flight.ts';
 import { overSystem, type InSystem, type Over } from './system-over.ts';
 import * as C from './camera.ts';
 import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
+import { counts, fineness } from './pace.ts';
 import type { SkyField } from './sky-field.ts';
 import { ownSky, farWeights, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
 import { DEFAULT_SETTINGS, PRESETS, CLOCK_RUNS, CLOCK_OUTSIDE, CLOCK_FASTEST, EARTH_SKY, hexLinear, lampLit, mapPictureOf, lightText, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture, type CameraKind } from './settings.ts';
@@ -1248,7 +1249,8 @@ export class GlobeView {
   private touch() { this.moving = true; this.lastMove = performance.now(); this.invalidate(); }
   invalidate(): void {
     if (this.disposed || !this.attached || this.raf) return;
-    this.raf = requestAnimationFrame((t) => { this.raf = 0; this.tick(t); });
+    // (D1191) Where a processor draws it is given no third picture while it has two: the browser, which draws with it too, waited for them all.
+    this.raf = requestAnimationFrame((t) => { this.raf = 0; if (this.renderer.behind()) this.invalidate(); else this.tick(t); });
   }
 
   /** (D666) The view's own frame in its box (none: the whole box): drawn at once, in the same picture on the screen as the box's own change. */
@@ -1604,6 +1606,7 @@ export class GlobeView {
     const seen = this.seen();
     const frame = this.frame(W, H, seen, this.settings.time, this.eye.stops, { scale: quality.scale });
     this.renderer.render(frame, quality, this.renderer.software && sharp ? 8 : 1);
+    this.renderer.mark();
     this.pictured = w.id;
     this.kind = sharp ? 'sharp' : 'quick';
     this.drawn++;
@@ -1650,17 +1653,11 @@ export class GlobeView {
   private free(v: C.View): C.View { return this.sys ? this.sys.clear(v, this.settings.time) : v; }
 
   private adapt(now: number) {
-    const gap = now - this.lastFrameAt;
-    if (this.lastFrameAt && gap < 250) this.frameGaps.push(gap);
+    const gap = now - this.lastFrameAt, soft = this.renderer.software;
+    if (this.lastFrameAt && counts(gap, soft)) this.frameGaps.push(gap);
     if (this.frameGaps.length > 12) this.frameGaps.shift();
-    if (this.frameGaps.length < 6) return;
-    const sorted = [...this.frameGaps].sort((a, b) => a - b), mid = sorted[sorted.length >> 1];
-    const gpu = this.renderer.gpuMs;
-    const slow = gpu !== null ? gpu > 13 : mid > 19;
-    const quick = gpu !== null ? gpu < 8 : mid < 15;
-    const min = this.renderer.software ? 0.35 : 0.5;
-    if (slow && this.scale > min) { this.scale = Math.max(min, this.scale * 0.88); this.frameGaps = []; }
-    else if (quick && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.06); this.frameGaps = []; }
+    const to = fineness(this.scale, this.frameGaps, this.renderer.gpuMs, soft);
+    if (to !== this.scale) { this.scale = to; this.frameGaps = []; }
   }
 
   // ---------------------------------------------------------------- the pointer and the keys

@@ -1362,6 +1362,20 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     }
   }
 
+  /** (D1191) Where a processor draws: the pictures it was given and has not done yet, each with when it was given. */
+  private given: Array<{ mark: WebGLSync; at: number }> = [];
+  /** Marks the picture just given to it. (Not pushed on to it at once: it goes at the end of the page's own work, which is drawn by the same processor.) */
+  mark(): void {
+    const mark = this.software ? this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null;
+    if (mark) this.given.push({ mark, at: performance.now() });
+  }
+  /** Whether it still has two of them to do. (On a card never. One that is not heard of again is waited for no longer than four seconds.) */
+  behind(): boolean {
+    const gl = this.gl;
+    while (this.given.length && (gl.getSyncParameter(this.given[0].mark, gl.SYNC_STATUS) === gl.SIGNALED || performance.now() - this.given[0].at > 4000)) gl.deleteSync(this.given.shift()!.mark);
+    return this.given.length > 1;
+  }
+
   /** Waits until the card has done all it was given (for measuring only: a read waits, `finish` does not). */
   sync(): void { const px = new Uint8Array(4); this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, px); }
 
@@ -1373,6 +1387,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     [...[...this.airs.values()].flatMap((a) => [a.trans, a.msT]), this.hdr, this.starLayer, this.meterT, ...this.blooms, ...this.spills].forEach((t) => this.freeTarget(t));
     if (this.meterRead) { gl.deleteSync(this.meterRead.sync); gl.deleteBuffer(this.meterRead.buf); this.meterRead = null; }
     this.dropStars(); this.sky?.dispose();
+    for (const { mark } of this.given.splice(0)) gl.deleteSync(mark);
     if (this.points) { gl.deleteVertexArray(this.points.vao); gl.deleteBuffer(this.points.buf); }
     if (this.bodies) gl.deleteBuffer(this.bodies.buf);
     if (this.airFb) { gl.deleteTexture(this.airFb.tex); gl.deleteFramebuffer(this.airFb.fb); }

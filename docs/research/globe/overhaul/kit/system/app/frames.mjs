@@ -12,7 +12,7 @@ export default async ({ page, log, out, args, world, wait, at }) => {
     window.requestAnimationFrame = (f) => { if (!on) return raf(f); q.set(++n, f); return n; };
     window.cancelAnimationFrame = (i) => { if (!q.delete(i)) caf(i); };
     performance.now = () => (on ? t : now());
-    window.__clock = { hold() { t = now(); on = true; }, step(ms) { t += ms; const l = [...q.values()]; q.clear(); for (const f of l) f(t); }, go() { on = false; const l = [...q.values()]; q.clear(); for (const f of l) raf(f); } };
+    window.__clock = { hold() { t = now(); on = true; window.__globe.renderer.behind = () => false; /* (every picture asked for is drawn: D1191) */ }, step(ms) { t += ms; const l = [...q.values()]; q.clear(); for (const f of l) f(t); }, go() { on = false; delete window.__globe.renderer.behind; const l = [...q.values()]; q.clear(); for (const f of l) raf(f); } };
     window.__shot = (q = 0.92) => {
       const v = window.__globe, c = new OffscreenCanvas(v.canvas.width, v.canvas.height), x = c.getContext('2d'); x.drawImage(v.canvas, 0, 0);
       for (const id of ['globe-space', 'globe-names', 'globe-worlds']) { const l = document.querySelector(`[data-testid=${id}]`); if (l && l.style.display !== 'none' && l.width) x.drawImage(l, 0, 0, c.width, c.height); }
