@@ -3,6 +3,42 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3025 (26 December 2026): the starting galaxies beside their real twins, and a long bar (step 6e)
+
+**Why.** A user who opens the studio begins with one of these; each should pass for a photograph of its twin's kind before the new look is switched on for users' galaxies (6f). `BRIEF_6E.md`. Behind the tests' switch (`AS_SHIPPED` stays). Only a *new* galaxy begins with a start's new numbers (seen in today's look too, and looked at there); a kept one stays as it is.
+
+**How.** All of them finished in the code as it was, each at its twin's angle beside the twin; then the worst first: by a start's own numbers where that was enough, by a law where several shared a fault. A galaxy's pattern number also sets the colours, stars and sky of its photograph, so each start's was chosen near its twin's print (reckoned over some 1,500 numbers, the last few by eye): that is why the twenty no longer look like one photographer's.
+
+**Fifteen starts have new numbers** (`galaxy-starts.ts`; before and now: `b6-40`): all but Like the Milky Way, Many arms, Ragged, Blue compact dwarf and Square. More than the pattern number: Barred (below), Big middle (a larger middle, arms from farther out, fainter), Thin from the side (thinner, hardly any dust above it), Sombrero (arms wound nearly shut from far out, no dust above the plane: one dark line at the rim), Lens-shaped (below), Dusty (a thicker disc), Faint dwarf (fainter), Ghostly giant (a spiral's kind without a bar, a small bright middle in a faint wide disc; its line no longer says SB0a).
+
+**A bar's own length** (`b6-43`). A start may give its bar half a length of its own (`barHalf`: Barred 0.46 of the size, NGC 1300's; every other bar 0.17 as before). No dial. The arms' feet, rings, star systems and names go by it; a design without one is as before in both looks (a test). A longer bar has swept its surroundings: hardly any gas beside it, a slim middle, and what is born on its arms stays there (carried on ahead of them it filled the dark bays up to a cut edge).
+
+**From the side next to nothing stands upright any more** (`b6-44`, `b6-45`). The tufts had three causes, each a pattern carried straight up from the map below: every thread of dust rose over its own place, each place its own height; each cell of that map was a column of its own (small pictures showed a comb); and in the disc itself a patch of glow or dust was as deep as the layer. Now
+- *a great burst's dust* goes out in one wind over all its middle, in torn lanes that lie aslant and branch (`WIND`), M82's;
+- *every other studio galaxy's* is one torn layer over all its disc (`WEB`), softened over some cells, its threads lying every way; the dial as before;
+- *the disc's own patches* drift aside with the height, to and fro in two slow waves (`SWAY`; from nine degrees over the disc down, whole at three), so that a patch is a torn cloud. Small galaxies have less of the last two, the smallest none.
+
+**The lens-shaped one's lane** (`b6-38`) was a pale grey: not for want of dust but by the disc's own light *before* the dust: the lane was 0.47 as bright as the glow beside it. Its ring lies farther out now, the start has a large middle and a thick disc: 0.33 (in NGC 5866's photograph 0.37 to 0.45). The lane is as straight as a ruler, what stands out of it low and fine.
+
+**Also.** In galaxies of more than some 85,000 light-years in radius what is born hardly leaves its place (each star cloud was drawn out to a pale scratch). *The ring round the heart* (`b6-46`) is narrow, of great clusters that stay together, its lane inside. *Old light* ends outward on a clear line and fades inward, as the shells of real galaxies do, in place of a pale sickle.
+
+**Seen** (finished pictures at full size). Beside their twins `b6-37` to `b6-39` (under each: what the photograph has and ours has not); all twenty together `b6-41`; small from above, aslant and from the side `b6-42`. All are the same kind of thing as their twins at a glance. Nearest: Thin from the side, Fleecy, Sombrero, Lens-shaped, the smooth ones; farthest: Starburst, Ragged. Malin 1 has no photograph free to be shown here. The fifteen changed ones in today's look: as good as before or better.
+
+**Faults found on the way, mended.** The studio read Barred as SBb where its own line says SBbc (its kind stood too low: found by the browser test; now a test for every start). The torn layer made a picture from the side a third slower: reading the body of dust was all the cost; a fifth of the look-ups give the same picture (0.3 of 255 apart in the disc), in half the time the tufts took.
+
+**Checked.** Types, 2,788 tests, the build, on the joined code. In the test browser `starts`, `side` and `rings` with the look `tiny`; `stills` with it off: every kept galaxy the same. Against the code before, the same to the last byte: the default Milky Way (finished from 3 and 40 degrees, drafts from seven sides), and from 25 degrees up the five starts without new numbers, rings round the bar and far out, strokes of birth, stars, dust and Clear, the side dials. What changed, and why (the settings of 460 galaxies): seen from lower than 25 degrees all the studio's but the smallest (dust above the plane, drift); from every side those of more than 85,000 light-years in radius, lens-shaped ones, great bursts, rings round the heart, Old light. The fullest cell of any picture 28,000 of 65,504 (twelve galaxies). The most pictures one program reads: 9 (of 16).
+
+**Measured here, without a graphics card** (finished, 1,278 by 746, Like the Milky Way; before and now): made in 59 and 60 s, its finer pieces 108 and 111; a picture from 40 degrees 9 and 9 s, from 3 degrees 33 and 35 (the drift); memory 272 and 279 MB. The default Milky Way: no change.
+
+**Not good enough, said plainly.**
+- *The starburst*: M82's white-hot body and red plumes are not there; at 4 degrees a few arches of dust still stand upright.
+- *Dusty, close in*: the lane is a smooth blue-grey band, NGC 891's a ragged one full of blue specks (a guess: so many clouds lie one behind another there that they even out).
+- *The ring round the heart, close in*: no white-violet blaze, no fine spiral threads inside it, as NGC 1512's has. *Old light* is still a broad pale band inward of its line.
+- *Ragged*: NGC 4449's brighter body and dark clouds; *Blue compact dwarf*: long loops. Unchanged since D3024.
+- Drafts, and the quick picture of a view's first seconds, still show patches as deep as the layer from the side: the finished picture mends it. So does the default Milky Way of new maps, finished too: it was to stay as it was (a trial for 6f: `b6-47`).
+
+**Tried and not kept.** The burst's dust as one torn shell, and the low fringe left under the wind (the fringe was the hedge); five times the dust (parallel streaks); the lens-shaped lane with hardly any dust above it (a ribbon), more dust in it (a lane across the whole disc); the torn layer with the whole fringe, each map cell its own (a faint comb in small pictures); the drift in the finest threads alone (the strokes are the broad part: they stood) and two to three times as strong (lanes smeared along the disc); a ring round the heart whose clusters had no limit (one white lamp).
+
 ## D3024 (26 December 2026): the small galaxies: compact dwarf, ragged, starburst (step 6s)
 
 **Why.** After 6c these three were not good enough by the parent's eye (`BRIEF_6S.md`): a pale fog dotted with blue, star clouds strewn evenly over a carpet, a dim red disc. Their numbers had been mended twice already; so this time first the cause: one part after another turned off on the open bench, and the table written before anything was built (`CAUSES_6S.md`). Behind the tests' switch (`AS_SHIPPED` stays).
