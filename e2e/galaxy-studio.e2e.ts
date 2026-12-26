@@ -1019,7 +1019,7 @@ async function main(): Promise<void> {
       s.execute((w: any) => c.setSkyLook(w, sp.id, { ...(o.space?.look ?? {}), galaxySystems: 'none' }, 'No star systems'));
     });
     // (On a map of space the Shots and Export tabs are not over the preview: the shot's own Export… goes there.)
-    await page.getByTestId('studio-present').click();
+    await h.goto('shots');
     await page.getByTestId('new-shot').click();
     await page.getByTestId('shot-editor').waitFor();
     const setShot = (patch: Record<string, unknown>) => page.evaluate((p) => {
@@ -1248,7 +1248,7 @@ async function main(): Promise<void> {
     await h.screenshot('resume-7-map-shows-photograph');
     await page.evaluate(() => (window as any).__mapmaker.setTinyFinals(null));
     // Presentation on this map: the Shots and Export tabs over the preview; its export offers realms, lanes and names.
-    await page.getByTestId('studio-present').click();
+    await h.goto('shots');
     await page.getByTestId('new-shot').click();
     await page.getByTestId('shot-editor').waitFor();
     await page.getByTestId('present-pages').waitFor();
