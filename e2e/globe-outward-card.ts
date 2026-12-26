@@ -82,6 +82,7 @@ export async function outwardOnCard(page: Page, out: string, log: (...a: unknown
       const v = (window as any).__globe; if (!v || v.at !== id || v.flying) return 'the globe';
       const R = v.renderer, coming = (l: Iterable<any>, on: (x: any) => boolean) => [...l].some((x) => on(x) && x.came < 1);
       if (v.earthWaits()) return 'the Earth\'s pictures';
+      if (v.cardAwaited) return 'its own drawing';
       if (!v.isSeen() || coming(v.bags.values(), (b) => !!b.invented) || coming(v.faces.values(), (f) => f.layer >= 0)) return 'the worlds\' pictures';
       if (R.sky?.whole && R.sky.share < 1) return 'the sky of its place';
       if (v.ringsWait() || R.ballsWait()) return 'its programs';
@@ -102,14 +103,11 @@ export async function outwardOnCard(page: Page, out: string, log: (...a: unknown
   mark('it is at rest');
   const tell = () => { const l = waited.filter(Boolean).join('; '); waited.length = 0; return l ? ` (waited for ${l})` : ''; };
   const drawn = () => page.evaluate(() => String((window as any).__globe.renderer.drawnBy));
-  // (A drawing not prepared yet is stood in for by another: waited for.)
-  await page.waitForFunction(() => /^cities/.test(String((window as any).__globe.renderer.drawnBy)), undefined, { timeout: 240000, polling: 300 }).catch(() => undefined);
-  mark('its own drawing is there');
-  waited.push(await rest());
   const held = await page.evaluate((from) => ((window as any).__held as Array<[number, number]>).filter(([at]) => at > from).map(([at, s]) => `${s.toFixed(1)} s until ${(at - from).toFixed(1)}`), pageThen);
   log(`the real Earth in a solar system of one's own, in seconds: ${marks.join(', ')}; the page's own thread held ${held.join(', ') || 'nowhere over a second'}`);
   log(`the real Earth in a solar system of one's own: its Globe open after ${((Date.now() - opened) / 1000).toFixed(1)} s, drawn by ${await drawn()}${tell()}`);
-  if (!/^cities/.test(await drawn())) fail('the real Earth in a system of one\'s own is not drawn by its own programs');
+  // (D1230: at rest it has its own drawing, nobody having touched it. Before, it stayed a plain ball until something moved, and a minute went by here.)
+  if (!/^cities/.test(await drawn())) fail('the real Earth in a system of one\'s own is at rest and not drawn by its own programs');
   /** What stands on the globe, its far maps and names with it; counted: lit, blue, warm (a city's light), and how bright in all (0 to 1). */
   const picture = async (name: string) => {
     const r = await page.evaluate(async () => {

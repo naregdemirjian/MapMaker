@@ -318,7 +318,7 @@ export class GlobeView {
 
   /** Loads the pictures (once); the globe is drawn as soon as they and the shaders are ready. */
   async load(): Promise<void> {
-    // (D1230) A system opened at a world of it that wears the real Earth waits for the Earth's pictures as the Earth's own globe does: while nothing is drawn yet they come in a third of the time.
+    // (D1230) A system opened at a world of its own that wears the real Earth waits for the Earth's pictures as the Earth's own globe does: the Earth is then the first picture seen.
     const earth = this.settings.world === 'earth', own = !earth && this.earthWaits();
     const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r())), total = earth ? 9 : own ? 7 : 3;
     let done = 0;
