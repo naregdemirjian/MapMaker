@@ -299,9 +299,9 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
     const f = bodied(kind, h.peaked) * (1 - PEANUT_SHARE * (h.boxy ?? 0)), all = l.bulge * (2 * Math.PI * ((on ? l.boxA * l.boxB * B * B : (1.6 * l.bulgeR) ** 2) * l.box * part(l.boxBar) + l.wing * part(l.wingBar) * l.wingR ** 2) + (l.ball / 1e6) * part(l.ballBar)), far = RADIUS / h.body.size;
     if (f > 0) { s.body = { ...h.body, light: f * all, way: h.angle, ends: [1.3 * far, 3.2 * far] }; for (const k of ['box', 'wing', 'ball'] as const) l[k] *= 1 - f; l.heart *= smooth((kind + 1) / 2); }
   }
-  // (D3025) a lens-shaped one's gas: nothing stirs it, its lane is as straight as a ruler; what stands out of it is low, fine and torn, NGC 5866's (hardly any, the lane was a ribbon). A round smooth one has no lane.
+  // (D3025) a lens-shaped one's gas: nothing stirs it, its lane is as straight as a ruler, its ring so far out that little of the disc's own light lies before it (which filled the lane, a pale grey); what stands out of it is low, fine and torn, NGC 5866's (hardly any, the lane was a ribbon). A round smooth one has no lane.
   const lens = smooth((kind + 4) / 1.5) * (1 - smooth((kind + 1) / 2));
-  if (lens > 0) { s.sheet.rise = 1 - 0.75 * lens; Object.assign(s.lifted, { share: s.lifted.share + 0.37 * lens, high: s.lifted.high * (1 - 0.45 * lens) }); }
+  if (lens > 0) { s.sheet.rise = 1 - 0.75 * lens; s.gas.ringR += 2 * lens; Object.assign(s.lifted, { share: s.lifted.share + 0.37 * lens, high: s.lifted.high * (1 - 0.45 * lens) }); }
   // (D3025) seen from the side, tufts that rise each over its own place were a hedge: gas is thrown up from so many places that it is one torn layer. A small galaxy's comes from few.
   const web = 1 - small6(s.unit); if (web > 0) { s.lifted.web = web; s.sheet.sway = web; }
   if (kind < -2) {

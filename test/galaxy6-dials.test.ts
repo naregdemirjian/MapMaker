@@ -133,6 +133,8 @@ test('dust thrown up is one torn layer in every studio galaxy but the small; a g
   assert.ok(side(0.2).lifted < 1 && side(0.2).thrown === 1); assert.ok(side(0.5).thrown > 1.1 && side(1).thrown > 1.6 && side(1).lifted > side(0.5).lifted); assert.equal(side(1).tall, 1);
   let is = 1; for (let size = 24000; size > 2600; size *= 0.95) { const now = s({ size }).lifted.web ?? 0; assert.ok(now <= is && is - now < 0.08, `at ${size.toFixed(0)}: ${is} to ${now}`); is = now; } assert.ok(is < 0.02, `${is}`);
   assert.ok(start('starburst').lifted.blown! > 0.95); for (const o of [BASE, turned({ birth: 4 }), turned({ kind: 10 })]) assert.equal('blown' in studioPlan(o).s.lifted, false); assert.equal('blown' in start('bcd').lifted, false);
+  // (and its ring of dust lies farther out, before most of the disc's own light: a round one's as it was, and no spiral has one)
+  const ringAt = (kind: number): number => s({ kind }).gas.ringR; assert.equal(ringAt(-2), 7); assert.equal(ringAt(-5), 5); assert.equal(ringAt(-4), 5); assert.equal(ringAt(3.25), milkyWayPlan().s.gas.ringR);
   const rise = (kind: number): number => s({ kind }).sheet.rise ?? 1; assert.equal(rise(-2), 0.25); for (const kind of [-5, -4, 1, 3.25, 7, 10]) assert.equal('rise' in s({ kind }).sheet, false, `kind ${kind}`);
   let was = 1; for (let k = -4; k <= 1.001; k += 0.1) { const now = rise(k); assert.ok(Math.abs(now - was) < 0.09, `at ${k.toFixed(1)}: ${was} to ${now}`); was = now; }
   assert.equal('rise' in milkyWayPlan().s.sheet, false); assert.equal('blown' in milkyWayPlan().s.lifted, false);

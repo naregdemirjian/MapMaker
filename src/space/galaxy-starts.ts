@@ -55,12 +55,12 @@ export const SPIRAL_STARTS: readonly GalaxyStart[] = [
  * show them, by eye. (D920: the Sombrero's disc dimmer than its middle (How faint 23) and a bright, wide glow round it,
  * so that seen 6° above its plane its middle and halo stand above and below the lane, as M104's. D3025: its arms wound
  * nearly shut and begun far out, no dust above the plane, so that its dust is one dark line at the rim; the lens-shaped
- * one's lane torn and lifted, as NGC 5866's.)
+ * one's lane torn and lifted, dark in a large soft middle and a thick disc, as NGC 5866's.)
  */
 export const SOMBRERO_START: GalaxyStart = { id: 'sombrero', name: 'Sombrero', like: 'M104, the Sombrero', about: 'a huge round middle round a thin disc with a dark lane, seen nearly edge on, about 50,000 light-years across (Sa)', values: { kind: 1, bar: 0, arms: 2, size: 25000, seed: 81, middle: 3.6, sersic: 4, winding: 4, start: 0.6, lifted: 0, faint: 23, halo: 3, haloSize: 1.8 }, side: true, sideLat: 6 };
 export const SMOOTH_STARTS: readonly GalaxyStart[] = [
   { id: 'smooth', name: 'Smooth and round', like: 'IC 2006', about: 'a smooth ball of old stars, nearly round, its light falling off from a bright heart, about 60,000 light-years across (E1)', values: { kind: -5, bar: 0, arms: 2, size: 30000, seed: 1257, round: 1 } },
-  { id: 'lens', name: 'Lens-shaped', like: 'NGC 5866', about: 'a disc of old stars round a big middle, without arms, a thin dark lane along it, seen edge on, about 60,000 light-years across (S0)', values: { kind: -2, bar: 0, arms: 2, size: 30000, seed: 1195, round: 1, lifted: 1, faint: 22.8 }, side: true },
+  { id: 'lens', name: 'Lens-shaped', like: 'NGC 5866', about: 'a disc of old stars round a big middle, without arms, a thin dark lane along it, seen edge on, about 60,000 light-years across (S0)', values: { kind: -2, bar: 0, arms: 2, size: 30000, seed: 1195, middle: 3.6, round: 1, thick: 1, lifted: 1, faint: 22.8 }, side: true },
   { id: 'giant', name: 'Giant with a soft glow', like: 'NGC 1132', about: 'a huge smooth galaxy, a bright peak in a wide faint glow, about 240,000 light-years across (E)', values: { kind: -5, bar: 0, arms: 2, size: 120000, seed: 788, sersic: 6, round: 3 } },
 ];
 /**
