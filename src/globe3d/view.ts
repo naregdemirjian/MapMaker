@@ -1429,7 +1429,7 @@ export class GlobeView {
     const me = this.worn.body === null ? undefined : this.sys!.course.space.bodies.find((b) => b.id === this.worn.body);
     return {
       suns: on.around.suns.length > 1 && !this.oneSun ? on.around.suns : undefined, bodies: { around: on.around, ...(me ? { self: { hue: me.hue, albedo: me.albedo } } : {}) },
-      system: { celestial: on.celestial, open: on.open, alone: on.alone, even: on.even, fill: on.fill, starlight: on.starlight, glareWide: on.glareWide, faces: on.faces, pics: on.pics },
+      system: { celestial: on.celestial, open: on.open, alone: on.alone, even: on.even, fill: on.fill, starlight: on.starlight, glareWide: on.glareWide, faces: on.faces, pics: on.pics, ...(on.sky?.gone ? { left: this.kindOf(null) } : {}) },
     };
   }
 

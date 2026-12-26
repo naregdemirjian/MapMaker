@@ -3,6 +3,16 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1189. The first way out does not stand still where the star map has come; the check `globe` looks at step 7 (26 December 2026)
+
+**Why.** Found while the check's new part was tried: on the first way out the picture stood for 0.7 to 1.5 seconds here, just as the star map had
+come. There the globe has nothing left to draw but the sky, and changed to another program for it, which the card had prepared but never used.
+**What.** The program that drew the system goes on drawing, with no body in it (`left`, `NO_BODIES`). The picture is the same dot for dot (at 120
+and at 200,000 light-years). The longest wait on the way out fell from 748 to 127 ms in the check's window.
+**The check `globe`** (`e2e/globe-outward-card.ts`) has a new last part, in the app as a user has it: the real Earth in an own system, by day and by
+night; the sky of its place, made while it is looked at, with a least and a most on its stars (300,000 to 720,000), its neighbours, its memory
+and how light it is; out to the star map, on to the galaxy and home, with nothing new asked of the card and no wait on the way.
+
 ### D1188. The stars round the Sun, far out, from a list free of terms (26 December 2026)
 
 **Why** (the step's fourth point; D1043). The last thing the globe drew under a share-alike licence was the list of nearby stars it shows when it is

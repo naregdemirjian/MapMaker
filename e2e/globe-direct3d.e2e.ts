@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { WAYS, checkWeather, weatherOnCard } from './globe-weather-card.ts';
 import { flightOnCard } from './globe-flight-card.ts';
+import { outwardOnCard } from './globe-outward-card.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'e2e', 'output', 'globe-direct3d');
@@ -566,6 +567,8 @@ try {
     if (glErr) fail(`the card reports an error: ${glErr}`);
     // (D1169) A solar system of the user's own, in the app itself: one flight between two of its worlds, and the whole of it.
     await flightOnCard(page, OUT, log, fail);
+    // (D1185 to D1187) The real Earth in such a system, the sky of the place where it stands, the way out along the user's links.
+    await outwardOnCard(page, OUT, log, fail);
   }
 } catch (e) {
   ok = false;
