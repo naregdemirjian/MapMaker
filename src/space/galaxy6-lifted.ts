@@ -69,7 +69,7 @@ export function liftedMap(s: Make6, dust: Float32Array, recent: Float32Array, mi
   for (let c = 0; c < n * n; c++) {
     const young = born[c] / (usual + born[c]), x = (c % n) / k - EXT, y = Math.floor(c / n) / k - EXT, u = Math.min(Math.max(0.38 + 0.42 * pn(x / 2.3 + 0.37, y / 2.3 + 0.61, 0.5, lot) + 0.4 * pn(x / 0.8 + 0.21, y / 0.8 + 0.43, 0.5, lot + 1), 0), 1), v = u * u;
     out[4 * c] = s.lifted.share * col[c] * (0.2 + 0.8 * young) * (0.1 + 2.9 * v); out[4 * c + 1] = s.lifted.high * (PLACES.low[0] + (PLACES.low[1] - PLACES.low[0]) * v); out[4 * c + 3] = s.lifted.high;
-    all += (Math.min(col0[c], median) * (mine ? born0[c] / (usual + born0[c]) : young) * (x * x + y * y)) / (x * x + y * y + 16 * (1 - 0.95 * (s.gas.blaze ?? 0))); sum[c] = all;
+    all += (Math.min(col0[c], median) * (mine ? born0[c] / (usual + born0[c]) : young) * (x * x + y * y)) / (x * x + y * y + 16 * (1 - 0.95 * (s.gas.taken ?? 0))); sum[c] = all;
   }
   if (!(all > 0)) return out;
   const P = PLACES, many = Math.max(Math.round(P.many * Math.min(s.unit, 1.4)), P.least), up = new Float32Array(n * n), tall = new Float32Array(n * n);

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { brushOf, ringOf } from '../src/space/galaxy6-births.ts';
-import { faintestYoung, lineSeen, slight, small6, strewn, thickIn } from '../src/space/galaxy6-light.ts';
+import { faintestYoung, lineSeen, slight, small6, strewn, takenIn, thickIn } from '../src/space/galaxy6-light.ts';
 import { longLens } from '../src/space/galaxy6-photo.ts';
 import { SKY, SKY_NUMBERS, skyDirections, skyInView } from '../src/space/galaxy6-photo-sky.ts';
 import { armsLight } from '../src/space/galaxy6-photo-tone.ts';
@@ -48,12 +48,18 @@ test('the tiniest galaxies whose stars are born all over are crowds of single st
 });
 
 test('how old the light about a burst is goes by how many stars are born in it', () => {
-  for (const [size, kind] of [[2500, 10], [18500, 8], [50000, 4]]) {
+  for (const [size, kind] of [[2500, 10], [18500, 8]]) {
     // (the old disc's light, and how much of it there is for one of its stars of middle age)
     const at = (birth: number): number[] => { const l = of({ size, kind, where: 0.06, birth }).light; return [l.sun, l.sun / l.mid]; }, told = `${size} light-years`;
     assert.ok(at(0.4)[0] > 1.9 * at(3.4)[0], told); assert.ok(at(0.4)[1] > 4 * at(3.4)[1], told); assert.deepEqual(at(2.5), at(4), told);
     let was = at(0.1); for (let b = 0.1; b < 4; b *= 1.03) { const v = at(b); v.forEach((x, i) => assert.ok(Math.abs(Math.log(x / was[i])) < 0.17, `${told}, star birth ${b.toFixed(2)}, number ${i}: ${was[i]} to ${x}`)); was = v; }
   }
+});
+
+test('a burst in the heart of a large galaxy leaves its disc as it was, and takes hold of a smaller one little by little', () => {
+  const at = (size: number): Make6 => of({ size, kind: 5, where: 0.05, birth: 3.2 });
+  for (const size of [38000, 50000, 100000]) { const s = at(size), quiet = of({ size, kind: 5, where: 0.5, birth: 3.2 }); assert.ok(s.gas.blaze! > 0.9); assert.deepEqual([s.gas.taken, s.births.ringLit, s.births.high || 0, s.light.midDeep, s.light.sun, s.light.depth, s.light.mottleSoft], [undefined, undefined, 0, 0.09, quiet.light.sun, quiet.light.depth, quiet.light.mottleSoft], `${size}`); }
+  assert.equal(takenIn(18500 / 60000), 1); let was = 1; for (let x = 18500; x < 40000; x *= 1.02) { const v = takenIn(x / 60000); assert.ok(v <= was && was - v < 0.05); was = v; } assert.equal(was, 0);
 });
 
 test("a ring in a burst's galaxy is as much brighter as its disc; in any other as ever", () => {

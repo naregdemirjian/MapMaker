@@ -8,7 +8,7 @@ import { PEANUT_SHARE } from './galaxy-side.ts';
 import { kindFades } from './galaxy-smooth.ts';
 import type { Body6 } from './galaxy6-body.ts';
 import type { FlowLaw } from './galaxy6-flow.ts';
-import { slight, small6, strewn, thickIn } from './galaxy6-light.ts';
+import { slight, small6, strewn, takenIn, thickIn } from './galaxy6-light.ts';
 import { uni } from './galaxy6-lots.ts';
 import type { Own6 } from './galaxy6-own.ts';
 import { type Print6, printOf } from './galaxy6-print.ts';
@@ -62,7 +62,7 @@ export interface Make6 {
     wander: number; armFrom: number; armRise: number; strongFrom: number; strongRise: number; vary: number; patch: number; gap: number;
     laneOff: number; laneIn: number; laneShare: number; laneFall: number; lop: number; lopAt: number; rimRag: number; lumps: number; cloud: number; reach: number;
     floor: number; bay: number; gain: number; atSun: number; swirl: number; swirls: number; swirlPitch: readonly [number, number]; swirlWide: readonly [number, number];
-    ring: number; ringR: number; ringW: number; /** Great shells blown into the gas by the young: how strongly. */ shells: number; /** (D3022) How much of the gas a burst in the middle has drawn together there. */ blaze?: number; heart: number; heartPitch: number; heartR: number;
+    ring: number; ringR: number; ringW: number; /** Great shells blown into the gas by the young: how strongly. */ shells: number; /** (D3022) How much of the gas a burst in the middle has drawn together there. */ blaze?: number; /** (D3024) How far the burst has taken hold of all the galaxy (`takenIn`). */ taken?: number; heart: number; heartPitch: number; heartR: number;
     barGas: number; barWide: number; barPull: number; barSweep: number; barClear: number; barClearW: number; barLane: number; barLaneW: number; barBow: number; barReach: number; barTurn: number; bayThreads: number; bayGas: number; bayWide: number;
     laneC: readonly [number, number]; laneW: readonly [number, number]; stir: number; stirArm: number; stirWander: number;
     /** Where the gas's disc has its middle; from where on the inner disc's gas is no longer all cold, over what distance. */
@@ -271,14 +271,14 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
   // (D3022) a burst in the middle has drawn the gas together there: great clusters, half of them behind torn lanes that cross it; the disc about it is quiet, smooth and older
   const blaze = smooth((h.born[0] - 0.3) / 0.5);
   // (D3024: `hard`: how much of a burst it is: where few are born, a galaxy's light is that of its old stars. In the tiniest, where they are born all over, those of every age are still there)
-  const hard = blaze * smooth(birth / 2.4), aged = h.body ? 1 : 1 + 8 * strewn(s.unit, hard); b.quiet *= 1 - 0.7 * strewn(s.unit, blaze); for (const k of ['sun', 'mid', 'bar'] as const) l[k] *= aged;
+  const taken = blaze * takenIn(s.unit), hard = taken * smooth(birth / 2.4), aged = h.body ? 1 : 1 + 8 * strewn(s.unit, hard); b.quiet *= 1 - 0.7 * strewn(s.unit, blaze); for (const k of ['sun', 'mid', 'bar'] as const) l[k] *= aged;
   if (blaze > 0) {
-    Object.assign(b, { quiet: Math.max(b.quiet, 0.7 * blaze), heavy: clamp(0.03 * b.clusters, b.heavy, b.heavy * (1 + 11 * blaze)) }); g.blaze = blaze;
+    Object.assign(b, { quiet: Math.max(b.quiet, 0.7 * blaze), heavy: clamp(0.03 * b.clusters, b.heavy, b.heavy * (1 + 11 * blaze)) }); g.blaze = blaze; if (taken > 0) g.taken = taken;
     Object.assign(l, { mottleOwn: l.mottleOwn * (1 - 0.6 * blaze), mottle: l.mottle * (1 - 0.6 * blaze), arm: l.arm * (1 - 0.5 * blaze), midArm: l.midArm * (1 - 0.6 * blaze) });
     // (D3024: all of the disc burst out before, some hundred million years ago: its light is those stars', blue-white, and little of it old. The burst's clusters stand as deep as it is wide, and its dust, blown through, in torn lanes)
     const large = hard * (1 - small6(s.unit)), tiny = 1 - 0.65 * (hard - large);
     Object.assign(l, { sun: l.sun * (1 - 0.6 * hard - 0.15 * large), bar: l.bar * (1 - 0.6 * hard), mid: l.mid * (1 + 4 * hard + large), length: l.length * (1 - 0.42 * large), depth: l.depth * (1 + large), midDeep: (l.midDeep ?? MID_DEEP) * (1 + 2 * large) }); l.mottleSoft += 0.8 * large * ((l.midDeep ?? MID_DEEP) - MID_DEEP);          // (patches finer than their layer is deep stood in it as upright streaks, a curtain, from aslant)
-    b.high = (0.15 + 0.07 * large) * h.burst * blaze; l.youngDeep = Math.max(l.youngDeep ?? YOUNG_DEEP, 0.6 * b.high); b.strays *= 1 - 0.75 * large; if (large > 0) b.ringLit = 1 + 2 * large; s.flow.amp *= 1 - 0.45 * slight(s.unit) * blaze;          // (a small galaxy's shells hold together, loops of gas)
+    b.high = (0.15 + 0.07 * large) * h.burst * taken; l.youngDeep = Math.max(l.youngDeep ?? YOUNG_DEEP, 0.6 * b.high); b.strays *= 1 - 0.75 * large; if (large > 0) b.ringLit = 1 + 2 * large; s.flow.amp *= 1 - 0.45 * slight(s.unit) * blaze;          // (a small galaxy's shells hold together, loops of gas)
     // (the smallest has hardly an old star to show beside its burst)
     for (const k of ['box', 'wing', 'ball', 'heart'] as const) l[k] *= tiny;
     Object.assign(s.lifted, { share: s.lifted.share * (1 + 0.1 * large), high: s.lifted.high * (1 + 1.2 * large) }); s.glow.gain *= 1 - 0.5 * large;

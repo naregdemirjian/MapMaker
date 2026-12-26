@@ -5,7 +5,7 @@
 // (galaxy6-make.ts). From the study's kit: make5.composition, make6.middle, make7.composition7, make8.sheets, light8.
 import { every, keep, keptFields, near, several, soften } from './galaxy6-fields.ts';
 import { SPIN } from './galaxy6-flow.ts';
-import { small6 } from './galaxy6-light.ts';
+import { small6, takenIn } from './galaxy6-light.ts';
 import { nearLine, placesOf, type Places, sideOf, sideways, smooth } from './galaxy6-lines.ts';
 import { pn, uni } from './galaxy6-lots.ts';
 import { wander, type Course6 } from './galaxy6-courses.ts';
@@ -180,12 +180,12 @@ function shells(s: Make6, p: Places, sig: Float32Array): { rim: Float32Array; le
  */
 function elsewhere(s: Make6, plan: Float32Array, more: Float32Array, Rr: Float32Array, left: Float32Array | null): void {
   const b = s.births, N = sideOf(Rr), [X, Y, R] = cellsOf(N), [clump, torn] = keptFields(N, s.lot * 1000 + 402, several([1, 1.6], [0.5, 0.6]), several([0.35, 0.3], [0.7, 0.7])), [gx, gy] = s.gas.at, c0 = Math.cos(b.axis[0]), s0 = Math.sin(b.axis[0]), all = [0, 0, 0];
-  const heap = new Float32Array(N * N), wide = new Float32Array(N * N), blaze = s.gas.blaze ?? 0, small = small6(s.unit), few = b.regions ?? 0, knots = small > 0 && few < 1 ? keptFields(N, s.lot * 1000 + 403, near(3), near(3))[0] : null;
+  const heap = new Float32Array(N * N), wide = new Float32Array(N * N), blaze = s.gas.blaze ?? 0, taken = s.gas.taken ?? 0, small = small6(s.unit), few = b.regions ?? 0, knots = small > 0 && few < 1 ? keptFields(N, s.lot * 1000 + 403, near(3), near(3))[0] : null;
   const inner = few > 0 ? bornBy(knotsOf(s)) : null, outer = few > 0 ? bornBy(scatteredOf(s)) : null, edges = few > 0 ? keptFields(N, s.lot * 1000 + 405, several([0.8, 1.6], [0.6, 0.6]), near(2))[0] : null, cb = Math.cos(s.bar.angle), sb = Math.sin(s.bar.angle), B = Math.max(s.light.barLong * s.bar.half, 3);
   for (let c = 0; c < N * N; c++) {
     // (a burst feeds on gas that has gathered there)
-    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q + (knots ? (7.5 * knots[c] - 4) * small : 0)); if (blaze > 0) plan[c * 4] *= 1 - 0.9 * blaze * (1 - Math.exp(-((q / (2 + 0.4 * few + 2.5 * (1 - small))) ** 2)));
-    plan[c * 4] += 50 * b.born[0] * (1 - 0.8 * blaze) * Math.exp(-((q / 1.4) ** 2)) * Math.exp((0.6 + 1.6 * blaze) * torn[c]) * (left ? left[c] : 1);
+    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q + (knots ? (7.5 * knots[c] - 4) * small : 0)); if (blaze > 0) plan[c * 4] *= 1 - 0.9 * blaze * (1 - Math.exp(-((q / (2 + 0.4 * few + 2.5 * (1 - small) * takenIn(s.unit))) ** 2)));
+    plan[c * 4] += 50 * b.born[0] * (1 - 0.8 * taken) * Math.exp(-((q / 1.4) ** 2)) * Math.exp((0.6 + 0.8 * (blaze + taken)) * torn[c]) * (left ? left[c] : 1);
     const x = X[c] - gx, y = Y[c] - gy, u = x * c0 + y * s0, v = (y * c0 - x * s0) / b.axis[1];
     heap[c] = in_; wide[c] = Math.exp(-Math.sqrt(u * u + v * v) / b.far + 1.1 * clump[c]) * smooth((b.out - Rr[c]) / b.fade);
     if (inner && outer && edges) {

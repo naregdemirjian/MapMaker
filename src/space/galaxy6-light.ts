@@ -71,6 +71,11 @@ export const thickIn = (few: number): readonly [number, number] => [1 + 3.4 * fe
  * its gas shines what lies by the young: drawn as about a burst, its few groups were round balls in a net of mist.
  */
 export const strewn = (unit: number, blaze = 0): number => { const t = Math.min(Math.max((small6(unit) - 0.3) / 0.7, 0), 1); return t * t * (3 - 2 * t) * (1 - blaze); };
+/**
+ * (D3024) How far a burst in the middle has taken hold of all its galaxy, 0 to 1: up to 18,500 light-years the disc about it
+ * shines by one before it, blue-white, as M82's. In a large one (from 38,000 up) the heart alone bursts, in a disc as ever.
+ */
+export const takenIn = (unit: number): number => { const t = Math.min(Math.max(Math.log(0.63 / unit) / Math.log(0.63 / 0.309), 0), 1); return t * t * (3 - 2 * t); };
 export const farther = (unit: number): number => Math.max(0.35 / unit, 1) ** 0.9;
 
 /** How bright what is put in by hand is in the tiniest galaxies, against the same in any other (D3023): their old stars are so few that their photographs are exposed four times as long, and a stroke as bright as elsewhere was a white band there. */
