@@ -53,7 +53,7 @@ test('through the galaxy: low over the disc from beyond its edge, past the middl
 });
 
 test('a film\'s frames: 24 a second, tiny for the tests (D922)', () => {
-  assert.deepEqual(filmPlanned([1280, 720], 10, 48), { width: 1280, height: 720, frames: 10 * FILM_FPS, fps: FILM_FPS, units: 1280 * 720 / 1e6 * 48 * 240 });
+  assert.deepEqual(filmPlanned([1280, 720], 10), { width: 1280, height: 720, frames: 10 * FILM_FPS, fps: FILM_FPS });
   setTinyFilms({ width: 96, height: 54, fps: 2 });
-  try { assert.equal(filmPlanned([1280, 720], 5, 48).frames, 10); } finally { setTinyFilms(null); }
+  try { assert.equal(filmPlanned([1280, 720], 5).frames, 10); } finally { setTinyFilms(null); }
 });

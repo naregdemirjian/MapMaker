@@ -7,7 +7,7 @@ import { foundation6 } from '../src/space/galaxy6-foundation.ts';
 import { faintestYoung, farther, looseUnit, poorIn, small6 } from '../src/space/galaxy6-light.ts';
 import { LIFTED, liftedMap } from '../src/space/galaxy6-lifted.ts';
 import { WEIGH } from '../src/space/galaxy6-make.ts';
-import { groundKey, milkyWayPlan, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
+import { dials6, groundKey, milkyWayPlan, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
 import { EXT, RADIUS } from '../src/space/galaxy6-settings.ts';
 import { volumeParams } from '../src/space/galaxy-content.ts';
 import { designSet, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
@@ -162,6 +162,17 @@ test('tidy arms stand clear of what lies between them, however many; fleecy ones
     }, tidy = clear(0), fleecy = clear(1);
     assert.ok(tidy > (arms === 8 ? 1.5 : 2.5) && tidy > 1.3 * fleecy, `kind ${kind}, ${arms} arms: tidy ${tidy.toFixed(2)}, fleecy ${fleecy.toFixed(2)}`);
   }
+});
+
+test('one arm is one arm: nearly all is born on it, and beside it less than beside two (D3029); where the others only fade, past Sd, it is as ever', () => {
+  // (as much was born as with two arms, and what the second had had shone in the short pieces all round: "fewer arms" looked like more)
+  const born = (d: GalaxyDesign, arms: number): { on: number; beside: number } => {
+    const p = studioPlan(designSet(d, 'arms', arms)), { births } = maps(p), near = new Uint8Array(N * N), k = N / (2 * EXT);
+    for (const c of p.courses.slice(0, arms)) for (let i = 0; i < c.n; i++) for (let j = Math.floor((c.y[i] + EXT - 1.1) * k); j <= (c.y[i] + EXT + 1.1) * k; j++) for (let q = Math.floor((c.x[i] + EXT - 1.1) * k); q <= (c.x[i] + EXT + 1.1) * k; q++) if (Math.hypot(gx(j * N + q) - c.x[i], gy(j * N + q) - c.y[i]) < 1.1) near[j * N + q] = 1;
+    let on = 0, all = 0; births.forEach((v, c) => { all += v; if (near[c]) on += v; }); return { on: on / all, beside: p.s.births.clusters * (1 - on / all) };
+  };
+  for (const d of [BASE, ...['m51', 'ngc1300', 'm81'].map((id) => applyStart(BASE, startById(id)!))]) { const one = born(d, 1), two = born(d, 2); assert.ok(one.on > 0.8 && one.beside < 0.75 * two.beside, `${one.on.toFixed(2)} on it; beside it ${Math.round(one.beside)}, beside two ${Math.round(two.beside)}`); }
+  for (const kind of [3, 8, 8.8, 9.6]) assert.equal(dials6(turned({ kind, arms: 3 })).shape!.lone, undefined); assert.equal(dials6(turned({ arms: 1 })).shape!.lone, true);
 });
 
 test('what is so of small galaxies comes in little by little, and is nothing for one of the usual sizes (D3022)', () => {

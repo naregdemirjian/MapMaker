@@ -63,6 +63,7 @@ export function dials6(d: GalaxyDesign, m: StudioModel = studioShape(d)): Design
       middle: v.middle, oval: ovalOf(v.round), sersic: v.sersic, peaked: v.sersic / workedOut('sersic', v.kind),
       born: share ? [share.middle, share.scattered, share.arms] : [0, 0, 1], burst: burstRadius(d.dials.size) * f,
       old: n ? [n.old[0] * f, n.old[1] * f] : [0, 0], young: n ? [n.young[0] * f, n.young[1] * f] : [0, 0], axis: r ? [r.axisAngle, r.axis] : [0, 1],
+      ...(armsPart(d)?.values?.count === 1 ? { lone: true } : {}),
       ...(q ? { body: { axes: q.axes, size: q.rh * f, beta: q.mid2[0], nu: q.nu, core: q.mid2[1] / q.rh }, boxy: Math.min(Math.max(m.side?.boxy ?? 0, 0), 1) } : {}),
     },
   };

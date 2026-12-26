@@ -6,7 +6,8 @@
 // close-up filling the screen would take, and how much memory and disk they need. Nothing is kept: the test planet is
 // made apart from every project. (D900) Then the galaxy's part: the graphics card timed for the Galaxy Studio.
 import { Api } from './api.ts';
-import { runGalaxyCardTest, galaxyCardText, type GalaxyCardResult } from '../space/galaxy-card-test.ts';
+import { runGalaxyCardTest, timeNewGalaxy, galaxyCardText, type GalaxyCardResult } from '../space/galaxy-card-test.ts';
+import { galaxyVolume } from '../space/galaxy-volume.ts';
 import { learnPace } from './jobs.ts';
 import { newWorker, defaultWorkers, simParams, SIM_WIDTH, SIM_HEIGHT } from './planet-engine.ts';
 import { WorkerPool } from '../planet/worker/pool.ts';
@@ -142,10 +143,12 @@ export async function runDetailTest(opts: TestOptions = {}): Promise<DetailTestR
     const ground = { grid, key: `detail-test:${base.key}`, cover: { width: SIM_WIDTH, height: SIM_HEIGHT, pixels: cover.data.pixels as Uint8Array, key: `detail-test:${cover.key}`, ice: true } };
     const renderer = new MapRenderer(), t = gregorian.fromCivil({ year: 2000 }), all = PASS_DEFS.find((d) => d.name === 'all')!;
     const pictures: TestPicture[] = [];
+    // (D3029: how much of the test the land is: without a graphics card the galaxies take as long as all of it, and the bar said "less than a minute left" for three.)
+    const land = galaxyVolume()?.soft ? 0.5 : 0.9;
     const total = regions.length * zooms.length;
     for (const [ri, r] of regions.entries()) {
       for (const [zi, mpp] of zooms.entries()) {
-        step(`${r.name}, ${TEST_ZOOM_NAMES[zi]}`, 0.2 + (0.78 * (ri * zooms.length + zi)) / total);
+        step(`${r.name}, ${TEST_ZOOM_NAMES[zi]}`, 0.2 + ((land - 0.2) * (ri * zooms.length + zi)) / total);
         const cam = cameraFor(r.lon, r.lat, mpp, width, height, src.radiusKm), view = makeView(cam, width, height);
         const bounds = viewBounds(view, 0.05)!;
         const level = levelFor(mpp, src.radiusKm, FINEST);
@@ -186,8 +189,10 @@ export async function runDetailTest(opts: TestOptions = {}): Promise<DetailTestR
       pictures, text: '',
     };
     // (D900) The galaxy's part, on the graphics card; a failure says why and the rest stands.
-    step('Timing the graphics card for galaxies', 0.98);
+    step('Timing the graphics card for galaxies', land);
     try { result.galaxy = runGalaxyCardTest({ quick: opts.quick }); } catch (e) { result.galaxy = { ok: false, why: (e as Error).message }; }
+    // (D3029) And a new galaxy made, to its finished picture.
+    if (result.galaxy.ok) { step('Making a galaxy on the graphics card (two minutes at most)', land + (1 - land) * 0.3); result.galaxy.finished = await timeNewGalaxy({ quick: opts.quick, signal: opts.signal }); }
     // (A render's time guessed from it until renders are timed here: million pixels times samples a pixel.)
     if (!opts.quick && result.galaxy.ok && result.galaxy.renderPace) learnPace('render', 1000, result.galaxy.renderPace * 1000);
     result.text = reportText(result, src.radiusKm);

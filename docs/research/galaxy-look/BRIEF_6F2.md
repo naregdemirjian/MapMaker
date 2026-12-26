@@ -15,6 +15,9 @@ checked step, to `claude/new-features`. The user is not a programmer and never s
 6. **What it is like to use**: go through a galaxy from start to map at 1,916 x 1,118 as the user would: how long until a first picture, until the finished one, what is seen meanwhile, whether the sliders answer at once. Write the times down (this machine has no graphics card: say so).
    Mend what is a fault; the speed itself is step 8.
 
+7. **Left by 6u**: the browser part `final` fails at its zoomable picture (2.38 levels from the render, the mark is 2), and did before 6u: find the cause and mend it; the mark stays. Of `b6/studio.ts` only the stage `dials` was tried on the new pages.
+   The words *Surprise me* still stand in comments of `src/space` and `src/ui/main.tsx`: take them out.
+
 ## Marks, checks, rules
 
 - Pictures `b6-54-*.jpg` onward: six studio galaxies made as the user makes them, before the switch and after, from above, aslant, from the side; the studio itself on three topics.

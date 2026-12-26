@@ -52,8 +52,9 @@ function acrossArm(m: StudioModel, x: number, y: number): number {
 }
 
 test('look 2 for studio galaxies made at step 4b (look 3 at step 5a, look 4 from step 5b on); look 1 for today\'s and every one made before, their keys as they were (D904 to D906)', () => {
-  assert.equal(DESIGN_GEN.look, 5);
-  assert.equal(galaxyLookOf({ ...SIX, v: 2, design: newDesign(SIX, 1) }), 5, 'a new studio galaxy (D915: look 5)');
+  assert.equal(DESIGN_GEN.look, 6);
+  assert.equal(lookOf(newDesign(SIX, 1)), 6, 'a new studio galaxy (D3029: look 6)');
+  assert.equal(galaxyLookOf({ ...SIX, v: 2, design: newDesign(SIX, 1) }), 5, 'and what draws it where look 6 cannot be drawn (D915: look 5)');
   // (D916: every older galaxy drawn as look 5, on its own shape; `lookOf` still says the look it was made with.)
   assert.equal(galaxyLookOf(studio()), 5, 'one made at step 4b');
   assert.equal(lookOf(studio().design), 2, 'made with look 2');

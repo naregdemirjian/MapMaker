@@ -3,8 +3,8 @@
 // sets, the middle, the bar, the size, star birth, the arms, the pattern number, how far the arms reach) and never the
 // Map page, the name or a view turned by hand; a locked dial is left alone. A start lets the kind set the dials it
 // drives (none is left set by hand but what a start's own values set: M81's middle, D3025); a variation moves a dial as a
-// hand would. (Surprise me, a galaxy by lot, went at the user's wish, D3027; a design begun with it still says so, `start`
-// "surprise", and is read as any other.)
+// hand would. (A design begun by lot, by a button that went with D3027, still says so, `start` "surprise", and is read as
+// any other.)
 // Pure: the studio draws the pictures.
 import { galaxyOption, type GalaxyOption } from './galaxy-options.ts';
 import { armsPart, copyDesign, designSet, designValue, PATTERN_KEYS, setBarHalf, type GalaxyDesign } from './galaxy-design.ts';

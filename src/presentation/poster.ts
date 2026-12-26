@@ -349,14 +349,14 @@ export function packTiles(tiles: Array<{ level: number; col: number; row: number
 }
 
 /** (D375) A picture cut into tiles of a level whose top left pixel is (`x0`, `y0`) of that level (multiples of the tile). */
-async function tilesOf(src: OffscreenCanvas, level: number, x0: number, y0: number, type: 'webp' | 'jpg'): Promise<Array<{ level: number; col: number; row: number; data: Uint8Array }>> {
+async function tilesOf(src: OffscreenCanvas, level: number, x0: number, y0: number, type: 'webp' | 'jpg', quality = TILE_QUALITY): Promise<Array<{ level: number; col: number; row: number; data: Uint8Array }>> {
   const jobs: Array<Promise<{ level: number; col: number; row: number; data: Uint8Array }>> = [];
   for (let ty = 0; ty < src.height; ty += ZOOM_TILE) for (let tx = 0; tx < src.width; tx += ZOOM_TILE) {
     const w = Math.min(ZOOM_TILE, src.width - tx), h = Math.min(ZOOM_TILE, src.height - ty);
     const c = new OffscreenCanvas(w, h);
     c.getContext('2d')!.drawImage(src, tx, ty, w, h, 0, 0, w, h);
     const col = (x0 + tx) / ZOOM_TILE, row = (y0 + ty) / ZOOM_TILE;
-    jobs.push(c.convertToBlob({ type: type === 'webp' ? 'image/webp' : 'image/jpeg', quality: TILE_QUALITY }).then(async (b) => ({ level, col, row, data: new Uint8Array(await b.arrayBuffer()) })));
+    jobs.push(c.convertToBlob({ type: type === 'webp' ? 'image/webp' : 'image/jpeg', quality }).then(async (b) => ({ level, col, row, data: new Uint8Array(await b.arrayBuffer()) })));
   }
   return Promise.all(jobs);
 }
@@ -393,6 +393,8 @@ export async function writePicture(o: {
   /** Draws the piece at x, y of w by h pixels (on a canvas at least `room` larger each way: the largest piece plus that). */
   drawPiece: (x: number, y: number, w: number, h: number) => Promise<PieceDrawn>;
   pieceSize?: number; onProgress?: (done: number, total: number) => void; isCancelled?: () => boolean;
+  /** (D3029) How closely a zoomable picture's tiles keep to it as compressed (0 to 1; TILE_QUALITY if not said). */
+  tileQuality?: number;
 }): Promise<{ file: string; bytes: number; credits: string | null; pieces: number }> {
   const { width, height, format } = o, zoomable = format === 'tiles';
   const type = zoomable ? await tileType() : undefined;
@@ -420,7 +422,7 @@ export async function writePicture(o: {
         const tiles: Awaited<ReturnType<typeof tilesOf>> = [];
         for (let k = 0; ; k++) {
           if (k === GATHERED) { gathered!.getContext('2d')!.drawImage(level, x / k16, y / k16); break; }
-          tiles.push(...await tilesOf(level, top - k, x / 2 ** k, y / 2 ** k, type!));
+          tiles.push(...await tilesOf(level, top - k, x / 2 ** k, y / 2 ** k, type!, o.tileQuality));
           const f = 2 ** (k + 1);
           level = halve(level, Math.ceil((x + w) / f) - x / f, Math.ceil((y + h) / f) - y / f);
         }
@@ -440,7 +442,7 @@ export async function writePicture(o: {
       let level = gathered, batch: Awaited<ReturnType<typeof tilesOf>> = [];
       for (let l = top - GATHERED; l >= 0; l--) {
         if (o.isCancelled?.()) throw new Error('Poster stopped.');
-        batch.push(...await tilesOf(level, l, 0, 0, type!));
+        batch.push(...await tilesOf(level, l, 0, 0, type!, o.tileQuality));
         if (batch.length >= 256 || l === 0) { await Api.sendPosterPiece(o.projectId, job.jobId, 0, 0, 0, 0, packTiles(batch)); batch = []; }
         if (l > 0) level = halve(level);
       }

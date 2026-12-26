@@ -39,7 +39,7 @@ export class Costs6<K extends string> {
     for (const p of parts) {
       const share = p.est / all;
       if ((p.units <= 1 && p.kind !== 'sky') || share < 0.15) continue;
-      const l = this.last.get(p.kind) ?? []; l.push((own * share) / p.units); if (l.length > (p.kind === 'rays' ? KEPT_RAYS : KEPT)) l.shift();
+      const l = this.last.get(p.kind) ?? []; l.push((own * share) / p.units); if (l.length > (p.kind === 'rays' || p.kind === 'soft' ? KEPT_RAYS : KEPT)) l.shift();
       this.last.set(p.kind, l);
     }
   }

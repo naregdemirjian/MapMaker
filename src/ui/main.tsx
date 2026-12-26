@@ -203,7 +203,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   setTinyFilms, watchGalaxyFilm, galaxyFilmWatched, galaxyFilmState,
   /**
    * (D913) A sheet of galaxies drawn by the studio's small lane (`thumb`), `cols` a row, each `w` × `h` with its words
-   * under it: Surprise me's sheet of variety. A PNG as a data URL; null without a graphics card.
+   * under it: a sheet of many. A PNG as a data URL; null without a graphics card.
    */
   async galaxySheet(gs: GalaxySettings[], words: string[], cols: number, w: number, h: number): Promise<string | null> {
     const v = galaxyVolume();

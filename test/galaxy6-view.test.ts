@@ -26,11 +26,11 @@ const CAM = { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangu
 const AT_FIRST = look6();
 beforeEach(() => setLook6(false));
 
-test('as the software has it (D3015): new maps of the Milky Way have the new look; the studio\'s galaxies and every map made before keep theirs', () => {
-  const invented: GalaxySettings = { ...DEFAULT_GALAXY, kind: 'invented', seed: 7 }, studio: GalaxySettings = { ...invented, v: 2, design: newDesign(invented, 5) };
-  setLook6('shipped'); assert.deepEqual(look6(), AT_FIRST); assert.equal(look6()!.whole, WHOLE); assert.equal(look6()!.draft, DRAFT);
-  assert.deepEqual(newMilkyWay(), { layout: 2 }); assert.ok(draws6({ ...DEFAULT_GALAXY, ...newMilkyWay() }));
-  for (const g of [DEFAULT_GALAXY, invented, studio, null, undefined]) { assert.equal(draws6(g), false); assert.equal(galaxyLens(g), CAMERA_DISTANCE); }
+test('as the software has it (D3015, D3029): new maps of the Milky Way and new galaxies of the studio have the new look; every one made before keeps its own (galaxy6-kept.test.ts walks them all)', () => {
+  const invented: GalaxySettings = { ...DEFAULT_GALAXY, kind: 'invented', seed: 7 }, d = newDesign(invented, 5), studio: GalaxySettings = { ...invented, v: 2, design: d }, before: GalaxySettings = { ...studio, design: { ...d, gen: { ...d.gen, look: 5 } } };
+  setLook6('shipped'); assert.deepEqual(look6(), AT_FIRST); assert.equal(look6()!.whole, WHOLE); assert.equal(look6()!.draft, DRAFT); assert.equal(look6()!.soft, SOFT);
+  assert.deepEqual(newMilkyWay(), { layout: 2 }); for (const g of [{ ...DEFAULT_GALAXY, ...newMilkyWay() }, studio]) { assert.ok(draws6(g)); assert.equal(galaxyLens(g), FAR_OFF); }
+  for (const g of [DEFAULT_GALAXY, invented, before, null, undefined]) { assert.equal(draws6(g), false); assert.equal(galaxyLens(g), CAMERA_DISTANCE); }
 });
 
 test('off, nothing is drawn by look 6 and every lens is the one of every map of space', () => {
@@ -44,7 +44,7 @@ test('on: the Milky Way of every new map and the studio\'s own galaxies, seen by
   const old: GalaxySettings = { ...DEFAULT_GALAXY, kind: 'invented', seed: 7 }, studio: GalaxySettings = { ...old, v: 2, design: newDesign(old, 5) };
   assert.ok(draws6(MILKY_WAY)); assert.ok(draws6(studio)); assert.equal(draws6(DEFAULT_GALAXY), false); assert.equal(draws6(old), false); assert.equal(draws6(null), false);
   assert.equal(galaxyLens(MILKY_WAY), FAR_OFF); assert.equal(galaxyLens(old), CAMERA_DISTANCE); assert.equal(galaxyLens(undefined), CAMERA_DISTANCE); assert.deepEqual(lensNote(MILKY_WAY), { lens: FAR_OFF });
-  setLook6('tiny'); assert.deepEqual(look6(), { soft: SOFT, ...TINY, of: 'all' });
+  setLook6('tiny'); assert.deepEqual(look6(), { soft: SOFT, ...TINY });
   // (D3020: a soft picture first for the studio's galaxies, not for the Milky Way, which has its picture from above meanwhile)
   assert.equal(finesOf(studio).soft, SOFT); assert.equal(finesOf(MILKY_WAY).soft, undefined); setLook6('tiny', 0); assert.equal(look6()!.quick, 0);
 });

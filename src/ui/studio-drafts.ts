@@ -7,7 +7,7 @@ import { store } from './store.ts';
 import * as cmd from '../domain/commands.ts';
 import { spaceSettingsOf, simOf } from '../world-model/world-settings.ts';
 import { galaxyCatalogue, type GalaxySettings } from '../space/galaxy.ts';
-import { newDesign, FACE_LOOK, type GalaxyFace } from '../space/galaxy-design.ts';
+import { newDesign, DESIGN_GEN, FACE_LOOK, type GalaxyFace } from '../space/galaxy-design.ts';
 import { galaxyShapeKey, appearanceOf } from '../space/galaxy-look.ts';
 import { draws6 } from '../space/galaxy6-view-on.ts';
 import { galaxyVolume } from '../space/galaxy-volume.ts';
@@ -28,7 +28,10 @@ export interface StudioDraft<T> extends Draft<T> {
   step?: string;
 }
 
-export const readStudioDraft = <T>(kind: StudioKind, target: string): StudioDraft<T> | null => readDraft<StudioDraft<T>>(kind, target);
+export const readStudioDraft = <T>(kind: StudioKind, target: string): StudioDraft<T> | null => {
+  const d = readDraft<StudioDraft<T>>(kind, target);
+  return d && kind === 'galaxy' && target === 'new' ? newLookDraft(d as unknown as StudioDraft<GalaxySettings>) as unknown as StudioDraft<T> : d;
+};
 /**
  * (Too big for this computer's store, a planet's long undo: kept without its oldest steps; D921: with a galaxy's many
  * painted strokes in each step, fewer still, halved until it is under about 2 MB.)
@@ -56,6 +59,18 @@ export const galaxyCore = (g: GalaxySettings): GalaxySettings => ({ kind: g.kind
 
 /** A new pattern or names number (as the New map page's). */
 const newSeed = (): number => 1 + Math.floor(Math.random() * 999_999);
+
+/**
+ * (D3029) A galaxy not yet a map is a new one, whatever version of the software it was begun in: it has the look of the galaxies
+ * made now. (One on a kept map keeps the map's: `setGalaxy`.)
+ */
+const withNewLook = (g: GalaxySettings): GalaxySettings => (g.design && g.design.gen.shape >= 1 && g.design.gen.look < DESIGN_GEN.look ? { ...g, design: { ...g.design, gen: { ...g.design.gen, look: DESIGN_GEN.look } } } : g);
+/** The draft of a new galaxy as read back: that look in where it began, as it is, and every step of its undo (settings, or settings with a name beside them: `designSteps`). */
+function newLookDraft(d: StudioDraft<GalaxySettings>): StudioDraft<GalaxySettings> {
+  const at = (v: GalaxySettings | { g: GalaxySettings }): GalaxySettings => (v && 'g' in v ? { ...v, g: withNewLook(v.g) } as unknown as GalaxySettings : v && withNewLook(v));
+  const each = (l: UndoState<GalaxySettings>['undo'] | undefined): UndoState<GalaxySettings>['undo'] => (l ?? []).map((e) => ({ ...e, before: at(e.before), after: at(e.after) }));
+  return { ...d, base: withNewLook(d.base), work: withNewLook(d.work), undo: { undo: each(d.undo?.undo), redo: each(d.undo?.redo) } };
+}
 
 /** A new studio galaxy (D901): the New map page's kind, with its own record and a names seed of its own. */
 export function newStudioGalaxy(seed = newSeed()): GalaxySettings {
@@ -91,7 +106,7 @@ export function heldMeanRadius(g: GalaxySettings, held: HeldSystems): number {
  * always: an older galaxy brought into the studio gets one that keeps today's arm names.
  */
 export function galaxyToUse(work: GalaxySettings, spaceId: string | null): { g: GalaxySettings; raised: number | null } {
-  let g = galaxyCore({ ...work, kind: 'invented' }), raised: number | null = null;
+  let g = galaxyCore({ ...(spaceId ? work : withNewLook(work)), kind: 'invented' }), raised: number | null = null;
   if (spaceId) {
     // (Where its star systems do not ride the galaxy (made before step 3b, D902), a kept map's arms, winding and pattern
     // number are its own, and its star systems never fewer than its highest held one; where they ride, all can change:
@@ -122,8 +137,9 @@ export async function galaxyFace(g: GalaxySettings, spaceId: string | null): Pro
   try {
     const f = await vol.faceSoon(g, look);
     if (!f) return null;
-    const blob = await f.canvas.convertToBlob({ type: 'image/png' });
-    const up = await Api.uploadAsset(projectId, new File([blob], 'galaxy-face.png', { type: 'image/png' }));
+    // (D3029: look 6 is single stars and grain to the pixel, 6 to 8 MB as a PNG: kept as the default Milky Way's is, a tenth of that and nothing to see of it. A browser that cannot write it gives a PNG.)
+    const blob = await f.canvas.convertToBlob(faceLook === 6 ? { type: 'image/webp', quality: 0.95 } : { type: 'image/png' });
+    const up = await Api.uploadAsset(projectId, new File([blob], `galaxy-face.${blob.type === 'image/webp' ? 'webp' : 'png'}`, { type: blob.type }));
     if (store.projectId !== projectId) return null;
     return { file: up.file, size: f.canvas.width, extent: f.extent, shape, look: faceLook, at: new Date().toISOString() };
   } catch (e) {
@@ -136,19 +152,32 @@ export async function galaxyFace(g: GalaxySettings, spaceId: string | null): Pro
 export async function finishGalaxy(work: GalaxySettings, name: string, spaceId: string | null): Promise<boolean> {
   const { g } = galaxyToUse(work, spaceId);
   // (D3020: one of look 6 takes longer: the map opens at once with the galaxy as far as it is made, and the picture follows when it is done)
-  if (draws6(g)) { const ok = applyGalaxy(g, name, spaceId); if (ok) void faceLater(spaceId ?? store.spaceId); return ok; }
+  if (draws6(g)) return applyGalaxy(g, name, spaceId);
   const face = await galaxyFace(g, spaceId);
   return applyGalaxy(face ? { ...g, design: { ...g.design!, face } } : g, name, spaceId);
 }
 
-/** The face-on picture of a map's galaxy made once the map has its finished one, and kept with the map (no step of Undo). */
-async function faceLater(spaceId: string): Promise<void> {
+/** The faces waited for: one of each galaxy of a map. */
+const facesComing = new Set<string>();
+/**
+ * The face-on picture of a map's galaxy made once the map has its finished one, and kept with the map (no step of Undo). (D3029:
+ * the map's view asks, whenever its galaxy has none: from the studio, made at once, made again as another, or its map closed
+ * before it was finished; `rests` tells whether the view's picture is finished.)
+ */
+export async function faceLater(spaceId: string, rests: () => boolean): Promise<void> {
   const projectId = store.projectId, now = (): GalaxySettings | null => { const sp = store.projectId === projectId ? store.world?.get('map_space', spaceId) : null; return (sp && spaceSettingsOf(sp)?.galaxy) || null; }, first = now(), shape = first && galaxyShapeKey(first);
-  if (!shape) return;
-  const same = (): boolean => { const g = now(); return !!g && galaxyShapeKey(g) === shape; };
-  while (same() && !galaxyVolume()?.finished6(now()!)) await new Promise((r) => setTimeout(r, 1000));
-  const g = now(), face = g && same() ? await galaxyFace(g, spaceId) : null;
-  if (face && same() && face !== now()!.design?.face && !store.savingStopped && !store.lookingOnly) store.execute((w) => cmd.setGalaxyFace(w, spaceId, face));
+  if (!shape || !first.design || !draws6(first) || !galaxyVolume() || store.lookingOnly) return;
+  const one = `${projectId} ${spaceId} ${shape}`; if (facesComing.has(one)) return; facesComing.add(one);
+  try {
+    const same = (): boolean => { const g = now(); return !!g && galaxyShapeKey(g) === shape; };
+    // (The map goes first: all of its galaxy, then its picture at rest, waited for two minutes at most: a view that is turned on and on never rests.)
+    for (let whole = 0; same(); await new Promise((r) => setTimeout(r, 1000))) {
+      if (galaxyVolume()?.finished6(now()!) === false) continue;
+      whole ||= performance.now(); if (rests() || performance.now() - whole > 120_000) break;
+    }
+    const g = now(), face = g && same() ? await galaxyFace(g, spaceId) : null;
+    if (face && same() && face !== now()!.design?.face && !store.savingStopped && !store.lookingOnly) store.execute((w) => cmd.setGalaxyFace(w, spaceId, face));
+  } finally { facesComing.delete(one); }
 }
 
 /**

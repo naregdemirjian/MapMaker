@@ -1,4 +1,4 @@
-# b6: the studio with look 6, and a bench that stays open (D3020 to D3026)
+# b6: the studio with look 6, and a bench that stays open (D3020 to D3029)
 
 - `studio.ts`: the app itself in the test browser: a dial dragged, dials of the light, a start on a map from any side (its head says how).
   By hand (D3023): `paint on lens "birth:3000+dust:1000+tint:8000"` paints strokes as a user does and tells how soon each is
@@ -9,6 +9,7 @@
   the starting galaxies, `pages on m51 map` the project's page with its map's picture, once every small picture is there; `design` prints the settings a painted galaxy has. `start`, `tiles`, `frames` and `pictures` (the
   most pictures read by any one program) take `"hand:ring+birth:3000"`. On a map a galaxy that does not go on for half a minute is told
   ("STANDS STILL"), with what it waits for.
+- (D3029) `save-kept.ts`: the kept galaxies of `test/galaxy6-kept.test.ts`, saved by the versions of the program that made them (its head says how; made once, for good).
 - `live.mjs`: a bench that stays open, so that a galaxy is made once and photographed again and again with changed code:
   `node live.mjs <folder for its pictures> <port>` starts it, `node live.mjs ask <port> <stage> <arguments>` asks. Every
   question bundles the code anew. What was made stays until `forget` (all, or those whose key begins so).

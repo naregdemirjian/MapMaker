@@ -12,12 +12,14 @@ import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart
 import { SpaceRenderer, type DrawnStar } from '../../space/space-renderer.ts';
 import { spaceScene, spaceReach } from '../../space/scene.ts';
 import { rowPivot, turnRow } from '../../space/solar-row.ts';
-import { firstSight, galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
+import { currentFace, firstSight, galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
+import type { GalaxySettings } from '../../space/galaxy.ts';
 import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
-import { appearanceOf, currentRender } from '../../space/galaxy-look.ts';
-import { galaxyLens, renderLens } from '../../space/galaxy6-view-on.ts';
+import { appearanceOf, currentRender, galaxyShapeKey } from '../../space/galaxy-look.ts';
+import { draws6, galaxyLens, renderLens } from '../../space/galaxy6-view-on.ts';
 import { pictureView, panPicture, zoomPicture, turnPicture, pictureCamera, isPictureCamera, pictureFit, toPicture } from '../../space/galaxy-picture-view.ts';
-import { galaxyRenderJob, onGalaxyRender, renderGalaxy, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST, renderUnits } from '../galaxy-render-job.ts';
+import { faceLater } from '../studio-drafts.ts';
+import { galaxyRenderJob, onGalaxyRender, renderGalaxy, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST, renderPace, renderUnits } from '../galaxy-render-job.ts';
 import { JobStops } from './Jobs.tsx';
 import { jobFor, guessSeconds, timeWords, leftWords, secondsLeft, useJobs } from '../jobs.ts';
 import { imageNow } from '../../render-engine/assets.ts';
@@ -108,6 +110,8 @@ export function SpaceView() {
   useEffect(() => whenCardBack(() => force((n) => n + 1)), []);
   // (The galaxy in three dimensions takes a sample more each frame while the view rests, until it has enough.)
   const frameAsked = useRef(0), laterAsked = useRef(0);
+  // (D3029) How far the map's galaxy is, once its making has taken a second (null: it is there, or as good as at once).
+  const comingFrom = useRef(0), [coming, setComing] = useState<number | null>(null);
   const [renderPanel, setRenderPanel] = useState(false);
   // (D551, views-49) The View button's Picture, with no picture yet: the Render… choices open.
   const renderAsk = s.galaxyRenderAsk;
@@ -143,6 +147,9 @@ export function SpaceView() {
   // A galaxy map (D434): its render, shown flat when the map is set to be seen so (a shot: when its camera is the
   // picture's); else the galaxy in three dimensions. A render being made is shown as it fills in.
   const galaxy = settings?.catalogue === 'galaxy' ? settings.galaxy : undefined;
+  // (D3029) A new galaxy without a picture from above of its own (what a computer without 3D graphics shows, and a globe far off) gets one once it is finished here.
+  const faceless = galaxy && draws6(galaxy) && !currentFace(galaxy) ? galaxyShapeKey(galaxy) : '';
+  useEffect(() => { if (faceless) void faceLater(s.spaceId, () => !!shown?.volume?.done); }, [s.spaceId, faceless]);
   const render = currentRender(galaxy);
   const job = galaxyRenderJob();
   // (D911) A render held by its Stop holds nothing: the map is seen as before, with its Resume.
@@ -221,6 +228,9 @@ export function SpaceView() {
     });
     // (Not yet as smooth as it gets: drawn again next frame.)
     const lv = renderer.current.lastVolume;
+    // (D3029) The galaxy still being made after a second: said at the foot of the map, in steps of five in a hundred.
+    if (lv?.making === undefined) comingFrom.current = 0; else comingFrom.current ||= performance.now();
+    setComing(lv?.making === undefined || performance.now() - comingFrom.current < 1000 ? null : 5 * Math.floor(20 * lv.making));
     // ((D3011) `later`: nothing new for so long (ms), while a galaxy at rest is made: the page's own drawing would only slow that.)
     window.clearTimeout(laterAsked.current);
     if (lv && !lv.done && lv.later) laterAsked.current = window.setTimeout(() => force((n) => n + 1), lv.later);
@@ -497,7 +507,7 @@ export function SpaceView() {
   const remake = calm.remakes && space ? <>
     {settings?.catalogue === 'galaxy' && settings.galaxy && <button className="small space-scale" onClick={() => { store.execute((w) => cmd.setGalaxy(w, space.id, { ...settings.galaxy!, seed: settings.galaxy!.seed + 1 })); remade(); }} data-testid="galaxy-again" title={`${settings.galaxy.kind === 'milkyway' ? 'Star systems elsewhere along the arms' : 'Another galaxy'}, number ${settings.galaxy.seed + 1} (held systems and lanes keep their numbers)${heldWords ? `\n${heldWords}` : ''}`}>{settings.galaxy.kind === 'milkyway' ? 'Other star systems' : 'Another galaxy'}</button>}
     {settings?.catalogue === 'invented' && settings.invented && <button className="small space-scale" onClick={() => { store.execute((w) => cmd.setInventedStars(w, space.id, { ...settings.invented!, seed: settings.invented!.seed + 1 })); remade(); }} data-testid="invented-again" title={`Other stars, number ${settings.invented.seed + 1} (held stars and lanes keep their numbers)${heldWords ? `\n${heldWords}` : ''}`}>Other stars{held ? <span className="space-held-note" data-testid="remake-held"> ({held} held)</span> : null}</button>}
-    {galaxy?.kind === 'invented' && <div className="hud-buttons space-look-buttons"><button onClick={() => store.set({ dialog: 'galaxy-studio', studioSpaceId: space.id })} data-testid="galaxy-edit" title="Open this galaxy in the Galaxy Studio">Edit the galaxy…</button></div>}
+    {galaxy?.kind === 'invented' && <button className="small space-scale" onClick={() => store.set({ dialog: 'galaxy-studio', studioSpaceId: space.id })} data-testid="galaxy-edit" title="Open this galaxy in the Galaxy Studio">Edit the galaxy…</button>}
   </> : null;
   // (space-34) An empty system of one's own shows only its card: nothing to find, scale or chart yet.
   const empty = !!scene.own && !cat?.stars.length;
@@ -538,7 +548,7 @@ export function SpaceView() {
       {/* (space-4) Not on the Timeline's small map: adding is Map Studio's and History's. */}
       {!bare && calm.adds && !calm.lookOnly && scene.own && space && <div className="on-map plan-away"><OwnBar spaceId={space.id} /></div>}
       {!bare && !quiet && calm.remakes && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}>
-        <GalaxyButtons spaceId={space.id} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume() && !finalElsewhere} open={renderPanel} setOpen={setRenderPanel}
+        <GalaxyButtons spaceId={space.id} galaxy={galaxy} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume() && !finalElsewhere} open={renderPanel} setOpen={setRenderPanel}
             start={(scale, samples) => {
               setRenderPanel(false);
               renderGalaxy({ spaceId: space.id, galaxy, look: appearanceOf(galaxy.appearance), camera: s.camera, w: own.w * (window.devicePixelRatio || 1), h: own.h * (window.devicePixelRatio || 1), radius: scene.radius, scale, samples })
@@ -552,6 +562,8 @@ export function SpaceView() {
           {renderHeld && job && <div className="on-map plan-away"><RenderHeldChip job={job} /></div>}
           {finalElsewhere && <div className="scalebar space-note galaxy-rendering" data-testid="galaxy-held" title="The graphics card is drawing the big picture; the 3D view goes on when it is done">{finalElsewhere} · the 3D view waits</div>}
           {remake && <div className="on-map plan-away">{remake}</div>}
+          {/* (last: the buttons stay where they are when it goes) */}
+          {coming !== null && !finalElsewhere && !rendering && <div className="scalebar space-note" data-testid="galaxy-coming">Getting the galaxy ready…{coming ? ` ${coming}%` : ''}</div>}
         </div>
       )}
       {/* (D911) In Presentation the Shots | Export switch over the preview, as on the Earth's maps (D529; it was missing here). */}
@@ -604,7 +616,7 @@ function RenderHeldChip({ job }: { job: NonNullable<ReturnType<typeof galaxyRend
  * A galaxy map's own buttons (D434): its render made from the view (how large, how fine), its progress and a way to
  * stop it; and between the render, seen flat as the map, and the galaxy in three dimensions to work in.
  */
-function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolean; rendering: boolean; job: ReturnType<typeof galaxyRenderJob>; canRender: boolean; open: boolean; setOpen: (v: boolean) => void; start: (scale: number, samples: number) => void; viewSize: [number, number] }) {
+function GalaxyButtons(p: { spaceId: string; galaxy: GalaxySettings; picture: boolean; hasRender: boolean; rendering: boolean; job: ReturnType<typeof galaxyRenderJob>; canRender: boolean; open: boolean; setOpen: (v: boolean) => void; start: (scale: number, samples: number) => void; viewSize: [number, number] }) {
   // (space-30) The size and quality chosen last, kept on this computer.
   const [scale, setScaleNow] = useState(() => keptRender().scale);
   const [samples, setSamplesNow] = useState(() => keptRender().samples);
@@ -636,7 +648,7 @@ function GalaxyButtons(p: { spaceId: string; picture: boolean; hasRender: boolea
       <label>Quality <select value={samples} onChange={(e) => setSamples(Number(e.target.value))} data-testid="galaxy-render-quality">
         {RENDER_QUALITIES.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
       </select></label>
-      <div className="muted">{W.toLocaleString('en-GB')} × {H.toLocaleString('en-GB')} pixels, from this view{p.hasRender ? '; replaces the current render (undo restores it)' : ''}.{(() => { const g = guessSeconds('render', renderUnits(W, H, samples)); return g ? ` It takes ${timeWords(g)} here.` : ''; })()}</div>
+      <div className="muted">{W.toLocaleString('en-GB')} × {H.toLocaleString('en-GB')} pixels, from this view{p.hasRender ? '; replaces the current render (undo restores it)' : ''}.{(() => { const g = guessSeconds(renderPace(p.galaxy), renderUnits(p.galaxy, W, H, samples)); return g ? ` It takes ${timeWords(g)} here.` : ''; })()}</div>
       <div className="row-buttons">
         <button className="primary small" onClick={() => p.start(scale, samples)} data-testid="galaxy-render-start">Make the picture</button>
         <button className="small" onClick={() => p.setOpen(false)}>Cancel</button>

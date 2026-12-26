@@ -124,6 +124,8 @@ export function finalPieces(o: {
   return { begin, draw, end };
 }
 
+/** (D3029) A zoomable picture of look 6 is single stars and a photograph's grain to the pixel: with its tiles compressed as a map's are, it lay 2.4 levels from its render, and the faint stars were smudges. */
+const STAR_TILES = 0.97;
 /**
  * A galaxy poster or zoomable picture drawn through the final path and written to its file. `onProgress` as the tiles
  * are drawn (pixels done of all); stopped on `isCancelled` (the unfinished file taken away).
@@ -171,7 +173,7 @@ export async function makeGalaxyPoster(o: {
     }
     const fin = await writePicture({
       projectId: o.projectId, width: plan.width, height: plan.height, format: plan.request.format, start: pictureStart(plan.request, []),
-      pieceSize: o.pieceSize, isCancelled: o.isCancelled,
+      pieceSize: o.pieceSize, isCancelled: o.isCancelled, ...(draws6(plan.galaxy) ? { tileQuality: STAR_TILES } : {}),
       drawPiece: async (x, y, w, h) => { const d = await pieces.draw(x, y, w, h); photo?.add(d.canvas, d.sx, d.sy, x, y, w, h); return d; },
     });
     return { ...fin, seconds: (performance.now() - started - heldFor) / 1000, ...(photo ? { photo: { canvas: photo.canvas, exposure } } : {}) };

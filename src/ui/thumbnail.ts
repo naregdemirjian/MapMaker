@@ -6,15 +6,35 @@ import { store } from './store.ts';
 import { shownMapView } from './components/MapView.tsx';
 import { shownSpace } from './components/SpaceView.tsx';
 import { ownFrame } from '../space/space-view.ts';
+import { spaceSettingsOf } from '../world-model/world-settings.ts';
 import { drawThumbnail } from '../presentation/poster.ts';
 import { Api } from './api.ts';
 import { coverCrop } from './cover-crop.ts';
 
 const W = 640, H = 360;
 
+/** The largest map on screen: the working one, not the Timeline page's small one. */
+const mapOnScreen = (): HTMLCanvasElement | undefined => [...document.querySelectorAll<HTMLCanvasElement>('canvas.map-canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+/** The middle of a map as it is on screen, as a picture `w` × `h` (null: there is none). */
+function screenPicture(w: number, h: number): HTMLCanvasElement | null {
+  const map = mapOnScreen();
+  if (!map || !map.width || !map.height) return null;
+  const c = coverCrop(map.width, map.height, w, h), canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.imageSmoothingQuality = 'high'; g.drawImage(map, c.x, c.y, c.w, c.h, 0, 0, w, h);
+  return canvas;
+}
+
 /** The open project's picture (a view that is not a map, or a fault, leaves the one kept before). */
 export async function takeThumbnail(): Promise<void> {
   const s = store, id = s.projectId, world = s.world, engine = s.engine;
+  // (D3029) A galaxy as it is on screen, once it is there: its project had no picture but the one taken as the window closes.
+  if (id && spaceSettingsOf(world?.get('map_space', s.spaceId))?.catalogue === 'galaxy') {
+    if (s.projects.find((p) => p.id === id)?.ownThumb || shownSpace()?.volume?.ready === false) return;
+    return keep(id, screenPicture(W, H));
+  }
   // (D5000) A solar system as it is seen here: its orbits or side by side, with that view's own place and zoom.
   const seen = s.seenSpace(world?.get('map_space', s.spaceId)), solar = seen?.catalogue === 'solar' ? shownSpace()?.view : undefined, own = solar && ownFrame(solar);
   const shown = own ? { width: own.w, height: own.h } : shownMapView()?.view;
@@ -25,11 +45,14 @@ export async function takeThumbnail(): Promise<void> {
   try {
     const canvas = document.createElement('canvas');
     await drawThumbnail(canvas, world, engine, req, W, H);
-    const jpeg = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
-    if (!jpeg) return;
-    await Api.saveThumbnail(id, jpeg);
-    store.set({ thumbsAt: Date.now() });
+    await keep(id, canvas);
   } catch { /* none taken this time */ }
+}
+/** Kept as the project's picture. */
+async function keep(id: string, canvas: HTMLCanvasElement | null): Promise<void> {
+  const jpeg = canvas && await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+  if (!jpeg) return;
+  try { await Api.saveThumbnail(id, jpeg); store.set({ thumbsAt: Date.now() }); } catch { /* none taken this time */ }
 }
 
 let lastTouch = 0;
@@ -45,15 +68,8 @@ export const BEACON_LIMIT = 60_000;
 export function thumbnailOnLeave(openedAt: number, now = performance.now()): void {
   const s = store, id = s.projectId;
   if (!id || now - openedAt < 3000 || s.projects.find((p) => p.id === id)?.ownThumb) return;
-  // (The largest map on screen: the working one, not the Timeline page's small one.)
-  const map = [...document.querySelectorAll<HTMLCanvasElement>('canvas.map-canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
-  if (!map || !map.width || !map.height) return;
-  const w = 480, h = 270, c = coverCrop(map.width, map.height, w, h);
-  const canvas = document.createElement('canvas');
-  canvas.width = w; canvas.height = h;
-  const g = canvas.getContext('2d');
-  if (!g) return;
-  g.drawImage(map, c.x, c.y, c.w, c.h, 0, 0, w, h);
+  const canvas = screenPicture(480, 270);
+  if (!canvas) return;
   for (const q of [0.75, 0.55, 0.35]) {
     const url = canvas.toDataURL('image/jpeg', q);
     const bin = atob(url.slice(url.indexOf(',') + 1));

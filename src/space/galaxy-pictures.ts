@@ -227,10 +227,14 @@ type Face = Pick<GalaxyFace, 'file' | 'size' | 'extent'>;
 export const MILKY_WAY_FACE: Readonly<Face> = { file: 'data/galaxies/milky-way.webp', size: 4096, extent: 64800 };
 /** (D3015) The same made small: what is seen in the galaxy's place while the one in three dimensions is being made. */
 export const FIRST_SIGHT: Readonly<Face> = { file: 'data/galaxies/milky-way-small.webp', size: 2048, extent: MILKY_WAY_FACE.extent };
-/** A galaxy as it is seen before it is there in three dimensions: its picture from above, laid on its disc (null: none, or still being read). */
-export const firstSight = (g: GalaxySettings): GalaxyImage | null => (canDraw() && isNewMilkyWay(g) && draws6(g) ? faceEntry(FIRST_SIGHT, g).image : null);
+/** A galaxy as it is seen before it is there in three dimensions: its picture from above, laid on its disc (null: none, or still being read). (D3029) A studio galaxy's own, once it has one. */
+export function firstSight(g: GalaxySettings): GalaxyImage | null {
+  if (!canDraw() || !draws6(g)) return null;
+  const f = isNewMilkyWay(g) ? FIRST_SIGHT : studioDesign(g)?.face?.look === 6 ? currentFace(g) : null;
+  return f && faceEntry(f, g).image;
+}
 /** It is there: the picture is let go of. */
-export function sightPassed(): void { faces.delete(assetUrl(FIRST_SIGHT.file)); }
+export function sightPassed(g: GalaxySettings): void { const f = isNewMilkyWay(g) ? FIRST_SIGHT : currentFace(g); if (f) faces.delete(assetUrl(f.file)); }
 /** A galaxy's face-on picture, while it shows the galaxy's shape as it is now (null: none, or of another shape). */
 export function currentFace(g: GalaxySettings): Readonly<Face> | null {
   const f = studioDesign(g)?.face;

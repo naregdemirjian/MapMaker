@@ -3,7 +3,7 @@
 // changes (its tiers: what must be made again when it moves), the step it shows in, and the build step that made it.
 // The clamping of a galaxy's record, its keys, the commands' checks and the studio's words derive from it, in place of
 // the four lists of fields there were (the shape's key, the picture's key, the catalogue's key, the commands' check).
-// Later steps add their settings here, and the panels, previews, Surprise me and keys come to derive from it too.
+// Later steps add their settings here, and the panels, previews and keys come to derive from it too.
 
 /** What must be made again when a setting moves (the plan's tiers; section 9, "Keys and tiers"). */
 export type GalaxyTier = 'shape' | 'systems' | 'names' | 'light' | 'display';

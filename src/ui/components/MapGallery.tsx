@@ -20,6 +20,7 @@ import type { MapLink } from '../../world-model/world-settings.ts';
 import { gregorian, PRESENT_YEAR } from '../../core-time/index.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
+import { newDesign } from '../../space/galaxy-design.ts';
 import { newMilkyWay } from '../../space/galaxy6-view-on.ts';
 import { PlanetChooser, newSeed, Modal } from './Dialogs.tsx';
 import { NewStarMapForm } from '../star/StarDialogs.tsx';
@@ -209,7 +210,8 @@ export function MapGallery() {
     // (A star map with borders is made by its own form, below.)
     if (kind === 'starworld') return;
     const id = kind === 'milkyway' || kind === 'galaxy'
-      ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), 'galaxy', undefined, { ...gal, kind: kind === 'milkyway' ? 'milkyway' : 'invented', seed: kind === 'milkyway' ? 1 : gal.seed, ...(kind === 'milkyway' ? newMilkyWay() : {}) }))
+      // (D3029: one's own has the record of a studio galaxy, its names by the variation's number: the same variation and settings make the same galaxy.)
+      ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), 'galaxy', undefined, kind === 'milkyway' ? { ...gal, kind, seed: 1, ...newMilkyWay() } : { ...gal, kind: 'invented', v: 2, design: newDesign(gal, gal.seed) }))
       : kind === 'stars' || kind === 'solar' || kind === 'customsolar' || kind === 'invented'
       ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined, undefined, kind === 'customsolar'))
       : kind === 'flat' || kind === 'region' || kind === 'city'
@@ -384,7 +386,7 @@ export function MapGallery() {
             {kind === 'galaxy' && <>
               <label>Arms<NumberField min={1} max={8} step={1} value={gal.arms} onCommit={(n) => setGal({ ...gal, arms: Math.round(n) })} testId="new-map-galaxy-arms" /></label>
               {/* (start-60) How the arms wind, as a slider from tight to open (the degrees beside it). */}
-              <label className="slider" title={`How far the arms open out: ${gal.pitch}°`}>Winding<span className="range-line"><span className="muted">Tight</span><input type="range" min={4} max={40} step={1} value={gal.pitch} onChange={(e) => setGal({ ...gal, pitch: Number(e.target.value) })} data-testid="new-map-galaxy-pitch" /><span className="muted">Open</span></span></label>
+              <label title={`How far the arms open out: ${gal.pitch}°`}>Winding<span className="range-line"><span className="muted">Tight</span><input type="range" min={4} max={40} step={1} value={gal.pitch} onChange={(e) => setGal({ ...gal, pitch: Number(e.target.value) })} data-testid="new-map-galaxy-pitch" /><span className="muted">Open</span></span></label>
               <label>Radius (light-years)<NumberField min={1000} max={500000} step={1000} value={gal.radiusLy} onCommit={(n) => setGal({ ...gal, radiusLy: n })} testId="new-map-galaxy-radius" /></label>
               <label title="The same variation and settings always make the same galaxy">Variation<span className="variation"><NumberField min={1} step={1} value={gal.seed} onCommit={(n) => setGal({ ...gal, seed: Math.round(n) })} testId="new-map-galaxy-seed" /><button type="button" className="small icon-only" onClick={() => setGal({ ...gal, seed: newSeed() })} title="Another variation" aria-label="Another variation" data-testid="new-map-galaxy-seed-again"><Icon name="again" /></button></span></label>
               <label className="check"><input type="checkbox" checked={gal.bar} onChange={(e) => setGal({ ...gal, bar: e.target.checked })} /> A bar across the middle</label>

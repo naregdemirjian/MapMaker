@@ -7,6 +7,7 @@ import { small6 } from './galaxy6-light.ts';
 import { gauss, uni } from './galaxy6-lots.ts';
 import { middleOf, type Eye6, type Facts6, type PhotoJob } from './galaxy6-photo.ts';
 import { PLAIN_PRINT, type Print6 } from './galaxy6-print.ts';
+import { eyeKey } from './galaxy6-view-eye.ts';
 
 /** Far galaxies and stars in front over the whole sphere, for an eye fifteen radii off (it sees a twenty-fifth of the sky it would from three): some 1,100 (most of them mere specks) and 60 in a first view. */
 export const FAR_GALAXIES = 400_000, FRONT_STARS = 21_000;
@@ -96,6 +97,12 @@ void main() {
   o = vec4(c * t * u_gain, 0.0);
 }`;
 
+/**
+ * The sky last drawn (D3029): its directions, and what of it was in the view. A dial's every place is a new galaxy under the
+ * same sky, seen from the same place, and both are the page's own time: some 30 ms a picture.
+ */
+const lastly = { of: '', D: null as Float32Array | null, view: '', a: null as Float32Array | null };
+
 /** The sky of one galaxy: its directions once, and what of it is in a view, drawn into a picture (added to what is there). */
 export class Sky6 {
   private card: Card6; private of: Pick<Facts6, 'lot' | 'print' | 'unit'>; private D: Float32Array | null = null; private box: WebGLBuffer; private hand: WebGLVertexArrayObject;
@@ -115,7 +122,10 @@ export class Sky6 {
       kind: 'sky', units: 1, step: 1, weight: 1, ready: () => this.card.ahead(SKY_VS, SKY_FS),
       draw: () => {
         if (e.chart) return;
-        const p = this.card.program(SKY_VS, SKY_FS), { lot, print, unit } = this.of, a = new Float32Array(skyInView((this.D ??= skyDirections(lot, FAR_GALAXIES, Math.ceil(FRONT_STARS * Math.max(print.front, 1)))), lot, e, FAR_GALAXIES, big, print, unit));
+        const p = this.card.program(SKY_VS, SKY_FS), { lot, print, unit } = this.of, stars = Math.ceil(FRONT_STARS * Math.max(print.front, 1)), of = `${lot} ${stars}`, view = [of, eyeKey(e), e.sky ?? 1, big, print.front, print.far, unit].join();
+        if (!this.D) { if (lastly.of !== of) { lastly.D = skyDirections(lot, FAR_GALAXIES, stars); lastly.of = of; } this.D = lastly.D!; }
+        if (lastly.view !== view) { lastly.a = new Float32Array(skyInView(this.D, lot, e, FAR_GALAXIES, big, print, unit)); lastly.view = view; }
+        const a = lastly.a!;
         this.many = a.length / SKY_NUMBERS;
         this.card.into(into); this.card.use(p, { u_size: [e.width, e.height], u_big: big, u_through: through, u_gain: gain });
         gl.bindVertexArray(this.hand); gl.bindBuffer(gl.ARRAY_BUFFER, this.box); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STREAM_DRAW);

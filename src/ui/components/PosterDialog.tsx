@@ -29,12 +29,13 @@ import { JobBar, JobStops } from './Jobs.tsx';
 import { store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { shownSpace } from './SpaceView.tsx';
+import { sayDrawing, STANDS_MS } from './GalaxyThumb.tsx';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { appearanceOf, galaxyShapeKey } from '../../space/galaxy-look.ts';
 import { lensNote } from '../../space/galaxy6-view-on.ts';
 import { galaxyVolume } from '../../space/galaxy-volume.ts';
 import { galaxyPosterPlan, galaxyPosterPreviewReady, drawGalaxyPosterPreview, makeGalaxyPoster, type GalaxyPosterPlan } from '../../presentation/galaxy-poster.ts';
-import { RENDER_QUALITIES, RENDER_MOST, renderUnits, galaxyRenderJob } from '../galaxy-render-job.ts';
+import { RENDER_QUALITIES, RENDER_MOST, renderPace, renderUnits, galaxyRenderJob } from '../galaxy-render-job.ts';
 
 const mmText = (mm: number) => `${Math.round(mm).toLocaleString()} mm`;
 const timeText = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
@@ -122,7 +123,7 @@ export function PosterDialog() {
   const key = [paperId, landscape, dpi, pixels, format, bleedMm, s.spaceId, JSON.stringify(s.camera), JSON.stringify(s.time), s.branch, galaxy ? samples : 0, JSON.stringify(galaxy?.appearance ?? null)].join('|');
   useEffect(() => {
     if (!s.world || !s.engine || !space) return;
-    let gone = false;
+    let gone = false, late: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(async () => {
       // (A galaxy map: the camera as its view shows it, level as the 3D view is, D215; a flat chart as a chart.)
       const camera = galaxy && seen ? seen.view.camera : s.camera;
@@ -130,7 +131,10 @@ export function PosterDialog() {
       if (galaxy) {
         const gp = galaxyPosterPlan(req, galaxy, appearanceOf(galaxy.appearance), samples, !!seen?.view.chart);
         setGplan(gp);
+        // (D3029) One of the new look takes a while: meanwhile the sheet says that it is being drawn (it stood empty).
+        late = setTimeout(() => sayDrawing(preview.current, PREVIEW_W, Math.round((PREVIEW_W * gp.height) / gp.width), 1), STANDS_MS);
         await galaxyPosterPreviewReady(gp, PREVIEW_W);
+        clearTimeout(late);
         if (preview.current && !gone) drawGalaxyPosterPreview(preview.current, gp, PREVIEW_W);
         return;
       }
@@ -149,7 +153,7 @@ export function PosterDialog() {
         }
       } catch (e) { if (!gone) setError((e as Error).message); }
     }, 250);
-    return () => { gone = true; clearTimeout(timer); };
+    return () => { gone = true; clearTimeout(timer); clearTimeout(late); };
   }, [key]);
 
   const run = async () => {
@@ -185,7 +189,7 @@ export function PosterDialog() {
     setError(''); setResult(null); stop.current = false;
     const started = performance.now();
     setProgress({ done: 0, total: 1, started });
-    const units = renderUnits(fw, fh, gplan.samples);
+    const units = renderUnits(gplan.galaxy, fw, fh, gplan.samples);
     held.current = false; goOn.current = null;
     // (D911) Stop holds it (nothing lost, nothing asked); Resume carries on; thrown away, the unfinished file goes.
     const hold = {
@@ -193,7 +197,7 @@ export function PosterDialog() {
       resume: () => { if (!held.current) return; held.current = false; handle.update({ paused: false, step: 'Drawing' }); goOn.current?.(); },
     };
     const handle: JobHandle = startJob({
-      kind: 'poster', key: 'poster', name: `Poster of ${name}`, share: 0, step: 'Getting the galaxy ready', guess: guessSeconds('render', units), projectId: s.projectId,
+      kind: 'poster', key: 'poster', name: `Poster of ${name}`, share: 0, step: 'Getting the galaxy ready', guess: guessSeconds(renderPace(gplan.galaxy), units), projectId: s.projectId,
       stop: () => { stop.current = true; goOn.current?.(); }, losesWork: true, hold, open: () => s.set({ dialog: 'poster' }), here: () => s.dialog === 'poster',
     });
     jobId.current = handle.id;
@@ -222,7 +226,7 @@ export function PosterDialog() {
         }
       }
       setResult({ ...out, photo: gave });
-      learnPace('render', units, out.seconds);
+      learnPace(renderPace(gplan.galaxy), units, out.seconds);
       const file = out.file;
       handle.done(gave ? 'Poster saved; the map shows it as its photograph.' : 'Poster saved.', { label: 'Show in folder', run: () => void Api.showFolder(projectId, 'exports', folderOf(file)) });
       setTimeout(() => document.querySelector('[data-testid=poster-result]')?.scrollIntoView({ block: 'nearest' }), 50);
@@ -346,7 +350,7 @@ export function PosterDialog() {
         : <JobBar share={progress.done / Math.max(1, progress.total)} testId="poster-progress" stopTestId="poster-stop" onStop={() => void stopJob(jobId.current)} stopTitle="Stop (nothing is kept)"
           words={progress.done === 0 ? 'Starting…' : `About ${Math.floor((100 * progress.done) / Math.max(1, progress.total))} % drawn${left !== null ? `, about ${timeText(left)} left` : ''}`} />
       ) : (
-        <div className="modal-actions">{(() => { const g = galaxy ? guessSeconds('render', renderUnits(fw, fh, samples)) : guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<span className="spacer" /><button onClick={close} data-testid="poster-close">Close</button><button className="primary" disabled={!ready || !s.projectId || elsewhere || renderElsewhere} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
+        <div className="modal-actions">{(() => { const g = galaxy ? guessSeconds(renderPace(galaxy), renderUnits(galaxy, fw, fh, samples)) : guessSeconds('poster', (w * h) / 1e6); return g ? <span className="muted" data-testid="poster-guess">It takes {timeWords(g)} here.</span> : null; })()}<span className="spacer" /><button onClick={close} data-testid="poster-close">Close</button><button className="primary" disabled={!ready || !s.projectId || elsewhere || renderElsewhere} onClick={() => void run()} data-testid="poster-export">Export poster</button></div>
       )}
       {result && (
         <div className="ok-box" data-testid="poster-result">{/\.html$/.test(result.file) ? <>Saved the zoomable picture ({sizeText(result.bytes)}) in {timeText(result.seconds)}. Open this page in a web browser to see it:</> : <>Saved the poster ({sizeText(result.bytes)}) in {timeText(result.seconds)}.</>}<br />

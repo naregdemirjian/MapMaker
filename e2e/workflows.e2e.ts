@@ -5660,8 +5660,7 @@ try {
     });
     assert.ok(frame.all > 3000 && frame.realms > 50, `the galaxy and its realm in the frame (${frame.all}, ${frame.realms})`);
     await rested();
-    // A galaxy of one's own: two arms (the look as the software has it).
-    await page.evaluate(() => (window as any).__mapmaker.setLook6('shipped'));
+    // A galaxy of one's own: two arms (D3029: it has the new look too: a small one again).
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-galaxies').check();
     await page.getByTestId('new-map-galaxy').check();
@@ -5677,6 +5676,7 @@ try {
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.seed === 4; }, undefined, slow);
     await rested();
     await h.screenshot('galaxy-own');
+    await page.evaluate(() => (window as any).__mapmaker.setLook6('shipped'));
     // Undone; back to Earth.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
     await h.chooseMap('Earth', { timeout: 300000 });
