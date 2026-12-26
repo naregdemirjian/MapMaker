@@ -8,6 +8,7 @@ import type { Foundation6 } from './galaxy6-foundation.ts';
 import { gauss, hsh, poisson, uni } from './galaxy6-lots.ts';
 import { RC, SPIN, V0 } from './galaxy6-flow.ts';
 import { thinIn } from './galaxy6-light.ts';
+import { heavierIn } from './galaxy6-rings.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 
 /** The ages at which one group of clusters ends and the next begins (million years). The first is born in the gas as it is; each older group in the gas of its middle age. */
@@ -154,7 +155,7 @@ export function gathered(s: Make6, groups: readonly Group6[]): Clusters6 {
   const at = groups.reduce<number[]>((a, g) => [...a, a[a.length - 1] + g.n], [0]), all = { ...room(at[at.length - 1]), young: 0 }, b = s.births; all.n = at[at.length - 1];
   groups.forEach((g, i) => { for (const k of EACH) all[k].set(g[k], at[i]); });
   const many = s.rings?.length ? Math.max(b.clusters, all.n) : b.clusters, out = together(s, all, at[3], at[4], Math.ceil(many * 1.06 + 6 * Math.sqrt(many) + 2000));
-  if (s.faded || s.rings?.length) { const mine = s.faded ?? 1, ring = -ringOf(s) / ridgeOf(s); for (let i = 0; i < out.n; i++) out.mass[i] *= out.mass[i] < 0 ? ring : mine; } return out;
+  if (s.faded || s.rings?.length) { const mine = s.faded ?? 1, ring = -ringOf(s) / ridgeOf(s), more = heavierIn(s); for (let i = 0; i < out.n; i++) out.mass[i] *= out.mass[i] < 0 ? ring * more(out.x[i], out.y[i]) : mine; } return out;
 }
 /** The clusters of a galaxy, from the gas as it is (`now`) and the gas of each older group's age (`past`, at PAST_AGES). */
 export const birthsOf = (s: Make6, g: BirthGround, now: GasMap, past: readonly GasMap[]): Clusters6 => gathered(s, [now, ...past].map((gas, group) => groupBorn(s, g, gas, group)));

@@ -60,13 +60,20 @@ const DUSTY = [1.4, 1, 0.45];
 /** (1 as the studio adds it and with less.) Its lane hides what lies behind it as it is, and deeper it would only lose its tears: with more dust it is broader, by so much, and its strands more whole (far out, where it is thin, it is deeper too). */
 const rich = (g: Ring6): number => Math.min(Math.max(g.dust / DUSTY[g.kind], 1), 4) ** 0.65;
 /** The gas of a ring's ridge and of its lane (Suns a square parsec), by the kind; how much more is born round the heart, where everything is crowded; its old light against the disc's there. */
-const RIDGE = [22, 26, 14], LANE = [110, 120, 90], CROWD = [30, 2, 1.8], OLD = [3, 1.1, 1.1];
+const RIDGE = [22, 26, 14], LANE = [110, 120, 90], CROWD = [55, 2, 1.8], OLD = [3, 1.1, 1.1];
+/** (D3025) How far to either side of a ring's ridge its stars are born (in breadths); how much fewer and heavier the clusters round the heart are for it, where all is crowded: a few hundred great ones, NGC 1512's; as many as thirty arms' small ones ran together into a flat blue patch. */
+const BORN = [[0.35, 0.55], [0.6, 1], [0.6, 1]] as const, ACROSS = [0.45, 0.8, 0.8], HEAVIER = [12, 1, 1];
+/** How much heavier a cluster of a ring is for where it stands: one of the ring round the heart (told from another ring that lies as near in by which of the two it stands nearer to). */
+export function heavierIn(s: Make6): (x: number, y: number) => number {
+  const far = s.flow.calm?.[0] ?? 0, near = (g: Ring6, x: number, y: number): number => g.x.reduce((d, v, i) => Math.min(d, (v - x) ** 2 + (g.y[i] - y) ** 2), Infinity), by = (heart: boolean): Ring6[] => (s.rings ?? []).filter((g) => (g.kind === 0) === heart), hearts = by(true), others = by(false).filter((g) => g.x.some((v, i) => Math.hypot(v, g.y[i]) < 1.3 * far));
+  return (x, y) => (Math.hypot(x, y) < far && (!others.length || Math.min(...hearts.map((g) => near(g, x, y))) <= Math.min(...others.map((g) => near(g, x, y)))) ? HEAVIER[0] : 1);
+}
 /** A ring's old light: where much is born its knots are what is seen of it, and the smooth light under them is less. */
 const oldOf = (g: Ring6): number => g.old / (0.7 + 0.6 * Math.min(g.births, 2.5));
 /** How much of a ring's place its own light is (0 to 1): by so much less does that place set the exposure, or a ring added would darken the whole galaxy. */
 export const countedOf = (g: Ring6): number => { const v = g.births * CROWD[g.kind] + 0.3 * oldOf(g) * OLD[g.kind]; return v / (1 + v); };
 /** How much is born in a galaxy's rings, as so much of the plan (units squared) covered as an arm's ridge is. */
-export const ringBirths = (s: Make6): number => (s.rings ?? []).reduce((t, g) => t + g.births * CROWD[g.kind] * 0.8 * Math.sqrt(2 * Math.PI) * g.wide * g.x.reduce((l, x, i) => (i ? l + Math.hypot(x - g.x[i - 1], g.y[i] - g.y[i - 1]) : 0), 0), 0);
+export const ringBirths = (s: Make6): number => (s.rings ?? []).reduce((t, g) => t + g.births * CROWD[g.kind] * ACROSS[g.kind] * Math.sqrt(2 * Math.PI) * g.wide * g.x.reduce((l, x, i) => (i ? l + Math.hypot(x - g.x[i - 1], g.y[i] - g.y[i - 1]) : 0), 0), 0);
 /**
  * The strands of a ring's lane, by its kind: where across the ring each lies (in breadths) and how far it wanders there, how
  * sharply it begins and falls off, how much of the lane's gas it has, how whole it is (0.95: nearly; less: more broken).
@@ -98,7 +105,7 @@ export function ringsLaid(s: Make6, p: Places, f: { plan: Float32Array; more: Fl
       gas[c] += RIDGE[k] * much * mix(round.gas) * ridge + LANE[k] * dusty * lane;
       // (thin gas is warm: in cold clouds, torn small, it would lie on the ring as so many short dashes)
       on[c] = Math.max(on[c], Math.min(1.3 * Math.max(ridge * Math.min(much, 1), Math.min(g.dust, 1) * lane), 1));
-      born[c] += g.births * CROWD[k] * mix(round.births) * bell(side, (q < 0 ? 0.6 : 1) * w);
+      born[c] += ((g.births * CROWD[k]) / HEAVIER[k]) * mix(round.births) * bell(side, (q < 0 ? BORN[k][0] : BORN[k][1]) * w);
       // (its stars were born of the disc's gas: with less dust than such a ring has, little of that is left in its place either)
       used[c] = Math.max(used[c], 0.8 * (1 - Math.min(g.dust / DUSTY[k], 1)) * bell(side, (q < 0 ? 0.9 : 1.2) * w));
       if (g.gap > 0) dim[c] = Math.max(dim[c], (1 - (1 - g.gap) ** 2) * Math.exp(-0.5 * ((q + 2.7) / 1.1) ** 2));

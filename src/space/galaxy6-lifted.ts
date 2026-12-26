@@ -12,7 +12,7 @@ import { FULL_VS, HEAD, NOISE } from './galaxy6-glsl.ts';
 import { WEIGH, type Born6 } from './galaxy6-make.ts';
 import type { Eye6 } from './galaxy6-photo.ts';
 import { FLARE_FROM } from './galaxy-side.ts';
-import { bendMost, type Side6 } from './galaxy6-own.ts';
+import { bendMost, type Side6, WEB_HIGH } from './galaxy6-own.ts';
 import { EXT, type Make6, RADIUS } from './galaxy6-settings.ts';
 
 /**
@@ -34,6 +34,8 @@ const PLACES = { low: [0.25, 1.4], many: 90, least: 16, size: 0.42, high: 2, une
  * column; `high`: how deep, for the galaxy's own number; `few`: the lanes fill so little of the room (their mean, of 1).
  */
 const WIND = { reach: 3.4, wide: 0.25, far: 0.06, much: 8.25, high: 1.93, few: 0.413 } as const;
+/** (D3025) Where far more than usual is thrown up ("Dust above the plane" past its usual): `much`: how much, for the fringe's; `fringe`: how much of that is left; `wide`: how much larger its threads are. */
+const WEB = { much: 1.35, fringe: 0.4, wide: 1.15 } as const;
 /** The body, the map of how much is lifted over each place, what the rays of a view at rest meet (`key`: of which), and how high it stands. */
 export interface Lifted6 { /** (D3025) Whether it is a great burst's wind. */ blown?: boolean; body: Pic; over: Pic; met: Pic | null; key: string; /** How high a soft picture's veil stands (0: as the map says); how large its threads are. */ high: number; wide: number; /** (A soft picture's galaxy has but the veil, laid from its gas: so much of that is lifted.) */ share?: number }
 /** How a picture takes it: from what its rays meet, or (moving) as a smooth veil. */
@@ -130,7 +132,7 @@ uniform vec4 u_warp;
 float level(vec2 p) { float r = length(p), k = clamp((r - u_warp.y) / u_warp.z, 0.0, 1.0); k *= k * (3.0 - 2.0 * k); return u_warp.x * k * k * (p.y * cos(u_warp.w) - p.x * sin(u_warp.w)) / max(r, 1e-3); }
 #ifdef OWN
 // (D3021) a studio galaxy's bent edges and its flare (galaxy-side.ts: warpZ, flareAt): all that lies in the disc rides them
-uniform vec4 u_bend; uniform vec3 u_flare; uniform vec4 u_lifts;          // (u_lifts: how high the lifted gas may stand in all; how much taller its fringe is; how much more is thrown up, and how much taller)
+uniform vec4 u_bend; uniform vec3 u_flare; uniform vec4 u_lifts; uniform vec3 u_web;          // (u_lifts: how high the lifted gas may stand in all; how much taller its fringe is; how much more is thrown up, and how much taller)
 float flareAt(vec2 p) { float t = clamp((length(p) - u_flare.y) / u_flare.z, 0.0, 1.0); return 1.0 + u_flare.x * t * t * (3.0 - 2.0 * t); }
 float bent(vec2 p) { float r = length(p), d = max(min(r, 2.5 * u_bend.y) - u_bend.y, 0.0) / u_bend.y; return u_bend.x * d * d * dot(p, u_bend.zw) / max(r, 1e-3); }
 float flat_(vec2 p) { return level(p) + bent(p); }
@@ -150,7 +152,14 @@ float plane(vec2 p) { return flat_(p) + rise(p); }
 #define plane flat_
 #endif
 // how much of the lifted gas over a place (c: the map there) lies at this height over the plane: the fringe's, what is thrown up (here more to the one side, there to the other)
-vec2 heldAt(vec4 c, vec2 p, float z0) { vec2 h = max(c.yw, 0.02) * LIFTS.xz; float z = abs(z0), one = sin(1.3 * p.x + 2.2 * sin(0.8 * p.y)) * sin(1.1 * p.y + 1.7 * sin(0.9 * p.x) + 1.0); return c.xz * vec2(1.0, LIFTS.y * (1.0 + 0.8 * one * clamp(z0 / 0.12, -1.0, 1.0))) * exp(-z / h) / (2.0 * h) * (1.0 - smoothstep(0.55, 1.0, z / ${LIFTED.top.toFixed(2)})); }
+vec2 heldAt(vec4 c, vec2 p, float z0) {
+  vec2 h = max(c.yw, 0.02) * LIFTS.xz; float z = abs(z0), one = sin(1.3 * p.x + 2.2 * sin(0.8 * p.y)) * sin(1.1 * p.y + 1.7 * sin(0.9 * p.x) + 1.0), to = clamp(z0 / 0.12, -1.0, 1.0), top = 1.0 - smoothstep(0.55, 1.0, z / ${LIFTED.top.toFixed(2)}); vec2 v = c.xz * vec2(1.0, LIFTS.y * (1.0 + 0.8 * one * to)) * exp(-z / h) / (2.0 * h) * top;
+#ifdef OWN
+  // (D3025: thrown up from so many places that it is one layer over all the disc, as NGC 891's)
+  if (u_web.x > 0.0) { float up = clamp((${WEB_HIGH.toFixed(2)} * c.y / u_web.y - ${PLACES.low[0].toFixed(2)}) / ${(PLACES.low[1] - PLACES.low[0]).toFixed(2)}, 0.0, 1.0); v = mix(v, vec2(${WEB.fringe.toFixed(2)} * c.x * exp(-z / h.x) / (2.0 * h.x), ${WEB.much.toFixed(2)} * sqrt(u_web.z * c.x / (0.1 + 2.9 * up)) * (0.6 + 0.8 * up) * (1.0 + 0.4 * one * to) * exp(-z / u_web.y) / (2.0 * u_web.y)) * top, u_web.x); }
+#endif
+  return v;
+}
 vec2 within(vec3 o, vec3 d) {
   float a = max(dot(d.xy, d.xy), 1e-6), b = -dot(o.xy, d.xy) / a, c = b * b - (dot(o.xy, o.xy) - ${(MET.out ** 2).toFixed(1)}) / a; if (c <= 0.0) return vec2(0.0, -1.0);
   c = sqrt(c); vec2 q = (vec2(UP_TO, -UP_TO) - o.z) / (abs(d.z) < 1e-5 ? 1e-5 : d.z); return vec2(max(b - c, min(q.x, q.y)), min(b + c, max(q.x, q.y)));
@@ -161,7 +170,13 @@ export const MET_FS = `${HEAD}precision highp sampler3D;
 uniform sampler3D u_body; uniform sampler2D u_over; uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_scale, u_which, u_wide; uniform vec4 u_size; out vec4 o;
 ${WITHIN}
 // (the body lies turned and slowly bent, so that its beginning again is in step nowhere)
-vec2 at(vec3 p, float lod) { p.z -= plane(p.xy); vec2 q = vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y); q += 1.1 * vec2(sin(0.23 * p.y + 0.7) + 0.4 * sin(0.41 * p.x + 2.1), sin(0.21 * p.x + 4.0) + 0.4 * sin(0.37 * p.y + 5.2)); return ${LIFTED.most.toFixed(1)} * textureLod(u_body, vec3(q / ${LIFTED.side}, 0.75 * p.z / ${LIFTED.deep}) / u_wide, lod).xy; }
+vec2 at(vec3 p, float lod) { p.z -= plane(p.xy); vec2 q = vec2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y); q += 1.1 * vec2(sin(0.23 * p.y + 0.7) + 0.4 * sin(0.41 * p.x + 2.1), sin(0.21 * p.x + 4.0) + 0.4 * sin(0.37 * p.y + 5.2)); vec2 m = ${LIFTED.most.toFixed(1)} * textureLod(u_body, vec3(q / ${LIFTED.side}, 0.75 * p.z / ${LIFTED.deep}) / u_wide, lod).xy;
+#ifdef OWN
+  // (D3025: that layer's threads lie every way, longest along the disc: the body once more, leaning)
+  if (u_web.x > 0.0) { vec3 b = vec3(q, p.z); b = vec3(dot(b, vec3(-0.32, 0.947, 0.0)), dot(b, vec3(-0.549, -0.186, 0.812)), dot(b, vec3(0.77, 0.26, 0.58))); m.y = mix(m.y, ${LIFTED.most.toFixed(1)} * textureLod(u_body, vec3(b.xy / ${LIFTED.side}, 0.75 * b.z / ${LIFTED.deep}) / (${WEB.wide.toFixed(2)} * u_wide), max(lod - ${Math.log2(WEB.wide).toFixed(2)}, 0.0)).y, u_web.x); }
+#endif
+  return m;
+}
 void main() {
   o = vec4(0.0, 0.0, 0.0, 1.0); vec2 px = gl_FragCoord.xy / u_size.xy * u_size.zw - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = normalize(u_forward * u_focal + v), s = u_target + v * u_scale; vec2 w = within(s, d); if (w.y <= w.x) return;
   float l = (w.y - w.x) / ${MET.shares}.0, fine = max(1.2 * u_scale, 0.03), n = clamp(ceil(l / (4.0 * fine)), 1.0, 20.0), dt = l / n, sum = 0.0, lod = max(log2(0.25 * dt / (u_wide * ${(LIFTED.side / LIFTED.n).toFixed(4)})) - 0.4, 0.0);
@@ -180,7 +195,7 @@ void main() {
 }`;
 /** How a studio galaxy stands from the side, as the programs take it; how high its lifted gas may stand. */
 export const upTo = (s: Side6): number => MET.up + bendMost(s);
-export const sideValues = (s: Side6): Record<string, Value> => ({ u_bend: s.bend, u_flare: [s.flare - 1, FLARE_FROM * RADIUS, (1.05 - FLARE_FROM) * RADIUS], u_lifts: [upTo(s), Math.sqrt(s.tall), s.thrown, s.tall] });
+export const sideValues = (s: Side6): Record<string, Value> => ({ u_bend: s.bend, u_flare: [s.flare - 1, FLARE_FROM * RADIUS, (1.05 - FLARE_FROM) * RADIUS], u_lifts: [upTo(s), Math.sqrt(s.tall), s.thrown, s.tall], u_web: s.web ?? [0, 1, 0] });
 /** What the rays of a view at rest meet, made ready (nothing for a view whose it is already: `key`). */
 export function metJobs(card: Card6, l: Lifted6, e: Eye6, eye: Record<string, Value>, warp: readonly number[], key = '', side: Side6 | null = null): MakeJob<'rays'>[] {
   if (key && side) key += `|${JSON.stringify(side)}`;

@@ -104,8 +104,8 @@ test('drawn: every galaxy of look 5 with the side view\'s numbers (today\'s at t
   for (const src of [VOLUME5W_FS, QUICK5W_FS, VOLUME5WS_FS, QUICK5WS_FS, STARS5W_VS]) assert.ok(src.includes('warpAt(') && src.includes('threadsAt('));
   assert.ok(!VOLUME4_FS.includes('warpAt') && !QUICK4_FS.includes('u_side'));
   // (A lens-shaped galaxy with a side dial set is drawn by look 5's side programs; one without, by look 4 as before.)
-  // (D920: as kept from step 8a, without the glow round it the kind works out now.)
-  const lens0 = applyStart(fresh(), startById('lens')!), { halo: _h, haloSize: _s, ...lensDials } = lens0.dials, lens = { ...lens0, dials: lensDials };
+  // (D920: as kept from step 8a, without the glow round it the kind works out now; D3025: nor the raised dust and faintness its start gives now.)
+  const lens0 = applyStart(fresh(), startById('lens')!), { halo: _h, haloSize: _s, lifted: _l, faint: _f, ...lensDials } = lens0.dials, lens = { ...lens0, dials: lensDials };
   assert.equal(galaxyLookOf(of(lens)), 4);
   assert.equal(galaxyLookOf(of(designSet(lens, 'warp', 3))), 5);
 });

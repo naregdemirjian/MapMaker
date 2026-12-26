@@ -52,6 +52,8 @@ export interface Facts6 {
   burst?: number; /** (D3024) How far a burst in its middle has taken hold of all of it, 0 to 1 (`takenIn`). */ blaze?: number;
   /** How its photographs are taken and printed. */
   print: Print6;
+  /** (D3025) How far its gas and young stars rise and sink from place to place, for a spiral's (not given: as much). */
+  rise?: number;
   /** What a studio galaxy has beside a plain spiral's (none: null). */
   own: Own6 | null;
 }
@@ -73,7 +75,7 @@ export function heldOf(m: Made6, s: Make6): Held6 {
   return {
     gas: m.gas, light: m.light, haze: m.haze, clouds: m.clouds, lifted: null, near: null, young: m.list, faintest: m.faintest, ...(m.bare ? { bare: m.bare } : {}),
     facts: {
-      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, younger: s.light.younger, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, ...(s.light.midDeep ? { midDeep: s.light.midDeep } : {}), ...(s.light.youngDeep ? { youngDeep: s.light.youngDeep } : {}), ...(s.gas.taken ? { blaze: s.gas.taken } : {}), glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays], print: s.print, own: s.own ?? null, ...(s.births.born[0] > 0 ? { burst: 2.6 * s.births.core } : {}),
+      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, younger: s.light.younger, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, ...(s.light.midDeep ? { midDeep: s.light.midDeep } : {}), ...(s.light.youngDeep ? { youngDeep: s.light.youngDeep } : {}), ...(s.gas.taken ? { blaze: s.gas.taken } : {}), ...(s.sheet.rise !== undefined ? { rise: s.sheet.rise } : {}), glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays], print: s.print, own: s.own ?? null, ...(s.births.born[0] > 0 ? { burst: 2.6 * s.births.core } : {}),
       // (so many Suns, and how wide the widest of the bells is that they lie in)
       heart: [(s.light.heart / 1e6) * s.light.bulge, s.light.heartR],
     },
@@ -134,7 +136,7 @@ const nearValues = (n: Close6): Values => ({ u_near: n.fine, u_stands: n.stands,
 export function spaceValues(h: Held6, e: Eye6, look: Look6, lifted?: Veil6 | null): Values {
   const f = h.facts, own = f.own?.side, v: Values = { ...(own ? sideValues(own) : {}), u_gas: h.gas, u_warp: f.warp, u_unit: 1 / f.ly, u_least: perPixel(e), u_dust: times(REDDENS, look.dust, f.own ? Math.min(Math.sqrt(f.own.dim[0]), 1) : 1) };          // (a faint galaxy's gas is thin too)
   if (h.near) Object.assign(v, nearValues(h.near));
-  if (h.lifted && lifted) Object.assign(v, { u_rise: shownLifted(e) * Math.min(0.38 / f.unit, 0.7) }, liftedValues(h.lifted, lifted, shownLifted(e) * (h.lifted.share ?? 1) * (own?.lifted ?? 1)));
+  if (h.lifted && lifted) Object.assign(v, { u_rise: (f.rise ?? 1) * shownLifted(e) * Math.min(0.38 / f.unit, 0.7) }, liftedValues(h.lifted, lifted, shownLifted(e) * (h.lifted.share ?? 1) * (own?.lifted ?? 1)));
   return v;
 }
 export const eyeValues = (e: Eye6): Values => ({ u_middle: middleOf(e), u_half: [e.width / 2, e.height / 2], u_part: e.part ? [e.part.x, e.part.y] : [0, 0], u_right: e.right, u_up: e.up, u_forward: e.forward, u_target: e.target, u_focal: e.focal, u_distance: e.distance, u_scale: perPixel(e), u_high: e.part?.h ?? e.height });

@@ -41,17 +41,18 @@ float waver(vec2 p, float w, float soft, uint lot) {
 float eased(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 float cover(float off, float wide, float soft) {
   float q = off / (0.5 * wide); if (q >= ${REACH.toFixed(2)}) return 0.0;
-#ifdef GENTLE
-  return (1.0 - soft) * (1.0 - eased((q - 0.1) / 1.35)) + soft * exp(-1.65 * q * q) * (1.0 - eased((q - 1.25) / 0.45));
-#endif
   return (1.0 - soft) * (1.0 - eased((q - 0.86) / 0.28)) + soft * exp(-1.65 * q * q) * (1.0 - eased((q - 1.25) / 0.45));
 }
+#ifdef GENTLE
+// (D3025: a stream of old stars, as the shells of real galaxies are: old stars turn back where their ways reach farthest, so it ends there on a clear line and fades far inward; along its course it thins out over a long way, as broad as it was. to: the way from its course; out_: which way is outward. Alike to both sides and narrowing to its ends, it was a pale sickle laid on)
+float laid(vec2 to, vec2 out_, float along, vec4 t1, vec4 t2) {
+  float far = 2.8 * t1.x, half_ = 0.5 * t1.x, soft = mix(t1.y, 1.0, 0.7 * fineOf(t2.y / 3.0)), x = dot(to, out_) / half_, y = length(to - x * half_ * out_) / half_, q = length(to) / half_;
+  far = 1.0 - eased((t2.z / far - 1.2) / 2.0) * (1.0 - eased(min(along, t2.z - along) / far));
+  return mix(0.04, 1.0, far) * (1.0 - eased((x - mix(0.55, 0.1, soft)) / mix(0.35, 1.3, soft))) * exp(-pow(max(mix(0.55, 0.1, soft) - x, 0.0) / 1.35, 1.4)) * (1.0 - eased((y - 0.1) / 1.35)) * (1.0 - eased((q - 1.15) / ${(REACH - 1.15).toFixed(2)}));
+}
+#endif
 // how much of a stroke lies at a place (t1, t2: its tile's second and third four), its ends running out
 float laid(float off, float along, vec4 t1, vec4 t2) {
-#ifdef GENTLE
-  // (a stream of old stars thins out over a long way)
-  float far = 2.2 * t1.x; far = 1.0 - eased((t2.z / far - 1.2) / 2.0) * (1.0 - eased(min(along, t2.z - along) / far)); return mix(0.06, 1.0, far) * cover(off / mix(0.55, 1.0, far), t1.x, mix(t1.y, 1.0, 0.7 * fineOf(t2.y / 3.0)));
-#endif
   float t = (${ENDS.long[0].toFixed(3)} + ${(ENDS.long[1] - ENDS.long[0]).toFixed(3)} * t1.y) * t1.x, much = eased((t2.z / t - ${ENDS.from.toFixed(1)}) / ${(ENDS.whole - ENDS.from).toFixed(1)}), e = 1.0 - much * (1.0 - eased(min(along, t2.z - along) / t));
   return mix(${ENDS.much.toFixed(3)}, 1.0, e) * cover(off / mix(${ENDS.wide.toFixed(3)}, 1.0, e), t1.x, t1.y);
 }
@@ -147,8 +148,7 @@ float here(out vec2 p, out vec4 t) {
   off += waver(p, t2.y, t.y, lot);
 #endif
 #ifdef GENTLE
-  // (old stars turn back where their ways reach furthest: their streams end there, and fade slowly inward, as the shells of real galaxies)
-  off *= mix(0.8, 1.45, eased(0.5 + 0.5 * dot(to.xy, p) / max(length(to.xy) * length(p), 1e-6)));
+  return laid(to.xy * max(off, 0.0) / max(length(to.xy), 1e-6), p / max(length(p), 1e-6), to.z, t, t2);
 #endif
   return laid(max(off, 0.0), to.z, t, t2);
 }

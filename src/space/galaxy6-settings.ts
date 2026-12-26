@@ -84,7 +84,7 @@ export interface Make6 {
   /** How the two kinds of gas are carried. */
   flow: FlowLaw; bend: number; warm: { share: number; inner: number; outer: number; zL: number; least: number; cell: number; blur: number; soft: number; coldAt: readonly [number, number] };
   /** The sheet the gas lies in: how far it heaves, how deep each kind of gas is, how much more at the rim; the clouds. */
-  sheet: { heave: number; cold: number; warm: number; flare: number; vary: number; warp: number; wave: readonly [number, number, number]; cloud: number; soft: number; wing: readonly [number, number]; tall: number; power: number; over: number };
+  sheet: { heave: number; cold: number; warm: number; flare: number; vary: number; warp: number; wave: readonly [number, number, number]; cloud: number; soft: number; wing: readonly [number, number]; tall: number; power: number; over: number; /** (D3025) How far it rises and sinks from place to place, seen from the side, for a spiral's 1 (not given: 1). */ rise?: number };
   /** What the gas dims, and where it is gone; how much of it the glow clears. */
   dust: { kappa: number; grade: number; out: number; fade: number; core: number; coreR: number; hole: number; holeAge: number; holeR: number; clear: number };
   /** The glow about the newborn (`steep`: how strongly a cluster lights its gas, a power of its mass: the study's pictures had 1; 0.16 is hydrogen's law; half way chosen by eye, D3013). */
@@ -295,6 +295,9 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
     const f = bodied(kind, h.peaked) * (1 - PEANUT_SHARE * (h.boxy ?? 0)), all = l.bulge * (2 * Math.PI * ((on ? l.boxA * l.boxB * B * B : (1.6 * l.bulgeR) ** 2) * l.box * part(l.boxBar) + l.wing * part(l.wingBar) * l.wingR ** 2) + (l.ball / 1e6) * part(l.ballBar)), far = RADIUS / h.body.size;
     if (f > 0) { s.body = { ...h.body, light: f * all, way: h.angle, ends: [1.3 * far, 3.2 * far] }; for (const k of ['box', 'wing', 'ball'] as const) l[k] *= 1 - f; l.heart *= smooth((kind + 1) / 2); }
   }
+  // (D3025) a lens-shaped one's gas: nothing stirs it, its lane is as straight as a ruler; what stands out of it is low, fine and torn, NGC 5866's (hardly any, the lane was a ribbon). A round smooth one has no lane.
+  const lens = smooth((kind + 4) / 1.5) * (1 - smooth((kind + 1) / 2));
+  if (lens > 0) { s.sheet.rise = 1 - 0.75 * lens; Object.assign(s.lifted, { share: s.lifted.share + 0.37 * lens, high: s.lifted.high * (1 - 0.45 * lens) }); }
   if (kind < -2) {
     const out = discLeft(kind), gas = Math.min(Math.max(kindFades(kind).dust / kindFades(-2).dust, LEAST_LEFT), 1);          // (the making measures itself by what little there is)
     for (const k of ['sun', 'mid', 'bar', 'dip'] as const) l[k] *= out; s.dust.kappa *= gas; b.clusters = Math.max(Math.trunc(b.clusters * out * out), 200); b.strays *= out; b.light *= out; s.glow.gain *= out;

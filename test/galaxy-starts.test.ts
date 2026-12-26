@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newDesign, designSet, designLock, designOf, shapeKeyOf, galaxyKeys, armsPart, designValue, type GalaxyDesign } from '../src/space/galaxy-design.ts';
-import { dialState, followKind, handOf, kindOf, workedOut, birthAt, KIND_DEFAULT } from '../src/space/galaxy-links.ts';
+import { dialState, followKind, handOf, kindOf, workedOut, birthAt, KIND_DEFAULT, KIND_LINKS } from '../src/space/galaxy-links.ts';
 import { galaxyOption, clampOption } from '../src/space/galaxy-options.ts';
 import { studioShape } from '../src/space/galaxy-shape.ts';
 import { volumeParams } from '../src/space/galaxy-content.ts';
@@ -55,7 +55,10 @@ test('a starting point gives what its picture shows: the kind and what it sets w
     assert.equal(armsPart(d)!.values!.count, st.values.arms);
     assert.equal(d.dials.size, st.values.size);
     assert.equal(d.seeds.look, st.values.seed);
-    assert.deepEqual(d.hand.filter((k) => (START_KEYS as readonly string[]).includes(k)), [], `${st.name}: nothing set by hand`);
+    // (D3025: M81's middle and where its arms begin are its own; of the others nothing is set by hand)
+    const own = KIND_LINKS.filter((k) => (st.values as Record<string, number | undefined>)[k] !== undefined);
+    assert.deepEqual(own, st.id === 'm81' ? ['middle', 'start'] : [], `${st.name}: what it sets itself`);
+    assert.deepEqual(d.hand.filter((k) => (START_KEYS as readonly string[]).includes(k)).sort(), [...own].sort(), `${st.name}: nothing else set by hand`);
     assert.ok(allWorkedOut(d));
     assert.equal(d.map.systems, 900); assert.equal(d.map.lie, 0.8);
     assert.equal(d.seeds.names, d0.seeds.names, 'names stay');
