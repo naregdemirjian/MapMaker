@@ -79,7 +79,7 @@ export class Ready6 {
     this.card = card; this.making = m; this.h = h; this.faint = !fine; this.s = s; if (fine) this.fine = fine; else this.veil = h.lifted = veilOf(card, s, h.gas);
     for (let n = h.gas.w / 2; n >= 256 && this.coarse.length < 3; n /= 2) this.coarse.push({ ...h, gas: card.pic(n, n, gl.RGBA16F, true) });
     this.sky = new Sky6(card, h.facts); this.near = m.made!.close && ground && fine?.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces, !!fine.wides) : null;
-    if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true, !!s.own)]) card.ahead(vs, fs); }
+    if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true, !!s.own, !!s.sheet.sway)]) card.ahead(vs, fs); }
   }
   private set(): Sets6 { return { stars: new Stars6(this.card, this.h), at: null, deep: '' }; }
   get moving(): Sets6 { return (this.few ??= this.set()); }

@@ -84,7 +84,7 @@ export interface Make6 {
   /** How the two kinds of gas are carried. */
   flow: FlowLaw; bend: number; warm: { share: number; inner: number; outer: number; zL: number; least: number; cell: number; blur: number; soft: number; coldAt: readonly [number, number] };
   /** The sheet the gas lies in: how far it heaves, how deep each kind of gas is, how much more at the rim; the clouds. */
-  sheet: { heave: number; cold: number; warm: number; flare: number; vary: number; warp: number; wave: readonly [number, number, number]; cloud: number; soft: number; wing: readonly [number, number]; tall: number; power: number; over: number; /** (D3025) How far it rises and sinks from place to place, seen from the side, for a spiral's 1 (not given: 1). */ rise?: number };
+  sheet: { heave: number; cold: number; warm: number; flare: number; vary: number; warp: number; wave: readonly [number, number, number]; cloud: number; soft: number; wing: readonly [number, number]; tall: number; power: number; over: number; /** (D3025) How far it rises and sinks from place to place, seen from the side, for a spiral's 1 (not given: 1). */ rise?: number; /** (D3025) How far its patches are torn, seen nearly edge on, 0 to 1 (a studio galaxy's; none: not given). */ sway?: number };
   /** What the gas dims, and where it is gone; how much of it the glow clears. */
   dust: { kappa: number; grade: number; out: number; fade: number; core: number; coreR: number; hole: number; holeAge: number; holeR: number; clear: number };
   /** The glow about the newborn (`steep`: how strongly a cluster lights its gas, a power of its mass: the study's pictures had 1; 0.16 is hydrogen's law; half way chosen by eye, D3013). */
@@ -303,7 +303,7 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
   const lens = smooth((kind + 4) / 1.5) * (1 - smooth((kind + 1) / 2));
   if (lens > 0) { s.sheet.rise = 1 - 0.75 * lens; Object.assign(s.lifted, { share: s.lifted.share + 0.37 * lens, high: s.lifted.high * (1 - 0.45 * lens) }); }
   // (D3025) seen from the side, tufts that rise each over its own place were a hedge: gas is thrown up from so many places that it is one torn layer. A small galaxy's comes from few.
-  const web = 1 - small6(s.unit); if (web > 0) s.lifted.web = web;
+  const web = 1 - small6(s.unit); if (web > 0) { s.lifted.web = web; s.sheet.sway = web; }
   if (kind < -2) {
     const out = discLeft(kind), gas = Math.min(Math.max(kindFades(kind).dust / kindFades(-2).dust, LEAST_LEFT), 1);          // (the making measures itself by what little there is)
     for (const k of ['sun', 'mid', 'bar', 'dip'] as const) l[k] *= out; s.dust.kappa *= gas; b.clusters = Math.max(Math.trunc(b.clusters * out * out), 200); b.strays *= out; b.light *= out; s.glow.gain *= out;

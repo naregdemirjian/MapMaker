@@ -34,6 +34,11 @@ uniform sampler2D u_gas; uniform float u_unit, u_least;
 #ifdef CLOSE
 uniform sampler2DArray u_near, u_stands, u_under, u_underStands; uniform sampler2D u_wide; uniform sampler3D u_wisps; uniform vec4 u_wispsAt; uniform bool u_below;
 ${CHARGE}
+#ifdef SWAYS
+// (D3025) Quite from the side each patch of glow and of dust stood as an upright stroke, its layer the same at every height over a place: with the height the pattern drifts aside, to and fro in two slow waves (u_sway: how far, in the layer's depths; how close the waves lie), so that a patch is a torn cloud
+uniform vec2 u_sway;
+vec2 sway(vec2 p, float x) { vec4 a = sin(u_sway.y * vec4(dot(p, vec2(2.3, 1.1)), dot(p, vec2(-1.3, 2.5)), dot(p, vec2(-7.1, 5.3)), dot(p, vec2(4.9, 7.7))) + x * vec4(1.1, -1.3, 2.7, -3.1)); return u_sway.x * (a.xy + a.zw); }
+#endif
 // where no finer piece is in charge the whole view's is (u_below), if there is one: six rows of six without the corners
 uint below(vec2 p, out vec2 at) {
   vec2 q = (p + EXT) * 0.15; ivec2 t = clamp(ivec2(q), 0, 5); at = q - vec2(t); if (!u_below || (t.x % 5 == 0 && t.y % 5 == 0)) return 0u;
@@ -58,6 +63,9 @@ Sheet made(vec2 p, float h) {
   if (off(p)) return Sheet(0.0, 0.0, 0.04, 0.0, 0.0, 0.04 AND(0.0, 0.0));
 #ifdef CLOSE
   vec4 b = textureLod(u_wide, onMap(p), 0.0); b.yz *= u_unit; if (abs(h - b.y) > 2.5 * b.z + 0.03) return Sheet(0.0, b.y, b.z, b.x, b.y, b.z AND(0.0, b.w));
+#ifdef SWAYS
+  if (u_sway.x > 0.0) { p += b.z * sway(p, (h - b.y) / max(b.z, 1e-3)); b.xw = textureLod(u_wide, onMap(p), 0.0).xw; }
+#endif
   b.xw *= ${WISPS.most.toFixed(1)} * textureLod(u_wisps, vec3(u_wispsAt.x * p.x - u_wispsAt.y * p.y + u_wispsAt.z, u_wispsAt.y * p.x + u_wispsAt.x * p.y + u_wispsAt.w, (h - b.y) / (${(2 * WISPS.top).toFixed(1)} * b.z) + 0.5), 0.0).x;
   vec2 q; uint n = charge(p, q); bool own = n > 0u; if (!own) n = below(p, q);
   if (n > 0u) {

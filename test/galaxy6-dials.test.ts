@@ -125,6 +125,8 @@ test('dust thrown up is one torn layer in every studio galaxy but the small; a g
   const s = (o: Record<string, number>) => studioPlan(turned(o)).s, start = (id: string) => studioPlan(applyStart(BASE, startById(id)!)).s, side = (lifted: number) => s({ lifted }).own!.side;
   // over all the disc something, all of it as high, where tufts stood; the dial lays on more
   for (const id of ['milky-way', 'm51', 'ngc891', 'lens']) assert.equal(start(id).lifted.web, 1, id); for (const it of [milkyWayPlan().s, start('bcd')]) assert.equal('web' in it.lifted, false);
+  // and as far as it does the layer's own patches are torn, seen nearly edge on: from higher up the camera is told of nothing
+  for (const v of [100000, 24000, 12000, 6000, 3000]) { const it = s({ size: v }); assert.equal(it.sheet.sway, it.lifted.web, `size ${v}`); } for (const it of [milkyWayPlan().s, start('bcd')]) assert.equal('sway' in it.sheet, false);
   const m51 = start('m51'), a = new Float32Array(WEIGH * WEIGH).fill(1.3), m = liftedMap(m51, a, a); let [least, most, uneven] = [Infinity, 0, 0];
   for (let c = 0; c < WEIGH * WEIGH; c++) { least = Math.min(least, m[4 * c + 2]); most = Math.max(most, m[4 * c + 2]); uneven = Math.max(uneven, Math.abs(m[4 * c + 3] / (2.6 * m51.lifted.high) - 1)); }
   assert.ok(least > 0.05 && most < 2.5 * least && uneven < 1e-5, `${least} to ${most}, heights ${uneven}`);

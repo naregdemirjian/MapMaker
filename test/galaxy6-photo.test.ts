@@ -4,12 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { redGiant, starOf } from '../src/space/galaxy6-light.ts';
 import type { Made6 } from '../src/space/galaxy6-making.ts';
-import { deepIn, type Eye6, type Held6, heldOf, leftOf, longLens, oldLight, perPixel, showsLifted, type V3 } from '../src/space/galaxy6-photo.ts';
+import { deepIn, type Eye6, type Held6, heldOf, leftOf, longLens, oldLight, parts, perPixel, photoPrograms, PLAIN_LOOK, showsLifted, spaceValues, type V3 } from '../src/space/galaxy6-photo.ts';
+import { FIELD_VS } from '../src/space/galaxy6-photo-glsl.ts';
 import { FAR_GALAXIES, FRONT_STARS, SKY, SKY_NUMBERS, skyDirections, skyInView } from '../src/space/galaxy6-photo-sky.ts';
 import { drawnShare, faintestOld, LAWS_WIDE, lawTables, LN_AGE_SPAN, OLD_STARS, youngShare, LAWS_HIGH, strayedShare } from '../src/space/galaxy6-photo-stars.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from '../src/space/galaxy6-photo-tone.ts';
 import { MOST_FRONT, PLAIN_PRINT, printOf } from '../src/space/galaxy6-print.ts';
-import { dials6, milkyWayPlan } from '../src/space/galaxy6-plan.ts';
+import { dials6, milkyWayPlan, studioPlan } from '../src/space/galaxy6-plan.ts';
 import { newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { applyStart, startById } from '../src/space/galaxy-starts.ts';
 import { MILKY_WAY_6, RADIUS, settings6 } from '../src/space/galaxy6-settings.ts';
@@ -79,6 +80,14 @@ test('a made galaxy\'s plain numbers are those of the study\'s camera', () => {
   for (const [name, heart, wide, thin, old = 0.3, thrown = 0.5] of [['milky-way', 60, 0.096, 0.144], ['m51', 47.55, 0.12632, 0.18947], ['lens', 194.5, 0.16, 0.24], ['fleecy', 30.26, 0.17143, 0.25714], ['ragged', 2, 0.072, 0.72, 1.32, 0.060447]] as Array<[string, number, number, number, number?, number?]>) {
     const f = of(name); near(f.heart[0], heart, 0.002, `${name}, its heart`); near(f.heart[1], wide, 0.001, `${name}, how wide it is`); near(f.thinDeep, thin, 0.001, `${name}, its thin glow`); near(f.oldDeep, old, 1e-6, `${name}, its old body`); near(f.thrown, thrown, 1e-4, `${name}, what dust throws about`); assert.deepEqual([f.length, ...f.young], [3.3, 19.5, 8, 2.2], name);
   }
+});
+
+test('seen nearly edge on a studio galaxy\'s patches of glow and dust are torn, the more the lower the eye; from nine degrees up, and in the Milky Way of new maps, nothing of it; its programs are those begun ahead (D3025)', () => {
+  const held = (p: ReturnType<typeof studioPlan>): Held6 => ({ ...heldOf({ ly: 1, unit: p.s.unit, warp: [0, 0, 1, 0] } as unknown as Made6, p.s), near: { corner: [0, 0], side: 1 }, lifted: { body: null, over: null, met: null } } as unknown as Held6);
+  const far = (h: Held6, lat: number): number | undefined => (spaceValues(h, longLens(lat, -60, 0, 1278, 746), PLAIN_LOOK, 'still').u_sway as number[] | undefined)?.[0], ours = held(studioPlan(start('m51')));
+  assert.equal(far(ours, 9), 0); assert.equal(far(ours, 24), 0); let was = 0; for (let lat = 9; lat >= 2.9; lat -= 0.25) { const now = far(ours, lat)!; assert.ok(now >= was && now - was < 0.06, `at ${lat}: ${was} to ${now}`); was = now; } near(was, far(ours, 0)!, 1e-3, 'whole from three degrees down');
+  for (const id of ['m51', 'ngc4013', 'milky-way', 'bcd']) { const p = studioPlan(start(id)), h = held(p), ahead = photoPrograms(true, !!p.s.own, !!p.s.sheet.sway).map(([vs]) => vs); for (const veil of ['still', 'moving', null] as const) assert.ok(ahead.includes(FIELD_VS(parts(h, veil))), `${id} ${veil}`); }
+  for (const h of [held(milkyWayPlan()), held(studioPlan(start('bcd'))), { ...ours, near: null }]) { assert.equal(far(h, 3), undefined); assert.ok(!parts(h, 'still').includes('SWAYS')); }
 });
 
 test('the sky is fixed: a turn slides it, a nearer view spreads it, another lot is another sky', () => {

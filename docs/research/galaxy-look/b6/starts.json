@@ -1,0 +1,22 @@
+{
+  "milky-way": {"views": ["40,-60,0.55,0,0,0,12"], "twin": "NGC 6744", "photo": "https://www.eso.org/public/images/eso1118a/", "credit": "ESO; CC BY 4.0"},
+  "m51": {"views": ["68,-60,0.35"], "twin": "M51", "photo": "https://esahubble.org/images/heic0506a/", "credit": "NASA, ESA, S. Beckwith (STScI), Hubble Heritage Team (STScI/AURA); CC BY 4.0 (ESA/Hubble)", "crop": [0, 0, 0.73, 1]},
+  "m101": {"views": ["72,-60,0.5"], "twin": "M101", "photo": "https://esahubble.org/images/heic0602a/", "credit": "ESA & NASA; ack. K.D. Kuntz, F. Bresolin, J. Trauger, J. Mould, Y.-H. Chu; Davide De Martin; CFHT/Cuillandre/Coelum; NOAO/Jacoby, Bohannan, Hanna; CC BY 4.0"},
+  "ngc1300": {"views": ["-42,-142.8,0.6,0,0,0,-20"], "twin": "NGC 1300", "photo": "https://esahubble.org/images/opo0501a/", "credit": "NASA, ESA, Hubble Heritage Team (STScI/AURA)"},
+  "m81": {"views": ["31,-60,0.55,0,0,0,-8"], "twin": "M81", "photo": "https://esahubble.org/images/heic0710a/", "credit": "NASA, ESA, Hubble Heritage Team; ack. A. Zezas, J. Huchra; CC BY 4.0"},
+  "ngc5907": {"views": ["3,-60,0.75,0,0,0,-27"], "twin": "NGC 5907", "photo": "https://noirlab.edu/public/images/noao-n5907ehrhorn/", "credit": "KPNO/NOIRLab/NSF/AURA/Brad Ehrhorn/Adam Block; CC BY 4.0"},
+  "fleecy": {"views": ["35,-60,0.7,0,0,0,-25"], "twin": "NGC 4414", "photo": "https://esahubble.org/images/opo9925a/", "credit": "Hubble Heritage Team (AURA/STScI/NASA/ESA)"},
+  "sombrero": {"views": ["6,-60,0.65,0,0,0,-5"], "twin": "M104", "photo": "https://esahubble.org/images/opo0328a/", "credit": "NASA/ESA, Hubble Heritage Team (STScI/AURA)"},
+  "smooth": {"views": ["30,-60,0"], "twin": "IC 2006", "photo": "https://esahubble.org/images/heic1508a/", "credit": "ESA/Hubble & NASA; ack. Judy Schmidt, J. Blakeslee; CC BY 4.0"},
+  "lens": {"views": ["0.7,-60,0.7", "0.7,-60,2.2"], "twin": "NGC 5866", "photo": "https://esahubble.org/images/opo0624a/", "credit": "NASA, ESA, Hubble Heritage Team (STScI/AURA)", "turn": 62, "crop": [0.05, 0.27, 0.95, 0.73]},
+  "giant": {"views": ["2,-60,0,0,0,0,-42"], "twin": "NGC 1132", "photo": "https://esahubble.org/images/heic0804a/", "credit": "NASA, ESA, Hubble Heritage (STScI/AURA)-ESA/Hubble; ack. M. West; CC BY 4.0"},
+  "ragged": {"views": ["50,-60,0.9"], "twin": "NGC 4449", "photo": "https://esahubble.org/images/heic0711a/", "credit": "NASA, ESA, A. Aloisi (STScI/ESA), Hubble Heritage; CC BY 4.0"},
+  "starburst": {"views": ["10,-60,0.75,0,0,0,25"], "twin": "M82", "photo": "https://esahubble.org/images/heic0604a/", "credit": "NASA, ESA, Hubble Heritage Team; ack. J. Gallagher, M. Mountain, P. Puxley; CC BY 4.0"},
+  "bcd": {"views": ["40,-60,1"], "twin": "I Zwicky 18", "photo": "https://esahubble.org/images/heic0716a/", "credit": "NASA, ESA, A. Aloisi (STScI/ESA); CC BY 4.0"},
+  "ngc891": {"views": ["0.5,-60,0.75", "0.4,-60,3.1,2,1.2,0"], "twin": "NGC 891", "photo": "https://esahubble.org/images/potw1220a/", "credit": "ESA/Hubble & NASA; ack. Nick Rose; CC BY 4.0", "turn": -44, "crop": [0.12, 0.2, 0.88, 0.8]},
+  "ngc4013": {"views": ["0.5,-60,0.75", "0.5,-60,1.6,5.2,3,0"], "twin": "NGC 4013", "photo": "https://esahubble.org/images/opo0107a/", "credit": "NASA/ESA, Hubble Heritage Team (STScI/AURA)", "turn": 37, "crop": [0.1, 0.2, 0.9, 0.8]},
+  "fornax": {"views": ["2,-60,1.1,0,0,0,30"], "twin": "the Fornax dwarf", "photo": "https://www.eso.org/public/images/eso1007a/", "credit": "ESO/Digitized Sky Survey 2; CC BY 4.0"},
+  "df2": {"views": ["20,-60,1.2"], "twin": "NGC 1052-DF2", "photo": "https://esahubble.org/images/heic1806a/", "credit": "NASA, ESA, P. van Dokkum (Yale); CC BY 4.0"},
+  "malin1": {"views": ["52,-60,0.6"]},
+  "square": {"views": ["50,-60,0.6"]}
+}
