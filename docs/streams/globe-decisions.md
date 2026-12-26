@@ -3,6 +3,55 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1247. No weave over open sea (26 December 2026)
+
+**Why.** Seen at rest over any world with air: a fine weave over the open sea, neighbouring dots some 8 of 255 apart in blue, 17 at most. The places at which the air is asked for its light along each line of
+sight are set apart from dot to dot, so that the edge of the world's own shadow does not show as steps.
+**What.** They are set apart only where that shadow lies across the air (near the edge of the day, at the rim at night). By day the light changes evenly along the line, and the middle of each step does.
+**Measured** (an own planet at rest on the screen, the calmest tenth of the picture, dot against its neighbours, before and now): its lit face 3.1 → 1.0 of 255, half lit 3.2 → 1.1, low over the sea 1.1 →
+0.6; a crescent and the edge of the day as before. No colour moved by more than 0.3 of 255. No steps at the rim or at the day's edge. The same work as before.
+**It changes every world with air by day**, the Earth and the real planets too: meant.
+
+### D1246. No spark on the dark moon in a ring-shaped eclipse (26 December 2026)
+
+A star's glare has six thin rays. They began in the middle of its disc, which nobody sees while the disc is bright; in an eclipse that leaves a ring they lay as a small white spark on the dark moon.
+They now begin at the disc's edge. The sun outside an eclipse looks as before.
+
+### D1245. A system without a star says what to do, and does it (26 December 2026)
+
+**Why.** The globe of a new, empty system was black, with a line "Its stars, planets and moons are added in Properties". Beginners look at the middle of the picture.
+**What.** "The Vela system has no star yet. Add its first, and it is seen here", with + Star and + Planet: the buttons Properties has, asking the same few questions. The line at the foot of the window says where
+its worlds are dragged (View › Orbits), and Find knows the globe's look by "rings", "clouds", "air" and "colours".
+
+### D1244. The world on the globe is the world in Properties (26 December 2026)
+
+**Why.** Flying to a planet by the list "World" left Properties at the world chosen before; a world chosen in Properties, or gone to by Find or "Turn the view around it", was not flown to. The user changed
+one world and looked at another.
+**What.** They follow each other, both ways. The globe of a system opens at the world chosen. Esc, a click on empty sky and "The whole system" let go of it.
+**Only** where the map open is the system's own: on a planet's own map Properties is about that map, as before.
+
+### D1243. The whole system stays whole (26 December 2026)
+
+**Why.** Seen from outside, a second star added 20 or 60 au away lay out of the picture, and nothing led to it: "The whole system" was already the view shown, and its button was gone.
+**What.** Where all of the system is in view, it stays so when a world is added, moved or taken away: the camera glides out or in. A view the user has set by hand stays. The button is always there, and
+grey only when all of it is in the picture.
+
+### D1242. No jump when a world gets a map (26 December 2026)
+
+**Why.** Making a planet's map while looking at it turned the picture to another side of it, at once: with a map a world turns by its own day, before it by a stand-in's.
+**What.** The camera keeps its place in space and the size of the world in the picture; the world alone changes.
+
+### D1241. "Clouds" and "Air" come back in Globe look (26 December 2026)
+
+Their parts were asked for once, while the planet's weather was still being worked out, and stayed away until the planet was chosen again. They are asked for again when it is there.
+
+### D1240. The globe froze with several worlds in view (26 December 2026)
+
+**Why.** The worst fault found. Flying towards or past a second world of a system (a planet with rings and its moon, say) could stop the globe for good: "Cannot read properties of null (reading 'air')" at every
+picture, nothing moved any more, and only opening it anew helped. Up to three worlds are drawn with their pictures; one of them was chosen while its facts (its air, its size) were not yet there.
+**What.** A world is drawn with its pictures only once its facts are; until then it is the ball it is from afar. A test holds it.
+**Seen**: four flights that froze the state before, none frozen now; the state before froze again by itself while the two were compared for these entries.
+
 ### D1230. The real Earth in a system of one's own is seen at once, and never stays a plain ball (26 December 2026)
 
 **Why.** Timed for the first time where such a system is the first globe opened. By D1222 the Earth in it had come 6 s later than before it: its pictures were brought between the pictures drawn. And an

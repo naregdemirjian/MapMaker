@@ -1818,6 +1818,8 @@ int stepsFor(float len, float hmin) {
   float f = clamp(len / 600.0, 0.35, 1.0) * mix(1.0, 0.5, smoothstep(25.0, 60.0, hmin));
   return clamp(int(float(u_steps) * f + 0.5), u_stepsMin, u_steps);
 }
+// (D1247) Whether a sun stands clear of the ground all along the ray (the cosines of its way from straight up at the ray's two ends).
+float sunClear(vec2 mu) { return smoothstep(0.02, 0.12, min(mu.x, mu.y)); }
 // The air along a ray: the light it scatters toward the camera (times the Sun's light, plus the airglow) and how much
 // of what lies behind it gets through.
 void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
@@ -1828,6 +1830,16 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
   int NA = tc - t0 <= 1e-3 ? 0 : (t1 - tc <= 1e-3 ? N : N / 2);
   int NB = N - NA;
   float jitter = fract(52.9829189 * fract(dot(pix, vec2(0.06711056, 0.00583715))));
+  // (D1247) The places along the ray are set apart from dot to dot only where the world's own shadow lies across the
+  // air, whose edge would show as steps. By day the light changes evenly along the ray, and the middle of each step is
+  // within a hundredth of the truth; set apart, neighbouring dots differed by 8 of 255: a weave over every open sea.
+  vec3 xa = h.cpA + (t0 - b) * rd, xb = h.cpA + (t1 - b) * rd;
+  vec2 rl = 1.0 / vec2(length(xa), length(xb));
+  float calm = sunClear(vec2(dot(xa, l), dot(xb, l)) * rl);
+#ifdef SUNS
+  for (int k = 1; k < u_sunN; k++) { vec2 mu = vec2(dot(xa, u_sunP[k].xyz), dot(xb, u_sunP[k].xyz)) * rl; calm *= max(sunClear(mu), 1.0 - smoothstep(-0.45, -0.3, max(mu.x, mu.y))); }
+#endif
+  jitter = mix(jitter, 0.5, calm);
   float cosT = dot(rd, l);
   float pR = 3.0 / (16.0 * PI) * (1.0 + cosT * cosT);
   float g = u_mieG;
@@ -2985,12 +2997,12 @@ vec3 graded(vec3 c) { return film(c * u_exposure); }
 #ifdef SUNS
 float glareBy(vec2 p, vec2 at, float disc2, float soft) {
   vec2 d = (p - at) * u_glareK.x;
-  float r2 = dot(d, d), rc = max(r2 - disc2, 0.0) + 1.6e-5 + soft;
+  float r2 = dot(d, d), rc = max(r2 - disc2, 0.0) + 1.6e-5 + soft, inner = r2 / max(disc2, 1e-9);
   r2 += soft;
 #else
 vec3 glare(vec2 p) {
   vec2 d = (p - u_glareAt) * u_glareK.x;
-  float r2 = dot(d, d), rc = max(r2 - u_glareK.y, 0.0) + 1.6e-5;
+  float r2 = dot(d, d), rc = max(r2 - u_glareK.y, 0.0) + 1.6e-5, inner = r2 / max(u_glareK.y, 1e-9);
 #endif
   float g = 1.2e-5 / (rc * sqrt(rc)) + 3.0e-4 / (r2 + 9.0e-4);
   float w = 0.0007 * u_outRes.x * u_glareK.x, r = sqrt(r2) + 2e-4, st = 0.0;
@@ -2999,7 +3011,8 @@ vec3 glare(vec2 p) {
     float x = dot(d, vec2(-sin(a), cos(a))) / w;
     st += exp(-0.5 * x * x);
   }
-  g += st * 2.6e-3 / (r * sqrt(r)) * exp(-r / 0.16);
+  // (D1246) The streaks go out from the disc's edge: from its middle they were a small spark on the dark moon before it, in an eclipse that leaves a ring.
+  g += st * smoothstep(0.3, 1.0, inner) * 2.6e-3 / (r * sqrt(r)) * exp(-r / 0.16);
 #ifdef SUNS
   return g;
 }
