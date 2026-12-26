@@ -54,8 +54,10 @@ export function usually(broad: Float32Array): number {
 }
 /** How many clusters stand on a unit squared where most are: on the ridge of an arm, half way out, in a galaxy of the Milky Way's kind and this one's size (D3023: what a ring and a brush are measured by). */
 export const ridgeOf = (s: Make6): number => Math.max(6500 * Math.min(s.unit ** 2, 1.86) * (s.few ?? 1), OWN * s.births.clusters);
-/** What the light of a ring and of a brush is measured by (D3023): the same but that they are as bright in the largest galaxies as in any, whose own clusters are held to a number a card can draw. (A ring there has as many as `ridgeOf` says, a long stroke fewer, and as much heavier ones: `gathered`; galaxy6-touches.ts. In the tiniest fainter: `thinIn`.) */
-export const brushOf = (s: Make6): number => thinIn(s.unit) * Math.max(6500 * s.unit ** 2 * (s.few ?? 1), OWN * s.births.clusters);
+/** (D3024) How much fainter what is put in by hand is in the tiniest: only in smooth ones, which are still exposed so long; in any other it was a few dots. */
+export const thinnedIn = (s: Make6): number => (s.faded ? thinIn(s.unit) : 1);
+/** What the light of a ring and of a brush is measured by (D3023): the same but that they are as bright in the largest galaxies as in any, whose own clusters are held to a number a card can draw. (A ring there has as many as `ridgeOf` says, a long stroke fewer, and as much heavier ones: `gathered`; galaxy6-touches.ts. In the tiniest smooth ones fainter: `thinnedIn`.) */
+export const brushOf = (s: Make6): number => thinnedIn(s) * Math.max(6500 * s.unit ** 2 * (s.few ?? 1), OWN * s.births.clusters);
 /** (Ragged galaxies, bursts and the smallest bear their stars all over, or in one place, more to a unit squared than an arm: there a ring and a stroke are measured by the galaxy's own births, 2.4 times their mean over its disc.) */
 const OWN = 2.4 / 707;
 /** How many of a ring's clusters of each group are still there, for one just born (D3023): as on the ridge of an arm, which the older have left. All of them kept, a ring was a band of milk, its new stars lost in it. */

@@ -4,7 +4,7 @@
 import { type Card6, doJobs, guessMakeCosts, type MakeJob, type MakeKind, type MakePart, type Pic } from './galaxy6-card.ts';
 import { freeLifted, type Lifted6, liftedOf, liftedRoom, liftJobs, metJobs, veilOf } from './galaxy6-lifted.ts';
 import { type Born6, type Fine6, hazeJobs, lightJob } from './galaxy6-make.ts';
-import { faintestYoung, farther, small6 } from './galaxy6-light.ts';
+import { faintestYoung, farther } from './galaxy6-light.ts';
 import { Making6, type Staged6 } from './galaxy6-making.ts';
 import { Near6, nearPrograms, pieceWork } from './galaxy6-near.ts';
 import { addedJob, aroundJobs, atUsual, deepIn, emptyJob, type Eye6, eyeValues, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
@@ -147,7 +147,7 @@ export class Ready6 {
   /** The haze's step for every view (a film's frame between two of them); null: each has its own. */
   only: number | null = null;
   /** How many steps nearer a view is than those the haze was made for. */
-  step(e: Eye6): number { return this.only !== null ? this.only : this.near ? Math.min(Math.max(Math.round((faintestYoung(1000 * this.h.facts.unit * farther(this.h.facts.unit) * perPixel(e), small6(this.h.facts.unit)) - this.h.faintest) / STEP_DEEPER), 0), MOST_STEPS) : 0; }
+  step(e: Eye6): number { return this.only !== null ? this.only : this.near ? Math.min(Math.max(Math.round((faintestYoung(1000 * this.h.facts.unit * farther(this.h.facts.unit) * perPixel(e), this.h.facts.unit, this.h.facts.blaze) - this.h.faintest) / STEP_DEEPER), 0), MOST_STEPS) : 0; }
   /** The galaxy as a view takes it: its gas as coarse as rays `apart` (units) can follow; close in the finer pieces there are, and the haze that fits best. (`gas`: other cells of the whole galaxy's.) */
   heldFor(e: Eye6, apart = perPixel(e), gas = this.gasFor(apart)): Held6 {
     const near = this.near?.close(e, apart) ?? null, n = this.step(e), m = this.mist, thin = m && Math.abs(m.step - n) < n ? m : null;

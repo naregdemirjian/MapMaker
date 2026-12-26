@@ -369,14 +369,15 @@ vec2 strewn(uint key, uint k) { uint a = hsh(int(key), int(6.0 * un(k, 0)), 7100
  * what is, for the light the dust throws about.
  */
 export const STREW_VS = `${HEAD}${NOISE}${LIST}${CLUMPS}
-uniform float u_N, u_ages[${LIGHT_AGES}], u_total[${LIGHT_AGES}], u_drawn[${LIGHT_AGES}], u_unit, u_gain; uniform vec3 u_young; flat out ivec2 v_c; flat out vec4 v_w;
+uniform float u_N, u_ages[${LIGHT_AGES}], u_total[${LIGHT_AGES}], u_drawn[${LIGHT_AGES}], u_unit, u_gain, u_apart; uniform vec3 u_young; flat out ivec2 v_c; flat out vec4 v_w;
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_c = ivec2(0); v_w = vec4(0.0); }
 void main() {
   int n = gl_VertexID / ${STREW}, a = gl_VertexID % ${STREW}; vec4 c = cluster(n); int many = min(${STREW}, 3 + int(2.0 * sqrt(c.w))); if (a >= many) { gone(); return; }
   uvec2 m = more(n); float kept = uintBitsToFloat(m.x), age = ageIn(kept), w = shinesAt(kept, c.xy, u_young.xy) * u_young.z * c.w * 64.0; if (w <= 0.0) { gone(); return; }
   int i = 1; while (i < ${LIGHT_AGES - 1} && age >= u_ages[i]) i++; float t = clamp((age - u_ages[i - 1]) / (u_ages[i] - u_ages[i - 1]), 0.0, 1.0), all = mix(u_total[i - 1], u_total[i], t) * w, on = mix(u_drawn[i - 1], u_drawn[i], t) * w, off = all - on;
   if (holds(m.y)) { float f = one(age); if (off * f > ONE_LEAST) off *= 1.0 - f; }
-  if (kept >= 1000.0) off *= 1.0 - pastMap(kept, c.xy);
+  // (u_apart, D3024: about a small galaxy's burst such light is made more, painted groups' is not)
+  if (kept >= 1000.0) off *= u_apart * (1.0 - pastMap(kept, c.xy));
   // (the youngest still shine through the dust they were born in)
   float veil = 0.35 + 0.65 * min(age / 4.0, 1.0); vec2 p = c.xy + min(min(0.026 + 0.0015 * age, 0.30) / u_unit, strayIn(kept)) * strewn(m.y, hsh(int(m.y), a, 7301, 7300u)), u = (p + 20.0) / 40.0 * u_N - 0.5, i0 = floor(u);
   if (u.x < 0.0 || u.y < 0.0 || u.x >= u_N - 1.0 || u.y >= u_N - 1.0) { gone(); return; }

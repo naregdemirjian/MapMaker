@@ -9,7 +9,7 @@ import { keptFields, several, soften } from './galaxy6-fields.ts';
 import { flowsOf, SPIN } from './galaxy6-flow.ts';
 import type { Foundation6 } from './galaxy6-foundation.ts';
 import { FULL_VS, HEAD, LAID, NOISE, PAST_MAP, TOLD } from './galaxy6-glsl.ts';
-import { AGES_LIT, along, clusterLight, faintestYoung, farther, LINE, lineSeen, slight, small6, SUNS, thinFar, THIN_FULL } from './galaxy6-light.ts';
+import { AGES_LIT, along, clusterLight, faintestYoung, farther, LINE, lineSeen, slight, SUNS, thinFar, THIN_FULL } from './galaxy6-light.ts';
 import * as M from './galaxy6-make.ts';
 import { type Bare6, Staged6, type Maps6 } from './galaxy6-making.ts';
 import { youngShare } from './galaxy6-photo-stars.ts';
@@ -193,7 +193,7 @@ export interface SoftMaps6 extends Maps6 { top: number; uneven: ReadonlyArray<Fl
 export class Soft6 extends Staged6 {
   constructor(card: Card6, s: Make6, f: SoftMaps6, o: { ly: number; pc: number; fine?: Fine6Soft }) {
     super(card);
-    const gl = card.gl, { gas: N, lights: L } = o.fine ?? SOFT, D = (2 * EXT) / N, last = Math.log2(L), faintest = faintestYoung(o.pc * farther(s.unit), small6(s.unit)), pc2 = (1000 * s.unit * 2 * EXT) ** 2;
+    const gl = card.gl, { gas: N, lights: L } = o.fine ?? SOFT, D = (2 * EXT) / N, last = Math.log2(L), faintest = faintestYoung(o.pc * farther(s.unit), s.unit, s.gas.blaze), pc2 = (1000 * s.unit * 2 * EXT) ** 2;
     // (births by an amount of their own: the rings'; what is painted by hand, D3023)
     const starry = starsOf(s), painted = paintsOf(s), extra = !!f.born || starry.length > 0, over = (k: 0 | 1): number => starry.reduce((t, l) => t + l.much[k] * areaOf(l.stroke), 0) / (2 * EXT) ** 2, high = (k: 0 | 1): number => starry.reduce((t, l) => t + l.much[k] * STARRIEST, 0), given = givenBy(s, (2 * EXT) / L, [f.born?.mean ?? 0, over(0), over(1)], [f.born?.most ?? 0, high(0), high(1)]);
     const pass = (into: Pic, fs: string, values: Parameters<Card6['pass']>[4], weight = 1, layer = 0): MakeJob<MakeKind> => card.pass('cells', into, FULL_VS, fs, values, weight, layer), one = (p: Pic): Pic => this.keep(p), cellOf = (n: number): number => (2 * EXT) / n;

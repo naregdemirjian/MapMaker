@@ -6,7 +6,7 @@
 import { brushOf, type Clusters6 } from './galaxy6-births.ts';
 import { Card6, doJobs, type MakeJob, type MakeKind, type MakePart, type Pic, type Value } from './galaxy6-card.ts';
 import { quantile, soften } from './galaxy6-fields.ts';
-import { AGES_LIT, LINE, lineSeen, LINE_THIN, looseUnit, slight, small6, SUNS, thinFar, THIN_FULL, clusterLight, gamma } from './galaxy6-light.ts';
+import { AGES_LIT, LINE, lineSeen, LINE_THIN, looseUnit, slight, small6, strewn, SUNS, thinFar, THIN_FULL, clusterLight, gamma } from './galaxy6-light.ts';
 import { pn } from './galaxy6-lots.ts';
 import { TABLE_N, TABLE_STEP, flowsOf, warmLaw, type FlowLaw, type Flows } from './galaxy6-flow.ts';
 import * as GLSL from './galaxy6-glsl.ts';
@@ -242,7 +242,7 @@ export const WEIGH = 384;
 /** Where nearly all of a galaxy's stars are born in one place, its thin glow is measured by that place's light, so much of it. */
 export const CROWDED = 0.06;
 /** The thin glow's share of all: in a burst less light escapes the clouds. (D3024: out of a small galaxy's half.) */
-export const looseIn = (s: Make6): number => { const v = LINE_THIN * (1 - Math.max(0.6 * s.births.born[0], 0.85 * small6(s.unit))); return v + (0.25 + 0.35 * small6(s.unit) - v) * slight(s.unit); };
+export const looseIn = (s: Make6): number => { const v = LINE_THIN * (1 - Math.max(0.6 * s.births.born[0], 0.85 * small6(s.unit))); return v + (0.25 + 0.35 * small6(s.unit) * (1 - 0.6 * strewn(s.unit, s.gas.blaze)) - v) * slight(s.unit); };
 /** What was weighed: the picture's Suns a square parsec for a glow of 1; the dust's column (WEIGH cells a side). */
 export interface Weighed { glow: number; dust: Float32Array }
 /** What tells how rich in dust the gas is. */
@@ -275,13 +275,15 @@ export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, b
   // (the mean of a map weighed by itself: what most of its light has about it)
   const whole = (a: Float32Array): number => { let one = 0, two = 0; for (const x of a) { one += x; two += x * x; } return two / Math.max(one, 1e-30); };
   const over = (of: Float32Array, by: Float32Array, q: number, mid = 0.5): number => { const t = quantile(by, q), a: number[] = []; by.forEach((x, i) => { if (x > t) a.push(of[i]); }); return quantile(a, mid); };
+  // (how much of the light not drawn as stars is kept, in small galaxies: see below)
+  const undrawn = (1 - 0.6 * small6(s.unit) * (1 - slight(s.unit))) * (1 + 2 * slight(s.unit) * (s.gas.blaze ?? 0)) * (1 - 0.6 * strewn(s.unit, s.gas.blaze));
   const strew = (many: number, first = 0): MakeJob => card.points('strew', raw, GLSL.STREW_VS, GLSL.STREW_FS, many, () => ({
-    u_list: l.list, u_keys: l.keys, u_wide: l.wide, u_N: n, u_ages: AGES_LIT, u_total: light.total, u_drawn: light.drawn, u_unit: looseUnit(s.unit), u_gain: less / (cell * cell), u_young: [...s.births.lightOut, s.births.light],
+    u_list: l.list, u_keys: l.keys, u_wide: l.wide, u_N: n, u_ages: AGES_LIT, u_total: light.total, u_drawn: light.drawn, u_unit: looseUnit(s.unit), u_gain: less / (cell * cell), u_apart: (1 - 0.6 * small6(s.unit)) / undrawn, u_young: [...s.births.lightOut, s.births.light],
   }), { each: GLSL.STREW, first, on: first > 0 });
   return [
     ...(alone ? [strew(alone.young), strew(alone.n - alone.young, l.young)] : [strew(l.n)]),
     // (the undrawn light as wide as its stars are strewn: in a small galaxy, where a group is wide, its few parcels would show as dots; the drawn stars' as far as the dust throws it, two ways)
-    ...blurJobs(card, raw, tmp, soft, [wide0, near0, first, 0], [0, 1, 1, 1], null, 1, (1 - 0.6 * small6(s.unit) * (1 - slight(s.unit))) * (1 + 2 * slight(s.unit) * (s.gas.blaze ?? 0)) / less),          // (in small galaxies it was held back: spread so wide it was a fog, D3022; their births lie together now, and it is what burns white in their midst; about a burst also stars somewhat older, which `quiet` leaves out, D3024)
+    ...blurJobs(card, raw, tmp, soft, [wide0, near0, first, 0], [0, 1, 1, 1], null, 1, undrawn / less),          // (in small galaxies it was held back: spread so wide it was a fog, D3022; their births lie together now, and it is what burns white in their midst; about a burst also stars somewhat older, which `quiet` leaves out, D3024)
     ...(far > first || wide > wide0 ? blurJobs(card, soft, tmp, soft, [Math.sqrt(wide * wide - wide0 * wide0) / step, Math.sqrt(near * near - near0 * near0) / step, Math.sqrt(far * far - first * first) / step, 0], [0, 1, 2, 3], null, step) : []),
     card.once(() => card.free(raw, tmp)),
     card.pass('cells', small, GLSL.FULL_VS, GLEAN_FS, () => ({ ...rich, ...v, u_glow: soft, u_n: k, u_what: 0 }), 3 * k * k),

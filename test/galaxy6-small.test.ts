@@ -2,7 +2,7 @@
 // without a jump, and that no galaxy of a usual size has any of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lineSeen, slight, thickIn } from '../src/space/galaxy6-light.ts';
+import { faintestYoung, lineSeen, slight, small6, strewn, thickIn } from '../src/space/galaxy6-light.ts';
 import { longLens } from '../src/space/galaxy6-photo.ts';
 import { SKY, SKY_NUMBERS, skyDirections, skyInView } from '../src/space/galaxy6-photo-sky.ts';
 import { armsLight } from '../src/space/galaxy6-photo-tone.ts';
@@ -35,6 +35,23 @@ test('neither the size of a small galaxy nor its kind from 8 to 10 makes it jump
     const a = all.map(told); for (let q = 0; q < a[0].length; q++) {
       const most = Math.max(...a.map((v) => Math.abs(v[q]))); for (let k = 1; k < a.length; k++) assert.ok(Math.abs(a[k][q] - a[k - 1][q]) <= 0.18 * most + 1e-12, `${what}: number ${q}, step ${k}: ${a[k - 1][q]} to ${a[k][q]}, at most ${most}`);
     }
+  }
+});
+
+test('the tiniest galaxies whose stars are born all over are crowds of single stars; those with a burst are not', () => {
+  for (const u of [0.1667, 0.35, 1]) assert.equal(strewn(u), 0); for (const u of [0.0417, 0.08, 1]) assert.equal(strewn(u, 1), 0);
+  let was = 0; for (let u = 0.1667; u > 0.0417; u *= 0.98) { const v = strewn(u); assert.ok(v >= was && v - was < 0.06); was = v; } assert.ok(was > 0.99);
+  // (fainter ones are drawn where they lie strewn, and the older groups are still there)
+  assert.equal(faintestYoung(3, 1), faintestYoung(3)); assert.equal(faintestYoung(3, 0.0417, 0), faintestYoung(3)); assert.ok(Math.abs(faintestYoung(3) - faintestYoung(3, 0.0417, 1) - 1.6 * small6(0.0417)) < 1e-9);
+  const all = of({ size: 2500, kind: 10, where: 0.5 }), burst = of({ size: 2500, kind: 10, where: 0.06, birth: 3.6 }); assert.ok(all.births.quiet < 0.35 && burst.births.quiet > 0.9, `${all.births.quiet}, ${burst.births.quiet}`);
+});
+
+test('how old the light about a burst is goes by how many stars are born in it', () => {
+  for (const [size, kind] of [[2500, 10], [18500, 8], [50000, 4]]) {
+    // (the old disc's light, and how much of it there is for one of its stars of middle age)
+    const at = (birth: number): number[] => { const l = of({ size, kind, where: 0.06, birth }).light; return [l.sun, l.sun / l.mid]; }, told = `${size} light-years`;
+    assert.ok(at(0.4)[0] > 1.9 * at(3.4)[0], told); assert.ok(at(0.4)[1] > 4 * at(3.4)[1], told); assert.deepEqual(at(2.5), at(4), told);
+    let was = at(0.1); for (let b = 0.1; b < 4; b *= 1.03) { const v = at(b); v.forEach((x, i) => assert.ok(Math.abs(Math.log(x / was[i])) < 0.17, `${told}, star birth ${b.toFixed(2)}, number ${i}: ${was[i]} to ${x}`)); was = v; }
   }
 });
 

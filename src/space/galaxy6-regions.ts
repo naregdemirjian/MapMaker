@@ -3,6 +3,7 @@
 // great parts of it are empty (30 Doradus in the Large Magellanic Cloud, the two knots of I Zwicky 18). They lie along its
 // body, and in one broken arc on one side of it. All of an age or older: every age is born in the same regions, and only
 // drifts apart from there; so the foundation holds them (galaxy6-foundation.ts), and the quick picture has them too.
+import { strewn } from './galaxy6-light.ts';
 import { uni } from './galaxy6-lots.ts';
 import type { Make6 } from './galaxy6-settings.ts';
 
@@ -24,8 +25,8 @@ export function knotsOf(s: Make6): Region6[] {
 }
 /** Those of births scattered over the disc: a giant by one end of the body, others in a broken arc on the side to which the young light lies, few strays. */
 export function scatteredOf(s: Make6): Region6[] {
-  const u = lots(s, 1), [gx, gy] = s.gas.at, B = s.light.barLong * s.bar.half, side = u(9, 0) < 0.5 ? -1 : 1, A = s.bar.angle, out: Region6[] = [];
-  const put = (i: number, x: number, y: number, much: number, lie: number): void => { const size = (1 + 0.6 * u(i, 6)) * (0.45 + 0.75 * much ** 0.4); out.push({ x, y, long: size, wide: size * (0.5 + 0.3 * u(i, 7)), lie, much }); };
+  const u = lots(s, 1), wide = 1 + 0.3 * strewn(s.unit, s.gas.blaze), [gx, gy] = s.gas.at, B = s.light.barLong * s.bar.half, side = u(9, 0) < 0.5 ? -1 : 1, A = s.bar.angle, out: Region6[] = [];
+  const put = (i: number, x: number, y: number, much: number, lie: number): void => { const size = wide * (1 + 0.6 * u(i, 6)) * (0.45 + 0.75 * much ** 0.4); out.push({ x, y, long: size, wide: size * (0.5 + 0.3 * u(i, 7)), lie, much }); };
   const a0 = A + 0.7 * (u(0, 1) - 0.5) + (side < 0 ? Math.PI : 0), r0 = Math.min(Math.max(B, 3) * (1 + 0.35 * u(0, 2)), 8); put(0, r0 * Math.cos(a0), r0 * Math.sin(a0), 1, a0 + 1.57 + 0.8 * (u(0, 5) - 0.5));
   // (the arc: about the disc's own middle, over a third of its round, on the side where the young lie, or by lot where they lie on none)
   const way = Math.hypot(gx, gy) > 0.5 ? Math.atan2(gy, gx) + 0.8 * (u(8, 1) - 0.5) : 6.2832 * u(8, 1), first = u(8, 2) < 0.5 ? -1 : 1;
