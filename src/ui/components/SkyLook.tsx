@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
-import { SKY_PRESETS, SKY_KINDS, DEFAULT_SKY, presetLook, randomLook, skyLookOf, type SkyLook, type StarColours, type StarShape, type ChartGrid, type NameFont, type RealmStyle } from '../../space/sky-look.ts';
+import { SKY_PRESETS, SKY_KINDS, DEFAULT_SKY, presetLook, skyLookOf, type SkyLook, type StarColours, type StarShape, type ChartGrid, type NameFont, type RealmStyle } from '../../space/sky-look.ts';
 import { SpaceRenderer, type Holding } from '../../space/space-renderer.ts';
 import { makeSpaceView, spaceCamera } from '../../space/space-view.ts';
 import type { StarCatalogue, Star } from '../../space/catalogue.ts';
@@ -145,10 +145,9 @@ export function SkyLookDialog({ inPanel, part }: { inPanel?: boolean; part?: str
             <div className="sky-presets">{SKY_PRESETS.filter((p) => p.kind === k.id).map(presetButton)}</div>
           </section>
         ))}
-        <div className="sky-actions">
-          <button onClick={() => save(randomLook(Math.random, look.chart), 'Stars: a look by chance')} data-testid="sky-surprise" title="A random look; press again for another.">Surprise me</button>
-          {changedFromPreset && <button onClick={() => preset(SKY_PRESETS.some((p) => p.id === look.preset) ? look.preset : 'natural')} data-testid="sky-reset" title="Back to the look as its preset has it">Back to "{SKY_PRESETS.find((p) => p.id === look.preset)?.name.replace(/ \(.*\)$/, '') ?? 'Natural'}"</button>}
-        </div>
+        {changedFromPreset && <div className="sky-actions">
+          <button onClick={() => preset(SKY_PRESETS.some((p) => p.id === look.preset) ? look.preset : 'natural')} data-testid="sky-reset" title="Back to the look as its preset has it">Back to "{SKY_PRESETS.find((p) => p.id === look.preset)?.name.replace(/ \(.*\)$/, '') ?? 'Natural'}"</button>
+        </div>}
         </>}
 
         {/* (space-59, D541) Side by side draws neither: hidden there, so nothing changes unseen. */}
