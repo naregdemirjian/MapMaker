@@ -4,19 +4,23 @@
 // samples at the studio's size, the quick picture, a tile of a render; it checks that every slice kept within its
 // time, asks for the most memory a studio beside a big picture would hold, and turns the times into "about N s here".
 // The costs measured are kept for this card, so that the studio's first slices on it are the right size at once.
+// (D3029) All that is of the look before look 6, which galaxies kept from before go on having. A new galaxy is made once,
+// as the studio makes it, from letting go of a dial to its finished picture (`timeNewGalaxy`).
 import type { Camera } from '../render-engine/camera.ts';
 import { galaxyModel, type GalaxySettings } from './galaxy.ts';
 import { newDesign } from './galaxy-design.ts';
 import { DEFAULT_APPEARANCE } from './galaxy-content.ts';
 import { keepCosts, SLICE_MOST } from './galaxy-slices.ts';
 import { DETAIL, galaxyVolume, type GalaxyCardTimes } from './galaxy-volume.ts';
+import { WHOLE_AFTER } from './galaxy6-view.ts';
+import { galaxyLens } from './galaxy6-view-on.ts';
 import { makeSpaceView } from './space-view.ts';
 
 /** The six of the galaxy timed. */
 const SIX: GalaxySettings = { kind: 'invented', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
 /**
  * The galaxy and view timed: a new barred spiral of four arms, seen tilted, as the studio opens on it (since step 4b, a
- * studio galaxy drawn with look 2, its star clouds laid on its maps in slices of their own: D904).
+ * studio galaxy, its star clouds laid on its maps in slices of their own: D904).
  */
 export const CARD_TEST_GALAXY: GalaxySettings = { ...SIX, v: 2, design: newDesign(SIX, 1) };
 export const CARD_TEST_CAMERA: Camera = { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' } as Camera;
@@ -42,6 +46,23 @@ export interface GalaxyCardResult {
   slices?: { count: number; most: number; middle: number; others: number; within: boolean };
   /** A render's pace: seconds for a million pixels at one sample a pixel, at render detail (stars included). */
   renderPace?: number;
+  /** (D3029) Seconds from letting go of a dial to a new galaxy's finished picture; `over`: longer than that, and left off. (Absent in results kept before it.) */
+  finished?: { seconds: number; over: boolean };
+}
+
+/** (D3029) How long a new galaxy's finished picture is waited for (seconds): without a graphics card it takes minutes. */
+const MOST_SECONDS = 120;
+/** (D3029) A new galaxy made as the studio makes it, at the studio's size, and let go of again. `quick` (the interface's own tests): a small one, left off after two seconds. */
+export async function timeNewGalaxy(o: { quick?: boolean; signal?: AbortSignal } = {}): Promise<GalaxyCardResult['finished']> {
+  const vol = galaxyVolume(); if (!vol) return undefined;
+  const most = o.quick ? 2 : MOST_SECONDS, [w, h] = o.quick ? [320, 260] : CARD_TEST_SIZE, g = CARD_TEST_GALAXY;
+  const stop = new AbortController(), end = (): void => stop.abort(), late = setTimeout(end, 1000 * most); o.signal?.addEventListener('abort', end);
+  try {
+    return { seconds: (WHOLE_AFTER + await vol.timed6(g, DEFAULT_APPEARANCE, makeSpaceView(CARD_TEST_CAMERA, w, h, galaxyModel(g).radiusLy, false, galaxyLens(g)), stop.signal)) / 1000, over: false };
+  } catch (e) {
+    if (o.signal?.aborted) throw e;
+    return stop.signal.aborted ? { seconds: most, over: true } : undefined;
+  } finally { clearTimeout(late); o.signal?.removeEventListener('abort', end); }
 }
 
 /**
@@ -84,9 +105,12 @@ export function estimates(t: GalaxyCardTimes): Omit<GalaxyCardResult, 'ok' | 'wh
 /** Seconds in words: "0.4 s", "12 s", "3 min 20 s". */
 const say = (s: number): string => (s >= 90 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : s >= 10 ? `${Math.round(s)} s` : `${s.toFixed(1)} s`);
 
+const newOne = (f: { seconds: number; over: boolean }): string => (f.over ? `more than ${f.seconds >= 60 ? `${Math.round(f.seconds / 60)} minutes` : say(f.seconds)}` : `about ${say(f.seconds)}`);
+
 /** One line for the results' table: the studio's times on this computer. */
 export function galaxyCardLine(r: GalaxyCardResult): string {
   if (!r.ok) return `Not timed: ${r.why}.`;
+  if (r.finished) return `A new galaxy's finished picture ${newOne(r.finished)} after you let go, a soft one at once; one of a galaxy made before the new look about ${say(r.sharp!)} after`;
   return `A new kind of part about ${say(r.newPart!)} here, a new shape about ${say(r.newShape!)}, the picture sharp about ${say(r.sharp!)} after you let go`;
 }
 
@@ -96,6 +120,7 @@ export function galaxyCardText(r: GalaxyCardResult): string[] {
   const t = r.times!, s = r.slices!, ms = (v: number) => `${Math.round(v)} ms`;
   return [
     `Galaxies in 3D, on ${t.renderer || 'an unknown card'}${t.soft ? ' (drawn by the processor)' : ''}:`,
+    ...(r.finished ? [`  A new galaxy at ${t.width} x ${t.height}, from letting go of a dial to its finished picture: ${newOne(r.finished)}`, '  Galaxies made before the new look:'] : []),
     `  A new kind of part (a drawing program built and first used): ${say(r.newPart!)}`,
     `  A new shape: its maps (${t.map} x ${t.map}) ${say(sum(t.maps) / 1000)} in ${t.maps.length} slices; the 3D's first pass over them ${say(t.firstPass / 1000)}`,
     `  One 3D sample at ${t.width} x ${t.height}: ${say(r.sample!)} in ${t.sample.length} slices (the first sample ${t.firstSample.length} slices)`,

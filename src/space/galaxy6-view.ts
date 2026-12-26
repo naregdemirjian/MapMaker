@@ -34,7 +34,8 @@ const MOVING_MS = 140, FADE_MS = 220, FINISH_MS = 500;
  * The studio (D3020): how long one soft picture takes to pass into the next (ms), or until the one after it comes, on a dial turned on and on; how long after a dial's last
  * change the draft is begun, and the finished galaxy; while another picture has the card the soft one takes a share of it.
  */
-const PASS_MS = 300, DRAFT_AFTER = 300, WHOLE_AFTER = 2500, HELD_SHARE = 0.1;
+const PASS_MS = 300, DRAFT_AFTER = 300, HELD_SHARE = 0.1;
+export const WHOLE_AFTER = 2500;
 /** The time the making may take of a frame while the view moves (ms). */
 const MAKE_MOVING = 8;
 /**
@@ -63,8 +64,8 @@ const QUICK_STARS = [[0.5, 1.5, 2.5], [0.4e6, 1.1e6, 3e6]] as const;
 /** The stars of a moving view are counted for one so many times as wide and high: they serve until it has moved beyond that. */
 const ROOM = 1.25;
 
-/** What a frame gets: the canvas; the samples of what it shows (0: a moving view's, or a soft picture); all done; not yet the finished galaxy; whether the canvas holds a new picture. */
-export interface Seen6 { canvas: OffscreenCanvas; samples: number; done: boolean; draft: boolean; fresh: boolean }
+/** What a frame gets: the canvas; the samples of what it shows (0: a moving view's, or a soft picture); all done; not yet the finished galaxy; how far the making of that is (of 1); whether the canvas holds a new picture. */
+export interface Seen6 { canvas: OffscreenCanvas; samples: number; done: boolean; draft: boolean; share: number; fresh: boolean }
 
 /** A finished picture: of which view, seen how, how many samples it has (0: a moving view's), of which galaxy, developed how. */
 interface Shown6 { pic: Pic; at: number; key: string; eye: Eye6; samples: number; of: Ready6; tone: string; /** How strong its far sky is; whether the gas above the layer was there; how much of what is drawn close in (`Ready6.far`). */ sky: number; lifted: boolean; far: number }
@@ -318,7 +319,7 @@ export class View6 {
     if (!is) return null;
     const t = this.was ? Math.min((now - this.since) / this.lasts, 1) : 1; if (t >= 1) { this.letWas(); this.lasts = 0; }
     // (`draft`: what is shown is not yet the galaxy with all its detail)
-    const g = this.galaxy!, seen = { canvas: c, samples: is.key === this.wish!.key ? is.samples : 0, done: now - this.changed >= MOVING_MS && this.settled(now), draft: !g.whole || !!g.next || is.of !== g.now };
+    const g = this.galaxy!, seen = { canvas: c, samples: is.key === this.wish!.key ? is.samples : 0, done: now - this.changed >= MOVING_MS && this.settled(now), draft: !g.whole || !!g.next || is.of !== g.now, share: g.share };
     const laid = [is.at, is.tone, this.was ? t : 1, this.wish!.key, alpha, w, h].join('|'); if (laid === this.laid && !again) return { ...seen, fresh: false }; this.laid = laid;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const whole = (p: Shown6): number[] => (p.key === this.wish!.key ? null : follows(e, p.eye)) ?? [1 / e.width, 0, 0, 0, 1 / e.height, 0, 0, 0, 1], was = this.was ?? is, s = t * t * (3 - 2 * t);

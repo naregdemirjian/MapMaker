@@ -6,7 +6,7 @@
 // close-up filling the screen would take, and how much memory and disk they need. Nothing is kept: the test planet is
 // made apart from every project. (D900) Then the galaxy's part: the graphics card timed for the Galaxy Studio.
 import { Api } from './api.ts';
-import { runGalaxyCardTest, galaxyCardText, type GalaxyCardResult } from '../space/galaxy-card-test.ts';
+import { runGalaxyCardTest, timeNewGalaxy, galaxyCardText, type GalaxyCardResult } from '../space/galaxy-card-test.ts';
 import { learnPace } from './jobs.ts';
 import { newWorker, defaultWorkers, simParams, SIM_WIDTH, SIM_HEIGHT } from './planet-engine.ts';
 import { WorkerPool } from '../planet/worker/pool.ts';
@@ -186,8 +186,10 @@ export async function runDetailTest(opts: TestOptions = {}): Promise<DetailTestR
       pictures, text: '',
     };
     // (D900) The galaxy's part, on the graphics card; a failure says why and the rest stands.
-    step('Timing the graphics card for galaxies', 0.98);
+    step('Timing the graphics card for galaxies', 0.96);
     try { result.galaxy = runGalaxyCardTest({ quick: opts.quick }); } catch (e) { result.galaxy = { ok: false, why: (e as Error).message }; }
+    // (D3029) And a new galaxy made, to its finished picture.
+    if (result.galaxy.ok) { step('Making a galaxy on the graphics card', 0.98); result.galaxy.finished = await timeNewGalaxy({ quick: opts.quick, signal: opts.signal }); }
     // (A render's time guessed from it until renders are timed here: million pixels times samples a pixel.)
     if (!opts.quick && result.galaxy.ok && result.galaxy.renderPace) learnPace('render', 1000, result.galaxy.renderPace * 1000);
     result.text = reportText(result, src.radiusKm);

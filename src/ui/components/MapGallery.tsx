@@ -20,6 +20,7 @@ import type { MapLink } from '../../world-model/world-settings.ts';
 import { gregorian, PRESENT_YEAR } from '../../core-time/index.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
+import { newDesign } from '../../space/galaxy-design.ts';
 import { newMilkyWay } from '../../space/galaxy6-view-on.ts';
 import { PlanetChooser, newSeed, Modal } from './Dialogs.tsx';
 import { NewStarMapForm } from '../star/StarDialogs.tsx';
@@ -209,7 +210,8 @@ export function MapGallery() {
     // (A star map with borders is made by its own form, below.)
     if (kind === 'starworld') return;
     const id = kind === 'milkyway' || kind === 'galaxy'
-      ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), 'galaxy', undefined, { ...gal, kind: kind === 'milkyway' ? 'milkyway' : 'invented', seed: kind === 'milkyway' ? 1 : gal.seed, ...(kind === 'milkyway' ? newMilkyWay() : {}) }))
+      // (D3029: one's own has the record of a studio galaxy, its names by the variation's number: the same variation and settings make the same galaxy.)
+      ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), 'galaxy', undefined, kind === 'milkyway' ? { ...gal, kind, seed: 1, ...newMilkyWay() } : { ...gal, kind: 'invented', v: 2, design: newDesign(gal, gal.seed) }))
       : kind === 'stars' || kind === 'solar' || kind === 'customsolar' || kind === 'invented'
       ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined, undefined, kind === 'customsolar'))
       : kind === 'flat' || kind === 'region' || kind === 'city'

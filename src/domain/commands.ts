@@ -410,6 +410,10 @@ export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice, n
   checkGalaxy(galaxy);
   const before = (o.space.galaxy ?? {}) as Record<string, unknown>;
   const kept = before.v === 2 && before.design && typeof before.design === 'object' ? designOf(before.design, summaryClamped(before)) : null;
+  // (D3029) The look it was made with stays, whatever design it is given (the user: a kept galaxy keeps its look for ever);
+  // one of the six numbers alone, from before the studio, never gets the new one.
+  const given = galaxy.v === 2 && galaxy.design?.gen ? galaxy.design : null, look = given && (kept ? kept.gen.look : Math.min(given.gen.look, 5));
+  if (given && look !== given.gen.look) galaxy = { ...galaxy, design: { ...given, gen: { ...given.gen, look: look! } } };
   let next = galaxyRecord(galaxy, kept);
   const held = heldStarsOf(world, spaceId);
   if (liveDesign(next as unknown as GalaxySettings)?.gen.systems) {

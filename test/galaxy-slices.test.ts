@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { guessCosts, GUARD_MS, keepCosts, seedCosts, SLICE_AIM, SliceCosts, sliceRows, sliceUnits, splitTime } from '../src/space/galaxy-slices.ts';
-import { estimates } from '../src/space/galaxy-card-test.ts';
+import { estimates, galaxyCardLine, galaxyCardText } from '../src/space/galaxy-card-test.ts';
 
 test('a slice holds as many rows as fit its time: by the rows\' measured costs where known, else at the costliest pixel lately (D900)', () => {
   // Unknown rows: 1,000 px a row at 0.01 ms a pixel is 10 ms a row, so four rows make 40 ms.
@@ -101,4 +101,10 @@ test('the computer test\'s times turned into the studio\'s: every slice within i
   assert.ok(Math.abs(e.sharp! - (0.2 + 40 * 0.12 + 24 * 0.01)) < 1e-9);
   assert.ok(!estimates({ ...t, render: [120] }).slices!.within, 'a slice over 100 ms is found');
   assert.ok(SLICE_AIM < 100);
+  // (D3029) What the window says: of a new galaxy first, or that it takes longer than was waited for; results kept from before as they were.
+  const says = (o: object): [string, string] => [galaxyCardLine({ ok: true, ...e, ...o }), galaxyCardText({ ok: true, ...e, ...o })[1]];
+  assert.match(says({ finished: { seconds: 14.2, over: false } })[0], /^A new galaxy's finished picture about 14 s after you let go, a soft one at once; one of a galaxy made before the new look about 5\.2 s after$/);
+  assert.match(says({ finished: { seconds: 14.2, over: false } })[1], /^  A new galaxy at \d+ x \d+, from letting go of a dial to its finished picture: about 14 s$/);
+  assert.match(says({ finished: { seconds: 120, over: true } })[0], /^A new galaxy's finished picture more than 2 minutes after/);
+  assert.match(says({})[0], /^A new kind of part about 0\.4 s here, a new shape about 0\.2 s, the picture sharp about 5\.2 s after you let go$/);
 });

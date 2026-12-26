@@ -2068,14 +2068,14 @@ export class GalaxyVolume {
   private sent6 = (parts: Parts6): void => this.sent(parts.map((p) => ({ kind: 'work', est: p.est, units: p.units, six: p.kind })));
   private unit6 = (kind: Kind6): number => this.costs6.unit(kind);
   /** (D3014) A final picture of a galaxy of look 6 begun (galaxy6-final.ts): of the galaxy the map's view has, or of one made for it. */
-  private async final6(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, ask: FinalAsk6, turn: () => Promise<void>, check: () => void, ready?: (share: number) => void, about?: ShotsAbout): Promise<Final6> {
+  private async final6(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, ask: FinalAsk6, turn: () => Promise<void>, check: () => void, ready?: (share: number) => void, about?: ShotsAbout, apart = false): Promise<Final6> {
     // (one at a time: they share the galaxy and what is kept of it on the card)
     while ([...this.finals].some((f) => f instanceof Final6)) await turn();
-    // (of a galaxy the map does not show only the finished one is made)
+    // (of a galaxy the map does not show only the finished one is made; `apart`: it is made as the studio makes one, a soft picture and a draft first, and nothing of it is kept)
     // (the map's view may have begun a picture while this one waited: what that draws into is let go of when this one ends)
     this.six?.rest();
-    const six = this.view6Of(), key = plan6Key(g), plan = plan6Of(g), { whole } = look6()!, lent = six.lend(key, () => new Galaxy6(six.card, key, plan, finesOf(g), this.soft));
-    const f = new Final6(six.card, { allow: () => this.allow('final'), sent: this.sent6, unit: this.unit6, turn, check, ready }, lent ?? new Galaxy6(six.card, key, plan, { draft: whole, whole }, this.soft), !lent, look, ask);
+    const six = this.view6Of(), key = plan6Key(g), plan = plan6Of(g), { whole } = look6()!, lent = apart ? null : six.lend(key, () => new Galaxy6(six.card, key, plan, finesOf(g), this.soft));
+    const f = new Final6(six.card, { allow: () => this.allow('final'), sent: this.sent6, unit: this.unit6, turn, check, ready }, lent ?? new Galaxy6(six.card, key, plan, apart ? finesOf(g) : { draft: whole, whole }, this.soft, !apart), !lent, look, ask);
     this.finals.add(f);
     try { return await f.begin(eyeOfShot(shot, plan.ly), this.about6(about, plan.ly)); } catch (e) { this.finalEnd(f); throw e; }
   }
@@ -2235,7 +2235,8 @@ export class GalaxyVolume {
       // (D3020) look 6: a soft picture of the very galaxy that is made as the dials rest
       const held = this.finals.size > 0; if (!held) { this.frame(now); this.before6(); }
       const r = this.view6Of().view(plan6Key(g), () => plan6Of(g), finesOf(g), look, view, k, false, now, held, true, !!o.again);
-      return r && { canvas: r.canvas, samples: r.done ? DETAIL.work.samples : r.samples, done: r.done, draft: 'quick', shown: r.samples ? 1 : 0, full: !r.draft, fresh: r.fresh, ...(held ? { held } : {}) };
+      // (D3029: its samples as the old looks count them, by how far the finished galaxy is: the bar under the picture goes by them)
+      const all = DETAIL.work.samples; return r && { canvas: r.canvas, samples: r.done ? all : r.samples && Math.min(Math.max(Math.round(r.share * all), 1), all - 1), done: r.done, draft: 'quick', shown: r.samples ? 1 : 0, full: !r.draft, fresh: r.fresh, ...(held ? { held } : {}) };
     }
     this.six?.rest();
     this.frame(now);
@@ -2523,7 +2524,7 @@ export class GalaxyVolume {
   private quickOwn: QuickParts = quickParts();
 
   /**
-   * (D913) A small picture of a galaxy at once: a starting point, a variation, Surprise me's choices, My galaxies (the
+   * (D913) A small picture of a galaxy at once: a starting point, a variation, My galaxies (the
    * plan, section 4: "variations, hovers and snapshots use a small lane of their own"). The quick picture from small maps
    * of its own (256², no single stars), with the design's one exposure; the working view's maps are left alone. On a
    * canvas of its own; null if the card cannot draw it.
@@ -2671,6 +2672,13 @@ export class GalaxyVolume {
     return this.closes.still;
   }
 
+  /** (D3029; the computer test) A new galaxy made as the studio makes it, and its finished picture of this view taken: how long all of it took (ms). Nothing of it is kept; stopped, it throws an AbortError. */
+  async timed6(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, signal: AbortSignal): Promise<number> {
+    const t0 = performance.now(), shot = shotOf(view, 1), f = await this.finalBegin(g, look, shot, { apart: true, samples: DETAIL.work.samples, signal }), T = 512;
+    try { for (let y = 0; y < shot.height; y += T) for (let x = 0; x < shot.width; x += T) await this.finalTile(f, x, y, Math.min(T, shot.width - x), Math.min(T, shot.height - y)); } finally { this.finalEnd(f); }
+    return performance.now() - t0;
+  }
+
   /**
    * The computer test's part on the card (D900): each piece of the work done as the studio does it, in slices, each
    * waited for and timed (ms). A drawing program built anew (unlike any built before, so that no store of built
@@ -2770,7 +2778,7 @@ export class GalaxyVolume {
    * picture's own coordinates, so that the tiles meet without a seam, whatever pieces they are cut into. Rejects when
    * `signal` aborts it or the card is lost (an error named `CardLost`, D900). End it with `finalEnd`.
    */
-  async finalBegin(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; pause?: () => Promise<void>; smallSamples?: number; exposure?: number; grainSeed?: number; over?: boolean; about?: ShotsAbout; /** (D3014) Told how far getting ready is (of 1), until the first tile can be drawn: look 6 makes its galaxy then. */ onReady?: (share: number) => void } = {}): Promise<FinalPass> {
+  async finalBegin(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { apart?: boolean; samples?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; pause?: () => Promise<void>; smallSamples?: number; exposure?: number; grainSeed?: number; over?: boolean; about?: ShotsAbout; /** (D3014) Told how far getting ready is (of 1), until the first tile can be drawn: look 6 makes its galaxy then. */ onReady?: (share: number) => void } = {}): Promise<FinalPass> {
     const alpha = !!o.alpha;
     const pause = o.pause ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
     const check = (): void => {
@@ -2782,7 +2790,7 @@ export class GalaxyVolume {
     check();
     this.six?.rest();
     // (D3014) A galaxy of look 6 has its own way to its pictures, in these slices. (`over`: the picture is laid over the map's own sky.)
-    if (draws6(g) && !this.six?.failed(plan6Key(g))) return this.final6(g, look, shot, { rays: raysOf(o.samples ?? DETAIL.render.samples), over: !!o.over, alpha }, turn, check, o.onReady, o.about);
+    if (draws6(g) && !this.six?.failed(plan6Key(g))) return this.final6(g, look, shot, { rays: raysOf(o.samples ?? DETAIL.render.samples), over: !!o.over, alpha }, turn, check, o.onReady, o.about, o.apart);
     const p = this.makePrepared(g, o.map ?? DETAIL.render.map, STAR_COUNT);
     if (!p) throw new Error('The graphics card could not hold the galaxy');
     const ss = this.small(shot);

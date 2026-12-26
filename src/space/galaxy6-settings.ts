@@ -38,6 +38,8 @@ export interface Shape6 {
   body?: Pick<Body6, 'axes' | 'size' | 'beta' | 'nu' | 'core'>;
   /** Boxy from the side: how much of the round body's light stands in the flat-topped middle (0 to 1). */
   boxy?: number;
+  /** (D3029) Its dial says one arm (not: the others have faded, past Sd). */
+  lone?: boolean;
 }
 /** What of a design the making reads. */
 export interface Design6 {
@@ -279,6 +281,8 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
     s.arms.beside = 1 - 0.75 * more; g.floor *= 1 - 0.75 * more; b.apart = [0.15 - 0.13 * more, 0.3 + 0.9 * more]; b.strays *= 1 - 0.6 * more;
     l.midArm *= 1 + 3 * more; l.mottleOwn *= 1 + 0.7 * more; l.arm *= 1 + 0.8 * more; l.mid *= 1 - 0.3 * more;
   }
+  // (D3029) one arm alone: what a second would hold is not there. As many births as for two went to the short pieces all round, and one arm looked like more
+  if (h.lone && tidy > 0) { s.arms.beside *= 1 - 0.6 * tidy; g.floor *= 1 - 0.5 * tidy; g.atSun *= 1 - 0.35 * tidy; b.clusters = Math.trunc(b.clusters * (1 - 0.35 * tidy)); b.apart = [b.apart[0] * (1 - 0.5 * tidy), b.apart[1]]; b.strays *= 1 - 0.5 * tidy; }
   // where stars are born, and which way the disc lies
   Object.assign(b, { born: h.born, core: h.burst, axis: h.axis, far: 7.5 }); g.at = h.young;
   // (D3022) a burst in the middle has drawn the gas together there: great clusters, half of them behind torn lanes that cross it; the disc about it is quiet, smooth and older

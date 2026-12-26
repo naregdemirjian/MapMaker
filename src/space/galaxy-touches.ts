@@ -4,7 +4,7 @@
 //
 // - A stroke is kept in the design as the brush left it: what it paints, its size (across, light-years), strength and
 //   softness, Tint's colour, and its course as points in light-years in the galaxy's own frame (the plan's place for
-//   strokes). Nothing of the galaxy moves it: a new winding, size, kind, start or Surprise me leaves every stroke where it
+//   strokes). Nothing of the galaxy moves it: a new winding, size, kind or start leaves every stroke where it
 //   was painted, and its knots where they were (each stroke's random numbers are its own, from its number and the place
 //   along it), so a stroke stays on the galaxy when the galaxy changes.
 // - Each stroke becomes pieces the face-on maps already draw (galaxy-clouds.ts' numbers, CLOUD_FLOATS each), laid on the

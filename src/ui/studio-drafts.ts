@@ -7,7 +7,7 @@ import { store } from './store.ts';
 import * as cmd from '../domain/commands.ts';
 import { spaceSettingsOf, simOf } from '../world-model/world-settings.ts';
 import { galaxyCatalogue, type GalaxySettings } from '../space/galaxy.ts';
-import { newDesign, FACE_LOOK, type GalaxyFace } from '../space/galaxy-design.ts';
+import { newDesign, DESIGN_GEN, FACE_LOOK, type GalaxyFace } from '../space/galaxy-design.ts';
 import { galaxyShapeKey, appearanceOf } from '../space/galaxy-look.ts';
 import { draws6 } from '../space/galaxy6-view-on.ts';
 import { galaxyVolume } from '../space/galaxy-volume.ts';
@@ -28,7 +28,10 @@ export interface StudioDraft<T> extends Draft<T> {
   step?: string;
 }
 
-export const readStudioDraft = <T>(kind: StudioKind, target: string): StudioDraft<T> | null => readDraft<StudioDraft<T>>(kind, target);
+export const readStudioDraft = <T>(kind: StudioKind, target: string): StudioDraft<T> | null => {
+  const d = readDraft<StudioDraft<T>>(kind, target);
+  return d && kind === 'galaxy' && target === 'new' ? newLookDraft(d as unknown as StudioDraft<GalaxySettings>) as unknown as StudioDraft<T> : d;
+};
 /**
  * (Too big for this computer's store, a planet's long undo: kept without its oldest steps; D921: with a galaxy's many
  * painted strokes in each step, fewer still, halved until it is under about 2 MB.)
@@ -56,6 +59,18 @@ export const galaxyCore = (g: GalaxySettings): GalaxySettings => ({ kind: g.kind
 
 /** A new pattern or names number (as the New map page's). */
 const newSeed = (): number => 1 + Math.floor(Math.random() * 999_999);
+
+/**
+ * (D3029) A galaxy not yet a map is a new one, whatever version of the software it was begun in: it has the look of the galaxies
+ * made now. (One on a kept map keeps the map's: `setGalaxy`.)
+ */
+const withNewLook = (g: GalaxySettings): GalaxySettings => (g.design && g.design.gen.shape >= 1 && g.design.gen.look < DESIGN_GEN.look ? { ...g, design: { ...g.design, gen: { ...g.design.gen, look: DESIGN_GEN.look } } } : g);
+/** The draft of a new galaxy as read back: that look in where it began, as it is, and every step of its undo (settings, or settings with a name beside them: `designSteps`). */
+function newLookDraft(d: StudioDraft<GalaxySettings>): StudioDraft<GalaxySettings> {
+  const at = (v: GalaxySettings | { g: GalaxySettings }): GalaxySettings => (v && 'g' in v ? { ...v, g: withNewLook(v.g) } as unknown as GalaxySettings : v && withNewLook(v));
+  const each = (l: UndoState<GalaxySettings>['undo'] | undefined): UndoState<GalaxySettings>['undo'] => (l ?? []).map((e) => ({ ...e, before: at(e.before), after: at(e.after) }));
+  return { ...d, base: withNewLook(d.base), work: withNewLook(d.work), undo: { undo: each(d.undo?.undo), redo: each(d.undo?.redo) } };
+}
 
 /** A new studio galaxy (D901): the New map page's kind, with its own record and a names seed of its own. */
 export function newStudioGalaxy(seed = newSeed()): GalaxySettings {
@@ -91,7 +106,7 @@ export function heldMeanRadius(g: GalaxySettings, held: HeldSystems): number {
  * always: an older galaxy brought into the studio gets one that keeps today's arm names.
  */
 export function galaxyToUse(work: GalaxySettings, spaceId: string | null): { g: GalaxySettings; raised: number | null } {
-  let g = galaxyCore({ ...work, kind: 'invented' }), raised: number | null = null;
+  let g = galaxyCore({ ...(spaceId ? work : withNewLook(work)), kind: 'invented' }), raised: number | null = null;
   if (spaceId) {
     // (Where its star systems do not ride the galaxy (made before step 3b, D902), a kept map's arms, winding and pattern
     // number are its own, and its star systems never fewer than its highest held one; where they ride, all can change:

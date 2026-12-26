@@ -26,7 +26,7 @@ const made5b = (g: GalaxySettings): GalaxySettings => ({ ...g, design: { ...g.de
 const sha = (x: string | ArrayBufferView): string => createHash('sha256').update(typeof x === 'string' ? x : new Uint8Array(x.buffer, x.byteOffset, x.byteLength)).digest('hex');
 
 test('look 4 for studio galaxies made from step 5b on; look 3 and older keep theirs, their maps kept apart (D906; D915: drawn as look 5 where they have arms)', () => {
-  assert.equal(DESIGN_GEN.look, 5);
+  assert.equal(DESIGN_GEN.look, 6, '(D3029: those made now; look 5 is for those before)');
   const g = made5b(studio());
   assert.equal(galaxyLookOf(g), 5, 'a look 4 spiral drawn with the new way of drawing arms (decision 1: looks follow the app)');
   assert.equal(galaxyLookOf(made5a(g)), 5, 'one made at step 5a drawn as look 5 too (D916)');

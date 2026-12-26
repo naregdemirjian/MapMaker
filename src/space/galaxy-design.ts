@@ -26,7 +26,12 @@
 //   through a Hubble-like camera (stars in front with their spikes, the sky's level and its grain in the light before
 //   it is stretched), one exposure for the design metered face on from its spread-out light whatever the view, the dust
 //   in flat clouds (dark and grey seen edge on), the young stars inside them, its clumps never repeating; for studio
-//   galaxies of shape 1 made from step 5b on.
+//   galaxies of shape 1 made from step 5b to 9a.
+// - look 5 (step 9a, D915; galaxy-arms.ts): look 4 with its arms drawn in strands; for those made from step 9a until the
+//   26th of December 2026.
+// - look 6 (D3011 to D3029; galaxy6-*.ts): made from its gas and the births of its star clusters, and photographed; for
+//   every studio galaxy made since. Those made before keep the look they have for ever (the user): a new look is for new
+//   galaxies alone, so a map's galaxy never gets another number (`setGalaxy`, commands.ts).
 import { seeded, nameMaker } from './legacy/frozen.ts';
 import { SYSTEM_ID_BASE } from './legacy/galaxy-v1.ts';
 import { clampOption, galaxyOption, GALAXY_OPTIONS, legacyShapeKey, LOOK_OPTIONS, SUMMARY_OPTIONS, summaryClamped, type GalaxyOption, type GalaxySummary } from './galaxy-options.ts';
@@ -37,11 +42,11 @@ import { AROUND_DEFAULTS, AROUND_KEYS, littleValuesOf } from './galaxy-around.ts
 import { touchesKey, touchesOf, type Touch } from './galaxy-touches.ts';
 
 /** The generators a new design is made with now. */
-export const DESIGN_GEN = { look: 5, shape: 1, systems: 1, names: 2 } as const;
+export const DESIGN_GEN = { look: 6, shape: 1, systems: 1, names: 2 } as const;
 /** The generators of each version a design can be made with (`newDesign`): 0 an older galaxy brought in, 1 step 3a's, 2 now. */
 const GENS = [{ look: 1, shape: 0, systems: 0, names: 0 }, { look: 1, shape: 0, systems: 0, names: 1 }, DESIGN_GEN] as const;
 /** The generators known to this version of the app (a design made by a newer one is drawn from its six fields). */
-const KNOWN = { look: [1, 2, 3, 4, 5], shape: [0, 1], systems: [0, 1], names: [0, 1, 2] } as const;
+const KNOWN = { look: [1, 2, 3, 4, 5, 6], shape: [0, 1], systems: [0, 1], names: [0, 1, 2] } as const;
 /**
  * The look the face-on pictures are drawn with now (the plan's decision 1: looks follow the app; a face drawn with an
  * older one is made again at Apply). 2 from step 9a (D915): spirals drawn with the new way of drawing arms; 3 from
@@ -337,7 +342,7 @@ export function designSet(d: GalaxyDesign, key: string, v: number, byHand = true
 }
 /** A dial handed back (its ↺, D912): no longer set by hand, so the links set it again. */
 export const designUnhand = (d: GalaxyDesign, key: string): GalaxyDesign => ({ ...copyDesign(d), hand: d.hand.filter((k) => k !== key), locked: d.locked.filter((k) => k !== key) });
-/** A dial locked or unlocked (its padlock, D912): Surprise me, variations and starting points leave a locked one alone, and so do the links. */
+/** A dial locked or unlocked (its padlock, D912): variations and starting points leave a locked one alone, and so do the links. */
 export const designLock = (d: GalaxyDesign, key: string, on: boolean): GalaxyDesign => ({ ...copyDesign(d), locked: on ? [...new Set([...d.locked, key])] : d.locked.filter((k) => k !== key) });
 /** A setting's value as a design holds it (its default where it holds none). */
 export function designValue(d: GalaxyDesign, o: GalaxyOption): number {
@@ -457,13 +462,14 @@ export const smoothDials = (d: GalaxyDesign): { kind?: number; round?: number; s
   ...Object.fromEntries(AROUND_KEYS.filter((k) => d.dials[k] !== undefined && d.dials[k] !== AROUND_DEFAULTS[k]).map((k) => [k, d.dials[k]])),
 });
 /**
- * The look a design was made with (D904 to D906, D915): look 5 for shape 1's made from step 9a on, look 4 from step 5b,
- * look 3 at step 5a, look 2 at step 4b; else look 1. Its shape's key holds it (so a kept render of a look 4 galaxy stays
- * its own); the look that draws it is `galaxyLookOf`'s (decision 1, D908: looks follow the app, so look 4's spirals are
- * drawn as look 5, with the new way of drawing arms).
+ * The look a design was made with (D904 to D906, D915, D3029): of shape 1's, look 6 for those made since the 26th of
+ * December 2026, look 5 from step 9a, look 4 from step 5b, look 3 at step 5a, look 2 at step 4b; else look 1. Its shape's
+ * key holds it (so a kept render or picture of a galaxy stays its own look's). Look 6 is drawn by its own (`draws6`,
+ * galaxy6-view-on.ts); for the others `galaxyLookOf` says which draws them (decision 1, D908: look 4's spirals are drawn
+ * as look 5, with the new way of drawing arms).
  */
-export const lookOf = (d: GalaxyDesign | null | undefined): GalaxyLook => (d && d.gen.look >= 2 && d.gen.shape >= 1 ? (d.gen.look >= 5 ? 5 : d.gen.look >= 4 ? 4 : d.gen.look >= 3 ? 3 : 2) : 1);
-/** The looks a galaxy can be drawn with (D904 to D906; look 5, D915). */
+export const lookOf = (d: GalaxyDesign | null | undefined): GalaxyLook | 6 => (d && d.gen.shape >= 1 ? (Math.min(6, Math.max(1, d.gen.look)) as GalaxyLook | 6) : 1);
+/** The looks before look 6 a galaxy can be drawn with (D904 to D906; look 5, D915). */
 export type GalaxyLook = 1 | 2 | 3 | 4 | 5;
 
 /** The Milky Way's name among the keys: as every map before D3012 has it, or with its new arms. */

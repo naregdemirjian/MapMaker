@@ -23,6 +23,7 @@ import { aboutWords, dialState, followKind, howCommon, kindOf, kindStop, linked,
 import { DialHead, DialTrack, FixedMark, GalaxyDial } from './GalaxyDial.tsx';
 import { GalaxyThumb } from './GalaxyThumb.tsx';
 import { START_GROUPS, START_KEYS, applyStart, bringBack, fromDesign, ownChanges, variations, HOW_DIFFERENT, type GalaxyStart, type HowDifferent, type StartKey } from '../../space/galaxy-starts.ts';
+import { startPicture } from '../../space/galaxy6-starts.ts';
 import { readMyGalaxies, keepMyGalaxy, dropMyGalaxy, type MyGalaxy } from '../my-galaxies.ts';
 import { Help } from './Help.tsx';
 import { heldStarsOf } from '../../domain/commands.ts';
@@ -394,7 +395,9 @@ export function GalaxyStudio() {
     const x = spaceSettingsOf(m)?.galaxy, dd = x ? studioDesign(x) : null;
     return x && dd && dd.gen.shape >= 1 ? [{ id: m.id, name: m.name, g: galaxyCore(x) }] : [];
   }), [s.world, s.engine, spaceId]);
-  const takeYours = (label: string, src: GalaxySettings) => { const sd = studioDesign(src); if (d1 && sd) takeAsStart('from-mine', fromDesign(d1, sd), `Starting point: ${label}`); };
+  /** Another galaxy taken as a start: its numbers on this one (which keeps its own look: D3029). */
+  const takenFrom = (src: GalaxySettings): Design | null => { const sd = studioDesign(src); return d1 && sd ? fromDesign(d1, sd) : null; };
+  const takeYours = (label: string, src: GalaxySettings) => { const n = takenFrom(src); if (n) takeAsStart('from-mine', n, `Starting point: ${label}`); };
   // Before (hold it, or B): the picture before your last change, as opened, or as the map is.
   const [before, setBefore] = useState(false);
   const [beforeOf, setBeforeOf] = useState<'last' | 'opened' | 'map'>('last');
@@ -424,13 +427,13 @@ export function GalaxyStudio() {
   const pageLine = !d1 && !['whole', 'middle', 'arms', 'map'].includes(topic) ? '' : topic === 'start' ? startLine : topic === 'variations' ? `Each is your galaxy with ${how === 'lot' ? 'two things' : 'one thing'} changed. A click takes it; Undo brings yours back.`
     : topic === 'map' ? (kept ? 'The star systems on it, then your galaxy on the map.' : 'Its star systems, then the map itself.')
       : topic === 'paint' && painting ? 'Drag on the picture to paint. After Done, dragging turns it again.' : page.line;
-  /** A row of the Start page: a galaxy kept or of this project. */
-  const ownCard = (m: { id: string; name: string; g: GalaxySettings }, testId: string, title: string) => (
+  /** A row of the Start page: a galaxy kept or of this project, shown as it is taken (as the starts are). */
+  const ownCard = (m: { id: string; name: string; g: GalaxySettings }, testId: string, title: string) => { const n = takenFrom(m.g), mg = n ? gOf(n) : m.g; return (
     <button key={m.id} className="gs-start" onClick={() => takeYours(m.name, m.g)} data-testid={testId} title={title}
-      onPointerEnter={() => hover({ g: { ...g, ...m.g, appearance: g.appearance }, label: `Preview: ${m.name}` })} onPointerLeave={unhover}>
-      <GalaxyThumb g={{ ...m.g, appearance: g.appearance }} w={71} h={53} />
+      onPointerEnter={() => hover({ g: mg, label: `Preview: ${m.name}` })} onPointerLeave={unhover}>
+      <GalaxyThumb g={mg} w={71} h={53} />
       <span>{m.name}</span>
-    </button>);
+    </button>); };
   /** What the galaxy has, for its one sentence at the right. */
   const has = [armless ? null : ragged ? 'one main arm' : `${g.arms} ${g.arms === 1 ? 'arm' : 'arms'}`, burst && !compact ? 'a starburst' : null].filter(Boolean).join(' and ');
 
@@ -501,7 +504,7 @@ export function GalaxyStudio() {
                 return <button key={st.id} className={`gs-start ${d1.start === st.id ? 'on' : ''}`} onClick={() => chooseStart(st)} data-testid={`gs-start-${st.id}`}
                   onPointerEnter={look} onPointerLeave={unhover} onFocus={look} onBlur={unhover}
                   title={`${st.name}: like ${st.like}, ${st.about}. A click replaces the galaxy (locked dials stay)`}>
-                  <GalaxyThumb g={sg} view={st.side ? (st.sideLat ?? 'side') : 'tilted'} w={71} h={53} testId={`gs-start-pic-${st.id}`} />
+                  <GalaxyThumb g={sg} view={st.side ? (st.sideLat ?? 'side') : 'tilted'} w={71} h={53} picture={startPicture(sg)} testId={`gs-start-pic-${st.id}`} />
                   <span>{CARD_NAME[st.id] ?? st.name}</span>
                 </button>;
               })}
