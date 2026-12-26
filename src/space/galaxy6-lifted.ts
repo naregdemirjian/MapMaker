@@ -35,7 +35,7 @@ const PLACES = { low: [0.25, 1.4], many: 90, least: 16, size: 0.42, high: 2, une
  */
 const WIND = { reach: 3.4, wide: 0.25, far: 0.06, much: 8.25, high: 1.93, few: 0.413 } as const;
 /**
- * (D3025) A studio galaxy's: what is thrown up, over all the disc one torn layer, in place of a tuft over each place (seen
+ * (D3025; `torn`) What is thrown up, over all the disc one torn layer, in place of a tuft over each place (seen
  * from the side a hedge). `of`: how much of the dust of a usual place it holds, `much`: a factor by eye; `high`: how high it
  * stands, for the galaxy's own number; `fringe`: how much is left of the fringe; `wide`: how much larger its threads are;
  * `soft`: how far each place's share is spread over those beside it (cells of the map: each its own, small pictures showed them as upright strokes).

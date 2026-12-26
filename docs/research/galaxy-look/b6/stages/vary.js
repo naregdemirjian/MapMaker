@@ -1,0 +1,4 @@
+// A start and its variations as the studio's small pictures show them (framed as the start is), made by the app's engine: ask <port> vary <width>x<height> <name of the try> <start> <round> <little|some|lot> <which: own,0,1,2,3,4,5> 28,-60,0.35 [latitude,longitude,zoom ...]
+const [size, name, start, round, how, which, ...views] = A, [W, H] = size.split('x').map(Number), out = [], own = { start }, radius = B.radiusOf(own), list = B.variations(B.trialDesign(own), Number(round), how);
+try { for (const n of which.split(',')) for (const v of views) { const t = performance.now(), [lat, lon, zoom] = v.split(',').map(Number), o = n === 'own' ? own : { ...own, vary: [Number(round), how, Number(n)] }; await B.png(`${name}-${start}-${n}-${v}`, await B.smallOf(o, lat, lon, zoom, W, H, radius), W, H); out.push(`${start} ${n} ${n === 'own' ? '' : list[n].word}, ${v}: ${Math.round(performance.now() - t)} ms`); } } finally { B.smallDone(); }
+return out.join('\n');

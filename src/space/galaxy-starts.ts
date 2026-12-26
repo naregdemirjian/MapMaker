@@ -1,9 +1,10 @@
-// The Galaxy Studio's starting points, Surprise me and variations (step 7b, D913; the plan D488, section 2, "Starting
-// points", "Surprise me and variations", and section 6, "Variety"). Each changes what a start changes (the Shape and
-// Arms steps: the kind and what it sets, the middle, the bar, the size, star birth, the arms, the pattern number, how far
-// the arms reach) and never the Map step, the name or a view turned by hand; a locked dial is left alone. A start and
-// Surprise me let the kind set the dials it drives (none is left set by hand but what a start's own values set: M81's
-// middle, D3025); a variation moves a dial as a hand would.
+// The Galaxy Studio's starting points and variations (step 7b, D913; the plan D488, section 2, "Starting points", and
+// section 6, "Variety"). Each changes what a start changes (the dials of the pages Whole to Around it: the kind and what it
+// sets, the middle, the bar, the size, star birth, the arms, the pattern number, how far the arms reach) and never the
+// Map page, the name or a view turned by hand; a locked dial is left alone. A start lets the kind set the dials it
+// drives (none is left set by hand but what a start's own values set: M81's middle, D3025); a variation moves a dial as a
+// hand would. (Surprise me, a galaxy by lot, went at the user's wish, D3027; a design begun with it still says so, `start`
+// "surprise", and is read as any other.)
 // Pure: the studio draws the pictures.
 import { galaxyOption, type GalaxyOption } from './galaxy-options.ts';
 import { armsPart, copyDesign, designSet, designValue, PATTERN_KEYS, setBarHalf, type GalaxyDesign } from './galaxy-design.ts';
@@ -11,7 +12,7 @@ import { followKind, handOf, kindBand, kindOf, KIND_LINKS, linked, workedOut } f
 import { SIDE_KEYS } from './galaxy-side.ts';
 import { AROUND_KEYS } from './galaxy-around.ts';
 
-/** The dials a start, Surprise me and a variation may change (the plan: Shape, Arms, Stars and dust). */
+/** The dials a start and a variation may change (the plan: Shape, Arms, Stars and dust). */
 export const START_KEYS = ['kind', 'middle', 'birth', 'bar', 'size', 'arms', 'winding', 'seed', 'start', 'reach', 'round', 'sersic', 'fleece', 'branch', 'angular', 'corners', 'lop', 'where', 'boxy', 'thick', 'flare', 'warp', 'lifted', 'faint', 'halo', 'haloSize', 'clusters'] as const;
 /** (D919) The side view's among them: kept by a design only where set, so a galaxy as before keeps none. */
 const SIDE: readonly string[] = [...SIDE_KEYS, ...AROUND_KEYS];
@@ -168,7 +169,7 @@ export const applyStart = (d: GalaxyDesign, s: GalaxyStart): GalaxyDesign => set
   ...Object.fromEntries(AROUND_KEYS.filter((k) => !linked(k) || s.values[k] !== undefined).map((k) => [k, s.values[k] ?? opt(k).default])),
 }, s.id, s.barHalf);
 
-/** The values of a design a start, Surprise me or a variation sets (for "Bring back your own changes"). */
+/** The values of a design a start or a variation sets (for "Bring back your own changes"). */
 export function startValues(d: GalaxyDesign): Record<StartKey, number> {
   const out = {} as Record<StartKey, number>;
   for (const k of START_KEYS) out[k] = k === 'kind' ? kindOf(d) : designValue(d, opt(k));
@@ -194,8 +195,6 @@ export function bringBack(before: GalaxyDesign, now: GalaxyDesign, keys: readonl
   return n;
 }
 
-// ---------- Surprise me (L39) ----------
-
 /** A seeded random number (mulberry32). */
 export function rng(seed: number): () => number {
   let a = (seed >>> 0) || 1;
@@ -206,50 +205,6 @@ export function rng(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-/** A normal deviate (Box–Muller). */
-const normal = (r: () => number): number => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
-const pick = <T>(r: () => number, weights: ReadonlyArray<[T, number]>): T => {
-  let x = r() * weights.reduce((s, w) => s + w[1], 0);
-  for (const [v, w] of weights) if ((x -= w) <= 0) return v;
-  return weights[weights.length - 1][0];
-};
-
-/**
- * Surprise me (the plan, L39): a family at equal chance (spirals alone so far); within it the kind and each big dial
- * follow real spirals' spread: kinds Sa to Sd, the commoner Sb to Sc most often (de Vaucouleurs' counts of bright
- * spirals, *estimate*); a bar in two of three; two arms most often, then three and four, rarely more; sizes lognormal
- * round the Milky Way's (15,000 to 200,000 light-years across); how far the arms reach and a new pattern at random.
- * `beyond` (its ▾ "Beyond real galaxies too"): every dial over its whole track, past nature too. Locked dials stay.
- */
-export function surprise(d: GalaxyDesign, seed: number, beyond = false): GalaxyDesign {
-  const r = rng(seed);
-  const kind = beyond ? 1 + r() * 6 : pick(r, [[1, 0.7], [1.5, 0.8], [2, 1], [2.5, 1.2], [3, 1.5], [3.5, 1.6], [4, 1.6], [4.5, 1.5], [5, 1.4], [5.5, 1.1], [6, 0.9], [6.5, 0.6], [7, 0.5]] as Array<[number, number]>) + (r() - 0.5) * 0.5;
-  const arms = beyond ? 1 + Math.floor(r() * 8) : pick(r, [[2, 0.55], [3, 0.18], [4, 0.17], [5, 0.06], [6, 0.03], [1, 0.01]] as Array<[number, number]>);
-  const size = beyond ? Math.exp(Math.log(2000) + r() * Math.log(300000 / 2000)) : Math.min(100000, Math.max(7500, 45000 * Math.exp(normal(r) * 0.45)));
-  const values: Partial<Record<StartKey, number>> = {
-    kind: Math.round(Math.max(1, Math.min(7, kind)) * 20) / 20, bar: r() < 2 / 3 ? 1 : 0, arms, size: Math.round(size / 500) * 500,
-    seed: 1 + Math.floor(r() * 999_999), reach: Math.round((beyond ? 0.5 + r() * 0.9 : 0.95 + r() * 0.3) * 100) / 100,
-    // (D914: a spiral's middle drawn out as before, after a smooth galaxy too.)
-    round: opt('round').default,
-  };
-  // (D915: the arm pattern's shape, drawn after the rest so the rest stays as it was for a seed: about a third of
-  // spirals fleecy (Elmegreen & Elmegreen 1987), fewer with a bar (L27); some arms branching; angular arms only beyond
-  // real galaxies.)
-  const fl = r(), br = r(), an = r();
-  values.fleece = fl < (values.bar ? 0.15 : 0.35) ? Math.round((0.5 + 0.45 * r()) * 100) / 100 : 0;
-  values.branch = br < 0.3 ? Math.round((0.25 + 0.5 * r()) * 100) / 100 : 0;
-  values.angular = beyond && an < 0.35 ? Math.round((0.6 + 0.4 * r()) * 100) / 100 : 0;
-  values.corners = beyond && values.angular ? 3 + Math.floor(r() * 6) : opt('corners').default;
-  let n = setAsStart(d, values, 'surprise');
-  if (beyond) {
-    // (Past nature: the middle and star birth anywhere on their tracks, as a hand would set them.)
-    for (const k of ['middle', 'birth', 'winding'] as const) if (!d.locked.includes(k)) {
-      const o = opt(k), v = o.log ? o.min * Math.pow(o.max / o.min, r()) : o.min + r() * (o.max - o.min);
-      n = designSet(n, k, v);
-    }
-  }
-  return n;
 }
 
 // ---------- Variations ----------
