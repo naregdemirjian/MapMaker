@@ -5,7 +5,7 @@
 // Surprise me let the kind set the dials it drives (none is left set by hand); a variation moves a dial as a hand would.
 // Pure: the studio draws the pictures.
 import { galaxyOption, type GalaxyOption } from './galaxy-options.ts';
-import { armsPart, copyDesign, designSet, designValue, PATTERN_KEYS, type GalaxyDesign } from './galaxy-design.ts';
+import { armsPart, copyDesign, designSet, designValue, PATTERN_KEYS, setBarHalf, type GalaxyDesign } from './galaxy-design.ts';
 import { followKind, handOf, kindBand, kindOf, KIND_LINKS, linked, workedOut } from './galaxy-links.ts';
 import { SIDE_KEYS } from './galaxy-side.ts';
 import { AROUND_KEYS } from './galaxy-around.ts';
@@ -24,7 +24,9 @@ export interface GalaxyStart {
   id: string; name: string;
   /** The real galaxy it is like (the plan's table), and its kind in words. */
   like: string; about: string;
-  values: { kind: number; bar: 0 | 1; arms: number; size: number; seed: number; reach?: number; middle?: number; sersic?: number; round?: number; birth?: number; fleece?: number; branch?: number; angular?: number; corners?: number; lop?: number; where?: number; boxy?: number; thick?: number; flare?: number; warp?: number; lifted?: number; faint?: number; halo?: number; haloSize?: number; clusters?: number };
+  values: { kind: number; bar: 0 | 1; arms: number; size: number; seed: number; winding?: number; start?: number; reach?: number; middle?: number; sersic?: number; round?: number; birth?: number; fleece?: number; branch?: number; angular?: number; corners?: number; lop?: number; where?: number; boxy?: number; thick?: number; flare?: number; warp?: number; lifted?: number; faint?: number; halo?: number; haloSize?: number; clusters?: number };
+  /** (D3025) Half its bar's length, as a share of the size, where it is not every bar's (NGC 1300's). */
+  barHalf?: number;
   /** Its picture is seen from the side (a start like NGC 5907); else tilted, as the studio opens. */
   side?: boolean;
   /** (D919) How far above the plane its side picture is seen (degrees; 0.5 where not said): the Sombrero's 6°, as M104's. */
@@ -39,7 +41,7 @@ export const SPIRAL_STARTS: readonly GalaxyStart[] = [
   { id: 'milky-way', name: 'Like the Milky Way', like: 'the Milky Way', about: 'a barred spiral with four arms, about 100,000 light-years across (SBbc)', values: { kind: 3.25, bar: 1, arms: 4, size: 50000, seed: 41 } },
   { id: 'm51', name: 'Two bold arms', like: 'M51, the Whirlpool', about: 'two strong arms round a small middle, about 76,000 light-years across (Sbc)', values: { kind: 4, bar: 0, arms: 2, size: 38000, seed: 7 } },
   { id: 'm101', name: 'Many arms', like: 'M101, the Pinwheel', about: 'many loose arms, about 170,000 light-years across (Scd)', values: { kind: 6, bar: 0, arms: 5, size: 85000, seed: 23, reach: 1.25 } },
-  { id: 'ngc1300', name: 'Barred', like: 'NGC 1300', about: 'a long bar with two arms from its ends, about 110,000 light-years across (SBbc)', values: { kind: 4, bar: 1, arms: 2, size: 55000, seed: 3 } },
+  { id: 'ngc1300', name: 'Barred', like: 'NGC 1300', about: 'a long bar with two arms from its ends, about 110,000 light-years across (SBbc)', values: { kind: 3.25, bar: 1, arms: 2, size: 55000, seed: 262 }, barHalf: 0.46 },
   { id: 'm81', name: 'Big middle', like: 'M81', about: 'a big bright middle and tightly wound arms, about 90,000 light-years across (Sab)', values: { kind: 2, bar: 0, arms: 2, size: 45000, seed: 11 } },
   { id: 'ngc5907', name: 'Thin, from the side', like: 'NGC 5907', about: 'a thin disc seen edge on, about 150,000 light-years across (Sc)', values: { kind: 5, bar: 0, arms: 2, size: 75000, seed: 5 }, side: true },
 ];
@@ -114,9 +116,10 @@ const worked = (d: GalaxyDesign, k: string, v: number) => designSet(d, k, v, fal
 /**
  * Values set on a design as a start sets them: locked dials left alone; every dial it may change no longer set by hand
  * (a start replaces your own changes, on purpose: Bring back and undo restore them); the kind's links then set what it
- * drives; the rest as given (`values`: any of START_KEYS; the kind's linked dials only if given beside it).
+ * drives; the rest as given (`values`: any of START_KEYS; the kind's linked dials only if given beside it). Its bar gets the
+ * start's own length, or every bar's (`barHalf`, D3025; the Bar dial locked: it stays as it is).
  */
-export function setAsStart(d: GalaxyDesign, values: Partial<Record<StartKey, number>>, startId?: string): GalaxyDesign {
+export function setAsStart(d: GalaxyDesign, values: Partial<Record<StartKey, number>>, startId?: string, barHalf?: number): GalaxyDesign {
   const locked = new Set(d.locked);
   // (A galaxy without the studio's shape keeps its own: starts are for the studio's galaxies.)
   if (d.gen.shape < 1) return d;
@@ -140,6 +143,7 @@ export function setAsStart(d: GalaxyDesign, values: Partial<Record<StartKey, num
     // (A dial the kind drives given another value, the Sombrero's huge middle: set by hand, as it differs from the kind's.)
     n = linked(k) && Math.abs(v - workedOut(k, kindOf(n))) > 1e-9 * Math.max(1, Math.abs(v)) ? designSet(n, k, v) : worked(n, k, v);
   }
+  if (!locked.has('bar') && n.dials.barHalf !== barHalf) { n = copyDesign(n); setBarHalf(n.dials, barHalf); }
   if (startId) n = { ...n, start: startId };
   return n;
 }
@@ -154,7 +158,7 @@ export const applyStart = (d: GalaxyDesign, s: GalaxyStart): GalaxyDesign => set
   // (D920: what lies round it likewise.)
   // (The glow round it, which the kind works out, only where the start gives it: else the kind's, D920.)
   ...Object.fromEntries(AROUND_KEYS.filter((k) => !linked(k) || s.values[k] !== undefined).map((k) => [k, s.values[k] ?? opt(k).default])),
-}, s.id);
+}, s.id, s.barHalf);
 
 /** The values of a design a start, Surprise me or a variation sets (for "Bring back your own changes"). */
 export function startValues(d: GalaxyDesign): Record<StartKey, number> {
@@ -178,6 +182,7 @@ export function bringBack(before: GalaxyDesign, now: GalaxyDesign, keys: readonl
   const a = startValues(before);
   let n = now;
   for (const k of keys) n = k === 'kind' ? followKind(n, a.kind, worked) : designSet(n, k, a[k]);
+  if (keys.includes('bar') && n.dials.barHalf !== before.dials.barHalf) { n = copyDesign(n); setBarHalf(n.dials, before.dials.barHalf); }          // (D3025: your own bar, as long as it was)
   return n;
 }
 
@@ -355,7 +360,7 @@ export function fromDesign(d: GalaxyDesign, src: GalaxyDesign, startId = 'yours'
   if (d.gen.shape < 1 || src.gen.shape < 1) return d;
   const v = startValues(src), hand = handOf(src), values: Partial<Record<StartKey, number>> = {};
   for (const k of START_KEYS) if (!linked(k)) values[k] = v[k];
-  let n = setAsStart(d, values, startId);
+  let n = setAsStart(d, values, startId, src.dials.barHalf);
   for (const k of KIND_LINKS) if (hand.has(k) && !d.locked.includes(k)) n = designSet(n, k, v[k]);
   // (The random details asked of its arms and its disc: the picture you click is what you get.)
   const roll = (type: 'arms' | 'disc') => src.parts.find((p) => p.type === type)?.values?.roll;

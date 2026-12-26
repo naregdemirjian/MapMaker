@@ -16,7 +16,7 @@ import { galaxyOption } from './galaxy-options.ts';
 import { MAX_ARMS } from './galaxy-glsl.ts';
 import { kindFades, OLD_ROUND, OLD_SERSIC, type SmoothPart } from './galaxy-smooth.ts';
 import type { ArmPattern } from './galaxy-arms.ts';
-import { ringsOfDesign, type RingModel } from './galaxy-rings.ts';
+import { BAR_HALF, barHalfOf, ringsOfDesign, type RingModel } from './galaxy-rings.ts';
 import { raggedFades, type RaggedPart } from './galaxy-ragged.ts';
 import { sideOf, type SidePart } from './galaxy-side.ts';
 import { aroundOf, littleOfDesign, type AroundPart, type LittleModel } from './galaxy-around.ts';
@@ -112,7 +112,7 @@ export function studioShape(d: GalaxyDesign): StudioModel {
   // (The arm pattern's own angle, from the look seed and its number alone, not its New random details.)
   const base = ((hash4(look, part?.id ?? barPart?.id ?? 0, 0, 2) + 0.5) / 4294967296) * 360;
   const start = part?.values?.start ?? galaxyOption('start')!.default, reach = part?.values?.reach ?? galaxyOption('reach')!.default;
-  const half = R * 0.17, r0 = hasBar ? half : R * start, r1 = Math.max(r0 * 1.25, R * reach), rRef = R * 0.45;
+  const long = barHalfOf(d), half = R * long, r0 = hasBar ? half : R * start, r1 = Math.max(r0 * 1.25, R * reach), rRef = R * 0.45;
   const starts = armStarts(n, hasBar);
   const arms: GalaxyArm[] = [], ride: RideArm[] = [];
   // (D914: below the spirals the kind fades the arms (gone by S0), the disc and the dust; the star systems keep riding
@@ -149,7 +149,8 @@ export function studioShape(d: GalaxyDesign): StudioModel {
   // (D918: the ragged part, with how much of the arms the kind leaves: each drawn arm's fade, on average.)
   const ragged = raggedOf(d, t, disc, n ? (fades.arms * (rag.main + (n - 1) * rag.arms)) / n : 0);
   // (Without arms, a bar lies at the pattern's own angle.)
-  const bar = hasBar ? { half, width: R * 0.05, angle: barAngle - 360 * Math.floor(barAngle / 360) } : null;
+  // (D3025: a longer one is broader too, though not as much.)
+  const bar = hasBar ? { half, width: long === BAR_HALF ? R * 0.05 : R * 0.05 * Math.sqrt(long / BAR_HALF), angle: barAngle - 360 * Math.floor(barAngle / 360) } : null;
   // (D917: the rings, placed and turned by the bar (or the one it would have), only where the design keeps any.)
   const rings = d.parts.some((x) => x.type === 'ring') ? ringsOfDesign(d, R, bar ? Math.PI - bar.angle * RAD : null, fades.disc, d.dials.birth ?? 1) : [];
   return {

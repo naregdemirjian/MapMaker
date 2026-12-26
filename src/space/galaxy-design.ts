@@ -31,7 +31,7 @@ import { seeded, nameMaker } from './legacy/frozen.ts';
 import { SYSTEM_ID_BASE } from './legacy/galaxy-v1.ts';
 import { clampOption, galaxyOption, GALAXY_OPTIONS, legacyShapeKey, LOOK_OPTIONS, SUMMARY_OPTIONS, summaryClamped, type GalaxyOption, type GalaxySummary } from './galaxy-options.ts';
 import { keyOf } from '../planet/state/hash.ts';
-import { MOST_RINGS, ringValuesOf } from './galaxy-rings.ts';
+import { BAR_HALF, BAR_HALVES, MOST_RINGS, ringValuesOf } from './galaxy-rings.ts';
 import { SIDE_DEFAULTS, SIDE_KEYS } from './galaxy-side.ts';
 import { AROUND_DEFAULTS, AROUND_KEYS, littleValuesOf } from './galaxy-around.ts';
 import { touchesKey, touchesOf, type Touch } from './galaxy-touches.ts';
@@ -88,7 +88,7 @@ export interface GalaxyDesign {
    * winding (degrees); from step 7a (D912, shape 1 alone) the kind (stage 1 Sa to 7 Sd: it only sets worked-out values of
    * others, galaxy-links.ts; none: the kind its winding gives) and the middle (a factor on its light, 1 as before).
    */
-  dials: { bar: number; size: number; winding: number; kind?: number; middle?: number; birth?: number; round?: number; sersic?: number; lop?: number; where?: number; boxy?: number; thick?: number; flare?: number; warp?: number; lifted?: number; halo?: number; haloSize?: number; clusters?: number; faint?: number };
+  dials: { bar: number; size: number; winding: number; kind?: number; middle?: number; birth?: number; round?: number; sersic?: number; lop?: number; where?: number; boxy?: number; thick?: number; flare?: number; warp?: number; lifted?: number; halo?: number; haloSize?: number; clusters?: number; faint?: number; /** (D3025) Half its bar's length, as a share of the size, where a start gave it one of its own (galaxy-rings.ts, `barHalfOf`; none kept: as every bar). No dial sets it; it stays while the bar is off. */ barHalf?: number };
   parts: GalaxyPart[];
   seeds: { look: number; systems: number; names: number };
   /**
@@ -171,6 +171,11 @@ export function designWith(d: GalaxyDesign, g: GalaxySummary): GalaxyDesign {
   return withBar(next);
 }
 
+/** (D3025) A bar's own length set among a design's dials, within what can be drawn; every bar's (or none given): none kept. */
+export function setBarHalf(dials: GalaxyDesign['dials'], v: number | undefined): void {
+  if (v === undefined || v === BAR_HALF) delete dials.barHalf; else dials.barHalf = Math.min(Math.max(v, BAR_HALVES[0]), BAR_HALVES[1]);
+}
+
 /** The bar's part as the bar dial says: one while there is a bar (a new number when it comes back), none without. */
 function withBar(d: GalaxyDesign): GalaxyDesign {
   const has = d.parts.some((p) => p.type === 'bar');
@@ -198,6 +203,8 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
   // (Step 12a, D918: Lopsided and where stars are born, likewise.)
   // (Step 14a, D920: round the galaxy, likewise.)
   if (gen.shape >= 1) for (const k of ['kind', 'middle', 'birth', 'round', 'sersic', 'lop', 'where', 'boxy', 'thick', 'flare', 'warp', 'lifted', 'halo', 'haloSize', 'clusters', 'faint'] as const) if (fin(dials0[k])) dials[k] = clampOption(opt(k), dials0[k]);
+  // (D3025: a bar's own length, only where it is not every bar's.)
+  if (gen.shape >= 1 && fin(dials0.barHalf)) setBarHalf(dials, dials0.barHalf);
   const look = clampOption(opt('seed'), seeds0.look, clampOption(opt('seed'), g.seed));
   const seeds = { look, systems: gen.systems === 0 ? look : clampOption(opt('seed'), seeds0.systems, look), names: fin(seeds0.names) && seeds0.names >= 1 ? Math.floor(seeds0.names) >>> 0 || 1 : 1 };
   const map: GalaxyDesign['map'] = { systems: clampOption(opt('systems'), map0.systems, clampOption(opt('systems'), g.systems)) };
@@ -430,8 +437,8 @@ const shapeOf1 = (d: GalaxyDesign) => ({ gen: d.gen.shape, dials: shapeDials(d),
 /** (D921) The strokes' key, made once a list (a list is never changed in place). */
 const strokeKeys = new WeakMap<readonly Touch[], string>();
 const touchesKeyOf = (ts: readonly Touch[]): string => { let k = strokeKeys.get(ts); if (k === undefined) { k = touchesKey(ts); strokeKeys.set(ts, k); } return k; };
-/** The dials that draw a shape (D912): not the kind (it only sets others), the middle only where it is not as before. */
-const shapeDials = (d: GalaxyDesign) => ({ bar: d.dials.bar, size: d.dials.size, winding: d.dials.winding, ...(d.dials.middle !== undefined && d.dials.middle !== 1 ? { middle: d.dials.middle } : {}), ...(d.dials.birth !== undefined && d.dials.birth !== 1 ? { birth: d.dials.birth } : {}), ...smoothDials(d) });
+/** The dials that draw a shape (D912): not the kind (it only sets others), the middle only where it is not as before; the bar's own length where it has one (D3025). */
+const shapeDials = (d: GalaxyDesign) => ({ bar: d.dials.bar, size: d.dials.size, winding: d.dials.winding, ...(d.dials.barHalf !== undefined ? { barHalf: d.dials.barHalf } : {}), ...(d.dials.middle !== undefined && d.dials.middle !== 1 ? { middle: d.dials.middle } : {}), ...(d.dials.birth !== undefined && d.dials.birth !== 1 ? { birth: d.dials.birth } : {}), ...smoothDials(d) });
 /**
  * (Step 8a, D914) What draws a round or lens-shaped galaxy: the kind where it is below the spirals (it fades the arms,
  * the disc and the dust there), the middle's Roundness and light where not as before. None in a spiral: its key as before.

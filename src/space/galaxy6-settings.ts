@@ -4,6 +4,7 @@
 // (RADIUS units to its radius, 20 to the map's edge); what has a size of its own in space (clusters, glowing clouds,
 // sheets of gas) is as much larger against a small galaxy as the galaxy is smaller: `unit` says how many true
 // kiloparsecs a unit is. Ages are in million years, gas in Suns a square parsec.
+import { BAR_HALF } from './galaxy-rings.ts';
 import { PEANUT_SHARE } from './galaxy-side.ts';
 import { kindFades } from './galaxy-smooth.ts';
 import type { Body6 } from './galaxy6-body.ts';
@@ -226,6 +227,8 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
 export const MID_DEEP = 0.09, YOUNG_DEEP = 0.035;
 /** How wide a barred middle is for its length unless its dial says otherwise (galaxy-smooth.ts, OLD_ROUND). */
 const OVAL = 1 - 3.0435 / 10;
+/** Half the length of every bar that a start gave no length of its own (units). */
+const USUAL_HALF = (BAR_HALF * RADIUS) / 1.2;
 /** How much wider the disc of a studio galaxy is, for its map, than the Milky Way's: its size is half its width as it is seen. */
 const WIDER = 1.22;
 /** (D3021) How much of its disc, and with it of its gas, dust and births, a galaxy below the lens-shaped still has, for one of these (1: all; never quite nothing). */
@@ -251,6 +254,10 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
     Object.assign(s.bar, { half: h.half, angle: h.angle });
     Object.assign(g, { armFrom: g.armFrom * k, armRise: g.armRise * k, strongFrom: g.strongFrom * k, strongRise: g.strongRise * k, heartR: g.heartR * k, barWide: g.barWide * thin, barSweep: g.barSweep * thin, barLaneW: g.barLaneW * thin, barTurn: clamp(1.7 * h.winding, 8, 55), inner: by(g.inner) });
     Object.assign(b, { from: b.from * k, fromW: b.fromW * k }); s.flow.innerR = by(s.flow.innerR); s.flow.windFrom *= k; s.flow.wind *= Math.max(k, 0.6);
+    // (D3025: one longer than usual reaches where the shades between the arms lie, and has swept them up: hardly any gas is left beside it)
+    const long = smooth((h.half / USUAL_HALF - 1) / 1.7); g.swirl *= 1 - long; g.bayGas *= 1 - 0.7 * long;
+    // (and its middle is no larger for it: a slim bar, dark bays)
+    if (long > 0) Object.assign(l, { barW: l.barW * (1 - 0.2 * long), boxA: l.boxA * (1 - 0.4 * long), boxB: l.boxB * (1 - 0.35 * long) });
   } else s.bar.angle = h.angle;
   // the middle: the more light, the larger and the brighter; drawn out along the bar's line; the more peaked, the more of its light in the round body, whose law is Sérsic's
   const wide = h.middle ** 0.3, turned = turnedBy(h.peaked), on = s.bar.on, B = l.barLong * s.bar.half, part = (v: number): number => (on ? v : 1);
