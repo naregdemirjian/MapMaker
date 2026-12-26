@@ -57,7 +57,7 @@ function hashed(s: string): string {
 /** The sky under way: whose, what for; the worker that reads, tells of the near stars and keeps; those that make it, and how many pieces each has before it (none before it is ready); how far it has got. */
 interface Under {
   v: GlobeView; at: string; wanted: SkyWanted; first: Worker | null; pool: Worker[]; has: Map<Worker, number>;
-  stage: 'looking' | 'none kept' | 'making' | 'keeping' | 'there' | 'failed'; next: ReturnType<typeof handOut> | null; given: number; made: number; timer: number; from: number; took: { ready: number; made: number; work: number; kept: number; bytes: number };
+  stage: 'looking' | 'none kept' | 'making' | 'keeping' | 'there' | 'failed'; next: ReturnType<typeof handOut> | null; made: number; timer: number; from: number; took: { ready: number; made: number; work: number; kept: number; bytes: number };
 }
 let now: Under | null = null;
 /** The neighbours in the sky, the brightest first (for their names). */
@@ -85,7 +85,7 @@ export function skyHere(v: GlobeView, out: Outward | null): void {
   if (!same) stop();
   if (!wanted) { if (v.hasSky) { v.skyField.begin(null); v.skyField.setNear(null, 1, 'invented'); v.skyChanged(); } seen = []; now = null; return; }
   if (same) { was!.wanted = wanted; was!.at = at; } else {
-    now = { v, at, wanted, first: null, pool: [], has: new Map(), stage: wanted.galaxy ? 'looking' : 'there', next: null, given: 0, made: 0, timer: 0, from: performance.now(), took: { ready: 0, made: 0, work: 0, kept: 0, bytes: 0 } };
+    now = { v, at, wanted, first: null, pool: [], has: new Map(), stage: wanted.galaxy ? 'looking' : 'there', next: null, made: 0, timer: 0, from: performance.now(), took: { ready: 0, made: 0, work: 0, kept: 0, bytes: 0 } };
     v.skyField.begin(wanted.galaxy?.key ?? null, W, H);
   }
   const u = now!;
@@ -146,23 +146,24 @@ export function handOut(W: number, H: number, size: number, workers: number): (w
 }
 /** The next pieces given out: to all workers while the globe is at rest, to half of them while it moves; each has some waiting, so that none stands idle while the page draws. */
 function feed(u: Under): void {
-  const most = AHEAD * (u.v.resting ? u.pool.length : Math.max(1, u.pool.length >> 1));
-  for (let before = 0; before < AHEAD; before++) for (const [w, has] of u.has) {
-    if (has !== before || u.given - u.made >= most) continue;
+  const v = u.v, quiet = v.resting && !v.settings.speed && performance.now() - v.movedAt > 500, hands = [...u.has.keys()].slice(0, quiet ? u.pool.length : Math.max(1, u.pool.length >> 1));
+  for (let before = 0; before < AHEAD; before++) for (const w of hands) {
+    if (u.has.get(w) !== before) continue;
     const piece = u.next?.(u.pool.indexOf(w));
     if (!piece) return;
-    u.given++; u.has.set(w, has + 1);
+    u.has.set(w, before + 1);
     ask(w, { piece, size: PIECE });
   }
 }
-/** How many pieces a worker has before it (half a second's work): a page busy with its picture answers late. */
-const AHEAD = 5;
+/** How many pieces a worker has before it (a quarter of a second's work): a page busy with its picture answers late, and what is begun when the hand comes to the globe is still finished. */
+const AHEAD = 3;
 /** The sky that is not kept yet is made, in a quiet moment, by all processors but one. True while it is being looked for or made. */
 export function skyInQuiet(): boolean {
   const u = now;
   if (!u?.wanted.galaxy || u.stage === 'there' || u.stage === 'failed') return false;
   if (u.stage !== 'none kept') return u.stage !== 'keeping';
-  const n = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+  // (Six at most: each takes some 130 MB while it works.)
+  const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
   u.stage = 'making'; u.from = performance.now();
   u.next = handOut(W, H, PIECE, n);
   for (let i = 0; i < n; i++) { const w = i === 0 ? u.first : worker((m, x) => heard(u, m, x), () => failed(u)); if (w) { u.pool.push(w); ask(w, { job: u.wanted.galaxy.job, W, H }); } }

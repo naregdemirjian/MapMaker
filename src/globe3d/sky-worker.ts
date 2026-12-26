@@ -1,6 +1,6 @@
 // (D1186) The worker that makes the sky of a place in a galaxy of the user's own (sky-place.ts), off the interface's thread:
 // built to dist/ui/sky-worker.js by scripts/build.mjs, some of them side by side, each asked for one piece after the other
-// (src/ui/globe-sky.ts). One of them reads a sky that is kept on this computer, and keeps a new one once it is whole.
+// (src/ui/globe-place-sky.ts). One of them reads a sky that is kept on this computer, and keeps a new one once it is whole.
 import { PlaceSky, STAR_BYTES, starPoints, type PlaceJob } from './sky-place.ts';
 import { deflated, inflated, keepSky, keptSky } from './sky-keep.ts';
 import { decodeStarPoints, starLight } from './assets.ts';

@@ -45,7 +45,7 @@ enlarged, as the app has them where the whole system is seen.
 
 `app/app.mjs` opens the app itself, as a user has it, on a project it makes once (`app/made.ts`: a system of eight bodies, one of two suns,
 one without a star, an empty one, one of ten planets to open in a row; step 7's: `chain`, a system linked on to a star map and a galaxy, and three
-at three places of that galaxy; `real`, at a real star; `earths`, maps of the real Earth as planets), goes to the Globe view and waits for jobs in a folder:
+at three places of that galaxy; `real`, at a real star; `earths`, maps of the real Earth as planets; `home`, the real Earth's own way out), goes to the Globe view and waits for jobs in a folder:
 
     KEEP=<projects> USER_DIR=<browser's folder> node app/app.mjs <root of a built copy> <out> 5131 <box> asta,twins,empty,dark &
     sh app/job.sh <box> <name> '{"run": "<this folder>/app/tour.mjs", "args": {"steps": [{"map": "The Asta system"}, {"fly": "Kesh", "shot": "kesh"}]}}' 200
@@ -61,6 +61,11 @@ at three places of that galaxy; `real`, at a real star; `earths`, maps of the re
 | `app/sheet.json`, `app/more.json` | the two sheets of `step6/app/`: which pictures, with their captions (made by `../bodies/sheet.py`) |
 | `app/held.mjs` | what holds the page on flights, live: every task over 50 ms by the app's own work in it (the browser's trace; `../tasks.mjs`), the longest by name |
 | `app/memory.mjs` | every picture on the card, by its size, while one world after the other is flown to |
+| `app/same.mjs` | (step 7) views taken alike on two builds, each on its own copy of one project, for the dot-by-dot comparison (`../air/same.py`) |
+| `app/turns.mjs` | (step 7) the same turn and the same wheel by hand, on the globe at each level of the way out and in the maps' own views: pictures a second, the app's own work a picture, its longest pieces |
+| `app/skies.mjs` | (step 7) the sky towards directions told on the galaxy's axes, the picture alone, once the place's sky is there; or today's in its place |
+
+A flight along the links: `app/frames.mjs` with `"to": {"out": 2}` (the second map outward) and `"to": "Tirra"` home again; the list of worlds must be open.
 
 `VIEW`, `DPR`: the page's size; `CLOUD_WIDTH`: a smaller picture of the clouds (4 of them at 8,192 do not fit a software browser's
 patience); `LOOK=<port>`: a second program may look into the page while a job runs. In a software browser a flight lasts longer than on a

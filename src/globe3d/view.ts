@@ -235,9 +235,9 @@ export class GlobeView {
   private weatherFailed = false;
   /** (D448) The camera's path, where it began and the seconds of the screen it has run. */
   private path: { start: PathStart; seconds: number } | null = null;
-  /** (D448) A film is being made: nothing else is drawn meanwhile. */
   /** (D1185) The film being made goes out from the user's own system: where the camera stood before. */
   private wayOut: { at: number; left: number } | null = null;
+  /** (D448) A film is being made: nothing else is drawn meanwhile. */
   private filming = false;
   /**
    * (D1001) The eye's camera: how far it has opened in the dark (stops over the day's setting) and where it is heading
@@ -1481,8 +1481,9 @@ export class GlobeView {
   /** Whether the picture on the screen is the eye's settled one (always, under the other cameras): for tests and pictures. */
   settled(): boolean {
     const e = this.eye, w = this.world();
-    // (D1169) ...the camera is at rest in its system, and every picture that was made for one of its worlds has come.
+    // (D1186) ...a place's sky has come over the app's own.
     if (this.renderer.sky?.whole && this.renderer.sky.share < 1) return false;
+    // (D1169) ...the camera is at rest in its system, and every picture that was made for one of its worlds has come.
     if (this.sys && (this.sys.flight || this.sys.eyeS !== null || [...this.bags.values()].some((b) => b.invented && b.came < 1) || [...this.faces.values()].some((f) => f.layer >= 0 && f.came < 1))) return false;
     // (D1135) ...its rings' picture is there, and the drawing with the worlds round it.
     if ((w.ring && !this.ringOf(w)) || this.renderer.ballsWait()) return false;
