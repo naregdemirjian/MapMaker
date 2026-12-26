@@ -28,7 +28,7 @@ export function make(s) {
 }`;
 
 /** One opening: seconds from the click to the first picture, to the Earth's pictures on the card, to the Earth drawn in full, to the view at rest. */
-async function once(root: string, n: number, angle: string): Promise<Record<string, number | null>> {
+async function once(root: string, n: number, angle: string, out: string, log: (...a: unknown[]) => void): Promise<Record<string, number | null>> {
   const kit = await build({ stdin: { contents: MAKE, resolveDir: root, loader: 'ts' }, bundle: true, format: 'iife', globalName: '__first', platform: 'browser', target: 'es2022', write: false, define: { __APP_VERSION__: '"check"' } });
   const own = join(ROOT, '.tmp', `first-${Date.now()}-${n}`), projects = join(own, 'projects'), user = join(own, 'user');
   mkdirSync(projects, { recursive: true }); mkdirSync(user, { recursive: true });
@@ -39,6 +39,7 @@ async function once(root: string, n: number, angle: string): Promise<Record<stri
   });
   try {
     const page: Page = await app.firstWindow();
+    page.on('pageerror', (e) => log('page error:', e.message)); page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log(`console (${m.type()}):`, m.text().slice(0, 300)); });
     await page.waitForFunction(() => !!(window as any).__mapmaker);
     await page.getByTestId('project-new').click();
     await page.getByTestId('project-name').fill('First');
@@ -64,12 +65,18 @@ async function once(root: string, n: number, angle: string): Promise<Record<stri
     await page.getByTestId('view-button').click();
     await page.evaluate(() => { document.querySelector('[data-testid=view-globe]')!.addEventListener('click', () => { (window as any).__clicked = performance.now(); }, { capture: true, once: true }); });
     await page.getByTestId('view-globe').click();
-    await page.waitForFunction(() => (window as any).__when.rest !== null, undefined, { timeout: 240000, polling: 200 });
+    await page.waitForFunction(() => (window as any).__when.rest !== null, undefined, { timeout: 100000, polling: 200 }).catch(async () => {
+      log('it does not come to rest:', JSON.stringify(await page.evaluate(() => {
+        const W = window as any, v = W.__globe, R = v?.renderer; if (!v) return { when: W.__when, clicked: W.__clicked ?? null, view: null, panel: document.querySelector<HTMLElement>('[data-testid=globe-panel]')?.dataset ?? null, step: document.querySelector('.globe-loading div')?.textContent ?? '', said: document.querySelector('[data-testid=globe-error]')?.textContent ?? '' };
+        return { when: W.__when, clicked: W.__clicked ?? null, at: v.at, drawn: R.drawnBy, kind: v.kind, pictures: Object.keys(R.tex), seen: v.isSeen(), settled: v.settled(), flying: v.flying, clouds: v.cloudsShown(), meter: R.meterPending, waits: v.earthWaits?.(), balls: R.ballsWait?.(), rings: v.ringsWait?.(), eye: v.eye, drawnTimes: v.drawn, sky: R.sky ? { whole: R.sky.whole, share: R.sky.share } : null, bags: [...(v.bags?.values() ?? [])].map((b: any) => [b.key, !!b.invented, b.came]), faces: [...(v.faces?.values() ?? [])].map((f: any) => [f.layer, f.came]), programs: R.programs(), panel: { ...document.querySelector<HTMLElement>('[data-testid=globe-panel]')?.dataset }, said: document.querySelector('[data-testid=globe-error]')?.textContent ?? '' };
+      })));
+      await page.screenshot({ path: join(out, `first-${n}.png`) }).catch(() => undefined);
+    });
     return await page.evaluate(() => (window as any).__when);
   } finally { await app.close().catch(() => undefined); }
 }
 
-export async function firstOnCard(log: (...a: unknown[]) => void, commit: string | null, angle: string, rounds = 3): Promise<void> {
+export async function firstOnCard(out: string, log: (...a: unknown[]) => void, commit: string | null, angle: string, rounds = 3): Promise<void> {
   const dir = join(ROOT, '.tmp', 'was'), states: Array<[string, string]> = [['now', ROOT]];
   if (commit) {
     if (!existsSync(dir)) { execSync(`git fetch --depth=1 origin ${commit}`, { cwd: ROOT }); execSync(`git worktree add --detach "${dir}" ${commit}`, { cwd: ROOT }); }
@@ -80,7 +87,7 @@ export async function firstOnCard(log: (...a: unknown[]) => void, commit: string
   const all = new Map<string, Array<Record<string, number | null>>>(states.map(([name]) => [name, []]));
   let n = 0;
   for (let i = 0; i < rounds; i++) for (const [name, root] of i % 2 ? [...states].reverse() : states) {
-    const r = await once(root, n++, angle); all.get(name)!.push(r);
+    const r = await once(root, n++, angle, out, log); all.get(name)!.push(r);
     log(`the real Earth in a system of one's own, that globe opened first, ${name}: open ${r.open?.toFixed(1)} s, a first picture ${r.first?.toFixed(1)}, its pictures on the card ${r.pictures?.toFixed(1)}, drawn in full ${r.full?.toFixed(1)}, at rest ${r.rest?.toFixed(1)}; the page held ${r.held?.toFixed(1)} s at the longest`);
   }
   const mid = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1];

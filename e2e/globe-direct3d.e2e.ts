@@ -39,7 +39,7 @@ mkdirSync(OUT, { recursive: true });
 // (D1230) How long a system's globe takes, opened first, now and at an earlier commit: that part opens the app by itself, again and again.
 if (ASKED === 'first') {
   const from = Date.now();
-  await firstOnCard((...a: unknown[]) => console.log(`[${((Date.now() - from) / 1000).toFixed(1)} s]`, ...a), process.env.GLOBE_WAS ?? /\[globe: first (\w+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null, process.env.GLOBE_ANGLE ?? 'd3d11');
+  await firstOnCard(OUT, (...a: unknown[]) => console.log(`[${((Date.now() - from) / 1000).toFixed(1)} s]`, ...a), process.env.GLOBE_WAS ?? /\[globe: first (\w+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null, process.env.GLOBE_ANGLE ?? 'd3d11');
   console.log('a part alone was asked for, and is no check'); process.exit(1);
 }
 
