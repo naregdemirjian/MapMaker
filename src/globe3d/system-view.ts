@@ -193,12 +193,14 @@ export interface Stage { full: number | null; small: number[] }
  * flight its weight goes over to the other). Every other world that is `ready` is drawn in full too, but by itself into a
  * picture of a few dozen dots that its ball wears (`most` of them, the largest). So the two look alike where one takes the
  * other's place, and the rule needs no memory: it goes by where the camera is alone, on a flight turned about too.
+ * (D1240) `laid`: whether its own ground is on the card. One that is still awaited (a system opened at it, D1014) can be drawn in full as the plain
+ * ball it is, but has no picture for its ball: from another world it is seen as from afar.
  */
-export function stageOf(dots: ReadonlyMap<number, number>, ready: (id: number) => boolean, focus: { from: number; to: number; share: number }, most = 2): Stage {
+export function stageOf(dots: ReadonlyMap<number, number>, ready: (id: number) => boolean, focus: { from: number; to: number; share: number }, most = 2, laid: (id: number) => boolean = ready): Stage {
   const e = focus.from === focus.to ? 1 : ease(focus.share), weight = (id: number) => 1 + (id === focus.from ? 1 - e : 0) + (id === focus.to ? e : 0);
   const there = [...dots].filter(([id, r]) => r >= 1 && ready(id)).map(([id, r]) => ({ id, r, w: r * weight(id) })).sort((a, b) => (a.w === b.w ? a.id - b.id : a.w > b.w ? -1 : 1));
   const full = there.length && there[0].r >= FULL_FROM ? there[0].id : null;
-  return { full, small: there.map((x) => x.id).filter((id) => id !== full).slice(0, most) };
+  return { full, small: there.map((x) => x.id).filter((id) => id !== full && laid(id)).slice(0, most) };
 }
 
 // ---------------------------------------------------------------- the flight

@@ -93,9 +93,10 @@ function worldUnder(v: GlobeView, x: number, y: number): number | null {
   const k = Math.min(window.devicePixelRatio || 1, 2), X = x * k, Y = y * k;
   return written.find((w) => X >= w.box[0] && X <= w.box[2] && Y >= w.box[1] && Y <= w.box[3])?.id ?? (v.at !== null ? v.bodyAt(X, Y, 11 * k) : v.worldAt(X, Y, 11 * k));
 }
-export const skyHand = (v: () => GlobeView | null, turn: (id: number) => void): GlobeWorlds => ({
+/** `none`: (D1244) in a system, a click on the empty sky. */
+export const skyHand = (v: () => GlobeView | null, turn: (id: number) => void, none: () => void): GlobeWorlds => ({
   moves: (x, y) => { const g = v(); return g && worldUnder(g, x, y) !== null ? 'pointer' : null; },
-  pressed: (x, y) => { const g = v(), id = g ? worldUnder(g, x, y) : null; if (id === null) return false; turn(id); return true; },
+  pressed: (x, y) => { const g = v(), id = g ? worldUnder(g, x, y) : null, k = Math.min(window.devicePixelRatio || 1, 2); if (id !== null) { turn(id); return true; } if (g?.emptyAt(x * k, y * k)) none(); return false; },
   leaves: () => undefined,
 });
 

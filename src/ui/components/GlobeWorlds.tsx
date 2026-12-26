@@ -7,7 +7,7 @@ import type { Row } from '../../globe3d/system-view.ts';
 import { ownSystemOn } from '../../domain/own-system.ts';
 import { flyToWorld, openItsMap, setGlobe, useGlobe, type GlobeUi } from '../globe-state.ts';
 import { openThingOf } from '../link-actions.ts';
-import { store } from '../store.ts';
+import { store, useStore } from '../store.ts';
 import { Help } from './Help.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -32,7 +32,8 @@ export function SizesSwitch() {
 
 /** Over the globe: the world it shows, chosen; the whole system (and there its sizes); and that world's own map. */
 export function WorldPick({ sys, listed }: { sys: Sys; listed: boolean }) {
-  const here = hereIn(sys), seen = seenIn(sys), out = sys.out.find((m) => m.id === seen);
+  const s = useStore(), { stats } = useGlobe();
+  const here = hereIn(sys), seen = seenIn(sys), out = sys.out.find((m) => m.id === seen), whole = sys.flying || !!stats?.whole;
   if (!sys.rows.length) return null;
   return (
     <>
@@ -41,7 +42,9 @@ export function WorldPick({ sys, listed }: { sys: Sys; listed: boolean }) {
         <option value={OUTSIDE}>The whole system</option>
         {sys.rows.flatMap((r) => [<option key={r.id} value={r.id}>{r.name}</option>, ...r.moons.map((m) => <option key={m.id} value={m.id}>{`   ${m.name}`}</option>)])}
       </select></label>}
-      {seen === OUTSIDE ? <SizesSwitch /> : <button className="small" onClick={() => flyToWorld(OUTSIDE)} title={`Fly out until the whole of ${sys.name} is in view`} data-testid="globe-system-whole">The whole system</button>}
+      {/* (D1243) Also where the camera has been moved out there: back to where all of it is in the picture. (D1244) And the world chosen in Properties is let go. */}
+      <button className="small" disabled={seen === OUTSIDE && whole && s.selection?.kind !== 'star'} onClick={() => flyToWorld(OUTSIDE)} title={`Fly out until the whole of ${sys.name} is in view`} data-testid="globe-system-whole">The whole system</button>
+      {seen === OUTSIDE && <SizesSwitch />}
       {here?.map && here.map !== store.spaceId && <button className="small" onClick={() => openItsMap(here.id)} title={`Open the map of ${here.name}`} data-testid="globe-system-open">Open its map</button>}
       {out && !sys.flying && <button className="small" onClick={() => openOut(sys, out.id)} title={`Open the map “${out.name}” where ${sys.name} is on it`} data-testid="globe-out-open">Open its map</button>}
     </>
@@ -117,13 +120,17 @@ export function GlobeWorlds() {
   );
 }
 
-/** A system with nothing in it: said over the globe, with the way to where worlds are added. */
+/** A system with nothing in it: said over the globe, with its first world to add (D1245: here; before, it sent one to Orbits). */
 export function EmptySystem({ sys }: { sys: Sys }) {
+  const page = useStore().pageNow();
   return (
     <div className="globe-loading" data-testid="globe-system-empty">
       <div>{sys.name} has no worlds yet.</div>
-      <div className="muted">Add a star, a planet or a moon in the Orbits view, and you can fly to it here.</div>
-      <button className="small" onClick={() => store.chooseView('orbits')} data-testid="globe-system-orbits">Go to Orbits</button>
+      <div className="muted">Add its first, and it is seen here.</div>
+      {page === 'map' ? <div className="link-actions">
+        <button className="small" onClick={() => store.askBody({ spaceId: sys.id, kind: 'star' })} data-testid="globe-first-star">+ Star</button>
+        <button className="small" onClick={() => store.askBody({ spaceId: sys.id, kind: 'planet' })} data-testid="globe-first-planet">+ Planet</button>
+      </div> : <button className="small" onClick={() => store.jumpTo('map')} data-testid="globe-first-studio">Go to Map Studio</button>}
     </div>
   );
 }

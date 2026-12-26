@@ -22,7 +22,7 @@ import { addOwnBody, createBodyMap } from '../src/domain/own-system.ts';
 import { World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
 
-const { add, sub, scale, dot, len, normalize } = A;
+const { add, sub, scale, dot, cross, len, normalize } = A;
 const RAD = Math.PI / 180, T = Date.parse('2026-12-24T12:00:00Z'), W = 1916, H = 1118, ASPECT = W / H;
 const near = (a: number, b: number, tol: number, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} against ${b} (within ${tol})`);
 const lots = (seed: number) => { let a = (seed * 7919 + 13) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -161,6 +161,22 @@ test('worlds drawn enlarged: the stars\' glare goes over on a flight without a s
     sys.fly(t.space.stars[0].id, view, time, ASPECT); steps(60, on); assert.ok(wide > 0.5);
     view = sys.stop(view, time); steps(300, () => { sys.eases(view, time, 1 / 60); }); assert.equal(wide, 0.1); assert.equal(sys.eases(view, time, 1 / 60), false, 'and then the view rests');
   }
+});
+
+test('a world the camera is at gets its map, or loses it: seen from the same side and as large, though it stands turned otherwise (D1242); and whether the whole of a system is wider than it was (D1243)', () => {
+  const { w, on, get, terra } = project(), own = addOwnBody(w, on, { kind: 'planet', name: 'Bare', orbit: { au: 1.6, start: 80 }, radiusKm: 5000 }).result, now = () => { const s = spaceOf(w, get(on))!; return { key: '', ...s, mark: () => null }; }, rnd = lots(21);
+  const bare = new SystemCamera(now(), own.id), wide = new SystemCamera(now(), OUTSIDE);
+  createBodyMap(w, on, own.id, 3);
+  const worn = new SystemCamera(now(), own.id), a = bare.stand(T), b = worn.stand(T);
+  assert.ok(Math.max(...a.globe.map((x, i) => Math.abs(x - b.globe[i]))) > 0.05, 'its map turns it otherwise');
+  const way = (): Vec3 => normalize([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]);
+  for (let k = 0; k < 20; k++) {
+    const fwd = way(), right = normalize(cross(fwd, way())), v = bare.view({ eye: add(a.at, scale(way(), a.R * (1.2 + 6 * rnd()))), fwd, up: cross(right, fwd), fov: 58 }, T), got = worn.cam(worn.again(bare, v, T), T), was = bare.cam(v, T);
+    near(len(sub(scale(sub(got.eye, b.at), 1 / b.R), scale(sub(was.eye, a.at), 1 / a.R))), 0, 1e-9, 'its place'); near(len(sub(got.fwd, was.fwd)), 0, 1e-9, 'its look'); near(len(sub(got.up, was.up)), 0, 1e-9, 'its head');
+  }
+  assert.equal(new SystemCamera(now(), OUTSIDE).reachesOther(wide), false, 'a map changes nothing of how wide the system is');
+  addOwnBody(w, on, { kind: 'moon', name: 'Small', around: terra.id }); assert.equal(new SystemCamera(now(), OUTSIDE).reachesOther(wide), false, 'nor does a moon');
+  addOwnBody(w, on, { kind: 'star', name: 'Far', orbit: { au: 60, start: 10 } }); assert.equal(new SystemCamera(now(), OUTSIDE).reachesOther(wide), true, 'a star at its edge does');
 });
 
 test('as the clock runs: over a world the camera turns with it, from far off it keeps its place among the stars, and no body runs it over', () => {

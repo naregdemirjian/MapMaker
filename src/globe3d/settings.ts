@@ -246,6 +246,8 @@ export interface Stats {
   stands?: boolean; ground?: boolean;
   /** (D1210) Some world of the system shown wears rings (their picture has a maker to be named). */
   ringed?: boolean;
+  /** (D1243) All of the system is in the picture, as where a flight out to it ends: nobody has moved the camera since. */
+  whole?: boolean;
 }
 
 export interface SpeedRow { view: string; size: string; quickMs: number; sharpMs: number; gpuQuickMs: number | null }

@@ -227,7 +227,7 @@ export function App() {
         return false;
       },
       letGo: () => {
-        if (!store.world || store.onStarMap || store.globeShown()) return;
+        if (!store.world || store.onStarMap || (store.globeShown() && store.selection?.kind !== 'star')) return;
         // (D7005) Several designed together: back to the one.
         if (store.pageNow() === 'looks' && store.selection && (store.also || (store.multi && store.multi.ids.length > 1))) { store.set({ multi: null }); return; }
         if (store.selection || store.multi) { store.set({ selection: null, multi: null }); return; }

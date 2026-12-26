@@ -215,7 +215,7 @@ export const COMMANDS: Command[] = [
     keyNow: (s) => { const i = s.viewsNow().findIndex((v) => v.id === id); return i >= 0 && i < 9 ? String(i + 1) : undefined; },
   })),
   // (D1202) A world's own look on the globe, found by the words of what is in it.
-  { id: 'globe-look', name: 'Add rings to a planet, change its colours, clouds and air (Globe look)…', enabled: (s) => ['invented', 'system'].includes(globeScope(space(s)) ?? ''), why: () => 'Open the map of a planet or of a solar system of your own first', run: () => openGlobeLook() },
+  { id: 'globe-look', name: 'Globe look: add rings, change a planet’s colours, clouds and air…', enabled: (s) => ['invented', 'system'].includes(globeScope(space(s)) ?? ''), why: () => 'Open the map of a planet or of a solar system of your own first', run: () => openGlobeLook() },
   // (D498, flatcity-5) A flat or city map's ticks: the close-up, the heights, the tilt. Ways to see it, no steps of Undo.
   ...FLAT_TICKS.map((t): Command => ({
     id: `flat-${t.id}`, name: t.name, visible: (s) => !!flatNow(s), checked: (s) => { const here = flatNow(s); return !!here && t.on(here.f); },

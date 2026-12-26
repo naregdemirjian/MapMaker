@@ -695,6 +695,8 @@ export class GlobeView {
       return;
     }
     const cam = was && !o.other && was.at === OUTSIDE && !was.flight ? was.cam(this.view, time) : null, next = new SystemCamera(own, o.at ?? was?.at ?? OUTSIDE);
+    // (D1242) The world the camera is at has got a map, or lost it: it stands turned otherwise now, and the same place over it is another side of it.
+    const turned = was && !o.other && !was.flight && !this.stands && next.at === was.at && next.at > OUTSIDE && was.sys.mark(next.at) !== own.mark(next.at);
     // (A flight goes on, where the worlds still stand as they did: with other sizes it is there at once.)
     const same = !was || !!was.sys.space.even === !!own.space.even;
     if (was?.flight && same && next.at === was.at && next.has(was.flight.f.from || OUTSIDE)) next.flight = was.flight;
@@ -717,28 +719,40 @@ export class GlobeView {
     else if (!this.earthHigh && !this.earthComing && own.space.bodies.some((b) => own.seat(b.id)?.world?.wears)) this.earthSoon(false);
     this.wearHere();
     if (this.ringed()) void this.worldPictures();
-    let fitted = false;
+    let fitted = false, whole = false;
     if (o.view) this.view = next.clear(o.view, time);
     // (Outside, with other sizes: the whole of it in the picture again, from where the hand had turned it to.)
     else if (cam && next.at === OUTSIDE && !same && this.fitted?.moves === this.moveCount) { this.view = next.arrival(OUTSIDE, this.view, time, this.aspect()); fitted = true; }
+    // (D1243) ...and where a world came or went, or got another orbit, while nobody had moved the camera since: it draws back, or comes closer, until all of it is in the picture again.
+    else if (cam && next.at === OUTSIDE && same && (this.fitted?.moves === this.moveCount || (glide && glide.to === this.fits)) && next.reachesOther(was!)) { this.view = next.view(cam, time); whole = true; }
     else if (cam && next.at === OUTSIDE) this.view = next.view(same ? cam : { ...cam, eye: A.scale(cam.eye, next.reach / was!.reach) }, time);
+    else if (turned) this.view = next.again(was, this.view, time);
     // (On the globe of a planet's own map: as that opens without a system.)
     else if (!was && next.at === this.home) this.view = presetView('photo', time, this.world());
     else if (!was || o.other || next.at !== was.at || (was.flight && !next.flight)) { this.view = next.arrival(next.at, this.view, time, this.aspect()); fitted = true; }
     // (D1185: no longer linked so far out as the camera is: back to where it may be.)
     else if (C.altitude(this.view) > next.top(time) * 1.001) { this.view = next.arrival(next.at, this.view, time, this.aspect()); fitted = true; }
     // (D1209: a glide at one of its worlds goes on, where only what the project says of the system is another.)
-    if (glide && was && same && !fitted && !o.view && !was.flight && next.at === was.at && next.at > OUTSIDE) this.anim = glide;
+    if (glide && was && same && !fitted && !turned && !o.view && !was.flight && next.at === was.at && next.at > OUTSIDE) this.anim = glide;
     if (!was) { this.renderer.foresee(this.kindOf(null)); this.renderer.foresee(BALLS_TWIN[this.kindOf(null)]!); }
     // (D1185: far out no star of the system is drawn, however many it has.)
     if (next.beyond.length) this.renderer.foresee('invented');
     this.layFaces();
     this.cameraMoves();
     this.fitted = fitted ? { moves: this.moveCount, aspect: this.aspect() } : null;
+    // (At once where the globe is not on the page.)
+    if (whole) this.toWhole(!this.attached);
     this.touch();
   }
   /** (D1170) The view a system was opened with, and the one from outside, while nobody has moved the camera: made anew where the picture has got another shape since (the list of worlds takes its room). */
   private fitted: { moves: number; aspect: number } | null = null;
+  /** (D1243) The view from outside that the camera glides to: there, it is one nobody has moved. */
+  private fits: C.View | null = null;
+  private toWhole(now = false): void {
+    const v = this.fits = this.sys!.arrival(OUTSIDE, this.view, this.settings.time, this.aspect());
+    this.goTo(v, now);
+    if (now) this.fitted = { moves: this.moveCount, aspect: this.aspect() };
+  }
   private fitsAgain(sys: SystemCamera): boolean {
     const f = this.fitted, now = this.aspect();
     if (!f || f.moves !== this.moveCount || sys.flight || this.path || this.anim) { this.fitted = null; return false; }
@@ -776,7 +790,7 @@ export class GlobeView {
     const sys = this.sys, time = this.settings.time;
     if (!sys || !sys.has(id)) return false;
     this.stopPath();
-    if (!sys.flight && id === sys.at && !sys.away(this.view, time)) { this.goTo(sys.arrival(id, this.view, time, this.aspect()), now); return true; }
+    if (!sys.flight && id === sys.at && !sys.away(this.view, time)) { if (id === OUTSIDE) this.toWhole(now); else this.goTo(sys.arrival(id, this.view, time, this.aspect()), now); return true; }
     this.anim = null;
     if (now) {
       const view = sys.arrival(id, this.view, time, this.aspect());
@@ -806,6 +820,12 @@ export class GlobeView {
     const id = on ? V.pressedOn(on.cam, W, H, discs, x, y, reach) : null, me = id !== null && id === on!.at ? discs.find((d) => d.id === id) : undefined;
     // (Not the ground of the world it is at: that is what the hand turns.)
     return me && V.dotsOf(on!.cam.eye, me, on!.cam.fov, W) > 0.15 * H ? null : id;
+  }
+
+  /** (D1244) Whether nothing of a system is at a place of the picture on the screen (its dots): no world, the one the camera is at neither, and no star. */
+  emptyAt(x: number, y: number): boolean {
+    const on = this.inSystem();
+    return !!on && !this.stands && V.pressedOn(on.cam, this.canvas.width, this.canvas.height, on.course.discs(on.time), x, y, 0) === null;
   }
 
   /** For one of the system's worlds (its body's number): what is said in `f` is said of it, not of the world the camera is at. */
@@ -910,7 +930,7 @@ export class GlobeView {
   private cardAwaited = false;
   /** Which worlds a frame draws in full: one, and which by themselves for their balls (those still coming first). */
   private stage(cam: V.Cam, time: number, W: number, H: number): V.Stage {
-    const sys = this.sys!, st = sys.stage(cam, time, W, H, (id) => this.there(id));
+    const sys = this.sys!, st = sys.stage(cam, time, W, H, (id) => this.there(id), (id) => !!this.bags.get(id)!.invented);
     // (The world the globe opened at is drawn from the first, its card's drawing awaited: `prepared`.)
     const come = [...this.bags.keys()].filter((id) => this.there(id, true) && sys.course.discs(time).some((d) => d.id === id && V.inView(cam, W / H, d) && V.dotsOf(cam.eye, d, cam.fov, W) >= 1));
     return come.length ? { full: st.full, small: [...come, ...st.small] } : st;
@@ -1050,6 +1070,11 @@ export class GlobeView {
   }
   /** (D447) What the invented planet's pictures on the card show ('' none). */
   inventedShown(): string { return this.worn.key; }
+  /** (D1241) What of its look the planet worn has, as it is on the card: air, ground hot enough to glow, weather its clouds come from. */
+  inventedHas(): { air: boolean; hot: boolean; clouds: boolean } {
+    const { spec, heat, weather } = this.worn;
+    return { air: !!spec && spec.pressureBar > 0.0005, hot: !!heat && heat !== 'waiting', clouds: !!weather };
+  }
 
   /**
    * (D1008) The invented planet's heat, for its ground's glow (heat.ts): its numbers and fields by place, from the
@@ -1774,7 +1799,7 @@ export class GlobeView {
     if (this.anim) {
       const t = Math.min(1, (now - this.anim.t0) / this.anim.ms);
       this.view = C.between(this.anim.from, this.anim.to, t);
-      if (t >= 1) { this.view = this.anim.to; this.anim = null; this.viewMoved(); } else this.cameraMoves();
+      if (t >= 1) { const whole = this.anim.to === this.fits; this.view = this.anim.to; this.anim = null; this.viewMoved(); if (whole && this.sys?.at === OUTSIDE) this.fitted = { moves: this.moveCount, aspect: this.aspect() }; } else this.cameraMoves();
       changed = true;
     }
     const move = this.keyMove();
@@ -2045,7 +2070,7 @@ export class GlobeView {
       altitude: C.altitude(this.view) * (w.R / A.R_EARTH), lon, lat, sunLon, sunLat, moonDays: earth ? moonAge(date) : NaN,
       software: this.renderer.software, card: this.renderer.card, drawn: this.drawn,
       light: earth ? 1 : w.light(A.moment(date).jdTT), suns: this.sunsAt(w, this.settings.time)?.map((s) => s.S), eyeStops: this.eye.stops, preparing: this.preparing && !this.failed,
-      stands: this.stands, ground: this.hasGround(), ringed: this.ringed(),
+      stands: this.stands, ground: this.hasGround(), ringed: this.ringed(), whole: this.sys?.at === OUTSIDE && this.fitted?.moves === this.moveCount,
     });
   }
 

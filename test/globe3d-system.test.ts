@@ -265,6 +265,9 @@ test('which world is drawn in full: the largest in the picture, the one the came
   assert.deepEqual(V.stageOf(of({ 1: 15, 2: 400 }), (id) => id === 1, at(2)), { full: 1, small: [] }, 'not before its pictures are ready');
   assert.deepEqual(V.stageOf(of({ 1: 50, 2: 400, 3: 30, 4: 20 }), all, at(2)), { full: 2, small: [1, 3] }, 'two small ones at most');
   assert.deepEqual(V.stageOf(of({ 1: Infinity, 2: Infinity }), all, at(9)), { full: 1, small: [2] });
+  // (D1240) A system opened at a world whose ground is still on its way, and left for another: drawn from afar as if it had come, it threw an error at every frame.
+  assert.deepEqual(V.stageOf(of({ 1: 50, 2: 400, 3: 30 }), all, at(2), 2, (id) => id !== 1), { full: 2, small: [3] }, 'one still awaited has no picture for its ball');
+  assert.deepEqual(V.stageOf(of({ 1: 400, 2: 50 }), all, at(1), 2, (id) => id !== 1), { full: 1, small: [2] }, '...but is seen in full where the camera is at it');
   // On a flight from one to the other it goes over once, and does not come back.
   let was = 1, turns = 0;
   for (let i = 0; i <= 100; i++) { const s = i / 100, now = V.stageOf(of({ 1: 300 * (1 - s) + 20, 2: 300 * s + 20 }), all, { from: 1, to: 2, share: s }).full!; if (now !== was) turns++; was = now; }
