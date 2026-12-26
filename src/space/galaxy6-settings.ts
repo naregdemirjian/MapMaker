@@ -299,7 +299,8 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
   // (D3021) the body: as much light as the middle has otherwise, which is so much less; below the lens-shaped the disc goes, and with it gas, dust and births
   if (h.body) {
     const f = bodied(kind, h.peaked) * (1 - PEANUT_SHARE * (h.boxy ?? 0)), all = l.bulge * (2 * Math.PI * ((on ? l.boxA * l.boxB * B * B : (1.6 * l.bulgeR) ** 2) * l.box * part(l.boxBar) + l.wing * part(l.wingBar) * l.wingR ** 2) + (l.ball / 1e6) * part(l.ballBar)), far = RADIUS / h.body.size;
-    if (f > 0) { s.body = { ...h.body, light: f * all, way: h.angle, ends: [1.3 * far, 3.2 * far] }; for (const k of ['box', 'wing', 'ball'] as const) l[k] *= 1 - f; l.heart *= smooth((kind + 1) / 2); }
+    // (D3026: without a bar it lies as its own stars do, the same way in all, as in the look before: by lot, a galaxy made flatter could stand on end, or look the rounder for it)
+    if (f > 0) { s.body = { ...h.body, light: f * all, way: on ? h.angle : 0, ends: [1.3 * far, 3.2 * far] }; for (const k of ['box', 'wing', 'ball'] as const) l[k] *= 1 - f; l.heart *= smooth((kind + 1) / 2); }
   }
   // (D3025) a lens-shaped one's gas: nothing stirs it, its lane is as straight as a ruler, its ring so far out that little of the disc's own light lies before it (which filled the lane, a pale grey); what stands out of it is low, fine and torn, NGC 5866's (hardly any, the lane was a ribbon). A round smooth one has no lane.
   const lens = smooth((kind + 4) / 1.5) * (1 - smooth((kind + 1) / 2));

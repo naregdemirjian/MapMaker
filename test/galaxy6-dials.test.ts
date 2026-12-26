@@ -9,6 +9,7 @@ import { LIFTED, liftedMap } from '../src/space/galaxy6-lifted.ts';
 import { WEIGH } from '../src/space/galaxy6-make.ts';
 import { groundKey, milkyWayPlan, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
 import { EXT, RADIUS } from '../src/space/galaxy6-settings.ts';
+import { volumeParams } from '../src/space/galaxy-content.ts';
 import { designSet, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { followKind } from '../src/space/galaxy-links.ts';
 import { courseAt, strandsOf } from '../src/space/galaxy-arms.ts';
@@ -113,6 +114,12 @@ test('a plain spiral has nothing of its own beside; round and lens-shaped ones h
   // no jump along the dial: a small step of it changes the body's light by little
   let was = light(round); for (let k = -4.9; k <= 1.001; k += 0.1) { const now = light(of(k)); assert.ok(Math.abs(now - was) < 0.09 * light(round), `at ${k.toFixed(1)}: ${was} to ${now}`); was = now; }
   assert.ok(was < 0.02 * light(round), 'none at the first spirals');
+});
+test('a round galaxy lies as its own stars do, the same way whatever its pattern number, or along its bar: made flatter, it is seen flatter (D3026)', () => {
+  for (const kind of [-5, -2, 0]) for (const bar of [0, 1]) for (const look of [1, 41, 1010, 1260]) {
+    const d = turned({ bar, kind, round: 4, sersic: 4 }), g = { ...d, seeds: { ...d.seeds, look } }, stars = volumeParams(studioShape(g), undefined, 4).bar, { way } = studioPlan(g).s.body!;
+    assert.ok(Math.abs(Math.cos(way) * stars[2] + Math.sin(way) * stars[3]) > 1 - 1e-6, `kind ${kind}, bar ${bar}, pattern ${look}: ${way}`); if (!bar) assert.equal(way, 0);
+  }
 });
 test('the glow, the bent edges and the faintness grow from nothing at their usual values (D3021)', () => {
   const own = (o: Record<string, number>) => studioPlan(turned(o)).s.own;
