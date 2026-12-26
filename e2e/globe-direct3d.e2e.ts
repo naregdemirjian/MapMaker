@@ -53,6 +53,7 @@ try {
   log('drawn by:', await page.evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 'no WebGL2'; const e = c.getExtension('WEBGL_debug_renderer_info'); return e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; }));
   // (Whether the flat drawing over the globe, the far maps and the names, is the card's work too or the processor's.)
   log('the browser\'s own drawing:', JSON.stringify(await app.evaluate(({ app: a }) => { const s = a.getGPUFeatureStatus() as unknown as Record<string, string>; return { '2d_canvas': s['2d_canvas'], rasterization: s.rasterization, gpu_compositing: s.gpu_compositing, webgl2: s.webgl2 }; })));
+  if (ONLY) log('the card, as the browser has it:', JSON.stringify(await app.evaluate(async ({ app: a }) => { const g = (await a.getGPUInfo('complete')) as any; return { ...g.auxAttributes, gpuDevice: undefined }; })).slice(0, 1500));
   await page.getByTestId('project-new').click();
   await page.getByTestId('project-name').fill('Globe Direct3D');
   await page.getByTestId('project-create').click();

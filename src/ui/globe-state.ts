@@ -33,7 +33,7 @@ import { planNow } from './plan/plan.ts';
 import { planVideo, VideoFileEncoder } from '../presentation/video-encoder.ts';
 import { videoSize, type VideoFormat, type VideoQuality } from '../export/video-codecs.ts';
 import { MemoryFile } from '../export/memory-file.ts';
-import { drawOutwardOn, drawSpaceOn, outwardReady, spaceReady } from './globe-space.ts';
+import { drawOutwardOn, drawSpaceOn, outwardReady, spaceReady, tryOutward } from './globe-space.ts';
 import { skyHere, skyInQuiet, skyReady, skyUnder, skyWaits } from './globe-place-sky.ts';
 import { onGalaxyPictures } from '../space/galaxy-pictures.ts';
 import { REACH_KM, FAR_KM, type FarCamera, type Reach } from '../globe3d/far.ts';
@@ -469,7 +469,7 @@ async function start(): Promise<void> {
         v?.dispose();
         // (D1063) The map's pictures went with the card's drawing: the globe made again is given them anew. (Before, it
         // came back in "Your map" with the photograph's ground and no map on it, until the map changed.)
-        letDrawersGo();
+        letDrawersGo(); tried.clear();
         flat.base = flat.detail = flat.turned = null;
         set({ ready: false, stats: null });
         const now = Date.now();
@@ -490,6 +490,7 @@ async function start(): Promise<void> {
     (window as unknown as { __globeMap?: typeof globeMapInfo }).__globeMap = globeMapInfo;
     (window as unknown as { __globeFilm?: typeof makeFilm }).__globeFilm = makeFilm;
     (window as unknown as { __globeSky?: typeof skyUnder }).__globeSky = skyUnder;
+    (window as unknown as { __globeQuiet?: () => string }).__globeQuiet = () => quiet;
     set({ settings: { ...state.settings, time: view.settings.time } });
     // (D448) Far out, the Space maps are drawn over the globe, on a canvas of their own that lets the pointer through.
     space ??= Object.assign(document.createElement('canvas'), { className: 'globe-space' });
@@ -731,19 +732,33 @@ const sameGround = (a: string, b: string): boolean => { const parts = (k: string
 
 /** (D1170) The faces of the system's worlds that no one knows yet are made one after the other, while the globe stands still and nothing else is in the making. */
 let faceTimer = 0;
-function awaitFaces(): void {
+function awaitFaces(after = 1500): void {
   window.clearTimeout(faceTimer);
   if (!state.system) return;
+  quiet = 'to do';
   const free = () => !!view && !!host && !!state.system && view.resting && !view.flying && !state.invented.waiting && !state.film.running && !state.saving && !document.hidden;
   faceTimer = window.setTimeout(() => {
     const v = view, sys = systemNow(state.settings.sizes);
     if (!v || !sys || !host) return;
     if (!free() || performance.now() - (v.movedAt ?? 0) < 2000) { awaitFaces(); return; }
-    // (D1186: the sky of the system's own place first, by workers beside the page.)
+    // (D1191: first the maps further out are drawn once unseen, one at a time.)
+    if (tryNext(v)) { awaitFaces(400); return; }
+    // (D1186: then the sky of the system's own place, by workers beside the page.)
     if (skyInQuiet()) { awaitFaces(); return; }
     // (D1185: when all are made, the galaxy the system is in is painted and kept, before anyone flies out to it.)
-    void makeAFace(v, sys, free).then((more) => { if (more) awaitFaces(); else if (free()) void outwardReady(outwardMaps(state.settings.sizes)); });
-  }, 1500);
+    void makeAFace(v, sys, free).then((more) => { if (more) awaitFaces(); else if (free()) void outwardReady(outwardMaps(state.settings.sizes)).then(() => { if (view === v && free()) while (tryNext(v)); quiet = 'done'; }); });
+  }, after);
+}
+/** Whether what is made in quiet moments round a system is all there (for the tests: `__globeQuiet`). */
+let quiet: 'to do' | 'done' = 'to do';
+/** (D1191) The maps further out that have been drawn once (globe-space.ts `tryOutward`). True when one was drawn now. */
+const tried = new Set<string>();
+function tryNext(v: GlobeView): boolean {
+  const out = state.system?.out ?? [];
+  if (out.every((m) => tried.has(m.map))) return false;
+  const maps = outwardMaps(state.settings.sizes), i = out.findIndex((m, k) => !tried.has(m.map) && !!maps[k] && tryOutward(v.farCamera(), v.canvas.width, v.canvas.height, maps[k], k));
+  if (i >= 0) tried.add(out[i].map);
+  return i >= 0;
 }
 
 /** (D672) In Plan the map on the globe has the countries of the note in hand (null: the project's); (D1013) seen as such, where the planet was bare before. */

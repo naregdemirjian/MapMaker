@@ -221,21 +221,37 @@ export interface OutMap { settings: SpaceSettings; time: Instant; here: Vec3; bo
  */
 export function drawOutwardOn(ctx: CanvasRenderingContext2D, c: FarCamera, W: number, H: number, maps: readonly OutMap[], onLoad?: () => void): boolean {
   let drawn = false;
-  for (let i = maps.length - 1; i >= 0; i--) {
-    const m = maps[i];
-    if (layOver(ctx, `own${i}`, c.shares?.[i] ?? 0, W, H, (g, r) => {
-      const scene = spaceScene(m.settings, m.time, onLoad), off = len(sub(m.at, c.eye));
-      if (!scene.cat) return;
-      // (Sizes as the map itself has them from there: its own eye stands three of its radii from the middle where all of it is seen.)
-      const v = galacticView(c, W, H, [-m.here[0], -m.here[1], -m.here[2]], Math.max(0.3 * m.R, off)), zoom = scene.galaxy ? 0 : Math.max(0, Math.min(4, Math.log2((3 * m.R) / Math.max(1, off))));
-      const pic = scene.galaxy && galaxyImageNow(scene.galaxy, true);
-      r.render(g, { ...v, camera: { ...v.camera, zoom: Math.round(zoom * 64) / 64 } }, scene.cat, {
-        transparent: true, grid: false, dropLines: false, names: 'auto', selected: scene.galaxy ? null : m.body, realmReach: scene.realmReach, planets: scene.planets, look: m.settings.look, ...m.held,
-        ...(scene.galaxy ? { dust: scene.dust, picture: pic || undefined, armNames: scene.armNames, atlas: scene.atlas } : {}),
-      });
-    })) drawn = true;
-  }
+  for (let i = maps.length - 1; i >= 0; i--) if (layOver(ctx, `own${i}`, c.shares?.[i] ?? 0, W, H, (g, r) => { drawOutMap(g, r, c, W, H, maps[i], onLoad); })) drawn = true;
   return drawn;
+}
+/** One of them on a layer of its own. False: its stars are not loaded yet. */
+function drawOutMap(g: CanvasRenderingContext2D, r: SpaceRenderer, c: FarCamera, W: number, H: number, m: OutMap, onLoad?: () => void): boolean {
+  const scene = spaceScene(m.settings, m.time, onLoad), off = len(sub(m.at, c.eye));
+  if (!scene.cat) return false;
+  // (Sizes as the map itself has them from there: its own eye stands three of its radii from the middle where all of it is seen.)
+  const v = galacticView(c, W, H, [-m.here[0], -m.here[1], -m.here[2]], Math.max(0.3 * m.R, off)), zoom = scene.galaxy ? 0 : Math.max(0, Math.min(4, Math.log2((3 * m.R) / Math.max(1, off))));
+  const pic = scene.galaxy && galaxyImageNow(scene.galaxy, true);
+  r.render(g, { ...v, camera: { ...v.camera, zoom: Math.round(zoom * 64) / 64 } }, scene.cat, {
+    transparent: true, grid: false, dropLines: false, names: 'auto', selected: scene.galaxy ? null : m.body, realmReach: scene.realmReach, planets: scene.planets, look: m.settings.look, ...m.held,
+    ...(scene.galaxy ? { dust: scene.dust, picture: pic || undefined, armNames: scene.armNames, atlas: scene.atlas } : {}),
+  });
+  return true;
+}
+/**
+ * (D1191) One of them drawn where nobody sees it, the way the camera looks now and from as far as all of it is seen. What a browser and a card prepare when
+ * something is drawn for the first time (glows, letters, borders, a galaxy's picture laid in space) is prepared then, and the first way out does
+ * not stand still for it. False: its stars, or its galaxy's picture, are not there yet (they are on their way then).
+ */
+export function tryOutward(c: FarCamera, W: number, H: number, m: OutMap, i: number): boolean {
+  const g = m.settings.catalogue === 'galaxy' ? m.settings.galaxy : null;
+  if (g && !galaxyImageNow(g, true)) return false;
+  const l = layerOf(`own${i}`, W, H), k = 3 * m.R;
+  if (!drawOutMap(l.ctx, l.r, { ...c, eye: [m.at[0] - k * c.fwd[0], m.at[1] - k * c.fwd[1], m.at[2] - k * c.fwd[2]] }, W, H, m)) return false;
+  // (Laid over another at a share, as on the way; and asked for as a picture, for else the browser puts the drawing off until it is seen.)
+  const o = layerOf('tried', 32, 32);
+  o.ctx.globalAlpha = 0.5; o.ctx.drawImage(l.canvas, 0, 0); o.ctx.globalAlpha = 1;
+  void createImageBitmap(o.canvas).then((b) => b.close(), () => undefined);
+  return true;
 }
 /** What they need before a film's or a still's first frame (as `spaceReady`). */
 export async function outwardReady(maps: readonly OutMap[]): Promise<void> {

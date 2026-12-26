@@ -145,6 +145,10 @@ export async function outwardOnCard(page: Page, out: string, log: (...a: unknown
   log(`looked at towards its galaxy's middle: ${share(band.lit)} lit, ${share(band.all)} as bright as white in all; the app's own sky there ${share(before.lit)} and ${share(before.all)}`);
   within('the galaxy from within, lit', band.lit, 0.05, 0.6); within('how bright it is in all', band.all, 0.02, 0.3);
 
+  // (What the globe makes in quiet moments, as it has it for a user who looks about for a while: the maps further out drawn once unseen, the galaxy's picture painted.)
+  const looked = Date.now();
+  await page.waitForFunction(() => (window as any).__globeQuiet?.() === 'done', undefined, { timeout: 240000, polling: 500 }).catch(() => fail('what is made in quiet moments does not come to its end'));
+  log(`what is made in quiet moments is there ${((Date.now() - looked) / 1000).toFixed(1)} s later`);
   // Out along the links, and home: as it runs, for the times; then each map as it stands.
   if (!(await page.getByTestId('globe-worlds-list').count())) await page.getByTestId('globe-open-worlds').click();
   const programs = () => page.evaluate(() => ((window as any).__globe.renderer.programs() as Array<{ name: string }>).map((p) => p.name));
@@ -158,7 +162,7 @@ export async function outwardOnCard(page: Page, out: string, log: (...a: unknown
     });
     const cdp = traced ? await page.context().newCDPSession(page) : null;
     if (cdp) {
-      await cdp.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig: { recordMode: 'recordAsMuchAsPossible', excludedCategories: ['*'], includedCategories: ['toplevel', 'devtools.timeline', 'gpu', 'gpu.angle', 'viz', 'skia', 'disabled-by-default-skia.shaders', 'v8', 'disabled-by-default-v8.cpu_profiler', 'blink.user_timing'] } });
+      await cdp.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig: { recordMode: 'recordAsMuchAsPossible', excludedCategories: ['*'], includedCategories: ['toplevel', 'devtools.timeline', 'gpu', 'gpu.angle', 'viz', 'skia', 'skia.gpu', 'skia.shaders', 'disabled-by-default-skia.gpu', 'disabled-by-default-skia.shaders', 'gpu.dawn', 'disabled-by-default-gpu.dawn', 'gpu.graphite.dawn', 'v8', 'disabled-by-default-v8.cpu_profiler', 'blink.user_timing'] } });
       await page.evaluate(() => { performance.mark('begin'); (window as any).__way.begin = performance.now(); });
     }
     await page.getByTestId(id).click();
