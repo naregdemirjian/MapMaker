@@ -19,6 +19,7 @@ import { GalaxyVolume } from '../../../../src/space/galaxy-volume.ts';
 import { makeSpaceView, spaceCamera } from '../../../../src/space/space-view.ts';
 import { shrunk } from '../../../../src/space/galaxy6-final.ts';
 import { trialDesign, type Trial } from '../b4/trial.ts';
+import { variations } from '../../../../src/space/galaxy-starts.ts';
 
 const w = window as any, B = w.B;
 // (b2's runner knows the photograph's kinds of work alone)
@@ -47,11 +48,13 @@ const png = async (name: string, bytes: Uint8Array, W: number, H: number): Promi
 const liftedFor = async (s: Plan6['s'], m: any, e: any): Promise<any> => { if (!B.PHOTO.showsLifted(e)) return null; const l = liftedRoom(B.card, s); await B.run(liftJobs(B.card, s, m.more, liftedOf(s, m), l)); return l; };
 /** (D3026) The app's own small picture of a studio galaxy, by its engine with the look on (GalaxyThumb.tsx, a map's card): `radius`: framed as a galaxy of this size. */
 let app: GalaxyVolume | null = null;
+const settingsOf = (o: Trial): any => { const d = trialDesign(o); return { ...summaryOf(d), kind: 'invented', v: 2, design: d }; };
+const radiusOf = (o: Trial): number => galaxyModel(settingsOf(o)).radiusLy;
 async function smallOf(o: Trial, lat: number, lon: number, zoom: number, W: number, H: number, radius?: number): Promise<Uint8Array> {
-  setLook6(true); app ??= new GalaxyVolume(); const d = trialDesign(o), g = { ...summaryOf(d), kind: 'invented', v: 2, design: d } as any;
+  setLook6(true); app ??= new GalaxyVolume(); const g = settingsOf(o);
   const c = await app.thumbSoon(g, appearanceOf(undefined), makeSpaceView({ ...spaceCamera(zoom), lat, lon }, W, H, radius ?? galaxyModel(g).radiusLy, false, galaxyLens(g))), a = c!.getContext('2d')!.getImageData(0, 0, W, H).data;
   return Uint8Array.from({ length: 3 * W * H }, (_, i) => a[4 * Math.floor(i / 3) + (i % 3)]);
 }
 /** Lets go of the app's engine (each asking brings the code anew, and with it another). */
 const smallDone = (): void => { (app as any)?.gl.getExtension('WEBGL_lose_context')?.loseContext(); app = null; };
-Object.assign(B, { smallOf, smallDone, shrunk, trialDesign, K, kept, pieces, photographed, png, liftedFor, freeLifted: (l: any) => freeLifted(B.card, l) });
+Object.assign(B, { smallOf, smallDone, radiusOf, shrunk, trialDesign, variations, K, kept, pieces, photographed, png, liftedFor, freeLifted: (l: any) => freeLifted(B.card, l) });

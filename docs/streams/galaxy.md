@@ -46,6 +46,32 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - **Not known**: how fast a real graphics card makes and draws them; how long Windows (Direct3D) takes to prepare the star programs. Both need the user's leave for a machine at GitHub, once, in step 8. (A small picture has a galaxy made for it, 10 to 30 s here: the studio's gallery stays dark so long, step 6b.)
 - **Waits for the user**: nothing.
 
+## The switch: a new galaxy against a kept one (worked out in 6f's first part, D3026; not built)
+
+**The rule** (the user, 26 December): a galaxy made from the switch on has the new look; one kept before keeps its old look for ever.
+
+**The mark is there already.** Every studio galaxy carries the number of the look it was made with (`design.gen.look`), given once, when it is made; no dial, start, variation, Apply, copy or undo changes it, and it is saved with the project. Until now a new galaxy gets 5; from the switch on 6. So: `DESIGN_GEN.look` 6, and 6 also in `KNOWN.look`, `lookOf` and `GalaxyLook` (`galaxy-design.ts`; its shape's name is then its own, so no kept picture or render of the one look is taken for the other's); in `galaxy6-view-on.ts` `AS_SHIPPED` gets `soft: SOFT` and `of: 'new'` (in place of `'milky way'`), and `draws6` says of a studio galaxy `d.gen.shape >= 1 && (on.of === 'all' || d.gen.look >= 6)`. Everything else asks `draws6`.
+
+Tried in a copy of the code with exactly that change (Node, the project's own commands):
+
+| The galaxy | Its look |
+|---|---|
+| Made in the studio after the switch; then another start, copied with its map, undone, saved and read back | new |
+| Kept before (made with look 1 to 5) | old |
+| ... opened in the studio again: a dial moved, another start or a variation taken, applied, the map copied, saved and read back | old |
+| ... all of that undone | old, and the record the same to the letter |
+| Kept from before the studio (six numbers, no design), and once it has been opened in the studio and applied | old |
+| In My galaxies, or on another map of the project, from before: taken for a new galaxy | new (a start gives its numbers, not its mark) |
+| The Milky Way: of new maps since 24 December (its own mark, `layout`); of a map before | new; old |
+
+**What must be changed with it, or the rule fails:**
+1. *Make one now* on the New map page (`MapGallery.tsx`) makes a galaxy of six numbers without a design: no mark, so the old look. It is to be given a design: `newDesign(gal, gal.seed)` (its names by the variation's number too, so that "the same variation and settings always make the same galaxy" stays true).
+2. A new galaxy left in the studio as a draft before the switch, not yet a map, carries 5, in every step of its undo too: read back for a *new* map all of them get 6 (`studio-drafts.ts`). A draft on a kept map stays as it is.
+3. My galaxies and This project's galaxies are shown with their own mark, but taken they become the open galaxy's: show `fromDesign(d1, theirs)`, as the starts are shown, so that one gets what the picture shows.
+4. A guard: `setGalaxy` (`commands.ts`) keeps the number the map's galaxy has, whatever design it is given; and a test that walks the table.
+
+**On a kept galaxy open in the studio** all is shown as it will be: its starts and variations are laid on its own design, so in the old look, and `startPicture` gives none of the new pictures there. **An older version of the app** draws a new galaxy from its six numbers and leaves the record as it is (as with every new generator, D901). The computer test in Help still times the look before.
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
