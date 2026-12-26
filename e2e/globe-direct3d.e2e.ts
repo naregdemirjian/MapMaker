@@ -14,15 +14,16 @@ import { flightOnCard } from './globe-flight-card.ts';
 import { ringsOnCard } from './globe-rings-card.ts';
 import { outwardOnCard } from './globe-outward-card.ts';
 import { landOnCard } from './globe-land-card.ts';
+import { prepareOnCard } from './globe-prepare-card.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'e2e', 'output', 'globe-direct3d');
 const PROJECTS = join(ROOT, '.tmp', 'globe-direct3d-projects');
 /**
  * (D1191) To look into a fault of the way out: `[globe: outward]` in the last commit's message (or GLOBE_ASKED=outward) has that part run alone, its flights
- * traced by the browser, in a quarter of the time (it never passes: only the whole check does); `[globe: rings]` the flight and the rings alone (D1209); `[globe: land]` the light on the ground alone (D1227); `[globe: traced]` the whole check, those flights traced.
+ * traced by the browser, in a quarter of the time (it never passes: only the whole check does); `[globe: rings]` the flight and the rings alone (D1209); `[globe: land]` the light on the ground alone (D1227); `[globe: prepare <commit>]` what Windows' compiler takes over each program, now and at that commit (D1228); `[globe: traced]` the whole check, those flights traced.
  */
-const ASKED = process.env.GLOBE_ASKED ?? /\[globe: (\w+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null, ONLY = ASKED === 'outward' || ASKED === 'rings' || ASKED === 'land' ? ASKED : null, TRACED = !!ONLY || ASKED === 'traced';
+const ASKED = process.env.GLOBE_ASKED ?? /\[globe: (\w+)(?: \w+)?\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null, ONLY = ASKED === 'outward' || ASKED === 'rings' || ASKED === 'land' || ASKED === 'prepare' ? ASKED : null, TRACED = !!ONLY || ASKED === 'traced';
 /** The longest the globe may take to be ready, in seconds. */
 const LIMIT = Number(process.env.GLOBE_READY_LIMIT ?? 90);
 
@@ -193,6 +194,7 @@ try {
     log(`the picture: ${((100 * lit) / n).toFixed(1)}% lit, ${((100 * blue) / n).toFixed(1)}% blue`);
     if (lit / n < 0.1 || blue / n < 0.02) fail('the Earth is not in the picture');
   }
+  if (ok && ONLY === 'prepare') { await prepareOnCard(page, OUT, log, process.env.GLOBE_WAS ?? /\[globe: prepare (\w+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null); throw new Error('a part alone was asked for, and is no check'); }
   if (ok && ONLY === 'land') { await landOnCard(page, log, (why) => log(why), sharp, picture); throw new Error('a part alone was asked for, and is no check'); }
   if (ok) {
     // (D1001) The light in true amounts, through Direct3D: the eye's camera with its meter read back from the card,
