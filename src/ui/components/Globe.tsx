@@ -185,6 +185,8 @@ export function GlobePanel() {
             {g.settings.world === 'invented' && (g.invented.problem ?? g.invented.waiting) && <div className="globe-hint" data-testid="globe-invented-wait">{g.invented.problem ?? g.invented.waiting}</div>}
             {/* (D1007) A kind of world shown for the first time: the card prepares its drawing, a moment. */}
             {g.ready && st?.preparing && <div className="globe-hint" data-testid="globe-preparing">Preparing the picture…</div>}
+            {/* (D1212) The globe is there before the map is drawn for it: said until the map lies on it. */}
+            {g.ready && g.map.coming && !solar && !away && <div className="globe-hint" data-testid="globe-map-coming">Drawing your map…</div>}
             {/* (D548, planets-14) The help line on the first few visits; then behind a small ?. */}
             {helpFull ? <div className="globe-hint plan-away">{moveHelp}</div> : <Help label="How to move round the globe" className="globe-help plan-away">{moveHelp}</Help>}
           </div>

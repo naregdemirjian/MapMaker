@@ -3,6 +3,16 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1212. The globe says that your map is on its way (26 December 2026)
+
+**Why.** One picture of the Windows check said "Shown as Your map" and showed the photograph. The globe has always been there first and the map drawn for it
+right after: here 2 s later for most maps, 12 s for one with its relief (before this step 15 s), and nothing on the globe told so. The map just popped up.
+**What.** "Drawing your map…" under the buttons, from when the globe is there until the map lies on it. Not while the date moves, nor when the globe is
+opened again (the map is kept). A drawing that fails or is given up takes the line away.
+**Checked** in the app: opened first, opened again, another map, the photograph and back, the date moved: the line stands exactly while the map is missing.
+**What the wait is**: the drawing of the ground by the graphics card, which here is the processor. That a real card is much faster there is a guess.
+**Not kept**: holding the loading page until the map is there: the globe can be turned meanwhile, and a slow map would hide it for long.
+
 ### D1211. No bright hairline inside the rings from afar (26 December 2026)
 
 **Why.** Seen in the Windows check's picture of a planet with rings: a fine bright line along their inner edge, apart from them.
@@ -41,7 +51,8 @@ nothing had happened. And with "Enlarged" chosen no planet offered "Stand here":
 - **The Windows check gives a planet of an own system rings** by the panel, in a colour nothing else has, and counts it: at the planet, from outside
   among the others, from its ground; the look must be that planet's alone, "Back up" lead back (`e2e/globe-rings-card.ts`; alone: `GLOBE_ASKED=rings`).
 **Checked** in the app: ticked level with the rings, from 1,000 km over the ground, on a planet's own globe; stood on two planets under
-"Enlarged" and back up: the same height to four figures.
+"Enlarged" and back up: the same height to four figures; in History a border, empty land beside it, Esc, a border again: each click does its own
+(the Borders area's test on the globe: 7 of 7).
 
 ### D1208. What the proof of step 8 found, and mended (26 December 2026)
 

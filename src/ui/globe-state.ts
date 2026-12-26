@@ -58,7 +58,7 @@ export interface GlobeUi {
   /** A picture being made. */
   saving: boolean;
   /** (D445) The project's map on the globe: why it cannot go there (null: it can), whether it is being drawn, its date. */
-  map: { problem: string | null; drawing: boolean; date: string };
+  map: { problem: string | null; drawing: boolean; date: string; /** (D1212) It is drawn for the first time, and nothing of it lies on the globe yet. */ coming: boolean };
   /** (D446) The eclipse last gone to, and from where it is seen; null when none was found (said in `eclipseNone`). */
   eclipse: (Eclipse & { from: 'space' | 'ground' }) | null;
   eclipseNone: string | null;
@@ -116,7 +116,7 @@ let state: GlobeUi = {
   meter: first.frameMeter === true,
   speed: { running: false, rows: [] },
   saving: false,
-  map: { problem: null, drawing: false, date: '' },
+  map: { problem: null, drawing: false, date: '', coming: false },
   eclipse: null, eclipseNone: null,
   sky: { any: false, turned: null, asked: 'any', found: null, says: null },
   invented: { name: '', air: true, problem: null, waiting: null },
@@ -687,7 +687,7 @@ const BASE_PER_RAD = 4096 / (2 * Math.PI);
 /** (D1205) How much larger the disasters' signs and words are on it, so that they are as large as on the flat map with the whole globe in view (they are part of the picture: at the size of its lines they were specks there). */
 const SIGNS_FROM_FAR = 2;
 
-function setMap(patch: Partial<GlobeUi['map']>): void { set({ map: { ...state.map, ...patch } }); }
+function setMap(patch: Partial<GlobeUi['map']>): void { set({ map: { ...state.map, ...(patch.drawing === false ? { coming: false } : {}), ...patch } }); }
 
 /** (D447) Whether the world shown carries the project's map: the Earth, or the invented planet (the other planets have none). */
 const mapOnWorld = (): boolean => (state.settings.world === 'earth' || state.settings.world === 'invented') && atHome();
@@ -868,7 +868,7 @@ async function drawMap(quick: boolean): Promise<void> {
   const job = ++mapJob;
   if (!kind) { noMapOn(v); viewDrawer = null; setMap({ drawing: false }); return; }
   const problem = globeMapProblem(state.settings.world === 'invented' ? 'invented' : 'earth');
-  setMap({ problem, date: problem ? '' : mapDate() });
+  setMap({ problem, date: problem ? '' : mapDate(), ...(problem ? { drawing: false } : {}) });
   if (problem) { noMapOn(v); return; }
   const key = `${mapContentKey()}|${kind}`;
   if (flat.base && flat.base.key !== key && flat.base.kind === kind && closeIn(v)) {
@@ -884,7 +884,7 @@ async function drawMap(quick: boolean): Promise<void> {
     let m = there;
     if (!m) {
       if (!quick) {
-        setMap({ drawing: true });
+        setMap({ drawing: true, coming: !was || !ofMapOpen(was.key) });
         // (A moment for the panel to say so before the drawing holds the page.)
         await new Promise((r) => setTimeout(r, 30));
         if (job !== mapJob) return;
@@ -892,15 +892,16 @@ async function drawMap(quick: boolean): Promise<void> {
       const [W] = v.shownSize();
       // (D1012: by the drawer of a picture that is let go; the other side's keeps its names in its own.)
       const by = [was?.by, flat.turned?.by].find((d) => d && d !== other?.by) ?? newDrawer();
-      m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, by, () => job === mapJob, SIGNS_FROM_FAR);
-      if (job !== mapJob || view !== v) return;
-      if (!m) { setMap({ drawing: false }); return; }
+      // (D1212: one that could not be drawn is not said to be on its way for ever.)
+      try { m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, by, () => job === mapJob, SIGNS_FROM_FAR); } finally { if (!m && job === mapJob) setMap({ drawing: false }); }
+      if (job !== mapJob || view !== v || !m) return;
     }
     flat.turned = other;
     flat.base = { ...m, key };
     const bmp = await createImageBitmap(m.picture);
     await v.setMapPicture('base', bmp, key, kind);
     if (job !== mapJob) return;
+    if (state.map.coming) setMap({ coming: false });
   }
   await refreshDetail(job);
   if (job === mapJob) setMap({ drawing: false });
