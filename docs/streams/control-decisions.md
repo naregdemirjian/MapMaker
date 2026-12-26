@@ -319,6 +319,8 @@ area's next task.
   (software browser; D1167): the flat map drawn as one picture.
 - **Star maps**: a star as bright as a real quasar seen close (magnitude -26.7) breaks Deep space's dust, a black square round it;
   the star's own field stops at -10, so no user meets it today (found by area 13, `docs/research/space-objects/fault-too-bright-star.jpg`).
+- **General interface**: the Export page of a project without shots tells of a "+ Shot" button that stands only on the Shots page
+  (`Presentation.tsx`; found by Galaxy, 26 December).
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
   26 December: the globe's own lists are all free now (D1188, `near-free-50ly.json`); left are the star maps' three: `nearby-50ly.json`,
