@@ -6,6 +6,7 @@ import { makeFrame, lookAt } from '../src/globe3d/scene.ts';
 import { sceneOf, type Vec3 } from '../src/globe3d/renderer.ts';
 import { compositeShader } from '../src/globe3d/shaders.ts';
 import { inventedWorld, EARTH, PLANETS } from '../src/globe3d/worlds.ts';
+import { starLightFor } from '../src/globe3d/suns.ts';
 import { aroundAt, hiddenBy, type Around, type Ball, type Sun, type SystemOf } from '../src/globe3d/bodies.ts';
 import { BALLS, BLOCK_BYTES, RING_HOURS, RING_ROWS, ROWS, WORN_BALLS, WORN_ROWS, bodiesBlock, bodiesFrame, faintShown, fillLight, type BodiesAsk } from '../src/globe3d/bodies-frame.ts';
 
@@ -45,6 +46,39 @@ test('between point and ball one gives way to the other, and nothing jumps (D113
     was = there;
   }
   assert.equal(was, 1);
+});
+
+test('in a system of the user\'s own a point of light by its star is no brighter than the ball that takes over from it; every other is as it was (D1206)', () => {
+  // Two worlds 6 million km from the camera: one right by the star, the other at the Earth's distance from it.
+  const hot = ball(2, [-AU + 3e6, 6e6, 0], 5800, { albedo: 0.3 }), cool = ball(3, [4e6, 6e6, 0], 300, { albedo: 0.3 }), c = lookAt([-AU + 3e6, 0, 0], [-AU + 3e6, 6e6, 0], [0, 0, 1], 58);
+  const at = lookAt([4e6, 0, 0], [4e6, 6e6, 0], [0, 0, 1], 58), of = (cam: typeof c, balls: Ball[], more: Partial<BodiesAsk>) => bodiesFrame(ask({ suns: [sun], balls }, { cam, open: true, ...more })).points;
+  const dot = (2 * Math.tan((58 * Math.PI) / 360)) / 1916, most = 3 * Math.PI * (4.5 / 2) ** 2 * dot * dot, dazzles = starLightFor(10 ** ((-26.74 + 8) / 2.5));
+  for (const law of [null, { k: 2.6e-8, invAt: 23094, power: 0.592, floor: 1 }, { k: 1e-3, invAt: 23094, power: 0.592, floor: 0 }]) {
+    const sky = { gain: 0.24, law }, shown = (l: number) => l * sky.gain * (law ? Math.max(law.floor, law.k * (l * law.invAt) ** law.power) : 1);
+    const before = of(c, [hot], { sky })[0], now = of(c, [hot], { sky, faces: () => null })[0], share = now.light[0] / before.light[0];
+    assert.ok(shown(before.light[0]) > most, 'too bright by the rule as it was');
+    assert.ok(share < 1 && shown(now.light[0]) <= Math.max(most, shown(dazzles)) * 1.0001, `held: ${shown(now.light[0]) / most}`);
+    // (A planet as bright as Venus is not touched, under any sky.)
+    assert.deepEqual(of(at, [cool], { sky, faces: () => null }), of(at, [cool], { sky }));
+  }
+});
+
+test('no point of light is more than the picture it is drawn into can hold, in any colour, wherever it stands and whatever the lens; those that were not are as they were (D1208)', () => {
+  // (As shaders.ts STARS_VS draws it at the picture's own size: a spot of 0.7 dots, by the sky's law.)
+  const middle = (p: { to: Vec3; light: Vec3 }, c: ReturnType<typeof lookAt>, law: { k: number; invAt: number; power: number; floor: number } | null) => {
+    const k = (2 * Math.tan((c.fov * Math.PI) / 360)) / 1916, n = len(p.to), z = (p.to[0] * c.fwd[0] + p.to[1] * c.fwd[1] + p.to[2] * c.fwd[2]) / n, e = 0.2126 * p.light[0] + 0.7152 * p.light[1] + 0.0722 * p.light[2];
+    return p.light.map((v) => (v / (k * k * z ** 3) / (2 * Math.PI * 0.49)) * (law ? Math.max(law.floor, law.k * (e * law.invAt) ** law.power) : 1));
+  };
+  let held = 0, let_ = 0;
+  for (const law of [null, { k: 9.66, invAt: 23095, power: 0.592, floor: 0 }, { k: 3.5e-5, invAt: 23095, power: 0.592, floor: 1 }])
+    for (const fov of [84, 58, 3]) for (const [far, R] of [[4e6, 5800], [6e6, 2400], [9e7, 6371], [2e9, 6371]]) for (const own of [true, false]) {
+      const red = ball(2, [-AU + 0.6 * far, far, 0.2 * far], R, { albedo: 0.3, hue: [1, 0.7, 0.3] }), c = lookAt([-AU, 0, 0], [-AU + 0.2 * far, far, 0], [0, 0, 1], fov);
+      const [p] = bodiesFrame(ask({ suns: [sun], balls: [red] }, { cam: c, open: true, sky: { gain: 1, law }, ...(own ? { faces: () => null } : {}) })).points;
+      if (!p) continue;
+      const top = Math.max(...middle(p, c, law)); assert.ok(top <= 60001, `${top}`); near(p.light[1] / p.light[0], red.hue[1] / red.hue[0], 0.25, 'its own colour');
+      if (top > 59999) held++; else let_++;
+    }
+  assert.ok(held > 3 && let_ > 10, `${held} held, ${let_} as they were`);
 });
 
 test('the shadows of a frame: on the world first, then its rings, then the balls drawn (D1135)', () => {
@@ -100,7 +134,7 @@ test('the block the card is given holds every number at the place the drawing re
   const front = ball(2, [-100000, 0, 0], 2250, { hue: [1.1, 1, 0.8] }), giant = ball(3, [330000, 90000, 0], 66000, { albedo: 0.5, surface: 'soft' });
   const c = lookAt([0, -900000, 0], [0, 0, 0], [0, 0, 1], 60), f = bodiesFrame(ask({ suns: [sun], balls: [front, giant] }, { cam: c, ring: rings }));
   const b = bodiesBlock(f), x = new Float32Array(b), n = new Int32Array(b), row = (r: number) => [...x.subarray(4 * r, 4 * r + 4)];
-  assert.equal(b.byteLength, BLOCK_BYTES); assert.equal(BLOCK_BYTES, 7536);
+  assert.equal(b.byteLength, BLOCK_BYTES); assert.equal(BLOCK_BYTES, 8048);
   assert.deepEqual([...n.subarray(0, 8)], [f.balls.length, f.shades.length, f.onWorld, f.onRings, f.lamps.length, 1, 1, 0]);
   f.balls.forEach((q, i) => { near(row(ROWS.ballC + i)[3], q.R, 1e-2); near(row(ROWS.ballCol + i)[0], q.col[0], 1e-6); assert.equal(row(ROWS.ballCol + i)[3], q.rock ? 1 : 0); near(row(ROWS.ballE + 3 * i)[1] / q.suns[0].E[1], 1, 1e-6); });
   f.shades.forEach((s, i) => { near(row(ROWS.shadeB + i)[3], s.Rb, 1e-2); assert.deepEqual([...n.subarray(4 * (ROWS.shadeOn + i), 4 * (ROWS.shadeOn + i) + 3)], [s.sun, s.on, s.air ? 1 : 0]); near(Math.hypot(...row(ROWS.shadeU + i).slice(0, 3)), 1, 1e-6); });
@@ -124,7 +158,7 @@ test('the places of the block are those of the drawing\'s own text, without face
     ['shadeS', 'shadeS'], ['shadeB', 'shadeB'], ['shadeU', 'shadeU'], ['shadeOn', 'shadeOn'], ['lampTo', 'lampTo'], ['lampE', 'lampE'], ['ring', 'ringLit'], ['corona', 'corona']];
   const plain = told('planetBalls'), worn = told('inventedBalls');
   for (const [k, n] of names) { assert.equal(ROWS[k], plain.at[n], `${k} without faces`); assert.equal(WORN_ROWS[k], worn.at[n], `${k} with faces`); }
-  for (const [k, n] of [['turn', 'ballTurn'], ['deep', 'ballDeep'], ['to', 'ballTo']] as const) assert.equal(WORN_ROWS[k], worn.at[n], k);
+  for (const [k, n] of [['turn', 'ballTurn'], ['deep', 'ballDeep'], ['to', 'ballTo'], ['rings', 'ballRing'], ['ringsCol', 'ballRingCol']] as const) assert.equal(WORN_ROWS[k], worn.at[n], k);
   assert.equal(16 * worn.row, BLOCK_BYTES); assert.ok(BLOCK_BYTES <= 16384, 'as much as every card takes');
   // Twenty moons in the picture, all wide enough for balls.
   const many = Array.from({ length: 20 }, (_, i) => ball(100 + i, [300000 + 4000 * i, 30000 * (i % 5) - 60000, 30000 * Math.floor(i / 5) - 45000], 3000 + 150 * i));
@@ -135,6 +169,9 @@ test('the places of the block are those of the drawing\'s own text, without face
   const even = bodiesFrame(ask({ suns: [sun], balls: many.slice(0, 3) }, { cam: lookAt([0, 0, 0], [1, 0, 0], [0, 0, 1], 60), open: true, even: true }));
   for (const q of even.balls) { near(q.lamp!.to[0] * q.c[0] + q.lamp!.to[1] * q.c[1] + q.lamp!.to[2] * q.c[2], -len(q.c), 1e-3 * len(q.c)); near(q.lamp!.E[1] / q.suns[0].E[1], fillLight(0), 1e-6); }
   assert.ok(fillLight(0) > 0.03 && fillLight(0) < 0.12 && fillLight(0.15) < fillLight(0.08) && fillLight(0.3) === 0);
+  // (D1207) A world with air has a thin lit rim, also behind its face; one whose look has its air off has none.
+  const airy = (airOff?: true) => bodiesFrame(ask({ suns: [sun], balls: [ball(1, [300000, 0, 0], 6000, { surface: 'soft' })] }, { cam: lookAt([0, 0, 0], [1, 0, 0], [0, 0, 1], 60), open: true, faces: () => ({ layer: 0, turn: [1, 0, 0, 0, 1, 0, 0, 0, 1], air: [0, 0, 0], came: 1, ...(airOff && { airOff }) }) })).balls[0].rim;
+  assert.ok(airy() > 0); assert.equal(airy(true), 0);
   const x = new Float32Array(bodiesBlock(own, true));
   own.balls.forEach((q, i) => { near(x[4 * (WORN_ROWS.ballC + i) + 3], q.R, 1e-2); assert.equal(x[4 * (WORN_ROWS.turn + 3 * i) + 3], q.face!.layer); assert.equal(x[4 * (WORN_ROWS.turn + 3 * i + 1) + 3], 1); });
 });

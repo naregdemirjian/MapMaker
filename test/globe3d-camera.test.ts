@@ -137,3 +137,29 @@ test("the Moon's heights and the star map are read back as they were packed", as
   assert.equal(starLight(255), 2 ** 10);
   await assert.rejects(decodeMoonHeights(new Uint8Array(16), (z) => z), /not in the expected form/);
 });
+
+test('rings just given to a world are brought into view where they cannot be seen, whole and from the side their star lights; where they are seen the camera stays (D1209)', () => {
+  const edge = (v: C.View, outer: number, aspect: number) => {
+    // (The outer edge all round: how far out it lies in the picture, 1 its side or its top.)
+    const right = C.rightOf(v), t = Math.tan((v.fov * Math.PI) / 360); let most = 0;
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 36) * Math.PI, to = [outer * 6371 * Math.cos(a) - v.pos[0], outer * 6371 * Math.sin(a) - v.pos[1], -v.pos[2]] as [number, number, number], ahead = dot(to, v.fwd);
+      assert.ok(ahead > 0); most = Math.max(most, Math.abs(dot(to, right)) / (ahead * t), (aspect * Math.abs(dot(to, v.up))) / (ahead * t));
+    }
+    return most;
+  };
+  for (const aspect of [0.7, 1, 2]) for (const [inner, outer] of [[1.4, 2.3], [1.35, 1.6], [2, 4]]) for (const lon of [-170, 0, 77]) for (const lit of [1, -1, 0]) {
+    // From their very edge; from low over the ground, down at it; from far off, in their plane.
+    for (const from of [C.overPlace(lon, 0, 3.7 * 6371, 0, -90, 58), C.overPlace(lon, 3, 3.7 * 6371, 0, -90, 58), C.overPlace(lon, 48, 900, 30, -80, 74), C.overPlace(lon, -2, 60 * 6371, 0, -90, 58)]) {
+      const to = C.toSeeRings(from, inner, outer, aspect, lit)!;
+      assert.ok(to, 'it moves');
+      const [lo, la] = C.under(to), was = C.under(from)[1];
+      assert.ok(Math.abs(lo - lon) < 1e-6, 'over the same meridian'); assert.ok(Math.abs(la) >= 12 && Math.abs(la) <= 40);
+      assert.equal(Math.sign(la), lit || Math.sign(Math.round(was)) || 1, 'on the side that is lit');
+      const out = edge(to, outer, aspect); assert.ok(out < 1 && out > 0.15, `whole in the picture: ${out}`);
+      assert.equal(C.toSeeRings(to, inner, outer, aspect, lit), null, 'and there it stays');
+    }
+  }
+  // The planet as it opens, from the south, looked past, or with a wide lens: they are seen, nothing moves.
+  for (const v of [C.overPlace(20, 21, 2.6 * 6371, 0, -90, 58), C.overPlace(20, -30, 4 * 6371, 0, -90, 58), C.overPlace(20, 12, 5 * 6371, 0, -80, 58), C.overPlace(-60, 60, 2 * 6371, 0, -90, 84)]) assert.equal(C.toSeeRings(v, 1.4, 2.3, 1.2, 1), null);
+});

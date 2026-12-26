@@ -39,6 +39,30 @@ export function overPlace(lonDeg: number, latDeg: number, altKm: number, heading
   return orthonormal({ pos, fwd, up: add(scale(ahead, -Math.sin(p)), scale(up, Math.cos(p))), fov });
 }
 
+/** (D1209) How far off rings are whole in a picture (`aspect` times as wide as high), seen from about 21° over their plane: in radii of their outer edge. */
+export const ringsFit = (fov: number, aspect: number): number => { const t = 0.9 * Math.tan((fov * RAD) / 2), c = Math.cos(21 * RAD); return Math.max(Math.hypot(c, 1 / t), c + (Math.sin(21 * RAD) * aspect) / t); };
+/**
+ * (D1209) Rings just given to the world the camera is at (`inner`, `outer`: their edges in its radii), and where it goes for them to be
+ * seen, in a picture `aspect` times as wide as high. Null where they are: a quarter of them or more in the picture, and not from their
+ * edge. Else over the same meridian, on the side their star lights (`lit`: of their plane, 1 the north, -1 the south, 0 not known), and
+ * so far off that they are all in the picture.
+ */
+export function toSeeRings(v: View, inner: number, outer: number, aspect: number, lit = 0): View | null {
+  const [lon, lat] = under(v), right = rightOf(v), wide = Math.tan((v.fov * RAD) / 2), mid = ((inner + outer) / 2) * R_EARTH;
+  let seen = 0;
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 24) * Math.PI, to = sub([mid * Math.cos(a), mid * Math.sin(a), 0], v.pos), ahead = dot(to, v.fwd);
+    if (ahead <= 0 || Math.abs(dot(to, right)) > ahead * wide || Math.abs(dot(to, v.up)) > (ahead * wide) / aspect) continue;
+    // (Nor behind the world.)
+    const near = -dot(v.pos, normalize(to));
+    if (near < 0 || near > len(to) || dot(v.pos, v.pos) - near * near > R_EARTH * R_EARTH) seen++;
+  }
+  if (seen >= 12 && Math.abs(lat) >= 5) return null;
+  const side = lit || Math.sign(lat) || 1, fov = Math.min(70, Math.max(40, v.fov)), far = Math.max(outer * ringsFit(fov, aspect), aspect / (0.8 * Math.tan((fov * RAD) / 2)));
+  const over = lat * side >= 12 && lat * side <= 24 ? lat : 21 * side;
+  return overPlace(lon, over, (Math.min(3 * far, Math.max(far, len(v.pos) / R_EARTH)) - 1) * R_EARTH, 0, -90, fov);
+}
+
 /** The place reached from a place by going `dist` degrees along the globe on a bearing (degrees from north). */
 export function travel(lonDeg: number, latDeg: number, bearing: number, dist: number): [number, number] {
   const p1 = latDeg * RAD, l1 = lonDeg * RAD, th = bearing * RAD, d = dist * RAD;

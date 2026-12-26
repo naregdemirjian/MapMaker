@@ -3,6 +3,7 @@
 // placed but not drawn: the globe draws them upright over the sphere. Maps of the Earth on the Earth (its shape, relief
 // and coasts are the real Earth's); (D447) maps of an invented planet on that planet. In the app's own bundle: the
 // globe's knows nothing of the app.
+import { contentRevision } from '../domain/globe-look.ts';
 import { store } from './store.ts';
 import { MapRenderer, EXPORT_QUALITY, type PassName, type RenderOptions } from '../render-engine/map-renderer.ts';
 import type { Camera } from '../render-engine/camera.ts';
@@ -10,10 +11,12 @@ import { defaultShot } from '../presentation/sequence.ts';
 import { basemapFor, terrainFor, frameSetup, preloadShot, type ExportPassDef } from '../presentation/export-driver.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
 import type { World } from '../world-model/world.ts';
-import { terrainSourceOf } from '../world-model/world-settings.ts';
+import type { MapSpaceRow, TableName } from '../world-model/schema.ts';
+import { terrainSourceOf, worldSettings } from '../world-model/world-settings.ts';
+import { exportTerrain, viewLook } from './map-views.ts';
 import type { MapPicture } from '../globe3d/settings.ts';
 import { borderPlay } from './border-play.ts';
-import { drawnWithLooks, looksKey, looksMoment } from './disaster-globe.ts';
+import { drawnWithLooks, globeLooks, looksKey, looksMoment } from './disaster-globe.ts';
 import { planning } from './plan/turn.ts';
 import { pictureSize } from './globe-boxes.ts';
 import { isInventedMap } from './globe-planet.ts';
@@ -23,7 +26,7 @@ export { flatToLonLat, pictureSize } from './globe-boxes.ts';
 /** What each picture draws of the map (its names are placed in every one, and drawn by the globe). */
 export const PICTURE_PASSES: Record<MapPicture, PassName[]> = {
   map: ['background', 'terrain', 'graticule', 'land', 'fills', 'borders', 'fields', 'features', 'cities', 'labels'],
-  fills: ['fills', 'borders', 'cities', 'labels'],
+  fills: ['fills', 'borders', 'fields', 'cities', 'labels'],
   lines: ['borders', 'cities', 'labels'],
 };
 
@@ -62,10 +65,40 @@ export function playMoment(): boolean {
   return (!!moment && !moment.rests) || !!looks;
 }
 
+/** (D1205) Whether the map is worked on with its relief (the Terrain view), and so shows it on the globe. (Asked again and again: worked out once for the map's settings and the views chosen.) */
+let relief: { row: MapSpaceRow; kept: unknown; on: boolean } | null = null;
+function withRelief(row: MapSpaceRow | undefined): boolean {
+  if (row && (relief?.row !== row || relief.kept !== store.keptViews)) relief = { row, on: store.flatView(row.id, false) === 'terrain', kept: store.keptViews };
+  return !!row && relief!.on;
+}
+const workedOn = new WeakMap<World, { row: MapSpaceRow; world: World }>();
+/**
+ * (D1205) The map as it is worked on, for its picture on the globe: with its relief when it is seen in the Terrain view. (The
+ * pictures are drawn as a shot's are, which show what the map keeps for its presentation and exports: a map worked on in Terrain
+ * came out plain and dull on the globe. One whose shots show the relief keeps it, in the plain view too, as before.) Read only:
+ * the project is as it was.
+ */
+export function asWorkedOn(world: World, id: string): World {
+  const row = world.get('map_space', id);
+  if (!row || !withRelief(row) || exportTerrain(row)) return world;
+  const kept = workedOn.get(world);
+  if (kept?.row === row) return kept.world;
+  const set = worldSettings(row), own = { ...row, settings: JSON.stringify({ ...set, terrain: viewLook(row), show: { ...set.show, export: { ...set.show?.export, terrain: true } } }) };
+  const view = Object.create(world) as World;
+  view.get = ((table: TableName, k: string | number) => (table === 'map_space' && k === id ? own : world.get(table, k))) as World['get'];
+  view.all = ((table: TableName) => (table === 'map_space' ? world.all(table).map((r) => (r.id === id ? own : r)) : world.all(table))) as World['all'];
+  view.rows = ((table: TableName) => (table === 'map_space' ? view.all(table) : world.rows(table))) as World['rows'];
+  // (Its own by its revision, as a shot's is, shot-looks.ts: what is kept of the project's pictures is not taken for it.)
+  Object.defineProperty(view, 'revision', { get: () => world.revision + 0.75, enumerable: true, configurable: true });
+  workedOn.set(world, { row, world: view });
+  return view;
+}
+
 /** What the map shows now: its pictures are drawn again when this changes. */
 export function mapContentKey(): string {
   const e = store.engine;
-  return `${store.projectId}|${store.world?.revision ?? 0}|${e?.revision ?? 0}|${store.branch}|${store.spaceId}|${store.time.day}|${store.time.ms}${planned ? `|${planned.key}` : ''}${moment ? `|play-${moment.seconds.toFixed(3)}` : ''}${looksKey(looks)}`;
+  // (D1200: a world's look on the globe is none of its map's: a change of it draws nothing of the map anew.)
+  return `${store.projectId}|${store.world ? contentRevision(store.world) : 0}|${e?.revision ?? 0}|${store.branch}|${store.spaceId}|${store.time.day}|${store.time.ms}${planned ? `|${planned.key}` : ''}${moment ? `|play-${moment.seconds.toFixed(3)}` : ''}${looksKey(looks)}${withRelief(store.world?.get('map_space', store.spaceId)) ? '|relief' : ''}`;
 }
 /** (D1014) Whether a picture's key is of the map open now (whatever its date and its changes). */
 export const ofMapOpen = (key: string): boolean => { const k = key.split('|'); return k[0] === String(store.projectId) && k[4] === store.spaceId; };
@@ -85,6 +118,8 @@ export interface FlatMap {
   ms: number;
   /** (D1012) The drawer that drew it, where one is kept for the pictures after it. */
   by: Drawer | null;
+  /** (D1205) Whether disasters' signs or words are on it. */
+  signs: boolean;
 }
 
 /**
@@ -98,13 +133,14 @@ export const newDrawer = (): Drawer => ({ renderer: new MapRenderer(), canvas: n
  * Draws the map open in the project (at History's date, on the timeline being viewed) as a flat picture of a box:
  * `kind` says what of it, `perRad` how sharp, `unit` how large its lines and names are (1 as on a map 1,920 wide);
  * `by`: a drawer kept for the pictures after it (none: this one alone); (D1167) `wanted`: whether it is still asked for once
- * what it is drawn from is there. Null when the map cannot go on the globe, or the picture is no longer wanted.
+ * what it is drawn from is there; (D1205) `signsLarger`: the disasters' signs and words so many times as large as `unit` says.
+ * Null when the map cannot go on the globe, or the picture is no longer wanted.
  */
-export async function drawFlatMap(kind: MapPicture, box: [number, number, number, number], round: boolean, perRad: number, unit: number, most = 16e6, by: Drawer | null = null, wanted: () => boolean = () => true): Promise<FlatMap | null> {
+export async function drawFlatMap(kind: MapPicture, box: [number, number, number, number], round: boolean, perRad: number, unit: number, most = 16e6, by: Drawer | null = null, wanted: () => boolean = () => true, signsLarger = 1): Promise<FlatMap | null> {
   if (globeMapProblem('earth') && globeMapProblem('invented')) return null;
   const t0 = performance.now();
   const key = mapContentKey(), noted = planned, played = moment, ours = looks;
-  const world = store.world!, engine = store.engine!, spaceId = store.spaceId, time = store.time;
+  const spaceId = store.spaceId, world = asWorkedOn(store.world!, spaceId), engine = store.engine!, time = store.time;
   const size = pictureSize(box, round, perRad, most);
   const b: [number, number, number, number] = round ? [-180, box[1], 180, box[3]] : box;
   const lonMid = (b[0] + b[2]) / 2, latMid = (b[1] + b[3]) / 2;
@@ -128,7 +164,7 @@ export async function drawFlatMap(kind: MapPicture, box: [number, number, number
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
   renderer.quality = { ...EXPORT_QUALITY };
   renderer.caching = by ? 'always' : 'off';
-  drawnWithLooks(ours, !!played, () => renderer.render(ctx, view, noted?.world ?? world, noted?.engine ?? engine, spaceId, t, { ...options, moving: false, holdNames: false, fillAround: false, textsApart: true, plan: noted?.plan, ...(played ? { transitions: played.transitions, mediaSeconds: played.seconds } : {}) }));
+  drawnWithLooks(ours, !!played, () => renderer.render(ctx, view, noted ? asWorkedOn(noted.world, spaceId) : world, noted?.engine ?? engine, spaceId, t, { ...options, moving: false, holdNames: false, fillAround: false, textsApart: true, ...(signsLarger !== 1 ? { signsLarger } : {}), plan: noted?.plan, ...(played ? { transitions: played.transitions, mediaSeconds: played.seconds } : {}) }));
   drewLast = renderer;
-  return { key, kind, canvas: size, picture: canvas, box: b, round, perRad: size.perRad, renderer, unit, ms: performance.now() - t0, by };
+  return { key, kind, canvas: size, picture: canvas, box: b, round, perRad: size.perRad, renderer, unit, ms: performance.now() - t0, by, signs: globeLooks.last.symbols + globeLooks.last.names > 0 };
 }

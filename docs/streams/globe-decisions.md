@@ -3,6 +3,207 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1212. The globe says that your map is on its way (26 December 2026)
+
+**Why.** One picture of the Windows check said "Shown as Your map" and showed the photograph. The globe has always been there first and the map drawn for it
+right after: here 2 s later for most maps, 12 s for one with its relief (before this step 15 s), and nothing on the globe told so. The map just popped up.
+**What.** "Drawing your map…" under the buttons, from when the globe is there until the map lies on it. Not while the date moves, nor when the globe is
+opened again (the map is kept). A drawing that fails or is given up takes the line away.
+**Checked** in the app: opened first, opened again, another map, the photograph and back, the date moved: the line stands exactly while the map is missing.
+**What the wait is**: the drawing of the ground by the graphics card, which here is the processor. That a real card is much faster there is a guess.
+**Not kept**: holding the loading page until the map is there: the globe can be turned meanwhile, and a slow map would hide it for long.
+
+### D1211. No bright hairline inside the rings from afar (26 December 2026)
+
+**Why.** Seen in the Windows check's picture of a planet with rings: a fine bright line along their inner edge, apart from them.
+**The cause.** The picture of Saturn's rings is clear for its first 108 of 2,048 dots, and the file holds white under them. The smaller copies the card
+makes of it (what is seen from afar) mixed that white into the faint ring beside it: 0.076 where 0.001 belongs.
+**What.** Before those copies are made, the clear dots take the colour of the ring beside them (`clearStart`, `assets.ts`). No drawing program changed.
+**Checked**: two ringed planets of one's own from afar, before beside now: the line is gone, all else as it was. Saturn: 171 to 577 dots of a still differ,
+by 3 of 255 at most: not to be seen. One new test.
+**The Windows check** failed once at D1209, by its own new part: that left the "Worlds" list shut, the pictures after it were wider, and the Earth filled
+92.5 % of one that may be 90 % full. The part opens the list again at its end; no mark was changed.
+
+### D1210. The credits name what a whole system shows (26 December 2026)
+
+**Why.** The picture of the rings and the Earth's clouds have a maker who is to be named (Solar System Scope, CC BY 4.0). The credits under "Pictures and
+films" went by the world the camera is at: with rings each world's own (D1200), nobody was named from outside a system, or where a ringed planet
+stands in another's sky; nor for the real Earth in a system of one's own (since D1187).
+**What.** Named wherever any world of the system wears rings, and where one of its worlds is a map of the real Earth.
+**Checked** in the app: a system with ringed planets from outside and at a moon without rings; one with the Earth; one with neither.
+
+### D1209. Rings ticked come into view; standing on a planet with the worlds drawn large; both in the Windows check (26 December 2026)
+
+**Why.** Made for the Windows check, a try to give rings to a planet the camera stands level with: the tick gave a hairline. A user would think
+nothing had happened. And with "Enlarged" chosen no planet offered "Stand here": drawn large, it counted as too large to have a ground.
+**What.**
+- **"Rings" ticked where they cannot be seen** (from their edge, 5° or less over their plane; or less than a quarter of them in the picture, as from
+  low over the ground): the camera glides to where they are whole, over the same meridian, about 21° over them on the side their star lights
+  (`toSeeRings`, `camera.ts`). Where they are seen it stays, also where they run out of the picture at the sides. Undo and a second window move nothing.
+  With "Enlarged" the system is told anew when a world gets rings, and that broke the glide off after half a second: a glide at a world goes on now
+  (`setOwnSystem`), as a flight did.
+- How far off rings are whole (`ringsFit`) now counts their near edge, the lens and a wide picture; the arrival at a ringed world goes by it too
+  (a few percent further off).
+- **"Stand here" with "Enlarged"**: whether a world has a ground goes by its own size (`ownR`). Down there the sizes are true, as D1204 meant; on the
+  way up they stay so until the camera is back where it was (set back at once, they had ended the way up just over the ground).
+- **In History a click on the globe that meets no border offers "Stand here" too** (found by the check, which runs there: the note on how to move
+  promised it, and nothing came; a click that closes a border's box only closes it).
+- **The Windows check gives a planet of an own system rings** by the panel, in a colour nothing else has, and counts it: at the planet, from outside
+  among the others, from its ground; the look must be that planet's alone, "Back up" lead back (`e2e/globe-rings-card.ts`; alone: `GLOBE_ASKED=rings`).
+**Checked** in the app: ticked level with the rings, from 1,000 km over the ground, on a planet's own globe; stood on two planets under
+"Enlarged" and back up: the same height to four figures; in History a border, empty land beside it, Esc, a border again: each click does its own
+(the Borders area's test on the globe: 7 of 7).
+
+### D1208. What the proof of step 8 found, and mended (26 December 2026)
+
+**Why.** The mark: untouched worlds the same dot for dot, a project from before opened, the user's own way walked.
+**Found and mended.**
+- **Under "True brightness" a hot planet right by its star stood there as a red glow with a black dot in it.** The picture points of light are first
+  drawn into holds numbers up to 65,504 (half floats); that planet's point passed it, since D1206 in red before the other colours. (Before, in all
+  colours at once, which looked like a white glow of the star's.) The middle of no point passes 60,000 now (`heldPoint`, `bodies-frame.ts`), whatever
+  the camera, the lens and the place in the picture; every other point is as it was, number for number.
+- **"Rings…" came so near that the rings, once ticked, ran out of the picture.** At a planet without a map, which can wear nothing else, the camera
+  comes as far as rings need. A world with a map is come to as before: there one wants to see its ground too.
+**Checked.** An old project with a look set in its browser before this step (green sea, orange land, more haze), opened with the app now: a lone planet from
+two places, two worlds of an own system and the Earth: the same dot for dot; then rings given to one of its planets: the others the same dot for dot.
+16 stills of untouched worlds of own systems (one and two suns, moons, an Earth) against the app before: the same dot for dot, but three dots by 1
+of 255 in one; the Earth and the real planets, 18 stills: the same dot for dot. A project made now, opened with the app before: no fault, the looks not read, and still there after that app changed these maps.
+From an empty project to rings again: 10 clicks, 2 of them from the finished planet.
+
+### D1207. The look's panel shows only what the look shown can show; a look kept by name is the planet's alone (26 December 2026)
+
+**Why.** The panel (D1203) was looked at for every kind of world, and every setting tried by itself under every "Shown as": a control that
+changes no dot is a question the user must ask.
+**What.**
+- **Under "Your map" and Atlas** the colours of sea and land, clouds, city lights, night glow and the sea's shine change nothing, and are
+  not offered; one line says that they show in Photo. In Glass, which shows the map's lines alone, none of a planet's look shows, and one
+  line stands in its place. Nothing that is set is touched by it.
+- **"Looks kept"** keeps the planet's own look alone. It kept the light and the camera too, so that putting one planet's look on another
+  moved the camera's settings. A look kept before this step does as it did.
+- **A planet whose air is switched off** has no thin lit rim from afar either. **An Earth in a system of one's own** takes the colours of
+  its look also seen from its moon: its small picture has its clouds on it, which are told apart by their grey and stay white.
+- A star's camera path is called "Round the star".
+**Checked.** Every setting of the look tried one by one under Photo, Your map, Atlas, Tint and Glass, two pictures compared dot by dot; the
+panel at full length for the Earth, Saturn, Mars, Mercury, own planets with and without a map. Standing on Mercury (black sky, the Sun with its
+rays). Plan mode: a click there writes a note, and "Stand here" is not offered. Two new tests. No drawing program changed.
+**Known.** The clouds on the Earth's small picture are found by a rule, not known: under a strong colour the pale deserts come out a shade too pale
+from afar (looked at: the whole picture under three looks).
+
+### D1206. "Make the film" tried at every kind of place, and what was wrong there (26 December 2026)
+
+**Why.** The brief's point 6. Tried by short films, their frames looked at: a ringed planet of one's own (still, round it, the
+low orbit, from the ground), a giant without a map, a star, the whole system, a star map and a galaxy further out, the two
+ways out; the real Mars, Saturn and the solar system from far; the Earth. **The films themselves were sound everywhere.**
+**What was wrong, and is mended.**
+- **The right half of the button "Pictures and films" took no click** with the map alone in its window: the window's own row
+  of tabs lies over it, unseen. The globe's buttons stand over that row now; the row still comes at the map's edge.
+- **What is offered**: from the ground only the still camera (round the world at the height of one's eyes makes no sense; the
+  Camera menu leaves that path out there too); at a star map or a galaxy "Round (its name)", not "Round the system", no "Out
+  to" the map one is already at, and no clock, which moves nothing there.
+- **A planet right by its star glowed like a second sun** when seen from the star: its point of light had no upper bound, as
+  the ball that takes over from it has. It is held to that now, in systems of one's own, where it is brighter than any planet
+  of a night's sky (magnitude -8); every other point is as it was, number for number.
+- **From the ground of Mars** the day's sky was full of stars, and had a fine check pattern (neighbouring dots 11 of 255 apart).
+  The stars go out under thin, dusty air too; a ray from the ground takes all its steps through the air (5 apart: not seen
+  any more at full size). The fingerprints of the frames from low in the air are renewed: of 376 frames compared one by one
+  nothing differs but how strongly the stars are drawn by day.
+**Checked.** Two new tests. No drawing program changed. Not tried: a long film at full size on a real card.
+
+### D1205. "Your map" on the globe is the map as you work on it, and disasters can be read from afar (26 December 2026)
+
+**Why.** Disasters' four wishes for step 8 (their D13010). The one that matters: "Your map" was darker than the flat map.
+**The cause.** The globe's picture of the map is drawn as a shot's is, and a shot shows the relief only where the map keeps
+it for its presentation and exports. A map worked on in the Terrain view came out plain and dull on the globe: its land at
+0.82 of the flat map's light and its sea at 0.76 (387 places over Europe). Nothing was wrong with the lamp.
+**What.**
+- **The relief of the Terrain view is on the globe** (`asWorkedOn` in `globe-map.ts`: the project read with it, nothing
+  written). Now 0.996 and 1.013 of the flat map's light, 4.6 to 5.7 of 255 apart. A map whose shots show the relief keeps
+  it in the plain view too, as before; one worked on plain is as it was.
+- **Disasters' signs and words from afar**: on the picture of the whole world twice as large (`signsLarger`), so that with
+  the whole globe in view they are as large as on the flat map (they were 0.45 of it, specks); nearer than some 14,000 km
+  the closer picture is asked for earlier where there are any (from 0.75 of the whole one's sharpness, not 1.3).
+- **The Atlas look shows disasters and conditions**; Tint washes them over the photograph as it does all of the map.
+**Their four, judged.** (1) Signs over the globe as the names are: done halfway, as said: they lie on the ground, slanted
+near the rim; upright ones need a way in their drawing to leave the signs out of the map's picture (`disaster-draw.ts`,
+theirs: a wish back to them). (2) Darker: found and mended. (3) Atlas and Tint: done; Photo shows no map by its nature,
+Night lines and Glass draw borders alone. (4) A thousand strikes playing: here 23 pictures in 14 seconds, each held 100 ms,
+of which 75 the drawing card's (software here) and 40 ours at most: nothing to mend on our side; not measured on a card.
+**Shared file**: `map-renderer.ts`, one setting and its use in the call of the disasters' drawing.
+**Checked.** "Your map", Atlas and Tint of the Earth and of an own planet, without disasters and worked on plain: the same
+dot for dot as before this step. With the relief on, the closer picture takes the drawing card's time (5 seconds in software
+here, our own code 0.1); as it did for maps whose shots had it. One new test.
+
+### D1204. Standing on a world, and only the views that fit it (26 December 2026)
+
+**Why.** The brief's point 4: "a click on a place, then 'Stand here'": the sky from there with its suns, moons and rings overhead. The camera
+could be scrolled down to the ground, but looked at it, not out, and the hand turned the globe.
+**What.** A click on the ground (or a right click; in History, where a click is for the borders, the right one) marks the place with **Stand
+here**; or "Go to › Stand on the ground…" and a click. The camera comes down and looks to what there is to see: the rings' arc toward the
+equator (near it, along them), else the widest world in the sky, else the sun (`src/globe3d/stand.ts`). There a drag turns the sky, the
+horizon level, and the wheel is the lens (84° at first, 100° to 2.5°); a notch past the widest, R or **Back up** goes back to the view
+before. The clock's row stands open and says where the sun is ("Asta 16° up in the east"). While standing: true sizes, the star's own light
+(from Map, Atlas or Glass) and no orbit lines; nothing of that is kept, and what was set is shown again on leaving. It works on the
+Earth, Mercury, Mars, planets and moons with a map, and bodies without one up to 20,000 km radius; not on stars, Venus and giants. Scrolled
+down by hand, the camera is as it was.
+**By day the air hides the stars** for a camera low in it (`starsByDay`): before, stars and Milky Way stood in a blue sky, also in the
+partial phase of an eclipse. From space (the Earth: 65 km up), by night, without air, in totality and with the camera "Everything visible": as before (376 kept views
+compared number by number: nothing but these stars differs; the fingerprints of the 50 seen from the ground by day renewed).
+**The menus.** Under the lamp (Map, Atlas, Glass) "Night side", "Earth and Moon" and "Sunrise" are not offered (there is none: looked at); nor
+"Sunrise" where a planet's air is off. Bodies without a map keep "The whole of …"; from their ground the others can be turned to.
+**Checked** in the app at 1,916 × 1,118: Tirra (rings by day, dusk and in the planet's shadow at night), Pim without a map, Cinder with its
+giant sun, the Earth; click, right click, menu, Esc, drag (the sky stays under the pointer), wheel, W, R, "Back up"; "Your map" and what is
+kept on the computer the same afterwards; a total eclipse of the Sun and one of the Moon from the ground as before. Tests: 7.
+
+### D1203. The look's panel in order: your planet, light and sky, camera, names (26 December 2026)
+
+**Why.** The user asked how to add rings: they were the fifth thing down, their heading at the panel's far right, away from its tick (a fault of ours:
+so stood "Clouds" and "The air"). And with the panel open "Shown as" went away, which the panel's own words send one to.
+**What.** Four groups that fold, as in Properties (what is folded is remembered): the world shown, by its name (**Rings first**, Ground, Clouds, Air);
+Light and sky; Camera; Names. Its tick stands on each part's heading, and what is in it shows while it is on. Folded: the camera's glare, glow and grain,
+the faint stars, and "Keep this look for other planets" (open where looks are kept). A line says that the look is kept with its map and that Undo takes a
+change back. The one button "Reset the look" is two: a planet's look is the user's work now and does not go with the camera's settings.
+"Shown as" stays over the globe, and the bar there is as wide as what is chosen, so it keeps to one line beside the open panel. The panel's × lay
+under the window's own tabs on a lone map and could not be clicked: it lies over them now.
+**No ready looks for the camera were made**: its three ways (As the eye, True brightness, Everything visible) are that already. No setting is gone, and
+every handle of the tests is kept. A planet's panel without rings is about 1,000 dots high, it was 1,272 (some 900 show at once at the user's
+size): under the fold now are only the names.
+
+### D1202. Rings found where a planet is made (26 December 2026)
+
+**Why.** The way was View, Globe, "Globe look…", scroll, tick: nothing where the planet is made says that it can have rings.
+**What.** One button, "Rings…" at a planet or moon without a map and "Rings, colours, air…" at one with a map: under the facts of the body chosen in a
+solar system of the user's own, and with a made planet's own map in Properties. It opens the globe at that world with its look beside it, the rings first.
+"Find…" knows it too ("add rings"). With the whole system in view, or at a star, the look's panel says that every world has its own and flies to the one
+chosen there; "Light here" is left out there (it gave the light at the star's own skin, 46,200 times the Earth's: a fault).
+**Counted, from an empty project**: 8 clicks to a star with a planet, then 2 to its rings ("Rings…", the tick). Walked in the app before this step: that
+planet could have none at all, as it had no map; one with a map took 4 (View, Globe, "Globe look…", the tick, fifth thing down), and every planet got them.
+**Shared files**: one line and its import in `OwnSystem.tsx` (area 5) and `Properties.tsx`, one command and two imports in `commands.ts`.
+**Not kept**: a tick for rings in the system's own form: its flat drawing shows no rings of the user's own yet (a wish, on that area's page).
+
+### D1201. Own rings look the same from near and far, and are lit in every season (26 December 2026)
+
+**Why.** The first rings given to a planet were nearly black: an own planet's spring is on 1 January of each year or near it, its star then stands in the
+plane of the rings and lights neither side. True of Saturn too, but a user who ticks "Rings" sees nothing.
+**What.** The rings of the user's own worlds are lit as by a star at least 10° over their plane, and near it alike on both sides (`ringSun`). The real
+planets keep the true rule. Near and far rings are drawn by one rule now (`ringsOver`: soft edges as wide as a dot of the picture, before a hard edge that
+went in steps close to), and so is their shadow on the ground (`ringShade`), soft by the star's own width: with the star in their plane it was a row of dots.
+A flight to a world with rings comes to their lit side, some 21° over them, far enough to have all of them in view.
+**Checked**: 30 of the 50 programs are letter for letter as before; the other 20 are the ten kinds that draw the user's own worlds, twice each.
+
+### D1200. Each planet has its own look, kept in the project with its map (26 December 2026)
+
+**Why.** "How do i actually add rings to my planet?": where one did, every planet got them, as the look was one setting of the globe, on this computer.
+**What.** What is a world's own (rings, colours of sea, land and sky, air, haze, clouds, relief, heat glow, city lights) is kept with its map
+(`globe.look` in the map's settings, only what differs from the plain look), so Undo takes it back, a copy of the map wears it too, and another computer
+shows it. What is the eye's (camera, exposure, glare, stars, clock, names, sizes) stays the globe's, on this computer. A world without a map keeps its look
+in its system's map, and its map takes it on when it is made. In an own system every world wears its own, from afar and in flight as well, rings and all
+(`ballRings`: rings round a ball, cut by it, with both shadows). A slider dragged is seen at once and is one step of Undo when let go.
+**What was set before**: a map made before this wears on the one look this computer had, frozen, until it is changed there; from then on that planet's whole
+look is its own. New maps start plain. Nothing changes by itself. One difference: rings set before now show on all those planets from afar too, not only
+on the one looked at. **The project's format number stays 18**: an older app opens the project and leaves the looks unread.
+**Checked**: 14 stills of an old project against the app before (own planets, a moon, two suns, the Earth, the Moon): the same dot for dot. Kept through
+closing and opening, Undo, Redo, a copy, a second window. Dragging a slider holds the page 16 ms at most. 13 new tests.
+
 ### D1192. Without a graphics card a flight no longer stands still; a place kept on the way out opens as it was (26 December 2026)
 
 **Why.** The check `globe` on Windows, where a processor draws, failed three times: on the way out, or on a flight between two worlds, the picture

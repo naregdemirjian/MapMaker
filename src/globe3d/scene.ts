@@ -10,6 +10,7 @@ import { ECLIPSE_SKY, FILM, GLOW_KEPT, HAZE_HIGH, NIGHT_SHOWN, type Film } from 
 import { starColour, adaptedColour, eyeGain, glowSeen, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, FACE_WHITE, FACE_EDGE, SPILL, DARK_LIT, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
 import { drawSuns, inOrder, partUp, trueColour, type SunsDrawn } from './suns.ts';
 import { hiddenBy, type Around, type Sun } from './bodies.ts';
+import { starsByDay } from './stand.ts';
 import { NO_BODIES, bodiesFrame, type BodiesAsk } from './bodies-frame.ts';
 import type { CameraKind } from './settings.ts';
 import { glowLight, glowPower } from './heat.ts';
@@ -207,7 +208,7 @@ export interface FrameOptions {
    * world's axes; no world is drawn in full (the frame's own is a speck behind the camera); the world drawn by itself, for its ball in
    * another frame; sizes enlarged; what the other worlds wear.
    */
-  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; fill?: number; starlight?: number | null; glareWide?: number; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics'];
+  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; fill?: number; starlight?: number | null; glareWide?: number; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics']; /** (D1200) ...and the rings round them. */ rings?: BodiesAsk['rings'];
     /** (D1189) So far out that nothing of it is left but the sky: the kind that drew the space round it on the way here (without its bodies), which goes on drawing. */
     left?: SceneKind } | null;
 }
@@ -313,6 +314,11 @@ export function makeFrame(o: FrameOptions): Frame {
   }
   if (around && several) corona = hiddenBy(around.balls, cam.eye, several[0]).corona;
   const look: Look = { ...DEFAULT_LOOK, ...o.look, coronaGain: Math.max(o.look?.coronaGain ?? 0, around ? 0 : corona) };
+  // (D1204) On the ground by day, under the world's air, the sky's stars are not seen ("everything visible" stays as it was).
+  if (light && atmosphere.on && !o.sunHidden) look.starGain *= starsByDay(atmosphere, cam.eye, () => (several ?? [{ at: Sun, R: Rstar }]).map((s) => {
+    const way = sub(s.at, cam.eye), toM = M && sub(M, cam.eye);
+    return { way, shows: (around ? hiddenBy(around.balls, cam.eye, s).lets : 1) * (toM ? 1 - cover(Math.asin(Math.min(1, s.R / len(way))), Math.asin(Math.min(1, A.R_MOON / len(toM))), angle(way, toM)) : 1) };
+  }));
   const lit = o.sunHidden ? 0 : 1;
   let E: Vec3, L: Vec3, cap = 0, contrast = 1, halo: Vec3 = [0, 0, 0], spill: Frame['spill'] = null, gain = 1, glare: Frame['glare'] = null, starsTrue: Frame['starsTrue'] = null;
   // (D1006) An invented star large in the picture: brilliance first. Its face is not held where its shapes show but
@@ -477,7 +483,7 @@ export function makeFrame(o: FrameOptions): Frame {
     around, suns: many ? many.lit : [{ s: { ...around.suns[0], at: Sun, R: Rstar }, E }], w, airy: atmosphere.on, cam, W, H, gain, day, S: light ? Math.max(0, light.S) : 1, sees,
     look: !light || !light.trueSky, white: light ? 3 : 0.55, pole: axes.pole, ring: look.ring && w.ring ? look.ring : null,
     self: o.bodies!.self, sky: { gain: look.starGain, law: starsTrue },
-    ...(light?.camera === 'eye' && light.eyeS !== undefined ? { eyeS: Math.max(1e-12, light.eyeS) } : {}), ...(o.system ? { open: o.system.open, alone: o.system.alone, even: o.system.even, fill: o.system.fill, faces: o.system.faces, pics: o.system.pics } : {}),
+    ...(light?.camera === 'eye' && light.eyeS !== undefined ? { eyeS: Math.max(1e-12, light.eyeS) } : {}), ...(o.system ? { open: o.system.open, alone: o.system.alone, even: o.system.even, fill: o.system.fill, faces: o.system.faces, pics: o.system.pics, rings: o.system.rings } : {}),
   }) : null;
   if (bodies?.shades.slice(0, bodies.onWorld).some((s) => s.Rb > 1.5 * w.R)) look.eclSky = 0;
   return {

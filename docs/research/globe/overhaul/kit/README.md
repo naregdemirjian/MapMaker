@@ -210,3 +210,16 @@ planet's map opened for the first time (`"view":"globe"`: the globe; `"look":"ma
 own thread by function, and how the frames came meanwhile, while its rivers were made as well; `ROOT=<another built copy>` before
 it for the app before a change. Its times hold for this machine and moment only: run the two copies one after the other, then the
 other way round.
+
+**Step 8 (use, D1200 to D1209).** Jobs for step 6b's photographer (`system/app/app.mjs`, `job.sh`: `{"run": "<script>", "out": "<folder>", "args": {…}}`;
+each script's first line says its `args`), in `use/`: `looks.mjs` gives looks to worlds by the panel, as a user does, and photographs them from places and at
+moments given, Undo and Redo between; `panel.mjs` the look's panel at its full length in one picture, for any world and any "Shown as"; `menus.mjs` what
+"Go to" and "Camera" offer at every world, further out and standing on the ground; `settings.mjs` changes the settings of a look one by one and says which
+change a dot of the picture under which "Shown as"; `films.mjs` makes short films by "Make the film" at the places given and lays their frames out;
+`ringtick.mjs` ticks Rings from views where they cannot be seen and says where the camera goes; `historyclick.mjs` clicks the globe in History, on a border
+under a change and beside it. The Windows check's part on rings, here in the desktop shell: `GLOBE_ASKED=rings GLOBE_ANGLE=swiftshader
+GLOBE_READY_LIMIT=600 xvfb-run -a node e2e/globe-direct3d.e2e.ts` (two minutes; if nothing is said in the first 15 seconds the test driver has
+missed the window: start it again). By itself:
+`node docs/research/globe/overhaul/kit/use/walk.mjs <root of a built copy> <out> <port>`: from an empty project to a planet with rings, each click counted,
+a picture at every step. (Alone, a world's look set by `window.__globe.set` lasts until the project next changes; in a system it does nothing: go by the
+panel, or `setLooks`.)

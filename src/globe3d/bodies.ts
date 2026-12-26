@@ -382,11 +382,11 @@ export interface Seen { index: number; to: Vec3; km: number; dots: number; lamp:
  * enough to be seen (the brightest first); each with a fixed most (`most`: that of the balls). A ball the world hides, or behind the camera, is
  * left out by the caller, who knows the picture (`inPicture`).
  */
-export function worthDrawing(a: Around, eye: Vec3, fov: number, W: number, inPicture: (to: Vec3, R: number) => boolean = () => true, faintest = FAINTEST, most = MOST_BALLS): { balls: Seen[]; points: Seen[] } {
+export function worthDrawing(a: Around, eye: Vec3, fov: number, W: number, inPicture: (to: Vec3, R: number, id: number) => boolean = () => true, faintest = FAINTEST, most = MOST_BALLS): { balls: Seen[]; points: Seen[] } {
   const dot1 = (2 * Math.tan((fov * RAD) / 2)) / W, balls: Seen[] = [], points: Seen[] = [];
   a.balls.forEach((b, index) => {
     const to = sub(b.at, eye), km = len(to);
-    if (!(km > b.R) || !inPicture(to, b.R)) return;
+    if (!(km > b.R) || !inPicture(to, b.R, b.id)) return;
     const lamp = lampOf(b, a.suns, eye), dots = (2 * asin(b.R / km)) / dot1, magnitude = magnitudeOf(lamp.E);
     if (dots >= BALL_FROM) balls.push({ index, to, km, dots, lamp, magnitude });
     // (Step 6a: a point until its ball is there whole.)

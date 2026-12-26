@@ -121,8 +121,23 @@ export async function loadEarth(r: GlobeRenderer, nextFrame: () => Promise<void>
   step('Ready');
 }
 
+/**
+ * (D1211) How many fully clear dots a row of a picture (four bytes a dot) begins with, and the colour of what stands beside them. The
+ * picture of Saturn's rings holds white under its clear ones: the smaller copies the card makes of it mixed that into the faint ring
+ * beside them, and from afar there was a bright hairline inside the rings.
+ */
+export function clearStart(row: ArrayLike<number>): { dots: number; under: [number, number, number] } {
+  const n = row.length / 4, under: [number, number, number] = [0, 0, 0]; let dots = 0, beside = 0;
+  while (dots < n && row[4 * dots + 3] === 0) dots++;
+  for (let x = dots; x < Math.min(n, dots + 16); x++) if (row[4 * x + 3] > 0) { beside++; for (let k = 0; k < 3; k++) under[k] += row[4 * x + k]; }
+  return { dots, under: beside ? [Math.round(under[0] / beside), Math.round(under[1] / beside), Math.round(under[2] / beside)] : [0, 0, 0] };
+}
 /** (D447) A planet's picture and its ring's, read the first time it is shown (2,048 across: a moment). */
 export async function loadWorld(r: GlobeRenderer, w: { id: string; picture: string | null; ring: { picture: string | null } | null }): Promise<void> {
   if (w.picture && !r.tex[`world:${w.id}`]) r.imageTexture(`world:${w.id}`, await bitmap(w.picture), true, 'repeat');
-  if (w.ring?.picture && !r.tex[`ring:${w.id}`]) r.imageTexture(`ring:${w.id}`, await bitmap(w.ring.picture), true, 'clamp');
+  if (w.ring?.picture && !r.tex[`ring:${w.id}`]) {
+    const img = await bitmap(w.ring.picture), c = new OffscreenCanvas(img.width, 1).getContext('2d')!;
+    c.drawImage(img, 0, img.height >> 1, img.width, 1, 0, 0, img.width, 1);
+    r.imageTexture(`ring:${w.id}`, img, true, 'clamp', clearStart(c.getImageData(0, 0, img.width, 1).data));
+  }
 }

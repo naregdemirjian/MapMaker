@@ -24,9 +24,11 @@ import { overSystem, type InSystem, type Over } from './system-over.ts';
 import * as C from './camera.ts';
 import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
 import { counts, fineness } from './pace.ts';
+import * as Ground from './stand.ts';
 import type { SkyField } from './sky-field.ts';
 import { ownSky, farWeights, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
-import { DEFAULT_SETTINGS, PRESETS, CLOCK_RUNS, CLOCK_OUTSIDE, CLOCK_FASTEST, EARTH_SKY, hexLinear, lampLit, mapPictureOf, lightText, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture, type CameraKind } from './settings.ts';
+import { airOfLook, dyedFace, dyes, ringsOfLook } from './world-look.ts';
+import { DEFAULT_SETTINGS, GLOBE_WORLDS, PRESETS, CLOCK_RUNS, CLOCK_OUTSIDE, CLOCK_FASTEST, PLAIN_LOOK, hexLinear, lampLit, mapPictureOf, lightText, worldLookOf, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture, type CameraKind, type WorldLook } from './settings.ts';
 
 export { DEFAULT_SETTINGS, PRESETS, OUTSIDE, type GlobeSettings, type OwnSystem, type Stats, type SpeedRow, type Preset };
 
@@ -48,6 +50,9 @@ export interface InventedPictures {
   key: string; spec: InventedSpec; colour: ImageData; water: ImageData;
   heights: { width: number; height: number; km: Float32Array };
 }
+/** (D1204) No larger a world has ground to stand on (km: as large as the planet maker makes them; own-system.ts mapProblem). */
+const GROUND_KM = 20000;
+const worldNamed = (id: GlobeSettings['world']) => GLOBE_WORLDS.find((w) => w.id === id);
 /** (D447) Rings given to the invented planet: Saturn's picture of its own, coloured as the look says. */
 const RING_PICTURE = worldOf('saturn').ring!.picture;
 /** (D447) An invented planet nothing is known of yet: the Earth's size, day and year (awaits: as soon as something is). */
@@ -120,10 +125,12 @@ export const WORLDS_KEPT = 3;
 const COMES_IN = 0.5;
 /** (D1186) ...and over how many a place's sky, once made, over the app's own. */
 const SKY_TURNS = 1.2;
+/** (D1206) From the ground a ray takes all its steps through the air: a short one took a third of them, too few for dust as low as Mars has (a check pattern in its sky). */
+const allSteps = (v: C.View, q: Quality): Quality => (Ground.looksOut(v) ? { ...q, stepsMin: q.steps } : q);
 /** (D1169) How wide the clouds' picture is of a world the camera is not at (or still flying to). */
 const CLOUDS_AFAR = 2048;
 /** (D1169) What the space of a system gives a frame of one of its worlds, in place of what the view knows of a world alone. */
-interface Among { around: Around; celestial: Mat3; eyeS: number; closes?: number; open?: boolean; alone?: boolean; empty?: boolean; even?: boolean; fill?: number; starlight?: number | null; glareWide?: number; faces?: NonNullable<FrameOptions['system']>['faces']; pics?: NonNullable<FrameOptions['system']>['pics']; /** (D1185) What the maps further out leave of the sky (its stars as points, all of it), and whether the system's own stars and worlds are gone. */ sky?: { points: number; gain: number; gone: boolean } }
+interface Among { around: Around; celestial: Mat3; eyeS: number; closes?: number; open?: boolean; alone?: boolean; empty?: boolean; even?: boolean; fill?: number; starlight?: number | null; glareWide?: number; faces?: NonNullable<FrameOptions['system']>['faces']; pics?: NonNullable<FrameOptions['system']>['pics']; rings?: NonNullable<FrameOptions['system']>['rings']; /** (D1185) What the maps further out leave of the sky (its stars as points, all of it), and whether the system's own stars and worlds are gone. */ sky?: { points: number; gain: number; gone: boolean } }
 /** (D1169) How a frame's picture is to be shown: how wide it is where the frame is a smaller one of it (which world is drawn in full goes by that), how many dots of the drawing a dot of it has. */
 interface Dots { wide?: number; scale?: number }
 
@@ -173,17 +180,20 @@ export interface GlobeViewOptions {
  * one turns the globe, and one that did not move is said; the middle one, or Shift, looks round. (In the page's own pixels.)
  */
 export interface GlobeHand { down(x: number, y: number): void; move(x: number, y: number): void; up(x: number, y: number): void; still(e: PointerEvent, x: number, y: number): void; leaves(): void; stops(): void; cursor(): string }
-/** (D9018) What of the map on the globe can be pressed: told where the pointer is while no button is down (its answer: the cursor, null: the globe's own), and of a press that moved nothing. (In the page's own pixels.) */
-export interface GlobePoints { moves(x: number, y: number): string | null; pressed(e: PointerEvent, x: number, y: number): void; leaves(): void }
+/** (D9018) What of the map on the globe can be pressed: told where the pointer is while no button is down (its answer: the cursor, null: the globe's own), and of a press that moved nothing (its answer: whether it was for something of the map; else the ground has it, D1209). (In the page's own pixels.) */
+export interface GlobePoints { moves(x: number, y: number): string | null; pressed(e: PointerEvent, x: number, y: number): boolean; leaves(): void }
 
 /** (D1137) The worlds in the sky that can be pressed: told where the pointer is (its answer: the cursor, null: none there), and of a press that moved nothing (its answer: whether one was pressed). */
 export interface GlobeWorlds { moves(x: number, y: number): string | null; pressed(x: number, y: number): boolean; leaves(): void }
+/** (D1204) The ground of the world shown, where it has any: told of a press there that moved nothing and was for nothing else (the place, in degrees, and where it is in the page's own pixels; either button). `cursor`: over the globe while a place is asked for. */
+export interface GlobeGround { pressed(lon: number, lat: number, x: number, y: number): void; cursor?: string }
 
 export class GlobeView {
   readonly canvas: HTMLCanvasElement;
   hand: GlobeHand | null = null;
   points: GlobePoints | null = null;
   worlds: GlobeWorlds | null = null;
+  grounds: GlobeGround | null = null;
   private worldPressed = -1e9;
   readonly renderer: GlobeRenderer;
   private host: HTMLElement;
@@ -207,7 +217,7 @@ export class GlobeView {
   private frameGaps: number[] = [];
   private lastFrameAt = 0;
   private keys = new Set<string>();
-  private pointer: { id: number; x: number; y: number; look: boolean; hand?: boolean; still?: boolean; /** How far it has gone since it went down. */ gone?: number } | null = null;
+  private pointer: { id: number; x: number; y: number; look: boolean; hand?: boolean; still?: boolean; /** (D1204) Standing on the ground: the sky follows it. */ sky?: boolean; /** How far it has gone since it went down. */ gone?: number } | null = null;
   private anim: { from: C.View; to: C.View; t0: number; ms: number } | null = null;
   private resizeObs: ResizeObserver;
   private statsTimer = 0;
@@ -260,6 +270,7 @@ export class GlobeView {
     this.settings = { ...DEFAULT_SETTINGS, time: Date.now(), ...o.settings };
     this.reach = o.reach ?? 'galaxy';
     this.view = o.view && C.sound(o.view) ? o.view : presetView('photo', this.settings.time, this.world());
+    this.onFeet = Ground.looksOut(this.view);
     // (D439) A view kept from far out, where the camera may no longer go: the whole world instead.
     if (C.altitude(this.view) > this.topAlt() * 1.001) this.view = presetView('photo', this.settings.time, this.world());
     const canvas = document.createElement('canvas');
@@ -316,7 +327,7 @@ export class GlobeView {
 
   /** Changes settings; the globe is drawn again. */
   set(s: Partial<GlobeSettings>): void {
-    const was = this.settings.world, ringsWere = this.settings.rings;
+    const was = this.settings.world, ringsWere = this.dressed().rings;
     // (A path belongs to the world it began on.)
     if (s.world !== undefined && s.world !== was) this.stopPath();
     const t0 = this.settings.time;
@@ -325,7 +336,7 @@ export class GlobeView {
     if (s.time !== undefined && this.settings.world === was && !this.path && !this.anim) this.view = this.onWith(t0, this.settings.time);
     if (s.time !== undefined) this.timeReported = s.time;
     if (this.settings.world !== was) this.foreseeBodies();
-    if (this.settings.world !== was || (this.settings.rings && !ringsWere)) void this.worldPictures();
+    if (this.settings.world !== was || (this.dressed().rings && !ringsWere)) void this.worldPictures();
     this.touch();
   }
 
@@ -344,12 +355,72 @@ export class GlobeView {
    * gives it).
    */
   world(): World {
-    const s = this.settings;
-    if (s.world !== 'invented') return worldOf(s.world);
+    if (this.settings.world !== 'invented') return worldOf(this.settings.world);
     if (this.sys && this.worn.body === null) return this.standIn(this.sys);
-    const w = this.worn.invented ?? this.worn.coming, there = this.ringThere();
+    const w = this.worn.invented ?? this.worn.coming, rings = ringsOfLook(this.dressed());
     const here = this.sys ? { ...w, light: () => this.sys!.lit(this.worn.body!, this.settings.time) } : w;
-    return s.rings && there > 0 ? { ...here, ring: { inner: s.ringInner, outer: s.ringOuter, opacity: s.ringOpacity * there, picture: RING_PICTURE, color: hexLinear(s.ringColour) } } : here;
+    return rings ? { ...here, ring: { ...rings, picture: RING_PICTURE } } : here;
+  }
+
+  // ---------------------------------------------------------------- each world's own look (D1200)
+  /**
+   * What each world of a system wears (settings.ts WORLD_LOOK_KEYS), by its body; one not told of is plain. A world shown alone
+   * wears what is told with the settings.
+   */
+  private looks: ReadonlyMap<number, WorldLook> = new Map();
+  /** (D1208) The world that is about to be given rings: the camera comes to it as far off as they need, so that they are seen whole when they come. */
+  ringsFor: number | null = null;
+  private lookedAs = new Map<number, { of: GlobeSettings; look: Readonly<WorldLook>; all: GlobeSettings }>();
+  /** The settings for the world worn (or another that is kept): the eye's, with the look of that world. */
+  private dressed(b = this.worn): GlobeSettings {
+    if (!this.sys) return this.settings;
+    const id = b.body ?? OUTSIDE, look = this.looks.get(id) ?? PLAIN_LOOK, was = this.lookedAs.get(id);
+    if (was && was.of === this.settings && was.look === look) return was.all;
+    const all = { ...this.settings, ...look };
+    this.lookedAs.set(id, { of: this.settings, look, all });
+    return all;
+  }
+  /** The looks of the system's worlds changed: each is drawn with its own from now on, from afar and on a flight too. */
+  setLooks(looks: ReadonlyMap<number, WorldLook>): void {
+    const was = this.looks, other = (a: Readonly<WorldLook> = PLAIN_LOOK, b: Readonly<WorldLook> = PLAIN_LOOK) => a !== b && JSON.stringify(worldLookOf(a)) !== JSON.stringify(worldLookOf(b));
+    const changed = [...new Set([...was.keys(), ...looks.keys()])].filter((id) => other(was.get(id), looks.get(id)));
+    if (!changed.length) return;
+    this.looks = looks;
+    if (!this.sys) return;
+    if (this.ringed()) void this.worldPictures();
+    for (const b of this.bags.values()) if (changed.includes(b.body!) && this.dressed(b).heatGlow > 0 && b.heat && b.heat !== 'waiting') { this.renderer.foresee(this.kindOf(b)); this.renderer.foresee(BALLS_TWIN[this.kindOf(b)]!); }
+    // (Its face from afar once the hand lets go: it is not seen as a ball while it is changed.)
+    window.clearTimeout(this.dressing);
+    for (const id of changed) this.undressed.add(id);
+    this.dressing = window.setTimeout(() => this.dressFaces(), 250);
+    this.touch();
+  }
+  private dressing = 0;
+  private undressed = new Set<number>();
+  /** Whether any world of the system has rings. */
+  private ringed(): boolean { return !!this.sys && this.sys.course.space.bodies.some((b) => this.looks.get(b.id)?.rings); }
+  /** The faces of the worlds whose looks have changed: their colours, their air, and their light from afar with both. */
+  private dressFaces(): void {
+    window.clearTimeout(this.dressing);
+    const ids = [...this.undressed];
+    this.undressed.clear();
+    if (!this.sys || this.disposed) return;
+    for (const id of ids) this.dressFace(id);
+    this.touch();
+  }
+  private dressFace(id: number): void {
+    const mark = this.sys!.sys.mark(id), f = mark ? this.faces.get(mark) : undefined, seat = this.sys!.sys.seat(id), b = this.sys!.course.space.bodies.find((x) => x.id === id), s = this.looks.get(id) ?? PLAIN_LOOK;
+    if (!f || !seat || !b) return;
+    const ink = f.sea && dyes(s) ? JSON.stringify([s.seaColour, s.seaStrength, s.landColour, s.landStrength]) : '', new1 = ink !== f.ink;
+    if (new1) { const d = ink ? dyedFace({ width: f.w, height: f.h, ...f.bare }, f.sea!, s) : f.bare; f.ink = ink; f.data = d.data; f.mean = d.mean; }
+    f.air = s.air && seat.world.air ? V.airDepth({ R: seat.world.R, air: airOfLook(seat.world.air, s) }) : [0, 0, 0];
+    Object.assign(b, V.afar(f.mean, f.air));
+    if (new1 && f.layer >= 0) this.renderer.faceLayer(f.layer, f.w, f.h, f.data);
+  }
+  /** Rings round the balls of a frame, by the body (none until their picture is there): the way their plane faces on the frame's axes (`turn`: from those onto the body's own). */
+  private ballRings(turn: (id: number) => Mat3): NonNullable<FrameOptions['system']>['rings'] {
+    if (!this.ringed() || !(this.ringsLost || this.renderer.tex['ring:saturn'])) return undefined;
+    return (id) => { const r = this.looks.get(id), rings = r && ringsOfLook(r); if (!rings) return null; const m = turn(id); return { ...rings, axis: [m[6], m[7], m[8]] }; };
   }
 
   /**
@@ -430,6 +501,8 @@ export class GlobeView {
     return !r || !r.picture || this.ringsLost || this.renderer.tex[`ring:${w.id === 'invented' ? 'saturn' : w.id}`] ? r : null;
   }
   private ringsLost = false;
+  /** Whether rings to be drawn wait for their picture still. */
+  private ringsWait(): boolean { const w = this.world(); return (!!w.ring && !this.ringOf(w)) || (this.ringed() && !this.ringsLost && !this.renderer.tex['ring:saturn']); }
 
   // ---------------------------------------------------------------- the worlds in its sky, to use (D1137)
   /** What stands round the world shown, by its names (null: nothing the user named, under a lamp, or not drawn). */
@@ -460,6 +533,8 @@ export class GlobeView {
   }
   /** The camera turned to a world in the sky, and round the globe where that hides it. False: it is not there. */
   turnTo(id: number, now = false): boolean {
+    // (D1204: at a body of a system that has no map, from where everything in the system is.)
+    if (this.sys && this.worn.body !== this.sys.at) { const o = this.overhead().find((x) => x.id === id); if (o) this.goTo(viewTo(this.view, o.at, o.R), now); return !!o; }
     const time = this.settings.time, a = this.named(time), w = this.world(), o = a && (a.suns.find((s) => s.id === id) ?? a.balls.find((b) => b.id === id));
     if (!o) return false;
     const k = A.R_EARTH / w.R;
@@ -484,27 +559,89 @@ export class GlobeView {
     this.goTo(meetingView(m, this.around(w, m.time), (v) => this.onGlobe(v, m.time), w.R, from));
   }
 
+  // ---------------------------------------------------------------- standing on its ground (D1204)
+  /** From where the camera came down to the ground, and at which world: there leaving it goes back to. */
+  private cameDown: { view: C.View; at: number | string } | null = null;
+  /** Standing: the view it came down from (null: it does not stand, or was there from the start). */
+  get cameFrom(): C.View | null { return (this.stands && this.cameDown?.view) || null; }
+  private get whose(): number | string { return this.sys?.at ?? this.settings.world; }
+  /** Whether the world the camera is at has ground to stand on (no star has, nor a planet too large for the planet maker). */
+  hasGround(): boolean {
+    const sys = this.sys;
+    if (!sys) return this.settings.world === 'invented' ? !!this.worn.invented : !!worldNamed(this.settings.world)?.ground;
+    return !sys.flight && sys.at > OUTSIDE && !sys.isStar(sys.at) && (sys.course.space.ownR?.(sys.at) ?? sys.stand(this.settings.time).R) <= GROUND_KM;
+  }
+  /** The camera came to the ground by a view of it (or was kept there, looking out). Scrolled down to it, it is as at any height. */
+  private onFeet = false;
+  /** Whether the camera stands there, under the world's own light. The hand then turns the sky, the wheel the lens. */
+  get stands(): boolean { return this.onFeet && C.altitude(this.view) <= Ground.STANDS_KM && !lampLit(this.look()) && this.hasGround(); }
+  /** The camera comes down to a place of the ground (degrees), and looks to what there is to see (stand.ts). */
+  standAt(lon: number, lat: number, now = false): void {
+    if (!this.hasGround()) return;
+    const from = this.stands ? this.cameDown : { view: this.view, at: this.whose };
+    this.goTo(Ground.standView(lon, lat, this.aspect(), { sky: this.overhead(), rings: this.ringsHere(), was: C.headingPitch(this.view)[0] }), now, 2400);
+    this.cameDown = from;
+  }
+  /** ...and goes back up to where it came from; else to where the whole world is seen, over the place. */
+  leaveGround(now = false): void {
+    const from = this.cameDown, [lon, lat] = C.under(this.view), rings = this.ringsHere();
+    this.goTo(from?.at === this.whose ? from.view : C.overPlace(lon, lat, (rings ? Math.max(2.6, 2.6 * rings[1] - 1) : 2.6) * A.R_EARTH, 0, -90, 58), now, 2000);
+    this.cameDown = null;
+  }
+  /** The edges of the rings of the world the camera is at (in its radii; null: it has none). */
+  private ringsHere(): [number, number] | null {
+    const bare = this.sys && this.worn.body !== this.sys.at ? this.looks.get(this.sys.at) : null, r = this.sys && this.worn.body !== this.sys.at ? bare && ringsOfLook(bare) : this.world().ring;
+    return r ? [r.inner, r.outer] : null;
+  }
+  /** (D1209) Rings just given to the world shown are to be seen: where they are not (from their edge a hairline, from low over the ground nothing), the camera glides to where they are whole. */
+  showRings(): void {
+    const r = this.ringsHere();
+    if (!r || this.stands || this.path || !this.resting) return;
+    const star = this.overhead().find((x) => x.star), to = C.toSeeRings(this.view, r[0], r[1], this.aspect(), star ? Math.sign(star.at[2]) : 0);
+    if (to) this.goTo(to);
+  }
+  /** All that stands round it, each with its number. */
+  private overhead(): Array<Ground.Over & { id: number }> {
+    const time = this.settings.time, sys = this.sys, w = this.world(), k = A.R_EARTH / w.R, own = (v: Vec3) => A.scale(this.onGlobe(v, time), k);
+    if (sys) {
+      const st = sys.stand(time), m = A.R_EARTH / st.R;
+      return sys.course.discs(time).filter((d) => d.id !== sys.at).map((d) => ({ id: d.id, at: A.scale(toOwn(st.own, A.sub(d.at, st.at)), m), R: d.R * m, star: d.star }));
+    }
+    if (w.id === 'earth') { const { sun, moon } = C.skyAt(time); return [{ id: 0, at: sun, R: A.R_SUN, star: true }, { id: 1, at: moon, R: A.R_MOON, star: false }]; }
+    const a = this.around(w, time);
+    return [...a.suns.map((s) => ({ id: s.id, at: own(s.at), R: s.R * k, star: true })), ...a.balls.map((b) => ({ id: b.id, at: own(b.at), R: b.R * k, star: false }))];
+  }
+  /** The place of the ground under a point of the picture on the screen (the page's own dots; null: the sky, or no ground). */
+  private groundUnder(x: number, y: number): [number, number] | null {
+    if (!this.hasGround()) return null;
+    const c = this.canvas, k = c.width / Math.max(1, c.getBoundingClientRect().width);
+    return C.projector(this.seen(), c.width, c.height).under(x * k, y * k);
+  }
+
   // ---------------------------------------------------------------- a solar system of the user's own (D1169)
   /** The camera in it (null: the globe shows a world alone), the body whose map is open, and what the view keeps of each of its worlds that was shown (WORLDS_KEPT at most). */
   private sys: SystemCamera | null = null;
   private home: number | null = null;
   private bags = new Map<number, Worn>();
   private uses = 0;
-  /** What the balls wear of their worlds' maps, by the mark of each map's pictures: the face, how deep the air over it is, its layer on the card (-1: none), how much of it has come. */
-  private faces = new Map<string, { data: Uint8ClampedArray; w: number; h: number; mean: Vec3; air: Vec3; layer: number; came: number }>();
+  /** What the balls wear of their worlds' maps, by the mark of each map's pictures: the face, how deep the air over it is, its layer on the card (-1: none), how much of it has come; (D1200) the face as it was made, how much of each dot of it is water, and the colours of the look that are in it ('': none). */
+  private faces = new Map<string, { data: Uint8ClampedArray; w: number; h: number; mean: Vec3; air: Vec3; layer: number; came: number; bare: { data: Uint8ClampedArray; mean: Vec3; clouded?: boolean }; sea?: Uint8Array | Uint8ClampedArray; ink: string }>();
 
   /**
    * A solar system of the user's own round what the globe shows: every world in one space, the camera at one of its bodies
    * (`at`: its number, or OUTSIDE), with a view of that (left out: the whole of it). `home`: the body whose map is open.
    * `other`: it is another system than the one shown before, and nothing of where the camera stood in that means anything here.
    * Null: the globe shows a world alone again, the planet the camera was at. Pictures on the card stay with their worlds.
+   * (D1200) `looks`: what its worlds wear (`setLooks`).
    */
-  setOwnSystem(own: OwnSystem | null, o: { at?: number; view?: C.View | null; home?: number | null; other?: boolean } = {}): void {
+  setOwnSystem(own: OwnSystem | null, o: { at?: number; view?: C.View | null; home?: number | null; other?: boolean; looks?: ReadonlyMap<number, WorldLook> } = {}): void {
     const was = this.sys, time = this.settings.time;
     if (!own && !was) return;
-    if (own && was && was.sys.key === own.key && (o.at === undefined || o.at === was.at) && !o.view) { if (this.home !== (o.home ?? null)) { this.home = o.home ?? null; this.touch(); } return; }
+    if (own && was && was.sys.key === own.key && (o.at === undefined || o.at === was.at) && !o.view) { if (o.looks) this.setLooks(o.looks); if (this.home !== (o.home ?? null)) { this.home = o.home ?? null; this.touch(); } return; }
     if (!own || o.other || (o.at !== undefined && o.at !== was?.at)) this.stopFlight(false);
+    const glide = this.anim;
     this.anim = null;
+    this.looks = own ? o.looks ?? this.looks : new Map(); this.lookedAs.clear(); this.undressed.clear();
     if (!own) {
       const keep = this.bags.get(was!.at) ?? null;
       for (const b of this.bags.values()) if (b !== keep) this.letGo(b);
@@ -531,9 +668,11 @@ export class GlobeView {
     }
     const marks = new Set(own.space.bodies.map((x) => own.mark(x.id)));
     for (const m of [...this.faces.keys()]) if (!marks.has(m)) this.faces.delete(m);
+    next.course.ring = (id) => { const r = this.looks.get(id); return r?.rings ? r.ringOuter : id === this.ringsFor ? PLAIN_LOOK.ringOuter : 0; };
     this.sys = next; this.home = o.home ?? null;
-    for (const b of own.space.bodies) { const m = own.mark(b.id), f = m ? this.faces.get(m) : undefined; if (f) Object.assign(b, V.afar(f.mean, f.air)); }
+    for (const b of own.space.bodies) this.dressFace(b.id);
     this.wearHere();
+    if (this.ringed()) void this.worldPictures();
     let fitted = false;
     if (o.view) this.view = next.clear(o.view, time);
     // (Outside, with other sizes: the whole of it in the picture again, from where the hand had turned it to.)
@@ -544,6 +683,8 @@ export class GlobeView {
     else if (!was || o.other || next.at !== was.at || (was.flight && !next.flight)) { this.view = next.arrival(next.at, this.view, time, this.aspect()); fitted = true; }
     // (D1185: no longer linked so far out as the camera is: back to where it may be.)
     else if (C.altitude(this.view) > next.top(time) * 1.001) { this.view = next.arrival(next.at, this.view, time, this.aspect()); fitted = true; }
+    // (D1209: a glide at one of its worlds goes on, where only what the project says of the system is another.)
+    if (glide && was && same && !fitted && !o.view && !was.flight && next.at === was.at && next.at > OUTSIDE) this.anim = glide;
     if (!was) { this.renderer.foresee(this.kindOf(null)); this.renderer.foresee(BALLS_TWIN[this.kindOf(null)]!); }
     // (D1185: far out no star of the system is drawn, however many it has.)
     if (next.beyond.length) this.renderer.foresee('invented');
@@ -664,29 +805,24 @@ export class GlobeView {
     this.worn = at > OUTSIDE && sys.seat(at) ? this.bag(at) : bare('@');
     this.standing = null;
   }
-  /** How much of the rings of the look is there: in a system they are round the world the camera is at alone, and come and go with the ends of a flight. */
-  private ringThere(): number {
-    if (!this.sys) return 1;
-    const { from, to, share } = this.sys.focus(), b = this.worn.body;
-    return b === to ? smooth(0.85, 1, share) : b === from ? 1 - smooth(0, 0.15, share) : 0;
-  }
   /** What stands in for a world where the camera is at a body without one of the globe's: as large, without air, still. */
   private standIn(sys: SystemCamera): World {
     const time = this.settings.time, st = sys.stand(time), name = sys.course.space.bodies.find((b) => b.id === st.id)?.name ?? '', sun = sys.sunFrom(st.id, time);
     return { ...V.SPECK, name, R: st.R, gravity: (9.81 * st.R) / A.R_EARTH, sun: () => sun, light: () => sys.lit(st.id, time) };
   }
 
-  /** A world's face for its ball: a small picture of its own map (longitude -180 to 180 across, rows from the north), and its colour from afar as the space tells it from now on. */
-  setFace(body: number, face: { width: number; height: number; data: Uint8ClampedArray; mean: Vec3 }): void {
-    const mark = this.sys?.sys.mark(body), seat = this.sys?.sys.seat(body), b = this.sys?.course.space.bodies.find((x) => x.id === body);
-    if (!mark || !seat || !b) return;
-    const air = V.airDepth(seat.world);
-    Object.assign(b, V.afar(face.mean, air));
-    this.faces.set(mark, { data: face.data, w: face.width, h: face.height, mean: face.mean, air, layer: this.faces.get(mark)?.layer ?? -1, came: this.faces.get(mark)?.came ?? 0 });
+  /** A world's face for its ball: a small picture of its own map (longitude -180 to 180 across, rows from the north), and its colour from afar as the space tells it from now on. (D1200) `sea`: how much of each dot is water, for a look that colours it (`clouded`: its clouds are on it). */
+  setFace(body: number, face: { width: number; height: number; data: Uint8ClampedArray; mean: Vec3; sea?: Uint8Array | Uint8ClampedArray; clouded?: boolean }): void {
+    const mark = this.sys?.sys.mark(body), was = mark ? this.faces.get(mark) : undefined;
+    if (!mark || !this.sys?.sys.seat(body) || !this.sys.course.space.bodies.some((x) => x.id === body)) return;
+    this.faces.set(mark, { data: face.data, w: face.width, h: face.height, mean: face.mean, air: [0, 0, 0], layer: -1, came: was?.came ?? 0, bare: { data: face.data, mean: face.mean, clouded: face.clouded }, sea: face.sea, ink: '' });
+    this.dressFace(body);
+    this.faces.get(mark)!.layer = was?.layer ?? -1;
     this.layFaces(body);
     this.touch();
   }
-  hasFace(body: number): boolean { const m = this.sys?.sys.mark(body); return !!m && this.faces.has(m); }
+  /** Whether a world's face is known (`sea`: its sea apart too). */
+  hasFace(body: number, sea = false): boolean { const m = this.sys?.sys.mark(body), f = m ? this.faces.get(m) : undefined; return !!f && (!sea || !!f.sea); }
   /** The faces of the bodies that look the largest from where the camera is are laid on the card (as many as there are balls); `again`: this one's is new. */
   private layFaces(again?: number): void {
     const sys = this.sys, r = this.renderer;
@@ -704,7 +840,7 @@ export class GlobeView {
 
   /** The kind that draws one of the system's worlds (null: open space), as `sceneOf` says of its frame, without the bodies round it. */
   private kindOf(b: Worn | null): SceneKind {
-    const many = this.severalStars() && !this.oneSun, hot = !!b && !!b.heat && b.heat !== 'waiting' && this.settings.heatGlow > 0;
+    const many = this.severalStars() && !this.oneSun, hot = !!b && !!b.heat && b.heat !== 'waiting' && this.dressed(b).heatGlow > 0;
     if (b?.invented?.wears) return many ? 'citiesSuns' : 'cities';
     return many ? (hot ? 'hotSuns' : 'inventedSuns') : hot ? 'hot' : 'invented';
   }
@@ -738,7 +874,7 @@ export class GlobeView {
     });
     const own: OwnDraw[] = [], pics = new Map<number, OwnPicture>();
     small.slice(0, OWN_PICTURES).forEach((id, layer) => {
-      const b = this.bags.get(id)!, st = sys.stand(time, id), w = b.invented!, to = A.sub(st.at, cam.eye), air = this.settings.air ? w.air : null, top = air ? (air.top ?? 100) / w.R : 0;
+      const b = this.bags.get(id)!, st = sys.stand(time, id), w = b.invented!, to = A.sub(st.at, cam.eye), air = this.dressed(b).air ? w.air : null, top = air ? (air.top ?? 100) / w.R : 0;
       const sin = Math.min(0.98, (1.01 * st.R * (1 + top)) / A.len(to)), tan = sin / Math.sqrt(1 - sin * sin);
       // (As many dots as it has in the picture, a quarter more; its camera square: its lens may be a fraction of a degree wide, and the least slant of its up would show.)
       const n = Math.min(OWN_PICTURE, Math.max(16, 8 * Math.ceil((1.25 * (tan / Math.tan((cam.fov * RAD) / 2)) * W * (o.scale ?? 1)) / 8)));
@@ -751,8 +887,9 @@ export class GlobeView {
     const more: Partial<Among> = {
       ...(shown ? { sky: { points: shown.points, gain: shown.gain, gone: shown.gone } } : {}),
       closes: sys.closes(view, time, W / H), starlight: sys.starlight(view, time), glareWide: sys.glareWide(),
-      faces: (id) => { const m = sys.sys.mark(id), f = m ? this.faces.get(m) : undefined; return f && f.layer >= 0 ? { layer: f.layer, turn: V.after(sys.stand(time, id).own, undo), air: f.air, came: f.came } : null; },
+      faces: (id) => { const m = sys.sys.mark(id), f = m ? this.faces.get(m) : undefined; return f && f.layer >= 0 ? { layer: f.layer, turn: V.after(sys.stand(time, id).own, undo), air: f.air, came: f.came, ...(this.looks.get(id)?.air === false ? { airOff: true } : {}) } : null; },
       pics: (id) => pics.get(id) ?? null,
+      rings: this.ballRings((id) => V.after(sys.stand(time, id).own, undo)),
     };
     let frame: Frame;
     if (open) {
@@ -908,7 +1045,7 @@ export class GlobeView {
   /** (D1060) The month whose weather the clouds of a moment are (-1: no clouds are drawn: none, switched off, or a look lit by a lamp). */
   private cloudsMonth(date: Date): number {
     const w = this.world(), look = this.look(), has = w.id === 'invented' ? !!this.worn.invented : this.weatherTrial && w.id === 'earth';
-    if (!has || !this.worn.weather || !this.settings.clouds || !(look === 'photo' || look === 'tint' || look === 'night')) return -1;
+    if (!has || !this.worn.weather || !this.dressed().clouds || !(look === 'photo' || look === 'tint' || look === 'night')) return -1;
     const sun = w.sun(A.moment(date).jdTT), m = monthsAt(this.worn.weather.spec.lambda, Math.atan2(sun[1], sun[0]));
     return m.t < 0.5 ? m.a : m.b;
   }
@@ -1017,7 +1154,7 @@ export class GlobeView {
    * (D1010) The planet to come may glow: the card gets the drawing of hot ground to prepare now, while the planet's
    * pictures are being made or its map is shown under the lamp, so that the glow is there when it is wanted.
    */
-  expectHeat(): void { if (this.settings.heatGlow > 0) { this.mayGlow = true; if (this.sys) this.renderer.foresee(BALLS_TWIN[this.severalStars() && !this.oneSun ? 'hotSuns' : 'hot']!); this.renderer.foresee(this.severalStars() && !this.oneSun ? 'hotSuns' : 'hot'); this.foreseeBodies(); } }
+  expectHeat(): void { if (this.dressed().heatGlow > 0) { this.mayGlow = true; if (this.sys) this.renderer.foresee(BALLS_TWIN[this.severalStars() && !this.oneSun ? 'hotSuns' : 'hot']!); this.renderer.foresee(this.severalStars() && !this.oneSun ? 'hotSuns' : 'hot'); this.foreseeBodies(); } }
   /** (D1008) Whether hot ground's glow is drawn now: 'waiting' for the planet's heat, 'none' (nothing hot enough), 'off' (the setting, or a look lit by a lamp), 'on'. */
   heatShown(): 'waiting' | 'none' | 'off' | 'on' {
     if (this.world().id !== 'invented' || !this.worn.heat) return 'none';
@@ -1027,11 +1164,11 @@ export class GlobeView {
   heatTold(): { shown: string; strength: number; mostK: number; noonK: number; thin: number; locked: boolean; starK: number; daySeconds: number } | null {
     const h = this.worn.heat;
     if (!h || h === 'waiting') return null;
-    return { shown: this.heatShown(), strength: this.settings.heatGlow, mostK: h.mostK, noonK: noonK(h), thin: h.thin, locked: h.locked, starK: h.starK, daySeconds: h.daySeconds };
+    return { shown: this.heatShown(), strength: this.dressed().heatGlow, mostK: h.mostK, noonK: noonK(h), thin: h.thin, locked: h.locked, starK: h.starK, daySeconds: h.daySeconds };
   }
   /** (D1008) Whether the frames of the world shown now carry its ground's glow (in its own star's light only). */
   private glowing(): boolean {
-    return this.world().id === 'invented' && !!this.worn.heat && this.worn.heat !== 'waiting' && this.settings.heatGlow > 0 && !lampLit(this.look());
+    return this.world().id === 'invented' && !!this.worn.heat && this.worn.heat !== 'waiting' && this.dressed().heatGlow > 0 && !lampLit(this.look());
   }
   /**
    * (D1008) The heat's two pictures on the card for a moment, and its numbers for the frame (null: no glow). By the
@@ -1061,7 +1198,7 @@ export class GlobeView {
         on.day = day;
       }
     }
-    return { noonK: noonK(h), thin: h.thin, starK: h.starK, turns, rock: h.rock, bare: h.bare, mostK: h.mostK, leastK: h.leastK, strength: this.settings.heatGlow };
+    return { noonK: noonK(h), thin: h.thin, starK: h.starK, turns, rock: h.rock, bare: h.bare, mostK: h.mostK, leastK: h.leastK, strength: this.dressed().heatGlow };
   }
 
   /** (D1007) The kind of world shown: which of the scene's programs draws it (as `sceneOf` says of its frames). */
@@ -1168,8 +1305,8 @@ export class GlobeView {
   private async worldPictures(): Promise<void> {
     const w = this.world();
     if (w.id === 'earth') return;
-    // (The invented planet's own pictures are made by the app: only its rings' picture is read, Saturn's.)
-    const what = w.id !== 'invented' ? w : w.ring ? { id: 'saturn', picture: null, ring: w.ring } : null;
+    // (The invented planet's own pictures are made by the app: only its rings' picture is read, Saturn's; D1200: or those of any world of its system.)
+    const what = w.id !== 'invented' ? w : w.ring || this.ringed() ? { id: 'saturn', picture: null, ring: { picture: RING_PICTURE } } : null;
     if (!what) return;
     try { await loadWorld(this.renderer, what); } catch (e) { console.error(e); this.ringsLost = true; }
     // (Drawn again: the frame drawn meanwhile was without them.)
@@ -1204,6 +1341,7 @@ export class GlobeView {
     this.stopFlight();
     // (D1191: a view kept from farther out than the links lead now: all of what the camera is at.)
     if (this.sys && C.altitude(v) > this.sys.top(this.settings.time) * 1.001) v = this.sys.arrival(this.sys.at, this.view, this.settings.time, this.aspect());
+    this.onFeet = Ground.looksOut(v);
     if (now) { this.anim = null; this.view = v; this.viewMoved(); } else { this.anim = { from: this.view, to: v, t0: performance.now(), ms }; this.cameraMoves(); }
     this.touch();
   }
@@ -1304,7 +1442,7 @@ export class GlobeView {
   }
 
   private textures(): Frame['textures'] & Record<string, WebGLTexture> {
-    const t = this.renderer.tex, w = this.world(), own = w.id === 'invented', wears = !!w.wears;
+    const t = this.renderer.tex, w = this.world(), own = w.id === 'invented', wears = !!w.wears, clouds = this.dressed().clouds;
     if (w.id !== 'earth' && !own) {
       // (D447) Another planet: its picture (grey until it is on the card) and its ring's.
       const own: Partial<Record<Slot, WebGLTexture>> = { u_stars: this.glow, u_sunTex: t.sun };
@@ -1318,14 +1456,14 @@ export class GlobeView {
     if (own && t[this.mine('world:invented')] && this.worn.invented) { out.u_day = t[this.mine('world:invented')]; out.u_nrm = t[this.mine('nrm:invented')]; }
     else if (own && t[this.mine('world:coming')]) out.u_day = t[this.mine('world:coming')];
     // (D1187) A world of the user's own system that wears the real Earth: the Earth's own pictures, its clouds' photograph and its lights with them.
-    if (wears) { out.u_day = t.day; out.u_nrm = t.nrm; if (this.settings.clouds && photo) out.u_clouds = t.clouds; if (photo) out.u_night = t.night; }
-    if (own && w.ring && t['ring:saturn']) out.u_ringTex = t['ring:saturn'];
+    if (wears) { out.u_day = t.day; out.u_nrm = t.nrm; if (clouds && photo) out.u_clouds = t.clouds; if (photo) out.u_night = t.night; }
+    if (own && (w.ring || this.ringed()) && t['ring:saturn']) out.u_ringTex = t['ring:saturn'];
     // (D1008) Its heat's pictures, where made for the moment (heatFor).
     if (own && t[this.mine('heat:place')]) { out.u_heat = t[this.mine('heat:place')]; if (t[this.mine('heat:day')]) out.u_heatDay = t[this.mine('heat:day')]; }
     // (The looks lit by a lamp have no clouds and no night: their pictures are not read.)
-    if (!own && this.settings.clouds && photo) out.u_clouds = this.weatherTrial && w.id === 'earth' ? t[this.mine('clouds:invented')] : t.clouds;
+    if (!own && clouds && photo) out.u_clouds = this.weatherTrial && w.id === 'earth' ? t[this.mine('clouds:invented')] : t.clouds;
     // (D1060) The invented planet's own weather, once its picture is made.
-    if (own && this.worn.invented && this.worn.weather && this.settings.clouds && photo && t[this.mine('clouds:invented')]) out.u_clouds = t[this.mine('clouds:invented')];
+    if (own && this.worn.invented && this.worn.weather && clouds && photo && t[this.mine('clouds:invented')]) out.u_clouds = t[this.mine('clouds:invented')];
     // (D1087) ...and beside it, once made, the picture of its clouds with height.
     if (this.cloudsDeep && out.u_clouds && out.u_clouds === t[this.mine('clouds:invented')] && t[this.mine('clouds:height')]) out.u_cloudsHigh = t[this.mine('clouds:height')];
     if (!own && t.night && photo) out.u_night = t.night;
@@ -1341,7 +1479,7 @@ export class GlobeView {
    * the world gets from its star, and the eye's opening (`eyeStops`) or the fixed setting.
    */
   private lightFor(w: World, date: Date, starsShown: number, eyeStops: number, on?: Among): LightOptions | undefined {
-    const s = this.settings;
+    const s = this.dressed();
     if (s.camera === 'visible') return undefined;
     const eye = s.camera === 'eye';
     return {
@@ -1377,7 +1515,7 @@ export class GlobeView {
 
   /** The Earth's frame, or an invented planet's, seen by a camera (on its axes, km). (D1169) `on`: in a system, what stands round it and how it is lit there. */
   private worldFrame(W: number, H: number, at: Camera, time: number, w: World, eyeStops: number, on?: Among): Frame {
-    const s = this.settings, date = new Date(time), earth = w.id === 'earth';
+    const s = this.dressed(), date = new Date(time), earth = w.id === 'earth';
     // (D447) The Earth, or the project's invented planet drawn as the Earth is: its own size, axes, Sun and air.
     const far = on?.sky ? { cam: at, hidden: on.sky.gone, ...on.sky } : this.far(at), cam = far.cam;
     const look = this.look();
@@ -1386,14 +1524,13 @@ export class GlobeView {
     const wa = earth ? {} : deck ? deck.air : w.air;
     // (D447) The invented planet's look: the colour its air scatters, its sea's and land's colours, its rings.
     // (D1065: over its own air, whatever that is made of: the user's settings come last.)
-    const sky = !earth && s.skyColour !== EARTH_SKY ? hexLinear(s.skyColour) : null, top = sky ? Math.max(...sky, 1e-6) : 1;
-    const airOf = (f: number, a = wa) => (!a ? null : makeAir(w.R, { ...a, k: (a.k ?? 1) * f * s.airThickness, dust: (a.dust ?? 1) * f * s.haze, sky: sky ? [sky[0] / top, sky[1] / top, sky[2] / top] : undefined }));
+    const airOf = (f: number, a = wa) => (!a ? null : makeAir(w.R, airOfLook(a, earth ? { ...s, skyColour: PLAIN_LOOK.skyColour } : s, f)));
     const atmosphere = !s.air ? null : earth && s.airThickness === 1 && s.haze === 1 ? EARTH_AIR : airOf(1);
     const tints = earth ? {} : { oceanTint: [...hexLinear(s.seaColour), s.seaStrength] as Vec4, landTint: [...hexLinear(s.landColour), s.landStrength] as Vec4 };
-    const rings = this.ringOf(w), ring = rings ? { inner: rings.inner, outer: rings.outer, opacity: rings.opacity, color: rings.color, tint: !earth } : null;
+    const rings = this.ringOf(w), ring = rings ? { inner: rings.inner, outer: rings.outer, opacity: rings.opacity, color: rings.color, tint: !earth, ...(on?.alone ? { shadeOnly: true } : {}) } : null;
     // (D1008) Hot ground's glow: its pictures made for the moment first, then named with the others.
     const heat = earth || on?.open ? null : this.heatFor(date, w);
-    const k = s.mapStrength, textures = on?.open ? ({ u_stars: this.glow, u_sunTex: this.renderer.tex.sun } as Frame['textures'] & Record<string, WebGLTexture>) : this.textures();
+    const k = s.mapStrength, textures = on?.open ? ({ u_stars: this.glow, u_sunTex: this.renderer.tex.sun, ...(on.rings ? { u_ringTex: this.renderer.tex['ring:saturn'] } : {}) } as Frame['textures'] & Record<string, WebGLTexture>) : this.textures();
     const ovMode = textures.u_overlay || textures.u_ovDetail ? OV_MODE[look] : 0;
     const ovDetail = textures.u_ovDetail && this.maps.detail.box ? { box: this.maps.detail.box } : null;
     const ev = Math.pow(2, s.exposure);
@@ -1435,7 +1572,7 @@ export class GlobeView {
     const me = this.worn.body === null ? undefined : this.sys!.course.space.bodies.find((b) => b.id === this.worn.body);
     return {
       suns: on.around.suns.length > 1 && !this.oneSun ? on.around.suns : undefined, bodies: { around: on.around, ...(me ? { self: { hue: me.hue, albedo: me.albedo } } : {}) },
-      system: { celestial: on.celestial, open: on.open, alone: on.alone, even: on.even, fill: on.fill, starlight: on.starlight, glareWide: on.glareWide, faces: on.faces, pics: on.pics, ...(on.sky?.gone ? { left: this.kindOf(null) } : {}) },
+      system: { celestial: on.celestial, open: on.open, alone: on.alone, even: on.even, fill: on.fill, starlight: on.starlight, glareWide: on.glareWide, faces: on.faces, pics: on.pics, rings: on.rings, ...(on.sky?.gone ? { left: this.kindOf(null) } : {}) },
     };
   }
 
@@ -1492,7 +1629,7 @@ export class GlobeView {
     // (D1169) ...the camera is at rest in its system, and every picture that was made for one of its worlds has come.
     if (this.sys && (this.sys.flight || this.sys.eyeS !== null || [...this.bags.values()].some((b) => b.invented && b.came < 1) || [...this.faces.values()].some((f) => f.layer >= 0 && f.came < 1))) return false;
     // (D1135) ...its rings' picture is there, and the drawing with the worlds round it.
-    if ((w.ring && !this.ringOf(w)) || this.renderer.ballsWait()) return false;
+    if (this.ringsWait() || this.renderer.ballsWait()) return false;
     // (D1060) ...and an invented planet's clouds are made, where it has or may yet get any.
     if ((w.id === 'invented' || this.weatherTrial) && (this.worn.weatherAwaited || this.cloudsShown() === 'making')) return false;
     if (this.settings.camera !== 'eye') return true;
@@ -1602,7 +1739,7 @@ export class GlobeView {
     // P6: while moving, the picture gives way when the card falls behind (and comes back when it keeps up).
     if (!sharp) this.adapt(now);
     else this.frameGaps = [];
-    const quality: Quality = sharp ? { ...SHARP, scale: 1 } : { ...QUICK, scale: this.scale };
+    const quality = allSteps(this.view, sharp ? { ...SHARP, scale: 1 } : { ...QUICK, scale: this.scale });
     const seen = this.seen();
     const frame = this.frame(W, H, seen, this.settings.time, this.eye.stops, { scale: quality.scale });
     this.renderer.render(frame, quality, this.renderer.software && sharp ? 8 : 1);
@@ -1679,13 +1816,13 @@ export class GlobeView {
       // (On the station's orbit, looking around turns the way the camera looks, and the station flies on.)
       if (!(look && this.path?.start.station)) this.stopPath();
       this.stopFlight();
-      this.pointer = { id: e.pointerId, x, y, look, still: !!hand && menu };
+      this.pointer = { id: e.pointerId, x, y, look, still: !!hand && menu, sky: !look && !hand && this.stands };
       c.style.cursor = this.pointer.look ? 'move' : 'grabbing';
       this.touch();
     });
     c.addEventListener('pointermove', (e) => {
       if (this.hand && (!this.pointer || this.pointer.hand)) { this.hand.move(...own(e)); c.style.cursor = this.hand.cursor(); return; }
-      if (!this.pointer && (this.points || this.worlds)) c.style.cursor = this.worlds?.moves(...own(e)) ?? this.points?.moves(...own(e)) ?? 'grab';
+      if (!this.pointer && (this.points || this.worlds || this.grounds)) c.style.cursor = this.worlds?.moves(...own(e)) ?? this.points?.moves(...own(e)) ?? this.grounds?.cursor ?? 'grab';
       if (!this.pointer || e.pointerId !== this.pointer.id) return;
       const [x, y] = at(e);
       const p = this.pointer;
@@ -1694,13 +1831,15 @@ export class GlobeView {
       if (p.still) { if (Math.hypot(x - p.x, y - p.y) < 4) return; p.still = false; }
       const seen = this.seen();
       if (p.look) this.sys?.looks();
-      this.view = this.free({ ...(p.look ? C.look(seen, c.width, x - p.x, y - p.y) : C.drag(seen, c.width, c.height, p.x, p.y, x, y)), fov: this.view.fov });
+      this.view = this.free({ ...(p.look ? C.look(seen, c.width, x - p.x, y - p.y) : p.sky ? Ground.turned(seen, c.width, x - p.x, y - p.y) : C.drag(seen, c.width, c.height, p.x, p.y, x, y)), fov: this.view.fov });
       const st = this.path?.start.station;
       if (this.path && st) this.path.start = { ...this.path.start, station: { ...st, look: lookOn(st, this.view, this.settings.time, this.world()) } };
       p.x = x; p.y = y;
       this.cameraMoves();
       this.touch();
     });
+    // (D1204) A press on the ground itself.
+    const onGround = (e: PointerEvent) => { const at = this.grounds && this.groundUnder(...own(e)); if (at) this.grounds!.pressed(...at, ...own(e)); };
     const up = (e: PointerEvent) => {
       if (!this.pointer || e.pointerId !== this.pointer.id) return;
       const was = this.pointer, hand = this.hand, gone = e.type === 'pointercancel';
@@ -1712,10 +1851,12 @@ export class GlobeView {
         return;
       }
       if (e.button === 0 && !was.look && !gone && (was.gone ?? 0) < 4) {
+        // (D1204) A place asked for before all else.
+        if (this.grounds?.cursor) { onGround(e); this.viewMoved(); this.touch(); return; }
         // (D1137) A world in the sky first (its view is on its way: nothing else moves the camera now); else what of the map is there.
         if (this.worlds?.pressed(...own(e))) { this.worldPressed = performance.now(); return; }
-        this.points?.pressed(e, ...own(e));
-      }
+        if (!this.points?.pressed(e, ...own(e))) onGround(e);
+      } else if (e.button === 2 && was.look && !gone && (was.gone ?? 0) < 4) onGround(e);
       this.viewMoved();
       this.touch();
     };
@@ -1734,6 +1875,12 @@ export class GlobeView {
       this.stopPath();
       this.stopFlight();
       const steps = -e.deltaY / (e.deltaMode === 1 ? 3 : 100);
+      // (D1204) On the ground the wheel is the lens; from the widest on, the way back up.
+      if (this.stands) {
+        const v = Ground.lens(this.view, Math.max(-4, Math.min(4, steps)));
+        if (v) { this.view = v; this.viewMoved(); this.touch(); } else this.leaveGround();
+        return;
+      }
       // (D448) Out past the Moon to the galaxy, round the Earth and the planets.
       const by = Math.max(-4, Math.min(4, steps)), was = this.sys?.at;
       this.view = this.free(this.sys?.beyond.length && !lampLit(this.look()) ? this.sys.zoomed(this.view, by, this.settings.time) : C.zoom(this.view, by, this.topAlt()));
@@ -1749,6 +1896,8 @@ export class GlobeView {
       if (FLY[k] || k === 'shift') {
         // (The app's own keys, such as the arrows that step the map's date, are not wanted here.)
         e.preventDefault(); e.stopPropagation();
+        // (D1204: up from the ground, back to where the camera came from.)
+        if (k === 'r' && this.stands) { this.leaveGround(); return; }
         this.keys.add(k);
         this.anim = null;
         if (k !== 'shift') { this.stopPath(); this.stopFlight(); }
@@ -1814,6 +1963,7 @@ export class GlobeView {
       altitude: C.altitude(this.view) * (w.R / A.R_EARTH), lon, lat, sunLon, sunLat, moonDays: earth ? moonAge(date) : NaN,
       software: this.renderer.software, card: this.renderer.card, drawn: this.drawn,
       light: earth ? 1 : w.light(A.moment(date).jdTT), suns: this.sunsAt(w, this.settings.time)?.map((s) => s.S), eyeStops: this.eye.stops, preparing: this.preparing && !this.failed,
+      stands: this.stands, ground: this.hasGround(), ringed: this.ringed(),
     });
   }
 
@@ -1861,13 +2011,13 @@ export class GlobeView {
   /** A still at full quality (four samples a pixel, more steps through the air), as a PNG; `over` draws on it (the names). */
   async picture(W: number, H: number, over?: (ctx: CanvasRenderingContext2D, at: C.Projector, W: number, H: number, far: FarCamera) => void): Promise<Blob> {
     // (D1135) The rings' picture first, where it is still on its way.
-    if (this.world().ring && !this.ringOf(this.world())) await this.worldPictures();
+    if (this.ringsWait()) await this.worldPictures();
     // (D1186) No sky caught half way between two.
     this.skyTurns(0, true);
     this.cloudsFor(this.settings.time, W, H, this.view);
     // (Four samples a pixel up to about 4 million pixels; beyond, one. Drawn in bands, so that no single piece of
     // work holds the card long enough for the system to think it has stopped.)
-    const q: Quality = W * H > 4.2e6 ? { ...STILL, scale: 1 } : STILL;
+    const q = allSteps(this.view, W * H > 4.2e6 ? { ...STILL, scale: 1 } : STILL);
     // (D1001) The eye's camera: settled first, the same every time. (D1169: on a flight as it is on the way.)
     const f = this.frame(W, H, this.view, this.settings.time, this.sys?.flight ? this.eye.stops : this.eyeAtRest(this.view, this.settings.time, W, H), { scale: q.scale });
     const off = document.createElement('canvas');
@@ -1917,7 +2067,7 @@ export class GlobeView {
     const was = this.settings.time;
     if (this.sys) this.settings = { ...this.settings, time };
     const view = this.wayOut ? this.sys!.at1(i / f.fps / (f.way ?? 10), time) : this.sys && f.start.kind === 'still' ? this.sys.carried(f.start.view, f.start.time, time) : this.free(pathView(f.start, time, i / f.fps, this.world(), f.decade));
-    const r = this.renderer, q: Quality = f.W * f.H > 4.2e6 ? { ...STILL, scale: 1 } : STILL;
+    const r = this.renderer, q = allSteps(view, f.W * f.H > 4.2e6 ? { ...STILL, scale: 1 } : STILL);
     this.cloudsFor(time, f.W, f.H, view);
     // (D1001) The eye's camera on the film's own clock: settled at its first frame (or after a gap), then eased a
     // frame's time each frame toward what the meter said of the frame before: the same film every time.

@@ -3,7 +3,7 @@
 // command has one home and one description.
 import { manyChosen } from './look-edit.ts';
 import { isBaseEvent } from '../world-model/schema.ts';
-import type { ViewId } from './map-views.ts';
+import { globeScope, type ViewId } from './map-views.ts';
 import { store, type AppStore, type MenuItem, type DialogName } from './store.ts';
 import { STUDIOS, PAGES, PANELS, closableOn, panelOn, panelFits } from './shell/studios.ts';
 import { panelSeen } from './shell/aside.ts';
@@ -42,6 +42,7 @@ import { sideColumn } from './shell/Dock.tsx';
 import { guide, guiding } from './plan/guide.ts';
 import { planBack, planNow } from './plan/plan.ts';
 import { planAlone, planning, sidesNow, turn, workWindow } from './plan/turn.ts';
+import { openGlobeLook } from './globe-state.ts';
 import { onlineConnected, onlineAuto, saveOnlineNow, setOnlineAuto, openOnlineWindow } from './online-now.ts';
 import { wayToOpen } from './in-out.ts';
 
@@ -213,6 +214,8 @@ export const COMMANDS: Command[] = [
     why: (s) => s.viewsNow().find((v) => v.id === id)?.disabled,
     keyNow: (s) => { const i = s.viewsNow().findIndex((v) => v.id === id); return i >= 0 && i < 9 ? String(i + 1) : undefined; },
   })),
+  // (D1202) A world's own look on the globe, found by the words of what is in it.
+  { id: 'globe-look', name: 'Add rings to a planet, change its colours, clouds and air (Globe look)…', enabled: (s) => ['invented', 'system'].includes(globeScope(space(s)) ?? ''), why: () => 'Open the map of a planet or of a solar system of your own first', run: () => openGlobeLook() },
   // (D498, flatcity-5) A flat or city map's ticks: the close-up, the heights, the tilt. Ways to see it, no steps of Undo.
   ...FLAT_TICKS.map((t): Command => ({
     id: `flat-${t.id}`, name: t.name, visible: (s) => !!flatNow(s), checked: (s) => { const here = flatNow(s); return !!here && t.on(here.f); },

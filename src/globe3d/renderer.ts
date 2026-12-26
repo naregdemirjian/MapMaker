@@ -35,7 +35,8 @@ export interface Look {
   albedoGain: number; saturation: number; ovMode: number; ovOpacity: number; starGain: number; coronaGain: number;
   fill: number; cloudCover: number; eclSky: number; seed: number; sea: number; ice: number; moist: number; bands: number; glow: number;
   lightTint: Vec3; oceanTint: Vec4; landTint: Vec4; airglow: Vec3; palette: Vec3[];
-  ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean } | null;
+  /** (D1200: `shadeOnly`: their shadow and light on the world alone, for its own small picture: they are drawn with its ball.) */
+  ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean; shadeOnly?: boolean } | null;
   /** (D448) How much of the stars as points shows (1 all): far out they give way to the nearby stars drawn where they are. */
   starPoints: number;
 }
@@ -523,13 +524,18 @@ export class GlobeRenderer {
     return Object.assign(step, { cancel: () => { if (!done) { y = h; gl.deleteTexture(t); } } });
   }
 
-  /** A small picture at once (ImageBitmap or canvas). */
-  imageTexture(name: string, img: TexImageSource, srgb = true, wrap: 'repeat' | 'clamp' = 'repeat'): WebGLTexture {
+  /** A small picture at once (ImageBitmap or canvas). `clear`: the colour that lies under the clear dots each of its rows begins with (assets.ts clearStart), before its smaller copies are made. */
+  imageTexture(name: string, img: TexImageSource, srgb = true, wrap: 'repeat' | 'clamp' = 'repeat', clear?: { dots: number; under: [number, number, number] }): WebGLTexture {
     const gl = this.gl, t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    if (clear?.dots) {
+      const h = (img as { height: number }).height, d = new Uint8Array(4 * clear.dots * h);
+      for (let i = 0; i < d.length; i += 4) d.set(clear.under, i);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, clear.dots, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -940,7 +946,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform3fv(u('u_lightTint'), L.lightTint); gl.uniform4fv(u('u_oceanTint'), L.oceanTint); gl.uniform4fv(u('u_landTint'), L.landTint);
     gl.uniform1i(u('u_ovMode'), L.ovMode);
     for (let i = 0; i < 7; i++) gl.uniform3fv(u(`u_c${i}`), L.palette[i] ?? [0.5, 0.5, 0.5]);
-    gl.uniform4fv(u('u_ring'), L.ring ? [L.ring.inner, L.ring.outer, L.ring.opacity, 1] : [0, 0, 0, 0]);
+    gl.uniform4fv(u('u_ring'), L.ring ? [L.ring.inner, L.ring.outer, L.ring.opacity, L.ring.shadeOnly ? 2 : 1] : [0, 0, 0, 0]);
     gl.uniform3fv(u('u_ringCol'), L.ring?.color ?? [0.8, 0.75, 0.65]); gl.uniform1f(u('u_ringTint'), L.ring?.tint ? 1 : 0);
     gl.uniformMatrix3fv(u('u_celestial'), false, colMajor(f.celestial));
     // (D1008) Hot ground's glow (the `hot` kind's programs alone have these).

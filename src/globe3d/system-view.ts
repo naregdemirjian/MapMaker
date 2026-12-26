@@ -9,7 +9,7 @@
 // of whichever world is drawn (`viewOf`). What the project holds is read by src/ui/globe-system.ts.
 import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
-import type { View } from './camera.ts';
+import { ringsFit, type View } from './camera.ts';
 import type { Mat3 } from './renderer.ts';
 import { aroundAt, lightShares, type Around, type Ball, type BodyOf, type Sun, type SystemOf } from './bodies.ts';
 import { lightAt, massOfLight, starRadiusKm } from './light.ts';
@@ -41,6 +41,8 @@ export const back = (m: Mat3): Mat3 => [m[0], m[3], m[6], m[1], m[4], m[7], m[2]
 export type Space = Pick<SystemOf, 'stars' | 'bodies' | 'places'> & {
   /** A star's radius in this space where it is not its own (sizes enlarged; km). */
   starR?(id: number): number | undefined;
+  /** (D1209) A body's own radius, where this space shows it larger (sizes enlarged; km). */
+  ownR?(id: number): number | undefined;
   /** Every world as well lit as the Earth, wherever it stands: with sizes enlarged the distances are drawn together, so their light would be no truth either, and the far worlds would lie in the dark beside the near ones. For the same reason no world then lights another or throws a shadow on it (the drawing leaves both out). */
   even?: boolean;
   /** Nothing is in it yet: then nor is the light lent to it seen. */
@@ -312,6 +314,8 @@ export interface Course {
   space: Space;
   discs(time: number): Disc[];
   stand(id: number, time: number): Stand | null;
+  /** (D1200) How far out a body's rings reach (its radii; 0 or left out: it has none). */
+  ring?(id: number): number;
 }
 /** A space with its worlds' globes (`seat`: a body's, null where it has none), each moment worked out once however often it is asked for. */
 export function courseOf(space: Space, seat: (id: number) => Seat | null): Course {
@@ -471,7 +475,8 @@ export const outsideGoal = (c: Cam, middle: Vec3 = [0, 0, 0]): Goal => { const o
 export function goalAt(c: Course, id: number, eye: Vec3, time: number, aspect: number, fov = FLIGHT_FOV, share = FILLS): Goal | null {
   const discs = c.discs(time), me = discs.find((d) => d.id === id), st = me && c.stand(id, time);
   if (!me || !st) return null;
-  const pole = normalize(toWorld(st.own, NORTH)), close = fillsAt(me.R, fov, aspect, share), others = discs.filter((d) => d.id !== id);
+  // (D1200) With rings: far enough for all of them to be in the picture, off their plane, on the side their star lights.
+  const ring = c.ring?.(id) ?? 0, pole = normalize(toWorld(st.own, NORTH)), close = Math.max(fillsAt(me.R, fov, aspect, share), ring * me.R * ringsFit(fov, aspect)), others = discs.filter((d) => d.id !== id);
   // (The star that gives it the most light; none, or a star itself: the way the camera comes from.)
   const come = len(sub(eye, me.at)) > 0 ? normalize(sub(eye, me.at)) : ([1, 0, 0] as Vec3), at = c.space.places(time);
   let sun: Vec3 | null = null, most = 0;
@@ -496,6 +501,7 @@ export function goalAt(c: Course, id: number, eye: Vec3, time: number, aspect: n
       }
       const phase = sun ? a / RAD : 0, lat = Math.asin(clamp(dot(way, pole), -1, 1)) / RAD, turn = apart(way, come) / RAD;
       cost += ((phase - (sun ? 36 : 0)) / 30) ** 2 + (Math.max(0, Math.abs(lat) - 18) / 25) ** 2 + (turn / 110) ** 2;
+      if (ring) cost += ((Math.abs(lat) - 21) / 9) ** 2 + (sun && lat * dot(sun, pole) < 0 ? 4 : 0);
       if (cost < least) { least = cost; best = { way, far }; }
     }
     if (least < 500) break;

@@ -196,6 +196,11 @@ New files of the area are yours too: name them so that it shows.
   user's "stronger colours"); (3) the globe's other looks (photograph, atlas, night) draw no conditions (`PICTURE_PASSES`
   has no `fields`), so disasters show in "Your map" alone; (4) smoke and clouds with height, a glow on the night
   side: the globe's own drawing, if wanted.
+  **Answered by the Globe area (26 December, D1205)**: (2) found and mended: "Your map" there has the relief it is worked
+  on with, and the flat map's light; (3) Atlas and Tint show disasters and conditions, Photo shows no map; (1) halfway: from afar
+  signs and words are twice as large, and the sharp picture is asked for earlier. **A wish back**, for signs that stand upright as
+  names do: a way in `src/render-engine/disaster-draw.ts` to leave signs and words out of a picture and to say which stand where,
+  how large and in which colour; the globe would then draw them over the ground itself. (4) is not built.
 - **Flat maps and city maps** have disasters of their own (`src/domain/flat-disasters.ts`): theirs.
 - **Border shifts and transitions**: a front moving through land is theirs (`front-*.ts`); a condition spreading is yours.
 - A disaster is an event with changes: the events' pages are the timeline area's. The frame that draws everything

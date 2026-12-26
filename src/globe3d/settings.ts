@@ -87,9 +87,9 @@ export function lightText(S: number, suns?: readonly number[]): string {
 /** (D447) The worlds the globe shows: the Earth, the other planets (as the Space maps' pictures show them), or one invented. */
 export type GlobeWorld = 'earth' | 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'invented';
 /** (The worlds' names, and whether each has air: for the panels, which do not load the worlds themselves.) */
-export const GLOBE_WORLDS: Array<{ id: GlobeWorld; name: string; air: boolean }> = [
-  { id: 'earth', name: 'Earth', air: true }, { id: 'mercury', name: 'Mercury', air: false }, { id: 'venus', name: 'Venus', air: true },
-  { id: 'mars', name: 'Mars', air: true }, { id: 'jupiter', name: 'Jupiter', air: true }, { id: 'saturn', name: 'Saturn', air: true },
+export const GLOBE_WORLDS: Array<{ id: GlobeWorld; name: string; air: boolean; /** (D1204) Its ground shows, and can be stood on. */ ground?: true }> = [
+  { id: 'earth', name: 'Earth', air: true, ground: true }, { id: 'mercury', name: 'Mercury', air: false, ground: true }, { id: 'venus', name: 'Venus', air: true },
+  { id: 'mars', name: 'Mars', air: true, ground: true }, { id: 'jupiter', name: 'Jupiter', air: true }, { id: 'saturn', name: 'Saturn', air: true },
   { id: 'uranus', name: 'Uranus', air: true }, { id: 'neptune', name: 'Neptune', air: true },
 ];
 
@@ -133,12 +133,26 @@ export const DEFAULT_SETTINGS: GlobeSettings = {
   heatGlow: 1,
 };
 
-/** (D447) Your planet's look, kept and chosen again by name: these settings and no others. */
+/**
+ * (D1200) What of the settings is the world's own look: its rings, ground, clouds, air and glow. Each world has its own, kept in the
+ * project with its map (domain/globe-look.ts); all else is the eye's, one for the whole globe, on this computer.
+ */
+export const WORLD_LOOK_KEYS = ['rings', 'ringInner', 'ringOuter', 'ringOpacity', 'ringColour', 'relief', 'sunOnSea', 'seaColour', 'seaStrength', 'landColour', 'landStrength', 'lights', 'heatGlow',
+  'clouds', 'cloudAmount', 'cloudShadows', 'air', 'airThickness', 'haze', 'skyColour', 'airglow'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
+export type WorldLook = Pick<GlobeSettings, (typeof WORLD_LOOK_KEYS)[number]>;
+export const worldLookOf = (s: WorldLook): WorldLook => Object.fromEntries(WORLD_LOOK_KEYS.map((k) => [k, s[k]])) as unknown as WorldLook;
+/** The look a world has until it is given another. */
+export const PLAIN_LOOK: Readonly<WorldLook> = Object.freeze(worldLookOf(DEFAULT_SETTINGS));
+/** A look as kept (what differs from the plain one), whole and valid again; and what of a whole one is kept. */
+export const cleanWorldLook = (raw: unknown): WorldLook => worldLookOf(cleanSettings(raw, 0));
+export const lookKept = (look: WorldLook): Partial<WorldLook> => Object.fromEntries(WORLD_LOOK_KEYS.filter((k) => look[k] !== PLAIN_LOOK[k]).map((k) => [k, look[k]]));
+
+/** (D447) Your planet's look, kept and chosen again by name: these settings and no others. (D1207) One kept since each world has its own look is that alone (WORLD_LOOK_KEYS). */
 export const PLANET_LOOK_KEYS = ['seaColour', 'seaStrength', 'landColour', 'landStrength', 'skyColour', 'rings', 'ringInner', 'ringOuter', 'ringOpacity', 'ringColour',
   'air', 'airThickness', 'haze', 'relief', 'sunOnSea', 'stars', 'exposure', 'glow', 'grain',
   'camera', 'trueStops', 'trueSky', 'glare', 'starFace', 'heatGlow', 'clouds', 'cloudAmount', 'cloudShadows'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
 export type PlanetLook = Pick<GlobeSettings, (typeof PLANET_LOOK_KEYS)[number]>;
-export interface KeptLook { name: string; look: PlanetLook }
+export interface KeptLook { name: string; look: Partial<PlanetLook & WorldLook> }
 export const planetLookOf = (s: GlobeSettings): PlanetLook => Object.fromEntries(PLANET_LOOK_KEYS.map((k) => [k, s[k]])) as PlanetLook;
 /** Looks as kept (whatever was stored, made valid; at most 24, names unique and short). */
 export function cleanLooks(raw: unknown): KeptLook[] {
@@ -146,6 +160,8 @@ export function cleanLooks(raw: unknown): KeptLook[] {
   for (const r of Array.isArray(raw) ? raw : []) {
     const name = typeof r?.name === 'string' ? r.name.trim().slice(0, 40) : '';
     if (!name || out.some((l) => l.name === name) || out.length >= 24) continue;
+    // (D1207) A world's look alone: worn by another planet, it leaves the light, the camera and the stars as they are.
+    if (typeof r.look?.exposure !== 'number') { out.push({ name, look: cleanWorldLook(r.look) }); continue; }
     const look = planetLookOf(cleanSettings(r.look, 0));
     // (D1001) A look kept before the cameras shows as it did: everything visible.
     if (!CAMERAS.some((c) => c.id === r.look?.camera)) look.camera = 'visible';
@@ -226,6 +242,10 @@ export interface Stats {
   suns?: number[];
   /** (D1007) The card is preparing the drawing of a kind of world shown for the first time: nothing of it is drawn yet. */
   preparing?: boolean;
+  /** (D1204) The camera stands on the world's ground (stand.ts); whether it could: the world shown has ground, and the camera is at it. */
+  stands?: boolean; ground?: boolean;
+  /** (D1210) Some world of the system shown wears rings (their picture has a maker to be named). */
+  ringed?: boolean;
 }
 
 export interface SpeedRow { view: string; size: string; quickMs: number; sharpMs: number; gpuQuickMs: number | null }

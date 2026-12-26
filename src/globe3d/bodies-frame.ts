@@ -10,7 +10,7 @@ import type { Camera } from './scene.ts';
 import type { Mat3 } from './renderer.ts';
 import type { World } from './worlds.ts';
 import { starLightFor } from './suns.ts';
-import { BALL_TRUE, FAINTEST, POINT_HELD, POINT_UNTIL, SELF, hiddenBy, keeps, lampOf, nightLamps, ringLight, shadowAt, smooth, worldBall, worthDrawing, type Around, type Ball, type Seen, type Sun } from './bodies.ts';
+import { BALL_TRUE, FAINTEST, POINT_HELD, POINT_UNTIL, SELF, SUN_MAGNITUDE, hiddenBy, keeps, lampOf, nightLamps, ringLight, shadowAt, smooth, worldBall, worthDrawing, type Around, type Ball, type Seen, type Sun } from './bodies.ts';
 
 const { add, sub, scale, dot, cross, len, normalize } = A;
 const RAD = Math.PI / 180;
@@ -22,14 +22,16 @@ export const BALLS = 8, SHADES = 8, BALL_SUNS = 3, LAMPS = 2, RING_ROWS = 16, RI
 /** (D1172) The most balls in a solar system of the user's own: a planet more is a world more, not a point of light. */
 export const WORN_BALLS = 16;
 
-/** (D1168) A ball's face, a small picture of its world's own map: its layer in the picture of all faces, the turning from the globe's axes onto that world's own, how deep its air is straight down (each colour), how much of it is there (0 to 1). */
-export interface Face { layer: number; turn: Mat3; air: Vec3; came: number }
+/** (D1168) A ball's face, a small picture of its world's own map: its layer in the picture of all faces, the turning from the globe's axes onto that world's own, how deep its air is straight down (each colour), how much of it is there (0 to 1). (D1207) `airOff`: its look has no air: no thin lit rim round it. */
+export interface Face { layer: number; turn: Mat3; air: Vec3; came: number; airOff?: boolean }
 /**
  * (D1168) A ball's world drawn in full by its own program, by itself and small (renderer.ts ownPicture), to be laid in the ball's
  * place: its layer and the share of that used, how that picture looks (on the frame's axes) with the tangent of half its width,
  * how high the air in it reaches (of the radius), the gain it was drawn with, how much of it has come (0 to 1).
  */
 export interface OwnPicture { layer: number; share: number; right: Vec3; up: Vec3; fwd: Vec3; tan: number; top: number; gain: number; came: number }
+/** (D1200) Rings round a ball, as its world's look has them: the way their plane faces (the frame's axes), their edges in its radii, how dense, their colour. */
+export interface BallRings { axis: Vec3; inner: number; outer: number; opacity: number; color: Vec3 }
 /** A ball: from the camera, its colour times what it sends back, how high its thin lit rim reaches (of its radius), how much of it is there (its point of light gives way to it). */
 export interface BallDrawn {
   c: Vec3; R: number; col: Vec3; rock: boolean; rim: number; there: number;
@@ -39,6 +41,7 @@ export interface BallDrawn {
   lamp: { to: Vec3; wide: number; E: Vec3 } | null;
   /** (D1168) What it wears of its world's map; and its world's own picture, with what the light in that is times here. */
   face?: Face; pic?: OwnPicture & { light: number };
+  rings?: BallRings;
 }
 export interface Bodies {
   balls: BallDrawn[];
@@ -77,6 +80,23 @@ export const RING_FAINT = { most: 0.2, half: 0.015, power: 1 };
 const RING_PICTURE = { dense: 0.61, tone: [0.14, 0.121, 0.115] as Vec3 };
 /** How far the eye's opening in the dark counts for the dark side of a world in the sky, times: beside its own lit edge the eye opens no wider (else a crescent among the stars is a full moon). */
 const FACE_OPEN = 4;
+/**
+ * (D1206) A world of the user's own may stand right by its star. A point of light brighter than any planet in a night's sky
+ * (this magnitude; Venus at its best: -4.9) is no brighter than the ball that takes over from it may be: a disc of
+ * POINT_UNTIL dots so many times the picture's white. (A hot planet, seen from its star, glowed like a second sun.)
+ */
+const POINT_WHITE = 3, POINT_DAZZLES = starLightFor(10 ** ((SUN_MAGNITUDE + 8) / 2.5));
+/**
+ * (D1208) The picture the points are drawn into holds numbers up to 65,504 (half floats): past that they are endless. A bright planet
+ * right by its star passed it in red before the other colours, and stood there as a red glow with a black dot in it. The middle of no
+ * point (shaders.ts STARS_VS: a spot of 0.7 dots) is more than this; every other point is as it was, number for number.
+ */
+const POINT_HOLDS = 6e4;
+function heldPoint(l: Vec3, to: Vec3, cam: Camera, W: number, law: BodiesAsk['sky']['law']): Vec3 {
+  const z = Math.max(1e-3, dot(normalize(to), cam.fwd)), spot = 2 * Math.PI * 0.49 * ((2 * Math.tan((cam.fov * RAD) / 2)) / W) ** 2 * z ** 3, most = Math.max(...l) / spot / POINT_HOLDS;
+  const least = most * (law ? law.floor : 1), grown = law ? most * law.k * ((0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]) * law.invAt) ** law.power : 0;
+  return least > 1 || grown > 1 ? scale(l, Math.min(least > 0 ? 1 / least : Infinity, law && grown > 0 ? (1 / grown) ** (1 / (1 + law.power)) : Infinity)) : l;
+}
 export const faintShown = (x: number, law = FAINT): number => { const p = Math.pow(Math.max(x, 0), law.power); return Math.max(x, (law.most * p) / (p + Math.pow(law.half, law.power))); };
 /**
  * How much of that raising there is, by how much of the disc the camera sees lies in the day (0 to 1): all of it over the
@@ -127,6 +147,8 @@ export interface BodiesAsk {
   fill?: number;
   /** (D1168) What the balls wear, by the body: a face of its world's map, its world drawn in full and small. */
   faces?: (id: number) => Face | null; pics?: (id: number) => OwnPicture | null;
+  /** (D1200) ...and the rings round them. */
+  rings?: (id: number) => BallRings | null;
 }
 
 /** The height over the rings' plane (its sine) of a row of the table: split at the plane, where the light changes sides. */
@@ -172,9 +194,10 @@ export function bodiesFrame(q: BodiesAsk): Bodies {
 
   // ---- balls worth drawing, the widest first; the rest as points
   const t = Math.tan((cam.fov * RAD) / 2), corner = Math.atan(t * Math.hypot(1, H / W)), down = scale(eye, -1), far = len(eye), disc = asin(w.R / far);
-  const most = q.faces ? WORN_BALLS : BALLS, seen = worthDrawing(around, eye, cam.fov, W, (to, r) => {
+  const most = q.faces ? WORN_BALLS : BALLS, rings = new Map(around.balls.flatMap((b) => { const r = q.rings?.(b.id); return r && r.opacity > 0 && r.outer > r.inner ? [[b.id, r] as const] : []; }));
+  const seen = worthDrawing(around, eye, cam.fov, W, (to, r, id) => {
     if (q.alone) return false;
-    const km = len(to), wide = asin(r / km);
+    const km = len(to), wide = asin((r * (rings.get(id)?.outer ?? 1)) / km);
     // (In the picture, and not wholly behind the world.)
     return angle(to, cam.fwd) < corner + wide + 0.01 && (!!q.open || !(km > far && angle(to, down) + wide < disc));
   }, FAINTEST, most);
@@ -202,8 +225,8 @@ export function bodiesFrame(q: BodiesAsk): Bodies {
     });
     if (q.even) lamp = { to: normalize(scale(s.to, -1)), wide: FILL.wide, E: scale(allLight(lights.map((x) => x.E)), fillLight(s.dots / W)) };
     return {
-      c: s.to, R: b.R, col: scale(b.hue, b.albedo), rock: b.surface === 'rock', rim: b.surface === 'soft' ? 0.004 : 0, there: 1 - (share.get(s.index) ?? 0), lamp, suns: lights,
-      ...(face && face.came > 0 ? { face } : {}), ...(pic && pic.came > 0 ? { pic: { ...pic, light: (bright(s) * gain) / pic.gain } } : {}),
+      c: s.to, R: b.R, col: scale(b.hue, b.albedo), rock: b.surface === 'rock', rim: b.surface === 'soft' && !face?.airOff ? 0.004 : 0, there: 1 - (share.get(s.index) ?? 0), lamp, suns: lights,
+      ...(rings.has(b.id) ? { rings: rings.get(b.id)! } : {}), ...(face && face.came > 0 ? { face } : {}), ...(pic && pic.came > 0 ? { pic: { ...pic, light: (bright(s) * gain) / pic.gain } } : {}),
     };
   });
 
@@ -253,7 +276,9 @@ export function bodiesFrame(q: BodiesAsk): Bodies {
     const s = stars[0], hid = hiddenBy(around.balls, eye, s);
     if (hid.corona > 0) corona = scale(suns[0].E, hid.corona / (Math.PI * Math.min(0.95, s.R / len(s.at)) ** 2));
   }
-  const points = seen.points.map((p) => ({ to: p.to, light: scale(p.lamp.hue, starLightFor(p.lamp.E) * (p.share ?? 1)) }));
+  const m = q.sky.law, top = q.faces ? (POINT_WHITE * area(POINT_UNTIL)) / Math.max(q.sky.gain, 1e-30) : Infinity;
+  const brightest = Math.max(POINT_DAZZLES, m && q.faces ? Math.min(top / Math.max(m.floor, 1e-30), (top / (m.k * m.invAt ** m.power)) ** (1 / (1 + m.power))) : top);
+  const points = seen.points.map((p) => ({ to: p.to, light: heldPoint(scale(p.lamp.hue, Math.min(starLightFor(p.lamp.E), brightest) * (p.share ?? 1)), p.to, cam, W, m) }));
   return { balls, shades: kept.map(({ rank: _, ...s }) => s), onWorld: kept.filter((s) => s.rank === 0).length, onRings: kept.filter((s) => s.rank < 2).length, lamps, ring, points, corona };
 }
 
@@ -264,11 +289,12 @@ const rowsFor = (n: number) => {
   return {
     N: 0, M: 1, ballC: 2, ballCol: 2 + n, ballAir: 2 + 2 * n, ballSun: 2 + 3 * n, ballE: 2 + (3 + BALL_SUNS) * n, ballLamp: lamp, ballLampE: lamp + n,
     shadeS: shade, shadeB: shade + SHADES, shadeU: shade + 2 * SHADES, shadeOn: shade + 3 * SHADES, lampTo: to, lampE: to + LAMPS, ring, corona, turn: corona + 1, deep: corona + 1 + 3 * n, to: corona + 1 + 4 * n,
+    rings: corona + 1 + 7 * n, ringsCol: corona + 1 + 8 * n,
   };
 };
 /** The rows of a program without the part FACES; (D1172) and of one with it, which has room for WORN_BALLS. */
 export const ROWS = rowsFor(BALLS), WORN_ROWS = rowsFor(WORN_BALLS);
-export const BLOCK_BYTES = 16 * (WORN_ROWS.to + 3 * WORN_BALLS);
+export const BLOCK_BYTES = 16 * (WORN_ROWS.ringsCol + WORN_BALLS);
 
 /** The bodies of a frame as the card takes them: one block, written in one piece. `worn`: for a program with the part FACES. */
 export function bodiesBlock(b: Bodies, worn = false, out = new ArrayBuffer(BLOCK_BYTES)): ArrayBuffer {
@@ -278,10 +304,11 @@ export function bodiesBlock(b: Bodies, worn = false, out = new ArrayBuffer(BLOCK
   const suns = balls.reduce((m, x) => Math.max(m, x.suns.length), 0);
   n.set([balls.length, b.shades.length, b.onWorld, b.onRings, b.lamps.length, Math.min(suns, BALL_SUNS), b.ring ? 1 : 0, 0], 0);
   balls.forEach((x, i) => {
-    put(at.ballC + i, x.c, x.R); put(at.ballCol + i, x.col, x.rock ? 1 : 0); put(at.ballAir + i, [x.rim, x.there, 0], 0);
+    put(at.ballC + i, x.c, x.R); put(at.ballCol + i, x.col, x.rock ? 1 : 0); put(at.ballAir + i, [x.rim, x.there, 0], worn && x.rings ? x.rings.opacity : 0);
     x.suns.slice(0, BALL_SUNS).forEach((s, k) => { put(at.ballSun + i * BALL_SUNS + k, s.p, s.R); put(at.ballE + i * BALL_SUNS + k, s.E, 0); });
     if (x.lamp) { put(at.ballLamp + i, x.lamp.to, x.lamp.wide); put(at.ballLampE + i, x.lamp.E, 0); }
     if (!worn) return;
+    if (x.rings) { put(at.rings + i, x.rings.axis, x.rings.inner); put(at.ringsCol + i, x.rings.color, x.rings.outer); }
     const w = x.face, p = x.pic, last = [w?.layer ?? 0, w?.came ?? 0, p?.came ?? 0];
     if (w || p) for (let k = 0; k < 3; k++) put(at.turn + 3 * i + k, w ? w.turn.slice(3 * k, 3 * k + 3) : [0, 0, 0], last[k]);
     if (w || p) put(at.deep + i, w?.air ?? [0, 0, 0], p?.light ?? 0);

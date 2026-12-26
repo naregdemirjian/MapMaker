@@ -1954,10 +1954,12 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-view > .globe-time { flex: none; border-top: 1px solid var(--line); background: var(--panel); }
 .globe-panel { position: relative; background: var(--black); overflow: hidden; flex: 1 1 0; min-width: 0; }
 .globe-sheet { flex: none; width: 320px; max-width: 45%; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); }
-.globe-sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--line); }
+/* (D1203: over the window's own row of tabs, which slides in at this corner on a lone map: it covered the ×.) */
+.globe-sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--line); position: relative; z-index: 41; background: var(--panel); }
 .globe-sheet-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 .globe-pick { display: inline-flex; align-items: center; gap: 4px; margin: 0; pointer-events: auto; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; padding: 0 0 0 8px; text-shadow: none; }
-.globe-pick select { width: auto; margin: 0; padding: 2px 4px; background: transparent; border: none; color: inherit; font-weight: 600; }
+/* (D1203: as wide as what is chosen, so that the bar keeps to one line beside an open sheet.) */
+.globe-pick select { width: auto; field-sizing: content; margin: 0; padding: 2px 4px; background: transparent; border: none; color: inherit; font-weight: 600; }
 .globe-pick select option { background: var(--panel); color: var(--text); }
 .globe-sheet-buttons { justify-content: flex-end; }
 .globe-top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
@@ -1966,12 +1968,12 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-plan { position: absolute; pointer-events: none; }
 .globe-hud { position: absolute; pointer-events: none; color: var(--text); font-size: 12px; text-shadow: var(--text-over); }
 .globe-hud button { pointer-events: auto; }
-.globe-top-left { left: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; max-width: calc(100% - 260px); }
+.globe-top-left { left: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; max-width: calc(100% - 300px); }
 .globe-presets { display: flex; gap: 4px; flex-wrap: wrap; }
 .globe-looks { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
 /* (D1001) The camera's settings by name, and the line that says how bright it is there. */
 .globe-marks { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 8px; }
-.globe-section > .globe-light-here { color: var(--text); margin: 2px 0 4px; }
+.globe-light-here { margin: 0 0 4px; }
 .globe-presets button:not(.on) { background: var(--over); border-color: var(--line-strong); text-shadow: none; }
 .globe-ecl-name { align-self: center; margin: 0 2px 0 4px; }
 .globe-ecl-name:first-child { margin-left: 0; }
@@ -1979,7 +1981,12 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-ecl-from { display: inline-flex; gap: 4px; }
 .globe-hint, .globe-meter { background: var(--over-soft); padding: 4px 8px; border-radius: 3px; }
 .globe-hint { color: var(--text); }
-.globe-top-right { right: 10px; top: 10px; font-variant-numeric: tabular-nums; }
+/* (D1204) A place of the ground clicked: a ring at it, its button beside it. */
+.globe-spot { position: absolute; width: 0; height: 0; z-index: 3; }
+.globe-spot::before { content: ''; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--text); border-radius: 50%; box-shadow: var(--shadow-small); pointer-events: none; }
+.globe-spot > button { position: absolute; left: 12px; top: -13px; white-space: nowrap; }
+/* (D1206: over the window's own row of tabs, as the panels' heads are: unseen, it took the clicks on the right half of "Pictures and films". The row still comes at the map's very edge.) */
+.globe-top-right { right: 10px; top: 10px; font-variant-numeric: tabular-nums; z-index: 41; }
 .globe-meter { right: 10px; bottom: 10px; font-variant-numeric: tabular-nums; pointer-events: auto; display: flex; align-items: center; gap: 8px; }
 .globe-meter .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
 .globe-meter.fair .dot { background: var(--accent2); }
@@ -1991,7 +1998,17 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-film-progress { display: flex; flex-direction: column; gap: 8px; margin: 4px 0; }
 .globe-film-progress button { align-self: flex-start; }
 .globe-error { border-color: var(--danger-line); }
-.globe-settings { padding-bottom: 8px; }
+/* (D1203) The globe's look: folding groups as in Properties, each part of a world's look under a small heading of its own. */
+.globe-settings { padding-top: 0; }
+.globe-settings > .prop-group:first-child { border-top: none; }
+.globe-settings .prop-body { padding-bottom: 12px; }
+.globe-settings .prop-body > .muted { line-height: 1.45; }
+.globe-settings .prop-body > .muted + button { margin-top: 8px; }
+.globe-part { margin: 12px 0; }
+.globe-part-head { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 0; font-weight: 600; color: var(--text); }
+label.globe-part-head { cursor: pointer; }
+.globe-world-choose { width: 100%; margin: 8px 0 0; }
+.globe-part > .globe-row:last-child, .globe-part > label.globe-check:last-child { margin-bottom: 0; }
 .globe-section { padding: 2px 12px 8px; display: flex; flex-direction: column; }
 .globe-section > .muted { line-height: 1.45; }
 .globe-section > button { align-self: flex-start; margin-top: 8px; }
@@ -2005,7 +2022,7 @@ input[type=color].globe-colour { flex: none; width: 34px; height: 20px; padding:
 .globe-row-name { flex: 0 0 96px; color: var(--muted); }
 .globe-row .slider, .globe-row select { flex: 1; min-width: 0; width: auto; margin-top: 0; }
 label.globe-check { margin: 4px 0; }
-.globe-foot { padding: 12px; }
+.globe-foot { padding: 12px 0 0; border-top: 1px solid var(--line); }
 .globe-time { display: flex; align-items: center; gap: 8px; padding: 4px 12px; flex-wrap: wrap; align-content: center; }
 .globe-date { font-weight: 600; font-variant-numeric: tabular-nums; margin: 0 4px 0 8px; white-space: nowrap; }
 .globe-time input[type=date] { padding: 2px 4px; }
@@ -2014,8 +2031,6 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 /* (planets-16, 3f.1) The globe's clock folded to a small button in the globe's bottom-left corner. */
 .globe-view > .globe-time-small { position: absolute; left: 10px; bottom: 10px; border: none; background: none; padding: 0; z-index: 3; }
 .globe-time-small button { opacity: 0.85; }
-/* (planets-110) A section's tick on its heading. */
-.section-head.globe-section-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .globe-speed-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; font-size: 12px; }
 .globe-speed-table th, .globe-speed-table td { text-align: left; padding: 2px 4px; border-bottom: 1px solid var(--line); }
 .globe-speed-table th { color: var(--muted); font-weight: 400; }
