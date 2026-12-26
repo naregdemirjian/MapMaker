@@ -3,6 +3,27 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1226. Small clouds close in: no round puffs, no weave, on own planets and on the real Earth (26 December 2026)
+
+**Why.** From low orbit straight down small clouds were balls of one size, strung in rows and columns; from some 1,500 to 3,000 km a field looked woven
+like cloth (D1089's list). Looked at: the real Earth's clouds close in had the same fault, worse: frogspawn.
+
+**The cause.** Each size of lumps is strewn over a lattice, and all five lattices lay along the planet's axes, one within the other; a lump was a ball
+about its point.
+
+**What** (`CLOUD_TURN`, `cloudBent`, `cloudLump`). Each size's lattice is turned a sixth of a round about one slanting line from the size before, so that no two
+lie alike and none along the planet's axes (after six turns it is back, which the clouds' slopes need); and the space the lumps stand in is bent by two soft
+waves, so that a lump is a ragged clump. The two smallest sizes of heaps are a little weaker, the second larger a little stronger: fewer crumbs about each cloud,
+as in NASA's picture of clouds over the Amazon (iss013e74843). The flat clouds (the real Earth's, and an own planet's until its clouds have height) have
+the same, join their lumps softly as those with height do, and a thick cloud's lump nears the thickest there is and is not cut off flat at it.
+
+**The real Earth changes by this, meant**: below some 3,300 km its clouds have other small shapes, in the same places and as thick. From farther out: the same, dot for dot.
+
+**Seen** at 1,916 x 1,118, before beside now: an own planet straight down from 410, 1,500, 1,700, 3,000 and 9,000 km, as a whole, slanting at three heights of
+the sun (heaps, a dense field, a storm's deck), on the screen at rest and on the move; the Earth straight down at six places. An own planet as a whole is
+as it was. **Tries**: two (the clouds with height; the flat ones). **Not kept**: the turn without the bend (still balls); the flat ones' lumps joined in a crease (hairlines in
+thick sheets, like torn paper). Clouds stay still.
+
 ### D1225. Saturn's rings: no stairs, no weave (26 December 2026)
 
 **Why.** Seen from afar as the screen shows them (one dot of the picture at a time), Saturn's rings had stairs along both edges and along the

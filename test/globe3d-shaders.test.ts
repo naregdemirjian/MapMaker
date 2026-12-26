@@ -72,7 +72,7 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
   // that part, and reads its pictures and the one of the clouds with height (D1087: from afar the clouds are drawn from the
   // same picture by the same lines, height or no height). The real Earth's kind has no twin, and keeps its own fine shapes
   // (D1061).
-  for (const k of ['earth', 'planet', 'invented', 'hot', 'all', 'inventedSuns', 'hotSuns'] as SceneKind[]) for (const gone of ['cloudsDeep', 'cloudLow', 'cloudSaid', 'cloudWind', 'cloudLit', 'cloudDeepAt', 'cloudCells2', 'u_cloudsHigh', 'u_cloudDots']) assert.ok(!compositeShader(k).includes(gone) && !airShader(k).includes(gone), `the ${k} programs hold no ${gone}`);
+  for (const k of ['earth', 'planet', 'invented', 'hot', 'all', 'inventedSuns', 'hotSuns'] as SceneKind[]) for (const gone of ['cloudsDeep', 'cloudLow', 'cloudSaid', 'cloudWind', 'cloudLit', 'cloudDeepAt', 'u_cloudsHigh', 'u_cloudDots']) assert.ok(!compositeShader(k).includes(gone) && !airShader(k).includes(gone), `the ${k} programs hold no ${gone}`);
   assert.deepEqual(Object.keys(DEEP_TWIN).sort(), ['all', 'hot', 'hotBalls', 'hotSuns', 'hotSunsBalls', 'invented', 'inventedBalls', 'inventedSuns', 'inventedSunsBalls']);
   for (const [k, twin] of Object.entries(DEEP_TWIN) as Array<[SceneKind, SceneKind]>) {
     const left = k === 'all' ? ['DETAIL'] : [], without = k === 'all' ? ['u_detail'] : [];
@@ -248,6 +248,24 @@ test('every world\'s rings are drawn by one rule, soft by the dots of the pictur
   }
   // Saturn's own colours (its picture's) for Saturn; another world's in the colour chosen.
   assert.match(compositeShader('planetBalls'), /u_hasRingTex > 0\.5 && u_ringTint < 0\.5 \? vec3\(-1\.0\) : u_ringCol/);
+});
+
+test('small clouds close in stand in no rows and are no balls: each size of lumps in a lattice of its own turn, its space bent (D1226)', () => {
+  const src = compositeShader('inventedDeep');
+  // The turn (a sixth of a round, columns as GLSL writes them): after six it stands as at first, so a slope summed on the way comes out on the planet's own axes.
+  const c = src.match(/const mat3 CLOUD_TURN = mat3\(([^)]*)\);/)![1].split(',').map(Number), turn = [0, 1, 2].map((r) => [c[r], c[3 + r], c[6 + r]]);
+  const times = (a: number[][], b: number[][]) => a.map((row) => [0, 1, 2].map((k) => row.reduce((sum, v, i) => sum + v * b[i][k], 0)));
+  const turned = [turn]; for (let k = 1; k < 6; k++) turned.push(times(turn, turned[k - 1]));
+  turned[5].forEach((row, r) => row.forEach((v, k) => assert.ok(Math.abs(v - (r === k ? 1 : 0)) < 1e-5, `after six turns: ${row}`)));
+  // No two of the five sizes, nor any of them and the planet's own axes, have an axis nearer than 15 degrees to one of the other's.
+  for (let k = 0; k < 5; k++) for (const row of turned[k]) assert.ok(Math.max(...row.map(Math.abs)) < Math.cos((15 * Math.PI) / 180), `${k + 1} turns: ${row}`);
+  // One rule for the clouds with height and the flat ones (the real Earth's close in), and no lump of either is asked for in an unbent space.
+  assert.match(src, /cloudCells\(cloudBent\(q\), d\)\.x/);
+  for (const k of KINDS) if (SCENE_PARTS[k].includes('CLOUDS')) {
+    const s = compositeShader(k), fine = s.slice(s.indexOf('float cloudFine('), s.indexOf('float cloudFine(') + 2600);
+    assert.equal((fine.match(/cloudLump\(/g) ?? []).length, 3, k);
+    assert.ok(!/q\.yzx \* 2\.4/.test(s), `${k}: a lattice along the axes of the one before`);
+  }
 });
 
 test('an invented planet\'s clouds have their height close in alone, and by the dots of the picture shown (D1087)', () => {

@@ -756,21 +756,36 @@ float cloudAt(vec3 b) {
 float cloudTexel() { return 6.2832 * u_Rg / float(textureSize(u_clouds, 0).x); }
 float cloudCell() { return 1.3 * cloudTexel(); }
 float cloudNear(float foot) { return min(1.0, 2.0 * u_cloudFine) * (1.0 - smoothstep(0.12, 0.3, foot / cloudCell())); }
-// Points strewn through the planet's body, one to a cell of a lattice, each with a lot of its own: the least, over
-// the eight cells about a place, of a point's lot plus 2.6 times its distance squared (in cells). Under a level
-// there is cloud: a ball about each point, the larger the smaller its lot; how far under, how thick (a dome).
-float cloudCells(vec3 p) {
-  vec3 g = floor(p - 0.5), f = p - g;
-  ivec3 c0 = ivec3(g);
-  float m = 9.0;
+// (D1226) Each size of lumps stands in a lattice turned a sixth of a round from the size before (about one slanting line: after six
+// turns it stands as at first), and the space it stands in is bent. With all the lattices along the planet's axes the clouds stood in
+// rows and columns, woven where a field was seen from far; and unbent, every lump was a ball.
+const mat3 CLOUD_TURN = mat3(0.5648, 0.7792203, -0.2716922, -0.6064203, 0.6152, 0.5037691, 0.5596922, -0.1197691, 0.82);
+vec3 cloudBent(vec3 q) { return q + 0.26 * sin(q.yzx * 2.3 + vec3(0.0, 2.0, 4.0)) + 0.13 * sin(q.zxy * 5.3 + vec3(1.0, 3.0, 5.0)); }
+// Points strewn through the planet's body, one to a cell of a lattice, each with a lot of its own: x the least, over
+// the eight cells about a place, of a point's lot plus 2.6 times its distance squared (in cells). Under a level there is
+// cloud: a ball about each point, the larger the smaller its lot; how far under, how thick (a dome). y: how much more the
+// second least is (0 at a cell's wall); g: where the nearest point lies from the place (in cells: toward it the least falls).
+vec2 cloudCells(vec3 p, out vec3 g) {
+  vec3 c = floor(p - 0.5), f = p - c;
+  ivec3 c0 = ivec3(c);
+  float m = 9.0, m2 = 9.0;
+  vec3 g2 = vec3(0.0);
+  g = vec3(0.0);
   for (int k = 0; k < 8; k++) {
-    ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2), c = c0 + o;
-    uint h = hash(uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(c.z) * 83492791u);
+    ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2), ci = c0 + o;
+    uint h = hash(uint(ci.x) * 73856093u ^ uint(ci.y) * 19349663u ^ uint(ci.z) * 83492791u);
     vec3 d = vec3(o) + 0.2 + 0.6 * vec3(float(h & 255u), float((h >> 8) & 255u), float((h >> 16) & 255u)) / 255.0 - f;
-    m = min(m, float(h >> 24) / 255.0 + 2.6 * dot(d, d));
+    float v = float(h >> 24) / 255.0 + 2.6 * dot(d, d);
+    if (v < m) { m2 = m; g2 = g; m = v; g = d; } else if (v < m2) { m2 = v; g2 = d; }
   }
-  return m;
+  // (Where two lumps meet they run into each other in a round hollow, not in a crease: the smooth least of the two.
+  // A crease shows in thick cloud as a hairline. Measured so: mean 1.138, spread 0.439.)
+  float hw = max(0.0, 1.0 - (m2 - m) / 0.5);
+  g = mix(g, g2, 0.5 * hw);
+  return vec2(m - 0.125 * hw * hw, m2 - m);
 }
+// How high a size's lumps stand at a place in its bent lattice (over all of them a mean of 0 and a spread of 1).
+float cloudLump(vec3 q) { vec3 g; return (1.138 - cloudCells(cloudBent(q), g).x) / 0.439; }
 // The level over which a share x of the fine shapes' sum lies (the sum set to a mean of 0 and a spread of 1: nearly
 // the bell curve's).
 float cloudLevel(float x) { return -0.62 * log(x / (1.0 - x)); }
@@ -783,21 +798,22 @@ float cloudFine(vec3 b, float c, float kind, float foot) {
   float s = cloudCell(), w1 = 1.0 - smoothstep(0.12, 0.3, foot / s);
   if (w1 <= 0.0) return c;
   float wS = clamp(1.0 - 2.0 * kind, 0.0, 1.0), wD = clamp(2.0 * kind - 1.0, 0.0, 1.0), wH = 1.0 - wS - wD;
-  vec3 q = b * (u_Rg / s);
-  float l1 = (1.16 - cloudCells(q)) / 0.45, z = l1, n = 1.0;
-  s /= 2.4; q = q.yzx * 2.4 + 7.31;
+  vec3 q = CLOUD_TURN * b * (u_Rg / s);
+  float l1 = cloudLump(q), z = l1, n = 1.0;
+  s /= 2.4; q = CLOUD_TURN * q * 2.4 + 7.31;
   // (In a quick picture, u_cloudFine a half: the largest lumps alone.)
   float w2 = u_cloudFine > 0.75 ? 1.0 - smoothstep(0.12, 0.3, foot / s) : 0.0;
   if (w2 > 0.0) {
-    z += 0.62 * w2 * (1.16 - cloudCells(q)) / 0.45; n += 0.38 * w2 * w2;
+    z += 0.62 * w2 * cloudLump(q); n += 0.38 * w2 * w2;
     float w3 = 1.0 - smoothstep(0.12, 0.3, 2.4 * foot / s);
-    if (w3 > 0.0) { z += 0.4 * w3 * (1.16 - cloudCells(q.yzx * 2.4 + 7.31)) / 0.45; n += 0.16 * w3 * w3; }
+    if (w3 > 0.0) { z += 0.4 * w3 * cloudLump(CLOUD_TURN * q * 2.4 + 7.31); n += 0.16 * w3 * w3; }
   }
   z /= sqrt(n);
   // (The Earth's photograph, which is a blur close in: thick cloud keeps a lumpy top without deep cracks between its
-  // lumps; thin cloud breaks into single lumps with clear sky between.)
-  float thin = 1.0 - smoothstep(0.08, 0.4, c);
-  float fS = u_cloudMade > 0.5 ? c * (1.0 + 0.2 * z) : c * (1.0 + mix(0.28, 0.9, thin) * max(z, mix(-0.5, -3.0, thin)));
+  // lumps; thin cloud breaks into single lumps with clear sky between. D1226: a lump's top nears the thickest there is and is not
+  // cut off at it: the flat pieces with an edge all round looked like torn paper.)
+  float thin = 1.0 - smoothstep(0.08, 0.4, c), up = c * mix(0.28, 0.9, thin) * max(z, mix(-0.5, -3.0, thin)), room = 1.05 - c;
+  float fS = u_cloudMade > 0.5 ? c * (1.0 + 0.2 * z) : c + (up > 0.0 ? room * (1.0 - exp(-up / room)) : up);
   float fD = c * (1.0 + 0.12 * z) * (1.0 - 0.6 * smoothstep(0.6, 1.3, -l1));
   float top = clamp(0.4 + 0.9 * c, 0.0, 1.0), over = z - cloudLevel(clamp(c / top, 0.01, 0.97));
   float fH = top * smoothstep(-0.5, 0.5, over) * (0.85 + 0.3 * clamp(over, 0.0, 1.0));
@@ -868,27 +884,6 @@ vec4 cloudWindFor(vec2 uv, float form, float foot) {
   if (foot < ROWS_FROM * u_cloudH) return cloudWind(uv);
   return vec4(0.0, 1.0, textureLod(u_cloudsHigh, vec3(uv, 1.0), 0.0).ba * vec2(51.0, 1.0));
 }
-// The strewn points as cloudCells: x the least, y how much more the second least (0 at a cell's wall); g: where the
-// nearest point lies from the place (in cells: toward it the least falls).
-vec2 cloudCells2(vec3 p, out vec3 g) {
-  vec3 c = floor(p - 0.5), f = p - c;
-  ivec3 c0 = ivec3(c);
-  float m = 9.0, m2 = 9.0;
-  vec3 g2 = vec3(0.0);
-  g = vec3(0.0);
-  for (int k = 0; k < 8; k++) {
-    ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2), ci = c0 + o;
-    uint h = hash(uint(ci.x) * 73856093u ^ uint(ci.y) * 19349663u ^ uint(ci.z) * 83492791u);
-    vec3 d = vec3(o) + 0.2 + 0.6 * vec3(float(h & 255u), float((h >> 8) & 255u), float((h >> 16) & 255u)) / 255.0 - f;
-    float v = float(h >> 24) / 255.0 + 2.6 * dot(d, d);
-    if (v < m) { m2 = m; g2 = g; m = v; g = d; } else if (v < m2) { m2 = v; g2 = d; }
-  }
-  // (Where two lumps meet they run into each other in a round hollow, not in a crease: the smooth least of the two.
-  // A crease shows in thick cloud as a hairline. Measured so: mean 1.138, spread 0.439.)
-  float hw = max(0.0, 1.0 - (m2 - m) / 0.5);
-  g = mix(g, g2, 0.5 * hw);
-  return vec2(m - 0.125 * hw * hw, m2 - m);
-}
 // Soft lots (gnoise's way, as strong on the whole, by one lot a corner in place of three: half its work).
 float cloudSoft(vec3 p) {
   vec3 c = floor(p), f = p - c, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -922,30 +917,29 @@ float cloudStrand(float x, float period) {
 // dome), and whiter. By the weather: in a wind rows along it (cloud streets, some four km apart); in cold air over
 // a warmer sea open cells (cloud on the cells' walls, clear in their middles, some 40 km across); a deck closed, a soft
 // quilt: its cloud a little thinner toward its cells' walls.
-const float CLOUD_HEAPS[5] = float[5](0.45, 0.7, 1.0, 0.8, 0.5), CLOUD_DECK[5] = float[5](1.0, 0.75, 0.56, 0.42, 0.32);
+const float CLOUD_HEAPS[5] = float[5](0.45, 0.8, 1.0, 0.6, 0.35), CLOUD_DECK[5] = float[5](1.0, 0.75, 0.56, 0.42, 0.32);
 vec3 cloudLow(vec3 b, vec4 said, vec4 wind, float foot, int most, out vec3 slope) {
   float L = said.x, form = said.y, zb = cloudBaseKm(), top = cloudTopKm(said);
   slope = vec3(0.0);
   if (L <= 0.003) return vec3(0.0, zb, 0.0);
   // (The largest lumps: by the clouds' height, some 13 km.)
   float s0 = 1.6 * u_cloudH, s = s0;
-  vec3 q0 = b * (u_Rg / s0), q = q0, d, G = vec3(0.0);
+  vec3 q0 = CLOUD_TURN * b * (u_Rg / s0), q = q0, d, G = vec3(0.0);
   float z = 0.0, n = 0.0, all = 0.0, v0 = 0.0;
   for (int k = 0; k < 5; k++) {
     // (A size comes in slowly: whole once its lumps are some eight dots of the screen wide. And none stands far
     // under its middle: the deep hollows between three lumps would show in thick cloud as dark dots.)
     float a = mix(CLOUD_HEAPS[k], CLOUD_DECK[k], form), w = k < most ? 1.0 - smoothstep(0.12, 0.5, foot / s) : 0.0;
     if (w > 0.0) {
-      float v = (1.138 - cloudCells2(q, d).x) / 0.439;
+      float v = (1.138 - cloudCells(cloudBent(q), d).x) / 0.439;
       if (v > -1.5) G += (w * a * 11.85 / s) * d;
       v = max(v, -1.5);
       if (k == 0) v0 = v;
       z += w * a * v; n += w * w * a * a;
     }
     all += a * a;
-    s /= 2.4; q = q.yzx * 2.4 + 7.31; G = G.yzx;
+    s /= 2.4; q = CLOUD_TURN * q * 2.4 + 7.31; G = CLOUD_TURN * G;
   }
-  G = G.yzx;
   float cover = mix(L, smoothstep(0.02, 0.45, L), form), open = smoothstep(0.1, 0.45, wind.w) * (1.0 - form), thin = 0.0;
   // (D1086: where the picture's cloud ends its fields end: walls thinner and thinner, the last clouds soft. Half of the
   // walls clouded to the last, they were cut off there along straight lines.)
@@ -960,7 +954,7 @@ vec3 cloudLow(vec3 b, vec4 said, vec4 wind, float foot, int most, out vec3 slope
   if (open > 0.02 || deck) {
     float cell = deck ? 2.4 : 3.2, wc = 1.0 - smoothstep(0.25, 0.5, foot / (cell * s0));
     if (wc > 0.0) {
-      float u = cloudCells2((q0.zxy + 0.4 * sin(q0 * 0.9 + 1.3) + 0.25 * sin(q0.yzx * 2.1 + 4.1)) / cell + 3.1, d).y;
+      float u = cloudCells((q0.zxy + 0.4 * sin(q0 * 0.9 + 1.3) + 0.25 * sin(q0.yzx * 2.1 + 4.1)) / cell + 3.1, d).y;
       cover = mix(cover, min(0.9, (0.5 + 1.6 * cover) * ends * (1.0 - smoothstep(0.3, 1.3, u + 0.3 * v0))), wc * open);
       thin = wc * smoothstep(0.5, 0.75, form) * (1.0 - smoothstep(0.0, 1.4, u + 0.35 * z / sqrt(all)));
     }
