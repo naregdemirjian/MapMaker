@@ -102,7 +102,7 @@ export interface Make6 {
   /** Light thrown about by the dust near the young; how much of it, how far; the gas that throws half of what it could. */
   thrown: { share: number; far: readonly [number, number]; ref: number };
   /** Gas lifted above the layer (galaxy6-lifted.ts): as a share of the layer's dust, how high (units: it thins out by that), how unevenly from place to place. */
-  lifted: { share: number; high: number; patch: number };
+  lifted: { share: number; high: number; patch: number; /** (D3025) How much of it a great burst's wind drives out from the middle, in torn lanes, 0 to 1 (none: not given). */ blown?: number };
   /** How its photographs are taken and printed. */
   print: Print6;
   /** (D3021) What a studio galaxy has beside a plain spiral's: its middle a body in three dimensions, a glow round it, how faint it is, how it stands from the side. All of it light, laid when a photograph is taken. */
@@ -288,7 +288,7 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
     b.high = (0.15 + 0.07 * large) * h.burst * taken; l.youngDeep = Math.max(l.youngDeep ?? YOUNG_DEEP, 0.6 * b.high); b.strays *= 1 - 0.75 * large; if (large > 0) b.ringLit = 1 + 2 * large; s.flow.amp *= 1 - 0.45 * slight(s.unit) * blaze;          // (a small galaxy's shells hold together, loops of gas)
     // (the smallest has hardly an old star to show beside its burst)
     for (const k of ['box', 'wing', 'ball', 'heart'] as const) l[k] *= tiny;
-    Object.assign(s.lifted, { share: s.lifted.share * (1 + 0.1 * large), high: s.lifted.high * (1 + 1.2 * large) }); s.glow.gain *= 1 - 0.5 * large;
+    Object.assign(s.lifted, { share: s.lifted.share * (1 + 0.1 * large), high: s.lifted.high * (1 + 1.2 * large), ...(large > 0 ? { blown: large } : {}) }); s.glow.gain *= 1 - 0.5 * large;
   }
   // (D3021) the body: as much light as the middle has otherwise, which is so much less; below the lens-shaped the disc goes, and with it gas, dust and births
   if (h.body) {
