@@ -14,6 +14,7 @@ import { followKind } from '../src/space/galaxy-links.ts';
 import { courseAt, strandsOf } from '../src/space/galaxy-arms.ts';
 import { unpush } from '../src/space/galaxy-ride.ts';
 import { studioShape } from '../src/space/galaxy-shape.ts';
+import { applyStart, startById } from '../src/space/galaxy-starts.ts';
 
 const N = 128, BASE = newDesign({ radiusLy: 50000, bar: true, arms: 4, pitch: 14, seed: 7, systems: 0 } as Parameters<typeof newDesign>[0], 1);
 const turned = (o: Record<string, number>): GalaxyDesign => Object.entries(o).reduce((d, [k, v]) => (k === 'kind' ? followKind(d, v, (a, key, x) => designSet(a, key, x, false)) : designSet(d, k, v)), BASE);
@@ -118,6 +119,16 @@ test('the glow, the bent edges and the faintness grow from nothing at their usua
   assert.ok(own({ halo: 1.05 })!.glow!.light < 0.2 * own({ halo: 2 })!.glow!.light); assert.ok(own({ halo: 2 })!.glow!.light < own({ halo: 5 })!.glow!.light);
   assert.ok(own({ faint: 25 })!.dim[0] < 0.2 && own({ faint: 25 })!.dim[1] === 1, 'a spiral keeps its bright middle'); assert.ok(own({ faint: 25, kind: -5 })!.dim[1] < 0.05, 'a round one is dimmed whole');
   assert.equal(own({ warp: 0.1 })!.side.thick, 0.22); assert.ok(own({ warp: 8 })!.side.bend[0] > 2);
+});
+
+test('more dust thrown up than usual is one torn layer; a great burst\'s goes out in one wind; a lens-shaped one\'s lane lies low: each grows from nothing, and no other galaxy has any of it (D3025)', () => {
+  const s = (o: Record<string, number>) => studioPlan(turned(o)).s, web = (lifted: number): number => s({ lifted }).own?.side.web?.[0] ?? 0, start = (id: string) => studioPlan(applyStart(BASE, startById(id)!)).s;
+  assert.equal(studioPlan(BASE).s.own, undefined); for (const v of [0, 0.2, 0.35]) assert.equal(s({ lifted: v, warp: 1 }).own!.side.web, undefined, `${v}: none`);
+  assert.ok(web(0.37) < 0.05 && web(0.5) > web(0.4) && web(0.5) < 1 && web(1) === 1); assert.equal(start('ngc891').own!.side.web![0], 1);
+  assert.ok(start('starburst').lifted.blown! > 0.95); for (const o of [BASE, turned({ birth: 4 }), turned({ kind: 10 })]) assert.equal('blown' in studioPlan(o).s.lifted, false); assert.equal('blown' in start('bcd').lifted, false);
+  const rise = (kind: number): number => s({ kind }).sheet.rise ?? 1; assert.equal(rise(-2), 0.25); for (const kind of [-5, -4, 1, 3.25, 7, 10]) assert.equal('rise' in s({ kind }).sheet, false, `kind ${kind}`);
+  let was = 1; for (let k = -4; k <= 1.001; k += 0.1) { const now = rise(k); assert.ok(Math.abs(now - was) < 0.09, `at ${k.toFixed(1)}: ${was} to ${now}`); was = now; }
+  assert.equal('rise' in milkyWayPlan().s.sheet, false); assert.equal('blown' in milkyWayPlan().s.lifted, false);
 });
 
 test('tidy arms stand clear of what lies between them, however many; fleecy ones less so (D3022)', () => {

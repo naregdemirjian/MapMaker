@@ -170,7 +170,7 @@ export const spotValues = (s: Make6, l: Pick<List6, 'list' | 'keys' | 'wide'>, w
     : { u_what: 1, u_fades: s.births.lightOut, u_size: s.glow.reach, u_age: s.glow.age, u_least: s.glow.least, u_steep: s.glow.steep, u_hollow: s.glow.hollow, u_core: s.glow.core, u_burst: s.births.burst, u_burstL: s.births.burstL, u_norm: norm }),
 });
 /** Clusters as plain lists: places (units), masses, ages (million years); each one's key. */
-export interface Listed6 { n: number; x: ArrayLike<number>; y: ArrayLike<number>; z: ArrayLike<number>; mass: ArrayLike<number>; age: ArrayLike<number>; key: ArrayLike<number>; /** (D3023) Painted ones: what is added to their age as it is kept, which says how far their stars may stray (galaxy6-touches.ts, `heldBy`). */ held?: ArrayLike<number> }
+export interface Listed6 { n: number; x: ArrayLike<number>; y: ArrayLike<number>; z: ArrayLike<number>; mass: ArrayLike<number>; age: ArrayLike<number>; key: ArrayLike<number>; /** (D3023) Painted ones: what is added to their age as it is kept, which says how far their stars may stray (galaxy6-births.ts, `heldBy`). */ held?: ArrayLike<number>; /** (D3025) The same of the galaxy's own. */ stray?: ArrayLike<number> }
 /** Births come in bursts, stretch by stretch of an arm: how much more or less of the very young is here (the card's SPOT_VS has the same). */
 export const burstAt = (s: Make6, x: number, y: number): number =>
   Math.exp(s.births.burst * (0.85 * pn(x / s.births.burstL + 3.3, y / s.births.burstL + 6.1, 0.5, s.lot + 960) + 0.55 * pn(x / (0.4 * s.births.burstL) + 3.3, y / (0.4 * s.births.burstL) + 6.1, 0.5, s.lot + 961)) - 0.5 * s.births.burst ** 2);
@@ -191,7 +191,7 @@ export const WIDE = 1024;
 export function packed(s: Make6, c: Listed6 & { young: number; /** So many of the young, the first of them, and of all are the galaxy's own (the others painted). */ mine?: { young: number; n: number } }): Born6 {
   const high = Math.max(Math.ceil(c.n / WIDE), 1), list = new Float32Array(WIDE * high * 4), keys = new Uint32Array(WIDE * high * 2), age = new Float32Array(keys.buffer), k = WEIGH / (2 * EXT), recent = new Float32Array(WEIGH * WEIGH), own = c.mine === undefined ? null : new Float32Array(WEIGH * WEIGH);
   for (let i = 0; i < c.n; i++) {
-    list[i * 4] = c.x[i]; list[i * 4 + 1] = c.y[i]; list[i * 4 + 2] = c.z[i]; list[i * 4 + 3] = c.mass[i]; age[i * 2] = c.age[i] + (c.held?.[i] ?? 0); keys[i * 2 + 1] = c.key[i];
+    list[i * 4] = c.x[i]; list[i * 4 + 1] = c.y[i]; list[i * 4 + 2] = c.z[i]; list[i * 4 + 3] = c.mass[i]; age[i * 2] = c.age[i] + (c.held?.[i] || (c.stray?.[i] ?? 0)); keys[i * 2 + 1] = c.key[i];
     if (c.age[i] <= 3 || c.age[i] >= 60) continue;
     const u = Math.floor((c.x[i] + EXT) * k), v = Math.floor((c.y[i] + EXT) * k); if (u >= 0 && v >= 0 && u < WEIGH && v < WEIGH) { recent[v * WEIGH + u] += c.mass[i]; if (own && !c.held?.[i]) own[v * WEIGH + u] += c.mass[i]; }
   }
@@ -200,7 +200,7 @@ export function packed(s: Make6, c: Listed6 & { young: number; /** So many of th
 /** (D3023) The galaxy's own clusters of such a list, as they were before any were painted beside them. */
 export function unpacked(b: Born6): Clusters6 {
   const { young, n } = b.mine ?? b, out: Clusters6 = { n, young, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mass: new Float32Array(n), age: new Float32Array(n), key: new Uint32Array(n) }, age = new Float32Array(b.keys.buffer, b.keys.byteOffset);
-  for (let i = 0; i < n; i++) { const c = i < young ? i : i - young + b.young; out.x[i] = b.list[c * 4]; out.y[i] = b.list[c * 4 + 1]; out.z[i] = b.list[c * 4 + 2]; out.mass[i] = b.list[c * 4 + 3]; out.age[i] = age[c * 2]; out.key[i] = b.keys[c * 2 + 1]; }
+  for (let i = 0; i < n; i++) { const c = i < young ? i : i - young + b.young; out.x[i] = b.list[c * 4]; out.y[i] = b.list[c * 4 + 1]; out.z[i] = b.list[c * 4 + 2]; out.mass[i] = b.list[c * 4 + 3]; out.age[i] = age[c * 2]; out.key[i] = b.keys[c * 2 + 1]; if (out.age[i] >= 1000) { out.stray ??= new Float32Array(n); out.stray[i] = 1000 * Math.floor(out.age[i] / 1000); out.age[i] -= out.stray[i]; } }
   return out;
 }
 /** The clusters on the card. */

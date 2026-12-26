@@ -8,7 +8,7 @@ import type { Foundation6 } from './galaxy6-foundation.ts';
 import { gauss, hsh, poisson, uni } from './galaxy6-lots.ts';
 import { RC, SPIN, V0 } from './galaxy6-flow.ts';
 import { thinIn } from './galaxy6-light.ts';
-import { heavierIn } from './galaxy6-rings.ts';
+import { GREATEST, heartIn } from './galaxy6-rings.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 
 /** The ages at which one group of clusters ends and the next begins (million years). The first is born in the gas as it is; each older group in the gas of its middle age. */
@@ -24,7 +24,11 @@ export interface Clusters6 {
   n: number; young: number;
   /** Places and heights (units), masses (1: 64 Suns' worth), ages (million years); each one's key, from which its stars follow. The first `young` are those under 30 million years. */
   x: Float32Array; y: Float32Array; z: Float32Array; mass: Float32Array; age: Float32Array; key: Uint32Array;
+  /** (D3025) With a ring round the heart: what is added to its clusters' ages as they are kept, by which their stars stay together (`heldBy`; 0: nothing). */
+  stray?: Float32Array;
 }
+/** How a cluster's age is kept where its stars may not stray (galaxy6-glsl.ts, `ageOf`): a thousand million years more for each eighth of a halving of `held` (units), how far they may at most. */
+export const heldBy = (held: number): number => 1000 * Math.min(Math.max(Math.round(-8 * Math.log2(held)), 1), 99);
 /** What the births need of the foundation, n cells a side: where stars may be born, how unevenly (two slow fields, spread 1, for each group's own mix), how the arms' pattern wanders, the height of the cold gas. */
 export interface BirthGround { n: number; may: Float32Array; uneven: (group: number) => Float32Array; wander: (group: number) => Float32Array; height: Float32Array; /** (D3023) How many are born in its rings, by their own amount (`Foundation6.born`). */ ringed?: Float32Array }
 /** What of a foundation the births ask for: where stars may be born, and the height of the cold gas. */
@@ -155,7 +159,7 @@ export function gathered(s: Make6, groups: readonly Group6[]): Clusters6 {
   const at = groups.reduce<number[]>((a, g) => [...a, a[a.length - 1] + g.n], [0]), all = { ...room(at[at.length - 1]), young: 0 }, b = s.births; all.n = at[at.length - 1];
   groups.forEach((g, i) => { for (const k of EACH) all[k].set(g[k], at[i]); });
   const many = s.rings?.length ? Math.max(b.clusters, all.n) : b.clusters, out = together(s, all, at[3], at[4], Math.ceil(many * 1.06 + 6 * Math.sqrt(many) + 2000));
-  if (s.faded || s.rings?.length) { const mine = s.faded ?? 1, ring = -ringOf(s) / ridgeOf(s), more = heavierIn(s); for (let i = 0; i < out.n; i++) out.mass[i] *= out.mass[i] < 0 ? ring * more(out.x[i], out.y[i]) : mine; } return out;
+  if (s.faded || s.rings?.length) { const mine = s.faded ?? 1, ring = -ringOf(s) / ridgeOf(s), heart = heartIn(s); if (heart) out.stray = new Float32Array(out.n); for (let i = 0; i < out.n; i++) { const its = out.mass[i] < 0 && heart?.(out.x[i], out.y[i]); if (its) { out.mass[i] *= its.heavier / (1 - out.mass[i] / GREATEST); out.stray![i] = heldBy(its.stray); } out.mass[i] *= out.mass[i] < 0 ? ring : mine; } } return out;
 }
 /** The clusters of a galaxy, from the gas as it is (`now`) and the gas of each older group's age (`past`, at PAST_AGES). */
 export const birthsOf = (s: Make6, g: BirthGround, now: GasMap, past: readonly GasMap[]): Clusters6 => gathered(s, [now, ...past].map((gas, group) => groupBorn(s, g, gas, group)));
