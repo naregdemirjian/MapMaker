@@ -2027,159 +2027,181 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 
 /* A galaxy map's symbols, explained in its look (D434). */
 .galaxy-legend { display: block; margin: 4px 0 4px; border: 1px solid var(--line); border-radius: 3px; }
-/* The Galaxy Studio (D489; plan D488): a header of 48 px; the steps 340 px wide; the galaxy in the middle with its views
-   above it; what it is down the right, 300 px. At 1,916 × 1,118 the picture is about 1,252 × 1,000. */
-.gs { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: grid; grid-template-columns: 340px 1fr 300px; grid-template-rows: 48px minmax(0, 1fr); }
+/* The Galaxy Studio (D489; its layout since D3027): a header of 48 px; the bar of topics 138 px wide, the topic's page
+   beside it 350 px; the galaxy in the middle with its views above it and nothing under it; what it is down the right,
+   270 px. At 1,916 × 1,118 the picture is about 1,134 × 1,020. */
+.gs { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: grid; grid-template-columns: 138px 350px minmax(0, 1fr) 270px; grid-template-rows: 48px minmax(0, 1fr); }
 .gs-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .gs-head h2 { margin: 0; font-size: 15px; white-space: nowrap; }
 .gs .beta { padding: 0 4px; border-radius: 3px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--on-yellow); background: var(--accent2); cursor: help; }
 .gs .beta-q { display: inline-block; width: 11px; height: 11px; line-height: 11px; border-radius: 50%; text-align: center; background: var(--over-soft); color: var(--on-accent); font-size: 11px; }
-.gs-name { width: 200px; margin-left: 8px; }
+.gs-name { width: 200px; }
 .gs-head-gap { flex: 1; }
 /* (D911) A big picture under way, in the studio's header: plain, small, its Stop beside it. */
 .gs-big { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; min-width: 0; }
 .gs-big-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
 .galaxy-render-held { display: inline-flex; align-items: center; gap: 8px; pointer-events: auto; }
 .poster-held-bar { display: flex; align-items: center; gap: 8px; } .poster-held-bar .job-bar { flex: 1; }
-/* (D922, step 17b) The header's Film… and its sheet under it, at the right. */
-.gs-film-at { position: relative; display: inline-flex; }
-.gs-menu.gs-film { left: auto; right: 0; width: 300px; padding: 8px 12px; }
-.gs-film h4 { margin: 0 0 4px; font-size: 13px; }
-.gs-menu.gs-film { text-align: left; gap: 0; }
+/* The bar of topics: each a row with its icon, the open one blue; a yellow dot where Kind of galaxy moved sliders. */
+.gs-topics { border-right: 1px solid var(--line); background: var(--bg); padding: 12px 0; overflow-y: auto; min-height: 0; }
+.gs-topic-group + .gs-topic-group { margin-top: 12px; }
+.gs-topic-title { padding: 4px 12px; font-size: 11px; color: var(--muted); }
+.gs-topic { display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 12px; border: none; border-left: 3px solid transparent; border-radius: 0; background: none; font-size: 13px; font-weight: 600; text-align: left; white-space: nowrap; }
+.gs-topic:hover:not(:disabled) { border-color: transparent; }
+.gs-topic.on, .gs-topic.on:hover:not(:disabled) { border-color: transparent; border-left-color: var(--accent); background: var(--sel); }
+.gs-dot { width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--accent2); }
+/* A topic's page: its title, a line on what it does, its controls. */
+.gs-page { border-right: 1px solid var(--line); background: var(--panel); padding: 12px 16px; overflow-y: auto; min-height: 0; font-size: 12px; }
+.gs-page h3, .gs-right h3 { margin: 0; font-size: 15px; font-weight: 600; line-height: 20px; }
+.gs-page h4, .gs-right h4 { margin: 12px 0 4px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--muted); }
+.gs-page p { margin: 0 0 8px; line-height: 1.4; }
+.gs-page p.gs-page-line { margin: 2px 0 12px; color: var(--muted); }
+.gs-page p.gs-fixed { color: var(--accent2); }
+.gs-page p.gs-note { font-size: 11px; color: var(--muted); }
+/* A setting: its name and value, one track, a word at each end. The track is blue up to the value; behind it a pale band
+   where real galaxies of this kind lie, a tick where the studio would put it, hatched past nature (D912). The padlock
+   shows on the row under the pointer, always once locked. */
+.gs-dial { padding: 4px 0 12px; }
+.gs-dial-name { display: flex; align-items: center; gap: 4px; min-height: 20px; white-space: nowrap; }
+.gs-dial-name b { font-weight: 600; }
+.gs-dial-gap { flex: 1; }
+.gs-value { color: var(--muted); }
+.gs-dial-ends { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; line-height: 14px; color: var(--muted); }
+.gs-by { opacity: 0.75; }
+.gs-dial-line { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.gs-dial.locked .gs-track { opacity: 0.55; }
+.gs-dial.held { box-shadow: inset 2px 0 0 var(--accent); margin-left: -8px; padding-left: 8px; }
+.gs-lock { line-height: 1; color: var(--muted); }
+.gs-padlock { visibility: hidden; min-height: 0; line-height: 1; }
+.gs-dial:hover .gs-padlock, .gs-dial:focus-within .gs-padlock, .gs-padlock.on { visibility: visible; }
+.gs-track { position: relative; height: 18px; }
+.gs-track input[type=range] { position: absolute; left: 0; top: 1px; width: 100%; }
+.gs-track input[type=range]:disabled { opacity: 1; }
+.gs-track input[type=range]::-webkit-slider-runnable-track { background: none; }
+.gs-track input[type=range]::-moz-range-track { background: none; }
+.gs-track-bed { position: absolute; left: 6px; right: 6px; top: 0; bottom: 0; }
+.gs-track-bed i { position: absolute; top: 7px; height: 4px; display: block; }
+.gs-track-bed .gs-rail { left: -6px; right: -6px; border-radius: 3px; background: var(--line-strong); }
+.gs-track-bed .gs-fill { left: -6px; border-radius: 3px; background: var(--accent); }
+.gs-track-bed .gs-band { top: 4px; height: 10px; border-radius: 3px; background: var(--sel-over); }
+.gs-track-bed .gs-past { top: 4px; height: 10px; background: repeating-linear-gradient(135deg, var(--line-strong) 0 2px, transparent 2px 5px); }
+.gs-track-bed .gs-tick { top: 3px; width: 2px; height: 12px; margin-left: -2px; border-radius: 3px; background: var(--text); }
+.gs-dial-line .gs-handback { width: 20px; min-height: 0; height: 14px; vertical-align: middle; color: var(--accent-text); }
+.gs-choice { display: flex; gap: 4px; margin-top: 4px; }
+.gs-choice button { flex: 1; }
+.gs-seed { display: flex; gap: 4px; margin-top: 4px; }
+.gs-seed input { width: 120px; }
+.gs-more-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; color: var(--muted); }
+.gs-more-row button { white-space: nowrap; }
+.gs-arm-names { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.gs-arm-names h4 { grid-column: 1 / -1; margin-bottom: 0; }
+.gs-arm-names input { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.gs-page-do { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+/* What Kind of galaxy moved with it, under it (D3027). */
+.gs-moved { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--accent2); line-height: 1.4; background: var(--panel2); }
+.gs-moved .link { min-height: 0; padding: 0; }
+.gs-moved .link:hover:not(:disabled) { background: none; text-decoration: underline; }
+/* Something to add to the galaxy, with its picture. */
+.gs-add { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding-bottom: 8px; }
+.gs-add h4 { margin-top: 0; }
+.gs-add p { color: var(--muted); }
+.gs-add .gs-thumb { flex: none; margin: 0; }
+.gs-part-head { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.gs-part-head h4 { margin: 0; }
+.gs-part-head .muted { font-weight: 400; }
+/* The Map page's end: the main button, what it does, the film's sheet. */
+.gs-page .gs-finish { width: 100%; min-height: 32px; margin: 16px 0 8px; font-size: 13px; }
+.gs-film-at { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+.gs-menu.gs-film { position: static; padding: 8px 12px; gap: 0; box-shadow: none; }
+.gs-film h4 { margin: 0 0 4px; font-size: 13px; color: var(--text); }
 .gs-film .range-row { margin-top: 8px; }
 .gs-film .range-row select { width: 100%; }
-.gs-film-line { margin: 8px 0 0; font-size: 12px; }
+.gs-page p.gs-film-line { margin: 8px 0 0; }
 .gs-film .row-buttons { display: flex; gap: 8px; margin-top: 8px; }
-.gs-left { border-right: 1px solid var(--line); background: var(--panel); padding: 12px; overflow-y: auto; min-height: 0; }
-.gs-steps { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.gs-steps button { width: 100%; text-align: left; display: flex; gap: 12px; align-items: center; }
-.gs-step-no { width: 12px; color: var(--muted); }
-.gs-steps button.on .gs-step-no { color: var(--on-accent); }
-.gs-panel h4 { margin: 12px 0 8px; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
-.gs-dial { min-height: 62px; padding: 4px 0 8px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
-.gs-dial-name b { font-weight: 600; }
-.gs-dial input[type=range] { width: 100%; margin: 2px 0; }
-.gs-dial-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
-.gs-dial-line { font-size: 11px; color: var(--muted); line-height: 1.35; }
-.gs-dial.locked input { opacity: 0.55; }
-.gs-lock { margin-left: 8px; font-size: 11px; }
-/* (D912) A dial's track: the pale band where real galaxies of this kind lie, the tick where the studio would put it,
-   hatched past nature; the padlock on the row under the pointer, always once locked. */
-.gs-dial-name { display: flex; align-items: center; gap: 0; min-height: 18px; }
-.gs-dial-name > b { margin-right: 4px; }
-.gs-dial-name > span[data-testid^="gs-value"] { margin-left: 4px; }
-.gs-dial-gap { flex: 1; }
-.gs-padlock { visibility: hidden; padding: 0 2px; font-size: 12px; line-height: 1; }
-.gs-dial:hover .gs-padlock, .gs-dial:focus-within .gs-padlock, .gs-padlock.on { visibility: visible; }
-.gs-dial.held { box-shadow: inset 2px 0 0 var(--accent); padding-left: 8px; }
-.gs-track { position: relative; }
-.gs-track input[type=range] { position: relative; z-index: 1; width: 100%; margin: 2px 0 0; }
-.gs-track-bed { position: relative; height: 6px; margin: 0 8px; border-radius: 3px; background: var(--tint); }
-.gs-track-bed i { position: absolute; top: 0; bottom: 0; display: block; }
-.gs-band { background: var(--sel-over); border-radius: 3px; }
-.gs-past { background: repeating-linear-gradient(135deg, var(--line-strong) 0 2px, transparent 2px 5px); }
-.gs-tick { width: 2px; margin-left: -2px; top: -3px !important; bottom: -3px !important; background: var(--text); border-radius: 3px; }
-.gs-handback { padding: 0 4px; font-size: 13px; }
-.gs-q { margin-left: 4px; }
-.gs-more { margin-top: 4px; }
-.gs-more-button { color: var(--muted); }
-.gs-more-body { border-left: 2px solid var(--line); padding-left: 8px; }
-.gs-more-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
-.gs-more-title { font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
-.gs-arm-names { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
-.gs-arm-names input { width: 100%; padding: 4px 8px; font-size: 12px; }
-.gs-step-do { display: flex; justify-content: space-between; margin-top: 8px; }
-.gs-twin { margin: 0 0 8px; }
+/* The right side: what the galaxy is, and a real one like it with its credit. */
+.gs-right { border-left: 1px solid var(--line); background: var(--panel); padding: 12px; overflow-y: auto; min-height: 0; font-size: 12px; line-height: 1.45; }
+.gs-right p { margin: 2px 0 4px; }
+.gs-right p[data-testid=gs-what] { font-size: 13px; }
+.gs-twin { margin: 0; }
 .gs-twin img { display: block; width: 100%; height: 150px; object-fit: cover; border: 1px solid var(--line); background: var(--black); }
-.gs-twin figcaption { margin-top: 4px; font-size: 12px; line-height: 1.35; }
-.gs-twin-none { margin: 0 0 8px; font-size: 12px; line-height: 1.35; }
+.gs-twin figcaption { margin-top: 8px; font-size: 12px; line-height: 1.35; }
 .gs-credit { font-size: 11px; color: var(--muted); }
-.gs-choice { display: flex; gap: 4px; }
-.gs-choice button { flex: 1; }
-.gs-seed { display: flex; gap: 8px; }
-.gs-seed input { width: 120px; }
-.gs-middle { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; min-width: 0; min-height: 0; }
-.gs-viewbar { display: flex; gap: 4px; align-items: center; flex: none; }
-.gs-sep { width: 1px; align-self: stretch; margin: 0 8px; background: var(--line); }
+.gs-middle { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: 0; min-height: 0; }
+.gs-viewbar { display: flex; gap: 4px; align-items: center; flex: none; white-space: nowrap; }
+.gs-viewbar-name { margin-right: 4px; font-size: 12px; color: var(--muted); }
 .gs-picture { position: relative; flex: 1; min-height: 0; background: var(--black); border: 1px solid var(--line); overflow: hidden; }
 .gs-picture canvas { display: block; touch-action: none; }
 .gs-progress { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--tint); }
 .gs-progress i { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
 .gs-status { position: absolute; right: 12px; top: 10px; font-size: 12px; color: var(--accent2); text-shadow: var(--text-over); pointer-events: none; }
+.gs-status[data-done="1"] { color: var(--ok-text); }
 .gs-hint { position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: var(--text); text-shadow: var(--text-over); pointer-events: none; }
 .gs-nogl { margin: auto; max-width: 520px; padding: 24px; border: 1px solid var(--line); background: var(--panel); line-height: 1.5; }
-.gs-right { border-left: 1px solid var(--line); background: var(--panel); padding: 8px 12px; overflow-y: auto; min-height: 0; font-size: 12px; line-height: 1.45; }
-.gs-right h4 { margin: 4px 0 4px; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--text); }
-.gs-fixed { margin: 0 0 4px; font-size: 11px; line-height: 1.4; color: var(--accent2); }
-.gs-right p { margin: 0 0 12px; }
-.gs-about { margin: 0 0 16px; padding-left: 16px; display: flex; flex-direction: column; gap: 8px; }
-/* (D490) The studio's undo, where it left off, what Use or Apply does, and the note after closing. */
-.gs-undo { padding: 4px 8px; }
-.gs-head .gs-undo:first-of-type { margin-left: 8px; }
-.gs-resumed { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; line-height: 1.4; background: var(--sel-over); }
+/* (D490) Where it left off, and what it brings back, at the head of a page. */
+.gs-resumed { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 3px; line-height: 1.4; background: var(--sel-over); }
 .gs-meanwhile { margin-top: 4px; color: var(--accent2); }
 .gs-resumed-do { display: flex; justify-content: space-between; margin-top: 4px; }
-.gs-right p.gs-finish-line { margin-bottom: 4px; }
-.gs-right p.gs-kept-line { font-size: 11px; }
+.gs-bring { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 3px; line-height: 1.4; }
 /* (D496) A window that went on from kept work says so, in the studio's own way (D490); a brief note is quiet. */
 .left-off { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; margin: 0 0 8px; padding: 4px 12px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; line-height: 1.4; background: var(--sel-over); }
 .left-off .link { white-space: nowrap; }
 .studio-resumed { margin-left: auto; padding: 4px 12px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; display: flex; gap: 12px; align-items: center; white-space: nowrap; }
 /* The whole-screen view: the picture over the window under the header. */
-/* (D913) Step 7b: the steps as numbered tabs in one row (galaxystudio-19); headings in normal letters (galaxystudio-25);
-   the starting points four a row, each a small picture and its name; Surprise me and the six variations under the
-   picture; Before in the view bar; a label over the picture whenever it is not your design. */
-.gs-steps { flex-direction: row; gap: 4px; }
-.gs-steps li { flex: 1; min-width: 0; }
-.gs-steps button { gap: 4px; justify-content: center; white-space: nowrap; }
-.gs-step-no { width: auto; }
-.gs-panel h4 { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--text); font-weight: 600; }
-.gs-starts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.gs-start { display: flex; flex-direction: column; align-items: stretch; gap: 4px; height: auto; padding: 4px; text-align: center; font-size: 11px; line-height: 1.2; white-space: normal; background: none; border-color: transparent; color: var(--text); }
-.gs-start:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
+/* (D913) Pictures to choose from, four a row on Start, two on Variations; Before's choices; a label over the picture
+   whenever it is not your design. */
+.gs-start-group + .gs-start-group h4 { margin-top: 8px; }
+.gs-starts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gs-start { display: flex; flex-direction: column; align-items: stretch; gap: 0; height: auto; min-width: 0; padding: 0; overflow: hidden; border-color: var(--line); background: var(--bg); color: var(--text); font-size: 11px; line-height: 13px; text-align: center; white-space: normal; }
+.gs-start:hover:not(:disabled) { background: var(--panel2); border-color: var(--line-strong); }
 .gs-start.on, .gs-start.on:hover:not(:disabled) { border-color: var(--accent); background: var(--panel2); }
-.gs-start > span { min-height: 2.4em; }
-.gs-start-wrap { position: relative; display: flex; }
+.gs-start > span { min-height: 32px; padding: 2px; overflow: hidden; }
+.gs-start-wrap { position: relative; display: flex; min-width: 0; }
 .gs-start-wrap > .gs-start { flex: 1; }
 .gs-start-drop { position: absolute; top: 1px; right: 1px; visibility: hidden; height: auto; padding: 0 4px; font-size: 12px; line-height: 16px; border: none; background: var(--over-soft); color: var(--on-accent); }
 .gs-start-wrap:hover .gs-start-drop, .gs-start-drop:focus { visibility: visible; }
-.gs-thumb { display: block; margin: 0 auto; background: var(--black); border-radius: 3px; }
-.gs-note { margin: 8px 0 4px; font-size: 11px; line-height: 1.4; color: var(--muted); }
-/* (Step 11a, D917) The Extras step's cards: one row each, only the card being edited open. */
+.gs-own, .gs-own-back { margin-top: 12px; }
+.gs-own-back { margin-top: 0; }
+.gs-thumb { display: block; margin: 0 auto; background: var(--black); object-fit: cover; }
+.gs-variations { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gs-start.gs-variation { font-size: 12px; line-height: 16px; }
+.gs-start.gs-variation > span { min-height: 24px; padding: 4px; }
+.gs-how { display: flex; align-items: center; gap: 4px; margin: 12px 0; }
+.gs-how > span { margin-right: 4px; color: var(--muted); }
+/* (D917) The Rings page's cards: one for each ring, one open at a time. */
 .gs-card { margin-top: 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel2); }
 .gs-card.on { border-color: var(--accent); }
-.gs-card-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 8px; }
-.gs-card-open { flex: 1; text-align: left; height: auto; padding: 4px 0; color: var(--text); }
+.gs-card-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
+.gs-card-open { flex: 1; text-align: left; color: var(--text); }
 .gs-card-open .muted { font-weight: 400; }
-.gs-card-body { padding: 0 8px 4px; }
-.gs-thumb-none { display: block; width: 66px; height: 50px; margin: 0 auto; background: var(--black); border-radius: 3px; }
-.gs-bring { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 3px; font-size: 12px; line-height: 1.4; }
-.gs-middle { gap: 8px; }
-.gs-strip { flex: none; height: 94px; display: flex; align-items: center; gap: 12px; padding: 0 2px; }
-.gs-surprise { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 150px; flex: none; }
-.gs-surprise > button:first-child { width: 120px; }
-.gs-surprise-more, .gs-before-more { padding: 0 4px; }
-.gs-surprise { flex-flow: row wrap; }
-.gs-strip-note { font-size: 11px; color: var(--muted); }
-.gs-strip-wait { flex: 1; text-align: center; }
-.gs-variations { flex: 1; min-width: 0; display: flex; gap: 8px; justify-content: center; }
-.gs-variation { display: flex; flex-direction: column; align-items: center; gap: 4px; height: auto; padding: 4px; min-width: 0; max-width: 140px; font-size: 11px; line-height: 1.2; white-space: normal; text-align: center; background: none; border-color: transparent; color: var(--text); }
-.gs-variation:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
-.gs-variation > span { max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gs-how { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: none; }
-.gs-how .gs-choice button { flex: none; }
-.gs-before { position: relative; display: inline-flex; gap: 2px; margin-right: 8px; }
+.gs-card-body { padding: 0 8px; }
+.gs-before { position: relative; display: inline-flex; margin-right: 4px; }
 .gs-before > button:first-child { user-select: none; }
-.gs-menu { position: absolute; z-index: 5; left: 0; top: calc(100% + 3px); display: flex; flex-direction: column; min-width: 190px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: var(--shadow); }
-.gs-menu.up { top: auto; bottom: calc(100% + 3px); }
+.gs-menu { position: absolute; z-index: 5; right: 0; top: calc(100% + 3px); display: flex; flex-direction: column; min-width: 190px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: var(--shadow); }
 .gs-menu > button { text-align: left; background: none; border-color: transparent; }
 .gs-menu > button.on { color: var(--accent2); }
-.gs-menu-check { display: flex; align-items: center; gap: 8px; padding: 4px; font-size: 12px; white-space: nowrap; }
 .gs-shown { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 4px 12px; border-radius: 3px; font-size: 12px; color: var(--on-accent); background: var(--over); border: 1px solid var(--accent); pointer-events: none; white-space: nowrap; }
-.gs.whole .gs-left, .gs.whole .gs-right { display: none; }
+.gs.whole .gs-topics, .gs.whole .gs-page, .gs.whole .gs-right { display: none; }
 .gs.whole .gs-middle { grid-column: 1 / -1; padding: 0; gap: 0; }
 .gs.whole .gs-viewbar { position: absolute; z-index: 1; left: 12px; top: 56px; }
+.gs.whole .gs-viewbar .gs-head-gap { flex: 0 0 12px; }
 .gs.whole .gs-picture { border: none; }
+/* A low or narrow window: the same, set closer, so that hardly a page scrolls. */
+@media (max-height: 900px) {
+  .gs-topics { padding: 4px 0; }
+  .gs-topic-group + .gs-topic-group { margin-top: 4px; }
+  .gs-page { padding: 8px 16px; }
+  .gs-page p.gs-page-line { margin-bottom: 4px; }
+  .gs-page h4 { margin-top: 4px; }
+  .gs-dial { padding: 2px 0 4px; }
+  .gs-start-group + .gs-start-group h4 { margin: 4px 0 2px; }
+  .gs-start:not(.gs-variation) .gs-thumb { height: 36px !important; }
+  .gs-start:not(.gs-variation) > span { min-height: 28px; padding: 0 2px; }
+  .gs-own { margin-top: 8px; }
+}
+@media (max-width: 1500px) {
+  .gs { grid-template-columns: 138px 350px minmax(0, 1fr) 220px; }
+  .gs-viewbar-name { display: none; }
+}
 /* The New map page's custom galaxy: Design a galaxy…, then today's fields under Make one now. */
 .galaxy-design { margin: 4px 0 4px; }
 .galaxy-design p { margin: 4px 0 8px; }
@@ -3256,7 +3278,7 @@ input[type=color].unset { opacity: 0.35; }
 .story-design .sd-section-head > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .story-design .sd-section-head input { flex: 1; min-width: 0; font-weight: 600; }
 /* (D921) The Galaxy Studio's brushes: what it paints, Tint's swatches, the brush's outline over the picture. */
-.gs-paint { width: 100%; margin: 4px 0 4px; }
+.gs-paint { width: 100%; min-height: 32px; }
 .gs-paints { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 4px; }
 .gs-swatches { display: flex; gap: 4px; margin: 0 0 4px; }
 .gs-swatch { width: 22px; height: 22px; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }

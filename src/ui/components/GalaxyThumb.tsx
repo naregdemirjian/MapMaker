@@ -1,4 +1,4 @@
-// A small picture of a galaxy (step 7b, D913): a starting point, a variation, Surprise me, My galaxies, this project's
+// A small picture of a galaxy (step 7b, D913): a starting point, a variation, My galaxies, this project's
 // galaxies. Drawn by the graphics card's small lane (`GalaxyVolume.thumb`: small maps of its own, the quick picture,
 // the design's one exposure), one picture a frame so the studio stays quick, and kept while the app runs.
 import { useEffect, useRef, useState } from 'react';

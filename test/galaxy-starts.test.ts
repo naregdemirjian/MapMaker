@@ -1,4 +1,4 @@
-// The Galaxy Studio's starting points, Surprise me and variations; star birth set by the kind (step 7b, D913).
+// The Galaxy Studio's starting points and variations; star birth set by the kind (step 7b, D913).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newDesign, designSet, designLock, designOf, shapeKeyOf, galaxyKeys, armsPart, designValue, type GalaxyDesign } from '../src/space/galaxy-design.ts';
@@ -6,7 +6,7 @@ import { dialState, followKind, handOf, howCommon, kindOf, kindStop, twinOf, wor
 import { galaxyOption, clampOption } from '../src/space/galaxy-options.ts';
 import { studioShape } from '../src/space/galaxy-shape.ts';
 import { volumeParams } from '../src/space/galaxy-content.ts';
-import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, FLEECY_START, LIVELY_STARTS, SIDE_STARTS, START_GROUPS, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, surprise, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
+import { SPIRAL_STARTS, SMOOTH_STARTS, SOMBRERO_START, FLEECY_START, LIVELY_STARTS, SIDE_STARTS, START_GROUPS, START_KEYS, applyStart, allWorkedOut, bringBack, fromDesign, ownChanges, rng, startValues, variations, HOW_DIFFERENT } from '../src/space/galaxy-starts.ts';
 
 const SIX = { seed: 4242, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
 const fresh = (): GalaxyDesign => newDesign(SIX, 7);
@@ -93,9 +93,8 @@ test('a start may give its bar a length of its own; a design without one is as b
   assert.deepEqual(designOf(JSON.parse(JSON.stringify(d)), SIX).dials, d.dials);
   assert.notEqual(keyOf(d), keyOf({ ...d, dials: { ...d.dials, barHalf: undefined } }));
   assert.equal(designOf({ ...d, dials: { ...d.dials, barHalf: 7 } }, SIX).dials.barHalf, 0.5, 'held within what can be drawn');
-  // Another start or Surprise me gives every bar's again, unless the bar is locked; as a start itself it goes along; turned off and on it is as long as it was.
+  // Another start gives every bar's again, unless the bar is locked; as a start itself it goes along; turned off and on it is as long as it was.
   assert.equal(applyStart(d, usual).dials.barHalf, undefined); assert.equal(keyOf(applyStart(d, usual)), keyOf(plain));
-  assert.equal(surprise(d, 5).dials.barHalf, undefined); assert.equal(surprise(designLock(d, 'bar', true), 5).dials.barHalf, long.barHalf);
   assert.equal(applyStart(designLock(d, 'bar', true), usual).dials.barHalf, long.barHalf);
   assert.equal(keyOf(fromDesign(fresh(), d)), keyOf(d));
   assert.equal(keyOf(designSet(designSet(d, 'bar', 0), 'bar', 1)), keyOf({ ...d, parts: designSet(designSet(d, 'bar', 0), 'bar', 1).parts }));
@@ -121,27 +120,17 @@ test('no start like a real galaxy is "not seen in nature", or its real twin is n
   }
 });
 
-test('Surprise me follows real spirals and keeps locked dials; past nature only when asked (D913)', () => {
-  const base = designLock(fresh(), 'arms', true);
-  const kinds: number[] = [], bars: number[] = [];
-  for (let i = 1; i <= 300; i++) {
-    const d = surprise(base, i);
-    assert.equal(armsPart(d)!.values!.count, 4, 'locked arms kept');
-    const t = kindOf(d);
-    assert.ok(t >= 1 && t <= 7);
-    kinds.push(t); bars.push(d.dials.bar);
-    assert.ok(d.dials.size >= 7500 && d.dials.size <= 100000, 'within the pale band of sizes');
-    assert.ok(allWorkedOut(d), 'the kind sets what it drives');
-    onTracks(d);
-  }
-  const barShare = bars.reduce((a, b) => a + b, 0) / bars.length;
-  assert.ok(barShare > 0.55 && barShare < 0.78, `a bar in two of three (${barShare})`);
-  assert.ok(Math.max(...kinds) - Math.min(...kinds) > 5, 'kinds from Sa to Sd');
-  assert.deepEqual(surprise(base, 99), surprise(base, 99), 'the same number, the same surprise');
-  // Beyond real galaxies: the middle past its natural band sometimes.
-  let past = 0;
-  for (let i = 1; i <= 200; i++) { const d = surprise(fresh(), i, true); onTracks(d); const m = d.dials.middle ?? 1; if (m < 0.15 || m > 3.6) past++; }
-  assert.ok(past > 0);
+test('a galaxy kept with Surprise me as its start, which is gone, opens and reads as any other (D3027)', () => {
+  const kept: GalaxyDesign = { ...followKind(designSet(designSet(fresh(), 'size', 30000), 'arms', 2), 5.05, worked), start: 'surprise' };
+  const d = designOf(JSON.parse(JSON.stringify(kept)), SIX);
+  assert.equal(d.start, 'surprise'); assert.deepEqual(d.dials, kept.dials); assert.equal(keyOf(d), keyOf(kept));
+  assert.equal(keyOf(d), keyOf((({ start: _, ...rest }) => rest)(kept) as GalaxyDesign), 'its start is a word alone: nothing of the galaxy goes by it');
+  assert.ok(twinOf(d).name && studioShape(d).ride && variations(d, 0).length === 6);
+  // Another start from it, its own changes brought back, and itself taken as a start.
+  const other = applyStart(d, SPIRAL_STARTS[1]), own = ownChanges(d, other);
+  assert.equal(other.start, 'm51'); assert.ok(own.keys.includes('arms') || own.keys.includes('size'));
+  assert.equal(bringBack(d, other, own.keys).dials.size, 30000);
+  assert.equal(keyOf(fromDesign(fresh(), d)), keyOf(d));
 });
 
 test('six variations, each with its word, differing by "a little" to "a lot"; locked dials kept; after 1,000 random runs still six on their tracks (D913)', () => {
@@ -159,12 +148,12 @@ test('six variations, each with its word, differing by "a little" to "a lot"; lo
   // How far "a little" and "a lot" move the size.
   const sizeOf = (how: 'little' | 'lot') => { for (let r = 0; r < 40; r++) { const v = variations(d, r, how).find((x) => x.word.startsWith('larger')); if (v) return v.design.dials.size; } return 0; };
   assert.ok(sizeOf('lot') > sizeOf('little') && sizeOf('little') > d.dials.size);
-  // 1,000 random runs of dials, locks, set-by-hand values, Surprise me and variations.
+  // 1,000 random runs of dials, locks, set-by-hand values, starts and variations.
   const r = rng(7);
   let x = fresh();
   for (let i = 0; i < 1000; i++) {
     const a = r();
-    if (a < 0.2) x = surprise(x, Math.floor(r() * 1e6), r() < 0.2);
+    if (a < 0.2) { const all = START_GROUPS.flatMap((g) => g.starts); x = applyStart(x, all[Math.floor(r() * all.length)]); }
     else if (a < 0.35) { const k = START_KEYS[Math.floor(r() * START_KEYS.length)]; x = designLock(x, k, r() < 0.5); }
     else if (a < 0.55) { const k = START_KEYS[Math.floor(r() * START_KEYS.length)], o = opt(k); x = k === 'kind' ? followKind(x, -5 + r() * 12, worked) : designSet(x, k, o.min + r() * (o.max - o.min)); }
     else if (a < 0.65) { const all = [...SPIRAL_STARTS, SOMBRERO_START, ...SMOOTH_STARTS]; x = applyStart(x, all[Math.floor(r() * all.length)]); }

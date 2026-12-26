@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { galaxyLookOf, type GalaxySettings } from '../src/space/galaxy.ts';
 import { copyDesign, designOf, designProblems, designSet, newDesign, shapeKeyOf, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { studioShape } from '../src/space/galaxy-shape.ts';
-import { applyStart, surprise, START_GROUPS } from '../src/space/galaxy-starts.ts';
+import { applyStart, START_GROUPS } from '../src/space/galaxy-starts.ts';
 import { meterBase, touchLift, TOUCH_FLOOR } from '../src/space/galaxy-volume.ts';
 import { volumeParams } from '../src/space/galaxy-content.ts';
 import { DEFAULT_APPEARANCE } from '../src/space/galaxy-look.ts';
@@ -81,11 +81,11 @@ test('strokes as kept, checked: known kinds, unique numbers, values on their tra
   assert.equal(pts.length / 2, 11);
 });
 
-test('strokes stay on the galaxy when it changes: the same pieces after a new winding, size, kind, start, Surprise me (D921)', () => {
+test('strokes stay on the galaxy when it changes: the same pieces after a new winding, size, kind, start (D921)', () => {
   const d = painted(), pieces = touchPieces(d.touches!);
   const changed = [
     designSet(d, 'winding', 30), designSet(d, 'size', 90000), designSet(d, 'kind', 6), designSet(d, 'arms', 2), designSet(d, 'seed', 77),
-    applyStart(d, START_GROUPS[0].starts[2]), surprise(d, 12345), copyDesign(d),
+    applyStart(d, START_GROUPS[0].starts[2]), applyStart(d, START_GROUPS[1].starts[0]), copyDesign(d),
   ];
   for (const x of changed) {
     assert.deepEqual(x.touches, d.touches, 'kept as painted');
