@@ -244,6 +244,14 @@ export class Card6 {
       },
     ];
   }
+  /** (D3030) Room for large pictures taken (`make`), and then told whether the card had it: asked once the card has come that far, for the page stands still until then. */
+  room(make: () => void, then: (had: boolean) => void): MakeJob<'cells'>[] {
+    const gl = this.gl; let sync: WebGLSync | null = null;
+    return [
+      this.once(() => { make(); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }),
+      { ...this.once(() => { gl.deleteSync(sync); then(gl.isContextLost() || gl.getError() !== gl.OUT_OF_MEMORY); }), ready: () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED || gl.isContextLost() },
+    ];
+  }
   /** Something the processor does meanwhile (in a worker): the jobs after it wait for what it brings. */
   meanwhile<T>(start: () => Promise<T> | T, then: (v: T) => void): MakeJob<'cells'>[] {
     let got: { v: T } | null = null, bad: unknown = null;

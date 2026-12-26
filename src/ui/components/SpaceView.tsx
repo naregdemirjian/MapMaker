@@ -110,6 +110,7 @@ export function SpaceView() {
   useEffect(() => whenCardBack(() => force((n) => n + 1)), []);
   // (The galaxy in three dimensions takes a sample more each frame while the view rests, until it has enough.)
   const frameAsked = useRef(0), laterAsked = useRef(0);
+  useEffect(() => () => window.clearTimeout(laterAsked.current), []);
   // (D3029) How far the map's galaxy is, once its making has taken a second (null: it is there, or as good as at once).
   const comingFrom = useRef(0), [coming, setComing] = useState<number | null>(null);
   const [renderPanel, setRenderPanel] = useState(false);
@@ -202,7 +203,7 @@ export function SpaceView() {
   }, [laneFrom]);
 
   useLayoutEffect(() => {
-    const c = canvasRef.current;
+    const c = canvasRef.current; window.clearTimeout(laterAsked.current);
     // (Paused while the Galaxy Studio is open over it: the graphics card draws one galaxy at a time, D489.)
     if (!c || !s.world || s.dialog === 'galaxy-studio') return;
     const dpr = (window.devicePixelRatio || 1) * s.viewSettings.resolution;
@@ -232,8 +233,9 @@ export function SpaceView() {
     if (lv?.making === undefined) comingFrom.current = 0; else comingFrom.current ||= performance.now();
     setComing(lv?.making === undefined || performance.now() - comingFrom.current < 1000 ? null : 5 * Math.floor(20 * lv.making));
     // ((D3011) `later`: nothing new for so long (ms), while a galaxy at rest is made: the page's own drawing would only slow that.)
-    window.clearTimeout(laterAsked.current);
-    if (lv && !lv.done && lv.later) laterAsked.current = window.setTimeout(() => force((n) => n + 1), lv.later);
+    // ((D3030) And then only if there is something new, or the line at the foot is due.)
+    const ask = (): void => { const due = coming === null && !!comingFrom.current && performance.now() - comingFrom.current >= 1000, ms = due ? 0 : galaxyVolume()?.waits() ?? 0; if (ms) laterAsked.current = window.setTimeout(ask, ms); else force((n) => n + 1); };
+    if (lv && !lv.done && lv.later) laterAsked.current = window.setTimeout(ask, lv.later);
     else if (lv && !lv.done && !frameAsked.current) frameAsked.current = requestAnimationFrame(() => { frameAsked.current = 0; force((n) => n + 1); });
     // The box being drawn with the Star systems tool.
     const d = drag.current;

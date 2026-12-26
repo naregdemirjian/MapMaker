@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawnLarger, Final6, gridOf, largerBy, shrunk, softly } from '../src/space/galaxy6-final.ts';
+import { Small6 } from '../src/space/galaxy6-small.ts';
 import { shotsAbout, type GalaxyShot } from '../src/space/galaxy-volume.ts';
 import type { Card6 } from '../src/space/galaxy6-card.ts';
 import type { Made6 } from '../src/space/galaxy6-making.ts';
@@ -70,6 +71,15 @@ test('a film\'s near lens looks at the galaxy\'s plane, and has only the map\'s 
     for (const [x, y] of list) assert.ok([0, 1, 2, 3].some((n) => ((-EXT + (x + (n & 1)) * side - eye[0]) * e.forward[0] + (-EXT + (y + (n >> 1)) * side - eye[1]) * e.forward[1] + (0.2 * Math.sign(-e.forward[2]) - eye[2]) * e.forward[2]) > 0), `${x},${y} lies behind the eye`);
     const at = [0, 1].map((i) => Math.floor((e.target[i] + EXT) / side)); if (Math.hypot(e.target[0], e.target[1]) < 18) assert.ok(list.some(([x, y]) => x === at[0] && y === at[1]), 'the piece it looks at');
   }
+});
+
+test('a small picture begun of the map\'s own galaxy gives it back when the map or a render wants it, and is made of one of its own if the map has none any more (D3030)', async () => {
+  const mine = { key: 'mine', whole: false, next: null, lent: false, now: null, share: 0 }, said: string[] = []; let turns = 0, lentAt = 0;
+  const host = { allow: () => 0, sent: () => undefined, turn: async () => { turns++; await new Promise((r) => setTimeout(r, 0)); }, unit: () => 1, check: () => undefined };
+  const small = new Small6({ gl: { isContextLost: () => true }, free: () => undefined } as unknown as Card6, host as unknown as ConstructorParameters<typeof Small6>[1], (key) => { said.push(`made ${key}`); throw new Error('one of its own'); });
+  const own = (lent: boolean) => { assert.equal(mine.lent, lent, 'it says rightly whether it has it'); if (lent) { lentAt = turns; assert.ok(small.borrows); return turns < 3 ? mine : 'soon'; } return turns < 3 ? mine : turns++ < 5 ? 'held' : null; };
+  await assert.rejects(small.picture('its own', {} as never, {} as never, {} as never, {} as never, own as never), /one of its own/);
+  assert.deepEqual(said, ['made its own']); assert.equal(lentAt, 3); assert.equal(mine.lent, false); assert.equal(small.borrows, false);
 });
 
 test('a large picture close in is cut so that the pieces of every part find room, as fine as its pixels ask for', () => {

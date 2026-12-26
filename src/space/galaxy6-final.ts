@@ -234,12 +234,12 @@ export class Final6 {
   }
 
   private letPart(): void { this.part?.light.free(); this.part?.tone.free(); this.part = null; }
-  /** Lets go of all it holds; the galaxy goes back to the map's view. */
-  free(): void {
+  /** Lets go of all it holds; the galaxy goes back to the map's view (`rest`: without what is soon made again). */
+  free(rest = true): void {
     if (this.gone) return; this.gone = true;
     const { galaxy: g, card } = this; g.lent = false; this.made.clear(); this.small = null;
     if (!card.gl.isContextLost()) { this.letPart(); this.whole?.free(); card.free(this.taken); }
     this.whole = null; this.taken = null;
-    if (this.own || g.orphan) g.free(); else if (g.now) { const n = g.now.near; g.now.rest(); g.now.only = null; if (n) { n.only = null; n.most = this.most ?? n.most; } }
+    if (this.own || g.orphan) g.free(); else if (g.now) { const n = g.now.near; if (rest) g.now.rest(); g.now.only = null; if (n) { n.only = null; n.most = this.most ?? n.most; } }
   }
 }

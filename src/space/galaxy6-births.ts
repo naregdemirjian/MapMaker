@@ -126,6 +126,8 @@ export const LOT_CELLS = (group: number): number => (group ? 1024 : 1536);
 
 /** (D3024) How heavy a group may be, for the heaviest, where so much is born, for what is where most are. */
 const lone = (of: number): number => Math.min(Math.max(of ** 1.5, 0.02), 1);
+/** (D3030) How far what is born so far out leaves the pattern it was born in: at the ends of a long bar it goes round as fast as the bar. The oldest had drifted there out of the arms' beginnings: a smooth blue stroke beside each end. */
+export const leaves = (bound: Make6['births']['bound'], r: number): number => { if (!bound) return 1; const t = Math.min(Math.max((r / bound[0] - 1) / 1.4, 0), 1); return 1 - bound[1] * (1 - t * t * (3 - 2 * t)); };
 /** The clusters of one group, born in the gas of its own time (`gas`), then carried since by the turning, and the arms' pattern moved on. */
 export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number): Group6 {
   const b = s.births, lot = s.lot * 1000 + 2000, e = expected(s, g, gas, group), ring = expectedRinged(s, g, gas, group), wander = g.wander(group), a0 = AGES[group], a1 = AGES[group + 1], split = Math.max(Math.round(LOT_CELLS(group) / gas.n), 1), side = gas.n * split, cell = (2 * EXT) / side;
@@ -144,9 +146,9 @@ export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number):
         const x0 = (i + u(0)) * cell - EXT, y0 = (j + u(1)) * cell - EXT, a = Math.max(a0 + (a1 - a0) * u(2), 0.05), r = Math.hypot(x0, y0);
         const turn = V0 / Math.sqrt(r * r + RC * RC), own = Math.min(b.own * a, b.own / (1.414 * turn)), out = own * G(0), r2 = r + out;
         // (a ring's stay in it: it goes round as it is, and no pattern leaves them behind)
-        const moves = ring && ring[c] > 0 && u(4) < ring[c] ? 0 : 1, th = Math.atan2(y0, x0) + moves * ((SPIN * b.cross) / (0.2 * Math.max(r, 2)) + b.pattern * between(wander, g.n, x0, y0) + 0.001 * G(1)) * a + (own * G(2) + ((SPIN * out * V0) / Math.max(r, 1)) * Math.min(a, b.shear)) / Math.max(r, 1e-6);
+        const rings = !!ring && ring[c] > 0 && u(4) < ring[c], moves = rings ? 0 : leaves(b.bound, r), th = Math.atan2(y0, x0) + moves * ((SPIN * b.cross) / (0.2 * Math.max(r, 2)) + b.pattern * between(wander, g.n, x0, y0) + 0.001 * G(1)) * a + (own * G(2) + ((SPIN * out * V0) / Math.max(r, 1)) * Math.min(a, b.shear)) / Math.max(r, 1e-6);
         o.x[n] = r2 * Math.cos(th); o.y[n] = r2 * Math.sin(th); o.age[n] = a; o.key[n] = k;
-        o.mass[n] = (moves ? 1 : -1) / (1 - u(3) * (1 - 1 / (dense ? 1 + (b.heavy - 1) * lone(e[c] / dense) : b.heavy)));          // (below nothing: a ring's, for `gathered`)
+        o.mass[n] = (rings ? -1 : 1) / (1 - u(3) * (1 - 1 / (dense ? 1 + (b.heavy - 1) * lone(e[c] / dense) : b.heavy)));          // (below nothing: a ring's, for `gathered`)
         o.z[n] = between(g.height, g.n, o.x[n], o.y[n]) * Math.exp(-a / 60) + ((b.deeper ?? 1) * (0.012 + 0.0003 * a) + (b.high ? b.high * Math.exp(-((r / (1.6 * b.core)) ** 2)) : 0)) * G(3);
       }
     }

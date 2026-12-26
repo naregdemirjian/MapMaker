@@ -12,7 +12,7 @@ import { BLOCK, FULL_VS, PARCEL_FS, PIECE_VS, PROBE_FS, SPOT_FS, SPOT_VS } from 
 import { blurJobs, CALM, carryValues, laidValues, spotValues, SUB, tablePic, toldValues, type Ground6 } from './galaxy6-make.ts';
 import type { Made6, Maps6 } from './galaxy6-making.ts';
 import { small6 } from './galaxy6-light.ts';
-import { HALF_FS, NEAR_FS, STANDS_FS } from './galaxy6-near-glsl.ts';
+import { CUT_FS, HALF_FS, NEAR_FS, STANDS_FS } from './galaxy6-near-glsl.ts';
 import { middleOf, type Eye6, type V3 } from './galaxy6-photo.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 import { keptIn, paintedJobs, paintsOf } from './galaxy6-touches-make.ts';
@@ -21,6 +21,8 @@ import { wispJobs, wispAt } from './galaxy6-wisps.ts';
 /** Cells a side of a piece; the cells beyond its edge it holds as well, for reading between cells; how far beyond those its gas is worked out, for the blurs. */
 export const PIECE = 1024, EDGE = 2;
 const MARGIN = 64, SIDE = PIECE + 2 * EDGE, WORK = SIDE + 2 * MARGIN;
+/** (D3030) Cells a side of the picture in which the gas of all the whole view's pieces is laid at once; no longer worth it for fewer pieces than so many. */
+const ALL_CELLS = 6 * PIECE + 2 * (EDGE + MARGIN), ALL_LEAST = 24;
 /** The most finer pieces a view is taken with. */
 const MOST_PIECES = 32;
 /** The finest cells: the whole galaxy's (13 parsecs) halved so often: 0.41 parsec. */
@@ -63,7 +65,7 @@ export interface Close6 { fine: Pic; /** The same in cells twice as wide. */ hal
 
 
 /** The programs of the pieces, to be begun before they are asked for. */
-export const nearPrograms = (): Array<readonly [string, string]> => [[PIECE_VS, PARCEL_FS], ...[PROBE_FS, NEAR_FS, STANDS_FS, HALF_FS].map((fs) => [FULL_VS, fs] as const)];
+export const nearPrograms = (): Array<readonly [string, string]> => [[PIECE_VS, PARCEL_FS], ...[PROBE_FS, CUT_FS, NEAR_FS, STANDS_FS, HALF_FS].map((fs) => [FULL_VS, fs] as const)];
 /** What a piece of the finest level costs (ms), by what a unit of each kind of work does: nearly all of it is the parcels'. */
 export const pieceWork = (unit: (k: 'parcels' | 'cells' | 'gas') => number): number => 1.35e8 * unit('parcels') + 9e6 * unit('cells') + 1.1e6 * unit('gas');
 
@@ -104,7 +106,9 @@ export class Near6 {
   /** The pieces of whole views (WIDE_PIECES), and those there are; null: none yet. Whether whole views have them at all. */
   private wide: { half: Pic; quarter: Pic; stands: Pic; pages: Pic; pieces: Piece6[] } | null = null; private wides: boolean; private finest: number;
   /** What pieces are made of, while there are some to be made: the foundation, one level's flows, the pictures worked in. */
-  private ground: (Ground6 & { calm: Pic; calmed: boolean }) | null = null; private flows: { level: number; f: Flows; table: Pic } | null = null; private shop: { cold: Pic; one: Pic; two: Pic; fine: Pic | null } | null = null;
+  private ground: (Ground6 & { calm: Pic; calmed: boolean }) | null = null; private flows: { level: number; f: Flows; table: Pic } | null = null; private shop: { cold: Pic; one: Pic; two: Pic; fine: Pic | null; /** (D3030) The gas of all the whole view's pieces, once it is laid. */ all: Pic | null } | null = null;
+  /** (D3030) The card has no room for that: each piece lays its own. */
+  private apiece = false;
   /** The wisps the broad part of the dust is made of; made before the first piece. */
   private wisps: Pic | null = null; private wispsAt: readonly [number, number, number, number]; private paints: ReturnType<typeof paintsOf>;
   private pieces = new Map<string, Piece6>(); private spare: number[]; private now = 0; private young: Map<number, number[]> | null = null;
@@ -167,15 +171,27 @@ export class Near6 {
   private nextWide(): { list: MakeJob[]; at: { n: number } } | null {
     if (this.making?.wide) return this.making; this.drop();
     const had = this.wide?.pieces ?? [], next = this.wides ? WIDE_PIECES[had.length] : undefined; if (!next) { if (this.only === null) this.shut(); return null; }
-    const piece: Piece6 = { level: 1, x: next[0], y: next[1], layer: layerOf(...next), used: 0 }, pics = new Set<Pic>();
-    const making = { piece, pics, wide: true, list: this.jobs(piece, pics, had.length === WIDE_PIECES.length - 1, true), at: { n: 0 } }; this.making = making; return making;
+    const piece: Piece6 = { level: 1, x: next[0], y: next[1], layer: layerOf(...next), used: 0 }, pics = new Set<Pic>(), { gl } = this.card, once = !this.apiece && !this.shop?.all && WIDE_PIECES.length - had.length >= ALL_LEAST && (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) >= ALL_CELLS;
+    const making = { piece, pics, wide: true, list: once ? this.allJobs(pics) : this.jobs(piece, pics, had.length === WIDE_PIECES.length - 1, true), at: { n: 0 } }; this.making = making; return making;
+  }
+  /**
+   * (D3030) The gas of all the whole view's pieces laid at once, each piece cut out of it then. Each for itself laid what
+   * lies about it too, and what is carried in from afar: half as much again. (The parcels are added up in the same order.)
+   */
+  private allJobs(pics: Set<Pic>): MakeJob[] {
+    const { card } = this, d = cellAt(1), corner = -EXT - (EDGE + MARGIN) * d; this.readied(1); const shop = this.shop!; let list: MakeJob[] = [], all: Pic | null = null;
+    return (list = [
+      ...card.room(() => { all = card.pic(ALL_CELLS, ALL_CELLS, card.gl.R16F, false); pics.add(all); }, (room) => { if (!room) { this.apiece = true; this.drop(); list.length = 0; } }),
+      ...this.gasJobs([corner, corner], ALL_CELLS, d, () => all!, pics),
+      card.once(() => { pics.delete(all!); shop.all = all; card.free(...pics); this.making = null; }),
+    ]);
   }
   /** Lets go of a piece half made. */
   private drop(): void { const m = this.making; if (!m) return; if (!m.wide) this.spare.push(m.piece.layer); this.card.free(...m.pics); this.making = null; }
   /** Lets go of a piece half made and of what they are made with: something else is made first, and needs the room. */
   pause(): void { this.drop(); this.shut(); }
   /** Lets go of what pieces are made with. */
-  private shut(): void { const g = this.ground, w = this.shop; this.card.free(g?.plan, g?.sheet, g?.bends, g?.calm, this.flows?.table, w?.cold, w?.one, w?.two, w?.fine); this.ground = this.flows = this.shop = null; }
+  private shut(): void { const g = this.ground, w = this.shop; this.card.free(g?.plan, g?.sheet, g?.bends, g?.calm, this.flows?.table, w?.cold, w?.one, w?.two, w?.fine, w?.all); this.ground = this.flows = this.shop = null; }
   /** Lets go of all of it. */
   free(): void { this.rest(); const w = this.wide; this.card.free(w?.half, w?.quarter, w?.stands, w?.pages, this.wisps); this.wide = this.wisps = null; }
   /** Lets go of the finer ones (the card has no room for them, `refused`: for good): the whole view's stay. */
@@ -214,25 +230,39 @@ export class Near6 {
     return { list: this.card.pic(wide, high, this.card.gl.RGBA32F, false, list), keys: this.card.pic(wide, high, this.card.gl.RG32UI, false, keys), wide, n: take.length };
   }
 
+  /** What the pieces of a level are made with: the foundation, the flows, the pictures worked in. */
+  private readied(level: number): void {
+    const { card, s, m } = this, gl = card.gl, four = (a: Float32Array | Uint16Array): Pic => { const n = Math.round(Math.sqrt(a.length / 4)); return card.pic(n, n, gl.RGBA16F, true, a); };
+    if (!this.ground) { const f = this.maps(), b = Math.round(Math.sqrt(f.bends.length / 2)); const sheet = four(f.sheet); this.ground = { plan: four(f.plan), sheet, more: m.more, bends: card.pic(b, b, gl.RG16F, true, f.bends), calm: card.pic(sheet.w, sheet.h, gl.R16F, true), calmed: false }; }
+    if (this.flows?.level !== level) { card.free(this.flows?.table); const f = flowsOf(s.flow, cellAt(level), s.lot); this.flows = { level, f, table: tablePic(card, f) }; }
+    this.shop ??= { cold: card.pic(WORK, WORK, gl.R16F, false), one: card.pic(WORK, WORK, gl.RGBA16F, false), two: card.pic(WORK, WORK, gl.RGBA16F, true), fine: null, all: null };
+  }
+  /** The gas of a square of `wide` cells of `d` from this corner on, laid in `into`: the blocks of parcels that can come to lie in it (the flows carry some of them far) are looked for first. */
+  private gasJobs(corner: readonly number[], wide: number, d: number, into: () => Pic, pics: Set<Pic>): MakeJob[] {
+    const { card, s } = this, gl = card.gl, keep = (q: Pic): Pic => { pics.add(q); return q; }, ground = this.ground!, { f, table } = this.flows!, carry = carryValues(s.flow, f, s.lot, { ...ground, table }, d);
+    const block = (BLOCK * d) / SUB, far = 0.7, many = Math.ceil((wide * d + 2 * far) / block) + 1, first = corner.map((v) => Math.floor((v - far + EXT) / block)), probe = keep(card.pic(many, many, gl.RGBA32F, false)), row = 128, slack = 10 * d, end = wide * d;
+    let blocks: Pic | null = null, n = 0, job: MakeJob | null = null; const parcels = (): MakeJob => (job ??= card.points('parcels', into(), PIECE_VS, PARCEL_FS, 1, () => ({ ...carry, u_blocks: blocks!, u_row: row, u_N: wide, u_land: corner, u_mask: [1, 0, 0, 0] })));
+    return [
+      card.pass('parcels', probe, FULL_VS, PROBE_FS, () => ({ ...carry, u_first: first }), 9 * (f.L.length + 1.5)),
+      ...card.back(probe, (a) => {
+        const list: number[] = []; for (let i = 0; i < many * many; i++) { const o = 4 * i; if (a[o] <= a[o + 2] && a[o + 2] > corner[0] - slack && a[o + 3] > corner[1] - slack && a[o] < corner[0] + end + slack && a[o + 1] < corner[1] + end + slack) list.push(first[0] + (i % many), first[1] + Math.floor(i / many)); }
+        n = list.length / 2; const high = Math.max(Math.ceil(n / row), 1), data = new Uint32Array(2 * row * high); data.set(list); blocks = keep(card.pic(row, high, gl.RG32UI, false, data));
+      }),
+      { kind: 'parcels', get units() { return n * BLOCK * BLOCK; }, step: 1, weight: f.L.length + 1.5, ready: () => card.ahead(PIECE_VS, PARCEL_FS), draw: (from, k) => parcels().draw(from, k) },
+    ];
+  }
+
   /** All the work of one piece (`last`: a view has all of its own then, and what they are made with goes; `wide`: one of whole views', of which only the wider cells are kept). */
   private jobs(p: Piece6, pics: Set<Pic>, last: boolean, wide = false): MakeJob[] {
     const { card, s, m } = this, gl = card.gl, keep = (q: Pic): Pic => { pics.add(q); return q; }, d = cellAt(p.level), side = sideAt(p.level), x0 = -EXT + p.x * side, y0 = -EXT + p.y * side, corner = [x0 - EDGE * d, y0 - EDGE * d], work = corner.map((v) => v - MARGIN * d);
-    const four = (a: Float32Array | Uint16Array): Pic => { const n = Math.round(Math.sqrt(a.length / 4)); return card.pic(n, n, gl.RGBA16F, true, a); };
     const rooms = (n: number, deep: number): Pic => card.pic(n, n, gl.RG16F, true, null, deep, true);
     if (wide && !this.wide) {
       const n = WIDE_PIECES.length, data = new Uint32Array(2 * PAGES * PAGES); for (const [x, y] of WIDE_PIECES) data[2 * (y * PAGES + x)] = layerOf(x, y) + 1;
       this.wide = { half: rooms(SIDE / 2, n), quarter: rooms(SIDE / 4, n), stands: rooms(SIDE / 4, n), pages: card.pic(PAGES, PAGES, gl.RG32UI, false, data), pieces: [] }; card.check();
     }
     if (!wide && !this.store) { const n = this.room; this.store = { fine: rooms(SIDE, n), half: rooms(SIDE / 2, n), quarter: rooms(SIDE / 4, n), stands: rooms(SIDE / 4, n), pages: card.pic(PAGES, PAGES, gl.RG32UI, false) }; card.check(); }
-    if (!this.ground) { const f = this.maps(), b = Math.round(Math.sqrt(f.bends.length / 2)); const sheet = four(f.sheet); this.ground = { plan: four(f.plan), sheet, more: m.more, bends: card.pic(b, b, gl.RG16F, true, f.bends), calm: card.pic(sheet.w, sheet.h, gl.R16F, true), calmed: false }; }
-    if (this.flows?.level !== p.level) { card.free(this.flows?.table); const f = flowsOf(s.flow, d, s.lot); this.flows = { level: p.level, f, table: tablePic(card, f) }; }
-    this.shop ??= { cold: card.pic(WORK, WORK, gl.R16F, false), one: card.pic(WORK, WORK, gl.RGBA16F, false), two: card.pic(WORK, WORK, gl.RGBA16F, true), fine: null };
-    if (wide) this.shop.fine ??= rooms(SIDE, 1);
-    const store = wide ? { ...this.wide!, fine: this.shop.fine! } : this.store!, ground = this.ground, { f, table } = this.flows, shop = this.shop, carry = carryValues(s.flow, f, s.lot, { ...ground, table }, d);
-    // the blocks of parcels that can come to lie in it: the flows carry some of them far
-    const block = (BLOCK * d) / SUB, far = 0.7, many = Math.ceil((WORK * d + 2 * far) / block) + 1, first = work.map((v) => Math.floor((v - far + EXT) / block)), probe = keep(card.pic(many, many, gl.RGBA32F, false)), row = 128, slack = 10 * d, end = WORK * d;
-    let blocks: Pic | null = null, n = 0;
-    const parcels = card.points('parcels', shop.cold, PIECE_VS, PARCEL_FS, 1, () => ({ ...carry, u_blocks: blocks!, u_row: row, u_N: WORK, u_land: work, u_mask: [1, 0, 0, 0] }), { weight: f.L.length + 1.5 });
+    this.readied(p.level); const shop = this.shop!, ground = this.ground!, { f, table } = this.flows!; if (wide) shop.fine ??= rooms(SIDE, 1);
+    const store = wide ? { ...this.wide!, fine: shop.fine! } : this.store!, all = wide ? shop.all : null;
     // the clouds' widths; the pictures of the young clusters' holes and light
     const c = CLOUDS, low = Math.max(c.least, s.sheet.cloud * d), most = Math.max(c.most, low), soft = s.sheet.soft, widths = [0, 1, 2, 3].map((k) => (k < 2 || 0.5 * low * 2 ** k < 1.5 * soft * most ? (0.5 * low * 2 ** k) / d : 0)), tall = 1 + (s.sheet.tall - 1) * roughly(d);
     const about = this.about(x0, y0, side); keep(about.list); keep(about.keys);
@@ -243,12 +273,7 @@ export class Near6 {
     const calm = (): MakeJob[] => { const { w, h } = ground.sheet, tmp = keep(card.pic(w, h, gl.R16F, false)); return [...blurJobs(card, ground.sheet, tmp, ground.calm, [(CALM * w) / (2 * EXT), 0, 0, 0], [0, 0, 0, 0]), card.once(() => { ground.calmed = true; })]; };
     return [
       ...(ground.calmed ? [] : calm()), ...(this.wisps ? [] : wispJobs(card, (p) => { card.free(this.wisps); this.wisps = p; })),
-      card.pass('parcels', probe, FULL_VS, PROBE_FS, () => ({ ...carry, u_first: first }), 9 * (f.L.length + 1.5)),
-      ...card.back(probe, (a) => {
-        const list: number[] = []; for (let i = 0; i < many * many; i++) { const o = 4 * i; if (a[o] <= a[o + 2] && a[o + 2] > work[0] - slack && a[o + 3] > work[1] - slack && a[o] < work[0] + end + slack && a[o + 1] < work[1] + end + slack) list.push(first[0] + (i % many), first[1] + Math.floor(i / many)); }
-        n = list.length / 2; const high = Math.max(Math.ceil(n / row), 1), data = new Uint32Array(2 * row * high); data.set(list); blocks = keep(card.pic(row, high, gl.RG32UI, false, data));
-      }),
-      { ...parcels, get units() { return n * BLOCK * BLOCK; } },
+      ...(all ? [card.pass('cells', shop.cold, FULL_VS, CUT_FS, () => ({ u_from: all, u_at: [p.x * PIECE, p.y * PIECE] }), 0.5)] : this.gasJobs(work, WORK, d, () => shop.cold, pics)),
       // (D3023: what is painted by hand)
       ...paintedJobs(card, s, this.paints, { cold: shop.cold, land: [work[0], work[1]], d, flows: f, table, ground, even: near, meanBy: near.meanBy, tighter: TIGHTER[p.level], ly: m.ly, part: true, pics }),
       ...blurJobs(card, shop.cold, shop.one, shop.two, widths, [0, 0, 0, 0]),

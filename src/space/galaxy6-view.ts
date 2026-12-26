@@ -47,6 +47,8 @@ const MAKE_MOVING = 8;
 const BLURS = 8;
 /** A view at rest whose galaxy or picture is being made is drawn again only so often (ms): the work goes on between the frames (the engine's pumps, which wait at most 300 ms for a frame). */
 const LATER_MS = 120;
+/** (D3030) How often the map at rest asks whether anything is new (ms; `waits`): that costs next to nothing, a frame of the map does. */
+const ASKED_MS = 50;
 /** Not asked for a frame for so long (ms), it lets go of what is soon made again (half of what it holds on the card). */
 const AWAY_MS = 60e3;
 /** How a moving picture is made: its size, how many of its pixels share a ray (along one side), how many fewer stars (in steps of the zoom: 1 is a quarter of them). */
@@ -84,7 +86,7 @@ export class View6 {
   private host: Host6; private canvas: OffscreenCanvas; private soft: boolean;
   private galaxy: Galaxy6 | null = null; private frames: Frame6[] = [];
   /** The studio's: the galaxy of the dials as they are now, while the soft picture of a moment before is finished; the last one that was more than a soft picture, kept until the next is made: Before, a start under the pointer and back again cost nothing. When its dials last changed, and to what. */
-  private coming: Galaxy6 | null = null; private parked: Galaxy6 | null = null; private turned = 0; private asked = -1e9; private dials = ''; private heldNext = 0; private laid = ''; private count = 0;
+  private coming: Galaxy6 | null = null; private parked: Galaxy6 | null = null; private turned = 0; private asked = -1e9; private dials = ''; private heldNext = 0; private laid = ''; private saw = ''; private count = 0;
   /** The picture shown and the one before it, while that passes into it. */
   private is: Shown6 | null = null; private was: Shown6 | null = null; private spare: Pic | null = null; private since = 0; private lasts = 0;
   private job: Job6 | null = null; private wish: Wish6 | null = null; private changed = 0; private quick: Quick6 = QUICK[QUICK.length - 1];
@@ -106,6 +108,23 @@ export class View6 {
   }
   /** After a frame: nothing new to show for so long (ms; 0: ask again at once). */
   get later(): number { return performance.now() - this.changed < MOVING_MS || this.was || this.job?.what === 'tone' ? 0 : LATER_MS; }
+  /** What a frame would tell the map: its picture, whether all is done, how far the making is, in steps of five in a hundred. */
+  private told(now: number): string { const g = this.galaxy, is = this.is; return g && is ? [is.at, is.tone, now - this.changed >= MOVING_MS && this.settled(now), !g.whole || !!g.next || is.of !== g.now, Math.floor(20 * g.share)].join('|') : ''; }
+  /**
+   * (D3030) The map's view rests and its galaxy is still being made: asked in place of a frame. A frame laid on the canvas what lay there already, had it fetched from the card, and had the map's
+   * own stars and names drawn anew, eight times a second: a fourth of all the time without a graphics card. The making goes on as after a frame (`held`: nothing is made, another picture has the
+   * card). How long till this is to be asked again (ms); 0: a frame would show something new.
+   */
+  waits(now: number, held: boolean): number {
+    const g = this.galaxy, w = this.wish; if (!g || !w || g.error || !this.later || this.told(now) !== this.saw) return 0;
+    clearTimeout(this.away); this.away = setTimeout(() => { if (!this.card.gl.isContextLost()) this.rest(); }, AWAY_MS);
+    this.slides *= Math.exp(-(now - this.looked) / 60); this.looked = now; if (held || g.lent) return ASKED_MS;
+    this.clearParked(g, now);
+    try { this.work(now); if (!this.settled(performance.now())) this.host.pump(() => { if (this.wish === w && !g.lent) this.work(performance.now()); }); } catch { return 0; } finally { this.leave(); }
+    return this.told(performance.now()) === this.saw ? ASKED_MS : 0;
+  }
+  /** The studio's galaxy, kept beside the map's own for a while, is let go of when the map's needs the room. */
+  private clearParked(g: Galaxy6, now: number): void { if (this.parked && (g.done > 1 && !g.whole || now - this.asked > AWAY_MS)) { this.parked.release(); this.parked = null; } }
   /** Its galaxy for a picture other than the map's view, if it is this one (`make`: it has none yet); null: that picture has one of its own made. */
   lend(key: string, make: () => Galaxy6): Galaxy6 | null { if (this.parked?.key === key && this.galaxy?.key !== key) this.turnTo(this.parked); const g = (this.galaxy ??= make()); if (g.key !== key || g.error) return null; g.aim('whole'); return g; }
   /**
@@ -116,6 +135,8 @@ export class View6 {
     const now = performance.now(), studio = now - this.asked < 1000;
     return now - this.changed < 3 * MOVING_MS || (studio ? now - this.turned < 3 * MOVING_MS || !this.answered : now - this.looked < 1000 && !!this.galaxy && !this.galaxy.error && (!this.is || this.is.of.faint));
   }
+  /** (D3030) Whether nothing moves and no dial waits for an answer: no frame is held up by what is under way. */
+  get still(): boolean { const now = performance.now(); return now - this.changed >= MOVING_MS && (now - this.asked >= 1000 || (now - this.turned >= MOVING_MS && this.answered)); }
   /** Whether what is shown is of the galaxy as its dials are now. */
   private get answered(): boolean { const g = this.galaxy; return !!g && !this.coming && !!this.is && this.is.of === g.now && !!g.now; }
   /** Something went wrong with this galaxy: it is drawn as before look 6. */
@@ -123,6 +144,11 @@ export class View6 {
 
   /** Whether this galaxy is made and seen with all it has. */
   has(key: string): boolean { return this.galaxy?.key === key && this.settled(performance.now()); }
+  /** (D3030) This galaxy as the map has it, finished and at rest, for a small picture to be taken of it; 'soon': it or its picture is still on its way; null: the map has another, or is no longer looked at. (`mine`: it is lent for that small picture already.) */
+  rested(key: string, mine = false): Galaxy6 | 'soon' | null {
+    const g = this.galaxy, now = performance.now(); if (!g || g.key !== key || g.error) return null;
+    return this.settled(now) && g.lent === mine ? g : now - this.looked < 2000 ? 'soon' : null;
+  }
 
   /** Another galaxy takes the place of the one in hand, which is parked if there is more of it than a soft picture. The picture shown stays until the next. */
   private turnTo(next: Galaxy6, park = true): void {
@@ -172,7 +198,7 @@ export class View6 {
         this.turnTo(from, now - this.asked < AWAY_MS); g = from; if (this.is) this.dropPictures();
       }
       this.coming?.release(); this.coming = null; g.aim('whole');
-      if (this.parked && (g.done > 1 && !g.whole || now - this.asked > AWAY_MS)) { this.parked.release(); this.parked = null; }
+      this.clearParked(g, now);
     }
     if (g.error) { if (this.is) this.dropPictures(); return null; }
     if (!this.owns && !this.soft && (g.plan.s.own || (studio && this.is))) { this.owns = true; for (const [vs, fs] of [...photoPrograms(false, true), AROUND_PROGRAM]) this.card.ahead(vs, fs); }
@@ -187,7 +213,8 @@ export class View6 {
     if (wish.seen !== this.wish?.seen) { if (now - this.changed > MOVING_MS) this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[fine.quick]; this.changed = now; }
     this.wish = wish;
     try {
-      if (!held) { this.work(now); if (now - this.changed >= MOVING_MS && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish) this.work(performance.now()); }); }
+      // (D3030: lent to a small picture it is given back before the next frame)
+      const on = g; if (!held) { if (!on.lent) { this.work(now); if (now - this.changed >= MOVING_MS && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish && !on.lent) this.work(performance.now()); }); } }
       else if (studio && now >= this.heldNext) { const ms = this.work(now, true); this.beside += ms; this.heldNext = Math.max(this.heldNext, now - OWED_MS) + ms / HELD_SHARE; }
       return this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha, again);
     } catch (e) { g.error = e ?? new Error('look 6'); console.error('A galaxy of look 6 could not be drawn:', e); return null; }
@@ -328,8 +355,8 @@ export class View6 {
   /** Lays the pictures in hand on the canvas as the view of now has them. */
   private show(now: number, e: Eye6, at: readonly [number, number], w: number, h: number, alpha: boolean, again: boolean): Seen6 | null {
     const is = this.is, c = this.canvas, card = this.card, gl = card.gl;
-    if (!is) return null;
-    const t = this.was ? Math.min((now - this.since) / this.lasts, 1) : 1; if (t >= 1) { this.letWas(); this.lasts = 0; }
+    if (!is) { this.saw = ''; return null; }
+    this.saw = this.told(now); const t = this.was ? Math.min((now - this.since) / this.lasts, 1) : 1; if (t >= 1) { this.letWas(); this.lasts = 0; }
     // (`draft`: what is shown is not yet the galaxy with all its detail)
     const g = this.galaxy!, seen = { canvas: c, samples: is.key === this.wish!.key ? is.samples : 0, done: now - this.changed >= MOVING_MS && this.settled(now), draft: !g.whole || !!g.next || is.of !== g.now, share: g.share };
     const laid = [is.at, is.tone, this.was ? t : 1, this.wish!.key, alpha, w, h].join('|'); if (laid === this.laid && !again) return { ...seen, fresh: false }; this.laid = laid;

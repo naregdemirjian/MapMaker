@@ -38,9 +38,9 @@ const WIND = { reach: 3.4, wide: 0.25, far: 0.06, much: 8.25, high: 1.93, few: 0
  * (D3025; `torn`) What is thrown up, over all the disc one torn layer, in place of a tuft over each place (seen
  * from the side a hedge). `of`: how much of the dust of a usual place it holds, `much`: a factor by eye; `high`: how high it
  * stands, for the galaxy's own number; `fringe`: how much is left of the fringe; `wide`: how much larger its threads are;
- * `soft`: how far each place's share is spread over those beside it (cells of the map: each its own, small pictures showed them as upright strokes).
+ * `soft`: how far each place's share is spread over those beside it (cells of the map: each its own, small pictures showed them as upright strokes); `wider`: how far its patches are (units).
  */
-const WEB = { of: 0.0936, much: 1.35, high: 2.6, fringe: 0.12, wide: 1.15, soft: 2.5 } as const;
+const WEB = { of: 0.0936, much: 1.35, high: 2.6, fringe: 0.12, wide: 1.15, soft: 2.5, wider: 0.4 } as const;
 /** The body, the map of how much is lifted over each place, what the rays of a view at rest meet (`key`: of which), and how high it stands. */
 export interface Lifted6 { /** (D3025) Whether it is a great burst's wind; how far it is one torn layer, whose threads lie every way. */ blown?: boolean; web?: number; body: Pic; over: Pic; met: Pic | null; key: string; /** How high a soft picture's veil stands (0: as the map says); how large its threads are. */ high: number; wide: number; /** (A soft picture's galaxy has but the veil, laid from its gas: so much of that is lifted.) */ share?: number }
 /** Of which kind it is, as a galaxy or its pictures say. */
@@ -121,7 +121,10 @@ export const liftedOf = (s: Make6, m: { dust: Float32Array; mine?: Float32Array;
 /** That map times how unevenly gas is lifted (the ground's fourth number). */
 export const OVER_FS = `${HEAD}uniform sampler2D u_map, u_more; out vec4 o;
 void main() { o = texelFetch(u_map, ivec2(gl_FragCoord.xy), 0); o.x *= textureLod(u_more, gl_FragCoord.xy / vec2(textureSize(u_map, 0)), 0.0).w; }`;
-const OVER_WEB_FS = OVER_FS.replace('uniform sampler2D u_map', 'uniform float u_web; uniform sampler2D u_map').replace('.w; }', '.w; o.z *= mix(1.0, sqrt(textureLod(u_more, gl_FragCoord.xy / vec2(textureSize(u_map, 0)), 0.0).w), u_web); }');
+// (D3030: the layer's patches are no narrower than it is high: what rose so far has spread as far. Finer ones stood side by side as a row of upright tufts, seen edge on)
+const OVER_WEB_FS = OVER_FS.replace('uniform sampler2D u_map', 'uniform float u_web; uniform sampler2D u_map').replace('.w; }', `.w; if (u_web <= 0.0 || o.z <= 0.0) return;
+  vec2 much = vec2(0.0); for (int i = 0; i < 49; i++) { vec2 a = vec2(i % 7 - 3, i / 7 - 3); float w = exp(-0.5 * dot(a, a) / 2.25); much += w * vec2(sqrt(textureLod(u_more, gl_FragCoord.xy / vec2(textureSize(u_map, 0)) + a * ${(WEB.wider / (2 * EXT) / 1.5).toExponential(4)}, 0.0).w), 1.0); }
+  o.z *= mix(1.0, much.x / much.y, u_web); }`);
 /** Room for it. */
 export const liftedRoom = (card: Card6, s: Make6): Lifted6 => ({ body: card.bodyDrawn(LIFTED.n, LIFTED.high, LIFTED.levels, !!s.lifted.web && !s.lifted.blown), over: card.pic(WEIGH, WEIGH, card.gl.RGBA16F, true), met: null, key: '', high: 0, wide: s.lifted.high / 0.16, ...(s.lifted.blown ? { blown: true } : {}), ...(s.lifted.web ? { web: s.lifted.web } : {}) });
 /** A soft picture's: the veil alone, as much over each place as its gas there has lifted on the whole (where stars are born, `liftedMap`, is not told apart). */

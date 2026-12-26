@@ -5,28 +5,32 @@
 /** The numbers of chance (galaxy6-lots.ts has the same) and the noise with its slope. */
 export const NOISE = `
 const float EXT = 20.0;
-uint hsh(int i, int j, int k, uint s) { uint h = uint(i) * 374761393u; h += uint(j) * 668265263u; h += uint(k) * 83492791u; h += s * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; h = (h ^ (h >> 16)) * 1103515245u; return h ^ (h >> 15); }
+// (what a corner's number is stirred from is a sum: worked out once for a cell, it takes one addition a corner, D3030)
+const uint HI = 374761393u, HJ = 668265263u, HK = 83492791u, HS = 1274126177u;
+uint stirred(uint h) { h = (h ^ (h >> 13)) * 1274126177u; h = (h ^ (h >> 16)) * 1103515245u; return h ^ (h >> 15); }
+uint hsh(int i, int j, int k, uint s) { return stirred(uint(i) * HI + uint(j) * HJ + uint(k) * HK + s * HS); }
 vec3 gc(uint h) { return vec3(float(h & 1023u), float((h >> 10) & 1023u), float((h >> 20) & 1023u)) - 511.5; }
 const float PN = 1.0 / (511.5 * 0.191);
+// (one, but no program is to know it beforehand: the corners' shares are then rounded as they always were, and every galaxy stays what it is to the last bit)
+float one(uint s) { return float(min(s | 1u, 1u)); }
+void corner(uint h, vec3 at, float w, vec3 dw, inout vec4 o) { vec3 g = gc(stirred(h)); float d = dot(g, at); o.x += w * d; o.yzw += w * g + dw * d; }
 // (the noise, and its slope)
 vec4 pnd(vec3 p, uint s) {
-  vec3 f0 = floor(p), f = p - f0; ivec3 c = ivec3(f0);
-  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f - 1.0) * (f - 1.0); vec4 o = vec4(0.0);
-  for (int a = 0; a < 8; a++) {
-    ivec3 e = ivec3(a >> 2, (a >> 1) & 1, a & 1); vec3 fe = vec3(e), w = mix(1.0 - u, u, fe), dw = mix(-du, du, fe), g = gc(hsh(c.x + e.x, c.y + e.y, c.z + e.z, s));
-    float d = dot(g, f - fe), ww = w.x * w.y * w.z;
-    o.x += ww * d; o.yzw += ww * g + vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z) * d;
-  }
+  vec3 f0 = floor(p), f = p - f0, k = f - 1.0; ivec3 c = ivec3(f0); uint h = uint(c.x) * HI + uint(c.y) * HJ + uint(c.z) * HK + s * HS;
+  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), e = 30.0 * f * f * (f - 1.0) * (f - 1.0), v = 1.0 - u, w = mix(v, u, one(s)); vec4 o = vec4(0.0);
+  float a = v.x * v.y, x = -e.x * v.y, y = v.x * -e.y; corner(h, f, a * v.z, vec3(x * v.z, y * v.z, a * -e.z), o); corner(h + HK, vec3(f.xy, k.z), a * w.z, vec3(x * w.z, y * w.z, a * e.z), o);
+  a = v.x * w.y; x = -e.x * w.y; y = v.x * e.y; corner(h + HJ, vec3(f.x, k.y, f.z), a * v.z, vec3(x * v.z, y * v.z, a * -e.z), o); corner(h + HJ + HK, vec3(f.x, k.yz), a * w.z, vec3(x * w.z, y * w.z, a * e.z), o);
+  a = w.x * v.y; x = e.x * v.y; y = w.x * -e.y; corner(h + HI, vec3(k.x, f.yz), a * v.z, vec3(x * v.z, y * v.z, a * -e.z), o); corner(h + HI + HK, vec3(k.x, f.y, k.z), a * w.z, vec3(x * w.z, y * w.z, a * e.z), o);
+  a = w.x * w.y; x = e.x * w.y; y = w.x * e.y; corner(h + HI + HJ, vec3(k.xy, f.z), a * v.z, vec3(x * v.z, y * v.z, a * -e.z), o); corner(h + HI + HJ + HK, k, a * w.z, vec3(x * w.z, y * w.z, a * e.z), o);
   return o * PN;
 }
 // (the noise alone)
 float pn(vec3 p, uint s) {
-  vec3 f0 = floor(p), f = p - f0; ivec3 c = ivec3(f0);
-  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); float o = 0.0;
-  for (int a = 0; a < 8; a++) {
-    ivec3 e = ivec3(a >> 2, (a >> 1) & 1, a & 1); vec3 fe = vec3(e), w = mix(1.0 - u, u, fe);
-    o += w.x * w.y * w.z * dot(gc(hsh(c.x + e.x, c.y + e.y, c.z + e.z, s)), f - fe);
-  }
+  vec3 f0 = floor(p), f = p - f0, k = f - 1.0; ivec3 c = ivec3(f0); uint h = uint(c.x) * HI + uint(c.y) * HJ + uint(c.z) * HK + s * HS;
+  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), v = 1.0 - u, w = mix(v, u, one(s)); float a = v.x * v.y, o = a * v.z * dot(gc(stirred(h)), f); o += a * w.z * dot(gc(stirred(h + HK)), vec3(f.xy, k.z));
+  a = v.x * w.y; o += a * v.z * dot(gc(stirred(h + HJ)), vec3(f.x, k.y, f.z)); o += a * w.z * dot(gc(stirred(h + HJ + HK)), vec3(f.x, k.yz));
+  a = w.x * v.y; o += a * v.z * dot(gc(stirred(h + HI)), vec3(k.x, f.yz)); o += a * w.z * dot(gc(stirred(h + HI + HK)), vec3(k.x, f.y, k.z));
+  a = w.x * w.y; o += a * v.z * dot(gc(stirred(h + HI + HJ)), vec3(k.xy, f.z)); o += a * w.z * dot(gc(stirred(h + HI + HJ + HK)), k);
   return o * PN;
 }
 `;

@@ -16,6 +16,7 @@ import { type Eye6, FAR_OFF, longLens } from '../src/space/galaxy6-photo.ts';
 import { RADIUS } from '../src/space/galaxy6-settings.ts';
 import { Costs6 } from '../src/space/galaxy6-view-costs.ts';
 import { exposureAt, eyeOf, follows, measured, placeIn, shownIn } from '../src/space/galaxy6-view-eye.ts';
+import { View6 } from '../src/space/galaxy6-view.ts';
 import { DEVELOP } from '../src/space/galaxy6-photo-tone.ts';
 import { CAMERA_DISTANCE, makeSpaceView, widerSpace, type Vec3 } from '../src/space/space-view.ts';
 
@@ -131,6 +132,31 @@ test('the stars counted for a view serve every later one that shows no more of t
   }
   // (from far above all of it is seen)
   for (const e of [longLens(28, 0, 0, 1916, 1118), longLens(0, 0, 5, 1916, 1118)]) assert.ok(shownIn(e, longLens(90, 0, -2, 2000, 2000)));
+});
+
+/** A view at rest with a galaxy in hand, without a card: `worked` counts how often it went on with the making. */
+function atRest(o: Record<string, unknown> = {}) {
+  const now = {}, g = { key: 'a', error: null as unknown, lent: false, whole: false, next: null, now, share: 0.31, done: 2 }, told = { worked: 0, pumped: 0 };
+  const v = Object.assign(Object.create(View6.prototype) as object, {
+    card: { gl: { isContextLost: () => true } }, host: { pump: () => { told.pumped++; } }, galaxy: g, wish: { key: 'a|1', tone: 't' }, is: { of: now, at: 7, tone: 't', key: 'a|1', samples: 99, far: 99 }, was: null, job: null, parked: null, saw: '',
+    looked: 0, changed: -1e9, since: -1e9, lasts: 0, slides: 0, asked: -1e9, leave: () => undefined, work: () => { told.worked++; }, ...o,
+  }) as unknown as Pick<View6, 'rested'> & { waits: (now: number, held: boolean) => number; saw: string; told: (now: number) => string; away: ReturnType<typeof setTimeout>; is: { at: number } };
+  v.saw = v.told(performance.now()); return { v, g, told };
+}
+
+test('a map at rest whose galaxy is still being made asks for a frame only when there is something new (D3030)', () => {
+  const { v, g, told } = atRest(), ask = (held = false): number => { const ms = v.waits(performance.now(), held); clearTimeout(v.away); return ms; };
+  assert.ok(ask() > 0 && told.worked === 1 && told.pumped === 1, 'the making goes on as after a frame'); assert.ok(ask(true) > 0 && told.worked === 1, 'not while another picture has the card');
+  g.share = 0.34; assert.ok(ask() > 0, 'a little further on is nothing to tell'); g.share = 0.36; assert.equal(ask(), 0, 'the line at the foot goes on'); v.saw = v.told(performance.now()); assert.ok(ask() > 0);
+  v.is.at++; assert.equal(ask(), 0, 'a new picture is shown'); v.saw = v.told(performance.now()); g.whole = true; assert.equal(ask(), 0, 'so is that all is done');
+  v.saw = v.told(performance.now()); g.error = new Error('no'); assert.equal(ask(), 0, 'and that it cannot be');
+});
+
+test('a small picture is taken of the map\'s own galaxy once that is finished and at rest, and gives way to the map (D3030)', () => {
+  const { v, g } = atRest({ looked: 1e12 }); assert.equal(v.rested('a'), 'soon', 'still being made'); assert.equal(v.rested('b'), null, 'the map has another');
+  g.whole = true; assert.equal(v.rested('a'), g); g.lent = true; assert.equal(v.rested('a'), 'soon', 'a render has it'); assert.equal(v.rested('a', true), g, 'its own to go on with');
+  Object.assign(v, { wish: { key: 'a|2', tone: 't' } }); assert.equal(v.rested('a', true), 'soon', 'the map was moved: it goes back');
+  g.lent = false; Object.assign(v, { looked: -1e9 }); assert.equal(v.rested('a'), null, 'a map no longer looked at is not waited for'); g.error = new Error('no'); assert.equal(v.rested('a'), null);
 });
 
 test('the exposure of a small picture is the developing\'s own, and goes smoothly between the heights it is measured at', () => {

@@ -2,7 +2,7 @@
 // that), at every value of every dial; a dial changes what it is for; every galaxy's numbers are sound.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { birthGround, manyIn } from '../src/space/galaxy6-births.ts';
+import { birthGround, leaves, manyIn } from '../src/space/galaxy6-births.ts';
 import { foundation6 } from '../src/space/galaxy6-foundation.ts';
 import { faintestYoung, farther, looseUnit, poorIn, small6 } from '../src/space/galaxy6-light.ts';
 import { LIFTED, liftedMap } from '../src/space/galaxy6-lifted.ts';
@@ -152,6 +152,21 @@ test('what was born on the arms of a long bar, and in the largest galaxies, has 
   for (const d of [BASE, turned({ size: 85000 }), turned({ size: 30000 })]) assert.deepEqual([b(d).pattern, b(d).cross], [usual.pattern, usual.cross]);
   const long = b(applyStart(BASE, startById('ngc1300')!)); assert.ok(long.pattern < 0.15 * usual.pattern && long.cross < 0.15 * usual.cross);
   assert.ok(size(325000).cross < 0.2 * usual.cross); let was = usual.cross; for (let v = 80000; v < 320000; v *= 1.04) { const now = size(v).cross; assert.ok(now <= was && was - now < 0.06 * usual.cross); was = now; }
+});
+
+test('what is born at the ends of a long bar goes round with it; a usual bar\'s, and every galaxy without one, as before (D3030)', () => {
+  const b = (d: GalaxyDesign) => studioPlan(d).s.births; for (const d of [BASE, turned({ bar: 0 }), turned({ size: 200000 }), turned({ kind: 9 })]) assert.equal(b(d).bound, undefined);
+  assert.equal('bound' in milkyWayPlan().s.births, false);
+  const long = b(applyStart(BASE, startById('ngc1300')!)).bound!; assert.ok(long[0] > 3 && long[0] < RADIUS && long[1] > 0.5 && long[1] <= 1, `${long}`);
+  assert.deepEqual([leaves(undefined, 3), leaves(long, 0), leaves(long, long[0]), leaves(long, 2.4 * long[0]), leaves(long, 40)], [1, 1 - long[1], 1 - long[1], 1, 1]);
+  let was = leaves(long, 0); for (let r = 0; r < EXT; r += 0.1) { const now = leaves(long, r); assert.ok(now >= was && now - was < 0.05); was = now; }
+});
+
+test('a small galaxy poor in gas has loose clouds in place of a lane; it comes in little by little, and is nothing for others (D3030)', () => {
+  const sheet = (o: Record<string, number>) => studioPlan(turned(o)).s.sheet, usual = sheet({}), of = (size: number) => sheet({ size, kind: 10, bar: 0 });
+  for (const o of [{ size: 30000 }, { size: 200000 }, { kind: 9 }] as Record<string, number>[]) assert.deepEqual([sheet(o).cold, sheet(o).warm, sheet(o).heave].map((v) => v > 0), [true, true, true]);
+  assert.ok(of(2500).cold > 3 * usual.cold && of(2500).heave > 5 * usual.heave, `${of(2500).cold}, ${of(2500).heave}`);
+  let was = of(30000); for (let v = 30000; v > 2500; v *= 0.98) { const now = of(v); for (const k of ['cold', 'warm', 'heave'] as const) assert.ok(now[k] >= was[k] - 1e-9 && now[k] < 1.35 * was[k], `${k} at ${v.toFixed(0)}: ${was[k]} to ${now[k]}`); was = now; }
 });
 
 test('tidy arms stand clear of what lies between them, however many; fleecy ones less so (D3022)', () => {
