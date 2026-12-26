@@ -7,6 +7,7 @@
 import { _electron as electron } from 'playwright';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { WAYS, checkWeather, weatherOnCard } from './globe-weather-card.ts';
 import { flightOnCard } from './globe-flight-card.ts';
@@ -15,6 +16,11 @@ import { outwardOnCard } from './globe-outward-card.ts';
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'e2e', 'output', 'globe-direct3d');
 const PROJECTS = join(ROOT, '.tmp', 'globe-direct3d-projects');
+/**
+ * (D1191) One part of the check alone, its flights traced by the browser, to look into a fault in a quarter of the time: `[globe: outward]` in the last
+ * commit's message (or GLOBE_ONLY=outward). It never passes: only the whole check does.
+ */
+const ONLY = process.env.GLOBE_ONLY ?? /\[globe: (\w+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? null;
 /** The longest the globe may take to be ready, in seconds. */
 const LIMIT = Number(process.env.GLOBE_READY_LIMIT ?? 90);
 
@@ -45,6 +51,8 @@ let ok = false;
 try {
   await page.waitForFunction(() => !!(window as any).__mapmaker);
   log('drawn by:', await page.evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 'no WebGL2'; const e = c.getExtension('WEBGL_debug_renderer_info'); return e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; }));
+  // (Whether the flat drawing over the globe, the far maps and the names, is the card's work too or the processor's.)
+  log('the browser\'s own drawing:', JSON.stringify(await app.evaluate(({ app: a }) => { const s = a.getGPUFeatureStatus() as unknown as Record<string, string>; return { '2d_canvas': s['2d_canvas'], rasterization: s.rasterization, gpu_compositing: s.gpu_compositing, webgl2: s.webgl2 }; })));
   await page.getByTestId('project-new').click();
   await page.getByTestId('project-name').fill('Globe Direct3D');
   await page.getByTestId('project-create').click();
@@ -120,6 +128,7 @@ try {
   log(ok ? `ready after ${took.toFixed(1)} s` : `not ready after ${took.toFixed(1)} s`);
   await Promise.race([page.screenshot({ path: join(OUT, 'globe.png') }), new Promise((r) => setTimeout(r, 30000))]).catch(() => undefined);
   if (ok && took > LIMIT) { ok = false; log(`too slow: the limit is ${LIMIT} s`); }
+  if (ok && ONLY === 'outward') { await outwardOnCard(page, OUT, log, (why) => log(why), true); throw new Error('a part alone was asked for, and is no check'); }
   /**
    * A picture of the globe's canvas, counted in the page (which reads any PNG): lit, bright (near white) and blue
    * pixels. The canvas alone, without the buttons and the hint that lie over it: the runner's window is small, and once

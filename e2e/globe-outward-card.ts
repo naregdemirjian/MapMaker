@@ -38,7 +38,33 @@ export function make(s) {
   return { map, earth, from: [at.x, at.y, at.z] };
 }`;
 
-export async function outwardOnCard(page: Page, out: string, log: (...a: unknown[]) => void, fail: (why: string) => void): Promise<void> {
+interface Traced { name: string; ph: string; ts: number; dur?: number; pid: number; tid: number; id?: string; cat?: string; args?: any }
+/** What the browser was at in the longest waits of a flight, by its own trace: each process's threads that worked in them, and at what (`waits`: from and to, in ms since the mark `begin`). */
+function atWhat(events: Traced[], waits: Array<[number, number]>): string[] {
+  const mark = events.filter((e) => e.name === 'begin' && e.cat?.includes('blink.user_timing')).at(-1); if (!mark) return ['the trace has no beginning'];
+  const names = new Map(events.filter((e) => e.name === 'thread_name').map((e) => [`${e.pid}:${e.tid}`, String(e.args?.name)])), all = events.filter((e) => e.ph === 'X' && (e.dur ?? 0) > 0);
+  // (The page's own functions, by the samples of its thread.)
+  const fn = new Map<string, { name: string; up?: string }>(), samples: Array<[number, string]> = [];
+  for (const p of events.filter((e) => e.pid === mark.pid && e.tid === mark.tid && e.name === 'Profile')) {
+    let at = p.args.data.startTime as number;
+    for (const { args } of events.filter((e) => e.pid === mark.pid && e.name === 'ProfileChunk' && e.id === p.id).sort((x, y) => x.ts - y.ts)) {
+      for (const n of args.data.cpuProfile?.nodes ?? []) fn.set(`${p.id}:${n.id}`, { name: n.callFrame.functionName, up: n.parent === undefined ? undefined : `${p.id}:${n.parent}` });
+      (args.data.cpuProfile?.samples ?? []).forEach((id: number, i: number) => { at += args.data.timeDeltas[i]; samples.push([at, `${p.id}:${id}`]); });
+    }
+  }
+  samples.sort((x, y) => x[0] - y[0]);
+  return waits.flatMap(([a, b]) => {
+    const from = mark.ts + a * 1000, to = mark.ts + b * 1000, inside = (e: Traced) => Math.max(0, Math.min(to, e.ts + e.dur!) - Math.max(from, e.ts)) / 1000, by = new Map<string, Map<string, { ms: number; n: number }>>();
+    for (const e of all) { const ms = inside(e); if (ms <= 0) continue; const k = `${e.pid}:${e.tid}`, l = by.get(k) ?? new Map(), x = l.get(e.name) ?? { ms: 0, n: 0 }; x.ms += ms; x.n++; l.set(e.name, x); by.set(k, l); }
+    const own = new Map<string, number>();
+    samples.forEach(([t, id], i) => { if (t < from || t > to) return; const dt = ((samples[i + 1]?.[0] ?? t) - t) / 1000, seen = new Set<string>(); for (let n: string | undefined = id; n; n = fn.get(n)?.up) { const f = fn.get(n)?.name || '(no name)'; if (!seen.has(f)) { seen.add(f); own.set(f, (own.get(f) ?? 0) + dt); } } });
+    const most = (l: Iterable<[string, number]>, n: number) => [...l].filter(([, ms]) => ms >= 15).sort((x, y) => y[1] - x[1]).slice(0, n).map(([k, ms]) => `${k} ${ms.toFixed(0)}`).join(', ');
+    return [`a wait of ${(b - a).toFixed(0)} ms, ${(a / 1000).toFixed(1)} s after the start; the page's functions: ${most(own, 24)}`, ...[...by].map(([k, l]) => ({ who: names.get(k) ?? k, l })).map(({ who, l }) => ({ who, said: most([...l].map(([n, x]) => [`${n}${x.n > 1 ? ` (${x.n})` : ''}`, x.ms] as [string, number]), 14) })).filter((x) => x.said).map((x) => `   ${x.who}: ${x.said}`)];
+  });
+}
+
+/** `traced`: the browser writes down what it does while it flies, and the log says what the longest waits were spent on (the flights take longer so). */
+export async function outwardOnCard(page: Page, out: string, log: (...a: unknown[]) => void, fail: (why: string) => void, traced = false): Promise<void> {
   const kit = await build({ stdin: { contents: MAKE, resolveDir: ROOT, loader: 'ts' }, bundle: true, format: 'iife', globalName: '__outward', platform: 'browser', target: 'es2022', write: false, define: { __APP_VERSION__: '"check"' } });
   await page.addScriptTag({ content: kit.outputFiles[0].text });
   const opened = Date.now();
@@ -130,11 +156,23 @@ export async function outwardOnCard(page: Page, out: string, log: (...a: unknown
       const tick = () => { if (!T.set && v.flying) T.set = performance.now(); if (T.set && !v.flying) { T.there = performance.now(); R.render = was; return; } requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
     });
+    const cdp = traced ? await page.context().newCDPSession(page) : null;
+    if (cdp) {
+      await cdp.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig: { recordMode: 'recordAsMuchAsPossible', excludedCategories: ['*'], includedCategories: ['toplevel', 'devtools.timeline', 'gpu', 'gpu.angle', 'viz', 'skia', 'disabled-by-default-skia.shaders', 'v8', 'disabled-by-default-v8.cpu_profiler', 'blink.user_timing'] } });
+      await page.evaluate(() => { performance.mark('begin'); (window as any).__way.begin = performance.now(); });
+    }
     await page.getByTestId(id).click();
     await page.waitForFunction(() => (window as any).__way.there > 0, undefined, { timeout: 240000, polling: 200 });
     const t = await page.evaluate(() => (window as any).__way as { set: number; there: number; drawn: Array<{ t: number; by: string }> });
     const gaps = t.drawn.map((x, i) => ({ ms: x.t - (i ? t.drawn[i - 1].t : t.set), at: (x.t - t.set) / 1000, by: x.by })).sort((a, b) => a.ms - b.ms), mid = gaps[gaps.length >> 1]?.ms ?? 0, last = gaps[gaps.length - 1], asked = (await programs()).filter((n) => !before.has(n));
     log(`${what}: there after ${((t.there - t.set) / 1000).toFixed(1)} s, ${gaps.length} pictures of the globe on the way, one every ${mid.toFixed(0)} ms, the longest wait ${last?.ms.toFixed(0)} ms (${last?.at.toFixed(1)} s on the way, drawn by ${last?.by}); drawn by ${[...new Set(t.drawn.map((d) => d.by))].join(', ')}; asked of the card on the way: ${asked.join(', ') || 'nothing'}`);
+    if (cdp) {
+      const over = new Promise<{ stream?: string }>((r) => cdp.once('Tracing.tracingComplete', r as never)); await cdp.send('Tracing.end'); const { stream } = await over; let text = '';
+      for (;;) { const r = await cdp.send('IO.read', { handle: stream!, size: 4 << 20 }); text += r.base64Encoded ? Buffer.from(r.data, 'base64').toString() : r.data; if (r.eof) break; }
+      await cdp.send('IO.close', { handle: stream! }); await cdp.detach();
+      const begin = await page.evaluate(() => (window as any).__way.begin as number), waits = t.drawn.map((x, i) => [(i ? t.drawn[i - 1].t : t.set) - begin, x.t - begin] as [number, number]).sort((x, y) => y[1] - y[0] - (x[1] - x[0])).slice(0, 4);
+      for (const line of atWhat(JSON.parse(text).traceEvents, waits)) log(`${what}: ${line}`);
+    }
     if (asked.length) fail(`${what}: a drawing was first asked of the card on the way`);
     if (last && last.ms > 500 + 3 * mid) fail(`${what}: the picture stood still on the way`);
     await page.waitForTimeout(2500);

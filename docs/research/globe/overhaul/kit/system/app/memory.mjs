@@ -1,9 +1,8 @@
 // The card's memory while one world after the other is flown to, live: every picture the globe makes on the card and has not let go
-// of, by the size it was made in. args { map, worlds: [names] (all with a map, by default), wide: the clouds' width asked for }.
+// of, by the size it was made in. args { map, worlds: [names] (all with a map, by default), then: [maps opened after], names: true }.
 export default async ({ page, args, open, still, fly, log, wait }) => {
-  await page.reload(); await page.waitForFunction(() => !!window.__mapmaker); await wait(500);
-  if (await page.locator('.project-row').first().isVisible().catch(() => false)) { await page.locator('.project-row').first().dblclick(); await wait(1500); if (await page.getByTestId('home-continue').isVisible().catch(() => false)) await page.getByTestId('home-continue').click(); }
-  await page.evaluate(() => {
+  // (Before the page's own code: a project that opens by itself may open a globe at once.)
+  if (!page.counted) { page.counted = true; await page.addInitScript(() => {
     const was = HTMLCanvasElement.prototype.getContext, W = window; W.__cards = [];
     HTMLCanvasElement.prototype.getContext = function (kind, ...o) {
       const gl = was.call(this, kind, ...o); if (!gl || kind !== 'webgl2' || gl.__counted) return gl; gl.__counted = true;
@@ -19,7 +18,9 @@ export default async ({ page, args, open, still, fly, log, wait }) => {
       wrap('deleteTexture', (x) => card.tex.delete(x[0]));
       return gl;
     };
-  });
+  }); }
+  await page.reload(); await page.waitForFunction(() => !!window.__mapmaker); await wait(500);
+  if (await page.locator('.project-row').first().isVisible().catch(() => false)) { await page.locator('.project-row').first().dblclick(); await wait(1500); if (await page.getByTestId('home-continue').isVisible().catch(() => false)) await page.getByTestId('home-continue').evaluate((b) => b.click()); }
   const count = () => page.evaluate(() => {
     const v = window.__globe, c = window.__cards.find((x) => x.gl === v?.renderer.gl); if (!c) return null;
     const own = new Map(Object.entries(v.renderer.tex).map(([k, t]) => [t, k])), all = [...c.tex].map(([t, x]) => ({ ...x, name: own.get(t) ?? '' })), mb = (l) => +(l.reduce((s, x) => s + x.n, 0) / 2 ** 20).toFixed(1);
@@ -32,7 +33,7 @@ export default async ({ page, args, open, still, fly, log, wait }) => {
   const worlds = args.worlds ?? await page.evaluate(() => { const s = window.__mapmaker.store, own = JSON.parse(s.world.get('map_space', s.spaceId).settings || '{}').space.own; return own.bodies.filter((b) => b.kind !== 'star').map((b) => b.name); });
   for (const w of worlds) { await fly(w); await say(`${((Date.now() - t0) / 1000).toFixed(0)} s, at ${w}`); }
   await fly(null); await say('outside');
-  // (Another map's globe and back: nothing of the system's stays.)
-  if (args.then) { await open(args.then); await still(); await say(`then ${args.then}`); }
+  // (Other maps' globes, one after the other: nothing of the system's stays, nor of a place's sky.)
+  for (const m of [args.then ?? []].flat()) { await open(m); await still(); await page.waitForFunction(() => { const s = window.__globeSky?.(); return !s || ['there', 'failed'].includes(s.stage); }, null, { timeout: 100000 }).catch(() => 0); await wait(1500); await say(`then ${m}`); }
   return said.join('\n');
 };

@@ -60,7 +60,7 @@ at three places of that galaxy; `real`, at a real star; `earths`, maps of the re
 | `app/beside.mjs` | the world the camera is at with another one behind it (Nive before Oro; a planet and its two suns) |
 | `app/sheet.json`, `app/more.json` | the two sheets of `step6/app/`: which pictures, with their captions (made by `../bodies/sheet.py`) |
 | `app/held.mjs` | what holds the page on flights, live: every task over 50 ms by the app's own work in it (the browser's trace; `../tasks.mjs`), the longest by name |
-| `app/memory.mjs` | every picture on the card, by its size, while one world after the other is flown to |
+| `app/memory.mjs` | every picture on the card, by its size, while one world after the other is flown to, or one map after the other opened (`then`) |
 | `app/same.mjs` | (step 7) views taken alike on two builds, each on its own copy of one project, for the dot-by-dot comparison (`../air/same.py`) |
 | `app/turns.mjs` | (step 7) the same turn and the same wheel by hand, on the globe at each level of the way out and in the maps' own views: pictures a second, the app's own work a picture, its longest pieces |
 | `app/skies.mjs` | (step 7) the sky towards directions told on the galaxy's axes, the picture alone, once the place's sky is there; or today's in its place |
