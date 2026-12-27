@@ -6,11 +6,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, HEAT_GLOWS, heatGlowName, lightText, presetsFor, lampLit, CLOCK_RUNS, CLOCK_OUTSIDE, OUTSIDE, WORLD_LOOK_KEYS, PLAIN_LOOK, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
-import { EmptySystem, GlobeWorlds, hereIn, seenIn, WorldPick, WorldSelect } from './GlobeWorlds.tsx';
+import { EmptySystem, GlobeWorlds, hereIn, RoughLand, seenIn, WorldPick, WorldSelect } from './GlobeWorlds.tsx';
 import { eachRow, earthMap } from '../globe-system-state.ts';
-import { useGlobe, askGround, forgetSpot, leaveGround, showRings, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
+import { useGlobe, filmYear, filmEclipse, askGround, forgetSpot, leaveGround, showRings, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
+import type { ReadyFilm } from '../../globe3d/system-films.ts';
+import { timeWords } from '../../space/own-system.ts';
 import type { Reach } from '../../globe3d/far.ts';
 import { globeReach } from '../../domain/links.ts';
 import { globeScope } from '../map-views.ts';
@@ -187,6 +189,7 @@ export function GlobePanel() {
             {g.ready && st?.preparing && <div className="globe-hint" data-testid="globe-preparing">Preparing the picture…</div>}
             {/* (D1212) The globe is there before the map is drawn for it: said until the map lies on it. */}
             {g.ready && g.map.coming && !solar && !away && <div className="globe-hint" data-testid="globe-map-coming">Drawing your map…</div>}
+            {g.ready && <RoughLand />}
             {/* (D548, planets-14) The help line on the first few visits; then behind a small ?. */}
             {helpFull ? <div className="globe-hint plan-away">{moveHelp}</div> : <Help label="How to move round the globe" className="globe-help plan-away">{moveHelp}</Help>}
           </div>
@@ -576,7 +579,7 @@ export function GlobeLookPanel() {
           {earth && !lamp && <Range label="City lights" value={s.lights} def={d.lights} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ lights: v })} testId="globe-lights" hint="The lights at night (NASA's Black Marble), coming on through dusk" />}
           {/* (D1008) Hot ground's own light: where the planet has ground hot enough, and its own star lights it. (Not "Glow": that is the lens's, under the camera.) */}
           {own && invented.hot && !lamp && <Range label="Heat glow" value={heatStep(s.heatGlow)} def={heatStep(d.heatGlow)} min={0} max={HEAT_GLOWS.length - 1} step={1} format={(v) => heatGlowName(HEAT_GLOWS[v] ?? 0)} onChange={(v) => set({ heatGlow: HEAT_GLOWS[v] ?? 0 })} testId="globe-heat" hint="Hot ground gives light of its own: dull red from about 550 °C in the dark, then orange, yellow, white. True: as bright as it truly is beside its star’s light. Higher: its light that many times stronger. Off: none, and the ground is lit by its star alone" />}
-          {!lamp && <Check label="The Sun on the sea" value={s.sunOnSea} onChange={(v) => set({ sunOnSea: v })} testId="globe-glint" hint="The bright glint of the Sun on water; land does not shine" />}
+          {!lamp && <Check label="The Sun on the sea" value={s.sunOnSea} onChange={(v) => set({ sunOnSea: v })} testId="globe-glint" hint="The bright glint of the Sun on water, and the sheen of ice and snow under a low Sun" />}
         </Part>}
         {/* (D1060) The planet's own weather, where it has any (air and clouds asked for in the Planet Studio); the Earth's from a picture. */}
         {!lamp && (earth || (own && invented.clouds)) && <Part title="Clouds" check={{ value: s.clouds, onChange: (v) => set({ clouds: v }), testId: 'globe-clouds', hint: earth ? 'A picture of clouds over the ground' : "The planet's own weather, from its climate: storms where its storms run, clear skies over its deserts" }}>
@@ -668,12 +671,18 @@ function moonText(days: number): string {
 const pad = (n: number) => String(n).padStart(2, '0');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-/** (D1204) Where the world's sun stands to one on the ground: how high, and toward where. */
-function sunOver({ lon, lat, sunLon, sunLat }: Stats, sun: string): string {
-  const R = Math.PI / 180, d = (sunLon - lon) * R, [a, b] = [lat * R, sunLat * R], up = Math.asin(Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(b) * Math.cos(d)) / R;
+/** (D1252) The stars over the world shown, by name, the strongest first, and over which place each stands. */
+const starsOver = (st: Stats) => (st.over ?? [{ name: '', lon: st.sunLon, lat: st.sunLat }]).map((x) => ({ ...x, name: x.name || 'the Sun' }));
+/** (D1204) Where its stars stand to one on the ground: each that is up, how high and toward where (none is: the strongest). */
+function sunsOver(st: Stats): string {
+  const all = starsOver(st).map((x) => sunOver(st, x)), up = all.filter((x) => x.up >= -1);
+  return (up.length ? up : all.slice(0, 1)).map((x) => x.words).join(' · ');
+}
+function sunOver({ lon, lat }: Stats, star: { name: string; lon: number; lat: number }): { up: number; words: string } {
+  const R = Math.PI / 180, d = (star.lon - lon) * R, [a, b] = [lat * R, star.lat * R], sun = star.name, up = Math.asin(Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(b) * Math.cos(d)) / R;
   const toward = Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d)) / R;
-  if (Math.abs(up) < 1) return `${sun} on the horizon`;
-  return up < 0 ? `${sun} ${Math.round(-up)}° under the horizon` : up > 80 ? `${sun} overhead` : `${sun} ${Math.round(up)}° up in the ${['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((toward + 360) / 45) % 8]}`;
+  const words = Math.abs(up) < 1 ? `${sun} on the horizon` : up < 0 ? `${sun} ${Math.round(-up)}° under the horizon` : up > 80 ? `${sun} overhead` : `${sun} ${Math.round(up)}° up in the ${['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((toward + 360) / 45) % 8]}`;
+  return { up, words };
 }
 
 /**
@@ -697,8 +706,8 @@ export function GlobeTimePanel() {
   const minutes = Math.floor((s.time - dayStart) / 60000);
   const play = (v: number) => { setPick(v || pick); setGlobe({ speed: v }); };
   const isoDate = `${String(d.getUTCFullYear()).padStart(4, '0')}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-  const own = s.world === 'invented', suns = own ? system?.rows.filter((r) => r.kind === 'star') : undefined;
-  const sky = stats && !ball ? `The Sun overhead at ${place(stats.sunLon, stats.sunLat)}${!own && Number.isFinite(stats.moonDays) ? ` · ${moonText(stats.moonDays)}` : ''}` : '';
+  const own = s.world === 'invented', stars = stats && !ball ? starsOver(stats) : [];
+  const sky = stats && stars.length ? `${stars.map((x) => `${x.name.replace('the Sun', 'The Sun')} overhead at ${place(x.lon, x.lat)}`).join(' · ')}${!own && Number.isFinite(stats.moonDays) ? ` · ${moonText(stats.moonDays)}` : ''}` : '';
   if (!open && !s.speed) {
     return (
       <div className="globe-time globe-time-small" data-testid="globe-time">
@@ -721,9 +730,9 @@ export function GlobeTimePanel() {
             if (m) setGlobeTime(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + (s.time - dayStart));
           }} title="The day" data-testid="globe-day" />
         : <button className="small link" onClick={() => setDating(true)} title="The day: click to change it" data-testid="globe-date">{d.getUTCDate()} {MONTHS[d.getUTCMonth()]} {d.getUTCFullYear()}</button>)}
-      {!whole && <><input className="globe-clock" type="range" min={0} max={1439} step={1} value={minutes} onChange={(e) => setGlobeTime(dayStart + Number(e.target.value) * 60000)} title={own ? 'The time of day: drag to sweep day and night round the planet' : 'The time of day (world time, as at Greenwich): drag to sweep day and night round the Earth'} data-testid="globe-time-of-day" />
-      <span className="globe-date" title={own ? undefined : 'World time, as at Greenwich'}>{pad(d.getUTCHours())}:{pad(d.getUTCMinutes())}{own ? '' : ' world time'}</span></>}
-      {(own || stands) && stats && !ball && <span className="muted globe-sun">{stands ? sunOver(stats, suns?.length === 1 ? suns[0].name : 'the Sun') : <>the Sun over {place(stats.sunLon, stats.sunLat)}</>}</span>}
+      {!whole && <><input className="globe-clock" type="range" min={0} max={1439} step={1} value={minutes} onChange={(e) => setGlobeTime(dayStart + Number(e.target.value) * 60000)} title={own ? 'The time of day (world time, the same all over the planet): drag to sweep day and night round it' : 'The time of day (world time, as at Greenwich): drag to sweep day and night round the Earth'} data-testid="globe-time-of-day" />
+      <span className="globe-date" title={own ? 'World time: the globe’s clock, the same all over the planet. Morning and evening at a place go by its star.' : 'World time, as at Greenwich'}>{pad(d.getUTCHours())}:{pad(d.getUTCMinutes())} world time</span></>}
+      {(own || stands) && stats && !ball && <span className="muted globe-sun">{stands ? sunsOver(stats) : stars[0] && <>{stars[0].name} over {place(stars[0].lon, stars[0].lat)}</>}</span>}
       <button className="small" onClick={() => setGlobeTime(Date.now())} title="The moment now" data-testid="globe-now">Now</button>
       {!s.speed && <button className="small icon-only" onClick={() => setOpen(false)} title="Fold the clock to its button" aria-label="Fold the clock" data-testid="globe-clock-close"><Icon name="close" size={12} /></button>}
     </div>
@@ -758,6 +767,12 @@ const FILM_SIZES: Array<{ id: string; name: string; size: [number, number] }> = 
   { id: '4k', name: '3,840 × 2,160', size: [3840, 2160] },
 ];
 const LENGTHS = [5, 10, 20, 30, 60];
+/** (D1253) The worlds a film goes past until the user has ticked others: those with a map of their own, else all but the stars; four at most. */
+function filmStops(all: ReturnType<typeof eachRow>): number[] {
+  const worlds = all.filter((r) => r.kind !== 'star'), worn = worlds.filter((r) => r.worn), few = worn.length > 1 ? worn : worlds.length > 1 ? [...worn, ...worlds.filter((r) => !r.worn)] : all;
+  const on = new Set(few.slice(0, 4).map((r) => r.id));
+  return all.filter((r) => on.has(r.id)).map((r) => r.id);
+}
 
 /** How long is left, in words. */
 function timeLeft(ms: number): string {
@@ -771,10 +786,10 @@ function timeLeft(ms: number): string {
 function FilmSection() {
   const g = useGlobe();
   const earth = g.settings.world === 'earth';
-  const [picked, setPath] = useState<PathKind>(g.path);
+  const [picked, setPath] = useState<PathKind | ReadyFilm>(g.path);
   // (D1171: null, the clock that goes with the path; and only the paths there are where the camera is.)
   const [chosen, setClock] = useState<number | null>(null), whole = wholeSeen(g.system), worn = !g.system || !!hereIn(g.system)?.worn;
-  const [seconds, setSeconds] = useState(20);
+  const [length, setSeconds] = useState<number | null>(null);
   const [size, setSize] = useState('hd');
   const [fps, setFps] = useState(30);
   const [format, setFormat] = useState<VideoFormat>('mp4');
@@ -783,22 +798,36 @@ function FilmSection() {
   useEffect(() => { if (g.path !== 'still') { setPath(g.path); setClock(null); } }, [g.path]);
   const f = g.film;
   // (D1206: from the ground one stands on there is no way round the world.)
-  const paths = FILM_PATHS.filter((p) => (!g.stats?.stands || p.id === 'still' || p.id === 'shadow') && (earth || !p.earth) && (!p.far || (g.far && g.settings.world !== 'invented') || furtherOut(g.system)) && (p.id !== 'station' || worn)), path = paths.some((p) => p.id === picked) ? picked : 'still';
+  const plain = FILM_PATHS.filter((p) => (!g.stats?.stands || p.id === 'still' || p.id === 'shadow') && (earth || !p.earth) && (!p.far || (g.far && g.settings.world !== 'invented') || furtherOut(g.system)) && (p.id !== 'station' || worn));
+  // (D1253) The ready films of a solar system of the user's own, those that fit where the camera is (while one is made it goes from world to world: the choice stays).
+  const sys = outAt(g.system) ? null : g.system, all = sys ? eachRow(sys.rows) : [], year = sys && !f.running ? filmYear() : null, fits = useRef<Array<{ id: ReadyFilm; name: string }>>([]), yearDays = useRef<string>('');
+  if (!f.running) fits.current = [...(all.length > 1 ? [{ id: 'past' as const, name: 'Past its worlds' }] : []), ...(year ? [{ id: 'year' as const, name: 'A year, from outside' }] : []), ...(sys && filmEclipse() ? [{ id: 'eclipse' as const, name: 'An eclipse, from the ground' }] : [])];
+  if (year) yearDays.current = `One year of ${year.name} (${timeWords(year.days)}) goes by, seen from over the orbits.`;
+  const [ticked, setTicked] = useState<number[] | null>(null), stops = all.map((r) => r.id).filter((id) => (ticked ?? filmStops(all)).includes(id));
+  const paths: Array<{ id: PathKind | ReadyFilm; name: string }> = [...plain, ...fits.current], path = paths.some((p) => p.id === picked) ? picked : 'still', ready = path === 'past' || path === 'year' || path === 'eclipse';
+  // (A world has some eight seconds of a film past several.)
+  const seconds = length ?? (path === 'past' ? LENGTHS.reduce((a, b) => (Math.abs(b - 8 * stops.length) < Math.abs(a - 8 * stops.length) ? b : a)) : 20);
   const noShadow = path === 'shadow' && g.eclipse?.kind !== 'solar';
-  const choose = (p: PathKind) => { setPath(p); setClock(null); };
+  const choose = (p: PathKind | ReadyFilm) => { setPath(p); setClock(null); };
   const clocks = whole ? [...FILM_CLOCKS, SYSTEM_SPEEDS[SYSTEM_SPEEDS.length - 1]] : FILM_CLOCKS;
   // (D1206: at a map further out no clock moves anything.)
-  const beyond = !!outAt(g.system), clock = beyond ? 0 : clocks.some((c) => c.v === chosen) ? chosen! : whole && path === 'still' ? CLOCK_OUTSIDE : FILM_CLOCK_FOR[path];
+  const beyond = !!outAt(g.system), clock = beyond ? 0 : clocks.some((c) => c.v === chosen) ? chosen! : ready ? 0 : whole && path === 'still' ? CLOCK_OUTSIDE : FILM_CLOCK_FOR[path as PathKind];
   const left = f.running && f.done > 0 ? ((performance.now() - f.started) / f.done) * (f.total - f.done) : null;
   return (
     <Section title="A film">
       {paths.length > 1 && <label className="globe-row">
         <span className="globe-row-name">Camera</span>
-        <select value={path} onChange={(e) => choose(e.target.value as PathKind)} disabled={f.running} data-testid="globe-film-path">
+        <select value={path} onChange={(e) => choose(e.target.value as PathKind | ReadyFilm)} disabled={f.running} data-testid="globe-film-path">
           {paths.map((p) => <option key={p.id} value={p.id}>{p.id === 'out' ? (lastOut(g.system) ?? OUT[g.reach === 'moon' ? 'galaxy' : g.reach]).name : p.id === 'orbit' ? roundIt(g.system, p.name) : p.name}</option>)}
         </select>
       </label>}
-      {!beyond && <label className="globe-row">
+      {path === 'past' && <div className="globe-row" style={{ alignItems: 'start' }}>
+        <span className="globe-row-name">Worlds</span>
+        <span style={{ display: 'grid', gap: 4, maxHeight: 150, overflowY: 'auto' }} data-testid="globe-film-worlds">
+          {all.map((r) => <label key={r.id} className="check"><input type="checkbox" checked={stops.includes(r.id)} disabled={f.running} onChange={(e) => setTicked(e.target.checked ? [...stops, r.id] : stops.filter((x) => x !== r.id))} /> {r.name}</label>)}
+        </span>
+      </div>}
+      {!beyond && path !== 'year' && path !== 'eclipse' && <label className="globe-row">
         <span className="globe-row-name">The clock</span>
         <select value={clock} onChange={(e) => setClock(Number(e.target.value))} disabled={f.running} data-testid="globe-film-clock">
           {clocks.map((c) => <option key={c.v} value={c.v}>{c.name}</option>)}
@@ -835,16 +864,16 @@ function FilmSection() {
           {VIDEO_QUALITIES.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
         </select>
       </label>
-      {!f.running && <button className="primary" disabled={!g.ready || g.saving || noShadow} data-testid="globe-film-make"
+      {!f.running && <button className="primary" disabled={!g.ready || g.saving || noShadow || (path === 'past' && !stops.length)} data-testid="globe-film-make"
         title={noShadow ? 'Go to an eclipse of the Sun first' : 'Films from the camera and moment shown, at full quality; slower to make than watch.'}
-        onClick={() => void makeFilm({ path, seconds, fps, speed: clock, size: FILM_SIZES.find((x) => x.id === size)!.size, format, quality })}>Make the film</button>}
+        onClick={() => void makeFilm({ path, past: stops, seconds, fps, speed: clock, size: FILM_SIZES.find((x) => x.id === size)!.size, format, quality })}>Make the film</button>}
       {f.running && <div className="globe-film-progress" data-testid="globe-film-progress">
         <div className="globe-bar"><div style={{ width: `${Math.round((100 * f.done) / Math.max(1, f.total))}%` }} /></div>
         <span className="muted">{f.prep ?? `Frame ${f.done.toLocaleString('en-GB')} of ${f.total.toLocaleString('en-GB')}${left !== null ? ` · about ${timeLeft(left)} left` : ''}`}</span>
         <button className="small" onClick={stopFilm} data-testid="globe-film-stop">Stop</button>
       </div>}
       {f.note && !f.running && <div className="muted" data-testid="globe-film-note">{f.note}</div>}
-      <div className="muted">From the camera and the moment shown{path === 'shadow' && <> <Help text="Over the shadow, the moment shown is the film's middle." /></>}. Each frame is drawn at full quality, so a film takes longer to make than to watch.</div>
+      <div className="muted">{path === 'past' ? 'From where the camera is to each world ticked, one after the other' : path === 'year' ? yearDays.current.slice(0, -1) : path === 'eclipse' ? 'The next eclipse from the moment shown, from its beginning to its end, where it is seen best' : 'From the camera and the moment shown'}{path === 'shadow' && <> <Help text="Over the shadow, the moment shown is the film's middle." /></>}. Each frame is drawn at full quality, so a film takes longer to make than to watch.</div>
     </Section>
   );
 }

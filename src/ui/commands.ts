@@ -214,8 +214,6 @@ export const COMMANDS: Command[] = [
     why: (s) => s.viewsNow().find((v) => v.id === id)?.disabled,
     keyNow: (s) => { const i = s.viewsNow().findIndex((v) => v.id === id); return i >= 0 && i < 9 ? String(i + 1) : undefined; },
   })),
-  // (D1202) A world's own look on the globe, found by the words of what is in it.
-  { id: 'globe-look', name: 'Add rings to a planet, change its colours, clouds and air (Globe look)…', enabled: (s) => ['invented', 'system'].includes(globeScope(space(s)) ?? ''), why: () => 'Open the map of a planet or of a solar system of your own first', run: () => openGlobeLook() },
   // (D498, flatcity-5) A flat or city map's ticks: the close-up, the heights, the tilt. Ways to see it, no steps of Undo.
   ...FLAT_TICKS.map((t): Command => ({
     id: `flat-${t.id}`, name: t.name, visible: (s) => !!flatNow(s), checked: (s) => { const here = flatNow(s); return !!here && t.on(here.f); },
@@ -275,6 +273,8 @@ export const COMMANDS: Command[] = [
   { id: 'own-add-star', name: 'Add a star…', visible: (s) => !!ownHere(s), enabled: world, run: (s) => s.askBody({ spaceId: s.spaceId, kind: 'star' }) },
   { id: 'own-add-planet', name: 'Add a planet…', visible: (s) => !!ownHere(s), enabled: world, run: (s) => s.askBody({ spaceId: s.spaceId, kind: 'planet' }) },
   { id: 'own-add-moon', name: 'Add a moon…', visible: (s) => !!ownHere(s), enabled: (s) => world(s) && !!ownHere(s)?.bodies.some((b) => b.kind === 'planet'), run: (s) => s.askBody({ spaceId: s.spaceId, kind: 'moon' }) },
+  // (D1202) A world's own look on the globe, found by the words of what is in it.
+  { id: 'globe-look', name: 'Globe look: add rings, change a planet’s colours, clouds and air…', enabled: (s) => ['invented', 'system'].includes(globeScope(space(s)) ?? ''), why: () => 'Open the map of a planet or of a solar system of your own first', run: () => openGlobeLook() },
   { id: 'space-look', name: 'How it looks…', visible: (s) => isSpaceMap(space(s)), run: (s) => s.set({ dialog: 'sky-look' }) },
   { id: 'galaxy-render', name: 'Photo-like picture…', visible: (s) => spaceSettingsOf(space(s))?.catalogue === 'galaxy', enabled: (s) => s.pageNow() === 'map' && !s.galaxyPicture(), run: () => window.dispatchEvent(new Event('mapmaker:render-panel')) },
   { id: 'statistics', name: 'Statistics…', enabled: (s) => world(s) && !!space(s) && space(s)!.kind !== 'plane' && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('statistics', 'statistics') },

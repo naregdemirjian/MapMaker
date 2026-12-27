@@ -76,6 +76,19 @@ export class SystemCamera {
   /** The camera in the space, of a view of what it is at; and back. */
   cam(view: View, time: number): V.Cam { return V.camOf(this.stand(time), view); }
   view(cam: V.Cam, time: number): View { return orthonormal(V.viewOf(this.stand(time), cam)); }
+  /** (D1243) Whether the whole of the system is wider or narrower than it was in `was`: a world came or went at its edge. */
+  reachesOther(was: SystemCamera): boolean { return Math.abs(this.far / was.far - 1) > 0.01; }
+  /**
+   * (D1243) What becomes of the view of the whole system where the system changes. 'again': all of it was in the picture, and nobody has moved the camera since
+   * (`shown`; `coming`: it still glides there), and now it is wider or narrower; 'still': the same view, and still that of all of it (D1254: a first star is no
+   * wider than nothing, the planet after it is); null: the hand's own view, left as it is.
+   */
+  wholeAfter(was: SystemCamera, shown: boolean, coming: boolean): 'again' | 'still' | null { return coming || (shown && this.reachesOther(was)) ? 'again' : shown ? 'still' : null; }
+  /** (D1242) The view a camera of the same system as it was before has of the body both are at, from the same place in space: that body turns, or is as large, otherwise now. */
+  again(was: SystemCamera, view: View, time: number): View {
+    const cam = was.cam(view, time), before = was.stand(time), now = this.stand(time);
+    return this.view({ ...cam, eye: A.add(now.at, A.scale(sub(cam.eye, before.at), now.R / before.R)) }, time);
+  }
   /** The camera from which the whole system is seen, as wide as the picture is (`aspect`: width over height). */
   outside(time: number, aspect: number): V.Cam { return V.outsideCam(this.sys.lines(time).map((l) => l.points), aspect); }
   /** (D1185) ...and all of a map further out. */
@@ -221,11 +234,11 @@ export class SystemCamera {
     return smooth(0.08, 0.3, ((st.R / Math.max(d, st.R)) * aspect) / Math.tan((view.fov * RAD) / 2));
   }
 
-  /** Which worlds are drawn in full from a camera of the space, `ready` saying whose pictures are there: one (null: none), and which by themselves, small. */
-  stage(cam: V.Cam, time: number, W: number, H: number, ready: (id: number) => boolean): V.Stage {
+  /** Which worlds are drawn in full from a camera of the space, `ready` saying whose pictures are there (`laid`: with their own ground): one (null: none), and which by themselves, small. */
+  stage(cam: V.Cam, time: number, W: number, H: number, ready: (id: number) => boolean, laid = ready): V.Stage {
     const dots = new Map<number, number>();
     for (const d of this.course.discs(time)) if (!d.star && V.inView(cam, W / H, d)) dots.set(d.id, V.dotsOf(cam.eye, d, cam.fov, W));
-    return V.stageOf(dots, ready, this.focus());
+    return V.stageOf(dots, ready, this.focus(), undefined, laid);
   }
 
   /**

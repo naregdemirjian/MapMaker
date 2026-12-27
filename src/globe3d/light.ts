@@ -117,6 +117,18 @@ export function darkMore(S: number, solar: number): number {
  * as it takes white ground under a star that gives the same light: dull red ground dim, white-hot ground dazzling.
  */
 export const glowSeen = (S: number): number => (eyeGain(S) * clamp(S, 1e-12, 1e12)) / Math.PI;
+/**
+ * (D1254) Standing on a world by day the eye goes by the land and the sky round it (`mid`: how bright the picture's middle patch is,
+ * at the day's setting) and not by the brightest thing there, a cloud or an arc of rings, by which it is set from space (so noon
+ * looked like late dusk): it opens until that middle is as bright as `mid` here, by `most` stops at most; over ice, bright all
+ * round, not at all. `under`: how far day stands over it (stand.ts awayFromSuns). Through a long lens it is turned to one thing, and
+ * is set by that.
+ */
+export const GROUND = { mid: 0.16, most: 2.2 };
+export function groundOpen(under: number, fov: number, mid: number): number {
+  const t = clamp((fov - SQUINT_LENS[0]) / (SQUINT_LENS[1] - SQUINT_LENS[0]), 0, 1);
+  return clamp(under, 0, 1) * t * t * (3 - 2 * t) * clamp(Math.log2(GROUND.mid / Math.max(mid, 1e-9)), 0, GROUND.most);
+}
 /** How far the eye should open (stops) for a meter's reading `peak` taken with the eye open by `used` stops. */
 export function darkTarget(peak: number, used: number, most: number): number {
   const p0 = Math.max(peak, 0) / Math.pow(2, used);

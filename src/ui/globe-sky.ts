@@ -93,9 +93,10 @@ function worldUnder(v: GlobeView, x: number, y: number): number | null {
   const k = Math.min(window.devicePixelRatio || 1, 2), X = x * k, Y = y * k;
   return written.find((w) => X >= w.box[0] && X <= w.box[2] && Y >= w.box[1] && Y <= w.box[3])?.id ?? (v.at !== null ? v.bodyAt(X, Y, 11 * k) : v.worldAt(X, Y, 11 * k));
 }
-export const skyHand = (v: () => GlobeView | null, turn: (id: number) => void): GlobeWorlds => ({
+/** `none`: (D1244) in a system, a click on the empty sky. */
+export const skyHand = (v: () => GlobeView | null, turn: (id: number) => void, none: () => void): GlobeWorlds => ({
   moves: (x, y) => { const g = v(); return g && worldUnder(g, x, y) !== null ? 'pointer' : null; },
-  pressed: (x, y) => { const g = v(), id = g ? worldUnder(g, x, y) : null; if (id === null) return false; turn(id); return true; },
+  pressed: (x, y) => { const g = v(), id = g ? worldUnder(g, x, y) : null, k = Math.min(window.devicePixelRatio || 1, 2); if (id !== null) { turn(id); return true; } if (g?.emptyAt(x * k, y * k)) none(); return false; },
   leaves: () => undefined,
 });
 
@@ -148,8 +149,8 @@ export async function findMeeting(of: (p: Pair, from: number, dir: 1 | -1, years
 /** What a meeting is, in words. */
 export function meetingWords(m: Meeting, list: readonly Listed[], home: { name: string } | null): string {
   const name = (id: number) => list.find((o) => o.id === id)?.name ?? '?', KIND: Record<string, string> = { total: 'Total', annular: 'Ring-shaped', partial: 'Partial', penumbral: 'Faint (penumbral)' };
-  // (Of several suns: which one's light it loses; the others light it still.)
-  if ('on' in m.pair) return `${KIND[m.type] ?? 'Partial'} eclipse of ${name(m.pair.on)} in ${home?.name ?? 'this world'}’s shadow${list.filter((o) => o.kind === 'sun').length > 1 ? ` from ${name(m.pair.of)}` : ''}`;
+  // (Of several suns: which one's light it loses; the others light it still. D1252: said as what stands before what.)
+  if ('on' in m.pair) return `${KIND[m.type] ?? 'Partial'} eclipse of ${name(m.pair.on)}${list.filter((o) => o.kind === 'sun').length > 1 ? `: ${home?.name ?? 'this world'} hides ${name(m.pair.of)} from it` : ` in ${home?.name ?? 'this world'}’s shadow`}`;
   const f = name(m.pair.front), b = name(m.pair.back), star = list.some((o) => 'back' in m.pair && o.id === m.pair.back && o.kind === 'sun');
   if (m.type === 'transit') return `${f} crosses ${b}`;
   if (star) return `${KIND[m.type] ?? 'Partial'} eclipse of ${b} by ${f}`;

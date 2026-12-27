@@ -500,6 +500,43 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   drawing of a system shows no rings (a wish on Solar system's page); on the ground there is the sky and a bare horizon, nothing near by; the first
   drawing of the map for the globe holds the page (here 1 s, 10 s for a map with its relief, as before the step: the card's work, done by the
   processor). **A guess**: a real card's speed at both.
+- 26 December 2026, 13:20 UTC: **the main session's judgement of step 8 (each planet's own look, joined at 6c827887): very
+  good, it stays** (the sheet and the pictures of Windows run 51951049557 looked at). **Started: step 9**, the ground in the
+  light and the older faults (D1220 to D1239). Then step 10, small, the last.
+- 26 December 2026, 20:45 UTC: **step 9, how the ground takes the light, and the globe's older faults: built, proved, joined** (D1220 to D1230; no switch,
+  no setting; the sheets: `docs/research/globe/overhaul/step9/light-on-the-ground.jpg`, `more-places.jpg`). **What the user sees**: from low orbit,
+  under a low star, mountains throw shadows (for each sun its own, soft at the edge, none at noon), and high tops keep the last light, gold, when the
+  sea beside them is dark; in the near sea stands the star's own picture, small and white-hot, with two suns one of each in its colour, and the rest of
+  the view no longer darkens for it; ice and snow shine softly toward a low star; no star shows through the day's blue edge; a star's spots have a
+  ragged dark heart with threads round it; Saturn's rings have neither stairs nor weave; small clouds close in are ragged clumps, no strings of balls.
+  All of it on invented planets and on the Earth. **As before**: the real planets from low orbit to the last dot; from afar a world differs by its thin
+  lit edge alone, Saturn by its rings, an own planet and the Earth near at noon by the star in the sea alone. **Measured** (software, before and now in
+  turns): on the move at most 1.09 of before, at rest 1.09; on the card an own system's globe 480 → 133 MB, for the real Earth's pictures now come only
+  where the Earth is shown (the small Earth at once, sharp after 4 to 5 s, the first time only); the Earth's own map 516 → 538. **Windows**: the check
+  `globe` passes, with a new part (a low star over mountains, a sea and ice, each count with a most and a least), all its pictures looked at; ready
+  after 5.4 and 8.4 s on two machines (8.1 before); an invented planet's programs are prepared in a tenth to a quarter less time. **Not good enough yet**: the shadows show only
+  at the second look: a dot of the maps is 10 km, so a range is a soft shape and a single peak throws nothing; low-star pictures are darker than NASA's
+  (the eye opens half way while something sunlit is in view, D1023); one breeze over all seas, no calm bays; the heaviest program (clouds' height and
+  moons at once) takes a tenth longer to prepare on Windows, never at the opening. **Found, older,
+  and mended** (D1230): on Windows the real Earth in a system of one's own stood there as a plain ball until something moved; it is now the first picture seen,
+  after 6.5 s on a machine that has never opened it (before, a ball after 12.2 s). **A guess**: a real card's speed.
+- 26 December 2026, 20:55 UTC: **the main session's judgement of step 9 (the ground in the light, joined at 090d8c9a): good,
+  it stays** (its sheet and the pictures of Windows run 52004911459 looked at); mountains' shadows are a quiet gain, the
+  maps' 10 km dots set the limit. **Started: step 10, the last**: films of an own system, a last look over the whole globe,
+  one trial of still dust (D1240 to D1254). Aurora and lightning left out.
+- 27 December 2026, 00:50 UTC: **step 10, the last: a look over the whole globe with fresh eyes, three ready films, one trial of dust: built, proved, joined** (D1240 to D1254; no switch, no new panel. One page of the globe as
+  it is now, beside the start: `docs/research/globe/overhaul/overview.jpg`; the faults before and now: `step10/mended.jpg`; a film: `step10/own-system-film.mp4`). **What the user sees**: by day it is bright day on a planet's ground
+  (it was as dark as dusk); the globe no longer freezes where several worlds are in view, nor is it a white ball after the real Solar System's; the whole of a system stays whole while worlds are added, from the first star on;
+  Properties and the globe go together; a planet by the planet maker is offered its land in detail on the globe too; the clock and the eclipses say which star; no spark on the dark moon in a ring-shaped eclipse; "Night lines"
+  are seen; a look by the star's light opens by day; an enlarged star shines as large as it is shown; a picture at rest stays at rest. **Films** ("Pictures and films", Camera): past several worlds, a year of the system from
+  outside, an eclipse from the ground: two clicks each, and only where they fit. **Dust**: one trial beside NASA's Sahara and Mars, no better, left out (`step10/dust-not-kept.jpg`). Of 30 things on the list 26 were mended, 3
+  are other areas' (on their pages), one was no fault. **As before**: an airless world to the last dot; the Earth, the real planets and an ice world by 7 of 255 at most, for the fine weave over open sea is gone (D1247).
+  **Measured** (software, before and now in turns): 0.98 to 1.04 of before; what is new holds the page 47 ms at most. **Windows**: the check `globe` passes on the last code (run 52031633544), all its 58 pictures looked at;
+  ready after 9.2 s on a machine half as slow again as step 9's (5.4 s): by each machine's own speed the same, and so are a flight and an own system's opening. Its check of the rings from the ground counts a paler green now,
+  for by day the sky there is bright. **Not good enough yet, of the whole globe**: a dot of the maps is 10 km, which sets the limit close in; on the ground there is the sky and a bare, flat horizon; a quick desert or volcanic
+  planet is a flat, dull ball from afar; a small world without air by the planet maker has no craters and no mountains (a wish on Map Studio's page); on Mars's ground, away from the Sun, the ground is pale under a dark sky; to
+  a star map with borders the globe cannot zoom out, for a star of it cannot be linked (a wish on Star maps' page); the film past worlds has a second and a half of nearly empty space. **A guess**: a real card's speed. **The
+  overhaul's ten steps are done; what comes next, the user says.**
 
 ## What the user asked for
 
@@ -689,6 +726,17 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (it then always ends as failed), `[globe: traced]` the whole check with its flights traced. **Where a processor draws** (`renderer.software`)
   the globe is given no third picture while two are still to do (`mark`, `behind`), and its fineness while it moves is told in
   `src/globe3d/pace.ts`; a test that moves the clock by hand sets `renderer.behind = () => false`.
+- **The last look over the globe (step 10, D1240 to D1254)**. *Day on the ground*: standing on a world by day the eye goes by the middle of the picture, not by its
+  brightest thing: `groundOpen` (`light.ts`, its two numbers `GROUND`), told how far day stands over the camera by `awayFromSuns` (`stand.ts`: 0 with a star in the
+  picture or just outside it, by night, without air) as `Frame.under`; the meter says two numbers (`meterNow()`: `{ peak, mid }`). *Which names are behind a world*:
+  `hidden` (`system-view.ts`), stricter near its ground. *Which map is on the globe*: `openedFor` (`globe-state.ts`): whatever puts something else there than a map
+  of the user's sets it to `''`, or that map comes back with a camera that is not its own (the white ball). *Films of an own system*: `src/globe3d/system-films.ts`
+  (a film is a list of parts, each a view and a moment for every second; tested in Node), made by `makeFilm` in `globe-state.ts`, which waits before each part until
+  its worlds' finer pictures have come (`filmSees`); while a film is made the canvas has the class `filming`. *An eclipse's view* is kept with its moment (`ofMoment`).
+  *A picture at rest*: whoever calls `view.redraw()` while nothing changed in the picture makes it go soft for half a second (a galaxy being painted did so fifty times:
+  it is heard now only where the maps of what is far out show); `kit/use/asked.mjs` says who asks. *The whole of a system* stays whole by `wholeAfter` (`system-flight.ts`).
+  *The app by hand*: `kit/use/hand.mjs`, `hand.sh`, `hand-parts.js`: a browser that stays open and is told one thing at a time, in a second or two; nearly all of the
+  step's faults were found with it. **Go from map to map with it, not from an empty start each time**: the two worst faults showed only after other maps' globes.
 - **The eye's meter** is the fourth number of the scene's picture, carried down the bloom's copies and read back
   from the smallest (`meterBegin`, `meterPoll`; at once with `meterNow` for stills and films). `view.settled()`
   says when the picture on the screen is the eye's settled one: the kit's scripts wait for it. The map's own looks
@@ -762,6 +810,18 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (`clearStart`, `assets.ts`). **The credits** (D1210) go by what is seen (`stats.ringed`), not by the world the camera is at.
 - **The globe is there before the map** (D1212): `state.map.coming` until its first picture lies on it ("Drawing your map…"). A test that wants the
   map waits for `window.__globeMap().shown.base.key`, not for `data-ready`.
+- **The ground in the light and its kit** (step 9, D1220 to D1230). **The land's shadows**: `lowSuns` (`renderer.ts`) says whether a star stands low over
+  ground in view, close enough; then `drawShades` draws `SHADES_FS` at half the scene's size into spare rows under the stars' picture (`starsInto`: no kind of
+  world reads a picture more), and the part `SHADES` of the scene's programs reads them there. The heights lie on the card a second time as plain km
+  (`Frame.high`; `layHeights`, for the Earth `earthHigh`). **What mirrors a star**: `shineOf`, `shineAt`, `roughFor` (`shaders.ts`), one rule for water, ice and
+  snow by the ground's own colour; the star's picture in the near sea is left out of the eye's meter. **The real Earth's pictures** come by `bringEarth` the
+  first time a world is shown that has them; a still, a film, a time wait for `earthHere()`. A new picture of the Earth's goes into `loadEarth` (`assets.ts`),
+  never into the opening. A system opened at the real Earth waits for them (`load`), and shows it first (D1230). **A drawing the card still prepares**: whoever waits for one
+  must ask for the picture again when it comes, or a ball stays (`awaitsCard`; at rest, `settled()`, only then); seen on Windows alone, timed by `[globe: first <commit>]`. **Direct3D writes a function out at every place that calls it** (D1228: a star's spots were a third of every invented planet's
+  program): count with `kit/direct3d/weigh.py`, and time two states on one Windows machine by `[globe: prepare <commit>]` in the last commit's message
+  (`e2e/globe-prepare-card.ts`); its seconds here mislead. The low star alone: `[globe: land]` (`e2e/globe-land-card.ts`: a range whose shadows sums foretell). A view
+  long in coming to rest says in the check's log what it waited for. **The kit**: `kit/ground/README.md`. Speed: one copy at a time, turn about, the middle of
+  thirty rounds; two copies drawing at once wander by a half.
 - **Clouds with height and their kit** (steps 3d and 3e, D1080 to D1091): the part `DEEP` of the scene's programs, in the
   kinds' twins alone (`DEEP_TWIN` in `shaders.ts`; never in a kind's own programs: Direct3D is long at it, and the
   Windows check's log names what a twin costs). **Two pictures of an invented planet's weather**: the plain one
@@ -769,7 +829,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `weather-gl.ts` once the eye comes within twice the height from which it shows), read by the twins alone. Each is read in
   three places, where 3b can blend two moments: `cloudKindAt`, `cloudAt`, `cloudShade`; `cloudSaid`, `cloudWind`,
   `cloudWindFor`. Where height shows goes by the dots of the picture shown (`DEEP_ZONE`, `u_cloudDots`). The real Earth's kind has
-  no twin: its clouds are its photograph's, with D1061's shapes. The switch: `localStorage['mapmaker.globe.cloudHeight'] = '0'`. The kit: `CLOUD_HEIGHT`,
+  no twin: its clouds are its photograph's, with D1061's shapes (D1226). The switch: `localStorage['mapmaker.globe.cloudHeight'] = '0'`. The kit: `CLOUD_HEIGHT`,
   `CLOUD_WIDTH`, `MOVING`, `NO_TWIN`, shots at a fixed moment; the Windows check's planet drawn here (`clouds/check-planet.ts`);
   what a card has made of the weather, layer by layer (`e2e/globe-weather-card.ts`, `clouds/card.py`): `kit/README.md`, its last
   paragraphs. **Never a `pow` of what a loop has brought to about 0 without a `max(…, 0.0)`**: right here, white on Windows (D1085).

@@ -3,6 +3,307 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1254. By day it is day on the ground; no dust; step 10 as a whole (26 December 2026)
+
+**Why.** With fresh eyes the ground by day was the worst picture left: the star 39° up over the user's own planet, and the land lay as at late dusk. The eye's camera goes by the brightest thing in the picture, as
+from space, where that is a cloud; on the ground one arc of rings or one cloud held it shut.
+**What.** Standing on a world by day the eye goes by the middle of the picture: as many patches are brighter as darker (the meter's own small reading, nothing new is drawn). It opens until that middle is as bright as
+0.16 (white ground under the star: 0.32), by 2.2 stops at most: a dark sea under a clear sky all of it, ice next to nothing. Not with a star in the picture or just outside it, which sets the eye as before (a sunset lost
+its gold when it was opened: tried, seen, not kept), nor through a long lens, by night, without air, from space, or with the other two cameras. Every number of the 376 kept views is as it was.
+**Tried**: a fixed step of 1.2, 1.9 and 2.6 stops: 1.2 is still dusk, 1.9 to 2.6 a clear day, but any fixed step burns ice white.
+**Names**: from the ground a world up to 11° under the horizon had its name written on the land. The rule for what hides a world now goes by how near the camera is to the ground.
+**Films** (D1253) wait for the finer colours of a world's own land too, and say so; a film begun in the first quarter of a minute showed the coarse ones first. While any film is made its frames stand in the
+window in their own shape, without the live names and lines over them: they were pulled to the panel's shape, and the planet was an egg (the file was right).
+**The white ball** (fault 28, found in the last hour): the globe of an own system seen from outside, then the real Solar System's globe, then the own system again: the camera stood close before its star, and the whole
+picture was white. The globe did not note that the user's map had left it, and gave the whole system the camera of a planet alone. It notes it now; the ways round it (left at a planet, at a planet alone) come back right too.
+**The first planet of a new system** (fault 29, found while proving): star first, planet next, all on the globe, and the planet's orbit ran out of the picture. A star alone reaches no further than nothing, so D1243 did not
+count it as a change, but forgot by it that the whole was shown; the planet after it found nothing to keep whole. The rule is now one of its own (`wholeAfter`, tested), and a first star, a moon or a new name leave it in force.
+**A picture at rest that did not rest** (fault 30, seen in the Windows check's times: one picture in every run since step 7 took some 50 s to come to rest). While a galaxy the system is linked to is painted in quiet moments, it
+tells some fifty times how far it has come, and the globe was drawn anew for each: near a world it went soft and sharp again all the while, once a galaxy, with nothing of the galaxy in the picture. It is drawn anew only where the
+maps of what is far out lie over it (here 45 drawings for nothing, now none; the wait 15 s, now 3).
+**Dust of dry worlds (idea 14): one trial, left out.** Dust from dry, low land (by the planet's own colours and heights), carried 2,000 km down the wind of its belt, standing still, thicker toward the rim. Beside NASA's
+Sahara of 16 June 2020 and Mars it was not better: over the Sahara it only veils the ground and tints the sea off Africa mauve, on a dry planet of the user's it draws streaks like brush strokes, and the app's Sahara without it is
+nearer to the photograph. Nothing of it is in the app; the sheet: `docs/research/globe/overhaul/step10/dust-not-kept.jpg`.
+**Step 10 as a whole.** The globe used as the user would, from an empty project on, by mouse and keyboard, large and in a small window: 30 things on the list, 26 mended here, 3 on other areas' pages (Map Studio, Solar system),
+one (the rings' hard shadows under two suns) no fault. The worst: the globe froze where several worlds were in view (D1240), the ground by day as dark as dusk, the white ball. **Pictures**:
+`docs/research/globe/overhaul/overview.jpg` (twelve of today, three from the start), `step10/mended.jpg` (six faults, before and now), `step10/own-system-film.mp4` (15 s). **The same as before** (stills, dot for dot): an
+airless world; of the Earth, an ice world and the real planets some views, the rest by 7 of 255 at most, D1247's smoothed weave; what a mend changes on purpose is said there. **Speed** (software, before and now in turns,
+twelve views of the Earth and an own planet): 0.98 to 1.04. **What is new holds the page** 47 ms at most (the way down to the ground, waiting for a program as before); a film's pictures wait for the card, as ever. **Windows**:
+the check `globe` passes on the last code (run 52031633544), all its 58 pictures looked at; ready after 9.2 s on a machine half as slow again as step 9's (5.4 s): by each machine's own speed the same, and so are a flight and
+an own system's opening. Its check of the rings from the ground counts a paler green now, for by day the sky there is bright. **Tests**: all 2,850 pass; type check and build clean. **A guess**: a real card's speed.
+
+### D1253. Three ready films of an own system, and an eclipse left comes back (26 December 2026)
+
+**Why.** Idea 32: the flights, the year and the eclipses are there to be looked at, but a film could only stand still, go round one world or out to the galaxy.
+**What.** Three more choices of "Camera" in "Pictures and films", only in an own system and only where they fit. *Past its worlds*: from the world the camera is at to each one ticked (worlds with maps are
+ticked by themselves, four at most), by the globe's own flights, then a slow turn round each. *A year, from outside*: one year of the planet over the orbits, the camera swinging 40° round. *An eclipse,
+from the ground*: from the first touch to the last, the star kept in the middle through the dark glass; the greatest moment in the middle of the film, a quarter of the film while the star is hidden or a ring;
+the eclipse found last, else the next total or ring one within 30 years, else a partial one from a place where the star stands 12° up or more. The length goes by the path until one is chosen.
+**How.** Pure and tested apart (`system-films.ts`): a film is a list of parts, each a view and a time for each second. Before each part the live globe goes to where it plays and is drawn until its pictures
+have all come, so no frame shows a half laid world. Afterwards, stopped or done, the camera and the clock are back where they were.
+**Seen**: each film whole in the test browser (24 frames), the panel's two clicks, Stop. The frames of a film on the ground take the longest.
+**Mended on the way** (fault 25): the globe left at an eclipse opened later on empty sky: the camera's place was kept, the moment was not. An eclipse's view is now kept with its moment, in a saved view too.
+
+### D1252. The clock and the eclipses name the star (26 December 2026)
+
+**Why.** On an own world with two stars the clock said "the Sun 63° up"; nobody knew which. Beside it stood "20:50" in full daylight, which reads as the hour of the place and is not. And an eclipse was called
+"Total eclipse of Pim in Tirra's shadow from Vela B".
+**What.** From the ground: "Vela 59° up in the south-west · Vela B 42° up in the east" (the stars that are up; none is: the strongest and how far under the horizon). From space: "Vela over 0°, 28° E". The hour
+reads "22:05 world time", as on the Earth, and says on hover that morning and evening at a place go by its star. The eclipse: "Total eclipse of Pim: Tirra hides Vela B from it"; with one star as before.
+**Left**: an hour of the place itself. A world's day is of its own length, and its hours would be another clock beside the first.
+
+### D1251. The land in detail is asked for on the globe too (26 December 2026)
+
+**Why.** A planet made by the planet maker first has only the rough ground of its history: seen on the globe, flat patches of colour with straight edges. The offer to make its land in detail stood on its flat map
+alone; one who goes from the system to the globe never met it, and took the rough land for the globe's best.
+**What.** A line on the globe where such a world is looked at: "Tirra's land is still rough · Make the land in detail (about 3 minutes)", with × to put it away. It is the same work as on the flat map,
+goes on in the background with its progress at the foot of the window, and the globe shows the new land when it is there. No line where the land is made, is being made or waits, nor on the ground.
+
+### D1250. A look of the star's light opens by its light (26 December 2026)
+
+**Why.** "Photo" is the look by day and by night. Opened at 21:57 with the place in the middle in the night it was a black ball; "Night lines" at noon showed no lights.
+**What.** Until the user has set the clock (its hour, its speed, an eclipse), a change of the look, and the first sight of a map, take the place under the camera to its own morning, the star some 40° up; "Night
+lines" to its evening. On the same day; nothing changes where it is so already, in space, on the ground, or while the clock runs. Once the clock is set by hand it stays as set.
+**Seen** on the Earth over Mali: Photo 10:10, Night lines 19:50; set to 23:00 by hand, it stays.
+
+### D1249. "Night lines" are seen (26 December 2026)
+
+The borders of the look made for them were 30 to 50 of 255 bright beside city lights of 200 and more. They now glow amber, clearly brighter than the dark land and quieter than the cities (strength 1.8 → 6).
+
+### D1248. With sizes enlarged each star shines as large as it is shown (26 December 2026)
+
+**Why.** "Sizes: Enlarged" makes the stars of a system large enough to be seen beside their planets. The light was weighed by their true sizes: a Sun-like star beside a red giant 20 au away came out a dull brown disc.
+**What.** Where the sizes are enlarged, each star's share of the light goes by the size it is shown at. The Sun-like star is white again, the giant golden, and planets are lit by their own star. True
+sizes, and systems with one star, as before.
+**Not kept**: only the brightness of the discs changed. The star was white, but a flat button without its glow, and the planets were still lit from the giant's side.
+
+### D1247. No weave over open sea (26 December 2026)
+
+**Why.** Seen at rest over any world with air: a fine weave over the open sea, neighbouring dots some 8 of 255 apart in blue, 17 at most. The places at which the air is asked for its light along each line of
+sight are set apart from dot to dot, so that the edge of the world's own shadow does not show as steps.
+**What.** They are set apart only where that shadow lies across the air (near the edge of the day, at the rim at night). By day the light changes evenly along the line, and the middle of each step does.
+**Measured** (an own planet at rest on the screen, the calmest tenth of the picture, dot against its neighbours, before and now): its lit face 3.1 → 1.0 of 255, half lit 3.2 → 1.1, low over the sea 1.1 →
+0.6; a crescent and the edge of the day as before. No colour moved by more than 0.3 of 255. No steps at the rim or at the day's edge. The same work as before.
+**It changes every world with air by day**, the Earth and the real planets too: meant.
+
+### D1246. No spark on the dark moon in a ring-shaped eclipse (26 December 2026)
+
+A star's glare has six thin rays. They began in the middle of its disc, which nobody sees while the disc is bright; in an eclipse that leaves a ring they lay as a small white spark on the dark moon.
+They now begin at the disc's edge. The sun outside an eclipse looks as before.
+
+### D1245. A system without a star says what to do, and does it (26 December 2026)
+
+**Why.** The globe of a new, empty system was black, with a line "Its stars, planets and moons are added in Properties". Beginners look at the middle of the picture.
+**What.** "The Vela system has no star yet. Add its first, and it is seen here", with + Star and + Planet: the buttons Properties has, asking the same few questions. The line at the foot of the window says where
+its worlds are dragged (View › Orbits), and Find knows the globe's look by "rings", "clouds", "air" and "colours".
+
+### D1244. The world on the globe is the world in Properties (26 December 2026)
+
+**Why.** Flying to a planet by the list "World" left Properties at the world chosen before; a world chosen in Properties, or gone to by Find or "Turn the view around it", was not flown to. The user changed
+one world and looked at another.
+**What.** They follow each other, both ways. The globe of a system opens at the world chosen. Esc, a click on empty sky and "The whole system" let go of it.
+**Only** where the map open is the system's own: on a planet's own map Properties is about that map, as before.
+
+### D1243. The whole system stays whole (26 December 2026)
+
+**Why.** Seen from outside, a second star added 20 or 60 au away lay out of the picture, and nothing led to it: "The whole system" was already the view shown, and its button was gone.
+**What.** Where all of the system is in view, it stays so when a world is added, moved or taken away: the camera glides out or in. A view the user has set by hand stays. The button is always there, and
+grey only when all of it is in the picture.
+
+### D1242. No jump when a world gets a map (26 December 2026)
+
+**Why.** Making a planet's map while looking at it turned the picture to another side of it, at once: with a map a world turns by its own day, before it by a stand-in's.
+**What.** The camera keeps its place in space and the size of the world in the picture; the world alone changes.
+
+### D1241. "Clouds" and "Air" come back in Globe look (26 December 2026)
+
+Their parts were asked for once, while the planet's weather was still being worked out, and stayed away until the planet was chosen again. They are asked for again when it is there.
+
+### D1240. The globe froze with several worlds in view (26 December 2026)
+
+**Why.** The worst fault found. Flying towards or past a second world of a system (a planet with rings and its moon, say) could stop the globe for good: "Cannot read properties of null (reading 'air')" at every
+picture, nothing moved any more, and only opening it anew helped. Up to three worlds are drawn with their pictures; one of them was chosen while its facts (its air, its size) were not yet there.
+**What.** A world is drawn with its pictures only once its facts are; until then it is the ball it is from afar. A test holds it.
+**Seen**: four flights that froze the state before, none frozen now; the state before froze again by itself while the two were compared for these entries.
+
+### D1230. The real Earth in a system of one's own is seen at once, and never stays a plain ball (26 December 2026)
+
+**Why.** Timed for the first time where such a system is the first globe opened. By D1222 the Earth in it had come 6 s later than before it: its pictures were brought between the pictures drawn. And an
+older fault, seen on Windows alone: the Earth stood there as a plain ball until something moved (three openings of three, for the 100 s they were watched). All of it was on the card, but nothing drew
+the picture again once the card had its drawing prepared. With the card made slow by hand a world of glowing lava did the same. A minute went by so in the Windows check, in two runs of four.
+
+**What.** A world all of whose pictures have come waits for its drawing as a ball, is drawn as soon as the card has it, and until then the globe is not at rest. A system opened at a planet that is the real
+Earth asks for its drawing before all others, and its pictures come while the globe opens, as with the Earth's own globe: the Earth itself is the first picture, and the worlds round it come into it some
+seconds later.
+
+**Measured**, seconds from the click, each time in a browser never opened before, the middle of three (`[globe: first <commit>]`, `e2e/globe-first-card.ts`: now and earlier states turn about, on one machine):
+
+| | before this step | now |
+|---|---|---|
+| Windows, a first picture | 12.2 (a ball) | 6.5 (the Earth); on another machine 4.9 |
+| Windows, the Earth itself | not until something moved | 6.5 (4.9) |
+| the test browser here, the Earth itself | 9.7 | 7.7 to 8.0 |
+
+The picture is the same as before, but for the star in the sea (D1221). The Windows check now fails where the Earth is at rest as a ball.
+**Not kept**: the ball first and the Earth over it when it comes: 11.1 s on Windows.
+
+### D1229. Step 9 as a whole: the sheet, what stayed the same, speed, memory (26 December 2026)
+
+**The sheet** (`docs/research/globe/overhaul/step9/`): `light-on-the-ground.jpg`, before, now, and NASA's photograph where there is one; `more-places.jpg`, eight further.
+**Strictly.** At the first look: the star in the sea (Cape Cod on 14 February 2013 with the Sun 7 degrees up stands beside NASA's iss034e048455 as the same scene), each of two suns with a picture of its
+own there, the ice towards its star, the day's blue edge, a star's spots, Saturn. Only at the second look: the mountains' shadows from low orbit. They are right by the sums (D1227), but a dot of the maps
+is 10 km: a range is a soft shape with a soft shadow where NASA's shows every peak. The last light on high tops is the most of it. Low-star pictures stay darker than NASA's: the eye opens half way
+while something sunlit is in view (D1023), left as it is.
+**The same as before**, stills to the last dot: Mercury, and Venus, Mars, Jupiter, Uranus and Neptune from low orbit. From afar every world with air differs by its thin lit edge alone (no stars through
+it, D1223), Saturn by its rings; an own planet and the Earth near at noon by the star in the sea alone; at a low star and straight down as meant (D1220, D1226).
+**Speed** (software, 17 views of four kinds of world, the middle of 10 to 52 rounds, now against before): on the move 0.99 to 1.09, at rest 0.99 to 1.09. The most: an own planet's range at a low star (34 rounds).
+**Memory on the card**: an own system's globe 480 → 133 MB, with its first planet shown 511 → 170; the Earth's own map 516 → 538 (its heights a second time, for the shadows). The Earth's pictures come when
+the Earth is flown to: the small Earth at once (33 to 41 ms), sharp after 4.1 to 4.6 s the first time, 21 ms after that.
+**Windows** (the check `globe`, whole, on the step's last code): passed, ready after 5.4 s; an earlier state of it after 8.4 s on another machine, 8.1 before the step. A flight between two worlds:
+59 pictures, the longest wait 0.4 s. All its 58 pictures looked at at full size.
+
+### D1228. A star's spots a third as heavy, and what Windows' compiler takes measured before beside now on one machine (26 December 2026)
+
+**Why.** The check on Windows passed, but its programs took longer to prepare than in the run before this step (an invented planet's 2.0 s, now 3.2; the
+heaviest 8.5, now 22.4). Two runs are two machines, so a part of the check was made that times both states in one run (`[globe: prepare <commit>]`,
+`e2e/globe-prepare-card.ts`). Its answer: the Earth's the same, every invented planet's 1.14 to 1.26 of before (the first one 2.4 s, now 3.0).
+
+**What weighed**: neither the shadows, the clouds nor the sheen, but D1224's spots on stars. A star's face is in every invented planet's program, and its noise
+was called at seven places; Direct3D's compiler writes it out at each: 2,000 of 4,824 instructions. **Now** one rule for spot and grain (`skinOf`) calls it at one
+place, in a loop that ends at what the star asks for. The same faces dot for dot (six views of three stars, a rounding of one step at a few dots).
+
+**Instructions, before this step and now**: an invented planet 3,958 → 2,883; with its clouds' height 6,100 → 5,155; with moons 5,813 → 5,185; with both 7,981 → 7,493; a
+hot world with moons 6,456 → 5,836; the real planets' 1,671 → 1,215; the Earth 3,431 → 3,420.
+**Seconds to prepare on Windows, one run, before this step and now**: the Earth 1.1 → 1.1; an invented planet 1.3 → 1.0; with its clouds' height 3.6 → 3.1; with two suns 1.9 → 1.4; with moons
+3.2 → 2.8; a planet with lit cities 3.0 → 2.8; a hot world 1.5 → 1.2; the real planets 1.0 → 0.8. One alone is slower: clouds' height and moons together, 5.8 → 6.4; it is prepared as the eye comes near,
+never at the opening.
+
+**Learnt**: the trial without Windows (`kit/direct3d`) comes to the same count of instructions as Windows (within 1 %), but its seconds wander by a fifth and had said "no
+slower": count there, time on Windows. `weigh.py` says what each function of a program weighs, in a minute.
+
+### D1227. A low star over mountains in the Windows check; shadows end clean; nothing slower to prepare (26 December 2026)
+
+**Why.** The new light had been seen in the test browser alone. A straight range of the check's own, whose shadows plain sums can foretell, showed at once what
+my planets' rugged land had hidden.
+
+**The check** (`e2e/globe-land-card.ts`, in `e2e/globe-direct3d.e2e.ts`; alone by `[globe: land]` in a commit's message, a minute and a half here). Three planets of one kind each, every view held
+against the same without it, each count with a least and a most: *a range* 2 to 8 km high, its star 8 degrees up: the picture darker by its shadows, at the least by the sums at its true
+height, at the most at 2.5 times (as steep as the globe draws slopes); *a sea*: how much the star's picture burns out, and that it stands where a mirror must have it; *ice* toward a star 10 degrees
+high: how much lighter by its sheen.
+
+**What it showed**: the shadows' far ends were bitten in steps, with small dark islands beyond. The walk toward the star took long strides and stopped before the last of them. **Now**: strides
+of one dot of the heights, farther out longer; the walk ends after a reading, not before; and where an edge may lie, three closer looks round the highest place. One to three readings
+more a dot, near an edge alone. Held against the exact answer behind that range (8 degrees): wrong by 0.4 % of the light a dot, before 5 %.
+
+**Windows' compiler** (the trial in `kit/direct3d`): D1221, D1225 and D1226 had made the program an invented planet opens with half as slow again to prepare. The clouds' lumps are now written out once, in a
+loop whose end is told, and every kind asks for its rings once a dot (D1122 did so for some). 9.7 s there, before this step 9.8; with the clouds' height 18.5 (17.7);
+the Earth's 8.2 (7.9); the shadows' own program 0.14. (These seconds misled, and Windows said so: D1228.)
+
+### D1226. Small clouds close in: no round puffs, no weave, on own planets and on the real Earth (26 December 2026)
+
+**Why.** From low orbit straight down small clouds were balls of one size, strung in rows and columns; from some 1,500 to 3,000 km a field looked woven
+like cloth (D1089's list). Looked at: the real Earth's clouds close in had the same fault, worse: frogspawn.
+
+**The cause.** Each size of lumps is strewn over a lattice, and all five lattices lay along the planet's axes, one within the other; a lump was a ball
+about its point.
+
+**What** (`CLOUD_TURN`, `cloudBent`, `cloudLump`). Each size's lattice is turned a sixth of a round about one slanting line from the size before, so that no two
+lie alike and none along the planet's axes (after six turns it is back, which the clouds' slopes need); and the space the lumps stand in is bent by two soft
+waves, so that a lump is a ragged clump. The two smallest sizes of heaps are a little weaker, the second larger a little stronger: fewer crumbs about each cloud,
+as in NASA's picture of clouds over the Amazon (iss013e74843). The flat clouds (the real Earth's, and an own planet's until its clouds have height) have
+the same, join their lumps softly as those with height do, and a thick cloud's lump nears the thickest there is and is not cut off flat at it.
+
+**The real Earth changes by this, meant**: below some 3,300 km its clouds have other small shapes, in the same places and as thick. From farther out: the same, dot for dot.
+
+**Seen** at 1,916 x 1,118, before beside now: an own planet straight down from 410, 1,500, 1,700, 3,000 and 9,000 km, as a whole, slanting at three heights of
+the sun (heaps, a dense field, a storm's deck), on the screen at rest and on the move; the Earth straight down at six places. An own planet as a whole is
+as it was. **Tries**: two (the clouds with height; the flat ones). **Not kept**: the turn without the bend (still balls); the flat ones' lumps joined in a crease (hairlines in
+thick sheets, like torn paper). Clouds stay still.
+
+### D1225. Saturn's rings: no stairs, no weave (26 December 2026)
+
+**Why.** Seen from afar as the screen shows them (one dot of the picture at a time), Saturn's rings had stairs along both edges and along the
+planet's shadow on them; their bands broke into a weave where they run aslant over the picture's dots, and the thin gap (Encke's) into dashes. Their
+shadow on the ball had the same weave. A picture saved had less of it: it is drawn twice as large first.
+
+**What.** The rings of the user's own worlds had a soft rule already (D1200): a dot of the picture takes the mean of the rings over its own width there,
+out of their picture's coarser copies. Saturn now has it too, in its own colours; the hard rule is gone (`ringDensity`), so there is one rule for the rings
+seen, for their shadow on the world and for all worlds. The planet's shadow on the rings is as soft as one dot is wide *there*, seen aslant
+(`ringSlant`), and is reckoned with a straight edge: the rule for two discs loses its digits with a Sun 0.05 degrees wide behind a ball of 40 (it left
+stairs of its own; first try).
+
+**Checked.** In the app at 1,916 x 1,118, on the screen at rest and on the move, before beside now: Saturn from 4, 5, 7, 9 and 40 of its radii, by day, low
+over the rings and from the night side; enlarged ten times. A planet of one's own with rings, by day and low: the same but for the shadow's edge (and the
+stars in the blue edge, D1223). Tests: 211 and 48 pass.
+
+**Known.** Very close to the rings their bands are as fine as their picture (2,048 across), as before.
+
+### D1224. A star's spots look like sunspots (26 December 2026)
+
+**Why.** Close by, a spot was a rounded square with a flat dark hole and a soft brown rim (found in step 6b's film).
+**What.** As on the Sun: a ragged dark heart, where the star's field stands straight out and no heat comes up, and round it threads of gas that lean outward and
+fray both its edges; a spot is a little redder than the skin round it, as cooler gas is, and has none of the skin's grain. Threads finer than the picture's dots
+are left out, so from afar it is an uneven dark patch, as in NASA's pictures of the whole Sun (PIA19876). Where the spots are and how large is as it was.
+One rule for a single star and for several.
+**Not kept**: threads coarse and strong (a sunflower); loose small dark dots round it (real, but they looked like crumbs).
+**Known.** Beside a brighter sun a star's face is burnt out close by and its spots are faint, as before. The real Sun keeps its photograph.
+
+### D1223. No star shines through the day's blue edge (26 December 2026)
+
+**Why.** From low orbit stars and the band stood in the blue of the lit air. The rule of D1204 hides them by day on the ground alone, for the whole picture.
+**What.** Along each line of sight: where the air before the sky is as bright as four thousandths of white ground under that star, half a star's light is lost,
+and in the blue all of it. They fade softly toward it and stand as before in the black over it, on the night side, and in the airglow. This is on every world
+with air, so on the Earth and the real planets too: a mend, meant. At dusk on the ground the stars come out first away from the glow.
+**With it**: what lies before the sky (clouds, rings) now takes the sky's light behind it out of the eye's measure too. A cloud over the near sea's glint (D1221) was left
+out of it with the glint.
+**Checked** before beside now: 60 and 410 km, day, dusk, toward the set star, night, the airglow in both cameras, 3 km over the ground.
+
+### D1222. The real Earth's pictures are brought only where the Earth is shown (26 December 2026)
+
+**Why.** Every globe held them, some 390 MB of the card with the Moon's, an invented planet's too, which never shows them.
+**What.** A globe opens with the stars, the Sun and a small Earth (512 dots, 1 MB). The Earth's own pictures come when it is chosen, or with a system of one's own
+that has a map of the real Earth among its worlds (before anyone flies there; without the real Moon's), once, and stay. Until they have come the Earth is drawn
+by its own program with the small picture, its clouds in it, and grows sharp when they have: it is seen at once, without the grey ball. A still, a film
+and the speed test wait for them.
+**Measured** (this machine, software drawing). *Memory on the card*: a system of one's own 480 MB, now 133; with its first world shown 511, now 170. *Opening* an
+invented planet's globe: its first picture after 4.3 s, now 2.6; the Earth's as before. *Going to the Earth*: on a globe opened at Mars 33 ms before, now 41 ms
+to the small Earth, sharp after 4.1 to 4.6 s (the first time only; then 22 ms). The page's own work is held at most 0.11 s at a time meanwhile. A real card
+is a guess: about as long as the Earth's globe takes to open there. (A system opened at the real Earth: D1230.)
+
+### D1221. Water, ice and snow each mirror a star in their own way (26 December 2026)
+
+**Why.** Close by, the Sun on the sea was a grey smudge, a twelfth as bright as white ground; in NASA's photographs it is the brightest thing in view. Ice under a
+low Sun was as flat as paint.
+**What.** *The sea close by* is as rough as one under a fresh breeze (Cox and Munk's measured slopes: 0.16 where it was 0.25), so each sun's picture in it is
+smaller and two and a half times as bright; the further off, the rougher, and from 1.2 planet radii exactly as it was. A sun large in the sky has a picture as
+much wider. *Ice and snow*, told by their own colour, get a soft sheen toward a star less than some 25 degrees high (over Antarctica measured two to four times as
+bright that way: Hudson and others 2006); at a high star nothing. All else stays dull. On invented planets, the Earth and planets that wear it.
+**The eye** leaves the star's picture in the near sea out of what it sets itself by, as it does a star's own face (D1024): the water burns out, land and sea stay
+as bright as when one looks the other way. Before, the brighter glint darkened all the rest by up to half a stop.
+**Beside NASA's photographs** (Cape Cod, iss028e009979; the Chesapeake, iss034e048455; same place, day and height): the bay with its white heart, the bays white
+gold in dark land. Under two suns one sea holds a white and a rose picture.
+**No control more**: "The Sun on the sea" switches it all; its hint says so.
+**Not kept**: molten rock as a mirror (tried on a world wholly molten under two suns: their pictures outshine its glow ten times, the eye closes, and the glowing world
+turns brown: the user wants hot worlds to glow, D1008). Wet and bare rock and cooled lava are dull and dark by the planet's own colours: nothing to add.
+**Known.** One breeze over all seas: no slicks, no calm bays (in the photographs a calm bay burns out more). The sea's frozen part is not water, so it has the sheen of ice.
+
+### D1220. Mountains throw shadows when the star is low (26 December 2026)
+
+**Why.** "How light reacts and appears needs great improvement" (the user). A slope turned from its star was darker, but no mountain ever threw a shadow:
+under a low star the ground was a pale blur, and high peaks went dark with the sea beside them, where NASA's photographs show the last light on them.
+**What.** Close to the ground and under a star less than 20 degrees high (gone by 30), every dot asks the planet's own heights whether land stands between it
+and the star, for each sun by itself: twelve paces, each longer than the last, the way of the light curved with the ball. The edge is as soft as the star is
+wide, and at least half a dot of the heights. High ground takes its light past the planet's edge at its own height, through less air: peaks stay lit when the
+sea is dark, and their snow is gold there, not pink. On invented planets, on the Earth and on a planet that wears the Earth.
+**How it is drawn.** A program of its own (`SHADES_FS`), at half the picture's size, into spare rows under the stars' picture: no kind of world reads a picture
+more. The card gets it after the first picture, so the opening waits for nothing. The heights lie on the card a second time as plain numbers: 22 MB a world.
+**Measured.** At noon, from afar and by night nothing of it is reckoned: 11 views of a planet from space and at a high sun are the same to the last dot. The
+air's own numbers bear the gold out: light from 3 degrees reaches the sea as 255, 194, 86 and a peak of 4.5 km as 255, 223, 149.
+**The Earth** was tried and kept: beside NASA's photograph of dusk on the Himalaya (iss037e026714) its lit peaks reach past the day's edge as they do there.
+**Not kept**: the full picture's size (four times the work, the same look); a sharper edge (looks cut out when enlarged; hardly seen at full size); the way over
+the ground by its first terms in place of the ball (a tenth slower).
+**What it cannot do**: a dot of the heights is 10 km, so single peaks throw nothing. The ground's own blur close by is the maps' matter.
+
 ### D1212. The globe says that your map is on its way (26 December 2026)
 
 **Why.** One picture of the Windows check said "Shown as Your map" and showed the photograph. The globe has always been there first and the map drawn for it

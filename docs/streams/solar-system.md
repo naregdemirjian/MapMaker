@@ -51,6 +51,9 @@ New files of the area are yours too: name them so that it shows.
 - **A wish of Globe view (26 December, D1202)**: a planet or moon of the user's own can wear rings now, kept with its map or, without one, in the system's
   (`lookOfMap`, `lookOfBody` in `src/domain/globe-look.ts`: `rings`, `ringInner`, `ringOuter`, `ringColour`). The globe draws them; the orbits and the row
   could, as they draw Saturn's. The button "Rings…" under a body's facts (`GlobeLookButton`) is ours.
+- **Small wishes of Globe view (26 December, from the last look over the globe)**, all in Properties while the *globe* shows the system: "Drag it on the
+  map: along its orbit…" stands there too, where a drag turns the globe; "Distances: True | Compressed" does nothing there (Orbits only); and "1.00 au away
+  on average (1 times as far as the Earth from the Sun)" could leave out the bracket when it is 1.
 
 ## Read first
 

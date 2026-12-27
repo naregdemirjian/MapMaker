@@ -223,3 +223,15 @@ missed the window: start it again). By itself:
 `node docs/research/globe/overhaul/kit/use/walk.mjs <root of a built copy> <out> <port>`: from an empty project to a planet with rings, each click counted,
 a picture at every step. (Alone, a world's look set by `window.__globe.set` lasts until the project next changes; in a system it does nothing: go by the
 panel, or `setLooks`.)
+
+**Step 9 (the ground in the light, D1220 to D1230).** `ground/README.md`: a photographer that keeps one world of the app open and takes shots, times and a new build as
+jobs, so that a second look costs no second opening. The step's sheets (`../step9/`) are laid out by `bodies/sheet.py`.
+
+**Step 10 (the last look, D1240 to D1254).** `use/hand.mjs`: a browser with the app that stays open and does what it is told, one line of script at a time:
+`node docs/research/globe/overhaul/kit/use/hand.mjs <root of a built copy> <out> <port> <hand port> &`, then
+`sh use/hand.sh <hand port> "$(cat use/hand-parts.js) await row('My map'); await fly('My planet'); await shot('there');"`. What the page says (errors, warnings) comes
+back with every line. `hand-parts.js` has the ways about (a map's row, a flight to a world, standing on a place, the globe from so many degrees beside its star) and
+the globe's own stills. Two of them on two ports show the state before and the state now side by side. `use/asked.mjs <root> <out> <port>`: the Windows check's way out here in two
+minutes, with who had the globe drawn again how often while nothing moved: whatever asks for a drawing at rest sends the sharp picture to the soft one for half a second. `system/app/holds.mjs` (a job of `app.mjs`): what holds the page on
+the way to the ground and up, in the panel of films, on the way outside, with other sizes, and at a new system's first star and planet. The pages of pictures (`../overview.jpg`, `../step10/`) are laid
+out by `bodies/sheet.py`, its `W` set to 1916.

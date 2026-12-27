@@ -2,12 +2,16 @@
 // moons; which have a map), a click on a name flies there; the whole system, its sizes, its names and lines. (D1185) Over
 // them the maps further out that the system is linked to: its star map, its galaxy. The globe's state is globe-state.ts's;
 // these only set and show.
+import { useState } from 'react';
 import { OUTSIDE } from '../../globe3d/settings.ts';
 import type { Row } from '../../globe3d/system-view.ts';
 import { ownSystemOn } from '../../domain/own-system.ts';
+import { simOf } from '../../world-model/world-settings.ts';
 import { flyToWorld, openItsMap, setGlobe, useGlobe, type GlobeUi } from '../globe-state.ts';
 import { openThingOf } from '../link-actions.ts';
-import { store } from '../store.ts';
+import { defaultWorkers } from '../planet-engine.ts';
+import { reliefSeconds, sayMinutes } from '../planet-relief.ts';
+import { store, useStore } from '../store.ts';
 import { Help } from './Help.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -32,7 +36,8 @@ export function SizesSwitch() {
 
 /** Over the globe: the world it shows, chosen; the whole system (and there its sizes); and that world's own map. */
 export function WorldPick({ sys, listed }: { sys: Sys; listed: boolean }) {
-  const here = hereIn(sys), seen = seenIn(sys), out = sys.out.find((m) => m.id === seen);
+  const s = useStore(), { stats } = useGlobe();
+  const here = hereIn(sys), seen = seenIn(sys), out = sys.out.find((m) => m.id === seen), whole = sys.flying || !!stats?.whole;
   if (!sys.rows.length) return null;
   return (
     <>
@@ -41,10 +46,32 @@ export function WorldPick({ sys, listed }: { sys: Sys; listed: boolean }) {
         <option value={OUTSIDE}>The whole system</option>
         {sys.rows.flatMap((r) => [<option key={r.id} value={r.id}>{r.name}</option>, ...r.moons.map((m) => <option key={m.id} value={m.id}>{`   ${m.name}`}</option>)])}
       </select></label>}
-      {seen === OUTSIDE ? <SizesSwitch /> : <button className="small" onClick={() => flyToWorld(OUTSIDE)} title={`Fly out until the whole of ${sys.name} is in view`} data-testid="globe-system-whole">The whole system</button>}
+      {/* (D1243) Also where the camera has been moved out there: back to where all of it is in the picture. (D1244) And the world chosen in Properties is let go. */}
+      <button className="small" disabled={seen === OUTSIDE && whole && s.selection?.kind !== 'star'} onClick={() => flyToWorld(OUTSIDE)} title={`Fly out until the whole of ${sys.name} is in view`} data-testid="globe-system-whole">The whole system</button>
+      {seen === OUTSIDE && <SizesSwitch />}
       {here?.map && here.map !== store.spaceId && <button className="small" onClick={() => openItsMap(here.id)} title={`Open the map of ${here.name}`} data-testid="globe-system-open">Open its map</button>}
       {out && !sys.flying && <button className="small" onClick={() => openOut(sys, out.id)} title={`Open the map “${out.name}” where ${sys.name} is on it`} data-testid="globe-out-open">Open its map</button>}
     </>
+  );
+}
+
+/** (D1251) The maps whose line below has been closed, while the program runs. */
+const leftRough = new Set<string>();
+/**
+ * (D1251) A planet of the planet maker has only the rough ground of its history until its land is made in detail. That is asked
+ * for on its own flat map; here, where the globe shows that ground, it is said and can be asked for too.
+ */
+export function RoughLand() {
+  const s = useStore(), { system: sys, scope, stats } = useGlobe(), [, closed] = useState(0);
+  const here = sys && hereIn(sys), id = sys ? (here?.worn && !sys.flying ? here.map : null) : scope === 'invented' ? s.spaceId : null;
+  const space = id && !leftRough.has(id) ? s.world?.get('map_space', id) : null, sim = space ? simOf(space) : null;
+  if (!space || !sim || stats?.stands || s.mode !== 'world' || !s.simFor(sim, space.id) || s.reliefState(sim) !== 'none' || s.reliefNext?.spaceId === space.id) return null;
+  return (
+    <div className="globe-hint globe-eclipse plan-away" style={{ width: 'fit-content' }} data-testid="globe-rough-land">
+      <span>{here ? `${here.name}’s land is still rough` : 'The land is still rough'}</span>
+      <button className="small" onClick={() => s.makeReliefFor(sim, 'standard', space.id)} title="Works out its land at about 5 km in the background: valleys cut by its rivers, plains filled by what they carry, coasts, shelves and volcanoes. Kept with the project; you can go on meanwhile." data-testid="globe-rough-make">Make the land in detail ({sayMinutes(reliefSeconds('standard', defaultWorkers()))})</button>
+      <button className="small icon-only" onClick={() => { leftRough.add(space.id); closed((n) => n + 1); }} title="Close this note" aria-label="Close this note" data-testid="globe-rough-close"><Icon name="close" size={12} /></button>
+    </div>
   );
 }
 
@@ -117,13 +144,17 @@ export function GlobeWorlds() {
   );
 }
 
-/** A system with nothing in it: said over the globe, with the way to where worlds are added. */
+/** A system with nothing in it: said over the globe, with its first world to add (D1245: here; before, it sent one to Orbits). */
 export function EmptySystem({ sys }: { sys: Sys }) {
+  const page = useStore().pageNow();
   return (
     <div className="globe-loading" data-testid="globe-system-empty">
       <div>{sys.name} has no worlds yet.</div>
-      <div className="muted">Add a star, a planet or a moon in the Orbits view, and you can fly to it here.</div>
-      <button className="small" onClick={() => store.chooseView('orbits')} data-testid="globe-system-orbits">Go to Orbits</button>
+      <div className="muted">Add its first, and it is seen here.</div>
+      {page === 'map' ? <div className="link-actions">
+        <button className="small" onClick={() => store.askBody({ spaceId: sys.id, kind: 'star' })} data-testid="globe-first-star">+ Star</button>
+        <button className="small" onClick={() => store.askBody({ spaceId: sys.id, kind: 'planet' })} data-testid="globe-first-planet">+ Planet</button>
+      </div> : <button className="small" onClick={() => store.jumpTo('map')} data-testid="globe-first-studio">Go to Map Studio</button>}
     </div>
   );
 }

@@ -71,54 +71,65 @@ export function joinStarPoints(sets: { w: number; h: number; x: Float32Array; y:
 /** A star's light from its byte (the stars' files): linear, in the star map's units summed over its texels. */
 export const starLight = (b: number): number => Math.pow(2, (b / 255) * 26 - 16);
 
-/**
- * Loads the Earth, the Moon, the Sun's face and the stars onto the card. `nextFrame` resolves at the next frame (the
- * caller's, so that the page goes on being drawn); `progress` hears how far it has got.
- */
-export async function loadEarth(r: GlobeRenderer, nextFrame: () => Promise<void>, progress: (p: Progress) => void, base = GLOBE_DATA): Promise<void> {
-  const total = 9;
-  let done = 0;
-  const step = (what: string) => progress({ done: ++done, total, what });
-  progress({ done, total, what: 'Reading the pictures' });
-  // (Everything is asked for at once; each is used as it comes.)
-  const day = bitmap(`${base}earth-day-8k.webp`), night = bitmap(`${base}earth-night-8k.webp`), clouds = bitmap(`${base}earth-clouds-8k.webp`);
-  const water = bitmap(`${base}earth-water-4k.png`), moon = bitmap(`${base}moon-4k.webp`), moonH = bytes(`${base}moon-heights-2k.bin`);
+/** What brings pictures: `nextFrame` resolves at the next frame (the caller's, so that the page goes on being drawn), `step` hears what has come. */
+type Bring = [r: GlobeRenderer, nextFrame: () => Promise<void>, step: (what: string) => void, base?: string];
+/** A large picture sent to the card, a slice of rows a frame. */
+async function inSlices([r, nextFrame, step]: Bring, name: string, img: Promise<ImageBitmap>, channels: 'rgb' | 'r', what: string): Promise<void> {
+  const upload = r.uploadSlices(name, await img, channels);
+  while (!(await upload())) await nextFrame();
+  step(what);
+  await nextFrame();
+}
+/** What every globe needs: the stars, the Sun's face, and the Earth small (512 dots across, its clouds in it), for until its own pictures have come (2 steps). */
+export async function loadSky(...on: Bring): Promise<void> {
+  const [r, nextFrame, step, base = GLOBE_DATA] = on, small = bitmap(`${base}earth-face.webp`);
   // (D1040) The sky is the app's own (sky-maker.ts): its glow, its faint stars for every world, and the bright stars
   // in two kinds: the real ones at their true places for the real solar system's worlds, invented ones for the rest.
   const glow = bitmap(`${base}sky-glow.webp`), points = [bytes(`${base}sky-stars.bin`), bytes(`${base}sky-stars-earth.bin`), bytes(`${base}sky-stars-own.bin`)];
   const sun = bitmap('data/solar-textures/2k_sun.jpg');
-  const heights = bytes('data/terrain/earth-4096.bin');
-  const slices = async (name: string, img: Promise<ImageBitmap>, channels: 'rgb' | 'r', what: string) => {
-    const upload = r.uploadSlices(name, await img, channels);
-    while (!(await upload())) await nextFrame();
-    step(what);
-    await nextFrame();
-  };
-  await slices('day', day, 'rgb', 'The Earth by day');
+  const [faint, real, invented] = await Promise.all(points.map(async (f) => decodeStarPoints(await f, inflateInBrowser)));
+  r.starField('stars', await glow, joinStarPoints([faint, real, invented]), { common: faint.x.length, real: real.x.length, invented: invented.x.length });
+  step('The stars');
+  await nextFrame();
+  r.imageTexture('sun', await sun, true, 'repeat');
+  r.imageTexture('earth:small', await small, true, 'repeat');
+  step('The Sun');
+}
+/**
+ * (D1222) The real Earth's own pictures, some 340 MB on the card: only where a world is shown that has them (4 steps). Told back: how many
+ * rows its heights have and how high its highest land is there (km; D1220).
+ */
+export async function loadEarth(...on: Bring): Promise<{ rows: number; top: number }> {
+  const [r, nextFrame, step, base = GLOBE_DATA] = on;
+  // (Everything is asked for at once; each is used as it comes.)
+  const day = bitmap(`${base}earth-day-8k.webp`), night = bitmap(`${base}earth-night-8k.webp`), clouds = bitmap(`${base}earth-clouds-8k.webp`);
+  const water = bitmap(`${base}earth-water-4k.png`), heights = bytes('data/terrain/earth-4096.bin');
+  await inSlices(on, 'day', day, 'rgb', 'The Earth by day');
   // The relief: the app's own heights of land and sea floor, with where water is.
   const grid = await decodeTerrain(await heights, inflateInBrowser);
   await nextFrame();
   const hk = new Float32Array(grid.width * grid.height);
   for (let i = 0; i < hk.length; i++) hk[i] = (grid.data[i] * grid.step) / 1000;
+  await nextFrame();
   const waterTex = r.imageTexture('water', await water, false, 'repeat');
   r.heightNormals('nrm', grid.width, grid.height, hk, R_EARTH, waterTex);
+  // (The water mask has been drawn into the relief; it is not needed again.)
+  r.drop('water');
+  await nextFrame();
+  const high = { rows: grid.height, top: r.heights('high', grid.width, grid.height, hk) };
   step('The relief');
   await nextFrame();
-  await slices('clouds', clouds, 'r', 'The clouds');
-  await slices('night', night, 'r', 'The lights at night');
-  const [faint, real, invented] = await Promise.all(points.map(async (f) => decodeStarPoints(await f, inflateInBrowser)));
-  r.starField('stars', await glow, joinStarPoints([faint, real, invented]), { common: faint.x.length, real: real.x.length, invented: invented.x.length });
-  step('The stars');
-  await nextFrame();
-  await slices('moon', moon, 'rgb', 'The Moon');
+  await inSlices(on, 'clouds', clouds, 'r', 'The clouds');
+  await inSlices(on, 'night', night, 'r', 'The lights at night');
+  return high;
+}
+/** The Moon's, some 55 MB: only for the Earth itself, in whose sky it stands (2 steps). */
+export async function loadMoon(...on: Bring): Promise<void> {
+  const [r, , step, base = GLOBE_DATA] = on, moon = bitmap(`${base}moon-4k.webp`), moonH = bytes(`${base}moon-heights-2k.bin`);
+  await inSlices(on, 'moon', moon, 'rgb', 'The Moon');
   const mh = await decodeMoonHeights(await moonH, inflateInBrowser);
   r.heightNormals('moonNrm', mh.w, mh.h, mh.km, R_MOON, null);
   step('The Moon’s relief');
-  r.imageTexture('sun', await sun, true, 'repeat');
-  step('The Sun');
-  // (The water mask has been drawn into the relief; it is not needed again.)
-  r.drop('water');
-  step('Ready');
 }
 
 /**

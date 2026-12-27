@@ -118,6 +118,8 @@ test('the views of an eclipse: its place under the camera, the star in the middl
   const dark = nextMeeting(own, sys, { on: 3, of: 1 }, T, 1, 5)!, b = aroundAt(own, sys, dark.time);
   assert.deepEqual(meetingFrom(dark, b, 6371), ['space', 'ground']);
   assert.equal(meetingWords(dark, list(2), { name: 'Home' }), 'Total eclipse of Ashen in Home’s shadow');
+  // (D1252) Of two stars: whose light the moon loses.
+  assert.equal(meetingWords(dark, [...list(2), { ...list(2)[0], id: 9, name: 'Vesh B' }], { name: 'Home' }), 'Total eclipse of Ashen: Home hides Vesh from it');
   assert.ok(sound(meetingView(dark, b, same, 6371, 'space')) && sound(meetingView(dark, b, same, 6371, 'ground')));
   const fern = systemRound(system, 6)!, big = nextMeeting(own, fern, { front: 5, back: 1 }, T, 1, 5)!;
   assert.deepEqual(meetingFrom(big, aroundAt(own, fern, big.time), 6371), ['ground']);

@@ -86,3 +86,14 @@ export function starsByDay(a: AirColumn, eye: Vec3, suns: () => ReadonlyArray<{ 
   for (const s of suns()) day = Math.max(day, smooth(-9, -2, Math.asin(clamp(dot(normalize(s.way), up), -1, 1)) / RAD) * smooth(0, 0.03, s.shows));
   return 1 - day * hides;
 }
+
+/**
+ * (D1254) How far day stands over a camera on the ground that looks away from its suns: all of `day` (what the stars lose to it), none
+ * with a sun in the picture, which sets the camera itself, as in a photograph into the sun; evenly between, up to a seventh of
+ * the picture's width beyond its edge. `suns`: where each is from the picture's middle, in the picture's widths (null: behind the
+ * camera), how high it stands (the sine), and its light against the brightest's. `tall`: the picture's height in its widths.
+ */
+export function awayFromSuns(day: number, tall: number, suns: ReadonlyArray<{ at: readonly [number, number] | null; up: number; S: number }>): number {
+  for (const s of suns) if (s.at) day *= 1 - smooth(-0.05, 0, s.up) * smooth(0.003, 0.03, s.S) * (1 - smooth(0, 0.15, Math.max(Math.abs(s.at[0]) - 0.5, Math.abs(s.at[1]) - tall / 2)));
+  return day;
+}

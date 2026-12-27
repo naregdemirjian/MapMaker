@@ -23,7 +23,7 @@ void add; void dot; void cross;
 
 // ---------------------------------------------------------------- the frame as it was made before (D448's, kept as it was)
 // (D1023) The last step, the film and the glow kept, is new for every camera by the user's choice: no part of the frame as before.
-type Before = Omit<Frame, 'glare' | 'starsTrue' | 'meter' | 'light' | 'spill' | 'sun' | 'film' | 'glowKept' | 'meterStar'> & { sun: Omit<Frame['sun'], 'cap' | 'contrast' | 'halo' | 'edge' | 'drown' | 'face'> };
+type Before = Omit<Frame, 'under' | 'glare' | 'starsTrue' | 'meter' | 'light' | 'spill' | 'sun' | 'film' | 'glowKept' | 'meterStar'> & { sun: Omit<Frame['sun'], 'cap' | 'contrast' | 'halo' | 'edge' | 'drown' | 'face'> };
 function frameBefore(o: FrameOptions): Before {
   const { W, H, cam } = o;
   const m = A.moment(o.date);
@@ -116,8 +116,8 @@ function camInShadow(date: Date, fov: number) {
 const WH = { W: 1916, H: 1118 };
 /** What was in a frame before, of a frame now. */
 function old(f: Frame): Before {
-  const { glare, starsTrue, meter, light, spill, sun, film, glowKept, meterStar, ...rest } = f;
-  void glare; void starsTrue; void meter; void light; void spill; void film; void glowKept; void meterStar;
+  const { glare, starsTrue, meter, light, spill, sun, film, glowKept, meterStar, under, ...rest } = f;
+  void glare; void starsTrue; void meter; void light; void spill; void film; void glowKept; void meterStar; void under;
   const { cap, contrast, halo, edge, drown, face, ...s } = sun;
   void cap; void contrast; void halo; void edge; void drown; void face;
   return { ...rest, sun: s };
@@ -199,8 +199,9 @@ test('the eye and true brightness on the Earth and the real planets: the frames 
   const lights: Record<string, LightOptions[]> = { eye: [], true: [] };
   for (const stops of [0, 6, 18]) for (const glare of [0, 1]) for (const trueSky of [false, true]) lights.eye.push(eye(1, { stops, glare, trueSky }));
   for (const stops of [-15, 0, 12]) for (const glare of [1, 3]) lights.true.push({ ...fixed(1, stops), glare, stars: 0.7, lights: 1.3 });
-  // (A real world's light does not spill and drowns no stars: how far it would is no part of its picture.)
-  const told = (f: Frame) => ({ ...f, sun: { ...f.sun, drown: f.sun.drown[0] > 0 ? f.sun.drown : [0, 0] } });
+  // (A real world's light does not spill and drowns no stars: how far it would is no part of its picture. (D1254) Nor is
+  // how far day stands over the camera: the eye goes by it between two frames, and every other number is as it was.)
+  const told = (f: Frame) => ({ ...f, under: undefined, sun: { ...f.sun, drown: f.sun.drown[0] > 0 ? f.sun.drown : [0, 0] } });
   const now: Record<string, Record<string, string>> = {};
   for (const c of realCases(true)) {
     assert.ok(!(c.name in now), `named once: ${c.name}`);
@@ -468,6 +469,12 @@ test("the eye in the dark: it opens until the brightest lit thing shows, no furt
   assert.ok(Math.abs(L.besideStar(0.001, 9) - 9) < 1e-9 && L.besideStar(0.3, 0.1) === 0.3);
   const mid = L.besideStar(0.01, 9);
   assert.ok(mid > 0.01 && mid < 9 && Math.abs(mid - Math.sqrt(0.09)) < 1e-9, `between, evenly: ${mid}`);
+  // (D1254) On the ground by day it opens until the land and the sky there are as bright as by day, some stops at most: over ice, through
+  // a long lens, from space and by night not at all.
+  assert.ok(Math.abs(L.groundOpen(1, 84, L.GROUND.mid / 2) - 1) < 1e-9); assert.equal(L.groundOpen(1, 84, 1e-4), L.GROUND.most); assert.equal(L.groundOpen(1, 84, 0), L.GROUND.most);
+  assert.equal(L.groundOpen(0.5, 84, 1e-4), L.GROUND.most / 2); assert.equal(L.groundOpen(1, 84, 0.25), 0, 'ice');
+  assert.equal(L.groundOpen(0, 84, 1e-4), 0); assert.equal(L.groundOpen(1, 10, 1e-4), 0);
+  const some = L.groundOpen(1, 26, 1e-4); assert.ok(some > 0.3 * L.GROUND.most && some < 0.7 * L.GROUND.most, `evenly between: ${some}`);
   // Easing: quicker to close than to open; there within some seconds; the same in sixty small steps as in one of a second.
   const up1 = L.easeEye(0, 8, 1), down1 = L.easeEye(8, 0, 1);
   assert.ok(up1 > 3 && up1 < 8 && 8 - down1 > up1, `${up1} ${down1}`);

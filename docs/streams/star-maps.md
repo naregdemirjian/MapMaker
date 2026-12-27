@@ -83,6 +83,9 @@ New files of the area are yours too: name them so that it shows.
 - **Galaxy maps** and **the solar system** share the space view with you (the 3D star maps, D110):
   `SpaceView.tsx`, `space-renderer.ts`, `space-view.ts`, `scene.ts` are shared among the three.
 - Both kinds of star map are kept (19 December): the flat ones with borders and the 3D ones.
+- **A wish of Globe view (26 December, from the last look over the globe)**: a solar system of the user's own can be linked to a star of a 3D star map, and the globe
+  then zooms out to it; a star of a star map *with borders* (flat, in light-years) cannot be linked so, and has no place in space for the globe to zoom out to
+  (`src/ui/globe-outward.ts`). If your maps ever get such a link, the globe can follow it.
 
 ## Read first
 

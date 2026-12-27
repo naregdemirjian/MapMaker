@@ -13,6 +13,7 @@ import type { GlobeGround, GlobeHand, GlobePoints, GlobeView } from '../globe3d/
 import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
+import type { FilmAt, ReadyFilm, Shot } from '../globe3d/system-films.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
 import { drawFlatMap, globeMapProblem, mapContentKey, newDrawer, ofMapOpen, playMoment, setMapPlanned, unplanned, type Drawer, type FlatMap, type MapPlanned } from './globe-map.ts';
 import { flatToLonLat, pictureSize, holds, inBox, mapNext } from './globe-boxes.ts';
@@ -27,6 +28,10 @@ import type { PlanetId } from '../globe3d/worlds.ts';
 import { cloudHeight, cloudWidthAsked, ownClouds } from './globe-weather.ts';
 import { bareMap, isEarthMap } from './globe-paint.ts';
 import { systemHere } from './globe-system.ts';
+import { ownSystemOn } from '../domain/own-system.ts';
+import { periodDays } from '../space/own-system.ts';
+import { spaceScene } from '../space/scene.ts';
+import { placeOf } from '../space/space-view.ts';
 import { photoFirst } from './globe-heat.ts';
 import { borderPlayRuns } from './border-play.ts';
 import { looksUnderWay } from './disaster-globe.ts';
@@ -185,6 +190,9 @@ export function showGlobe(box: HTMLElement): void {
   if (view) {
     view.attach(box);
     layOver(box);
+    // (D1244: at the world chosen in Orbits meanwhile.)
+    const sys = systemNow(state.settings.sizes), id = sys ? chosenIn(sys) : undefined;
+    if (id !== undefined && view.at !== null && view.at !== id) view.flyTo(id, true);
     void goOver();
     // (The map may have changed meanwhile, in another studio; and with it the invented planet shown.)
     void refreshInvented().then(() => refreshMap());
@@ -209,7 +217,8 @@ export function globeForMap(): void {
   if (changed || reach !== state.reach) set({ scope, far, reach });
   view?.setReach(reach);
   if (sp && scope !== 'solar') { if (scope !== 'system') lookAsOpened(); if (view) letOthersGo(view, scope === 'invented'); }
-  else if (view) alone(view);
+  // (D1254) The real planets are no map of the user's: the one the globe had before opens anew after them. (An own system seen from outside had its camera set as for a planet alone then, close before its star.)
+  else if (view) { alone(view); openedFor = ''; }
   wearLooks();
   const world = scope === 'earth' ? 'earth' : scope === 'invented' || scope === 'system' ? 'invented' : state.settings.world === 'invented' ? 'earth' : state.settings.world;
   if (changed) view?.set({ mapLook: drawn().mapLook });
@@ -238,7 +247,7 @@ function letOthersGo(v: GlobeView, own: boolean): void {
   if (!sys) alone(v);
   if (openedFor !== here) {
     openedFor = here;
-    forgetSpot();
+    forgetSpot(); forgetSky();
     ++mapJob;
     if (flat.base && !ofMapOpen(flat.base.key)) noMapOn(v);
     if (sys) goInto(v, sys);
@@ -261,7 +270,7 @@ function letOthersGo(v: GlobeView, own: boolean): void {
  */
 function goInto(v: GlobeView, sys: SystemNow): void {
   if (state.settings.world !== 'invented') { set({ settings: { ...state.settings, world: 'invented' }, eclipse: null, eclipseNone: null }); v.set({ world: 'invented' }); }
-  const same = v.at !== null && state.system?.id === sys.on.id, at = sys.home ?? (same ? v.at! : opensAt(sys, places[sys.on.id])), moved = v.at !== at;
+  const same = v.at !== null && state.system?.id === sys.on.id, at = sys.home ?? chosenIn(sys) ?? (same ? v.at! : opensAt(sys, places[sys.on.id])), moved = v.at !== at;
   tellSystem(v, at, !same);
   const map = wornMap(sys, at), spec = map && !v.has(at) ? openSpec(map) : null;
   if (moved || spec) { ++inventedJob; broughtTo = null; }
@@ -305,7 +314,7 @@ function tellSystem(v: GlobeView, at?: number, anew = false): void {
   const sys = systemNow(state.settings.sizes);
   if (sys) {
     v.ringsFor = ringsFor;
-    v.setOwnSystem(sys.told, { home: sys.home, other: anew, looks: looksOf(sys), at: at ?? (v.at === null ? sys.home ?? opensAt(sys, places[sys.on.id]) : undefined) });
+    v.setOwnSystem(sys.told, { home: sys.home, other: anew, looks: looksOf(sys), at: at ?? (v.at === null ? sys.home ?? chosenIn(sys) ?? opensAt(sys, places[sys.on.id]) : undefined) });
     giveFaces(v, sys);
     skyHere(v, sys.outward);
     travelled(v, sys);
@@ -345,8 +354,29 @@ function onTravel(): void {
 const atHome = (): boolean => !state.system || (!!view && state.system.home !== null && view.at === state.system.home && !view.flying && state.system.level === null);
 /** (D1170) Whether what the globe shows is a place on the map open (not so the globe of a solar system's map). */
 export const globeOnMap = (): boolean => !inSpace() && atHome();
-/** (D1170) To a world of the system (or OUTSIDE: to see the whole of it): the camera flies there. */
-export function flyToWorld(id: number): void { view?.flyTo(id); }
+/** (D1170) To a world of the system (or OUTSIDE: to see the whole of it): the camera flies there. (D1244) On the system's own map it is chosen in Properties too, as by a click in Orbits. */
+export function flyToWorld(id: number): void { view?.flyTo(id); choose(id); }
+
+// (D1244) The world the globe is at and the one Properties shows are one. Before, each went its own way: at Tirra Properties
+// still told of the star chosen last; nothing on the globe let go of that (and only then can a star or a planet be added);
+// and "Turn the view around it" did nothing there.
+/** The world chosen in Properties, of the system whose own map is open. */
+const chosenIn = (sys: SystemNow): number | undefined => (sys.on.id === store.spaceId && store.selection?.kind === 'star' ? rowOf(sys.rows, store.selection.id)?.id : undefined);
+/** A world chosen there, or (OUTSIDE) let go; anything else that is chosen stays. */
+function choose(id: number): void {
+  const was = store.selection;
+  if (state.system?.id !== store.spaceId || (was && was.kind !== 'star')) return;
+  if (id > OUTSIDE ? was?.id !== id : was) store.set({ selection: id > OUTSIDE ? { kind: 'star', id } : null });
+}
+/** What brings the system's own map to the world chosen ("Turn the view around it", Find) brings its globe there. */
+let aimed: { map: string; target: unknown } | null = null;
+function followAim(): void {
+  const was = aimed, target = store.camera.target;
+  aimed = { map: store.spaceId, target };
+  if (!host || !view || !target || !was || was.target === target || was.map !== store.spaceId || state.system?.id !== store.spaceId) return;
+  const sys = systemNow(state.settings.sizes), id = sys ? chosenIn(sys) : undefined, st = id === undefined ? undefined : spaceScene(store.seenSpace(sys!.on), store.time).cat?.byId.get(id);
+  if (st && placeOf(st).every((x, i) => Math.abs(x - target[i]) < 1e-6)) flyToWorld(id!);
+}
 /** (D1170) The map of a world of the system opened, as any map is. */
 export function openItsMap(id: number): void { const map = rowOf(state.system?.rows ?? [], id)?.map; if (map && store.world?.get('map_space', map)) store.openMap(map); }
 
@@ -403,9 +433,11 @@ const DAY_MS = 86400000;
 export const globeViewNow = (): unknown => {
   if (!host || !view) return keptView;
   // (D1170) In a solar system, which of its worlds it is a view of (D1191: told from; on a way out that is not where it goes), and whether that is the map open's.
-  const world = view.toldFrom;
-  return state.system && world !== null ? { ...view.view, of: { system: state.system.id, world, home: world === state.system.home } } : view.view;
+  const world = view.toldFrom, moment = ofMoment(state.sky.found?.m.time ?? state.eclipse?.time);
+  return state.system && world !== null ? { ...view.view, ...moment, of: { system: state.system.id, world, home: world === state.system.home } } : { ...view.view, ...moment };
 };
+/** (D1253) The view of an eclipse or passage gone to is one of that moment, and is kept with it: at another the camera would look where nothing stands any more. */
+const ofMoment = (time: number | undefined): { time?: number } => (time !== undefined && Math.abs(state.settings.time - time) < DAY_MS / 2 ? { time: state.settings.time } : {});
 /** (D1170) What the globe looks at in a solar system, by name: another world than the map open's own, or the whole system (null: the map's own world, or no system); (D1185) or the map further out that is seen. */
 export const globeLooksAt = (): string | null => (!host || !view || !state.system || atHome() ? null : (state.system.out.find((o) => o.id === state.system!.level) ?? rowOf(state.system.rows, state.system.at))?.name ?? state.system.name);
 let openAt: unknown = null;
@@ -429,10 +461,11 @@ async function goOver(): Promise<void> {
     openAt = null;
     const A = await loadApi();
     if (view === v && A.soundView(at)) {
-      const { of, ...cam } = at as View & { of?: { system?: unknown; world?: unknown } }, sys = state.system, to = of ? of.world : sys?.home ?? null;
+      const { of, time, ...cam } = at as View & { of?: { system?: unknown; world?: unknown }; time?: unknown }, sys = state.system, to = of ? of.world : sys?.home ?? null;
       // (D1170) At the world of the system it was made at; not where that is no longer there.
       if (sys && to !== v.at) { if (typeof to !== 'number' || (of && of.system !== sys.id) || !v.flyTo(to, true)) return; }
       else if (!sys && of && !(of as { home?: unknown }).home) return;
+      if (typeof time === 'number' && Number.isFinite(time)) { clockSet = true; setGlobe({ time, speed: 0 }); }
       broughtTo = 'saved'; v.goTo(cam as View, true);
       return;
     }
@@ -446,6 +479,7 @@ async function goOver(): Promise<void> {
   const alt = Math.max(600, Math.min(16500, 16500 / Math.pow(2, Math.max(0, o.zoom - 0.5))));
   broughtTo = alt < 16500 ? 'map' : null;
   v.goTo(A.overPlace(o.lon, o.lat, alt, 0, -90), true);
+  hourOfLook();
   // (D447, D1011) An own planet opened the first time, or in a look its star lights: whole and by day, where it does not stay.
   if (state.settings.world === 'invented' && !(v.inventedShown() && lampLit(state.settings.mapLook)) && !staysThere(v)) v.goToPreset('photo', true);
 }
@@ -560,7 +594,9 @@ async function start(): Promise<void> {
     space ??= Object.assign(document.createElement('canvas'), { className: 'globe-space' });
     space.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
     space.dataset.testid = 'globe-space';
-    galaxyWatch ??= onGalaxyPictures(() => view?.redraw());
+    // (D1254: only where the maps of what is far out lie over the globe. While a galaxy's picture is painted, in quiet moments, it tells some fifty times how far it
+    // has come: near a world the picture at rest went soft and sharp again at each, with nothing of the galaxy in it.)
+    galaxyWatch ??= onGalaxyPictures(() => { if (space?.dataset.on === '1') view?.redraw(); });
     // (D1185: the nearby stars read, the system stands among them.)
     onStarsRead(() => { if (view && host) tellSystem(view); });
     // (The map's names are drawn over the globe, on a canvas of their own that lets the pointer through.)
@@ -568,13 +604,13 @@ async function start(): Promise<void> {
     names.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
     names.dataset.testid = 'globe-names';
     layOver(host);
-    view.worlds = skyHand(() => (state.sky.any || state.system ? view : null), (id) => (state.system ? flyToWorld(id) : turnToWorld(id)));
+    view.worlds = skyHand(() => (state.sky.any || state.system ? view : null), (id) => (state.system ? flyToWorld(id) : turnToWorld(id)), () => choose(OUTSIDE));
     await view.load();
     set({ ready: true, progress: null });
     void goOver();
     void refreshInvented().then(() => refreshMap());
     // (D447) The invented planet's pictures follow the project: its relief and ground arrive while the studio is open.
-    dateWatch ??= store.subscribeLive(followMap);
+    dateWatch ??= store.subscribeLive(() => { followAim(); followMap(); });
     storeWatch ??= store.subscribe(() => {
       if (host) wearLooks();
       window.clearTimeout(storeTimer);
@@ -620,6 +656,7 @@ export function setGlobe(change: Partial<GlobeSettings>): void {
   if (Object.keys(own).length) { const d = dressHere(); if (d) { tryLook(d, own, wearLooks); wearLooks(); } }
   if (!Object.keys(patch).length) return;
   const look = state.settings.mapLook, speed = Math.abs(state.settings.speed), world = state.settings.world;
+  if (patch.speed) clockSet = true;
   set({ settings: { ...state.settings, ...patch } });
   if (patch.world !== undefined && patch.world !== world) { keepTried(wearLooks); wearLooks(); }
   // (D1013) A way to be shown chosen on this map is kept for it, the newest last; and is where the other maps start.
@@ -642,7 +679,7 @@ export function setGlobe(change: Partial<GlobeSettings>): void {
     set({ eclipse: null, eclipseNone: null });
     forgetSky();
     void refreshInvented().then(() => refreshMap());
-  } else if (patch.mapLook !== undefined && patch.mapLook !== look) void refreshMap();
+  } else if (patch.mapLook !== undefined && patch.mapLook !== look) { hourOfLook(); void refreshMap(); }
   // (The clock slowed: the sharper picture it waited for.)
   else if (patch.speed !== undefined && speed > CLOCK_SEEN && Math.abs(patch.speed) <= CLOCK_SEEN) void refreshDetail(mapJob);
 }
@@ -723,7 +760,7 @@ async function refreshInvented(): Promise<boolean> {
     if (now.problem) v.setInvented(null);
     return false;
   }
-  if (v.inventedShown() === now.key) { setInvented({ name: now.name, problem: null, waiting: null }); return false; }
+  if (v.inventedShown() === now.key) { setInvented({ name: now.name, ...v.inventedHas(), problem: null, waiting: null }); return false; }
   const job = ++inventedJob;
   setInvented({ name: now.name, problem: null, waiting: 'Laying its pictures on the globe…' });
   await new Promise((r) => setTimeout(r, 30));
@@ -739,7 +776,7 @@ async function refreshInvented(): Promise<boolean> {
   v.setInvented(p);
   v.setHeat(soon === 'late' ? 'waiting' : soon);
   // (A still or a film asked for meanwhile waits for it: the same picture every time.)
-  heatComing = soon !== 'late' ? null : heat.then((h) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) { v.setHeat(h); setInvented({ hot: !!h }); } });
+  heatComing = soon !== 'late' ? null : heat.then((h) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) { v.setHeat(h); setInvented(v.inventedHas()); } });
   // (D1060) Its weather for its clouds, when it comes (its model's results are there already, as a rule).
   v.expectWeather();
   weatherComing = now.weather().then((w) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) { v.setWeather(w?.spec ?? null, w?.key); setInvented({ clouds: !!w }); } }).catch((e) => { console.error(e); if (view === v) v.setWeather(null); });
@@ -761,7 +798,7 @@ async function refreshWorld(v: GlobeView): Promise<boolean> {
     awaitFaces();
     return false;
   }
-  // (D1187) A map of the real Earth: the globe has its pictures from the start.
+  // (D1187) A map of the real Earth: the globe's own pictures of it (brought when first wanted, D1222).
   if (earthMap(map)) {
     ++inventedJob;
     v.layEarth(id);
@@ -773,12 +810,13 @@ async function refreshWorld(v: GlobeView): Promise<boolean> {
   if (!now.ready) { setInvented({ name: now.problem ? '' : name, problem: now.problem, waiting: now.waiting && say(now.waiting) }); return false; }
   const shown = v.has(id) ? v.of(id, () => v.inventedShown()) : '', key = now.key, still = () => job === inventedJob && view === v && v.at === id && systemNow(state.settings.sizes)?.on.id === sys.on.id;
   // (A quick planet's colours by its climate come a moment after the first ones: a world not seen yet waits for them; one that is seen keeps its own where they were thrown out meanwhile, other worlds' having taken their place.)
-  const own = now.last;
+  // (D1241: what of its look a world has is said again where it is come back to: a star or a moon had been said to have none of it, and "Globe look" was without clouds and air.)
+  const own = now.last, has = () => v.of(id, () => v.inventedHas());
   if (!own) {
-    if (shown && sameGround(shown, key)) { setInvented({ name: now.name, problem: null, waiting: null }); return false; }
+    if (shown && sameGround(shown, key)) { setInvented({ name: now.name, ...has(), problem: null, waiting: null }); return false; }
     if (!shown && !v.of(id, () => v.isSeen())) { const t = performance.now(); if (firstColours?.key !== key) firstColours = { key, at: t }; if (t - firstColours.at < COLOURS_WAIT) { setInvented({ name, problem: null, waiting: say('Its colours are being made…') }); window.clearTimeout(colourTimer); colourTimer = window.setTimeout(() => void refreshInvented(), 250); return false; } }
   }
-  if (shown === key) { setInvented({ name: now.name, problem: null, waiting: null }); awaitFaces(); return false; }
+  if (shown === key) { setInvented({ name: now.name, ...has(), problem: null, waiting: null }); awaitFaces(); return false; }
   const job = ++inventedJob;
   setInvented({ name: now.name, problem: null, waiting: say('Laying its pictures on the globe…') });
   await new Promise((r) => setTimeout(r, 16));
@@ -790,8 +828,9 @@ async function refreshWorld(v: GlobeView): Promise<boolean> {
   v.of(id, () => { if (!shown && openMayGlow(map)) v.setHeat('waiting'); v.expectWeather(); });
   if (!(await v.layInvented(id, p)) || !still()) return false;
   const later = <T,>(f: () => T): T | null => (view === v && v.has(id) && v.of(id, () => v.inventedShown()) === key ? v.of(id, f) : null);
-  heatComing = heat.then((h) => { later(() => { v.setHeat(h); }); if (still()) setInvented({ hot: !!h }); });
-  weatherComing = weather.then((w) => v.layWeather(id, key, w?.spec ?? null, w?.key).then(() => { if (still()) setInvented({ clouds: !!w }); }));
+  const told = () => { if (view === v && v.at === id && v.has(id)) setInvented(has()); };
+  heatComing = heat.then((h) => { later(() => { v.setHeat(h); }); told(); });
+  weatherComing = weather.then((w) => v.layWeather(id, key, w?.spec ?? null, w?.key).then(told));
   setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, hot: false, problem: null, waiting: null });
   await Promise.all([heatComing, weatherComing]);
   await faceMade(v, map, p);
@@ -1097,7 +1136,20 @@ export const globeMapInfo = () => ({
 
 /** The time shown: now, or a moment. */
 export function setGlobeTime(time: number): void {
+  clockSet = true;
   setGlobe({ time });
+}
+/** (D1250) Whether the user has set the clock, let it run or gone to a moment: then its hour is the user's. Until then it is nobody's. */
+let clockSet = false;
+/**
+ * (D1250) A look the star lights, over a place that has its night, was a black ball, and "Night lines" by day showed no lines.
+ * While nobody has set the clock, its hour goes to that place's morning ("Night lines": its evening), on the map's own day.
+ */
+function hourOfLook(): void {
+  const look = state.settings.mapLook;
+  if (!view || clockSet || state.settings.speed || lampLit(look) || inSpace() || (state.system && !atHome()) || view.stands) return;
+  const { time } = state.settings, at = view.hourFor(Math.floor(time / DAY_MS) * DAY_MS, look === 'night');
+  if (at !== null) setGlobe({ time: at });
 }
 
 export function goToPreset(p: Preset): void {
@@ -1170,6 +1222,7 @@ export async function goToEclipse(kind: EclipseKind, dir: 1 | -1): Promise<void>
   const A = await loadApi();
   const e = A.findEclipse(kind, state.settings.time, dir);
   if (!e) { set({ eclipseNone: kind === 'solar' ? 'No eclipse of the Sun found within five years.' : 'No eclipse of the Moon found within five years.' }); return; }
+  clockSet = true;
   setGlobe({ time: e.time, speed: 0 });
   view.goTo(A.eclipseView(e, 'space'));
   set({ eclipse: { ...e, from: 'space' }, eclipseNone: null });
@@ -1235,6 +1288,7 @@ export async function goToMeeting(dir: 1 | -1, key: string = state.sky.asked): P
   });
   if (mine !== seeking || view !== v) return;
   if (!m) { set({ sky: { ...state.sky, found: null, says: `None found ${dir > 0 ? 'up to' : 'back to'} the year ${year(until)}.` } }); return; }
+  clockSet = true;
   setGlobe({ time: m.time, speed: 0 });
   const { lon, lat, from: ways } = v.meetingAt(m);
   v.seeMeeting(m, ways[0]);
@@ -1269,10 +1323,10 @@ export async function runSpeedTest(): Promise<void> {
 }
 
 /** A file's name for the world shown and a moment: "globe 2026-12-10 18.00 UTC", "Mars …", or the planet's name. */
-function fileStem(time: number): string {
+function fileStem(time: number, system = false): string {
   const d = new Date(time);
   const pad = (n: number) => String(n).padStart(2, '0');
-  const who = state.system ? (rowOf(state.system.rows, state.system.at)?.name ?? state.system.name).replace(/[\\/:*?"<>|]/g, '') || 'planet' : state.settings.world === 'earth' ? 'globe' : state.settings.world === 'invented' ? (state.invented.name || 'planet').replace(/[\\/:*?"<>|]/g, '') : state.settings.world.replace(/^./, (c) => c.toUpperCase());
+  const who = state.system ? ((!system && rowOf(state.system.rows, state.system.at)?.name) || state.system.name).replace(/[\\/:*?"<>|]/g, '') || 'planet' : state.settings.world === 'earth' ? 'globe' : state.settings.world === 'invented' ? (state.invented.name || 'planet').replace(/[\\/:*?"<>|]/g, '') : state.settings.world.replace(/^./, (c) => c.toUpperCase());
   return `${who} ${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}.${pad(d.getUTCMinutes())} UTC`;
 }
 
@@ -1298,7 +1352,8 @@ export async function saveGlobePicture(W: number, H: number): Promise<void> {
 
 // ---------------------------------------------------------------- films (D448)
 /** What a film is: its camera's path, length (seconds), frames a second, the clock's speed in it, size, file and quality. */
-export interface FilmOptions { path: PathKind; seconds: number; fps: number; speed: number; size: [number, number]; format: VideoFormat; quality: VideoQuality }
+/** (D1253: or one of the ready films of a solar system of the user's own; `past`: the worlds one of them goes past.) */
+export interface FilmOptions { path: PathKind | ReadyFilm; past?: readonly number[]; seconds: number; fps: number; speed: number; size: [number, number]; format: VideoFormat; quality: VideoQuality }
 
 let filmStop = false;
 /** Stops the film being made (nothing is saved). */
@@ -1327,9 +1382,12 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
   const time0 = o.path === 'shadow' ? state.settings.time - (o.seconds * o.speed * 1000) / 2 : state.settings.time;
   await heatComing;
   await weatherComing;
+  await view?.earthHere();
   if (!view) return;
-  const v = view, start = v.beginFilm(o.path, time0, plan.width / plan.height);
+  const ready = o.path === 'past' || o.path === 'year' || o.path === 'eclipse' ? o.path : null, whose = fileStem(time0, ready === 'past' || ready === 'year');
+  const v = view, start = v.beginFilm(ready ? 'still' : o.path as PathKind, time0, plan.width / plan.height);
   if (!start) return;
+  v.canvas.classList.add('filming');
   const file = new MemoryFile();
   const encoder = new VideoFileEncoder(plan, file.write);
   const canvas = Object.assign(document.createElement('canvas'), { width: plan.width, height: plan.height });
@@ -1353,10 +1411,20 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     // (D1186: the sky of the system's own place, where it is still being made; from the first frame on the same one.)
     if (skyWaits()) { filmNote({ prep: 'Making the sky of this place (first time only)…' }); await skyReady(); filmNote({ prep: null, started: performance.now() }); }
     v.skyTurns(0, true);
-    const f = { start, time0, speed: o.speed, fps: o.fps, W: plan.width, H: plan.height, decade, way: 0.85 * o.seconds };
+    let f: Parameters<GlobeView['filmFrame']>[0] = { start, time0, speed: o.speed, fps: o.fps, W: plan.width, H: plan.height, decade, way: 0.85 * o.seconds };
+    const reels = ready ? await readyReels(v, ready, o, time0, plan.width / plan.height) : [];
+    let was: FilmAt = { at: OUTSIDE, left: OUTSIDE, view: v.view }, here = OUTSIDE;
     for (let i = 0; i < total; i++) {
-      if (filmStop || view !== v) throw new Error('Stopped: no film was saved.');
+      if (filmStop || view !== v) throw new Error(STOPPED);
+      if (reels.length && i / o.fps >= reels[0].from - 1e-6) {
+        const reel = reels.shift()!;
+        await filmSees(v, reel);
+        f = { ...f, shot: reel.shot(was), from: reel.from };
+        here = reel.at;
+        filmNote({ prep: null, ...(i ? {} : { started: performance.now() }) });
+      }
       const { at, far, view: seen, time } = v.filmFrame(f, i);
+      if (ready) was = { at: here, left: here, view: seen };
       // (Copied out at once, while the drawing is there to read; the names drawn over it as over the globe.)
       ctx.drawImage(v.canvas, 0, 0);
       farOutOn(ctx, far, plan.width, plan.height);
@@ -1369,14 +1437,92 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
     await encoder.finish();
     const blob = file.blob(plan.format === 'mp4' ? 'video/mp4' : 'video/webm');
     // (D577, feedback-27) "Saved" only once the file is written (in the project's exports, with Show in folder).
-    const saved = await saveToExports('Globe film', `${fileStem(time0)} film.${plan.format}`, blob);
+    const saved = await saveToExports('Globe film', `${whose} film.${plan.format}`, blob);
     filmNote({ running: false, note: !saved ? 'The film could not be saved.' : `${note ? `${note} ` : ''}${store.projectId ? 'Saved' : 'Handed to the browser to save'}: ${o.seconds} seconds, ${plan.width.toLocaleString('en-GB')} × ${plan.height.toLocaleString('en-GB')}, ${megabytes(blob.size)}.` });
   } catch (e) {
     encoder.close();
     filmNote({ running: false, prep: null, note: e instanceof Error ? e.message : String(e) });
   } finally {
+    v.canvas.classList.remove('filming');
     v.endFilm();
   }
+}
+
+// ---------------------------------------------------------------- the ready films of an own system (D1253)
+const STOPPED = 'Stopped: no film was saved.';
+/** A part of a ready film: the film's second at which it begins, where the globe itself goes for it first (and what is said meanwhile), and what it shows. */
+interface Reel { from: number; say: string; go: () => void; at: number; shot: (was: FilmAt) => Shot }
+
+/** The planet whose year a film of the system seen from outside shows, from where the camera is, and how long that is (days). Null: nothing goes round a star. */
+export function filmYear(): { id: number; name: string; days: number } | null {
+  const sys = state.system, own = sys && ownSystemOn(store.world?.get('map_space', sys.id)), id = sys && view ? view.yearOf(sys.at) : null, body = own?.bodies.find((b) => b.id === id);
+  return own && body ? { id: body.id, name: body.name, days: periodDays(own, body) } : null;
+}
+/** Whether a star can be hidden from the ground of the world the camera is at by a moon or a planet near it. */
+export function filmEclipse(): boolean { return !!state.system && !!view?.hasGround() && skyChoices().asked.some(eclipseOfAStar); }
+const eclipseOfAStar = (a: Asked): boolean => a.group === 'Eclipses' && a.pairs.some((p) => 'front' in p);
+
+/** (D1253) The parts of a ready film. The camera's own place, and the clock's, are there again when it ends. */
+async function readyReels(v: GlobeView, ready: ReadyFilm, o: FilmOptions, time0: number, aspect: number): Promise<Reel[]> {
+  const A = await loadApi(), sys = state.system, from = v.filmFrom(), clock = (s: number) => time0 + s * o.speed * 1000;
+  if (!sys || !from) throw new Error('No solar system is shown.');
+  if (ready === 'year') {
+    const y = filmYear();
+    if (!y) throw new Error('No planet goes round a star yet.');
+    return [{ from: 0, say: 'Going out…', at: OUTSIDE, go: () => { v.flyTo(OUTSIDE, true); }, shot: () => v.yearShot(y.id, o.seconds, time0, y.days, aspect) }];
+  }
+  if (ready === 'eclipse') {
+    // (The one the finder has found, or the next: one that hides the star whole or leaves a ring, if there is any in thirty years.)
+    const { asked } = skyChoices(), pairs = asked.filter(eclipseOfAStar).flatMap((a) => a.pairs), have = state.sky.found?.m, go = () => !filmStop && view === v;
+    const next = (types: readonly string[], years: number) => findMeeting((p, t0, d, n) => {
+      let m = v.meetingOf(p, t0, d, n);
+      for (let k = 0; m && k < 400; k++) {
+        const film = types.includes(m.type) ? v.filmable(m) : null, left = n - Math.abs(m.time - t0) / 31_557_600_000;
+        if (film) return film;
+        m = left > 0 && m.type !== 'transit' ? v.meetingOf(p, m.time + 3_600_000, d, left) : null;
+      }
+      return null;
+    }, pairs, time0, 1, go, { years, ms: 5000 });
+    filmNote({ prep: 'Looking for an eclipse…' });
+    const m = (have && v.filmable(have)) ?? (await next(['total', 'annular'], 30)).m ?? (await next(['total', 'annular', 'partial'], 1000)).m;
+    if (!go()) throw new Error(STOPPED);
+    if (!m) throw new Error('No eclipse of a star is seen from here.');
+    return [{ from: 0, say: 'Going to the eclipse…', at: from.at, go: () => { v.set({ time: m.time }); v.seeMeeting(m, 'ground', true); }, shot: () => v.eclipseShot(m, o.seconds)! }];
+  }
+  const ids = A.filmOrder((o.past ?? []).filter((id) => rowOf(sys.rows, id)), from.at);
+  if (!ids.length) throw new Error('No world is ticked.');
+  return A.filmLegs(ids, o.seconds, from.at).map((leg, i) => ({
+    from: leg.from, say: `Going to ${rowOf(sys.rows, leg.id)!.name}…`, at: leg.id, go: () => { if (v.at !== leg.id) v.flyTo(leg.id, true); },
+    // (From where the camera is, then from where each part ended.)
+    shot: (was) => v.legShot(leg, i ? was : from, clock, aspect),
+  }));
+}
+/** The globe goes where a part of a ready film begins, and is drawn there until all that is seen of it has come: its ground, its air and clouds, the sky. */
+async function filmSees(v: GlobeView, reel: Reel): Promise<void> {
+  filmNote({ prep: reel.say });
+  v.filmRests(reel.go);
+  const t0 = performance.now(), drawn = v.drawn;
+  let calm = t0;
+  for (;;) {
+    await new Promise((r) => window.setTimeout(r, 80));
+    if (filmStop || view !== v) throw new Error(STOPPED);
+    // (A hand on the globe meanwhile, or another world chosen: back to the film's.)
+    if (v.at !== reel.at) reel.go();
+    const waits = state.invented.waiting ?? finerSoon(v), now = performance.now();
+    if (waits && state.film.prep !== waits) filmNote({ prep: waits });
+    // (Quiet for so long that a ground just made, which is asked for up to 0.4 s later, would be on its way.)
+    if (waits || !v.resting || !v.settled() || v.drawn <= drawn) calm = now;
+    if (now - t0 > 600_000 || now - calm > 700) break;
+  }
+  await heatComing;
+  await weatherComing;
+  v.filmGoesOn();
+}
+
+/** What the world the camera is at still waits for though it is shown already: its land in detail being read, or the colours of that (the coarse ones of its history meanwhile). Null: nothing. */
+function finerSoon(v: GlobeView): string | null {
+  const sys = systemNow(state.settings.sizes), map = sys && v.at !== null ? wornMap(sys, v.at) : null, space = map ? store.world?.get('map_space', map) : null, def = space ? simOf(space) : null;
+  return space && def && (store.reliefState(def) === 'loading' || store.groundMaking(def)) ? `${space.name}: its colours are being made…` : null;
 }
 
 /** For the studio's tests: the globe's frames drawn so far (a new one has been drawn when this has grown). */

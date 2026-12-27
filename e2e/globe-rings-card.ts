@@ -18,18 +18,18 @@ export async function ringsOnCard(page: Page, out: string, log: (...a: unknown[]
     await page.evaluate(() => (window as any).__globe.renderer.sync());
     await wait(600);
   };
-  /** The canvas alone, kept; how much of it has the rings' colour (percent). */
-  const picture = async (name: string): Promise<number> => {
+  /** The canvas alone, kept; how much of it has the rings' colour (percent): their green so many times as strong as red and as blue. */
+  const picture = async (name: string, by = 1.35): Promise<number> => {
     const bare = await page.addStyleTag({ content: '[data-testid=globe-panel] * { visibility: hidden !important } [data-testid=globe-panel] [data-testid=globe-canvas] { visibility: visible !important }' });
     const shot = (await T('globe-canvas').screenshot({ path: join(out, `${name}.png`) })).toString('base64');
     await bare.evaluate((e) => (e as HTMLElement).remove());
-    return page.evaluate(async (b64) => {
+    return page.evaluate(async ([b64, by]) => {
       const img = new Image(); await new Promise((r, j) => { img.onload = r; img.onerror = j; img.src = `data:image/png;base64,${b64}`; });
       const c = new OffscreenCanvas(img.width, img.height), x = c.getContext('2d')!; x.drawImage(img, 0, 0);
       const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 40 && d[i + 1] > 1.35 * d[i] && d[i + 1] > 1.35 * d[i + 2]) n++;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 40 && d[i + 1] > by * d[i] && d[i + 1] > by * d[i + 2]) n++;
       return (400 * n) / d.length;
-    }, shot);
+    }, [shot, by] as const);
   };
   const shut = async () => { if (await T('globe-sheet-close').count()) await T('globe-sheet-close').click(); };
   // (The list of the worlds stands open beside the globe since the flight: open again at the end, as the pictures after this are as wide as it leaves them.)
@@ -63,16 +63,17 @@ export async function ringsOnCard(page: Page, out: string, log: (...a: unknown[]
   if (!spot) { fail('no place of the ground to press'); return; }
   await page.mouse.click(spot[0], spot[1]);
   await T('globe-stand-here').click({ timeout: 60000 }); await rest(w.b, true);
-  const ground = await picture('rings-ground');
+  // (D1254: by day the eye is open there for the land and the sky, and the rings stand paler in a bright sky: more of them is asked for, of a paler green. Nothing else there is green.)
+  const ground = await picture('rings-ground', 1.15), open = await page.evaluate(() => (window as any).__globe.light().eyeStops as number);
   await T('globe-leave-ground').click(); await rest(w.b);
   const back = await page.evaluate((p) => { const v = (window as any).__globe; return { off: Math.hypot(...[...v.view.pos].map((x: number, i: number) => x - p[i])) / Math.hypot(...p), sizes: v.settings.sizes as string }; }, came);
   await page.evaluate((i) => (window as any).__globe.flyTo(i, true), -1); await rest(-1); await T('globe-sizes-true').click(); await rest(-1);
   if (list) { await T('globe-open-worlds').click(); await T('globe-worlds-list').waitFor({ timeout: 30000 }); await rest(-1); }
   const looks = JSON.stringify(kept);
-  log(`rings given to one planet of the system: their colour on ${none.toFixed(2)}% of its picture before, ${near.toFixed(1)}% after; from outside, among the others drawn large, ${afar.toFixed(2)}%; from its ground (${spot[2].toFixed(0)}° off its equator) ${ground.toFixed(1)}%; back up ${(100 * back.off).toFixed(2)}% from where it was; ${((Date.now() - from) / 1000).toFixed(0)} s in all`);
+  log(`rings given to one planet of the system: their colour on ${none.toFixed(2)}% of its picture before, ${near.toFixed(1)}% after; from outside, among the others drawn large, ${afar.toFixed(2)}%; from its ground (${spot[2].toFixed(0)}° off its equator, the eye open by ${open.toFixed(1)} stops) ${ground.toFixed(1)}%; back up ${(100 * back.off).toFixed(2)}% from where it was; ${((Date.now() - from) / 1000).toFixed(0)} s in all`);
   if (none > 0.05 || near < 3) fail('a planet\'s own rings are not in its picture');
   if (afar < 0.02) fail('a planet\'s own rings are not seen from outside');
-  if (ground < 1) fail('a planet\'s own rings are not in the sky from its ground');
+  if (ground < 4) fail('a planet\'s own rings are not in the sky from its ground');
   if (back.off > 0.01 || back.sizes !== 'enlarged') fail(`"Back up" does not lead back to where one was: ${JSON.stringify(back)}`);
   if (!(kept.b as any)?.rings || (kept.b as any).ringColour !== GREEN || (kept.a !== null && (kept.a as any).rings)) fail(`the look is not that planet's alone: ${looks}`);
 }

@@ -6,9 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALLS_TWIN, DEEP_TWIN, FINAL_SUNS_FS, PLAIN_OF,
   airShader, compositeShader, scenePictures, switched, SCENE_PARTS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, STARS_FS, STARS_VS,
-  METER_FS, BALL_FS, FULLSCREEN_VS, type SceneKind,
+  METER_FS, BALL_FS, SHADES_FS, FULLSCREEN_VS, type SceneKind,
 } from '../src/globe3d/shaders.ts';
-import { GlobeRenderer, sceneOf } from '../src/globe3d/renderer.ts';
+import { GlobeRenderer, lowSuns, sceneOf } from '../src/globe3d/renderer.ts';
 import { makeFrame, lookAt } from '../src/globe3d/scene.ts';
 import { EARTH, PLANETS, earthWorn, inventedWorld } from '../src/globe3d/worlds.ts';
 
@@ -23,7 +23,7 @@ const KINDS = Object.keys(SCENE_PARTS) as SceneKind[];
 test('no program of the globe reads more than 16 pictures, the most Direct3D allows (D437): every kind of world\'s', () => {
   const programs: Record<string, string[]> = {
     trans: [FULLSCREEN_VS, TRANSMITTANCE_FS], ms: [FULLSCREEN_VS, MULTISCAT_FS], normals: [FULLSCREEN_VS, NORMALS_FS],
-    down: [FULLSCREEN_VS, DOWN_FS], up: [FULLSCREEN_VS, UP_FS], final: [FULLSCREEN_VS, FINAL_FS], 'final (suns)': [FULLSCREEN_VS, FINAL_SUNS_FS], stars: [STARS_VS, STARS_FS], meter: [FULLSCREEN_VS, METER_FS], ball: [FULLSCREEN_VS, BALL_FS],
+    down: [FULLSCREEN_VS, DOWN_FS], up: [FULLSCREEN_VS, UP_FS], final: [FULLSCREEN_VS, FINAL_FS], 'final (suns)': [FULLSCREEN_VS, FINAL_SUNS_FS], stars: [STARS_VS, STARS_FS], meter: [FULLSCREEN_VS, METER_FS], ball: [FULLSCREEN_VS, BALL_FS], shades: [FULLSCREEN_VS, SHADES_FS],
   };
   for (const k of KINDS) { programs[`air (${k})`] = [FULLSCREEN_VS, airShader(k)]; programs[`scene (${k})`] = [FULLSCREEN_VS, compositeShader(k)]; }
   for (const [name, [vs, fs]] of Object.entries(programs)) {
@@ -72,7 +72,7 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
   // that part, and reads its pictures and the one of the clouds with height (D1087: from afar the clouds are drawn from the
   // same picture by the same lines, height or no height). The real Earth's kind has no twin, and keeps its own fine shapes
   // (D1061).
-  for (const k of ['earth', 'planet', 'invented', 'hot', 'all', 'inventedSuns', 'hotSuns'] as SceneKind[]) for (const gone of ['cloudsDeep', 'cloudLow', 'cloudSaid', 'cloudWind', 'cloudLit', 'cloudDeepAt', 'cloudCells2', 'u_cloudsHigh', 'u_cloudDots']) assert.ok(!compositeShader(k).includes(gone) && !airShader(k).includes(gone), `the ${k} programs hold no ${gone}`);
+  for (const k of ['earth', 'planet', 'invented', 'hot', 'all', 'inventedSuns', 'hotSuns'] as SceneKind[]) for (const gone of ['cloudsDeep', 'cloudLow', 'cloudSaid', 'cloudWind', 'cloudLit', 'cloudDeepAt', 'u_cloudsHigh', 'u_cloudDots']) assert.ok(!compositeShader(k).includes(gone) && !airShader(k).includes(gone), `the ${k} programs hold no ${gone}`);
   assert.deepEqual(Object.keys(DEEP_TWIN).sort(), ['all', 'hot', 'hotBalls', 'hotSuns', 'hotSunsBalls', 'invented', 'inventedBalls', 'inventedSuns', 'inventedSunsBalls']);
   for (const [k, twin] of Object.entries(DEEP_TWIN) as Array<[SceneKind, SceneKind]>) {
     const left = k === 'all' ? ['DETAIL'] : [], without = k === 'all' ? ['u_detail'] : [];
@@ -102,7 +102,7 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
   assert.ok(!FINAL_FS.includes('u_glareN') && FINAL_SUNS_FS.includes('u_glareN'));
   // (D1135) The bodies round a world are in their own kinds alone, each of those its kind with that part: a world without
   // neighbours is given no line of them.
-  for (const k of KINDS) for (const kept of ['uniform Bodies', 'keptOn', 'nightLight', 'ringGlow', 'shadeBall', 'ballsAt', 'ringLitBy']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('BALLS'), `${kept} in ${k}`);
+  for (const k of KINDS) for (const kept of ['uniform Bodies', 'keptOn', 'nightLight', 'ringGlow', 'shadeBall', 'ballsAt']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('BALLS'), `${kept} in ${k}`);
   assert.deepEqual(Object.keys(BALLS_TWIN).sort(), ['cities', 'citiesSuns', 'hot', 'hotSuns', 'invented', 'inventedSuns', 'planet']);
   // (D1187) A world that wears the real Earth is an invented planet's kind with its cities' lights, and no other of those holds a line of them.
   for (const [k, one] of [['cities', 'invented'], ['citiesSuns', 'inventedSuns'], ['citiesBalls', 'inventedBalls'], ['citiesSunsBalls', 'inventedSunsBalls']] as Array<[SceneKind, SceneKind]>) assert.deepEqual(SCENE_PARTS[k].filter((x) => x !== 'LIGHTS'), SCENE_PARTS[one], `${k} is ${one} with the cities`);
@@ -171,6 +171,107 @@ test('a frame is drawn by its kind of world\'s program: the Earth\'s, a real pla
   // A frame that asks for what only the program with everything holds: a made-up world, the sharper picture of one place.
   for (const kind of [1, 2, 3, 4]) assert.equal(sceneOf({ ...earth, planet: { ...earth.planet, kind } }), 'all');
   assert.equal(sceneOf({ ...earth, detail: { box: [0, 0, 10, 10], night: false } }), 'all');
+});
+
+test('land throws shadows at a low star, seen from close by, and at no other time (D1220)', () => {
+  // Every kind of world with heights on the card reads them (from the stars' picture: none reads a picture more), and no real planet's.
+  for (const k of KINDS) for (const kept of ['g_shade', 'g_high', 'u_shades']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('RELIEF'), `${kept} in ${k}`);
+  // Their own program: one picture, read by a copy of a size asked for (in a loop the card cannot tell it), and no loop the card's compiler could write out.
+  assert.deepEqual(pictures(SHADES_FS), ['u_high']);
+  assert.ok(!/\btexture\(/.test(SHADES_FS) && !/#\s*(ifdef|ifndef|else|endif)/.test(SHADES_FS));
+  for (const m of SHADES_FS.matchAll(/for \(int \w+ = 0; \w+ < (\w+);/g)) assert.ok(m[1].startsWith('u_'), `a loop to ${m[1]}`);
+  const own = inventedWorld({ name: 'Own', R: 6371, tiltDeg: 10, dayHours: 24, yearDays: 365, au: 1, locked: false, pressureBar: 1, gravityEarth: 1, scaleHeightKm: 8 });
+  const tex = {} as WebGLTexture, high = { tex, cell: 9.77, top: 6, tall: 1 }, deg = Math.PI / 180;
+  // The star so high over the place under the camera, from so far up.
+  const frame = (up: number, km = 410, more: Record<string, unknown> = {}) => makeFrame({ W: 1916, H: 1118, cam: lookAt([0, -(6371 + km), 0], [0, 0, 0], [0, 0, 1], 40), date: new Date('2026-06-21T12:00:00Z'), world: own, high,
+    sunAt: [Math.cos(up * deg), -Math.sin(up * deg), 0], textures: {}, ...more });
+  assert.deepEqual([90, 60, 40, 5, -5, -40, -90].map((up) => lowSuns(frame(up)).length), [0, 0, 1, 1, 1, 0, 0], 'none at noon, none at night');
+  assert.deepEqual([410, 3000, 20000, 40000].map((km) => lowSuns(frame(5, km)).length), [1, 1, 0, 0], 'none from afar');
+  assert.ok(!lowSuns(frame(5, 410, { high: undefined })).length && !lowSuns(frame(5, 410, { look: { relief: 0 } })).length, 'none without heights, or without its relief');
+  // (A second sun that is low throws them where the first stands high: the first is reckoned with it.)
+  const two = { ...frame(90), suns: { lights: [{ to: [Math.cos(5 * deg), -Math.sin(5 * deg), 0], ang: 0.01 }] } } as unknown as ReturnType<typeof frame>;
+  assert.equal(lowSuns(two).length, 2);
+  // The Earth's frames carry its heights and a real planet's none.
+  assert.ok('high' in frame(5, 410, { world: EARTH }) && !('high' in frame(5, 410, { world: PLANETS[0] })));
+});
+
+test('water, ice and snow mirror a star each in its own way, and the glint close by does not close the eye (D1221)', () => {
+  for (const k of KINDS) {
+    const src = compositeShader(k), has = SCENE_PARTS[k].includes('RELIEF');
+    // Every world with a ground of its own; a real planet's (a picture alone) as it was. Read from the ground's own colour: no picture more.
+    for (const said of ['vec3 shineOf(', 'float shineAt(', 'float roughFor(']) assert.equal(src.includes(said), has, `${said} in ${k}`);
+    // The star's picture in the water close by is left out of what the eye sets itself by, once in each way of lighting.
+    assert.equal((src.match(/if \(water > 0\.5\) g_sky \+= near \* /g) ?? []).length, has ? 1 : 0, k);
+    // Never a power of a number that may lie a hair under 0 (D1085).
+    if (has) for (const m of src.slice(src.indexOf('vec3 shadeGround(')).matchAll(/pow\(([^;]*?), 5\.0\)/g)) assert.match(m[1], /^max\(|^1\.0 - (clamp|min)\(/, `${k}: ${m[1]}`);
+  }
+  // From afar the sea is as rough as it was, whatever the look asks; close by calmer.
+  assert.match(compositeShader('invented'), /mix\(u_glintRough, 0\.160, near\)/);
+  assert.match(compositeShader('invented'), /float near = 1\.0 - smoothstep\(0\.3, 1\.2, length\(u_pC \+ x\) \/ u_Rg\);/);
+});
+
+test('no star is seen through lit air, and what lies before the sky takes its stars out of the eye\'s measure with it (D1223)', () => {
+  for (const k of KINDS) {
+    const src = compositeShader(k), from = src.indexOf('vec3 col = S + T * Lb;'), rule = src.slice(from, src.indexOf('g_sky *= 1.0 - lost;', from));
+    // Dots of the sky alone (a body, the ground and a star's face stay), and the upper air's own faint light hides none.
+    assert.ok(from > 0 && rule.includes('if (h.what == 0 && inAir(h)) {') && rule.includes('S - u_airglow * 9.0 * sqrt(u_Rg)') && rule.includes('col -= lost * T * g_sky;'), k);
+    const parts = SCENE_PARTS[k];
+    assert.equal(src.includes('g_sky *= 1.0 - hides;'), parts.includes('CLOUDS'), `clouds in ${k}`);
+    if (parts.includes('RINGS') && !parts.includes('FACES')) assert.ok(src.includes('g_sky *= 1.0 - ring.a;'), `rings in ${k}`);
+  }
+});
+
+test('a star\'s spots have a ragged heart and threads round it, finer than the picture\'s dots never, and one rule for one sun and several (D1224, D1228)', () => {
+  for (const k of KINDS) {
+    const src = compositeShader(k), parts = SCENE_PARTS[k];
+    assert.equal((src.match(/skinOf\(n, at, px, /g) ?? []).length, parts.includes('SUNS') ? 2 : parts.includes('STAR_FACE') ? 1 : 0, k);
+    if (!parts.includes('STAR_FACE')) continue;
+    const skin = src.slice(src.indexOf('vec2 skinOf('), src.indexOf('vec3 shadeStar('));
+    // Each of its two sets of threads fades by how many of the picture's dots one is wide.
+    assert.ok(skin.includes('(1.0 - smoothstep(0.25, 0.6, (i == 3 ? 17.0 : 38.0) * dots))'), k);
+    // (D1228) The noise is called at one place, in a loop that ends at what the star asks for: Direct3D writes it out at every call, and seven were a third
+    // of the program Windows prepares when a planet opens.
+    assert.equal((skin.match(/gnoise\(/g) ?? []).length, 1, k);
+    assert.ok(skin.includes('for (int i = sp.w > 0.0 ? 0 : 5, all = fine > 0.0 ? 7 : 5; i < all; i++) {'), k);
+    // The nearest spot is found in a loop that ends at a uniform, and drawn once after it.
+    assert.ok(!/for \([^]*?skinOf\([^]*?\}/.test(src.slice(src.indexOf('vec3 shadeStar('), src.indexOf('vec2 skin = '))), k);
+  }
+});
+
+test('every world\'s rings are drawn by one rule, soft by the dots of the picture: over the world, as a shadow on it, and in its shadow (D1225)', () => {
+  for (const k of KINDS) {
+    const src = compositeShader(k), has = SCENE_PARTS[k].includes('RINGS');
+    for (const said of ['vec4 ringsOver(', 'float ringLitBy(', 'float ringSlant(', 'vec4 ringAt(']) assert.equal(src.includes(said), has, `${said} in ${k}`);
+    if (!has) continue;
+    // No edge cut dot by dot, no picture of a ring read at its finest from afar, and the planet's own shadow on them reckoned with a straight edge (a Sun
+    // as small as Saturn's behind so large a ball takes more digits than a card has).
+    assert.ok(!/rr > u_ring\.x|texture\(u_ringTex/.test(src), k);
+    assert.equal((src.match(/\bringShade\(u_pole, /g) ?? []).length, 1, k);
+    const lit = src.slice(src.indexOf('float ringLitBy('), src.indexOf('vec4 ringAt('));
+    assert.ok(!lit.includes('discCover(') && lit.includes('sqrt(max(1.0 - t * t, 0.0))'), k);
+  }
+  // Saturn's own colours (its picture's) for Saturn; another world's in the colour chosen.
+  assert.match(compositeShader('planetBalls'), /u_hasRingTex > 0\.5 && u_ringTint < 0\.5 \? vec3\(-1\.0\) : u_ringCol/);
+  // (D1227) ...and each program asks for them once for a dot: written out twice, Windows' compiler took a fifth longer.
+  for (const k of KINDS) if (SCENE_PARTS[k].includes('RINGS')) assert.equal((compositeShader(k).match(/= ringAt\(/g) ?? []).length, 1, k);
+});
+
+test('small clouds close in stand in no rows and are no balls: each size of lumps in a lattice of its own turn, its space bent (D1226)', () => {
+  const src = compositeShader('inventedDeep');
+  // The turn (a sixth of a round, columns as GLSL writes them): after six it stands as at first, so a slope summed on the way comes out on the planet's own axes.
+  const c = src.match(/const mat3 CLOUD_TURN = mat3\(([^)]*)\);/)![1].split(',').map(Number), turn = [0, 1, 2].map((r) => [c[r], c[3 + r], c[6 + r]]);
+  const times = (a: number[][], b: number[][]) => a.map((row) => [0, 1, 2].map((k) => row.reduce((sum, v, i) => sum + v * b[i][k], 0)));
+  const turned = [turn]; for (let k = 1; k < 6; k++) turned.push(times(turn, turned[k - 1]));
+  turned[5].forEach((row, r) => row.forEach((v, k) => assert.ok(Math.abs(v - (r === k ? 1 : 0)) < 1e-5, `after six turns: ${row}`)));
+  // No two of the five sizes, nor any of them and the planet's own axes, have an axis nearer than 15 degrees to one of the other's.
+  for (let k = 0; k < 5; k++) for (const row of turned[k]) assert.ok(Math.max(...row.map(Math.abs)) < Math.cos((15 * Math.PI) / 180), `${k + 1} turns: ${row}`);
+  // One rule for the clouds with height and the flat ones (the real Earth's close in), and no lump of either is asked for in an unbent space.
+  assert.match(src, /cloudCells\(cloudBent\(q\), d\)\.x/);
+  for (const k of KINDS) if (SCENE_PARTS[k].includes('CLOUDS')) {
+    const s = compositeShader(k), fine = s.slice(s.indexOf('float cloudFine('), s.indexOf('float cloudFine(') + 2600);
+    assert.equal((fine.match(/cloudLump\(/g) ?? []).length, 1, `${k}: written out once, in a loop whose end is told`);
+    assert.ok(!/q\.yzx \* 2\.4/.test(s), `${k}: a lattice along the axes of the one before`);
+  }
 });
 
 test('an invented planet\'s clouds have their height close in alone, and by the dots of the picture shown (D1087)', () => {

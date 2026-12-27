@@ -1965,6 +1965,9 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .globe-where { background: var(--over-soft); padding: 4px 8px; border-radius: 3px; }
 .globe-box { position: absolute; inset: 0; }
+/* (D1254) While a film is made: its frames in their own shape (they were pulled to the panel's), without the live names and lines over them. */
+.globe-canvas.filming { object-fit: contain; }
+.globe-canvas.filming ~ canvas { visibility: hidden; }
 .globe-plan { position: absolute; pointer-events: none; }
 .globe-hud { position: absolute; pointer-events: none; color: var(--text); font-size: 12px; text-shadow: var(--text-over); }
 .globe-hud button { pointer-events: auto; }

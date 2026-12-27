@@ -19,6 +19,14 @@ December 2026 a planet of two suns took 4 to 5.6 times one star's here where Win
 and 1.5 on Windows. The text is not letter for letter the browser's own translation. Run them one after the other (it
 does): several at once slow each other down unevenly.
 
-**To find what weighs**: leave a part out in a copy of `shaders.ts` and time it again. What cost most in D1122: code in a loop
+**Judge by the instructions, not by the seconds** (D1228): the count here is the one Windows comes to (4,824 against 4,873), and
+the seconds follow it there; here they wander by a fifth, and once hid that a program had grown by a fifth. A kind in capitals
+(`SHADES_FS`) counts that program. Windows' own seconds, before and now on one machine: `[globe: prepare <commit>]` in a commit's
+message and the Windows check (`e2e/globe-prepare-card.ts`; two whole runs of the check cannot be laid side by side, their
+machines differ by half).
+
+**To find what weighs**: `python3 -I weigh.py <scratch folder> scene-invented` compiles the program once without each of its longest
+functions and says how many instructions are gone (a minute). What cost most in D1228: the noise called at seven places for a star's
+spots and grain, 2,000 of 4,824 instructions; at one place in a loop, 450. What cost most in D1122: code in a loop
 that the compiler writes out once for each turn (a fixed end such as `i < 4`; an end that is a uniform keeps it a loop), large
 functions called at several places (each call is written out in full: `cloudFine`, `gnoise`), loops within loops.

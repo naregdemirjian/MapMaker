@@ -143,7 +143,9 @@ export function roundAbout(sp: Space, w: World, st: Stand, time: number): { worl
   const k = w.R / st.R, at = sp.places(time), all = discsOf(sp, time), S = lightIn(sp, st.at, time);
   const put = (p: Vec3): Vec3 => toOwn(st.globe, scale(sub(p, st.at), k));
   const lamps = sp.stars.flatMap((x) => { const d = all.find((o) => o.id === x.id); return d ? [{ x, d, km: Math.max(len(sub(d.at, st.at)), d.R) }] : []; });
-  const shares = lightShares(S, lamps.map((l) => ({ lightSun: l.x.lightSun, km: l.km })));
+  // (D1248) With sizes enlarged each star shines as large as it is shown, its surface as bright as its own: by its own light
+  // over its enlarged disc a star like the Sun beside a red giant was a dull grey ball, and its planets were lit by the other.
+  const shares = lightShares(S, lamps.map((l) => ({ lightSun: l.x.lightSun * (sp.starR ? (l.d.R / starRadiusKm(l.x.lightSun, l.x.teffK)) ** 2 : 1), km: l.km })));
   const suns: Sun[] = lamps.map(({ x, d }, i) => ({ id: x.id, name: x.name, at: put(d.at), R: d.R * k, teffK: x.teffK, lightSun: x.lightSun, massSun: x.massSun ?? massOfLight(x.lightSun), seed: x.seed, S: shares[i] })).sort((a, b) => b.S - a.S);
   const free = (d: Disc) => all.every((o) => o === d || len(sub(o.at, d.at)) >= o.R + d.R || (!o.star && (o.R < d.R || (o.R === d.R && o.id > d.id))));
   const glow = (p: Vec3): number => 1 / suns.reduce((m, s) => m + s.S * (Math.max(len(s.at), s.R) / Math.max(len(sub(s.at, p)), s.R)) ** 2, 0);
@@ -193,12 +195,14 @@ export interface Stage { full: number | null; small: number[] }
  * flight its weight goes over to the other). Every other world that is `ready` is drawn in full too, but by itself into a
  * picture of a few dozen dots that its ball wears (`most` of them, the largest). So the two look alike where one takes the
  * other's place, and the rule needs no memory: it goes by where the camera is alone, on a flight turned about too.
+ * (D1240) `laid`: whether its own ground is on the card. One that is still awaited (a system opened at it, D1014) can be drawn in full as the plain
+ * ball it is, but has no picture for its ball: from another world it is seen as from afar.
  */
-export function stageOf(dots: ReadonlyMap<number, number>, ready: (id: number) => boolean, focus: { from: number; to: number; share: number }, most = 2): Stage {
+export function stageOf(dots: ReadonlyMap<number, number>, ready: (id: number) => boolean, focus: { from: number; to: number; share: number }, most = 2, laid: (id: number) => boolean = ready): Stage {
   const e = focus.from === focus.to ? 1 : ease(focus.share), weight = (id: number) => 1 + (id === focus.from ? 1 - e : 0) + (id === focus.to ? e : 0);
   const there = [...dots].filter(([id, r]) => r >= 1 && ready(id)).map(([id, r]) => ({ id, r, w: r * weight(id) })).sort((a, b) => (a.w === b.w ? a.id - b.id : a.w > b.w ? -1 : 1));
   const full = there.length && there[0].r >= FULL_FROM ? there[0].id : null;
-  return { full, small: there.map((x) => x.id).filter((id) => id !== full).slice(0, most) };
+  return { full, small: there.map((x) => x.id).filter((id) => id !== full && laid(id)).slice(0, most) };
 }
 
 // ---------------------------------------------------------------- the flight
@@ -769,10 +773,14 @@ export function pressedOn(c: Cam, W: number, H: number, discs: readonly Disc[], 
   // (A moon before or beside its planet's disc is meant when the pointer is on it, small as it is.)
   return by?.id ?? hit?.id ?? null;
 }
-/** Whether a body stands before a place as the camera sees it. */
+/**
+ * Whether a body stands before a place as the camera sees it. (From afar its outermost fiftieth hides nothing: a world whose middle is
+ * just behind the edge is half seen still. (D1254) From near its ground so much less: from the ground, worlds up to 11° under
+ * the horizon had their names written on the land.)
+ */
 export function hidden(eye: Vec3, p: Vec3, discs: readonly Pick<Disc, 'at' | 'R'>[], but?: Pick<Disc, 'at' | 'R'>): boolean {
   const v = sub(p, eye), l = len(v), u = scale(v, 1 / l);
-  return discs.some((d) => { if (d === but) return false; const w = sub(d.at, eye), b = dot(w, u); return b > 0 && b < l && len(sub(w, scale(u, b))) < d.R * 0.98 && len(sub(p, d.at)) > d.R; });
+  return discs.some((d) => { if (d === but) return false; const w = sub(d.at, eye), b = dot(w, u); return b > 0 && b < l && len(sub(w, scale(u, b))) < d.R - 0.02 * Math.min(d.R, Math.max(0, len(w) - d.R)) && len(sub(p, d.at)) > d.R; });
 }
 
 /** A body that would have its name on the picture: where it is, half its disc's width and height, the name's size (dots), and how much it counts (the less the sooner). */

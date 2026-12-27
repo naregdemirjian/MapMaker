@@ -356,6 +356,20 @@ export function moonView(time: number): View {
   return viewAt(pos, add(pos, normalize(add(toE, toM))), fov, sub(toM, toE));
 }
 
+/**
+ * (D1250) The moment within the 24 hours from `from` when a sun whose height over a place is `high` (degrees) stands some 40 degrees
+ * up there and rises; or (`dark`) is well down after setting. Null: at `now` it is day (night) there already, or never in that time.
+ */
+export function hourBy(high: (t: number) => number, now: number, from: number, dark = false): number | null {
+  const fits = (h: number) => (dark ? h < -8 : h > 6), goal = dark ? -32 : 40;
+  if (fits(high(now))) return null;
+  let best: number | null = null, off = Infinity;
+  for (let i = 0; i < 144; i++) {
+    const t = from + i * 600_000, h = high(t), o = Math.abs(h - goal) + (high(t + 60_000) < h === dark ? 0 : 5);
+    if (fits(h) && o < off) { best = t; off = o; }
+  }
+  return best;
+}
 /** A sunrise from the Space Station's height: over the night side, the Sun just over the Earth's rim, ahead. */
 export function sunriseView(time: number): View {
   const { sun } = skyAt(time);

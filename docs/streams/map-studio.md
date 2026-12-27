@@ -223,6 +223,9 @@ New files of the area are yours too: name them so that it shows. So far: `docs/r
   (`flat-ground.ts`) is theirs.
 - The gallery of new maps (`MapGallery.tsx`) and the studio's page (`shell/`) are shared.
 - **Globe**: shows invented planets on the sphere.
+- **A wish of Globe view (26 December, from the last look over the globe)**: a small world without air made by the planet maker (a moon of 1,737 km, also with its
+  land in detail) has no craters and no mountains: two flat greys with soft shores, and from low orbit a smooth beige ball. Beside its planet it is the plainest
+  thing on the globe.
 
 ## Read first
 

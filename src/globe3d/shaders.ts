@@ -255,6 +255,25 @@ void main() {
 }`;
 
 // ---------------------------------------------------------------- the scene: what every scene pass shares
+/** Where a ray (from the eye) meets a ball, and the ray of a dot of the picture: the same lines in every program that has to meet the ground in the same dots (SCENE_COMMON, SHADES_FS). */
+const SPHERE = `vec2 sphere(vec3 c, vec3 rd, float R, out vec3 cpOut) {
+  float b = dot(c, rd);
+  vec3 cp = b * rd - c;          // from the centre to the ray's closest point
+  cpOut = cp;
+  float h = R * R - dot(cp, cp);
+  if (h < 0.0) return vec2(-1.0);
+  h = sqrt(h);
+  return vec2(b - h, b + h);
+}`;
+const RAY = `vec3 rayOf(vec2 p) {
+  vec2 ndc = (p + u_jit - 0.5 * u_res) / (0.5 * u_res.x);
+  return normalize(u_fwd + ndc.x * u_tanHalf * u_right + ndc.y * u_tanHalf * u_up);
+}`;
+
+/** (D1221) How rough the sea is close by (the slopes of its waves at some 5 m a second of wind; from afar `glintRough`, 0.25). */
+const SEA_NEAR = 0.16;
+/** (D1223) How bright lit air is, as a share of white ground squarely lit, where half of a star's light behind it is lost to the eye. */
+const STARS_LOST = 0.004;
 const SCENE_COMMON = `
 precision highp sampler2D;
 ${MEDIUM}
@@ -454,15 +473,7 @@ float ridged(vec3 p, int oct) {
 }
 
 // ---- spheres
-vec2 sphere(vec3 c, vec3 rd, float R, out vec3 cpOut) {
-  float b = dot(c, rd);
-  vec3 cp = b * rd - c;          // from the centre to the ray's closest point
-  cpOut = cp;
-  float h = R * R - dot(cp, cp);
-  if (h < 0.0) return vec2(-1.0);
-  h = sqrt(h);
-  return vec2(b - h, b + h);
-}
+${SPHERE}
 
 // Share of the Sun's disc (angular radius rs) hidden by a disc of angular radius rm whose centre is d away.
 float discCover(float rs, float rm, float d) {
@@ -745,21 +756,36 @@ float cloudAt(vec3 b) {
 float cloudTexel() { return 6.2832 * u_Rg / float(textureSize(u_clouds, 0).x); }
 float cloudCell() { return 1.3 * cloudTexel(); }
 float cloudNear(float foot) { return min(1.0, 2.0 * u_cloudFine) * (1.0 - smoothstep(0.12, 0.3, foot / cloudCell())); }
-// Points strewn through the planet's body, one to a cell of a lattice, each with a lot of its own: the least, over
-// the eight cells about a place, of a point's lot plus 2.6 times its distance squared (in cells). Under a level
-// there is cloud: a ball about each point, the larger the smaller its lot; how far under, how thick (a dome).
-float cloudCells(vec3 p) {
-  vec3 g = floor(p - 0.5), f = p - g;
-  ivec3 c0 = ivec3(g);
-  float m = 9.0;
+// (D1226) Each size of lumps stands in a lattice turned a sixth of a round from the size before (about one slanting line: after six
+// turns it stands as at first), and the space it stands in is bent. With all the lattices along the planet's axes the clouds stood in
+// rows and columns, woven where a field was seen from far; and unbent, every lump was a ball.
+const mat3 CLOUD_TURN = mat3(0.5648, 0.7792203, -0.2716922, -0.6064203, 0.6152, 0.5037691, 0.5596922, -0.1197691, 0.82);
+vec3 cloudBent(vec3 q) { return q + 0.26 * sin(q.yzx * 2.3 + vec3(0.0, 2.0, 4.0)) + 0.13 * sin(q.zxy * 5.3 + vec3(1.0, 3.0, 5.0)); }
+// Points strewn through the planet's body, one to a cell of a lattice, each with a lot of its own: x the least, over
+// the eight cells about a place, of a point's lot plus 2.6 times its distance squared (in cells). Under a level there is
+// cloud: a ball about each point, the larger the smaller its lot; how far under, how thick (a dome). y: how much more the
+// second least is (0 at a cell's wall); g: where the nearest point lies from the place (in cells: toward it the least falls).
+vec2 cloudCells(vec3 p, out vec3 g) {
+  vec3 c = floor(p - 0.5), f = p - c;
+  ivec3 c0 = ivec3(c);
+  float m = 9.0, m2 = 9.0;
+  vec3 g2 = vec3(0.0);
+  g = vec3(0.0);
   for (int k = 0; k < 8; k++) {
-    ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2), c = c0 + o;
-    uint h = hash(uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(c.z) * 83492791u);
+    ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2), ci = c0 + o;
+    uint h = hash(uint(ci.x) * 73856093u ^ uint(ci.y) * 19349663u ^ uint(ci.z) * 83492791u);
     vec3 d = vec3(o) + 0.2 + 0.6 * vec3(float(h & 255u), float((h >> 8) & 255u), float((h >> 16) & 255u)) / 255.0 - f;
-    m = min(m, float(h >> 24) / 255.0 + 2.6 * dot(d, d));
+    float v = float(h >> 24) / 255.0 + 2.6 * dot(d, d);
+    if (v < m) { m2 = m; g2 = g; m = v; g = d; } else if (v < m2) { m2 = v; g2 = d; }
   }
-  return m;
+  // (Where two lumps meet they run into each other in a round hollow, not in a crease: the smooth least of the two.
+  // A crease shows in thick cloud as a hairline. Measured so: mean 1.138, spread 0.439.)
+  float hw = max(0.0, 1.0 - (m2 - m) / 0.5);
+  g = mix(g, g2, 0.5 * hw);
+  return vec2(m - 0.125 * hw * hw, m2 - m);
 }
+// How high a size's lumps stand at a place in its bent lattice (over all of them a mean of 0 and a spread of 1).
+float cloudLump(vec3 q) { vec3 g; return (1.138 - cloudCells(cloudBent(q), g).x) / 0.439; }
 // The level over which a share x of the fine shapes' sum lies (the sum set to a mean of 0 and a spread of 1: nearly
 // the bell curve's).
 float cloudLevel(float x) { return -0.62 * log(x / (1.0 - x)); }
@@ -772,21 +798,23 @@ float cloudFine(vec3 b, float c, float kind, float foot) {
   float s = cloudCell(), w1 = 1.0 - smoothstep(0.12, 0.3, foot / s);
   if (w1 <= 0.0) return c;
   float wS = clamp(1.0 - 2.0 * kind, 0.0, 1.0), wD = clamp(2.0 * kind - 1.0, 0.0, 1.0), wH = 1.0 - wS - wD;
-  vec3 q = b * (u_Rg / s);
-  float l1 = (1.16 - cloudCells(q)) / 0.45, z = l1, n = 1.0;
-  s /= 2.4; q = q.yzx * 2.4 + 7.31;
-  // (In a quick picture, u_cloudFine a half: the largest lumps alone.)
-  float w2 = u_cloudFine > 0.75 ? 1.0 - smoothstep(0.12, 0.3, foot / s) : 0.0;
-  if (w2 > 0.0) {
-    z += 0.62 * w2 * (1.16 - cloudCells(q)) / 0.45; n += 0.38 * w2 * w2;
-    float w3 = 1.0 - smoothstep(0.12, 0.3, 2.4 * foot / s);
-    if (w3 > 0.0) { z += 0.4 * w3 * (1.16 - cloudCells(q.yzx * 2.4 + 7.31)) / 0.45; n += 0.16 * w3 * w3; }
+  vec3 q = CLOUD_TURN * b * (u_Rg / s);
+  float l1 = 0.0, z = 0.0, n = 0.0;
+  // (In a quick picture, u_cloudFine a half: the largest lumps alone. One loop whose end is told: the card's compiler writes the lumps out once.)
+  for (int i = 0, sizes = u_cloudFine > 0.75 ? 3 : 1; i < sizes; i++) {
+    float w = i == 0 ? 1.0 : 1.0 - smoothstep(0.12, 0.3, foot / s), much = i == 0 ? 1.0 : i == 1 ? 0.62 : 0.4;
+    if (w <= 0.0) break;
+    float l = cloudLump(q);
+    if (i == 0) l1 = l;
+    z += much * w * l; n += much * much * w * w;
+    s /= 2.4; q = CLOUD_TURN * q * 2.4 + 7.31;
   }
   z /= sqrt(n);
   // (The Earth's photograph, which is a blur close in: thick cloud keeps a lumpy top without deep cracks between its
-  // lumps; thin cloud breaks into single lumps with clear sky between.)
-  float thin = 1.0 - smoothstep(0.08, 0.4, c);
-  float fS = u_cloudMade > 0.5 ? c * (1.0 + 0.2 * z) : c * (1.0 + mix(0.28, 0.9, thin) * max(z, mix(-0.5, -3.0, thin)));
+  // lumps; thin cloud breaks into single lumps with clear sky between. D1226: a lump's top nears the thickest there is and is not
+  // cut off at it: the flat pieces with an edge all round looked like torn paper.)
+  float thin = 1.0 - smoothstep(0.08, 0.4, c), up = c * mix(0.28, 0.9, thin) * max(z, mix(-0.5, -3.0, thin)), room = 1.05 - c;
+  float fS = u_cloudMade > 0.5 ? c * (1.0 + 0.2 * z) : c + (up > 0.0 ? room * (1.0 - exp(-up / room)) : up);
   float fD = c * (1.0 + 0.12 * z) * (1.0 - 0.6 * smoothstep(0.6, 1.3, -l1));
   float top = clamp(0.4 + 0.9 * c, 0.0, 1.0), over = z - cloudLevel(clamp(c / top, 0.01, 0.97));
   float fH = top * smoothstep(-0.5, 0.5, over) * (0.85 + 0.3 * clamp(over, 0.0, 1.0));
@@ -857,27 +885,6 @@ vec4 cloudWindFor(vec2 uv, float form, float foot) {
   if (foot < ROWS_FROM * u_cloudH) return cloudWind(uv);
   return vec4(0.0, 1.0, textureLod(u_cloudsHigh, vec3(uv, 1.0), 0.0).ba * vec2(51.0, 1.0));
 }
-// The strewn points as cloudCells: x the least, y how much more the second least (0 at a cell's wall); g: where the
-// nearest point lies from the place (in cells: toward it the least falls).
-vec2 cloudCells2(vec3 p, out vec3 g) {
-  vec3 c = floor(p - 0.5), f = p - c;
-  ivec3 c0 = ivec3(c);
-  float m = 9.0, m2 = 9.0;
-  vec3 g2 = vec3(0.0);
-  g = vec3(0.0);
-  for (int k = 0; k < 8; k++) {
-    ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2), ci = c0 + o;
-    uint h = hash(uint(ci.x) * 73856093u ^ uint(ci.y) * 19349663u ^ uint(ci.z) * 83492791u);
-    vec3 d = vec3(o) + 0.2 + 0.6 * vec3(float(h & 255u), float((h >> 8) & 255u), float((h >> 16) & 255u)) / 255.0 - f;
-    float v = float(h >> 24) / 255.0 + 2.6 * dot(d, d);
-    if (v < m) { m2 = m; g2 = g; m = v; g = d; } else if (v < m2) { m2 = v; g2 = d; }
-  }
-  // (Where two lumps meet they run into each other in a round hollow, not in a crease: the smooth least of the two.
-  // A crease shows in thick cloud as a hairline. Measured so: mean 1.138, spread 0.439.)
-  float hw = max(0.0, 1.0 - (m2 - m) / 0.5);
-  g = mix(g, g2, 0.5 * hw);
-  return vec2(m - 0.125 * hw * hw, m2 - m);
-}
 // Soft lots (gnoise's way, as strong on the whole, by one lot a corner in place of three: half its work).
 float cloudSoft(vec3 p) {
   vec3 c = floor(p), f = p - c, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -911,30 +918,29 @@ float cloudStrand(float x, float period) {
 // dome), and whiter. By the weather: in a wind rows along it (cloud streets, some four km apart); in cold air over
 // a warmer sea open cells (cloud on the cells' walls, clear in their middles, some 40 km across); a deck closed, a soft
 // quilt: its cloud a little thinner toward its cells' walls.
-const float CLOUD_HEAPS[5] = float[5](0.45, 0.7, 1.0, 0.8, 0.5), CLOUD_DECK[5] = float[5](1.0, 0.75, 0.56, 0.42, 0.32);
+const float CLOUD_HEAPS[5] = float[5](0.45, 0.8, 1.0, 0.6, 0.35), CLOUD_DECK[5] = float[5](1.0, 0.75, 0.56, 0.42, 0.32);
 vec3 cloudLow(vec3 b, vec4 said, vec4 wind, float foot, int most, out vec3 slope) {
   float L = said.x, form = said.y, zb = cloudBaseKm(), top = cloudTopKm(said);
   slope = vec3(0.0);
   if (L <= 0.003) return vec3(0.0, zb, 0.0);
   // (The largest lumps: by the clouds' height, some 13 km.)
   float s0 = 1.6 * u_cloudH, s = s0;
-  vec3 q0 = b * (u_Rg / s0), q = q0, d, G = vec3(0.0);
+  vec3 q0 = CLOUD_TURN * b * (u_Rg / s0), q = q0, d, G = vec3(0.0);
   float z = 0.0, n = 0.0, all = 0.0, v0 = 0.0;
   for (int k = 0; k < 5; k++) {
     // (A size comes in slowly: whole once its lumps are some eight dots of the screen wide. And none stands far
     // under its middle: the deep hollows between three lumps would show in thick cloud as dark dots.)
     float a = mix(CLOUD_HEAPS[k], CLOUD_DECK[k], form), w = k < most ? 1.0 - smoothstep(0.12, 0.5, foot / s) : 0.0;
     if (w > 0.0) {
-      float v = (1.138 - cloudCells2(q, d).x) / 0.439;
+      float v = (1.138 - cloudCells(cloudBent(q), d).x) / 0.439;
       if (v > -1.5) G += (w * a * 11.85 / s) * d;
       v = max(v, -1.5);
       if (k == 0) v0 = v;
       z += w * a * v; n += w * w * a * a;
     }
     all += a * a;
-    s /= 2.4; q = q.yzx * 2.4 + 7.31; G = G.yzx;
+    s /= 2.4; q = CLOUD_TURN * q * 2.4 + 7.31; G = CLOUD_TURN * G;
   }
-  G = G.yzx;
   float cover = mix(L, smoothstep(0.02, 0.45, L), form), open = smoothstep(0.1, 0.45, wind.w) * (1.0 - form), thin = 0.0;
   // (D1086: where the picture's cloud ends its fields end: walls thinner and thinner, the last clouds soft. Half of the
   // walls clouded to the last, they were cut off there along straight lines.)
@@ -949,7 +955,7 @@ vec3 cloudLow(vec3 b, vec4 said, vec4 wind, float foot, int most, out vec3 slope
   if (open > 0.02 || deck) {
     float cell = deck ? 2.4 : 3.2, wc = 1.0 - smoothstep(0.25, 0.5, foot / (cell * s0));
     if (wc > 0.0) {
-      float u = cloudCells2((q0.zxy + 0.4 * sin(q0 * 0.9 + 1.3) + 0.25 * sin(q0.yzx * 2.1 + 4.1)) / cell + 3.1, d).y;
+      float u = cloudCells((q0.zxy + 0.4 * sin(q0 * 0.9 + 1.3) + 0.25 * sin(q0.yzx * 2.1 + 4.1)) / cell + 3.1, d).y;
       cover = mix(cover, min(0.9, (0.5 + 1.6 * cover) * ends * (1.0 - smoothstep(0.3, 1.3, u + 0.3 * v0))), wc * open);
       thin = wc * smoothstep(0.5, 0.75, form) * (1.0 - smoothstep(0.0, 1.4, u + 0.35 * z / sqrt(all)));
     }
@@ -1055,27 +1061,35 @@ vec3 glowUnder(vec3 x, vec3 l) {
 }
 #endif
 float ggx(float NdotH, float a) { float a2 = a * a; float d = NdotH * NdotH * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
-#ifdef RINGS
-float ringDensity(float r);
-#ifdef FACES
-float ringShade(vec3 up, float r0, float r1, float dense, float R, vec3 x, vec3 l, float ang, float foot);
-#endif
-#ifdef SUNS
-// (D1120) The same for the shadow one of several suns casts, the rings' picture read at the level for things km wide.
-float ringDensityAt(float r, float km) {
-  float t = (r - u_ring.x) / (u_ring.y - u_ring.x);
-  if (u_hasRingTex > 0.5) return textureLod(u_ringTex, vec2(t, 0.5), log2(max(km * float(textureSize(u_ringTex, 0).x) / (u_Rg * (u_ring.y - u_ring.x)), 1.0))).a;
-  float d = 0.55 + 0.25 * sin(t * 61.0) + 0.2 * sin(t * 173.0 + 1.0) + 0.15 * gnoise(vec3(t * 90.0, 0.5, 0.5));
-  d *= smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.93, t);
-  return clamp(d * (1.0 - 0.9 * smoothstep(0.62, 0.635, t) * smoothstep(0.69, 0.675, t)), 0.0, 1.0);
+#ifdef RELIEF
+// (D1221) How a ground throws a star's light straight on, each kind in its own way. x: the share it throws where the light falls square on
+// it, y: how rough it is, z: how much of the ground does it. Water: as rough as a sea under a fresh breeze (Cox and Munk 1954) close by, and from
+// afar, where many winds are seen at once, as it was. Snow and ice, told by their colour: only toward a low star, as measured over
+// Antarctica (Hudson and others 2006: two to four times as bright that way).
+vec3 shineOf(float water, vec3 ground, float near) {
+  if (water > 0.5) return vec3(0.02, mix(u_glintRough, ${SEA_NEAR.toFixed(3)}, near), 1.0);
+  float low = min(min(ground.r, ground.g), ground.b), high = max(max(ground.r, ground.g), ground.b);
+  float white = smoothstep(0.35, 0.6, low) * smoothstep(0.72, 0.86, low / max(high, 1e-3));
+  return vec3(0.018, 0.5, white);
 }
+// ...how much of it shows at a height of the star (its sine): water's always, snow's only at a low star.
+float shineAt(vec3 shine, float up) { return shine.y < 0.45 ? shine.z : shine.z * (1.0 - smoothstep(0.2, 0.45, up)); }
+// ...and a star's width in the sky with it: its picture in the waves is as much wider (the Sun's is no wider for it).
+float roughFor(float a, float ang) { return ang > 0.02 ? sqrt(a * a + 0.125 * ang * ang) : a; }
 #endif
+#ifdef RINGS
+float ringShade(vec3 up, float r0, float r1, float dense, float R, vec3 x, vec3 l, float ang, float foot);
 #endif
 
 #ifdef BALLS
 // (D1135) Kept of what is seen in this pixel for its neighbours' light (nightLight): the ground's colour and whether it is
 // water, the way its slope faces; how much the clouds hide of it, and how thick they are.
 vec4 g_skin = vec4(0.0); vec3 g_slope = vec3(0.0); vec2 g_veil = vec2(0.0);
+#endif
+#ifdef SHADES
+// (D1220) What the land leaves of each sun's light in this dot (SHADES_FS), and how high the ground stands there, as far as
+// that counts (km: at a low star, close enough): its last light comes past the planet's edge, higher up than the sea's.
+vec3 g_shade = vec3(1.0); float g_high = 0.0;
 #endif
 // The ground (or a giant's cloud tops) at planet-centred point x; also returns the cloud cover over it.
 vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
@@ -1131,6 +1145,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   albedo = mix(albedo, u_heatRock.rgb * (dot(albedo, heatLum) / max(dot(u_heatRock.rgb, heatLum), 1e-6)), u_heatRock.a);
   albedo = mix(albedo, u_heatRock.rgb * heat.b, smoothstep(0.0, 0.1, heat.g)) * (1.0 - smoothstep(0.1, 1.0, heat.g));
 #endif
+#ifdef RELIEF
+  vec3 bareGround = albedo;
+#endif
 #ifdef OVERLAY
   vec2 wGrad = vec2(dFdx(wRaw), dFdy(wRaw));
   // The map laid over the ground (D445): its picture as drawn (sRGB bytes, their colours multiplied by how opaque
@@ -1176,13 +1193,24 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     }
   }
 #endif
+  // (D1221) What of it shines, and how it lies: water level, snow by its slopes.
+#ifdef RELIEF
+  float near = 1.0 - smoothstep(0.3, 1.2, length(u_pC + x) / u_Rg);
+  vec3 shine = shineOf(water, bareGround, near);
+  vec3 level = shine.y < 0.45 ? n : nrm;
+#else
+  vec3 level = n;
+#endif
 #ifdef SUNS
   // (D1120, D1122) Several suns, each by the same lines, the first among them: from its own side, through the air in its own
   // colour, with its own shadows (the relief's, the clouds', the rings'), its own sky and its own mirror in the sea; all by
   // the rules one star has below. (With the first by one star's lines and the others by these, Direct3D took more than
   // three times as long to prepare the program as one star's.)
   float r = length(x), foot = length(u_pC + x) * 2.0 * u_tanHalf / u_res.y, footV = foot / sqrt(max(abs(dot(rd, n)), 0.05));
-  float day = 0.0, taken = 0.0, NdotV = max(dot(n, -rd), 1e-3), dip = dipOf(r + 0.01), rho = rhoOf(r);
+#ifdef SHADES
+  r += g_high;
+#endif
+  float day = 0.0, taken = 0.0, NdotV = max(dot(level, -rd), 1e-3), dip = dipOf(r + 0.01), rho = rhoOf(r);
   vec3 straight = vec3(0.0), skyE = vec3(0.0), mirror = vec3(0.0);
 #ifdef LIGHTS
   float dark = 1.0;
@@ -1214,18 +1242,14 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     vm *= left;
 #endif
 #ifdef RINGS
-#ifdef FACES
     if (u_ring.w > 0.5) vm *= ringShade(u_pole, u_ring.x, u_ring.y, u_ring.z, u_Rg, x, lm, ang, foot);
-#else
-    if (u_ring.w > 0.5) {
-      float tr = -dot(x, u_pole) / dot(lm, u_pole);
-      if (tr > 0.0) { float rr = length(x + lm * tr) / u_Rg; if (rr > u_ring.x && rr < u_ring.y) vm *= 1.0 - u_ring.z * ringDensityAt(rr, foot); }
-    }
-#endif
 #endif
     if (u_cloudShadow > 0.0 && m > -0.2) through = 1.0 - u_cloudShadow * cloudShade(u_pFrame * normalize(x + lm * (u_cloudH / max(m, 0.08))), foot, footV);
 #ifdef DEEP
     if (i == 0) through = mix(through, under, deep);
+#endif
+#ifdef SHADES
+    through *= i == 0 ? g_shade.x : i == 1 ? g_shade.y : g_shade.z;
 #endif
     float squarely = max(mN + (mT - m), 0.0);
     vec3 Eg = Em * (u_atmo > 0.5 ? transOf(r, rho, mT) : vec3(1.0)) * (vm * through);
@@ -1236,11 +1260,11 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     if (u_atmo > 0.5) skyE += Em * skyOf(i, m);
 #endif
 #ifdef RELIEF
-    if (water > 0.5) {
+    if (shine.z > 0.0) {
       vec3 h = normalize(lm - rd);
-      float NdotL = max(m, 0.0), F = 0.02 + 0.98 * pow(1.0 - max(dot(-rd, h), 0.0), 5.0), a = u_glintRough, k = a * 0.5;
+      float NdotL = max(dot(level, lm), 0.0), F = shine.x + (1.0 - shine.x) * pow(max(1.0 - max(dot(-rd, h), 0.0), 0.0), 5.0), a = roughFor(shine.y, ang), k = a * 0.5;
       float G = NdotL / (NdotL * (1.0 - k) + k) * NdotV / (NdotV * (1.0 - k) + k);
-      mirror += Eg * (F * ggx(max(dot(n, h), 0.0), a) * G / (4.0 * NdotV));
+      mirror += Eg * (F * ggx(max(dot(level, h), 0.0), a) * G / (4.0 * NdotV) * shineAt(shine, m));
     }
 #endif
     taken += u_sunEs[i].w * vm * squarely;
@@ -1252,7 +1276,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   }
   vec3 col = albedo / PI * (straight + skyE + u_sunE * u_fill * (0.35 + 0.65 * max(dot(nrm, -rd), 0.0)));
 #ifdef RELIEF
-  if (water > 0.5) col += u_glint * mirror + (0.02 + 0.98 * pow(1.0 - NdotV, 5.0)) * 2.0 / PI * skyE;
+  col += u_glint * mirror;
+  if (water > 0.5) g_sky += near * u_glint * mirror;
+  if (water > 0.5) col += (0.02 + 0.98 * pow(max(1.0 - NdotV, 0.0), 5.0)) * 2.0 / PI * skyE;
 #endif
 #else
   float muS = dot(n, l), muN = dot(nrm, l);
@@ -1261,6 +1287,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   muN = mix(muN, muS, smoothstep(0.9, 1.0, heat.g));
 #endif
   float r = length(x);
+#ifdef SHADES
+  r += g_high;
+#endif
   // (D1001) A star large in the sky lights from the part of it that is up (the Sun: muT is muS, as before).
   float muT = sunMu(r + 0.01, muS);
   vec3 sunT = u_atmo > 0.5 ? transmittance(r, muT) : vec3(1.0);
@@ -1272,14 +1301,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   float vis = aboveHorizon(r + 0.01, muS) * ecl;
 #ifdef RINGS
   // Ring shadow on the planet.
-#ifdef FACES
   if (u_ring.w > 0.5) vis *= ringShade(u_pole, u_ring.x, u_ring.y, u_ring.z, u_Rg, x, l, u_sunAng, length(u_pC + x) * 2.0 * u_tanHalf / u_res.y);
-#else
-  if (u_ring.w > 0.5) {
-    float tr = -dot(x, u_pole) / dot(l, u_pole);
-    if (tr > 0.0) { float rr = length(x + l * tr) / u_Rg; if (rr > u_ring.x && rr < u_ring.y) vis *= 1.0 - u_ring.z * ringDensity(rr); }
-  }
-#endif
 #endif
   // Cloud cover over this point, and its shadow (the cloud the sunlight passes through on its way down).
   float shadow = 1.0;
@@ -1329,6 +1351,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #else
   cloudOver = cloudAt(b);
 #endif
+#ifdef SHADES
+  shadow *= g_shade.x;
+#endif
   vec3 E = u_sunE * sunT * vis * shadow;
   vec3 diffuse = albedo / PI * E * max(muN + (muT - muS), 0.0);
   // The sky's light on the ground, and a fill for stylised looks. (D1020: the sky's alone. The table of the light
@@ -1340,16 +1365,18 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   vec3 fill = albedo / PI * u_sunE * u_fill * (0.35 + 0.65 * max(dot(nrm, -rd), 0.0));
   vec3 col = diffuse + sky + fill;
 #ifdef RELIEF
-  // Water (the relief's picture says where it is): Fresnel and the Sun's glint.
-  if (water > 0.5) {
-    vec3 v = -rd; vec3 h = normalize(l + v);
-    float NdotL = max(dot(n, l), 0.0), NdotV = max(dot(n, v), 1e-3), NdotH = max(dot(n, h), 0.0), VdotH = max(dot(v, h), 0.0);
-    float F = 0.02 + 0.98 * pow(1.0 - VdotH, 5.0);
-    float a = u_glintRough;
+  // Water (the relief's picture says where it is), and what else shines (D1221): Fresnel and the star's glint.
+  if (shine.z > 0.0) {
+    vec3 v = -rd, h = normalize(l + v);
+    float NdotL = max(dot(level, l), 0.0), NdotV = max(dot(level, v), 1e-3), NdotH = max(dot(level, h), 0.0), VdotH = max(dot(v, h), 0.0);
+    float F = shine.x + (1.0 - shine.x) * pow(max(1.0 - VdotH, 0.0), 5.0);
+    float a = roughFor(shine.y, u_sunAng);
     float k = a * 0.5, G = NdotL / (NdotL * (1.0 - k) + k) * NdotV / (NdotV * (1.0 - k) + k);
-    col += u_glint * u_sunE * sunT * vis * shadow * F * ggx(NdotH, a) * G / (4.0 * NdotV) ;
+    vec3 mirror = u_glint * u_sunE * sunT * vis * shadow * F * ggx(NdotH, a) * G / (4.0 * NdotV) * shineAt(shine, muS);
+    col += mirror;
+    if (water > 0.5) g_sky += near * mirror;
     // (The sky mirrored in the water: its own light, as bright as it is at that height of the star.)
-    col += (0.02 + 0.98 * pow(1.0 - NdotV, 5.0)) * 2.0 / PI * skyE * u_sunE;
+    if (water > 0.5) col += (0.02 + 0.98 * pow(max(1.0 - NdotV, 0.0), 5.0)) * 2.0 / PI * skyE * u_sunE;
   }
 #endif
 #endif
@@ -1398,25 +1425,17 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 }
 
 #ifdef RINGS
-// Ring particles' density at r (planet radii): bands and gaps.
-float ringDensity(float r) {
-  float t = (r - u_ring.x) / (u_ring.y - u_ring.x);
-  if (u_hasRingTex > 0.5) return texture(u_ringTex, vec2(t, 0.5)).a;
-  float d = 0.55 + 0.25 * sin(t * 61.0) + 0.2 * sin(t * 173.0 + 1.0) + 0.15 * gnoise(vec3(t * 90.0, 0.5, 0.5));
-  d *= smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.93, t);
-  d *= 1.0 - 0.9 * smoothstep(0.62, 0.635, t) * smoothstep(0.69, 0.675, t);   // a dark gap
-  return clamp(d, 0.0, 1.0);
-}
-#ifdef FACES
 // (D1200) Rings from r0 to r1 of a world's radii: their colour, and how much they hide, r of them out, over a width of w there (a dot of the
-// picture): soft at both edges however narrow they look, their bands no finer than the dots. One rule from afar and near.
+// picture): soft at both edges however narrow they look, their bands no finer than the dots. One rule from afar and near, for every world's
+// (D1225: Saturn's own among them; a colour under 0: their picture's own).
 vec4 ringsOver(float r0, float r1, float dense, vec3 colour, float r, float w) {
   float a = max(r - 0.5 * w, r0), b = min(r + 0.5 * w, r1), light = 1.0;
   if (b <= a) return vec4(0.0);
   float t = (0.5 * (a + b) - r0) / (r1 - r0);
   if (u_hasRingTex > 0.5) {
     vec4 c = textureLod(u_ringTex, vec2(t, 0.5), log2(max((b - a) * float(textureSize(u_ringTex, 0).x) / (r1 - r0), 1.0)));
-    light = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.124; dense *= c.a;
+    if (colour.r < 0.0) colour = c.rgb; else light = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.124;
+    dense *= c.a;
   } else dense *= 0.55 * smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.93, t) * (1.0 - 0.9 * smoothstep(0.62, 0.635, t) * smoothstep(0.69, 0.675, t));
   return vec4(colour * light, clamp(dense, 0.0, 1.0) * min((b - a) / w, 1.0));
 }
@@ -1427,7 +1446,6 @@ float ringShade(vec3 up, float r0, float r1, float dense, float R, vec3 x, vec3 
   float high = dot(l, up), on = -dot(x, up) / (abs(high) > 1e-6 ? high : 1e-6);
   return on > 0.0 ? 1.0 - ringsOver(r0, r1, dense, vec3(1.0), length(x + l * on) / R, max(foot, 2.0 * ang * on) / max(abs(high), 1e-4) / R).a : 1.0;
 }
-#endif
 #endif
 
 #ifdef BALLS
@@ -1596,6 +1614,26 @@ vec3 shadeMoon(vec3 y, vec3 rd) {
 #endif
 
 #ifdef STAR_FACE
+// (D1224) A star's skin at a place (n): x how much of the light is left, y how far the place is a spot's.
+// Its spot (sp: where, and w how wide from its middle; none: 0): as on the Sun, where the star's field stands straight out of it no heat is carried up (the
+// dark heart); round that the field leans outward and the gas lies along it in threads, which fray both edges. Threads finer than the picture's dots (px)
+// are left out. Its grain (cell: how fine, fine: how strong): bright cells with darker lanes between them, as a boiling skin's. (off: the star's own lot.)
+// (D1228: the noise is called at one place, in a loop: Direct3D's compiler writes it out in full at every call. Seven calls were a third of the program.)
+vec2 skinOf(vec3 n, vec4 sp, float px, vec3 off, float cell, float fine) {
+  vec3 q = (n - sp.xyz) / max(sp.w, 1e-6), p = n * cell + off;
+  float r = length(q), dots = px / (max(sp.w, 1e-6) * max(r, 0.3)), uneven = 0.0, threads = 0.0, lanes = 0.0, wide = 0.0;
+  vec3 e = q / max(r, 1e-4);
+  for (int i = sp.w > 0.0 ? 0 : 5, all = fine > 0.0 ? 7 : 5; i < all; i++) {
+    float v = gnoise(i == 0 ? q * 1.3 + off : i == 1 ? q.zxy * 2.9 + off.yzx : i == 2 ? q.yzx * 6.7 + off.zxy : i == 3 ? e * 17.0 + sp.xyz * (4.5 * r) + off : i == 4 ? e * 38.0 + sp.xyz * (8.0 * r) + off.zxy : i == 5 ? p : p * 0.41 + 7.0);
+    if (i < 3) uneven += (i == 0 ? 0.34 : i == 1 ? 0.2 : 0.13) * v;
+    else if (i < 5) threads += (i == 3 ? 1.0 : 0.8) * (1.0 - smoothstep(0.25, 0.6, (i == 3 ? 17.0 : 38.0) * dots)) * v;
+    else if (i == 5) lanes = v;
+    else wide = v;
+  }
+  float s = r + uneven, heart = 1.0 - smoothstep(0.42, 0.50, s + 0.05 * threads), whole = 1.0 - smoothstep(0.84, 0.97, s + 0.10 * threads);
+  return vec2((1.0 + fine * (1.0 - whole) * (smoothstep(0.0, 0.35, abs(lanes)) - 0.7 + 0.5 * wide)) * mix(1.0 - whole * (0.37 - 0.13 * threads), 0.25, heart * whole), whole);
+}
+
 // (D1001, D1006) An invented star's face, drawn by rule: darker and redder toward its edge, the more the cooler it
 // is; a cool star's skin boils: grain, its cells as wide as the star's gravity and temperature make them, drawn only
 // where a cell is wider than a dot of the picture (on the largest cool giants; a dwarf's are a thousand across its
@@ -1604,22 +1642,17 @@ vec3 shadeStar(vec3 s, vec3 rd) {
   vec3 n = normalize(s);
   float mu = max(dot(n, -rd), 0.0);
   float ld = 1.0 - u_starFace.x * (1.0 - mu);
-  vec3 limb = mix(u_starLimb, vec3(1.0), pow(mu, 0.6));
-  float f = 1.0;
-  vec3 q = n * u_starGrain.x + u_starOff;
-  float fine = u_starGrain.y * (1.0 - smoothstep(0.3, 0.7, max(length(dFdx(q)), length(dFdy(q)))));
-  // (Its grain: bright cells with darker lanes between them, as a boiling skin's.)
-  if (fine > 0.0) f *= 1.0 + fine * (smoothstep(0.0, 0.35, abs(gnoise(q))) - 0.7 + 0.5 * gnoise(q * 0.41 + 7.0));
+  float px = max(length(dFdx(n)), length(dFdy(n))), near = 1.6;
+  vec4 at = vec4(0.0);
   for (int i = 0; i < 6; i++) {
     if (i >= u_starSpotN) break;
     vec4 sp = u_starSpots[i];
-    float d = length(n - sp.xyz);
-    if (d < sp.w * 1.6) {
-      d += 0.22 * sp.w * gnoise(n * (2.5 / sp.w) + u_starOff);
-      f *= 1.0 - 0.38 * smoothstep(sp.w, 0.72 * sp.w, d) - 0.37 * smoothstep(0.5 * sp.w, 0.36 * sp.w, d);
-    }
+    float d = length(n - sp.xyz) / sp.w;
+    if (d < near) { near = d; at = sp; }
   }
-  float sh = ld * f;
+  vec2 skin = skinOf(n, at, px, u_starOff, u_starGrain.x, u_starGrain.y * (1.0 - smoothstep(0.3, 0.7, px * u_starGrain.x)));
+  vec3 limb = mix(u_starLimb, vec3(1.0), pow(mu, 0.6) * (1.0 - 0.45 * skin.y));   // (a spot's gas is cooler, as its edge's is)
+  float sh = ld * skin.x;
   if (u_starFace.y != 1.0) sh = pow(max(sh, 0.0), u_starFace.y);
   return u_sunL * sh * limb;
 }
@@ -1631,19 +1664,17 @@ vec3 shadeStar(vec3 s, vec3 rd) {
 vec3 shadeFace(int i, vec3 s, vec3 rd) {
   vec3 n = normalize(s), off = u_faceO[i].xyz;
   vec4 K = u_faceK[i];
-  float mu = max(dot(n, -rd), 0.0), f = 1.0 - u_faceT[i].w * (1.0 - mu);
-  float fine = K.y * (1.0 - smoothstep(0.3, 0.7, 2.0 * u_tanHalf / u_res.x * length(u_faceC[i].xyz) / u_faceC[i].w * K.x / max(mu, 0.05)));
-  if (fine > 0.0) { vec3 q = n * K.x + off; f *= 1.0 + fine * (smoothstep(0.0, 0.35, abs(gnoise(q))) - 0.7 + 0.5 * gnoise(q * 0.41 + 7.0)); }
+  float mu = max(dot(n, -rd), 0.0), f = 1.0 - u_faceT[i].w * (1.0 - mu), near = 1.6;
+  float px = 2.0 * u_tanHalf / u_res.x * length(u_faceC[i].xyz) / u_faceC[i].w / max(mu, 0.05), fine = K.y * (1.0 - smoothstep(0.3, 0.7, px * K.x));
+  vec4 at = vec4(0.0);
   if (i < 3) for (int j = 0; j < 6; j++) {
     vec4 sp = u_faceSpots[6 * i + j];
     if (sp.w <= 0.0) break;
-    float d = length(n - sp.xyz);
-    if (d < sp.w * 1.6) {
-      d += 0.22 * sp.w * gnoise(n * (2.5 / sp.w) + off);
-      f *= 1.0 - 0.38 * smoothstep(sp.w, 0.72 * sp.w, d) - 0.37 * smoothstep(0.5 * sp.w, 0.36 * sp.w, d);
-    }
+    float d = length(n - sp.xyz) / sp.w;
+    if (d < near) { near = d; at = sp; }
   }
-  return u_faceL[i].rgb * pow(max(f, 0.0), K.z) * mix(u_faceT[i].rgb, vec3(1.0), pow(mu, 0.6));
+  vec2 skin = skinOf(n, at, px, off, K.x, fine);
+  return u_faceL[i].rgb * pow(max(f * skin.x, 0.0), K.z) * mix(u_faceT[i].rgb, vec3(1.0), pow(mu, 0.6) * (1.0 - 0.45 * skin.y));
 }
 #endif
 
@@ -1741,10 +1772,7 @@ vec3 background(vec3 rd) {
 
 // ---- a pixel's ray, and what it meets
 // (Pixel coordinates are those of the full-size picture: the half-size air pass passes its own times two.)
-vec3 rayOf(vec2 p) {
-  vec2 ndc = (p + u_jit - 0.5 * u_res) / (0.5 * u_res.x);
-  return normalize(u_fwd + ndc.x * u_tanHalf * u_right + ndc.y * u_tanHalf * u_up);
-}
+${RAY}
 const float FAR = 1e30;
 struct Hit { float tO; int what; vec2 ta; vec3 cpA, cpG, cpM, cpS; };   // what: 0 nothing, 1 ground, 2 moon, 3 Sun
 Hit trace(vec3 rd) {
@@ -1790,6 +1818,8 @@ int stepsFor(float len, float hmin) {
   float f = clamp(len / 600.0, 0.35, 1.0) * mix(1.0, 0.5, smoothstep(25.0, 60.0, hmin));
   return clamp(int(float(u_steps) * f + 0.5), u_stepsMin, u_steps);
 }
+// (D1247) Whether a sun stands clear of the ground all along the ray (the cosines of its way from straight up at the ray's two ends).
+float sunClear(vec2 mu) { return smoothstep(0.02, 0.12, min(mu.x, mu.y)); }
 // The air along a ray: the light it scatters toward the camera (times the Sun's light, plus the airglow) and how much
 // of what lies behind it gets through.
 void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
@@ -1800,6 +1830,16 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
   int NA = tc - t0 <= 1e-3 ? 0 : (t1 - tc <= 1e-3 ? N : N / 2);
   int NB = N - NA;
   float jitter = fract(52.9829189 * fract(dot(pix, vec2(0.06711056, 0.00583715))));
+  // (D1247) The places along the ray are set apart from dot to dot only where the world's own shadow lies across the
+  // air, whose edge would show as steps. By day the light changes evenly along the ray, and the middle of each step is
+  // within a hundredth of the truth; set apart, neighbouring dots differed by 8 of 255: a weave over every open sea.
+  vec3 xa = h.cpA + (t0 - b) * rd, xb = h.cpA + (t1 - b) * rd;
+  vec2 rl = 1.0 / vec2(length(xa), length(xb));
+  float calm = sunClear(vec2(dot(xa, l), dot(xb, l)) * rl);
+#ifdef SUNS
+  for (int k = 1; k < u_sunN; k++) { vec2 mu = vec2(dot(xa, u_sunP[k].xyz), dot(xb, u_sunP[k].xyz)) * rl; calm *= max(sunClear(mu), 1.0 - smoothstep(-0.45, -0.3, max(mu.x, mu.y))); }
+#endif
+  jitter = mix(jitter, 0.5, calm);
   float cosT = dot(rd, l);
   float pR = 3.0 / (16.0 * PI) * (1.0 + cosT * cosT);
   float g = u_mieG;
@@ -1925,21 +1965,28 @@ vec2 airKey(Hit h, vec3 rd) {
 /** What the planet looks like where its ray meets it, with its clouds and rings: the light before the air. */
 const SHADE_HIT = `
 uniform sampler2D u_starPts; uniform float u_hasStarPts;
+#ifdef SHADES
+uniform vec3 u_shades;   // (D1220) the land's shadows in that picture: how wide and high they are there (dots), the row they begin at (0: none)
+#endif
 #ifdef RINGS
 // Rings where the ray crosses them before what it meets (a 0: not crossed): their light and how much they hide; tr,
 // how far along the ray.
 #ifdef RING_ONCE
 vec4 g_ring = vec4(0.0); float g_ringAt = -1.0;   // (D1122) The rings here, as lightOf found them: asked for once.
 #endif
-#ifdef BALLS
+// (D1225) How many times as far a step of one dot on the picture goes in the rings' plane along to (den: how squarely the plane is seen).
+float ringSlant(vec3 to, vec3 rd, float den) { return length(to - u_pole * (dot(to, rd) / den)); }
 // (D1135) How much of a sun's light reaches the rings at xr (km from the planet's middle) past the planet: its shadow's edge as
-// soft as the sun is wide there, and at least a dot of the picture (dot1: km).
-float ringLitBy(vec3 xr, vec3 l, float ang, float dot1) {
-  if (dot(xr, l) >= 0.0) return 1.0;
-  float d = length(xr);
-  return 1.0 - discCover(max(ang, 0.7 * dot1 / d), asin(min(u_Rg / d, 1.0)), angleBetween(l, -xr / d));
+// soft as the sun is wide there, and at least a dot of the picture (dot1: km). (The planet's edge is straight across so small a sun: discCover
+// loses its count of digits there, and the shadow had stairs.)
+float ringLitBy(vec3 xr, vec3 l, float ang, float dot1, vec3 rd, float den) {
+  float along = dot(xr, l), d = length(xr);
+  if (along >= 0.0) return 1.0;
+  vec3 off = xr - along * l;
+  float soft = max(ang, min(0.7 * dot1 * ringSlant(off / max(length(off), 1e-6), rd, den) / d, 0.5));
+  float t = clamp((angleBetween(l, -xr / d) - asin(min(u_Rg / d, 1.0))) / soft, -1.0, 1.0);
+  return 0.5 + (t * sqrt(max(1.0 - t * t, 0.0)) + asin(t)) / PI;
 }
-#endif
 #ifdef FACES
 // (D1201) The rings of the user's own worlds are seen in every season: lit as by a star that stands at least 10 degrees over their
 // plane, and while it is near it on both sides alike. (Saturn's own go dark then; the real planets' keep to that.) up: how high
@@ -1957,29 +2004,18 @@ vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
   tr = abs(den) > 1e-6 ? dot(u_pC, u_pole) / den : -1.0;
   if (!(tr > 0.0 && tr < h.tO)) return vec4(0.0);
   vec3 xr = tr * rd - u_pC; float rr = length(xr) / u_Rg;
-#ifdef FACES
-  vec3 off = xr / max(length(xr), 1e-6);
-  vec4 own1 = ringsOver(u_ring.x, u_ring.y, u_ring.z, u_ringCol, rr, tr * 2.0 * u_tanHalf / u_res.x * length(off - u_pole * (dot(off, rd) / den)) / u_Rg);
+  float dot1 = tr * 2.0 * u_tanHalf / u_res.x;
+  // (Their picture in its own colours, or, D447, as another colour: its light and shade, 0.124 its mean, in the colour chosen.)
+  vec4 own1 = ringsOver(u_ring.x, u_ring.y, u_ring.z, u_hasRingTex > 0.5 && u_ringTint < 0.5 ? vec3(-1.0) : u_ringCol, rr, dot1 * ringSlant(xr / max(length(xr), 1e-6), rd, den) / u_Rg);
   float a = own1.a;
   if (a <= 0.0) return vec4(0.0);
-#else
-  if (!(rr > u_ring.x && rr < u_ring.y)) return vec4(0.0);
-  float a = clamp(u_ring.z * ringDensity(rr), 0.0, 1.0);
-#endif
+  vec3 ringCol = own1.rgb;
 #ifndef SUNS
+  float lit = ringLitBy(xr, l, u_sunAng, dot1, rd, den);
 #ifdef BALLS
-  float lit = ringLitBy(xr, l, u_sunAng, tr * 2.0 * u_tanHalf / u_res.x) * (u_bodyN.w > 0 ? keptOn(xr, u_bodyN.w).x : 1.0);
-#else
-  vec3 cp; vec2 sh = sphere(-xr, l, u_Rg, cp);           // the planet's shadow on the rings
-  float lit = sh.x > 0.0 ? 0.0 : 1.0;
+  if (u_bodyN.w > 0) lit *= keptOn(xr, u_bodyN.w).x;
 #endif
   float back = pow(max(dot(rd, l), 0.0), 6.0);
-#endif
-  vec3 ringCol = u_hasRingTex > 0.5 ? texture(u_ringTex, vec2((rr - u_ring.x) / (u_ring.y - u_ring.x), 0.5)).rgb : u_ringCol;
-  // (D447) Saturn's picture of its rings, as another colour: its light and shade (0.124 its mean), the colour chosen.
-  if (u_hasRingTex > 0.5 && u_ringTint > 0.5) ringCol = u_ringCol * dot(ringCol, vec3(0.2126, 0.7152, 0.0722)) / 0.124;
-#ifdef FACES
-  ringCol = own1.rgb;
 #endif
 #ifdef SUNS
   // (D1120) Several suns, each by one star's rule (below), with the planet's shadow it casts.
@@ -1989,23 +2025,17 @@ vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
   vec3 left = u_bodyN.w > 0 ? keptOn(xr, u_bodyN.w) : vec3(1.0);
 #endif
   for (int i = 0; i < u_sunN; i++) {
-#ifdef BALLS
     vec3 lm = u_sunP[i].xyz;
-    float lit = ringLitBy(xr, lm, u_sunP[i].w, tr * 2.0 * u_tanHalf / u_res.x) * of3(left, i);
-#else
-    vec3 lm = u_sunP[i].xyz, cpm; vec2 sm = sphere(-xr, lm, u_Rg, cpm);
-    if (sm.x > 0.0) continue;
+    float lit = ringLitBy(xr, lm, u_sunP[i].w, dot1, rd, den);
+#ifdef BALLS
+    lit *= of3(left, i);
 #endif
 #ifdef FACES
     vec2 on1 = ringSun(dot(lm, u_pole), den, a); float m0 = on1.x, side = on1.y;
 #else
     float m0 = abs(dot(lm, u_pole)), side = dot(lm, u_pole) * den < 0.0 ? 1.0 : 0.8 * (1.0 - a);
 #endif
-#ifdef BALLS
     rc += ringCol * u_sunEs[i].rgb * (lit * side) * (2.0 * m0 / (m0 + muV + 1e-3) + 1.5 * pow(max(dot(rd, lm), 0.0), 6.0)) / PI;
-#else
-    rc += ringCol * u_sunEs[i].rgb * side * (2.0 * m0 / (m0 + muV + 1e-3) + 1.5 * pow(max(dot(rd, lm), 0.0), 6.0)) / PI;
-#endif
   }
 #else
   float mu0 = abs(dot(l, u_pole)), muV = abs(den);
@@ -2352,6 +2382,13 @@ vec3 lightOf(Hit h, vec3 rd) {
     if (k2 > 0.0) g_kept = keptOn(h.cpG - sqrt(k2) * rd, u_bodyN.z);
   }
 #endif
+#ifdef SHADES
+  // (D1220) The land's shadows: a picture of half the size that stands under the stars' own in theirs.
+  if (u_shades.z > 0.5 && h.what == 1) {
+    vec4 s = textureLod(u_starPts, (clamp(gl_FragCoord.xy * 0.5, vec2(0.5), u_shades.xy - 0.5) + vec2(0.0, u_shades.z)) / vec2(textureSize(u_starPts, 0)), 0.0);
+    g_shade = s.rgb; g_high = s.a;
+  }
+#endif
   if (h.what == 1) Lb = shadeGround(h.cpG - sqrt(max(0.0, u_Rg * u_Rg - dot(h.cpG, h.cpG))) * rd, rd, l, cloudOver);
 #ifdef MOON
   else if (h.what == 2) Lb = shadeMoon(h.cpM - sqrt(max(0.0, u_Rm * u_Rm - dot(h.cpM, h.cpM))) * rd, rd);
@@ -2381,7 +2418,7 @@ vec3 lightOf(Hit h, vec3 rd) {
 #ifdef RING_ONCE
   g_ring = ring; g_ringAt = tr;
 #endif
-  if (ring.a > 0.0 && !(inAir(h) && tr < h.ta.x)) Lb = mix(Lb, ring.rgb, ring.a);
+  if (ring.a > 0.0 && !(inAir(h) && tr < h.ta.x)) { Lb = mix(Lb, ring.rgb, ring.a); g_sky *= 1.0 - ring.a; }
 #endif
 #ifdef CLOUDS
   // Clouds over the ground (and over space, at the limb). (D1060: none where a world with pictures has no clouds'
@@ -2403,6 +2440,7 @@ vec3 lightOf(Hit h, vec3 rd) {
     vec3 xO = vec3(0.0), inO = vec3(0.0);
 #endif
     vec3 cpC2; vec2 tc = sphere(u_pC, rd, u_Rg + u_cloudH, cpC2);
+    float hides = 0.0;
 #ifdef DEEP
     if (deep < 1.0) {
 #endif
@@ -2452,6 +2490,7 @@ vec3 lightOf(Hit h, vec3 rd) {
 #else
       Lb = mix(Lb, shadeCloud(xc, rd, l, c, tilt, 0.0, 1.0), a);
 #endif
+      hides = a;
     }
 #ifdef DEEP
     }
@@ -2461,6 +2500,7 @@ vec3 lightOf(Hit h, vec3 rd) {
       vec3 Ld = cloudsDeep(h, rd, l, Lb0, tcH, cpH, footH, xQ, inQ);
       if (one) {
         float wO = inO.x * (1.0 - deep), wN = inQ.x * deep, a1 = wO + wN;
+        hides = a1;
         if (a1 > 0.0) Lb = mix(Lb0, shadeCloud((wO * xO + wN * xQ) / a1, rd, l, (wO * inO.y + wN * inQ.y) / a1, (wO * inO.z + wN * inQ.z) / a1, wN / a1, 1.0), a1);
 #ifdef SUNS
         if (a1 > 0.0) { vec3 xm = (wO * xO + wN * xQ) / a1; Lb += a1 * cloudSuns(xm, rd, (wO * inO.y + wN * inQ.y) / a1, normalize(xm), wN / a1, 1); }
@@ -2468,12 +2508,13 @@ vec3 lightOf(Hit h, vec3 rd) {
 #ifdef BALLS
         g_deep = inQ.xy;
 #endif
-      } else Lb = mix(Lb, Ld, deep);
+      } else { Lb = mix(Lb, Ld, deep); hides = mix(hides, inQ.x, deep); }
 #ifdef BALLS
       g_veil = vec2(mix(g_veil.x, g_deep.x, deep), (g_veil.x * g_veil.y * (1.0 - deep) + g_deep.x * g_deep.y * deep) / max(mix(g_veil.x, g_deep.x, deep), 1e-6));
 #endif
     }
 #endif
+    g_sky *= 1.0 - hides;
   }
 #endif
 #ifdef BALLS
@@ -2523,33 +2564,33 @@ export type SceneKind = 'earth' | 'planet' | 'invented' | 'hot' | 'all' | 'inven
   | 'inventedSuns' | 'hotSuns' | 'inventedSunsDeep' | 'hotSunsDeep'
   | 'planetBalls' | 'inventedBalls' | 'hotBalls' | 'inventedSunsBalls' | 'hotSunsBalls' | 'inventedBallsDeep' | 'hotBallsDeep' | 'inventedSunsBallsDeep' | 'hotSunsBallsDeep'
   | 'cities' | 'citiesSuns' | 'citiesBalls' | 'citiesSunsBalls';
-export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'SUNS' | 'DETAIL' | 'MADE_UP' | 'HEAT' | 'BALLS' | 'FACES';
+export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'SUNS' | 'DETAIL' | 'MADE_UP' | 'HEAT' | 'BALLS' | 'FACES' | 'SHADES';
 export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
-  earth: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'SUN_PHOTO'],
+  earth: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'SUN_PHOTO'],
   planet: ['RINGS', 'SUN_PHOTO'],
-  invented: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
-  hot: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
-  all: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'DETAIL', 'MADE_UP'],
-  inventedDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
-  hotDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
-  allDeep: ['MOON', 'LIGHTS', 'CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'MADE_UP'],
-  inventedSuns: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
-  hotSuns: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
-  inventedSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
-  hotSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
+  invented: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+  hot: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
+  all: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'DETAIL', 'MADE_UP'],
+  inventedDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+  hotDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
+  allDeep: ['MOON', 'LIGHTS', 'CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'MADE_UP'],
+  inventedSuns: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
+  hotSuns: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
+  inventedSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
+  hotSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
   planetBalls: ['RINGS', 'SUN_PHOTO', 'BALLS'],
-  inventedBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
-  hotBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
-  inventedSunsBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
-  hotSunsBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
-  inventedBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
-  hotBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
-  inventedSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
-  hotSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
-  cities: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
-  citiesSuns: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
-  citiesBalls: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
-  citiesSunsBalls: ['LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  inventedBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  hotBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
+  inventedSunsBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  hotSunsBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
+  inventedBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  hotBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
+  inventedSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  hotSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
+  cities: ['LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+  citiesSuns: ['LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
+  citiesBalls: ['LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  citiesSunsBalls: ['LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
 };
 /** (D1135) A kind with the bodies round its worlds (the part `BALLS`): for a world that has neighbours, or rings that light its night. */
 export const BALLS_TWIN: Partial<Record<SceneKind, SceneKind>> = { planet: 'planetBalls', invented: 'inventedBalls', hot: 'hotBalls', inventedSuns: 'inventedSunsBalls', hotSuns: 'hotSunsBalls',
@@ -2559,7 +2600,7 @@ export const PLAIN_OF: Partial<Record<SceneKind, SceneKind>> = Object.fromEntrie
 /** What follows from a kind's parts: the rings asked for once; the first sun's second table read from the list of them all. */
 const settled = (kind: SceneKind): string[] => {
   const p = SCENE_PARTS[kind], suns = p.includes('SUNS'), balls = p.includes('BALLS');
-  return [...p, ...(suns || balls ? ['RING_ONCE'] : []), ...(suns && balls ? ['ONE_TABLE'] : [])];
+  return [...p, ...(p.includes('RINGS') ? ['RING_ONCE'] : []), ...(suns && balls ? ['ONE_TABLE'] : [])];
 };
 /** (D1083) A kind's twin with the clouds' height (none: the kind's clouds have none). */
 export const DEEP_TWIN: Partial<Record<SceneKind, SceneKind>> = { invented: 'inventedDeep', hot: 'hotDeep', all: 'allDeep', inventedSuns: 'inventedSunsDeep', hotSuns: 'hotSunsDeep',
@@ -2567,7 +2608,7 @@ export const DEEP_TWIN: Partial<Record<SceneKind, SceneKind>> = { invented: 'inv
 /** The pictures each part reads (the shader's names for them). */
 const PART_PICTURES: Record<ScenePart, Slot[]> = {
   MOON: ['u_moonCol', 'u_moonNrm'], LIGHTS: ['u_night'], CLOUDS: ['u_clouds'], DEEP: ['u_cloudsHigh'], RELIEF: ['u_nrm'], OVERLAY: ['u_overlay', 'u_ovDetail'],
-  RINGS: ['u_ringTex'], SUN_PHOTO: ['u_sunTex'], STAR_FACE: [], SUNS: ['u_msMore'], DETAIL: ['u_detail'], MADE_UP: [], HEAT: ['u_heat', 'u_heatDay'], BALLS: [], FACES: ['u_ballFace', 'u_ballPics'],
+  RINGS: ['u_ringTex'], SUN_PHOTO: ['u_sunTex'], STAR_FACE: [], SUNS: ['u_msMore'], DETAIL: ['u_detail'], MADE_UP: [], HEAT: ['u_heat', 'u_heatDay'], BALLS: [], FACES: ['u_ballFace', 'u_ballPics'], SHADES: [],
 };
 /**
  * The pictures a kind of world's programs read, besides the air's two tables, the air's own picture and the stars as
@@ -2687,6 +2728,13 @@ void main() {
   if (h.what >= 3) Lb = g_far.rgb + (1.0 - g_far.a) * Lb;
 #endif
   vec3 col = S + T * Lb;
+  // (D1223) No star is seen through lit air: they fade where the air before them is as bright as some thousandths of white ground under the star, and are gone in the day's
+  // blue edge (near the ground they stood in it). The upper air's own faint light (at most some 560 km of it lie on a line of sight, on the Earth) hides none.
+  if (h.what == 0 && inAir(h)) {
+    const vec3 seen = vec3(0.2126, 0.7152, 0.0722);
+    float veil = max(dot(S - u_airglow * 9.0 * sqrt(u_Rg), seen), 0.0) * PI / max(dot(u_sunE, seen) * ${STARS_LOST.toFixed(4)}, 1e-9), lost = veil * veil / (1.0 + veil * veil);
+    col -= lost * T * g_sky; g_sky *= 1.0 - lost;
+  }
 #ifdef RINGS
   // (D447) Rings in front of the air, over it.
 #ifdef RING_ONCE
@@ -2714,6 +2762,72 @@ void main() {
   o = vec4(col, min(lit * 1024.0, 60000.0));
 }`, settled(kind));
 }
+
+// ---------------------------------------------------------------- the shadows the land throws (D1220)
+/**
+ * How much of each sun's light the land in between leaves the ground (one number a sun, three at most), from the planet's own
+ * heights: from the place a dot shows toward the sun, over a circle round the planet, how high the land stands against it.
+ * Drawn at half the picture's size beside the stars' picture (`starLayer`: under it), for the scene to read there: so the scene's
+ * programs, which are full, need no picture more. The fourth number: how high the ground stands (km), as far as that counts.
+ * Only at a low star (u_low: how high it stands, the sine, where the shadows begin to go, and are gone) and where a dot is no
+ * wider than the land's shapes (u_far, km): nothing of it at noon nor from far off.
+ */
+export const SHADES_FS = `#version 300 es
+precision highp float;
+uniform highp sampler2D u_high;            // the heights over the sea (km), with their smaller copies
+uniform vec3 u_right, u_up, u_fwd, u_pC; uniform mat3 u_pFrame;
+uniform vec2 u_res, u_jit, u_low, u_far; uniform float u_tanHalf, u_Rg, u_top;   // (u_top: the row this picture begins at)
+uniform int u_sunN, u_paces, u_looks;
+uniform vec4 u_sunP[3];                    // to each sun, and how wide it is (its radius, radians)
+uniform vec4 u_land;                       // one dot of the heights (km), the highest land (km), how much steeper it is drawn: close by, far off
+uniform vec3 u_pace;                       // the first stride (in dots of the heights), and at least which share of the way come so far; how many times as high the land stands
+out vec4 o;
+const float PI = 3.14159265358979;
+${SPHERE}
+${RAY}
+float highAt(vec3 b, float lod) { return textureLod(u_high, vec2(atan(b.y, b.x) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(b.z, -1.0, 1.0)) / PI), lod).r; }
+// How high the land d km on toward a sun stands against a place (as a slope: b0 where it is, to the way there, h0 how high it lies), and how high any land there could.
+float steeper(float d) { return mix(u_land.w, u_land.z, exp(-d / (4.0 * u_land.x))); }
+float against(vec3 b0, vec3 to, float h0, float d, float lod) { float a = d / u_Rg; return (highAt(b0 * cos(a) + to * sin(a), lod) - h0) * steeper(d) / d - 0.5 * a; }
+void main() {
+  vec3 rd = rayOf((gl_FragCoord.xy - vec2(0.0, u_top)) * 2.0), cp;
+  vec2 t = sphere(u_pC, rd, u_Rg, cp);
+  o = vec4(1.0, 1.0, 1.0, 0.0);
+  if (t.x <= 0.0) return;
+  float foot = t.x * 2.0 * u_tanHalf / u_res.x, seen = 1.0 - smoothstep(u_far.x, u_far.y, foot);
+  if (seen <= 0.0) return;
+  vec3 n = normalize(cp - sqrt(max(0.0, u_Rg * u_Rg - dot(cp, cp))) * rd), b0 = u_pFrame * n;
+  float lod0 = log2(max(2.0 * foot / u_land.x, 1.0)), h0 = highAt(b0, lod0), counts = 0.0;
+  for (int s = 0; s < u_sunN; s++) {
+    vec3 l = u_sunP[s].xyz;
+    float m = dot(n, l), low = seen * (1.0 - smoothstep(u_low.x, u_low.y, m));
+    if (low <= 0.0 || m < -0.07) continue;
+    counts = max(counts, low);
+    // The sun's height and the land's, as slopes.
+    float flat2 = sqrt(max(1.0 - m * m, 1e-6)), sun = m / flat2, wide = max(u_sunP[s].w, 0.005) / (flat2 * flat2), most = -1.0, by = 1.0;
+    vec3 to = u_pFrame * ((l - m * n) / flat2);
+    // Strides of a dot of the heights, farther out longer, until nothing beyond can stand higher.
+    float stride = u_pace.x * max(u_land.x, 2.0 * foot), d = stride, round = stride;
+    for (int i = 0; i < u_paces; i++) {
+      float high = against(b0, to, h0, d, max(log2(0.7 * stride / u_land.x), lod0));
+      if (high > most) { most = high; by = d; round = stride; }
+      if ((u_land.y - h0) * steeper(d) / d - 0.5 * d / u_Rg < max(most, sun - max(wide, 0.5 * sun * u_land.x / d))) break;
+      stride = max(stride, u_pace.y * d); d += stride;
+    }
+    // The edge as soft as the star is wide, and at least as the heights are: half a dot of them to either side. Where it may lie, a closer look round
+    // the highest place, for the crest that lies between two strides (without it a shadow's end was bitten in steps).
+    wide = max(wide, 0.5 * max(sun, 0.0) * u_land.x / by);
+    if (most < sun + wide && most > sun - 0.4 * abs(sun) - wide) for (int i = 0; i < u_looks; i++) {
+      round *= 0.5;
+      float lod = max(log2(1.4 * round / u_land.x), lod0), back = by - round, on = by + round, hb = against(b0, to, h0, back, lod), ho = against(b0, to, h0, on, lod);
+      if (hb > most) { most = hb; by = back; }
+      if (ho > most) { most = ho; by = on; }
+    }
+    float left = 1.0 - low * (1.0 - smoothstep(-wide, wide, sun - most));
+    if (s == 0) o.r = left; else if (s == 1) o.g = left; else o.b = left;
+  }
+  o.a = h0 * u_pace.z * counts;
+}`;
 
 // ---------------------------------------------------------------- the stars as points (D444)
 /**
@@ -2883,12 +2997,12 @@ vec3 graded(vec3 c) { return film(c * u_exposure); }
 #ifdef SUNS
 float glareBy(vec2 p, vec2 at, float disc2, float soft) {
   vec2 d = (p - at) * u_glareK.x;
-  float r2 = dot(d, d), rc = max(r2 - disc2, 0.0) + 1.6e-5 + soft;
+  float r2 = dot(d, d), rc = max(r2 - disc2, 0.0) + 1.6e-5 + soft, inner = r2 / max(disc2, 1e-9);
   r2 += soft;
 #else
 vec3 glare(vec2 p) {
   vec2 d = (p - u_glareAt) * u_glareK.x;
-  float r2 = dot(d, d), rc = max(r2 - u_glareK.y, 0.0) + 1.6e-5;
+  float r2 = dot(d, d), rc = max(r2 - u_glareK.y, 0.0) + 1.6e-5, inner = r2 / max(u_glareK.y, 1e-9);
 #endif
   float g = 1.2e-5 / (rc * sqrt(rc)) + 3.0e-4 / (r2 + 9.0e-4);
   float w = 0.0007 * u_outRes.x * u_glareK.x, r = sqrt(r2) + 2e-4, st = 0.0;
@@ -2897,7 +3011,8 @@ vec3 glare(vec2 p) {
     float x = dot(d, vec2(-sin(a), cos(a))) / w;
     st += exp(-0.5 * x * x);
   }
-  g += st * 2.6e-3 / (r * sqrt(r)) * exp(-r / 0.16);
+  // (D1246) The streaks go out from the disc's edge: from its middle they were a small spark on the dark moon before it, in an eclipse that leaves a ring.
+  g += st * smoothstep(0.3, 1.0, inner) * 2.6e-3 / (r * sqrt(r)) * exp(-r / 0.16);
 #ifdef SUNS
   return g;
 }
