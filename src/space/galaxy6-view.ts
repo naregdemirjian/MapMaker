@@ -68,6 +68,8 @@ const LATER_MS = 120;
 const ASKED_MS = 50;
 /** (D3030) A new picture waits for the card to have done all else: how soon it is to be asked again (ms). */
 const SOON_MS = 8;
+/** (D3031) What a moving view owes since its last frame is done before the next one only if nothing was for so long (ms): a hand that goes on and on would never be answered by a new picture. */
+const WAITS_MS = 65;
 /** Not asked for a frame for so long (ms), it lets go of what is soon made again (half of what it holds on the card). */
 const AWAY_MS = 60e3;
 /** How a moving picture is made: its size, how many of its pixels share a ray (along one side), how many fewer stars (in steps of the zoom: 1 is a quarter of them). */
@@ -128,6 +130,8 @@ export class View6 {
   private slides = 0; private looked = 0; private away: ReturnType<typeof setTimeout> | undefined;
   /** (D3030) When the picture's size last changed; whether the last frame left the work to the moment after it. */
   private sized = -1e9; private owes = false;
+  /** (D3031) The moment after a frame, when the page has its picture: the work it owes is done then. Whether what lies on the canvas is as small as the picture shown: a view at rest wants it large. */
+  private after: ReturnType<typeof setTimeout> | undefined; private small = false; private worked = 0;
   /** (D3031) How long the view counts as moving after its last change, by how it is drawn; whether a moving view is drawn whole in every frame here (a graphics card, or a test asks for it). */
   private pause = MOVING_MS; private solid = false;
   /** (D3031) What lets a picture follow the camera where no frame can be one of its own: how deep lies what each shows; all the galaxy in a small one; room to lay them in for a sky that is seen through. */
@@ -144,8 +148,13 @@ export class View6 {
   }
   /** (D3030) Whether a program is still in the making. */
   get making(): boolean { return this.card.making; }
-  /** After a frame: nothing new to show for so long (ms; 0: ask again at once). */
-  get later(): number { const now = performance.now(); return now - this.changed < this.pause ? 0 : this.onWay || this.owes ? SOON_MS : this.was || this.job?.what === 'tone' ? 0 : LATER_MS; }
+  /** (D3031) Whether the page waits for all the card has been given with every picture it takes from it: without a graphics card, and with one too slow for whole frames. */
+  private get slowly(): boolean { return this.soft || this.pacer.barred; }
+  /**
+   * After a frame: nothing new to show for so long (ms; 0: ask again at once). (D3031: so too without a graphics card between two steps of the hand: the map drew the same view three times over, and waited each time for all
+   * the card had been given; the next step came the later.)
+   */
+  get later(): number { const now = performance.now(), moves = now - this.changed < this.pause; return moves && (!this.slowly || this.was || this.is?.live) ? 0 : moves || this.onWay || this.owes ? SOON_MS : this.was || this.job?.what === 'tone' ? 0 : LATER_MS; }
   /**
    * (D3031) The map's next frame waits for the screen's next one: the last picture of a moving view was made for this very frame; or the card has two of them still to do (for no longer than so many ms): a frame now
    * would show what lies over the galaxy ahead of it, and the card would have more to do for nothing.
@@ -175,13 +184,13 @@ export class View6 {
    * card). How long till this is to be asked again (ms); 0: a frame would show something new.
    */
   waits(now: number, held: boolean): number {
-    const g = this.galaxy, w = this.wish; if (!g || !w || g.error || !this.later) return 0;
+    const g = this.galaxy, w = this.wish; if (!g || !w || g.error || !this.later || (this.small && now - this.changed >= this.pause)) return 0;
     if (this.quietly(now)) { this.fetched(now); this.leave(); } if (this.told(now) !== this.saw) return 0;
     clearTimeout(this.away); this.away = setTimeout(() => { if (!this.card.gl.isContextLost()) this.rest(); }, AWAY_MS);
     this.slides *= Math.exp(-(now - this.looked) / 60); this.looked = now; if (held || g.lent) return ASKED_MS;
     this.clearParked(g, now); this.owes = false;
     try { this.work(now); if (!this.settled(performance.now())) this.host.pump(() => { if (this.wish === w && !g.lent) this.work(performance.now()); }); } finally { this.leave(); }
-    return this.told(performance.now()) !== this.saw ? 0 : this.onWay ? SOON_MS : ASKED_MS;
+    return this.told(performance.now()) !== this.saw ? 0 : this.onWay || now - this.changed < this.pause ? SOON_MS : ASKED_MS;
   }
   /** The studio's galaxy, kept beside the map's own for a while, is let go of when the map's needs the room. */
   private clearParked(g: Galaxy6, now: number): void { if (this.parked && (g.done > 1 && !g.whole || now - this.asked > AWAY_MS)) { this.parked.release(); this.parked = null; } }
@@ -279,10 +288,12 @@ export class View6 {
     try {
       // (D3030: without a graphics card shown first, then more work: the page, or the picture on its way, would wait for that. Lent to a small picture it is given back before the next frame.)
       // (So too the map's first frame after the studio's: what the studio showed, as the map has it.)
-      const first = this.soft && (this.still || (!studio && this.asked > this.mapped)), seen = first ? show() : null; if (!studio) this.mapped = now;
+      // (D3031: and while the view moves: the work goes on while the page draws, and no frame waits for what was begun with it. Did nobody come by since the last one, its work is done before this one.)
+      const first = (this.soft && (this.still || (!studio && this.asked > this.mapped))) || (this.slowly && !!this.is && !this.still && !lives && (!this.owes || now - this.worked < WAITS_MS)), seen = first ? show() : null; if (!studio) this.mapped = now;
       // (A picture the page takes from the card's canvas waits for all the card was given: the work comes after it. And while the picture's size changes, a map being opened or a window drawn larger, the picture in hand follows, and nothing is made for sizes gone a moment later: the page stood still for 0.4 s at the click on Use this galaxy.)
       this.owes = !!seen?.fresh && seen.canvas === this.canvas; const waits = this.owes || (this.soft && !!this.is && now - this.sized < MOVING_MS);
       if (lives && now - this.changed < this.pause) { if (!(this.is!.live && now - this.lived < EARLY_MS) && this.liveFrame(on, wish, now, begins, fine.quick) && !on.lent) this.besides(on, wish); return show(); }
+      if (this.owes && !this.still && !held) this.after ??= setTimeout(() => { this.after = undefined; const g = this.galaxy; if (!this.owes || !g || g.error || g.lent) return; this.owes = false; try { this.work(performance.now()); } finally { this.leave(); } }, SOON_MS);
       if (!held) { if (!on.lent) { if (!waits) this.work(now); if (now - this.changed >= this.pause && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish && !on.lent) this.work(performance.now()); }); if (!studio) this.shelveSoon(on); } }
       else if (studio && now >= this.heldNext) { const ms = this.work(now, true); this.beside += ms; this.heldNext = Math.max(this.heldNext, now - OWED_MS) + ms / HELD_SHARE; }
       if (on.error) { this.dropPictures(); return null; }
@@ -314,7 +325,7 @@ export class View6 {
   /** A slice of the work. What goes wrong is told by the galaxy: it is drawn as before look 6. */
   private work(now: number, held = false): number {
     const g = this.galaxy; if (!g || g.error || this.card.gl.isContextLost() || (!held && this.soft && this.still && this.was)) return 0;
-    try { return this.slice(g, now, held); } catch (e) { g.error = e ?? new Error('look 6'); console.error('A galaxy of look 6 could not be drawn:', e); return 0; }
+    try { const ms = this.slice(g, now, held); if (ms > 0) this.worked = now; return ms; } catch (e) { g.error = e ?? new Error('look 6'); console.error('A galaxy of look 6 could not be drawn:', e); return 0; }
   }
   /** The view's pictures first, the making with what time is left. */
   private slice(g: Galaxy6, now: number, held: boolean): number {
@@ -520,8 +531,9 @@ export class View6 {
   /** Lays the pictures in hand on the canvas as the view of now has them. */
   private show(now: number, e: Eye6, at: readonly [number, number], w: number, h: number, alpha: boolean, again: boolean): Seen6 | null {
     const is = this.is, c = this.canvas; if (!is) { this.saw = ''; return null; }
-    // (D3031: a moving view's coarser frame lies on a canvas as small as itself, and the map lays that as large as it is to be: filling a large one and copying it cost a small card half as much as the frame)
-    const by = is.live ? Math.min(is.eye.width / e.width, 1) : 1, of = [this.wish!.seen, alpha, w, h, by].join('|'), of1 = (v: number): number => Math.max(Math.round(v * by), 1);
+    // (D3031: a moving view's coarser frame lies on a canvas as small as itself, and the map lays that as large as it is to be: filling a large one and copying it cost a small card half as much as the frame;
+    // so too a small picture that follows the camera over its net: without a graphics card that costs a third)
+    const by = is.live || (!is.samples && !this.was && now - this.changed < this.pause) ? Math.min(is.eye.width / e.width, 1) : 1; this.small = by < 1; const of = [this.wish!.seen, alpha, w, h, by].join('|'), of1 = (v: number): number => Math.max(Math.round(v * by), 1);
     this.asks = by < 1 ? { e: { ...eyeAt(e, by), width: is.eye.width, height: is.eye.height }, at: [at[0] * by, at[1] * by], w: of1(w), h: of1(h), alpha, of } : { e, at, w, h, alpha, of };
     // (`draft`: what is shown is not yet the galaxy with all its detail)
     const g = this.galaxy!, seen = (samples: number, done: boolean): Omit<Seen6, 'fresh'> => ({ canvas: c, samples, done: done && now - this.changed >= MOVING_MS && this.settled(now), draft: !g.whole || !!g.next || is.of !== g.now, share: g.share });

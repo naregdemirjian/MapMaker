@@ -140,7 +140,7 @@ function atRest(o: Record<string, unknown> = {}) {
   const now = {}, g = { key: 'a', error: null as unknown, lent: false, whole: false, next: null, now, share: 0.31, done: 2 }, told = { worked: 0, pumped: 0 };
   const v = Object.assign(Object.create(View6.prototype) as object, {
     card: { gl: { isContextLost: () => true } }, host: { pump: () => { told.pumped++; } }, galaxy: g, wish: { key: 'a|1', tone: 't' }, is: { of: now, at: 7, tone: 't', key: 'a|1', samples: 99, far: 99 }, was: null, job: null, parked: null, saw: '',
-    looked: 0, changed: -1e9, since: -1e9, lasts: 0, slides: 0, asked: -1e9, leave: () => undefined, work: () => { told.worked++; }, ...o,
+    looked: 0, changed: -1e9, since: -1e9, lasts: 0, slides: 0, asked: -1e9, leave: () => undefined, work: () => { told.worked++; }, pacer: { barred: false }, ...o,
   }) as unknown as Pick<View6, 'rested'> & { waits: (now: number, held: boolean) => number; saw: string; told: (now: number) => string; away: ReturnType<typeof setTimeout>; is: { at: number } };
   v.saw = v.told(performance.now()); return { v, g, told };
 }
@@ -162,6 +162,17 @@ test('without a graphics card nothing is made for a map while it is being opened
   assert.equal(drawn(1258, 830), 0, 'at rest, its picture still on the card\'s canvas: that first'); assert.ok(v.later > 0 && v.later < 20, 'and the work a moment after'); assert.ok(at.v.waits(performance.now(), false) > 0 && told.worked === 1); clearTimeout(at.v.away);
   seen.canvas = {}; assert.equal(drawn(1258, 830), 1, 'a picture that lies on a sheet waits for nothing'); assert.equal(drawn(1258, 830, -50), 1, 'a view that is turned has its pictures made at once');
   later(); assert.equal(drawn(1400, 900, -50), 0, 'a window drawn larger'); Object.assign(v, { soft: false, owns: true, smalls: true, card: { gl: { isContextLost: () => true }, ahead: () => undefined } }); assert.equal(drawn(900, 700, -50), 1, 'a graphics card does all this meanwhile');
+});
+
+test('without a graphics card a view that moves is shown first and worked for after, no view is drawn twice, and a hand that goes on and on has new pictures all the same (D3031)', async () => {
+  const canvas = {}, seen = { canvas, fresh: true }, plan = milkyWayPlan(), { v, g, told } = atRest({ soft: true, canvas, mapped: 0, sized: -1e9, owes: false, small: false, worked: performance.now(), coming: null, pause: 140, shelveSoon: () => undefined, show: () => seen }), w = v as unknown as Record<'worked' | 'changed' | 'sized' | 'later', number> & { owes: boolean; small: boolean; was: object | null; view: View6['view']; after: ReturnType<typeof setTimeout> | undefined };
+  Object.assign(g, { aim: () => undefined, plan }); let lon = -60; const turned = (): number => { const n = told.worked; w.view('a', () => plan, { draft: DRAFT, whole: DRAFT, quick: 0 }, PLAIN_LOOK, makeSpaceView({ ...CAM, lon: (lon += 2) }, 1258, 830, 60000, false, 15), 1, false, performance.now()); clearTimeout(v.away); return told.worked - n; }, ask = (): number => { const ms = v.waits(performance.now(), false); clearTimeout(v.away); return ms; };
+  w.sized = -1e9; turned(); w.sized = -1e9; clearTimeout(w.after); w.after = undefined; w.owes = false; v.saw = v.told(performance.now());
+  assert.equal(turned(), 0, 'the page takes the picture first'); const n = told.worked; await new Promise((r) => { setTimeout(r, 30); }); assert.equal(told.worked, n + 1, 'then the work goes on by itself');
+  assert.ok(w.later > 0 && w.later < 20 && ask() > 0 && ask() < 20, 'nothing new: no frame, and it is asked again soon'); v.is.at++; assert.equal(ask(), 0, 'a new picture is shown'); v.saw = v.told(performance.now()); w.was = {}; assert.equal(w.later, 0, 'one passes into the next: a frame for each step of that'); w.was = null;
+  w.worked = performance.now(); assert.deepEqual([turned(), turned(), turned()], [0, 0, 0], 'steps close upon each other: each is shown at once'); w.worked -= 100; assert.equal(turned(), 1, 'but not without end'); clearTimeout(w.after); w.after = undefined;
+  // (its small pictures lie on a canvas as small as they are: at rest a large one is wanted)
+  w.owes = false; v.saw = v.told(performance.now()); w.small = true; assert.ok(ask() > 0); w.changed -= 200; assert.equal(ask(), 0, 'come to rest'); w.small = false; clearTimeout(w.after);
 });
 
 test('the map waits a frame of the screen while the card is behind with a moving galaxy, so that nothing laid over it runs ahead of it (D3031)', () => {

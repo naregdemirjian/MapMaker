@@ -44,7 +44,8 @@ export class Costs6<K extends string> {
     if (!page) { this.slices.push(ms); if (this.slices.length > 40) this.slices.shift(); }
     const waits = this.card && this.slices.length > 3 ? Math.min(PAGE_MOST, [...this.slices].sort((a, b) => a - b)[this.slices.length >> 2]) : Math.min(PAGE_MOST, ...this.slices);
     let own = ms - waits;
-    if (page && ms > 3 * SLICE_MOST) own = ms - page;
+    // (D3031: the page itself may have stood still meanwhile, at a program's first use: for that a slice seemed ten times as dear, and a moving picture took twenty of them)
+    if (page && ms > 3 * SLICE_MOST) own = Math.min(ms - page, Math.max(seen, 2 * all));
     else if (page && ms >= all) { const r = all < SLICE_AIM / 4 ? 1 : Math.min(Math.max((ms - page) / all, 1), 2), both = Math.min(r, this.over); this.over = r; if (both <= 1) return; own = all * both; }
     else if (page) { if (!this.card) own = ms; this.over = 1; }
     else if (own > all) own = Math.max(all, Math.min(own, own > 3 * SLICE_MOST ? Math.max(seen, 2 * all) : seen));

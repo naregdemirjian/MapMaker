@@ -1964,10 +1964,10 @@ async function main(): Promise<void> {
     const beside = (a: Got, t: Got): { light: number; dark: number; off: number[] } => {
       const n = 8, bw = Math.floor(a.w / n), bh = Math.floor(a.h / n), grey = (g: Got, x: number, y: number): number => { const i = 3 * (y * g.w + x); return (g.rgb[i] + g.rgb[i + 1] + g.rgb[i + 2]) / 3; }, mean = (g: Got, i: number, j: number): number => { let v = 0; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) v += grey(g, i * n + x, j * n + y); return v / (n * n); };
       let light = 0, dark = 0, lit = 0; for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { const p = mean(a, i, j), q = mean(t, i, j); light += Math.abs(p - q); if (q > 24) { lit++; if (p < 0.35 * q) dark++; } }
-      // (each of 5 by 3 parts of the middle, laid so many pixels to every side: where it is most like the finished one)
+      // (each of 5 by 3 parts of the middle, laid so many pixels to every side: where it is most like the finished one; the nearest place that is as good, for along a disc seen from the side one is as good as the next)
       const off: number[] = [], pw = Math.floor(a.w / 7), ph = Math.floor(a.h / 5); for (let v = 1; v < 4; v++) for (let u = 1; u < 6; u++) {
-        let best = Infinity, far = 0, sum = 0; const cost = (dx: number, dy: number): number => { let s = 0; for (let y = v * ph; y < (v + 1) * ph; y += 3) for (let x = u * pw; x < (u + 1) * pw; x += 3) s += Math.abs(grey(a, x + dx, y + dy) - grey(t, x, y)); return s; }; for (let y = v * ph; y < (v + 1) * ph; y += 3) for (let x = u * pw; x < (u + 1) * pw; x += 3) sum += grey(t, x, y); if (sum / ((pw * ph) / 9) < 30) continue;
-        for (let dy = -12; dy <= 12; dy += 2) for (let dx = -12; dx <= 12; dx += 2) { const c = cost(dx, dy); if (c < best) { best = c; far = Math.hypot(dx, dy); } } off.push(far);
+        let sum = 0; const all: Array<[number, number]> = [], cost = (dx: number, dy: number): number => { let s = 0; for (let y = v * ph; y < (v + 1) * ph; y += 3) for (let x = u * pw; x < (u + 1) * pw; x += 3) s += Math.abs(grey(a, x + dx, y + dy) - grey(t, x, y)); return s; }; for (let y = v * ph; y < (v + 1) * ph; y += 3) for (let x = u * pw; x < (u + 1) * pw; x += 3) sum += grey(t, x, y); if (sum / ((pw * ph) / 9) < 30) continue;
+        for (let dy = -12; dy <= 12; dy += 2) for (let dx = -12; dx <= 12; dx += 2) all.push([cost(dx, dy), Math.hypot(dx, dy)]); const best = Math.min(...all.map(([c]) => c)); off.push(Math.min(...all.filter(([c]) => c <= 1.05 * best).map(([, far]) => far)));
       }
       return { light: light / (bw * bh), dark: (1000 * dark) / Math.max(lit, 1), off: off.sort((x, y) => x - y) };
     };
@@ -1975,7 +1975,9 @@ async function main(): Promise<void> {
       { name: 'turned', cam: { lon: -60, lat: 50, zoom: 0 }, way: Array.from({ length: 24 }, (_, i) => [7 * i, i]) }, { name: 'down to its side', cam: { lon: -60, lat: 38, zoom: 0 }, way: Array.from({ length: 24 }, (_, i) => [2 * i, -4 * i]) },
       { name: 'drawn back', cam: { lon: -60, lat: 50, zoom: 1.6 }, way: Array.from({ length: 14 }, () => [0, 0]), wheel: 120 },
     ];
-    const LIMITS = { whole: { light: 6, dark: 4, off: 2 }, net: { light: 14, dark: 12, off: 8 } }, rest = new Map<string, Got>();
+    // (without its far sky, which is dimmed while the view turns: the galaxy alone is compared)
+    await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setGalaxyAppearance(w, s.spaceId, { background: 0 })); });
+    const LIMITS = { whole: { light: 2, dark: 4, off: 2 }, net: { light: 5, dark: 12, off: 8 } }, rest = new Map<string, Got>();
     for (const [kind, q] of [['whole', -8], ['net', 3]] as const) {
       await way(q); await done();
       for (const m of MOVES) {

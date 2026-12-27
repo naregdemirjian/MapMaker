@@ -22,11 +22,14 @@ ${DEEPLY}void main() {
   float much = smoothstep(u_plane.y, u_plane.z, abs(by)); if (much > 0.0) a.x = mix(a.x, clamp(a.x + (w - z) / by, -40.0, 40.0), much); o = vec4(a.x, a.y, clamp(a.z * u_most, 0.0, 1.0), 1.0);
 }`.replace('uniform float u_focal', 'uniform float u_most, u_focal');
 /** A picture's knots where the view of now has them: by their depth, or by the sheet the galaxy's disc is (u_safe; u_relief: from the one to the other). */
-export const NET_VS = `${HEAD}uniform sampler2D u_net; uniform vec2 u_middle, u_size, u_wasMiddle, u_wasSize, u_at, u_window; uniform float u_by, u_focal, u_distance, u_wasFocal, u_wasDistance, u_relief; uniform mat3 u_turn, u_safe; uniform vec3 u_moved; out vec3 v_at;
+export const NET_VS = `${HEAD}uniform sampler2D u_net; uniform vec2 u_middle, u_size, u_wasMiddle, u_wasSize, u_at, u_window; uniform float u_by, u_focal, u_distance, u_wasFocal, u_wasDistance, u_relief; uniform vec2 u_part; uniform mat3 u_turn, u_safe; uniform vec3 u_moved; out vec3 v_at;
 void main() {
   ivec2 n = textureSize(u_net, 0), c = ivec2(gl_VertexID % (n.x + 2), gl_VertexID / (n.x + 2)) - 1; vec2 x = clamp((vec2(c) + 0.5) * u_by, vec2(0.0), u_size); vec4 k = texelFetch(u_net, clamp(c, ivec2(0), n - 1), 0); float q = k.x;
   vec3 p = u_turn * vec3((u_distance + q) / u_focal * (x - u_middle), q) + u_moved, s = u_safe * vec3(x, 1.0); vec2 y = u_wasMiddle + u_wasFocal * p.xy / max(u_wasDistance + p.z, 1e-3);
-  float z = u_relief > 0.0 ? 1.0 : max(s.z, 1e-6); y = mix(s.xy / max(s.z, 1e-6) * u_wasSize, y, u_relief); gl_Position = vec4(((y - u_at) / u_window * 2.0 - 1.0) * z, 0.0, z); v_at = vec3(x / u_size, u_relief > 0.0 ? k.z : 1.0);
+  float z = u_relief > 0.0 ? 1.0 : max(s.z, 1e-6); y = mix(s.xy / max(s.z, 1e-6) * u_wasSize, y, u_relief); v_at = vec3(x / u_size, u_relief > 0.0 ? k.z : 1.0);
+  // (a cell with nothing of this part in it lies out of sight: none of its pixels is asked)
+  vec2 a = vec2(9.0, -9.0); if (u_relief > 0.0) for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) { float v = texelFetch(u_net, clamp(c + ivec2(i, j), ivec2(0), n - 1), 0).z; a = vec2(min(a.x, v), max(a.y, v)); }
+  gl_Position = vec4(((y - u_at) / u_window * 2.0 - 1.0) * z, u_relief > 0.0 && (a.y < u_part.x - 1e-3 || a.x > u_part.y + 1e-3) ? 2.0 * z : 0.0, z);
 }`;
 /** The picture on it, without the developing's own dark sky (galaxy6-view-glsl.ts, SHOW_FS): u_part: only what has so much of the galaxy in it (the empty sky is laid first, then the galaxy over it). u_much: how far it has come in; u_edge: how many times its edge's softness it is wide and high. */
 export const NET_FS = `${HEAD}uniform sampler2D u_is; uniform vec3 u_dark; uniform float u_much; uniform vec2 u_edge, u_part; in vec3 v_at; out vec4 o;
@@ -96,7 +99,7 @@ export class Nets6 {
     const { card } = this, { gl } = card, net = this.all.get(x.key), e = net?.eye ?? x.eye, pic = net?.pic ?? (this.none ??= card.pic(1, 1, gl.RGBA16F, false)), side = Math.abs(e.forward[2]) <= SIDE;
     const safe = follows(e, now), relief = net ? (safe && side ? 1 - smooth(...FLATTENS, between6(e, now)) : 1) : 0, c = this.cellsFor(pic.w, pic.h), size = [e.width, e.height], p = card.program(NET_VS, NET_FS);
     const values = { ...backTo(e, now), u_net: pic, u_is: x.pic, u_size: size, u_by: net?.by ?? Math.max(...size), u_safe: safe ?? [1 / e.width, 0, 0, 0, 1 / e.height, 0, 0, 0, 1], u_relief: relief, u_at: at, u_window: [w, h], u_dark: dark, u_much: much, u_edge: edge ? size.map((v) => v / (EDGE * (e.width / now.width))) : [1e6, 1e6] };
-    gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (much < 1 || edge) { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
     for (const part of relief > 0 ? [[-1, NET.sky], [NET.sky, 9]] : [[-1, 9]]) { card.use(p, { ...values, u_part: part }); gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 4 * c.n * orderOf(e, now)); }
     gl.bindVertexArray(null); gl.disable(gl.BLEND);
   }
