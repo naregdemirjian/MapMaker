@@ -249,6 +249,33 @@ float lifted(vec2 k, float t, vec2 w, vec3 p, float z) {
 }
 `;
 export const liftedValues = (l: Lifted6, veil: Veil6, shown: number): Record<string, Value> => ({ u_lifted: veil === 'still' && l.met ? l.met : l.body, u_over: l.over, u_shown: [shown, veil === 'still' ? 1 : 0, l.high] });
+/**
+ * (D3031) The same in a moving view: no time there to add up beforehand what a thousand of its cells come to, and a veil would be
+ * another galaxy. So the body itself is looked up along each step of the way (from p by v, this high over the plane at its two
+ * ends), a few times at places by lot (x), every ray and frame others: the frames together come to what a view at rest has.
+ */
+const LOOKS = { far: 0.16, most: 6 } as const, LAIN_AT = MET_FS.slice(MET_FS.indexOf('#ifdef LAIN\nuniform float u_web;'), MET_FS.indexOf('void main() {')).replaceAll('u_body', 'u_lifted').replaceAll('u_wide', 'u_threads');
+export const THREADS = `
+uniform float u_threads, u_fine;          // (how large its threads are; how finely it is looked up: which of its levels)
+${LAIN_AT}float threads(vec3 p, vec3 v, float ds, float t, vec2 w, float A, float B, float x) {
+  if (t > w.y || t + ds < w.x) return 0.0; float n = clamp(ceil(ds / ${LOOKS.far.toFixed(2)}), 1.0, ${LOOKS.most.toFixed(1)}), sum = 0.0;
+  for (float i = 0.0; i < n; i += 1.0) {
+    float k = (i + x) / n, z = mix(A, B, k); vec3 s = p + k * v; vec2 c = heldAt(textureLod(u_over, s.xy / ${(2 * EXT).toFixed(1)} + 0.5, 0.0), s.xy, z);
+#ifdef BLOWN
+${MET_FS.slice(MET_FS.indexOf('    float e = 1.0 + 0.2 * sin(1.1 * p.x'), MET_FS.indexOf('#endif\n    if (c.x + c.y < 2e-4) continue;')).replaceAll('p.', 's.')}#endif
+    if (c.x + c.y < 2e-4) continue;
+#ifdef LAIN
+    sum += dot(c, at(laid(s), u_fine, c.x));
+#else
+    sum += dot(c, at(s, u_fine));
+#endif
+  }
+  return u_shown.x * sum / n;
+}
+`;
+/** What those ask for besides; the parts of the programs this kind of raised gas has. `wide`: how wide a ray is (units). */
+export const threadValues = (l: Lifted6, wide: number): Record<string, Value> => ({ u_lifted: l.body, u_over: l.over, u_threads: l.wide, u_fine: Math.max(Math.log2(Math.max(1.2 * wide, 0.03) / (l.wide * (LIFTED.side / LIFTED.n))) - 0.4, 0), ...(lain(l) ? { u_web: l.web } : {}) });
+export const threadParts = (l: Lifted6): string => `${l.blown ? '#define BLOWN\n' : ''}${lain(l) ? '#define LAIN\n' : ''}`;
 /** The programs of it, to be begun before they are asked for. */
 export const liftPrograms = (own = false, l: Kind6 = {}): Array<readonly [string, string]> => [...(l.blown ? [BLOWN_FS] : l.web ? [l.broad ? OVER_BROAD_FS : OVER_WEB_FS] : own ? [] : [LIFT_FS, OVER_FS]), metFs(own, l)].map((fs) => [FULL_VS, fs] as const);
 /** (A burst's wind has lanes of its own.) */

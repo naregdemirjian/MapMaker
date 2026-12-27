@@ -90,7 +90,7 @@ function frontStar(out: number[], i: number, lot: number, x: number, y: number, 
   out.push(x, y, reach(3.5 * ((0.018 * l) / NOTHING) ** (1 / 1.7)), SKY.star, 1, 1, 0, 0, l * c[0], l * c[1], l * c[2], 0);
 }
 
-const SKY_VS = `#version 300 es
+export const SKY_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec4 a_at; layout(location = 1) in vec4 a_shape; layout(location = 2) in vec4 a_light;
 uniform vec2 u_size; uniform float u_big; flat out vec4 v_shape, v_light; flat out int v_kind; out vec2 v_p;
@@ -134,7 +134,7 @@ export const skyKnown = (s: ReturnType<typeof skyOf>): boolean => lastly.of === 
 export function skyGiven(s: ReturnType<typeof skyOf>, D: Float32Array): void { if (!skyKnown(s)) { lastly.of = nameOf(s); lastly.D = D; } }
 
 /** (D3031) The same before a moving view's few rays. */
-const SKY_FEW_FS = between(SKY_FS);
+export const SKY_FEW_FS = between(SKY_FS);
 /** The sky of one galaxy: its directions once, and what of it is in a view, drawn into a picture (added to what is there). */
 export class Sky6 {
   private card: Card6; private of: Pick<Facts6, 'lot' | 'print' | 'unit'>; private D: Float32Array | null = null; private box: WebGLBuffer; private hand: WebGLVertexArrayObject;
@@ -148,7 +148,7 @@ export class Sky6 {
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
   /** `through`: what the galaxy's dust leaves of the light behind it (the rays' second picture); `gain`: how strong the sky is; `big`: how large a pixel of the finished picture is in this one (a picture of fewer pixels, to be brought up). `few`: `through` is that of rays so many pixels apart, the first at that place (a moving view's, D3031). */
-  draw(e: Eye6, through: Pic, gain: number, into: Pic, big = 1, few: readonly [number, number, number] | null = null): PhotoJob {
+  draw(e: Eye6, through: Pic, gain: number, into: Pic, big = 1, few: readonly [number, number, number, number] | null = null): PhotoJob {
     const gl = this.card.gl;
     return {
       kind: 'sky', units: 1, step: 1, weight: 1, ready: () => this.card.ahead(SKY_VS, few ? SKY_FEW_FS : SKY_FS),

@@ -5,7 +5,7 @@ import { summaryOf } from '../../../../src/space/galaxy-design.ts';
 import { DEFAULT_APPEARANCE } from '../../../../src/space/galaxy-look.ts';
 import { Card6 } from '../../../../src/space/galaxy6-card.ts';
 import { guessPhotoCosts } from '../../../../src/space/galaxy6-photo.ts';
-import { Live6 } from '../../../../src/space/galaxy6-live.ts';
+import { Live6, livePrograms } from '../../../../src/space/galaxy6-live.ts';
 import type { Kind6 } from '../../../../src/space/galaxy6-ready.ts';
 import { View6 } from '../../../../src/space/galaxy6-view.ts';
 import { finesOf, galaxyLens, newMilkyWay, plan6Key, plan6Of, setLook6 } from '../../../../src/space/galaxy6-view-on.ts';
@@ -81,6 +81,24 @@ w.fast = async (cams: Cam[], runs = 5): Promise<{ ms: number; page: number }> =>
   for (let i = 0; i < 6; i++) { step(); away(true); await new Promise((r) => setTimeout(r, 0)); }
   for (let r = 0; r < runs; r++) { away(true); const t0 = real(); for (let i = 0; i < 10; i++) { const a = real(); step(); page += real() - a; m++; } away(true); t.push((real() - t0) / 10); await new Promise((q) => setTimeout(q, 0)); }
   return { ms: mid(t), page: page / m };
+};
+/** Every program of a moving view, for every kind of galaxy: made anew on this card; how long that takes, how many pictures it reads, what is wrong with it. */
+w.programs = async (width = 64, height = 64): Promise<Array<{ of: string; reads: number; ms: number; wrong: string }>> => {
+  canvas ??= new OffscreenCanvas(width, height); gl ??= canvas.getContext('webgl2') as WebGL2RenderingContext; const all = new Map<string, readonly [string, string, string]>();
+  for (const [kind, h] of Object.entries(KINDS)) for (const lifted of ['moving', null] as const) livePrograms(h, lifted).forEach(([vs, fs], i) => { if (!all.has(vs + fs)) all.set(vs + fs, [vs, fs, `${kind}${lifted ? ', from the side' : ''} ${i}`]); });
+  const out: Array<{ of: string; reads: number; ms: number; wrong: string }> = [], SAMPLERS = new Set([gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_2D_ARRAY, gl.UNSIGNED_INT_SAMPLER_2D, gl.INT_SAMPLER_2D]);
+  for (const [vs, fs, of] of all.values()) {
+    const t = real(), p = gl.createProgram()!, made = [vs, fs].map((s, i) => { const x = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER)!; gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; }); gl.linkProgram(p); const ok = gl.getProgramParameter(p, gl.LINK_STATUS); let reads = 0;
+    if (ok) for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const u = gl.getActiveUniform(p, i)!; if (SAMPLERS.has(u.type)) reads += u.size; }
+    out.push({ of, reads, ms: real() - t, wrong: ok ? '' : `${made.map((x) => gl.getShaderInfoLog(x)).join(' ')} ${gl.getProgramInfoLog(p)}`.trim().slice(0, 600) }); for (const x of made) gl.deleteShader(x); gl.deleteProgram(p); await new Promise((r) => setTimeout(r, 0));
+  }
+  return out;
+};
+const kindOf = (facts: object, more: object): any => ({ facts: { unit: 1, ...facts }, near: null, lifted: { body: 1, high: 0, wide: 1 }, tint: null, ...more });
+/** (As galaxy6-photo.ts tells them apart: with its finer pieces, with something of its own, small, painted, and by the three kinds of raised gas.) */
+const KINDS: Record<string, any> = {
+  plain: kindOf({}, {}), finer: kindOf({}, { near: {} }), 'finer, one torn layer': kindOf({ sway: 1 }, { near: {}, lifted: { high: 0, web: 0.5 } }), 'finer, a burst': kindOf({ sway: 1 }, { near: {}, lifted: { high: 0, blown: true } }),
+  own: kindOf({ own: { around: {} } }, { near: {} }), 'own, one torn layer': kindOf({ sway: 1, own: { around: {} } }, { near: {}, lifted: { high: 0, web: 1 } }), 'own, painted': kindOf({ sway: 1, own: {} }, { near: {}, tint: {} }), 'own, painted, coarse': kindOf({ own: {} }, { tint: {} }), small: kindOf({ unit: 0.05, own: {} }, { near: {} }), soft: kindOf({ own: {} }, { lifted: { high: 0.3 } }),
 };
 /** Which card it is. */
 w.card = (): string => { const x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : 'not told'; };

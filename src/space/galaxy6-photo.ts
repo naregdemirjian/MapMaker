@@ -4,7 +4,7 @@
 import { aroundJob } from './galaxy6-around.ts';
 import { bodyValues } from './galaxy6-body.ts';
 import type { Card6, MakeJob, Pic, Value } from './galaxy6-card.ts';
-import { LIFTED, type Lifted6, liftedValues, metJobs, sideValues, upTo, type Veil6 } from './galaxy6-lifted.ts';
+import { LIFTED, type Lifted6, liftedValues, metJobs, sideValues, threadParts, threadValues, upTo, type Veil6 } from './galaxy6-lifted.ts';
 import type { Bare6, Made6 } from './galaxy6-making.ts';
 import type { Close6 } from './galaxy6-near.ts';
 import { RAYS_DEEP_FS } from './galaxy6-live-glsl.ts';
@@ -182,13 +182,19 @@ const REDDER = (share: number): V3 => { const k = Math.min(Math.max(share - 0.22
 
 /** How deep the thin glow lies, seen from here (units). */
 const thinDeepOf = (f: Facts6, e: Eye6): number => f.thinDeep + (Math.min(THREAD_DEEP + (THREADS_DEEP - THREAD_DEEP) * edgeOn(e), f.thinDeep) - f.thinDeep) * slight(f.unit);
+/** (D3031) Whether a moving view looks the raised gas up thread by thread (a soft picture's has none), and the part of its programs which does. */
+export const threaded = (h: Held6): boolean => !!h.lifted && !h.lifted.high;
+export const THREADED = (l: Lifted6): string => `#define THREADS\n${threadParts(l)}`;
 /** The rays' program for a galaxy with tints. */
 const TINTED = '#define TINTED\n';
+/** The rays' program for this galaxy (`deep`: a moving view's). */
+export const raysText = (h: Held6, deep: boolean, lifted?: Veil6 | null): string => withParts(deep ? RAYS_DEEP_FS : GLSL.RAYS_FS, parts(h, lifted) + (h.tint ? TINTED : '') + (deep && lifted && threaded(h) ? THREADED(h.lifted!) : ''));
 /** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures; `soft`: through the foundation alone. */
-export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic; /** (D3031) A moving view's: how deep lies what one sees there. */ deep?: Pic }, o: { shift?: number; lifted?: Veil6 | null; soft?: boolean; /** (D3031) How wide a ray is (units; not given: as far as the next is off). */ wide?: number } = {}): PhotoJob {
-  const gl = card.gl, f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), fs = withParts(out.deep ? RAYS_DEEP_FS : GLSL.RAYS_FS, parts(h, o.lifted) + (h.tint ? TINTED : '')), one = 1 / FULL_LIGHT, [dim, dimIn] = dimOf(f), pink = one * look.gas * f.print.pink * dim, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
+export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic; /** (D3031) A moving view's: how deep lies what one sees there; from the side, how much dust is before some places of its way. */ deep?: Pic; before?: Pic }, o: { shift?: number; lifted?: Veil6 | null; soft?: boolean; /** (D3031) How wide a ray is (units; not given: as far as the next is off). */ wide?: number } = {}): PhotoJob {
+  const threads = !!out.deep && !!o.lifted && threaded(h), fs = raysText(h, !!out.deep, o.lifted);
+  const gl = card.gl, f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), one = 1 / FULL_LIGHT, [dim, dimIn] = dimOf(f), pink = one * look.gas * f.print.pink * dim, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
   const values: Values = {
-    ...spaceValues(h, e, look, o.lifted), ...(o.wide ? { u_least: o.wide } : {}), ...eyeValues(e), u_light: h.light, u_haze: h.haze, ...(h.tint ? { u_tint: h.tint } : {}), u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
+    ...spaceValues(h, e, look, o.lifted), ...(o.wide ? { u_least: o.wide } : {}), ...(out.deep ? { u_long: (globalThis as any).LIVE?.long ?? (o.lifted ? 2 : 1.4) } : {}), ...(threads ? threadValues(h.lifted!, o.wide ?? perPixel(e)) : {}), ...eyeValues(e), u_light: h.light, u_haze: h.haze, ...(h.tint ? { u_tint: h.tint } : {}), u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
     u_left: row(left.sooner?.old ?? [left.old]), u_less: row(left.sooner?.aged ?? [left.aged]), u_sooner: left.sooner?.law ?? [0, 1, 0],
     u_in: times(old.inner, one * dim), u_out: times(old.outer, one * dim), u_body: times(old.bulge, one * look.core * dimIn), u_heart: times(old.bulge, f.heart[0] * one * look.core * dimIn),
     ...ownValues(card, f.own), ...(f.own ? { u_ballIn: times(BALL.inner, PALER(dimIn), one * look.core * dimIn), u_ballOut: times(BALL.outer, PALER(dimIn), one * look.core * dimIn), u_haloLit: times(BALL.halo, one * look.core * dimIn), u_thick: f.own.side.thick, u_thickLit: REDDER(f.own.side.thick), u_slab: SLAB + bendMost(f.own.side) + 1.5 * (f.own.side.flare - 1) } : {}),
@@ -199,7 +205,7 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
     kind: o.soft ? 'soft' : 'rays', units: e.width * e.height, step: e.width, weight: 1, ready: () => card.ahead(GLSL.WHOLE_VS, fs),
     draw: (from, n) => {
       const p = card.program(GLSL.WHOLE_VS, fs);
-      intoBoth(card, out.light, out.through, ...(out.deep ? [out.deep] : [])); card.use(p, values); gl.bindVertexArray(emptyOf(card));
+      intoBoth(card, out.light, out.through, ...(out.deep ? [out.deep] : []), ...(out.deep && out.before && o.lifted ? [out.before] : [])); card.use(p, values); gl.bindVertexArray(emptyOf(card));
       gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from / e.width, e.width, n / e.width); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
     },
   };
@@ -361,7 +367,7 @@ export class Stars6 {
   free(): void { this.field.free(); this.young.free(); this.card.free(this.cells, this.laws); }
 }
 /** Its star clusters and little galaxies, added to a picture of points (`through`: what the galaxy's dust leaves of what lies behind). */
-export const aroundJobs = (card: Card6, h: Held6, e: Eye6, through: Pic, into: Pic, points = 1, few: readonly [number, number, number] | null = null): PhotoJob[] => { const f = h.facts, a = f.own?.around; return a ? [aroundJob(card, a, f.ly, f.unit, e, eyeValues(e), through, into, FULL_LIGHT, points, few) as PhotoJob] : []; };
+export const aroundJobs = (card: Card6, h: Held6, e: Eye6, through: Pic, into: Pic, points = 1, few: readonly [number, number, number, number] | null = null): PhotoJob[] => { const f = h.facts, a = f.own?.around; return a ? [aroundJob(card, a, f.ly, f.unit, e, eyeValues(e), through, into, FULL_LIGHT, points, few) as PhotoJob] : []; };
 /** How faint the stars are drawn in a view (the young: as far as the haze has left them out). */
 export const deepIn = (h: Held6, e: Eye6): Deep6 => { const m = faintestOld(1000 * h.facts.unit * farther(h.facts.unit) * perPixel(e)); return { old: m, aged: m, young: h.faintest, before: BRIGHT * Math.max(Math.abs(e.forward[2]), 0.1), strays: h.facts.strays[2] }; };
 /** From what light on, along the line of sight (Suns a square parsec), the faintest stars are left to the haze: one at the limit is then a twenty-fifth of its pixel's light. (Without it 94 million stars were asked for close in at the middle, with it 27.) */

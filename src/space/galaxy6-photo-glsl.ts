@@ -301,7 +301,7 @@ uint of(ivec2 c) {
 }
 void main() { ivec2 c = ivec2(gl_FragCoord.xy) * 2; o.x = of(c); o.y = o.x + of(c + ivec2(1, 0)); o.z = o.y + of(c + ivec2(0, 1)); o.w = o.z + of(c + ivec2(1, 1)); }`;
 export const MOST_SUMS = 14;
-const FIND = `
+export const FIND = `
 uniform usampler2D u_sums; uniform ivec2 u_at[${MOST_SUMS}]; uniform int u_tops, u_share, u_shares;
 uvec3 find(uint n) {
   uvec2 c = uvec2(0u);

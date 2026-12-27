@@ -99,7 +99,7 @@ void main() {
 }`;
 export const AROUND_PROGRAM = [AROUND_VS, AROUND_FS] as const;
 /** (D3031) The same before a moving view's few rays. */
-const AROUND_FEW_FS = between(AROUND_FS);
+export const AROUND_FEW_FS = between(AROUND_FS);
 
 /** The last galaxy's things, kept on a card. */
 const sets = new WeakMap<Card6, { key: string; box: WebGLBuffer; hand: WebGLVertexArrayObject; many: number }>();
@@ -114,7 +114,7 @@ function setOf(card: Card6, a: Around6, ly: number, unit: number): { hand: WebGL
   return s;
 }
 /** Draws them into a picture, added to what is there. `points`: its stars and clusters so many times as bright (a picture drawn small and shown large spreads each over more of it, and they would look dimmer). `through`: what the galaxy's dust leaves of what lies behind it; `full`: Suns a square parsec for a light of one; `few`: `through` is that of rays so far apart (Sky6.draw). */
-export function aroundJob(card: Card6, a: Around6, ly: number, unit: number, e: Eye6, eye: Record<string, Value>, through: Pic, into: Pic, full: number, points = 1, few: readonly [number, number, number] | null = null): MakeJob<'sky'> {
+export function aroundJob(card: Card6, a: Around6, ly: number, unit: number, e: Eye6, eye: Record<string, Value>, through: Pic, into: Pic, full: number, points = 1, few: readonly [number, number, number, number] | null = null): MakeJob<'sky'> {
   const gl = card.gl, fs = few ? AROUND_FEW_FS : AROUND_FS;
   return {
     kind: 'sky', units: 1, step: 1, weight: 1, ready: () => card.ahead(AROUND_VS, fs),
