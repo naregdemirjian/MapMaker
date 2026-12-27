@@ -358,3 +358,9 @@ and great structures), across several areas, "help me plan it out"; then "Start 
 its page (the user's words and the first sketch on it) and D14000 to D14999. A main session on the second model at `max`, planning
 only: a plan with pictures for the user; nothing built before the user's yes. Building later goes map side first (the Solar system's
 and Star maps' areas are at rest), the globe's part after the Globe's own steps.
+
+### D12012. The globe's overhaul is done; `CLAUDE.md`'s line (27 December 2026)
+
+The Globe's main session reports all ten steps joined (`a884a4fb`, D1000 to D1254; its Windows check 52035659134 seen to have passed by the
+control room; 2,850 tests by its report). `CLAUDE.md`'s line on the globe says so, and that clouds stay still (the user, 25 December, by
+the Globe's page). `main` is not moved: the Globe asks the user; the join is the control room's, on the user's word.
