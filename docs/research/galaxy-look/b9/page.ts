@@ -54,11 +54,11 @@ async function drag(name: string, at: { x: number; y: number }, way: (t: number)
 }
 /** How long after the last step the picture at rest is there (all its stars and rays; and passed in wholly); where that takes long, what was being worked on, each half second, and what a thousand units of each kind were held to cost. */
 const sharp = async (most = 20): Promise<string> => page().evaluate((most) => new Promise<string>((then) => {
-  const t = performance.now(), m = (window as any).__mapmaker, n = m.look6State().pictures, log: string[] = []; let first = 0, told = 0;
+  const t = performance.now(), m = (window as any).__mapmaker, n = m.look6State().pictures, log: string[] = []; let first = 0, told = 0; const large: number[] = [];
   const look = (): void => {
-    const s = m.look6State(), v = m.galaxyVolume()?.drawn, ms = performance.now() - t; if (!first && v?.samples > 0) first = ms;
+    const s = m.look6State(), v = m.galaxyVolume()?.drawn, ms = performance.now() - t; if (!first && v?.samples > 0) first = ms; for (const [i, k] of [1, 4].entries()) if (!large[i] && (s.live?.stills ?? 0) >= k) large[i] = ms;
     if (ms > told) { told += 500; log.push(`${(ms / 1000).toFixed(1)} ${s.job || '-'} | ${(window as any).__b9.since(performance.now() - 500)} | ${JSON.stringify(s.costs ?? {}).replace(/["{}]/g, '')}`); }
-    if (v?.done || ms > 1000 * most) then(`sharp ${first.toFixed(0)} ms after the last step, all done ${ms.toFixed(0)}; ${s.pictures - n} pictures${ms > 4000 ? `\n           ${log.slice(0, 40).join('\n           ')}` : ''}`); else requestAnimationFrame(look);
+    if (v?.done || ms > 1000 * most) then(`${large.length ? `as large as at rest after ${large[0].toFixed(0)} ms, four such frames after ${(large[1] ?? NaN).toFixed(0)}; ` : ''}all its stars and rays ${first.toFixed(0)} ms after the last step, all done ${ms.toFixed(0)}; ${s.pictures - n} pictures${ms > 4000 ? `\n           ${log.slice(0, 40).join('\n           ')}` : ''}`); else requestAnimationFrame(look);
   }; look();
 }), most);
 const camera = (c: Record<string, number>): Promise<void> => page().evaluate((c) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, ...c }); }, c);
