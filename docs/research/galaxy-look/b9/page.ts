@@ -2,7 +2,7 @@
 // and pictures of the map taken in the middle of a drag, each beside the finished one of the very same camera. After a build:
 //   node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts <folder> [above,low,side,close,wheel,studio,shots,before]
 // B9_ANGLE=metal (a Mac), d3d11 (Windows): in a window of its own, drawn that way. B9_LOOK=tiny: a small galaxy (to try the tool); B9_QUICK=-8: a moving view's frames whole though there is no card, at that pace;
-// B9_MAP=1916x1118: how large the map is to be; B9_DPR=2: with so many pixels to a point; B9_KEEP=0: no pictures. Then: python3 docs/research/galaxy-look/b9/moving.py <folder>
+// B9_LOG=30: what the making does, half second by half second, so many seconds long; B9_MAP=1916x1118: how large the map is to be; B9_DPR=2: with so many pixels to a point; B9_KEEP=0: no pictures. Then: python3 docs/research/galaxy-look/b9/moving.py <folder>
 import { chromium, type Page } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,6 +26,8 @@ const WATCH = `window.__b9 = (() => {
     kept: () => kept.map(({ name, n, cam }) => ({ name, n, cam })),
     async bytes(i, of) { const c = i < 0 ? copy(document.querySelector(of)) : kept[i].canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = ''; const out = new Uint8Array(c.width * c.height * 3); for (let k = 0, q = 0; k < d.length; k += 4) { out[q++] = d[k]; out[q++] = d[k + 1]; out[q++] = d[k + 2]; } for (let k = 0; k < out.length; k += 32768) s += String.fromCharCode(...out.subarray(k, k + 32768)); return { w: c.width, h: c.height, rgb: btoa(s) }; },
     forget() { kept.length = 0; },
+    // (the slices of the work at rest since then: what they were held to cost, how long they took; the last one: held to cost, took, of which the page may have had, seen under way)
+    since(t) { const l = (__mapmaker.look6State()?.slices ?? []).filter((x) => x.t >= t), sum = (k) => l.reduce((a, x) => a + (x[k] ?? 0), 0), one = l[l.length - 1]; return l.length + ' slices held to cost ' + sum('est').toFixed(0) + ' took ' + sum('ms').toFixed(0) + (one ? ', the last ' + one.what + ' ' + one.units + ': ' + [one.est, one.ms, one.page, one.seen].map((x) => (x === undefined ? '-' : x.toFixed(1))).join(' ') : ''); },
   };
 })();`;
 type Got = { ms: number; frames: number[]; steps: [number, number][]; long: number[]; pictures: number; live: { pace: number; ratio: number; known: number; times: [number, number, number][] } | null };
@@ -45,8 +47,15 @@ async function drag(name: string, at: { x: number; y: number }, way: (t: number)
   for (let s = 0; s < seconds; s = (Date.now() - t) / 1000) { await p.mouse.move(...xy(s)); await new Promise((r) => setTimeout(r, 7)); }
   const got = await p.evaluate(() => (window as any).__b9.stop()) as Got; await p.mouse.up(); return got;
 }
-/** How long after the last step the picture at rest is there (all its stars and rays; and passed in wholly). */
-const sharp = async (): Promise<string> => page().evaluate(() => new Promise<string>((then) => { const t = performance.now(), n = (window as any).__mapmaker.look6State().pictures; let first = 0; const look = (): void => { const s = (window as any).__mapmaker.look6State(), v = (window as any).__mapmaker.galaxyVolume()?.drawn, ms = performance.now() - t; if (!first && v?.samples > 0) first = ms; if (v?.done || ms > 20000) then(`sharp ${first.toFixed(0)} ms after the last step, all done ${ms.toFixed(0)}; ${s.pictures - n} pictures`); else requestAnimationFrame(look); }; look(); }));
+/** How long after the last step the picture at rest is there (all its stars and rays; and passed in wholly); where that takes long, what was being worked on, each half second, and what a thousand units of each kind were held to cost. */
+const sharp = async (most = 20): Promise<string> => page().evaluate((most) => new Promise<string>((then) => {
+  const t = performance.now(), m = (window as any).__mapmaker, n = m.look6State().pictures, log: string[] = []; let first = 0, told = 0;
+  const look = (): void => {
+    const s = m.look6State(), v = m.galaxyVolume()?.drawn, ms = performance.now() - t; if (!first && v?.samples > 0) first = ms;
+    if (ms > told) { told += 500; log.push(`${(ms / 1000).toFixed(1)} ${s.job || '-'} | ${(window as any).__b9.since(performance.now() - 500)} | ${JSON.stringify(s.costs ?? {}).replace(/["{}]/g, '')}`); }
+    if (v?.done || ms > 1000 * most) then(`sharp ${first.toFixed(0)} ms after the last step, all done ${ms.toFixed(0)}; ${s.pictures - n} pictures${ms > 4000 ? `\n           ${log.slice(0, 40).join('\n           ')}` : ''}`); else requestAnimationFrame(look);
+  }; look();
+}), most);
 const camera = (c: Record<string, number>): Promise<void> => page().evaluate((c) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, ...c }); }, c);
 
 try {
@@ -61,6 +70,7 @@ try {
   await p.waitForFunction(() => (window as any).__mapmaker.look6State()?.pictures > 0, null, { polling: 50 }); say('its first picture is there'); await p.waitForTimeout(1000);
   const turns = (v: number, up = 0) => (t: number): [number, number] => [Math.min(0.42 * box.width, 0.9 * v) * Math.sin((v * t) / Math.min(0.42 * box.width, 0.9 * v)), up * Math.sin(2 * t)];
   if (!wants.includes('before')) tell('turned while it is made', await drag('making', middle, turns(400), 2, [], 'canvas'));
+  if (process.env.B9_LOG) say(`while it is made: ${await sharp(Number(process.env.B9_LOG))}`);
   await rested(600); say(`the galaxy is made: ${JSON.stringify(await p.evaluate(() => (window as any).__mapmaker.look6State()?.times))}`); await p.waitForTimeout(1500);
   const canvas = '[data-testid=map-canvas]', views: Record<string, Record<string, number>> = { above: { lat: 50, zoom: 0 }, low: { lat: 14, zoom: 0.3 }, side: { lat: 4, zoom: 0.3 }, close: { lat: 50, zoom: 2.4 } };
   const save = async (): Promise<void> => {

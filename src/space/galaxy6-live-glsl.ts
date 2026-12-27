@@ -51,15 +51,21 @@ vec4 was(vec2 y) {
 }
 `;
 /**
- * How deep what the eye follows lies, for each of the new rays (each through the middle of one pixel of u_by.x by u_by.y): the mean
+ * How deep what the eye follows lies, for each of the new rays (of the cell `c`, through the place `x`, the middle of one pixel of u_by.x by u_by.y): the mean
  * over those about it, by how much of it each has met, so that all that lies together moves together; where there is nothing of it,
- * the galaxy's plane. And how far from that it is spread. Then what the ray sees more than the frame before told.
+ * the galaxy's plane. And how far from that it is spread; and how much there is of it.
  */
-export const MORE_FS = `${HEAD}${BACK}uniform sampler2D u_light; uniform vec3 u_right, u_up, u_forward, u_target; layout(location = 0) out vec4 o_deep; layout(location = 1) out vec4 o;
+export const DEEPLY = `uniform vec3 u_right, u_up, u_forward, u_target;
+vec3 deeply(ivec2 c, vec2 x) {
+  ivec2 n = textureSize(u_deep, 0) - 1; vec3 a = vec3(0.0); for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) a += exp(-0.4 * float(i * i + j * j)) * texelFetch(u_deep, clamp(c + ivec2(i, j), ivec2(0), n), 0).xyz;
+  vec2 p = (x - u_middle) / u_focal; vec3 d = p.x * u_right + p.y * u_up; float z = d.z + u_forward.z, q = clamp(abs(z) > 1e-6 ? -(u_target.z + u_distance * d.z) / z : 0.0, -22.0, 22.0);
+  a += 1e-4 * vec3(1.0, q, q * q); a.yz /= a.x; return vec3(a.y, sqrt(max(a.z - a.y * a.y, 0.0)), a.x);
+}
+`;
+/** That for each of them; then what the ray sees more than the frame before told. */
+export const MORE_FS = `${HEAD}${BACK}${DEEPLY}uniform sampler2D u_light; layout(location = 0) out vec4 o_deep; layout(location = 1) out vec4 o;
 void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy), n = textureSize(u_deep, 0) - 1; vec3 a = vec3(0.0); for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) a += exp(-0.4 * float(x * x + y * y)) * texelFetch(u_deep, clamp(c + ivec2(x, y), ivec2(0), n), 0).xyz;
-  vec2 x = u_by * vec2(c) + u_off, p = (x - u_middle) / u_focal; vec3 d = p.x * u_right + p.y * u_up; float z = d.z + u_forward.z, q = clamp(abs(z) > 1e-6 ? -(u_target.z + u_distance * d.z) / z : 0.0, -22.0, 22.0);
-  a += 1e-4 * vec3(1.0, q, q * q); a.yz /= a.x; o_deep = vec4(a.y, sqrt(max(a.z - a.y * a.y, 0.0)), a.x, 1.0);
+  ivec2 c = ivec2(gl_FragCoord.xy); vec2 x = u_by * vec2(c) + u_off; o_deep = vec4(deeply(c, x), 1.0);
   vec2 y = back(x, o_deep.x); float v = there(x, y, o_deep.xy); o = v > 0.0 ? v * (texelFetch(u_light, c, 0) - was(y)) : vec4(0.0);
 }`;
 /** That, as the rays about each see it together: one that met a bright knot, or missed it, is no measure for the places beside it. */
@@ -71,11 +77,11 @@ void main() {
   much = 1.5 * much / all + 1e-5; o = vec4(0.0); all = 0.0; for (i = 0; i < 9; i++) { float w = g[i] / (1.0 + dot(v[i].rgb, v[i].rgb) / (much * much)); o += w * v[i]; all += w; } o /= all;
 }`;
 /** The light of this frame: what the one before saw, from where it lies now, and what the new rays about it see more; where that frame had nothing, the new rays alone. (Twice: for the next frame, and for the stars to be laid over.) */
-export const CARRIED_FS = `${HEAD}${BACK}uniform sampler2D u_light, u_more, u_even; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o_too;
+export const CARRIED_FS = `${HEAD}${BACK}uniform sampler2D u_light, u_more, u_even; uniform float u_own; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o_too;
 void main() {
   vec2 x = gl_FragCoord.xy, k = ((x - u_off) / u_by + 0.5) / vec2(textureSize(u_deep, 0)), q = textureLod(u_deep, k, 0.0).xy, y = back(x, q.x); float v = there(x, y, q);
   vec4 l = textureLod(u_light, k, 0.0); o = textureLod(u_even, k, 0.0) + (1.0 - v) * l; if (v > 0.0) o += v * was(y);
-  vec2 r = (x - u_off) / u_by; if (all(lessThan(abs(r - round(r)), vec2(0.01)))) o += texelFetch(u_more, ivec2(round(r)), 0) - texelFetch(u_even, ivec2(round(r)), 0);          // (a ray's own pixel is as it sees it)
+  vec2 r = (x - u_off) / u_by; if (all(lessThan(abs(r - round(r)), vec2(0.01)))) o += u_own * (texelFetch(u_more, ivec2(round(r)), 0) - texelFetch(u_even, ivec2(round(r)), 0));          // (a ray's own pixel is nearer to what it sees)
   o = clamp(o, u_within.x * l, u_within.y * l + 0.01); o_too = o;          // (never far from what the rays about it see: at a sharp edge the light of the one side is no measure for the other's)
 }`;
 

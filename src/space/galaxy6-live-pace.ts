@@ -13,9 +13,9 @@ export const PACES: readonly Pace6[] = [
   { scale: 1, above: [2, 2], side: [2, 2], stars: 2e6 }, { scale: 1, above: [3, 3], side: [3, 2], stars: 2e6 }, { scale: 1, above: [4, 4], side: [4, 2], stars: 1.4e6 }, { scale: 1, above: [4, 4], side: [4, 3], stars: 9e5 },
   { scale: 0.8, above: [4, 4], side: [4, 2], stars: 9e5 }, { scale: 0.66, above: [4, 4], side: [4, 2], stars: 6e5 }, { scale: 0.5, above: [4, 4], side: [4, 2], stars: 3.5e5 }, { scale: 0.36, above: [4, 4], side: [4, 2], stars: 2e5 },
 ];
-/** What a frame costs a small card of Apple's (ms; measured on GitHub's Mac, docs/research/galaxy-look/b9): a ray, seen from above and from the side; a star; a pixel of all the rest; what every frame costs. */
-const RAY = [4.5e-5, 7e-5] as const, STAR = 5e-6, PIXEL = 5e-6, ANYWAY = 1.5;
-export const costOf = (e: Eye6, p: Pace6, stars: number, side: boolean): number => { const n = e.width * e.height * p.scale ** 2, by = side ? p.side : p.above; return ANYWAY + (n / (by[0] * by[1])) * RAY[side ? 1 : 0] + Math.min(stars, p.stars) * STAR + n * PIXEL; };
+/** What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; fitted to 64 measurements, docs/research/galaxy-look/b9): a ray; a star; a pixel of all the rest; what every frame costs. Seen from above, and from the side. */
+const RAY = [3e-5, 4e-5] as const, STAR = 5.3e-6, PIXEL = [3e-6, 4.5e-6] as const, ANYWAY = [5, 10] as const;
+export const costOf = (e: Eye6, p: Pace6, stars: number, side: boolean): number => { const n = e.width * e.height * p.scale ** 2, by = side ? p.side : p.above, k = side ? 1 : 0; return ANYWAY[k] + (n / (by[0] * by[1])) * RAY[k] + Math.min(stars, p.stars) * STAR + n * PIXEL[k]; };
 
 /** How long the card may take over a frame (ms), of the 16.7 there are: the page's own drawing wants the rest. */
 export const AIM_MS = 10.5;
@@ -78,8 +78,11 @@ export class Way6 {
   /** How many are on their way. */
   many(now = performance.now()): number {
     const { gl, on } = this; if (gl.isContextLost()) { on.length = 0; return 0; }
-    while (on.length && gl.getSyncParameter(on[0].f, gl.SYNC_STATUS) === gl.SIGNALED) {
-      const { f, at, counted } = on.shift()!, ms = now - Math.max(at, this.done); gl.deleteSync(f); this.done = now; if (counted < 0) { this.pacer.learn(now - at, -counted); continue; } this.pacer.took(ms, counted); this.times.push([at, now, ms]); if (this.times.length > 600) this.times.shift();
+    // (those found done at one look share the time since the last: nobody saw when each was)
+    const did: Array<{ at: number; counted: number }> = []; while (on.length && gl.getSyncParameter(on[0].f, gl.SYNC_STATUS) === gl.SIGNALED) { const { f, at, counted } = on.shift()!; gl.deleteSync(f); did.push({ at, counted }); }
+    const from = did.length ? Math.max(did[0].at, this.done) : 0, all = did.reduce((a, d) => a + Math.abs(d.counted), 0); if (did.length) this.done = now;
+    for (const { at, counted } of did) {
+      const ms = ((now - from) * Math.abs(counted)) / all; if (counted < 0) { this.pacer.learn(ms, -counted); continue; } this.pacer.took(ms, counted); this.times.push([at, now, ms]); if (this.times.length > 600) this.times.shift();
     }
     return on.length;
   }

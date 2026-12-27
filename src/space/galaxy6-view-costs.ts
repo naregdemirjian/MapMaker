@@ -14,6 +14,8 @@ export class Costs6<K extends string> {
   private seed: Record<K, number>; private last = new Map<K, number[]>(); private slices: number[] = [];
   /** How many times too long the last slice was into which a frame of the page fell. */
   private over = 1;
+  /** (Tests, D3031) The last slices: when each was learned from, what it held, what that was held to cost, how long it took, what of that the page may have had, how long it was seen under way (ms). */
+  readonly lately: Array<{ t: number; what: string; units: number; est: number; ms: number; page: number; seen: number }> = [];
   constructor(seed: Record<K, number>) { this.seed = seed; }
   /** ms a unit of this kind (the first guess until something was seen). */
   unit(kind: K): number { const l = this.last.get(kind); return l ? Math.max(...l) : this.seed[kind]; }
@@ -30,6 +32,7 @@ export class Costs6<K extends string> {
    */
   learn(parts: ReadonlyArray<{ kind: K; est: number; units: number }>, ms: number, page = 0, seen = Infinity): void {
     const all = parts.reduce((a, p) => a + p.est, 0);
+    this.lately.push({ t: performance.now(), what: [...new Set(parts.map((p) => p.kind))].join('+'), units: parts.reduce((a, p) => a + p.units, 0), est: all, ms, page, seen }); if (this.lately.length > 200) this.lately.shift();
     if (!page) { this.slices.push(ms); if (this.slices.length > 40) this.slices.shift(); }
     let own = ms - Math.min(PAGE_MOST, ...this.slices);
     if (page && ms > 3 * SLICE_MOST) own = ms - page;

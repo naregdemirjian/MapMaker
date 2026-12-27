@@ -37,8 +37,11 @@ export function backTo(now: Eye6, was: Eye6): Record<string, number | readonly n
   const a = [was.right, was.up, was.forward], off = now.target.map((v, i) => v - was.target[i]) as unknown as V3;
   return { u_middle: middleOf(now), u_focal: now.focal, u_distance: now.distance, u_wasMiddle: middleOf(was), u_wasSize: [was.width, was.height], u_wasFocal: was.focal, u_wasDistance: was.distance, u_turn: [now.right, now.up, now.forward].flatMap((v) => a.map((r) => dot(r, v))), u_moved: a.map((r) => dot(r, off)) };
 }
-/** How far (pixels of the frame before) what lies there may have moved apart until it is no longer taken over; how evenly the new rays' word is spread; between what shares of what the rays see it stays. */
-const LOOSE = 3, EVEN = 0.4, WITHIN = [0.4, 2.5] as const;
+/**
+ * How far (pixels of the frame before) what lies there may have moved apart until it is no longer taken over; how evenly the new rays' word is spread; between what shares of what the rays see it stays; how
+ * much of what a ray alone sees more its own pixel takes on: from above, and from the side, where a ray meets a thread of dust that the next one misses (all of it: dark dots in rows, others in each frame).
+ */
+export const CARRY = { loose: 3, even: 0.4, within: [0.4, 2.5], own: [0.8, 0.3] };
 /** How fast more or fewer stars are drawn (magnitudes a second), from the brightest on. */
 const DEEPER = 3, FIRST = -7;
 
@@ -76,12 +79,12 @@ export class Live6 {
   /** The smooth light of a frame, into its own picture and besides into the one the stars are laid over. */
   private light(h: Held6, e: Eye6, look: Look6, left: Left6, by: By6, turn: By6, o: { lifted: 'moving' | null; soft: boolean }): PhotoJob[] {
     const { card, was } = this, { gl } = card, few = fewOf(e, by, turn), f = this.fewFor(few, by, !!o.lifted), { lit, points } = this.ownFor(e), into = lit[lit[0] === was?.pic ? 1 : 0];
-    const back = { ...backTo(e, was?.eye ?? e), u_was: was?.pic ?? f.light, ...(was ? {} : { u_wasSize: [0, 0] }), u_off: [turn[0] + 0.5, turn[1] + 0.5], u_by: by, u_loose: LOOSE, u_within: WITHIN };
+    const back = { ...backTo(e, was?.eye ?? e), u_was: was?.pic ?? f.light, ...(was ? {} : { u_wasSize: [0, 0] }), u_off: [turn[0] + 0.5, turn[1] + 0.5], u_by: by, u_loose: CARRY.loose, u_within: CARRY.within, u_own: CARRY.own[showsLifted(e) ? 1 : 0] };
     const pass = (fs: string, values: Record<string, Value>, weight: number, a: Pic, b?: Pic): PhotoJob => ({ kind: 'tone', units: a.w * a.h, step: a.w * a.h, weight, ready: () => card.ahead(WHOLE_VS, fs), draw: () => { const p = card.program(WHOLE_VS, fs); intoBoth(card, a, ...(b ? [b] : [])); card.use(p, values); gl.bindVertexArray(emptyOf(card)); gl.drawArrays(gl.TRIANGLES, 0, 3); } });
     this.was = { pic: into, eye: e }; const last = pass(CARRIED_FS, { ...back, u_deep: f.deep, u_light: f.light, u_more: f.more, u_even: f.even }, 9, into, points);
     return [
       raysJob(card, h, few, look, left, { light: f.light, through: f.through, deep: f.met, ...(f.before ? { before: f.before } : {}) }, { shift: (0.618034 * this.n) % 1, lifted: o.lifted, soft: o.soft, wide: perPixel(e) }),
-      pass(MORE_FS, { ...back, u_deep: f.met, u_light: f.light, u_right: e.right, u_up: e.up, u_forward: e.forward, u_target: e.target }, 17, f.deep, f.more), pass(EVEN_FS, { u_more: f.more, u_even: EVEN }, 10, f.even),
+      pass(MORE_FS, { ...back, u_deep: f.met, u_light: f.light, u_right: e.right, u_up: e.up, u_forward: e.forward, u_target: e.target }, 17, f.deep, f.more), pass(EVEN_FS, { u_more: f.more, u_even: CARRY.even }, 10, f.even),
       { ...last, draw: (a, n) => { last.draw(a, n); this.letGo(); } },
     ];
   }

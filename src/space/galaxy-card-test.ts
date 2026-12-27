@@ -50,12 +50,13 @@ export interface GalaxyCardResult {
   /**
    * (D3029) Seconds from letting go of a dial to a new galaxy's finished picture; `over`: longer than that, and left off. (Absent in results kept before it.)
    * (D3030) To its first, soft picture and to all its shapes; how long its programs were in the making meanwhile (once, when the first galaxy is made); its new pictures a second as it is turned.
+   * (D3031) The same seen from near the disc's edge; how long after it was asked for such a picture is there, on a graphics card (ms: the middle one, one in ten).
    */
-  finished?: { seconds: number; over: boolean; first?: number; shapes?: number; programs?: number; turning?: number };
+  finished?: { seconds: number; over: boolean; first?: number; shapes?: number; programs?: number; turning?: number; side?: number; late?: [number, number] };
 }
 
-/** (D3029) How long a new galaxy's finished picture is waited for (seconds): without a graphics card it takes minutes. */
-const MOST_SECONDS = 120;
+/** (D3029) How long a new galaxy's finished picture is waited for (seconds): without a graphics card it takes minutes. (D3031) And for that from near the disc's edge, seen from so many degrees over it. */
+const MOST_SECONDS = 120, SIDE_SECONDS = 20, SIDE = 6;
 /** (D3029) A new galaxy made as the studio makes it, at the studio's size, and let go of again. `quick` (the interface's own tests): a small one, left off after two seconds. */
 export async function timeNewGalaxy(o: { quick?: boolean; signal?: AbortSignal } = {}): Promise<GalaxyCardResult['finished']> {
   if (!galaxyVolume()) return undefined;
@@ -64,7 +65,7 @@ export async function timeNewGalaxy(o: { quick?: boolean; signal?: AbortSignal }
   let vol: GalaxyVolume | null = null; const got: NonNullable<GalaxyCardResult['finished']> = { seconds: most, over: true };
   try {
     vol = new GalaxyVolume(true); const t0 = performance.now(), since = (): number => (performance.now() - t0) / 1000;
-    const frame = (turned = 0): ReturnType<GalaxyVolume['design']> => vol!.design(g, DEFAULT_APPEARANCE, makeSpaceView({ ...CARD_TEST_CAMERA, lon: CARD_TEST_CAMERA.lon + turned }, w, h, radius, false, galaxyLens(g)), 1);
+    const frame = (turned = 0, lat = CARD_TEST_CAMERA.lat): ReturnType<GalaxyVolume['design']> => vol!.design(g, DEFAULT_APPEARANCE, makeSpaceView({ ...CARD_TEST_CAMERA, lon: CARD_TEST_CAMERA.lon + turned, lat }, w, h, radius, false, galaxyLens(g)), 1);
     let last = 0, programs = 0;
     for (;;) {
       if (o.signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
@@ -75,7 +76,15 @@ export async function timeNewGalaxy(o: { quick?: boolean; signal?: AbortSignal }
       await nextFrame();
     }
     if (programs > 0) got.programs = programs;
-    if (!got.over) { const had = vol.look6State?.pictures ?? 0, from = since(); for (let i = 1; since() - from < 2; i++) { frame(i * 0.7); await nextFrame(); } got.turning = ((vol.look6State?.pictures ?? 0) - had) / (since() - from); }
+    if (got.over) return got;
+    // (turned for two seconds as a hand does, 40 degrees a second; then the same from near the disc's edge, once the picture there is finished: at most so many seconds are waited for that)
+    const late: number[] = [], turn = async (lat: number): Promise<number> => {
+      const had = vol!.look6State?.pictures ?? 0, t = performance.now(), from = since(); while (since() - from < 2) { if (o.signal?.aborted) throw new DOMException('Cancelled', 'AbortError'); frame(40 * (since() - from), lat); await nextFrame(); }
+      const s = vol!.look6State; for (const [asked, there] of s?.live?.times ?? []) if (asked >= t) late.push(there - asked); return ((s?.pictures ?? 0) - had) / (since() - from);
+    };
+    got.turning = await turn(CARD_TEST_CAMERA.lat);
+    for (const from = since(); since() - from < SIDE_SECONDS && vol!.ok && !o.signal?.aborted;) { if (frame(0, SIDE)?.done) { got.side = await turn(SIDE); break; } await nextFrame(); }
+    if (late.length > 20) { late.sort((a, b) => a - b); got.late = [late[late.length >> 1], late[Math.floor(0.9 * late.length)]]; }
     return got;
   } catch (e) { if (o.signal?.aborted) throw e; console.warn('A new galaxy could not be timed:', e); return undefined; } finally { vol?.over(); }
 }
@@ -125,13 +134,13 @@ const say = (s: number): string => (s >= 90 ? `${Math.floor(s / 60)} min ${Math.
 type Finished = NonNullable<GalaxyCardResult['finished']>;
 /** (D3030) The first picture and all its shapes, where they were timed; the programs' making and the turning. */
 const onTheWay = (f: Finished): string => (f.first === undefined ? '' : `a soft picture after ${say(f.first)}, ${f.shapes === undefined ? '' : `all its shapes after ${say(f.shapes)}, `}`);
-const besides = (f: Finished): string => [f.programs === undefined ? '' : `; its drawing programs were ${say(f.programs)} in the making, the first time`, f.turning === undefined ? '' : `; turned, ${Math.round(f.turning)} new pictures a second`].join('');
+const besides = (f: Finished): string => [f.programs === undefined ? '' : `; its drawing programs were ${say(f.programs)} in the making, the first time`, f.turning === undefined ? '' : `; turned, ${Math.round(f.turning)} new pictures a second${f.side === undefined ? '' : ` (${Math.round(f.side)} from near its edge)`}${f.late ? `, each there ${Math.round(f.late[0])} ms after it was asked for, one in ten over ${Math.round(f.late[1])} ms` : ''}`].join('');
 const newOne = (f: Finished): string => (f.over ? `more than ${f.seconds >= 60 ? `${Math.round(f.seconds / 60)} minutes` : say(f.seconds)}` : `about ${say(f.seconds)}`);
 
 /** One line for the results' table: the studio's times on this computer. */
 export function galaxyCardLine(r: GalaxyCardResult): string {
   if (!r.ok) return `Not timed: ${r.why}.`;
-  if (r.finished) return `A new galaxy's finished picture ${newOne(r.finished)} after you let go, a soft one ${r.finished.first === undefined ? 'at once' : `after ${say(r.finished.first)}`}${r.finished.turning === undefined ? '' : `, ${Math.round(r.finished.turning)} pictures a second as you turn it`}; one of a galaxy made before the new look about ${say(r.sharp!)} after`;
+  if (r.finished) return `A new galaxy's finished picture ${newOne(r.finished)} after you let go, a soft one ${r.finished.first === undefined ? 'at once' : `after ${say(r.finished.first)}`}${r.finished.turning === undefined ? '' : `, ${Math.round(r.finished.turning)} pictures a second as you turn it${r.finished.side === undefined ? '' : ` (${Math.round(r.finished.side)} from near its edge)`}`}; one of a galaxy made before the new look about ${say(r.sharp!)} after`;
   return `A new kind of part about ${say(r.newPart!)} here, a new shape about ${say(r.newShape!)}, the picture sharp about ${say(r.sharp!)} after you let go`;
 }
 

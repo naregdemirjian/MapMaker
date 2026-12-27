@@ -15,6 +15,7 @@ import { aroundJobs, deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf
 import { SAME_FS, WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { aheadOf, Live6, liveKind, livePrograms } from './galaxy6-live.ts';
 import { AIM_MS, costOf, type Pace6, PACES, Pacer6, Way6 } from './galaxy6-live-pace.ts';
+import { allOf, between6, hasAll, netPrograms, Nets6, sameView, within } from './galaxy6-net.ts';
 import { FROM_AFAR, youngShare } from './galaxy6-photo-stars.ts';
 import { curveOf, tonePrograms } from './galaxy6-photo-tone.ts';
 import type { Print6 } from './galaxy6-print.ts';
@@ -84,6 +85,11 @@ const HELD: readonly Quick6[] = [...QUICK, { scale: 0.5, by: 4, fewer: 2 }];
 const QUICK_MS = 28, MOVING_SLICE = 14, TONE_UNITS = 32;
 /** About how many stars a moving picture draws on the first of these ways, by the zoom (counted on the Milky Way). */
 const QUICK_STARS = [[0.5, 1.5, 2.5], [0.4e6, 1.1e6, 3e6]] as const;
+/**
+ * (D3031) What lies beyond an older picture's edges is told by a small one of all the galaxy (`wide`): so many pixels wide and high; made how; made anew at rest where the view has turned by more than so many
+ * degrees since.
+ */
+const WIDE = 640, WIDELY: Quick6 = { scale: 1, by: 3, fewer: 1 }, WIDE_TURN = 12;
 /** The stars of a moving view are counted for one so many times as wide and high: they serve until it has moved beyond that. */
 const ROOM = 1.25;
 
@@ -94,9 +100,9 @@ export interface Seen6 { canvas: OffscreenCanvas; samples: number; done: boolean
 interface Sheet6 { c: OffscreenCanvas; laid: string; of: string; key: string; samples: number }
 /** A finished picture: of which view, seen how, how many samples it has (0: a moving view's), of which galaxy, developed how. */
 interface Shown6 { pic: Pic; at: number; key: string; eye: Eye6; samples: number; of: Ready6; tone: string; /** How strong its far sky is; whether the gas above the layer was there; how much of what is drawn close in (`Ready6.far`). */ sky: number; lifted: boolean; far: number; /** (D3031) A moving view's, as it was in its own frame. */ live?: boolean }
-interface Job6 { what: 'quick' | 'rest' | 'finer' | 'tone' | 'lift' | 'near' | 'lists'; key: string; tone: string; list: Jobs6; at: { n: number }; begun: boolean }
+interface Job6 { what: 'quick' | 'rest' | 'finer' | 'tone' | 'lift' | 'near' | 'lists' | 'net' | 'wide'; key: string; tone: string; list: Jobs6; at: { n: number }; begun: boolean }
 /** What the map's frame asks for (`key`: the galaxy, the camera and what its light depends on; `seen`: without the galaxy). */
-interface Wish6 { key: string; seen: string; tone: string; eye: Eye6; look: Look6; dials: Look6 }
+interface Wish6 { key: string; seen: string; /** (What its light depends on beside the camera.) */ lit: string; tone: string; eye: Eye6; look: Look6; dials: Look6 }
 
 /** (D3030) Where finished galaxies are kept on this computer; one of a map is laid away when it has been at rest for so long (ms). */
 export const SHELF = new Shelf6(BROWSER);
@@ -123,10 +129,12 @@ export class View6 {
   private sized = -1e9; private owes = false;
   /** (D3031) How long the view counts as moving after its last change, by how it is drawn; whether a moving view is drawn whole in every frame here (a graphics card, or a test asks for it). */
   private pause = MOVING_MS; private solid = false;
+  /** (D3031) What lets a picture follow the camera where no frame can be one of its own: how deep lies what each shows; all the galaxy in a small one; room to lay them in for a sky that is seen through. */
+  private nets: Nets6; private wide: Shown6 | null = null; private under: Pic | null = null;
   constructor(card: Card6, canvas: OffscreenCanvas, host: Host6, soft: boolean) {
-    this.card = card; this.canvas = canvas; this.host = host; this.soft = soft; this.shelf = host.apart ? null : SHELF; void this.shelf?.look(); void askTables();
+    this.nets = new Nets6(card); this.card = card; this.canvas = canvas; this.host = host; this.soft = soft; this.shelf = host.apart ? null : SHELF; void this.shelf?.look(); void askTables();
     // (every program of its pictures begun at once, while the processor lays the foundation; those of its making: galaxy6-ready.ts, unless it lies finished on this computer)
-    if (!soft) for (const [vs, fs] of [...photoPrograms(), ...tonePrograms(), ...[COARSER_FS, GROWN_FS, SAME_FS, SHOW_FS].map((f) => [WHOLE_VS, f] as const), ...liftPrograms()]) card.ahead(vs, fs);
+    if (!soft) for (const [vs, fs] of [...photoPrograms(), ...tonePrograms(), ...[COARSER_FS, GROWN_FS, SAME_FS, SHOW_FS].map((f) => [WHOLE_VS, f] as const), ...liftPrograms(), ...netPrograms()]) card.ahead(vs, fs);
   }
 
   /** How things stand, for the tests: how far the making is, its times (ms), what the pictures take on the card now and took at most (MB), how the last moving picture was made; how many pictures were made, and the last of them that lies on the map. */
@@ -246,7 +254,7 @@ export class View6 {
     if (!this.smalls && !this.soft && small6(g.plan.s.unit) > 0) { this.smalls = true; for (const [vs, fs] of [...slightPrograms(), ...palePrograms()]) this.card.ahead(vs, fs); }
     const full = eyeOf(view, k, g.plan.ly), cap = Math.min(1, Math.sqrt(MOST_PIXELS / (full.eye.width * full.eye.height))), eye = eyeAt(full.eye, cap), dials: Look6 = { ...look, background: alpha ? 0 : look.background };
     // (what its light depends on; and what the developing alone does)
-    const lit = [look.dust, look.gas, look.young, look.core, look.stars].join(','), seen = `${eyeKey(eye)}|${lit}`, wish: Wish6 = { key: `${g.key}|${seen}`, seen, tone: [dials.exposure, dials.background, dials.glow].join(','), eye, look: { ...look, exposure: 1, background: 1, glow: 1 }, dials };
+    const lit = [look.dust, look.gas, look.young, look.core, look.stars].join(','), seen = `${eyeKey(eye)}|${lit}`, wish: Wish6 = { key: `${g.key}|${seen}`, seen, lit, tone: [dials.exposure, dials.background, dials.glow].join(','), eye, look: { ...look, exposure: 1, background: 1, glow: 1 }, dials };
     const was = this.wish?.eye, dt = Math.max(now - this.looked, 1); this.looked = now;
     if (was) { const by = Math.hypot(...eye.forward.map((v, i) => v - was.forward[i])) * eye.focal; this.slides += (Math.min((by * 1000) / 60 / dt, 1000) - this.slides) * (1 - Math.exp(-dt / 60)); }
     if (was?.width !== eye.width || was.height !== eye.height) this.sized = now;
@@ -331,6 +339,7 @@ export class View6 {
     if (side && !r.h.lifted) { const l = r.lift(); return this.jobOf('lift', w, l.list, l.at); }
     if (!side && r.h.lifted && !this.solid && Math.abs(w.eye.forward[2]) > 0.6) r.settle();
     if (!is.samples || is.of !== r || (side && !is.lifted)) return this.restJob(r, w, is.of !== r ? FINISH_MS : is.live ? LIVE_FADE_MS : FADE_MS);
+    { const n = this.netJob(r, w); if (n) return n; }
     // close in: a picture as soon as coarser pieces cover it, then with all of them; a whole view has all its rays first (its own cells are as fine), then the pieces for whole views
     // (D3031: then what the next movement will ask for: its stars in lists, with the dust before them as this view has it; the gas above the layer, for a view turned down to the side)
     if (this.solid) { const l = this.listed(r, w); if (l) return this.jobOf('lists', w, l.list, l.at); if (!r.h.lifted) { const l = r.lift(); return this.jobOf('lift', w, l.list, l.at); } }
@@ -369,8 +378,13 @@ export class View6 {
     this.letWas(); this.was = this.is; this.is = next; this.since = now; this.lasts = ms;
   }
   /** A picture done with: kept for the next one to be laid in, if none is. */
-  private letGo(p: Shown6): void { if (this.spare) this.card.free(p.pic); else this.spare = p.pic; }
-  private letWas(): void { if (this.was) { this.letGo(this.was); this.was = null; } }
+  private letGo(p: Shown6): void {
+    // (D3031: one of all the galaxy tells later what lies beyond the edges of a nearer one)
+    if (!p.live && this.galaxy?.now === p.of && hasAll(p.eye)) { const was = this.wide; this.wide = p; if (!was) return; p = was; }
+    if (this.spare) this.card.free(p.pic); else this.spare = p.pic;
+  }
+  private keepNets(): void { this.nets.keep(this.is?.key, this.was?.key, this.wide?.key, this.job?.key); }
+  private letWas(): void { if (this.was) { const { was } = this; this.was = null; this.letGo(was); this.keepNets(); } }
 
   /** What is left of the smooth lights in a moving view, whose young stars are fewer than the haze was made for. */
   private leftFew(h: Held6, d: Deep6, much: number): Left6 {
@@ -385,15 +399,24 @@ export class View6 {
   }
   /** A moving view's picture: fewer rays through coarser gas, the brightest stars, everything else in the haze. (`spare`: beside a render the far sky of the soft picture before is taken again, if the view is the same.) */
   private quickJob(r: Ready6, w: Wish6, full?: number, q = this.quick, spare = false): Job6 {
+    return this.jobOf('quick', w, this.quickly(r, w, full, q, spare, (x) => { this.put(x, this.is?.samples || full ? FADE_MS : 0); this.keepNets(); }));
+  }
+  /** (D3031) At rest, what lets the picture follow the camera where no frame can be one of its own: its net; where the view does not show all of the galaxy, a small picture of that, from about the same side. */
+  private netJob(r: Ready6, w: Wish6): Job6 | null {
+    if (!this.nets.has(w.key)) return this.jobOf('net', w, this.nets.jobs(w.key, r.heldFor(w.eye, 4 * perPixel(w.eye)), w.eye, w.look, r.faint));
+    const all = this.wide; if (hasAll(w.eye) || (all && all.of === r && all.tone === w.tone && all.key.endsWith(`|${w.lit}`) && between6(all.eye, w.eye) < WIDE_TURN)) return null;
+    return this.jobOf('wide', w, this.quickly(r, { ...w, key: `all ${w.key}`, eye: allOf(w.eye, WIDE) }, 0, WIDELY, false, (x) => { this.card.free(this.wide?.pic); this.wide = x; this.keepNets(); }));
+  }
+  private quickly(r: Ready6, w: Wish6, full: number | undefined, q: Quick6, spare: boolean, then: (x: Shown6) => void): Jobs6 {
     const card = this.card, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, veil = lifted ? 'moving' : null, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.heldFor(w.eye, q.by * perPixel(e));
     const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = r.metering(w.eye), set = r.moving, { lot, print, unit } = r.h.facts, under = [lot, print.front, print.far, unit, eyeKey(e), sky.toFixed(2)].join(), same = spare && r.faint && f.under === under;
     if (!r.faint && (set.deep !== deep || !set.at || !shownIn(e, set.at, r.h.facts.own ? 6 : 1))) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), once(() => { set.at = wide; set.deep = deep; })); }
     const grown = (from: Pic, into: Pic): PhotoJob => card.pass<PhotoKind>('tone', into, WHOLE_VS, GROWN_FS, () => ({ u_from: from, u_size: [f.w, f.h], u_by: q.by }), 1.5);
-    return this.jobOf('quick', w, [
-      ...counts, once(() => { f.holds = ''; if (!same) f.under = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, r.faint ? 0 : w.look.stars), few, { lifted: veil, soft: r.faint }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), ...(same ? [] : [emptyJob(card, f.heaven)]),
+    return [
+      ...counts, once(() => { f.holds = ''; if (!same) f.under = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, r.faint ? 0 : w.look.stars), few, { lifted: veil, soft: r.faint }), ...this.nets.jobs(w.key, h, e, w.look, r.faint), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), ...(same ? [] : [emptyJob(card, f.heaven)]),
       ...(r.faint ? [] : set.stars.draw(h, e, w.look, d, f.points, { lifted: veil })), ...aroundJobs(card, h, e, f.through, f.points, 1 / q.scale), ...(same ? [] : [r.sky.draw(e, f.through, sky, f.heaven, q.scale)]), once(() => { f.holds = w.key; f.under = under; }),
-      ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, this.is?.samples || full ? FADE_MS : 0)),
-    ]);
+      ...this.developed(f, r, e, w.dials, (pic) => then({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 })),
+    ];
   }
   /** (D3031) Its stars in lists: what is still to be done for this view; at rest the dust before all of them too. */
   private listed(r: Ready6, w: Wish6, moving = false): Going6 | null { if (r.faint || !(w.look.stars > 0)) return null; const h = r.heldFor(w.eye, perPixel(w.eye), r.h), sees = { h, e: w.eye, lifted: showsLifted(w.eye) && h.lifted ? 'moving' as const : null }; return r.lists.next(r.h, sees) ?? (moving ? null : r.lists.fresh(sees, w.seen)); }
@@ -486,7 +509,7 @@ export class View6 {
       if (!was) return null; if (!again) return { ...seen(0, false), fresh: false };
     }
     const t = this.passed(now), laid = this.laying(t), fresh = laid !== this.laid; this.saw = this.told(now); this.laid = laid;
-    if (fresh || again) { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } this.card.gl.bindFramebuffer(this.card.gl.FRAMEBUFFER, null); this.lay(t); }
+    if (fresh || again) { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } this.lay(t, null); }
     return { ...seen(is.key === this.wish!.key ? is.samples : 0, true), fresh: fresh || again };
   }
   /** How far the picture before has passed into the one shown (1: wholly; it is let go of). */
@@ -495,14 +518,26 @@ export class View6 {
   private laying(t: number): string { const is = this.is!; return [is.at, is.tone, this.was ? t : 1, this.asks?.of].join('|'); }
   /** The view the last frame asked for: where the pictures lie in it. */
   private asks: { e: Eye6; at: readonly [number, number]; w: number; h: number; alpha: boolean; of: string } | null = null;
-  /** Draws the pictures in hand where the last frame wants them, into what is bound. */
-  private lay(t: number): void {
+  /** Draws the pictures in hand where the last frame wants them, into a picture (null: the canvas). */
+  private lay(t: number, into: Pic | null): void {
     const { e, at, w, h, alpha } = this.asks!, is = this.is!, { card } = this, { gl } = card, was = this.was ?? is, p = card.program(WHOLE_VS, SHOW_FS);
     // (D3031: a moving view's last picture stays as it is where the card is late with the next: a true one of a frame before, and all the window full)
-    const whole = (x: Shown6): number[] => (x.key === this.wish!.key || (x.live && Math.abs(x.eye.width * e.height - e.width * x.eye.height) < 2 * Math.max(e.width, e.height)) ? null : follows(e, x.eye)) ?? [1 / e.width, 0, 0, 0, 1 / e.height, 0, 0, 0, 1];
-    gl.viewport(0, 0, w, h); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
+    const its = (x: Shown6): boolean => x.key === this.wish!.key || (!!x.live && Math.abs(x.eye.width * e.height - e.width * x.eye.height) < 2 * Math.max(e.width, e.height)), whole = (x: Shown6): number[] => (its(x) ? null : follows(e, x.eye)) ?? [1 / e.width, 0, 0, 0, 1 / e.height, 0, 0, 0, 1];
+    if ([was, is].some((x) => !its(x) && !sameView(x.eye, e))) return this.follow6(t, into);
+    this.onto(into, w, h);
     card.use(p, { u_was: was.pic, u_is: is.pic, u_wasAt: whole(was), u_isAt: whole(is), u_mix: this.was ? t * t * (3 - 2 * t) : 1, u_clear: alpha, u_dark: skyShown(is.of.h.facts.print), u_at: at });
     gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  private onto(into: Pic | null, w: number, h: number): void { const { gl } = this.card; if (into) this.card.into(into); else gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); }
+  /** (D3031) The same for a view that has moved on since: each picture as what it shows lies in space, behind them the small one of all the galaxy where they do not fill the window (galaxy6-net.ts). */
+  private follow6(t: number, into: Pic | null): void {
+    const { e, at, w, h, alpha } = this.asks!, { card, was, wide } = this, is = this.is!, { gl } = card, dark = alpha ? [0, 0, 0] : skyShown(is.of.h.facts.print), behind = wide?.of === is.of && !within(is.eye, e, at, w, h) ? wide : null;
+    // (seen through: laid together first, and then as much of it as there is light)
+    let to = into; if (alpha) { if (this.under?.w !== w || this.under.h !== h) { card.free(this.under); this.under = card.pic(w, h, gl.RGBA8, false); } to = this.under; }
+    this.onto(to, w, h); const sky = alpha ? skyShown(is.of.h.facts.print) : [0, 0, 0]; gl.clearColor(sky[0], sky[1], sky[2], 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.clearColor(0, 0, 0, 0);
+    if (behind) this.nets.draw(behind, e, at, w, h, dark, 1, false); if (was) this.nets.draw(was, e, at, w, h, dark, 1, !!behind); this.nets.draw(is, e, at, w, h, dark, was ? t * t * (3 - 2 * t) : 1, !!behind);
+    if (!alpha) return; const p = card.program(WHOLE_VS, SHOW_FS), one = [1 / w, 0, 0, 0, 1 / h, 0, 0, 0, 1]; this.onto(into, w, h);
+    card.use(p, { u_was: to!, u_is: to!, u_wasAt: one, u_isAt: one, u_mix: 1, u_clear: true, u_dark: sky, u_at: [0, 0] }); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /**
    * (D3030) Without a graphics card the page stands still until the card has done all it was given, whenever a picture is taken from its canvas. So while the view rests the picture is drawn
@@ -535,7 +570,7 @@ export class View6 {
       const t = this.passed(now), laid = this.laying(t), { w, h } = a;
       if (this.sheetOf()?.laid !== laid) {
         if (this.pane?.w !== w || this.pane.h !== h) { card.free(this.pane); this.pane = card.pic(w, h, gl.RGBA8, false); }
-        card.into(this.pane); this.lay(t); const b = gl.createBuffer()!; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, 4 * w * h, gl.STREAM_READ);
+        this.lay(t, this.pane); const b = gl.createBuffer()!; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, 4 * w * h, gl.STREAM_READ);
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.onWay = { b, f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!, w, h, laid, of: a.of, key: is.key, samples: is.samples }; gl.flush();
       }
     }
@@ -553,15 +588,15 @@ export class View6 {
   private unlive(): void { this.live?.free(); this.live = null; this.way?.free(); this.way = null; }
   /** Lets go of the galaxy and its last pictures. */
   private drop(): void { this.dropPictures(); for (const g of [this.galaxy, this.coming, this.parked]) g?.release(); this.galaxy = this.coming = this.parked = null; this.dials = ''; }
-  private dropPictures(): void { this.job = null; this.unlaid(); this.card.free(this.is?.pic, this.was?.pic, this.spare); this.is = this.was = this.spare = null; this.lasts = 0; for (const f of this.frames) f.holds = ''; }
+  private dropPictures(): void { this.job = null; this.unlaid(); this.card.free(this.is?.pic, this.was?.pic, this.wide?.pic, this.spare); this.is = this.was = this.wide = this.spare = null; this.nets.keep(); this.lasts = 0; for (const f of this.frames) f.holds = ''; }
   /** Lets go of all but the made galaxy and the picture shown: the studio, or a final picture, wants the card, or the map is no longer looked at. */
   rest(): void {
     if (!this.frames.length && !this.galaxy?.busy && !this.live) return;
-    this.job = null; this.letWas(); this.lasts = 0; this.card.free(this.spare, this.pane); this.spare = this.pane = null; for (const f of this.frames.splice(0)) f.free(); this.unlive();
+    this.job = null; this.letWas(); this.lasts = 0; this.card.free(this.spare, this.pane, this.wide?.pic, this.under); this.spare = this.pane = this.wide = this.under = null; for (const f of this.frames.splice(0)) f.free(); this.unlive();
     this.galaxy?.rest(); this.parked?.rest(); this.leave();
   }
   /** Lets go of all it holds on the card (another look's galaxy is drawn now). */
-  clear(): void { clearTimeout(this.away); clearTimeout(this.trying); this.trying = undefined; this.unlive(); if (!this.galaxy && !this.parked && !this.frames.length) return; this.drop(); for (const f of this.frames.splice(0)) f.free(); }
+  clear(): void { clearTimeout(this.away); clearTimeout(this.trying); this.trying = undefined; this.unlive(); this.nets.free(); this.card.free(this.under); this.under = null; if (!this.galaxy && !this.parked && !this.frames.length) return; this.drop(); for (const f of this.frames.splice(0)) f.free(); }
 }
 /** The dark sky as the developing shows it (of 1). */
 export const skyShown = (print: Print6): number[] => { const c = curveOf(print), m = print.skyColour.reduce((a, v) => a + v, 0) / 3; return print.skyColour.map((v) => Math.asinh((v * c.dark) / m / c.knee) / c.stretch); };
