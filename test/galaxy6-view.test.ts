@@ -12,7 +12,7 @@ import { milkyWayPlan } from '../src/space/galaxy6-plan.ts';
 import { SOFT } from '../src/space/galaxy6-soft.ts';
 import { DRAFT, draws6, finesOf, galaxyLens, lensNote, look6, newMilkyWay, setLook6, TINY } from '../src/space/galaxy6-view-on.ts';
 import { askGround, birthsWork, halves } from '../src/space/galaxy6-view-work.ts';
-import { type Eye6, FAR_OFF, longLens } from '../src/space/galaxy6-photo.ts';
+import { type Eye6, FAR_OFF, longLens, PLAIN_LOOK } from '../src/space/galaxy6-photo.ts';
 import { RADIUS } from '../src/space/galaxy6-settings.ts';
 import { Costs6 } from '../src/space/galaxy6-view-costs.ts';
 import { exposureAt, eyeOf, follows, measured, placeIn, shownIn } from '../src/space/galaxy6-view-eye.ts';
@@ -150,6 +150,17 @@ test('a map at rest whose galaxy is still being made asks for a frame only when 
   g.share = 0.34; assert.ok(ask() > 0, 'a little further on is nothing to tell'); g.share = 0.36; assert.equal(ask(), 0, 'the line at the foot goes on'); v.saw = v.told(performance.now()); assert.ok(ask() > 0);
   v.is.at++; assert.equal(ask(), 0, 'a new picture is shown'); v.saw = v.told(performance.now()); g.whole = true; assert.equal(ask(), 0, 'so is that all is done');
   v.saw = v.told(performance.now()); g.error = new Error('no'); assert.equal(ask(), 0, 'and that it cannot be');
+});
+
+test('without a graphics card nothing is made for a map while it is being opened, and its picture is taken before the card gets more to do (D3030)', () => {
+  // (otherwise the page stands still, taking its picture, until the card has done that too: 0.4 s at the click on Use this galaxy)
+  const canvas = {}, seen = { canvas: canvas as object, fresh: true }, plan = milkyWayPlan(), at = atRest({ soft: true, canvas, mapped: 0, sized: -1e9, owes: false, coming: null, shelveSoon: () => undefined, show: () => seen }), { told } = at;
+  Object.assign(at.g, { aim: () => undefined, plan }); const v = at.v as unknown as Record<'changed' | 'sized' | 'later', number> & { soft: boolean; owns: boolean; smalls: boolean; view: View6['view'] };
+  const drawn = (w: number, h: number, lon = -60): number => { const n = told.worked; v.view('a', () => plan, { draft: DRAFT, whole: DRAFT, quick: 0 }, PLAIN_LOOK, makeSpaceView({ ...CAM, lon }, w, h, 60000, false, 15), 1, false, performance.now()); clearTimeout(at.v.away); return told.worked - n; }, later = (): void => { v.changed -= 200; v.sized -= 200; };
+  assert.equal(drawn(800, 600), 0, 'just opened'); assert.equal(drawn(1258, 830), 0, 'the window laid out'); assert.equal(drawn(1258, 830), 0); later();
+  assert.equal(drawn(1258, 830), 0, 'at rest, its picture still on the card\'s canvas: that first'); assert.ok(v.later > 0 && v.later < 20, 'and the work a moment after'); assert.ok(at.v.waits(performance.now(), false) > 0 && told.worked === 1); clearTimeout(at.v.away);
+  seen.canvas = {}; assert.equal(drawn(1258, 830), 1, 'a picture that lies on a sheet waits for nothing'); assert.equal(drawn(1258, 830, -50), 1, 'a view that is turned has its pictures made at once');
+  later(); assert.equal(drawn(1400, 900, -50), 0, 'a window drawn larger'); Object.assign(v, { soft: false, owns: true, smalls: true, card: { gl: { isContextLost: () => true }, ahead: () => undefined } }); assert.equal(drawn(900, 700, -50), 1, 'a graphics card does all this meanwhile');
 });
 
 test('a small picture is taken of the map\'s own galaxy once that is finished and at rest, and gives way to the map (D3030)', () => {

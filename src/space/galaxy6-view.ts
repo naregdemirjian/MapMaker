@@ -109,6 +109,8 @@ export class View6 {
   private smalls = false;
   /** How far the far sky slides in a 60th of a second (pixels), lately; when it was last looked at. */
   private slides = 0; private looked = 0; private away: ReturnType<typeof setTimeout> | undefined;
+  /** (D3030) When the picture's size last changed; whether the last frame left the work to the moment after it. */
+  private sized = -1e9; private owes = false;
   constructor(card: Card6, canvas: OffscreenCanvas, host: Host6, soft: boolean) {
     this.card = card; this.canvas = canvas; this.host = host; this.soft = soft; this.shelf = host.apart ? null : SHELF; void this.shelf?.look(); void askTables();
     // (every program of its pictures begun at once, while the processor lays the foundation; those of its making: galaxy6-ready.ts, unless it lies finished on this computer)
@@ -122,7 +124,7 @@ export class View6 {
   /** (D3030) Whether a program is still in the making. */
   get making(): boolean { return this.card.making; }
   /** After a frame: nothing new to show for so long (ms; 0: ask again at once). */
-  get later(): number { const now = performance.now(); return now - this.changed < MOVING_MS ? 0 : this.onWay ? SOON_MS : this.was || this.job?.what === 'tone' ? 0 : LATER_MS; }
+  get later(): number { const now = performance.now(); return now - this.changed < MOVING_MS ? 0 : this.onWay || this.owes ? SOON_MS : this.was || this.job?.what === 'tone' ? 0 : LATER_MS; }
   /** What a frame would tell the map: the picture it would show, whether all is done, how far the making is, in steps of five in a hundred. */
   private told(now: number): string {
     const g = this.galaxy, is = this.is; if (!g || !is) return ''; const s = this.quietly(now) ? this.sheetOf() : undefined;
@@ -138,7 +140,7 @@ export class View6 {
     if (this.quietly(now)) { this.fetched(now); this.leave(); } if (this.told(now) !== this.saw) return 0;
     clearTimeout(this.away); this.away = setTimeout(() => { if (!this.card.gl.isContextLost()) this.rest(); }, AWAY_MS);
     this.slides *= Math.exp(-(now - this.looked) / 60); this.looked = now; if (held || g.lent) return ASKED_MS;
-    this.clearParked(g, now);
+    this.clearParked(g, now); this.owes = false;
     try { this.work(now); if (!this.settled(performance.now())) this.host.pump(() => { if (this.wish === w && !g.lent) this.work(performance.now()); }); } finally { this.leave(); }
     return this.told(performance.now()) !== this.saw ? 0 : this.onWay ? SOON_MS : ASKED_MS;
   }
@@ -231,13 +233,17 @@ export class View6 {
     const lit = [look.dust, look.gas, look.young, look.core, look.stars].join(','), seen = `${eyeKey(eye)}|${lit}`, wish: Wish6 = { key: `${g.key}|${seen}`, seen, tone: [dials.exposure, dials.background, dials.glow].join(','), eye, look: { ...look, exposure: 1, background: 1, glow: 1 }, dials };
     const was = this.wish?.eye, dt = Math.max(now - this.looked, 1); this.looked = now;
     if (was) { const by = Math.hypot(...eye.forward.map((v, i) => v - was.forward[i])) * eye.focal; this.slides += (Math.min((by * 1000) / 60 / dt, 1000) - this.slides) * (1 - Math.exp(-dt / 60)); }
+    if (was?.width !== eye.width || was.height !== eye.height) this.sized = now;
     if (wish.seen !== this.wish?.seen) { if (now - this.changed > MOVING_MS) this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[fine.quick]; this.changed = now; }
     this.wish = wish;
     const show = (): Seen6 | null => this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha, again);
     try {
       // (D3030: without a graphics card shown first, then more work: the page, or the picture on its way, would wait for that. Lent to a small picture it is given back before the next frame.)
       // (So too the map's first frame after the studio's: what the studio showed, as the map has it.)
-      const on = g, first = this.soft && (this.still || (!studio && this.asked > this.mapped)), seen = first ? show() : null; if (!studio) this.mapped = now; if (!held) { if (!on.lent) { this.work(now); if (now - this.changed >= MOVING_MS && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish && !on.lent) this.work(performance.now()); }); if (!studio) this.shelveSoon(on); } }
+      const on = g, first = this.soft && (this.still || (!studio && this.asked > this.mapped)), seen = first ? show() : null; if (!studio) this.mapped = now;
+      // (A picture the page takes from the card's canvas waits for all the card was given: the work comes after it. And while the picture's size changes, a map being opened or a window drawn larger, the picture in hand follows, and nothing is made for sizes gone a moment later: the page stood still for 0.4 s at the click on Use this galaxy.)
+      this.owes = !!seen?.fresh && seen.canvas === this.canvas; const waits = this.owes || (this.soft && !!this.is && now - this.sized < MOVING_MS);
+      if (!held) { if (!on.lent) { if (!waits) this.work(now); if (now - this.changed >= MOVING_MS && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish && !on.lent) this.work(performance.now()); }); if (!studio) this.shelveSoon(on); } }
       else if (studio && now >= this.heldNext) { const ms = this.work(now, true); this.beside += ms; this.heldNext = Math.max(this.heldNext, now - OWED_MS) + ms / HELD_SHARE; }
       if (on.error) { this.dropPictures(); return null; }
       return first ? seen : show();
