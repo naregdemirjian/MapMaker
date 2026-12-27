@@ -24,6 +24,13 @@ maps of what is far out lie over it (here 45 drawings for nothing, now none; the
 **Dust of dry worlds (idea 14): one trial, left out.** Dust from dry, low land (by the planet's own colours and heights), carried 2,000 km down the wind of its belt, standing still, thicker toward the rim. Beside NASA's
 Sahara of 16 June 2020 and Mars it was not better: over the Sahara it only veils the ground and tints the sea off Africa mauve, on a dry planet of the user's it draws streaks like brush strokes, and the app's Sahara without it is
 nearer to the photograph. Nothing of it is in the app; the sheet: `docs/research/globe/overhaul/step10/dust-not-kept.jpg`.
+**Step 10 as a whole.** The globe used as the user would, from an empty project on, by mouse and keyboard, large and in a small window: 30 things on the list, 26 mended here, 3 on other areas' pages (Map Studio, Solar system),
+one (the rings' hard shadows under two suns) no fault. The worst: the globe froze where several worlds were in view (D1240), the ground by day as dark as dusk, the white ball. **Pictures**:
+`docs/research/globe/overhaul/overview.jpg` (twelve of today, three from the start), `step10/mended.jpg` (six faults, before and now), `step10/own-system-film.mp4` (15 s). **The same as before** (stills, dot for dot): an
+airless world; of the Earth, an ice world and the real planets some views, the rest by 7 of 255 at most, D1247's smoothed weave; what a mend changes on purpose is said there. **Speed** (software, before and now in turns,
+twelve views of the Earth and an own planet): 0.98 to 1.04. **What is new holds the page** 47 ms at most (the way down to the ground, waiting for a program as before); a film's pictures wait for the card, as ever. **Windows**:
+the check `globe` passes on the last code (run 52031633544), all its 58 pictures looked at; ready after 9.2 s on a machine half as slow again as step 9's (5.4 s): by each machine's own speed the same, and so are a flight and
+an own system's opening. Its check of the rings from the ground counts a paler green now, for by day the sky there is bright. **Tests**: all 2,850 pass; type check and build clean. **A guess**: a real card's speed.
 
 ### D1253. Three ready films of an own system, and an eclipse left comes back (26 December 2026)
 
