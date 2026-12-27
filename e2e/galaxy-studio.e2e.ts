@@ -40,6 +40,7 @@
 // (D920, step 14a) GALAXY_STUDIO_ONLY=around: the faint starts, the dials round the galaxy, the Little galaxies card.
 // (D921, step 16a) GALAXY_STUDIO_ONLY=brush: the brushes painted on the picture, kept, the same at every size.
 // (D3027) GALAXY_STUDIO_ONLY=topics: the bar of topics, what the kind moved.
+// (D3031) GALAXY_STUDIO_ONLY=moving: a map's galaxy moved with the mouse, a picture taken in the middle of it beside the finished one of the same camera.
 // (D922, step 17b) GALAXY_STUDIO_ONLY=film: a film of a galaxy beyond nature reached in counted moves from the New map
 // page; a tiny film round it, held by the header's Stop and resumed, saved; one exposure, no flicker; and through it.
 import assert from 'node:assert/strict';
@@ -1937,6 +1938,57 @@ async function main(): Promise<void> {
     writeFileSync(join(h.out, 'brush-3-bare.png'), encodePng(W2, H2, Uint8Array.from(bare)));
     assert.ok(blocks >= 20 && dStrokes > 10, `the strokes are seen (${blocks} blocks, ${dStrokes.toFixed(2)})`);
     assert.ok(dSize < dStrokes / 4, `the same at every size (${dSize.toFixed(2)} against ${dStrokes.toFixed(2)})`);
+  });
+  // (D3031) What moves is a picture of its own in every frame with a graphics card, the last one as a net in space without: both asked for by hand here (setLook6's second number).
+  if (only('moving') && LOOK6) await h.step('a map\'s galaxy moved with the mouse (D3031), turned, turned down to its side, drawn nearer and back: a picture taken in the middle of it beside the finished one of the very same camera: solid, everything in its place, nothing dark where the galaxy is, no border; let go, no jump; at rest the same picture, to the byte, however it was moved', async () => {
+    page.setDefaultTimeout(600000); const was = page.viewportSize()!; await page.setViewportSize({ width: 1180, height: 800 });
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click(); await page.getByTestId('project-name').fill('Moving'); await page.getByTestId('project-create').click(); await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check(); await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space'); await page.getByTestId('new-map-create').click(); await page.getByTestId('map-canvas').waitFor();
+    const size = process.env.GALAXY_LOOK6 === 'on' ? 'shipped' : 'tiny', way = (q?: number) => page.evaluate(([v, q]) => (window as any).__mapmaker.setLook6(v, q), [size, q] as const);
+    const done = () => page.waitForFunction(() => !!(window as any).__mapmaker.galaxyVolume()?.drawn?.done, undefined, { polling: 100, timeout: 900000 }), b = (await page.getByTestId('map-canvas').boundingBox())!, at = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    const camera = async (c: Record<string, number>) => { await page.evaluate((c) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, ...c }); }, c); await page.waitForTimeout(300); await done(); };
+    type Got = { w: number; h: number; rgb: Uint8Array; samples: number; cam: string };
+    /** The map as it stands on the screen: at once, or as soon as the camera, once it has moved from `from`, is the same for two frames. */
+    const seen = async (from?: string): Promise<Got> => {
+      const g = await page.evaluate((from) => new Promise<{ w: number; h: number; rgb: string; samples: number; cam: string }>((then) => {
+        const m = (window as any).__mapmaker, c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement, cam = () => JSON.stringify(m.store.camera); let last = '', same = 0;
+        const look = () => {
+          const now = cam(); same = now === last ? same + 1 : 0; last = now; if (from !== undefined && (now === from || same < 2)) { requestAnimationFrame(look); return; }
+          const k = new OffscreenCanvas(c.width, c.height), t = k.getContext('2d')!; t.drawImage(c, 0, 0); const d = t.getImageData(0, 0, k.width, k.height).data, o = new Uint8Array(k.width * k.height * 3); for (let i = 0, q = 0; i < d.length; i += 4) { o[q++] = d[i]; o[q++] = d[i + 1]; o[q++] = d[i + 2]; }
+          let s = ''; for (let i = 0; i < o.length; i += 32768) s += String.fromCharCode(...o.subarray(i, i + 32768)); then({ w: k.width, h: k.height, rgb: btoa(s), samples: m.galaxyVolume()?.drawn?.samples ?? -1, cam: now });
+        }; look();
+      }), from); return { ...g, rgb: Uint8Array.from(Buffer.from(g.rgb, 'base64')) };
+    };
+    /** How a picture lies to the finished one: how much lighter or darker its blocks of 8 pixels are, on average (of 255); how many of the blocks with something in them are dark (of 1,000); how far (pixels) its parts lie from their places. */
+    const beside = (a: Got, t: Got): { light: number; dark: number; off: number[] } => {
+      const n = 8, bw = Math.floor(a.w / n), bh = Math.floor(a.h / n), grey = (g: Got, x: number, y: number): number => { const i = 3 * (y * g.w + x); return (g.rgb[i] + g.rgb[i + 1] + g.rgb[i + 2]) / 3; }, mean = (g: Got, i: number, j: number): number => { let v = 0; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) v += grey(g, i * n + x, j * n + y); return v / (n * n); };
+      let light = 0, dark = 0, lit = 0; for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { const p = mean(a, i, j), q = mean(t, i, j); light += Math.abs(p - q); if (q > 24) { lit++; if (p < 0.35 * q) dark++; } }
+      // (each of 5 by 3 parts of the middle, laid so many pixels to every side: where it is most like the finished one)
+      const off: number[] = [], pw = Math.floor(a.w / 7), ph = Math.floor(a.h / 5); for (let v = 1; v < 4; v++) for (let u = 1; u < 6; u++) {
+        let best = Infinity, far = 0, sum = 0; const cost = (dx: number, dy: number): number => { let s = 0; for (let y = v * ph; y < (v + 1) * ph; y += 3) for (let x = u * pw; x < (u + 1) * pw; x += 3) s += Math.abs(grey(a, x + dx, y + dy) - grey(t, x, y)); return s; }; for (let y = v * ph; y < (v + 1) * ph; y += 3) for (let x = u * pw; x < (u + 1) * pw; x += 3) sum += grey(t, x, y); if (sum / ((pw * ph) / 9) < 30) continue;
+        for (let dy = -12; dy <= 12; dy += 2) for (let dx = -12; dx <= 12; dx += 2) { const c = cost(dx, dy); if (c < best) { best = c; far = Math.hypot(dx, dy); } } off.push(far);
+      }
+      return { light: light / (bw * bh), dark: (1000 * dark) / Math.max(lit, 1), off: off.sort((x, y) => x - y) };
+    };
+    const MOVES: Array<{ name: string; cam: Record<string, number>; way: Array<[number, number]>; wheel?: number }> = [
+      { name: 'turned', cam: { lon: -60, lat: 50, zoom: 0 }, way: Array.from({ length: 24 }, (_, i) => [7 * i, i]) }, { name: 'down to its side', cam: { lon: -60, lat: 38, zoom: 0 }, way: Array.from({ length: 24 }, (_, i) => [2 * i, -4 * i]) },
+      { name: 'drawn back', cam: { lon: -60, lat: 50, zoom: 1.6 }, way: Array.from({ length: 14 }, () => [0, 0]), wheel: 120 },
+    ];
+    const LIMITS = { whole: { light: 6, dark: 4, off: 2 }, net: { light: 14, dark: 12, off: 8 } }, rest = new Map<string, Got>();
+    for (const [kind, q] of [['whole', -8], ['net', 3]] as const) {
+      await way(q); await done();
+      for (const m of MOVES) {
+        await camera(m.cam); const from = await page.evaluate(() => JSON.stringify((window as any).__mapmaker.store.camera)); await page.mouse.move(at.x, at.y); if (!m.wheel) await page.mouse.down();
+        for (const [x, y] of m.way) { if (m.wheel) await page.mouse.wheel(0, m.wheel); else await page.mouse.move(at.x + x, at.y + y); await page.waitForTimeout(8); } const got = await seen(from); if (!m.wheel) await page.mouse.up();
+        await page.waitForTimeout(300); await done(); await page.waitForTimeout(200); const true_ = await seen(), d = beside(got, true_), name = `moving-${kind}-${m.name.replaceAll(' ', '-')}`; writeFileSync(join(h.out, `${name}-seen.png`), encodePng(got.w, got.h, got.rgb)); writeFileSync(join(h.out, `${name}-true.png`), encodePng(got.w, got.h, true_.rgb));
+        console.log(`  (${kind}, ${m.name}: ${d.light.toFixed(1)} of 255 lighter or darker, ${d.dark.toFixed(1)} of 1,000 lit places dark, its parts ${d.off.map((v) => v.toFixed(0)).join(' ')} px off)`);
+        assert.equal(got.cam, true_.cam, 'the same camera'); assert.equal(got.samples, 0, 'a moving view\'s picture'); assert.ok(true_.samples > 0, 'the finished one'); const l = LIMITS[kind];
+        assert.ok(d.light <= l.light && d.dark <= l.dark && d.off[d.off.length >> 1] <= l.off, `${kind}, ${m.name}: solid, in its place, no border`);
+        const key = `${m.name} ${true_.cam}`, had = rest.get(key); if (had) assert.ok(Buffer.from(had.rgb).equals(Buffer.from(true_.rgb)), `${m.name}: at rest the same picture to the byte, drawn either way before`); rest.set(key, true_);
+      }
+    }
+    assert.equal(rest.size, MOVES.length, 'the same cameras both times'); await way(); await page.setViewportSize(was);
   });
   if (only('film')) await h.step('simple films (D922): a galaxy beyond nature filmed in counted moves from the New map page; a tiny film round it, held and resumed from the studio\'s header, saved; one exposure and no flicker; then through it', async () => {
     page.setDefaultTimeout(900000);

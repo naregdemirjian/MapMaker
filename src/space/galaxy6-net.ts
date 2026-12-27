@@ -57,17 +57,17 @@ export const allOf = (e: Eye6, size: number): Eye6 => ({ right: e.right, up: e.u
 interface Net6 { pic: Pic; eye: Eye6; by: number }
 /**
  * Which of a net's cells are to be laid first, where it folds: what lies nearer comes over what lies farther. Near things move one way across the older picture as the camera moves (over what lies there), so the cells
- * are laid against that way (McMillan). 1: from the last column on; 2: from the last row on.
+ * are laid against that way (McMillan). 1: from the last column on; 2: from the last row on; 4: column by column, where that way goes more across than up (seen aslant, the lesser part of it is another in another place).
  */
 export function orderOf(then: Eye6, now: Eye6): number {
   const px = perPixel(then), at = (x: number, y: number, q: number): readonly number[] => placeIn(now, then.target.map((v, i) => v + px * (x * then.right[i] + y * then.up[i]) + q * then.forward[i]) as unknown as V3);
   const o = at(0, 0, 0), a = at(1, 0, 0), b = at(0, 1, 0), n = at(0, 0, -1), f = at(0, 0, 1), [ax, ay, bx, by, x, y] = [a[0] - o[0], a[1] - o[1], b[0] - o[0], b[1] - o[1], n[0] - f[0], n[1] - f[1]], d = ax * by - ay * bx || 1e-9;
-  return ((x * by - y * bx) / d > 0 ? 1 : 0) + ((y * ax - x * ay) / d > 0 ? 2 : 0);
+  const over = (x * by - y * bx) / d, up = (y * ax - x * ay) / d; return (over > 0 ? 1 : 0) + (up > 0 ? 2 : 0) + (Math.abs(over) > Math.abs(up) ? 4 : 0);
 }
-/** The corners of the cells' triangles, in each of the four orders one after another. */
+/** The corners of the cells' triangles, in each of these eight orders one after another. */
 export function cellsOf(w: number, h: number): Uint32Array {
-  const out = new Uint32Array(24 * (w + 1) * (h + 1)), at = (x: number, y: number): number => y * (w + 2) + x; let n = 0;
-  for (let k = 0; k < 4; k++) for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) { const x = k & 1 ? w - i : i, y = k & 2 ? h - j : j; for (const v of [at(x, y), at(x + 1, y), at(x, y + 1), at(x, y + 1), at(x + 1, y), at(x + 1, y + 1)]) out[n++] = v; }
+  const out = new Uint32Array(48 * (w + 1) * (h + 1)), at = (x: number, y: number): number => y * (w + 2) + x; let n = 0;
+  for (let k = 0; k < 8; k++) for (let c = 0; c < (w + 1) * (h + 1); c++) { const [i, j] = k & 4 ? [Math.floor(c / (h + 1)), c % (h + 1)] : [c % (w + 1), Math.floor(c / (w + 1))], x = k & 1 ? w - i : i, y = k & 2 ? h - j : j; for (const v of [at(x, y), at(x + 1, y), at(x, y + 1), at(x, y + 1), at(x + 1, y), at(x + 1, y + 1)]) out[n++] = v; }
   return out;
 }
 
@@ -102,7 +102,7 @@ export class Nets6 {
   }
   private cellsFor(w: number, h: number): { vao: WebGLVertexArrayObject; n: number } {
     const { gl } = this.card, key = `${w} ${h}`; let c = this.cells.get(key);
-    if (!c) { if (this.cells.size > 5) this.letCells(); const b = gl.createBuffer()!, vao = gl.createVertexArray()!, list = cellsOf(w, h); gl.bindVertexArray(vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, list, gl.STATIC_DRAW); gl.bindVertexArray(null); this.cells.set(key, (c = { vao, b, n: list.length / 4 })); }
+    if (!c) { if (this.cells.size > 5) this.letCells(); const b = gl.createBuffer()!, vao = gl.createVertexArray()!, list = cellsOf(w, h); gl.bindVertexArray(vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, list, gl.STATIC_DRAW); gl.bindVertexArray(null); this.cells.set(key, (c = { vao, b, n: list.length / 8 })); }
     return c;
   }
   private letCells(): void { const { gl } = this.card; for (const c of this.cells.values()) { gl.deleteVertexArray(c.vao); gl.deleteBuffer(c.b); } this.cells.clear(); }
