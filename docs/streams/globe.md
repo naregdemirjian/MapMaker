@@ -525,7 +525,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   maps' 10 km dots set the limit. **Started: step 10, the last**: films of an own system, a last look over the whole globe,
   one trial of still dust (D1240 to D1254). Aurora and lightning left out.
 - 27 December 2026, 00:50 UTC: **step 10, the last: a look over the whole globe with fresh eyes, three ready films, one trial of dust: built, proved, joined** (D1240 to D1254; no switch, no new panel. One page of the globe as
-  it is now, beside the start: `docs/research/globe/overhaul/overview.jpg`; the faults before and now: `step10/mended.jpg`; a film: `step10/own-system-film.mp4`). **What the user sees**: on a planet's ground it is day by day
+  it is now, beside the start: `docs/research/globe/overhaul/overview.jpg`; the faults before and now: `step10/mended.jpg`; a film: `step10/own-system-film.mp4`). **What the user sees**: by day it is bright day on a planet's ground
   (it was as dark as dusk); the globe no longer freezes where several worlds are in view, nor is it a white ball after the real Solar System's; the whole of a system stays whole while worlds are added, from the first star on;
   Properties and the globe go together; a planet by the planet maker is offered its land in detail on the globe too; the clock and the eclipses say which star; no spark on the dark moon in a ring-shaped eclipse; "Night lines"
   are seen; a look by the star's light opens by day; an enlarged star shines as large as it is shown; a picture at rest stays at rest. **Films** ("Pictures and films", Camera): past several worlds, a year of the system from
