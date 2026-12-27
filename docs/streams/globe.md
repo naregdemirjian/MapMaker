@@ -545,6 +545,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   in the film past worlds; on Windows without a card the real Earth in an own system opens late (not settled why); speed on
   a real graphics card never measured. **The user's to decide**: joining into `main`; the star maps' lists under a
   share-alike licence (D1188). Nothing more is started without the user's word. The next free number: D1255.
+- 27 December 2026: **the Mac's globe check mended (D1255)**: two parts stood too far off for the Mac's lower window; the app was
+  right and is unchanged. Mac run 52061919540 and Windows run 52061917898 pass. The next free number: D1256.
 
 ## What the user asked for
 
