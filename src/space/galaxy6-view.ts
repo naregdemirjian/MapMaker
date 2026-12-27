@@ -251,7 +251,7 @@ export class View6 {
     if (was) { const by = Math.hypot(...eye.forward.map((v, i) => v - was.forward[i])) * eye.focal; this.slides += (Math.min((by * 1000) / 60 / dt, 1000) - this.slides) * (1 - Math.exp(-dt / 60)); }
     if (was?.width !== eye.width || was.height !== eye.height) this.sized = now;
     const begins = now - this.changed > this.pause; if (wish.seen !== this.wish?.seen) { if (begins) this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[Math.max(fine.quick, 0)]; this.changed = now; }
-    this.wish = wish; const on = g; this.solid = !this.soft || (fine.quick ?? 0) < 0; const lives = !held && !!on.now && !!this.is && this.lives(on.now, eye, fine.quick); this.pause = lives ? LIVE_MS : MOVING_MS; if (this.solid && this.trying === undefined && !held) this.rehearse();
+    this.wish = wish; const on = g; this.solid = fine.quick === undefined ? !this.soft && !this.pacer.barred : fine.quick < 0; const lives = !held && !!on.now && !!this.is && this.lives(on.now, eye, fine.quick); this.pause = lives ? LIVE_MS : MOVING_MS; if (this.solid && this.trying === undefined && !held) this.rehearse();
     const show = (): Seen6 | null => this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha, again);
     try {
       // (D3030: without a graphics card shown first, then more work: the page, or the picture on its way, would wait for that. Lent to a small picture it is given back before the next frame.)

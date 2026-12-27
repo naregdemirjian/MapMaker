@@ -33,7 +33,7 @@ export class Pacer6 {
   at = PACES.length - 1;
   /** How many times as long as counted frames take on this card; whether that was ever measured. */
   ratio: number; sure = false;
-  private seen: number[] = []; private calm = 0; private patience = 1; private deaf = WAKES; private tried = false; private slow = 0; private since = 0;
+  private seen: number[] = []; private calm = 0; private patience = 1; private deaf = WAKES; private tried = false; private slow = 0; private since = 0; /** So many frames one after the other took so long that nothing else can be meant than a card far too slow. */ private heavy = 0;
   constructor(ratio = 1) { this.ratio = ratio; }
   /** The pace for the next frame, which counts `cost` at each of them; `first`: a movement begins. */
   next(cost: (k: number) => number, first: boolean, aim = AIM_MS): number {
@@ -47,7 +47,7 @@ export class Pacer6 {
   }
   /** The card took so long over a frame that counted so much. */
   took(ms: number, counted: number): void {
-    if (this.deaf > 0 || !(counted > 0)) return;
+    if (!(counted > 0)) return; this.heavy = ms > 3 * SLOWEST_MS ? this.heavy + 1 : 0; if (this.heavy > 1) { this.ratio = ms / counted; this.sure = true; } if (this.deaf > 0) return;
     this.seen.push(ms / counted); if (this.seen.length > LAST) this.seen.shift();
     if (this.seen.length >= 3) { this.ratio = [...this.seen].sort((a, b) => a - b)[this.seen.length >> 1]; this.sure = true; }
   }
@@ -55,6 +55,8 @@ export class Pacer6 {
   learn(ms: number, counted: number): void { if (!this.sure && counted > 0) { this.ratio = ms / counted; this.sure = true; } }
   /** Two frames are still on their way as the next one is due. */
   late(): void { if (this.at < PACES.length - 1) this.to(this.at + 1, true); }
+  /** It was found too slow, and its next chance has not come yet. */
+  get barred(): boolean { return this.slow > 0 && performance.now() - this.since < this.slow; }
   /** Whether this card is too slow for whole frames (`least`: what the coarsest counts). */
   hopeless(least: number, now = performance.now()): boolean {
     if (!this.sure || this.ratio * least <= SLOWEST_MS) return false; if (!this.slow) { this.slow = CHANCE_MS; this.since = now; } if (now - this.since < this.slow) return true;
