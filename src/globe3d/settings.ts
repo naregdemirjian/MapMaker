@@ -18,6 +18,8 @@ export interface GlobeSettings {
   quality: 'auto' | 'quick' | 'sharp';
   /** How the project's map is laid on the globe (D445), how strongly, and whether its names are drawn over it. */
   mapLook: MapLook; mapStrength: number; names: boolean;
+  /** (D1257) What else of the map is on it (`names`: its countries'): its cities, its borders, its countries' colours, its areas, lines and points, its rivers; and the words of where the camera is. */
+  cities: boolean; borders: boolean; countryColours: boolean; mapThings: boolean; mapRivers: boolean; whereabouts: boolean;
   /** (D447) The world shown: the Earth, another planet, or the project's invented planet. */
   world: GlobeWorld;
   /**
@@ -107,6 +109,8 @@ export const MAP_LOOKS: Array<{ id: MapLook; name: string; hint: string }> = [
 export type MapPicture = 'map' | 'fills' | 'lines';
 export const mapPictureOf = (look: MapLook): MapPicture | null =>
   look === 'map' ? 'map' : look === 'atlas' || look === 'tint' ? 'fills' : look === 'night' || look === 'glass' ? 'lines' : null;
+/** (D1257) What of the map can be left off the globe, and the words over it: the switches of the menu "What is shown" beside the names. */
+export const SHOWN_KEYS = ['cities', 'borders', 'countryColours', 'mapThings', 'mapRivers', 'whereabouts'] as const;
 /** Looks lit by a lamp near the viewer rather than by the Sun of the date (no night side). */
 export const lampLit = (look: MapLook): boolean => look === 'map' || look === 'atlas' || look === 'glass';
 /** Looks whose names are drawn pale with a dark edge (on a dark or photographed ground); the others as the map's. */
@@ -126,6 +130,7 @@ export const DEFAULT_SETTINGS: GlobeSettings = {
   quality: 'auto',
   // (D439) The globe is a view of the map open: the map as drawn first (the photograph and the other looks beside it).
   mapLook: 'map', mapStrength: 1, names: true,
+  cities: true, borders: true, countryColours: true, mapThings: true, mapRivers: true, whereabouts: true,
   world: 'earth',
   seaColour: '#1f6fa3', seaStrength: 0, landColour: '#a86a43', landStrength: 0, skyColour: EARTH_SKY,
   rings: false, ringInner: 1.4, ringOuter: 2.3, ringOpacity: 0.85, ringColour: '#c9b99b',
@@ -195,7 +200,9 @@ export function cleanSettings(raw: unknown, now: number): GlobeSettings {
     if (typeof v === 'number' && Number.isFinite(v)) (out as unknown as Record<string, unknown>)[k] = Math.max(lo, Math.min(hi, v));
   };
   const bool = (k: keyof GlobeSettings) => { if (typeof r[k] === 'boolean') (out as unknown as Record<string, unknown>)[k] = r[k]; };
-  for (const k of ['clouds', 'cloudShadows', 'sunOnSea', 'air', 'airglow', 'moon', 'names', 'worlds', 'worldNames', 'orbitLines'] as const) bool(k);
+  for (const k of ['clouds', 'cloudShadows', 'sunOnSea', 'air', 'airglow', 'moon', 'names', 'worlds', 'worldNames', 'orbitLines', ...SHOWN_KEYS] as const) bool(k);
+  // (Kept before the cities had a switch of their own: one was for both.)
+  if (typeof r.cities !== 'boolean') out.cities = out.names;
   if (r.sizes === 'enlarged') out.sizes = 'enlarged';
   num('cloudAmount', 0, 1.5); num('lights', 0, 3); num('relief', 0, 3); num('airThickness', 0.25, 3); num('haze', 0, 4);
   num('stars', 0, 3); num('exposure', -3, 3); num('glow', 0, 3); num('grain', 0, 3);
@@ -223,6 +230,8 @@ export function hexLinear(hex: string): [number, number, number] {
 
 /** What the frame meter shows. */
 export interface Stats {
+  /** (D1256) Nothing is selected: the camera is free. */
+  free?: boolean;
   /** Frames drawn in the last second while moving, and the longest wait between two (ms). */
   fps: number | null; longest: number | null;
   /** The card's time for a frame (ms) where it keeps a clock. */

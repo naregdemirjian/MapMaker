@@ -547,6 +547,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   share-alike licence (D1188). Nothing more is started without the user's word. The next free number: D1255.
 - 27 December 2026: **the Mac's globe check mended (D1255)**: two parts stood too far off for the Mac's lower window; the app was
   right and is unchanged. Mac run 52061919540 and Windows run 52061917898 pass. The next free number: D1256.
+- 27 December 2026: **the camera by mouse (D1256)** (`src/globe3d/hand.ts`; `GlobeView.selected`, `select`) **and the small menu of what is shown (D1257)** (`GlobeShown.tsx`, `leaveOff` in `globe-map.ts`), as
+  the user asked. The next free number: D1258.
 
 ## What the user asked for
 

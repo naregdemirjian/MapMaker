@@ -533,8 +533,10 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['Ctrl+click', 'Add to what is chosen, or take out of it'],
   ['Right-click the map', 'On a country: its menu; elsewhere: let go of what is chosen (a right-drag opens no menu)'],
   ['Alt+wheel', 'Turn a star map (with Shift: lay it back or stand it up)'],
-  ['W A S D, R F', 'Fly the globe (Space runs its clock)'],
-  ['Double-click the globe', 'Fly closer to that place'],
+  ['W A S D, R F', 'Fly the globe’s camera, with Shift faster (Space runs its clock)'],
+  ['Drag on the globe', 'Go round what is selected; with nothing selected, turn the camera where it stands'],
+  ['Right-drag, middle-drag on the globe', 'Move the camera aside, up and down; forward and back (Shift+drag: look around)'],
+  ['Double-click on the globe', 'Select the world there and fly to it; on the one selected, closer to that place; on the empty sky, let go'],
   ['↑ ↓', 'After a click in a list: the row above, the row below; in an open menu: its entries (Enter picks)'],
   ['Menu key or Shift+F10', 'The right-click menu of the row chosen in a list'],
   // (shell-111) Floating a panel by dragging its tab.

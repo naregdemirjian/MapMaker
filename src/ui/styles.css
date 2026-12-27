@@ -1963,6 +1963,12 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-pick select option { background: var(--panel); color: var(--text); }
 .globe-sheet-buttons { justify-content: flex-end; }
 .globe-top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+/* (D1257) The small eye: what is shown. */
+.globe-shown { display: inline-flex; align-items: center; gap: 2px; padding-left: 8px; padding-right: 4px; }
+.globe-shown-list { display: flex; flex-direction: column; font-size: 12px; }
+.globe-shown-list label.globe-check { justify-content: flex-start; }
+.globe-shown-list .muted { margin: 8px 0 2px; }
+.globe-shown-list .muted:first-child { margin-top: 0; }
 .globe-where { background: var(--over-soft); padding: 4px 8px; border-radius: 3px; }
 .globe-box { position: absolute; inset: 0; }
 /* (D1254) While a film is made: its frames in their own shape (they were pulled to the panel's), without the live names and lines over them. */

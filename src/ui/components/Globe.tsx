@@ -3,9 +3,10 @@
 // speed and pictures. The globe is drawn by its own bundle (src/globe3d/), loaded the first time the view is chosen;
 // these only set and show (globe-state.ts).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, HEAT_GLOWS, heatGlowName, lightText, presetsFor, lampLit, CLOCK_RUNS, CLOCK_OUTSIDE, OUTSIDE, WORLD_LOOK_KEYS, PLAIN_LOOK, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
+import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, HEAT_GLOWS, heatGlowName, lightText, presetsFor, lampLit, CLOCK_RUNS, CLOCK_OUTSIDE, OUTSIDE, WORLD_LOOK_KEYS, SHOWN_KEYS, PLAIN_LOOK, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
+import { GlobeShown } from './GlobeShown.tsx';
 import { EmptySystem, GlobeWorlds, hereIn, RoughLand, seenIn, WorldPick, WorldSelect } from './GlobeWorlds.tsx';
 import { eachRow, earthMap } from '../globe-system-state.ts';
 import { useGlobe, filmYear, filmEclipse, askGround, forgetSpot, leaveGround, showRings, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
@@ -63,7 +64,7 @@ function whereText(alt: number, lon: number, lat: number, world: string, sys: Gl
 /** (D448) The camera's paths: each started from where the camera is; the one running clicked again, or the camera moved, stops it. */
 const PATHS: Array<{ id: Exclude<PathKind, 'still'>; name: string; hint: string; earth?: boolean; far?: boolean }> = [
   { id: 'orbit', name: 'Round the world', hint: 'One turn in 48 seconds. Click again or move the camera to stop.' },
-  { id: 'station', name: 'Ride a station’s orbit', hint: 'Flies a space station’s orbit, 420 km up; right-drag looks around. Click again to stop.' },
+  { id: 'station', name: 'Ride a station’s orbit', hint: 'Flies a space station’s orbit, 420 km up; a drag looks around. Click again to stop.' },
   { id: 'shadow', name: 'Over the shadow', earth: true, hint: 'Follows the Moon’s shadow over the Earth. Go to an eclipse of the Sun first.' },
   { id: 'out', name: 'Out to the galaxy', far: true, hint: 'Flies out past the planets and stars to the Milky Way in 30 seconds.' },
 ];
@@ -87,6 +88,15 @@ const SHEET_KEY = 'mapmaker.globeSheet', HELP_KEY = 'mapmaker.globeHelpSeen';
 type Sheet = 'look' | 'films' | 'worlds';
 /** The sheet left open beside the globe. (D1170) A solar system's own globe has its own: the list of its worlds, until it is closed there. */
 const sheetKey = (system: boolean) => (system ? `${SHEET_KEY}.system` : SHEET_KEY);
+/** (D1256) How the camera is moved: round what is selected, or free. */
+const moveWords = (g: GlobeUi, further: string | null): string => {
+  const others = !!g.system || g.sky.any, free = !!g.stats?.free;
+  return [
+    free ? 'Drag to look around, W A S D to fly' : g.system ? 'Drag to go round what is selected' : 'Drag to go round it', 'right-drag to move aside', 'middle-drag for forward and back', `scroll to come closer${further ? ` (or ${further})` : ''}`,
+    others ? `double-click a world to select it${free ? '' : ', the empty sky to move freely'}` : free ? 'double-click the planet to go round it' : 'double-click the empty sky to move freely',
+    ...(g.stats?.ground && !g.system ? ['click a place to stand there'] : []), 'Space runs the clock',
+  ].join(' · ');
+};
 function keptSheet(system: boolean): Sheet | null {
   try { const v = localStorage.getItem(sheetKey(system)); return v === 'look' || v === 'films' || v === 'worlds' ? v : system && v === null ? 'worlds' : null; } catch { return system ? 'worlds' : null; }
 }
@@ -139,7 +149,7 @@ export function GlobePanel() {
   const out = lastOut(sys) ?? OUT[g.reach === 'moon' ? 'galaxy' : g.reach];
   // (D495) On the Timeline the globe is a quiet preview: what is over it, and its clock, wait behind one faint ☰.
   const quiet = mapCalm(s.pageNow(), false, s.onStarMap).quiet;
-  const moveHelp = st?.stands ? 'Drag to look around · scroll for a closer or a wider look · W A S D to walk, R back up · Space runs the clock' : `Drag to turn${st?.ground ? ' · click a place to stand there' : ''} · right-drag to look around · scroll to come closer${far ? ` (or ${out.scroll})` : ''} · W A S D to fly, R F up and down, Shift faster · Space runs the clock`;
+  const moveHelp = st?.stands ? 'Drag to look around · scroll for a closer or a wider look · W A S D to walk, R back up · Space runs the clock' : moveWords(g, far ? out.scroll : null);
   const [helpFull] = useState(() => { try { const n = Number(localStorage.getItem(HELP_KEY)) || 0; localStorage.setItem(HELP_KEY, String(n + 1)); return n < 3; } catch { return true; } });
   const openAt = (e: React.MouseEvent<HTMLElement>, items: MenuItem[]) => { const r = e.currentTarget.getBoundingClientRect(); store.set({ menu: { x: r.left, y: r.bottom + 2, items } }); };
   const hud = <>
@@ -198,10 +208,11 @@ export function GlobePanel() {
               {sys && <button className={`small ${sheet === 'worlds' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'worlds' ? null : 'worlds')} title={`The worlds of ${sys.name}: fly to any of them`} data-testid="globe-open-worlds">Worlds</button>}
               <button className={`small ${sheet === 'look' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'look' ? null : 'look')} title="Rings, colours of sea, land and sky, clouds, air; light, camera and names" data-testid="globe-open-look">Globe look…</button>
               <button className={`small ${sheet === 'films' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'films' ? null : 'films')} title="Save pictures and films; drawing quality; speed test" data-testid="globe-open-films">Pictures and films</button>
+              <GlobeShown />
             </div>
             {/* (D551, planets-64) Shown while the pointer is over the globe or it moves. */}
             {/* (D1191) Beside the help line of the first visits a long map's name goes on in a second line: the room kept free there is 260 dots wide. */}
-            {st && g.ready && !st.stands && <div className={`globe-where ${st.kind === 'quick' ? 'moving' : ''}`} style={sys && helpFull ? { maxWidth: 240, textAlign: 'right', textWrap: 'balance' } : undefined} data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world, sys)}</div>}
+            {st && g.ready && !st.stands && g.settings.whereabouts && <div className={`globe-where ${st.kind === 'quick' ? 'moving' : ''}`} style={sys && helpFull ? { maxWidth: 240, textAlign: 'right', textWrap: 'balance' } : undefined} data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world, sys)}</div>}
           </div>
   </>;
   return (
@@ -630,22 +641,21 @@ export function GlobeLookPanel() {
           {!lamp && s.camera === 'eye' && <Check label="Stars and city lights as faint as they truly are" value={s.trueSky} onChange={(v) => set({ trueSky: v })} testId="globe-true-sky" hint="Off: the stars and the lights at night always show, as before. On: they show only when the eye has opened in the dark, as for an eye in space" />}
         </More>
       </PropGroup>
-      {(mapped || (others && (s.worlds || (system && away)))) && <PropGroup id="globe:names" title={mapped ? 'Your map and names' : 'Names'}>
-        {/* (D551, views-69) How the map lies on the globe is chosen with "Shown as" over it: here only its strength and names. */}
-        {mapped && !onMap && <div className="muted">Choose how your map shows with “Shown as” over the globe.</div>}
-        {mapped && onMap && <Check label="Countries and cities" value={s.names} onChange={(v) => set({ names: v })} testId="globe-names-on" hint="Country and city names over the globe, never overlapping" />}
-        {others && (s.worlds || (system && away)) && <Check label="Names of the worlds" value={s.worldNames} onChange={(v) => set({ worldNames: v })} testId="globe-world-names" hint={system ? 'Written beside them; click a world or its name to fly there' : 'Written beside them; click a world or its name to turn to it'} />}
+      {/* (D1257) Its names, borders and lines are switched in "What is shown", the small eye over the globe. */}
+      {mapped && <PropGroup id="globe:names" title="Your map">
+        {/* (D551, views-69) How the map lies on the globe is chosen with "Shown as" over it: here only its strength. */}
+        {!onMap && <div className="muted">Choose how your map shows with “Shown as” over the globe.</div>}
         {mapped && onMap && <Range label="Map strength" value={s.mapStrength} def={d.mapStrength} min={0} max={2} step={0.05} format={times} onChange={(v) => set({ mapStrength: v })} testId="globe-map-strength" hint="How strongly your map shows" />}
         {mapped && onMap && <div className="muted" data-testid="globe-map-note">{map.problem ?? `Your map as on ${map.date}, the date History shows${map.drawing ? ' · drawing it…' : ''}`}</div>}
       </PropGroup>}
       <div className="globe-foot">
-        <button className="small" disabled={atDefault} onClick={plainEye} title="Light and sky, camera and names as at first; the look of your worlds stays" data-testid="globe-look-reset">Reset light, camera and names</button>
+        <button className="small" disabled={atDefault} onClick={plainEye} title="Light and sky and the camera as at first; the look of your worlds stays" data-testid="globe-look-reset">Reset light and camera</button>
       </div>
     </div>
   );
 }
 /** What of the settings is the eye's, and set in the panel: neither a world's own look, nor chosen elsewhere (how the map is shown: D1013). */
-const EYE_KEYS = (Object.keys(DEFAULT_SETTINGS) as Array<keyof GlobeSettings>).filter((k) => !(WORLD_LOOK_KEYS as readonly string[]).includes(k) && !['time', 'speed', 'quality', 'world', 'mapLook', 'sizes', 'orbitLines'].includes(k));
+const EYE_KEYS = (Object.keys(DEFAULT_SETTINGS) as Array<keyof GlobeSettings>).filter((k) => !(WORLD_LOOK_KEYS as readonly string[]).includes(k) && !['time', 'speed', 'quality', 'world', 'mapLook', 'sizes', 'orbitLines', 'names', 'worldNames', ...SHOWN_KEYS].includes(k));
 const plainEye = () => setGlobe(Object.fromEntries(EYE_KEYS.map((k) => [k, DEFAULT_SETTINGS[k]])) as Partial<GlobeSettings>);
 
 // ---------------------------------------------------------------- time

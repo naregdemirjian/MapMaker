@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { useEscapeCloses } from '../keys.ts';
 import { Icon } from './Icon.tsx';
 
-export function FoldOut({ label, title, children, testId, className, up }: { label: ReactNode; title?: string; children: ReactNode; testId?: string; className?: string; up?: boolean }) {
+export function FoldOut({ label, title, children, testId, className, up, inward }: { label: ReactNode; title?: string; children: ReactNode; testId?: string; className?: string; up?: boolean; /** (D1257) Its right edge under the button's: for a button at the right end of a view. */ inward?: boolean }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null), pop = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
@@ -27,7 +27,7 @@ export function FoldOut({ label, title, children, testId, className, up }: { lab
     if (!r) return;
     const h = p?.height ?? 0, w = p?.width ?? 280;
     const top = up || r.bottom + h + 8 > window.innerHeight ? Math.max(4, r.top - h - 4) : r.bottom + 4;
-    const left = Math.max(4, Math.min(r.left, window.innerWidth - w - 8));
+    const left = Math.max(4, Math.min(inward ? r.right - w : r.left, window.innerWidth - w - 8));
     if (!at || at.left !== left || at.top !== top) setAt({ left, top });
   });
   return (

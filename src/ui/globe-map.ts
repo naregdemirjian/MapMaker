@@ -14,7 +14,7 @@ import type { World } from '../world-model/world.ts';
 import type { MapSpaceRow, TableName } from '../world-model/schema.ts';
 import { terrainSourceOf, worldSettings } from '../world-model/world-settings.ts';
 import { exportTerrain, viewLook } from './map-views.ts';
-import type { MapPicture } from '../globe3d/settings.ts';
+import type { GlobeSettings, MapPicture } from '../globe3d/settings.ts';
 import { borderPlay } from './border-play.ts';
 import { drawnWithLooks, globeLooks, looksKey, looksMoment } from './disaster-globe.ts';
 import { planning } from './plan/turn.ts';
@@ -71,26 +71,35 @@ function withRelief(row: MapSpaceRow | undefined): boolean {
   if (row && (relief?.row !== row || relief.kept !== store.keptViews)) relief = { row, on: store.flatView(row.id, false) === 'terrain', kept: store.keptViews };
   return !!row && relief!.on;
 }
-const workedOn = new WeakMap<World, { row: MapSpaceRow; world: World }>();
+/** (D1257) What of the map the user has left off the globe (GlobeShown.tsx), by the names of the map's own switches ('fills': its countries' colours). */
+type Left = 'cities' | 'borders' | 'fills' | 'features' | 'fields' | 'rivers';
+let left: readonly Left[] = [];
+const LEAVES: ReadonlyArray<readonly [keyof GlobeSettings, readonly Left[]]> = [['cities', ['cities']], ['borders', ['borders']], ['countryColours', ['fills']], ['mapThings', ['features', 'fields']], ['mapRivers', ['rivers']]];
+export function leaveOff(s: GlobeSettings): void { left = LEAVES.flatMap(([k, l]) => (s[k] ? [] : l)); }
+/** One number for each choice of them (under a hundredth: what is added to a project's revision). */
+const leftMark = (): number => LEAVES.reduce((n, [, l], i) => n + (left.includes(l[0]) ? 2 ** i : 0), 0) / 1e4;
+
+const workedOn = new WeakMap<World, { row: MapSpaceRow; mark: number; world: World }>();
 /**
  * (D1205) The map as it is worked on, for its picture on the globe: with its relief when it is seen in the Terrain view. (The
  * pictures are drawn as a shot's are, which show what the map keeps for its presentation and exports: a map worked on in Terrain
- * came out plain and dull on the globe. One whose shots show the relief keeps it, in the plain view too, as before.) Read only:
- * the project is as it was.
+ * came out plain and dull on the globe. One whose shots show the relief keeps it, in the plain view too, as before.) (D1257) And
+ * without what is left off the globe. Read only: the project is as it was.
  */
 export function asWorkedOn(world: World, id: string): World {
   const row = world.get('map_space', id);
-  if (!row || !withRelief(row) || exportTerrain(row)) return world;
+  const relieved = !!row && withRelief(row) && !exportTerrain(row), off = left.filter((x) => x !== 'fills'), mark = leftMark();
+  if (!row || (!relieved && !off.length)) return world;
   const kept = workedOn.get(world);
-  if (kept?.row === row) return kept.world;
-  const set = worldSettings(row), own = { ...row, settings: JSON.stringify({ ...set, terrain: viewLook(row), show: { ...set.show, export: { ...set.show?.export, terrain: true } } }) };
+  if (kept?.row === row && kept.mark === mark) return kept.world;
+  const set = worldSettings(row), own = { ...row, settings: JSON.stringify({ ...set, ...(relieved ? { terrain: viewLook(row) } : {}), show: { ...set.show, export: { ...set.show?.export, ...(relieved ? { terrain: true } : {}), ...Object.fromEntries(off.map((x) => [x, false])) } } }) };
   const view = Object.create(world) as World;
   view.get = ((table: TableName, k: string | number) => (table === 'map_space' && k === id ? own : world.get(table, k))) as World['get'];
   view.all = ((table: TableName) => (table === 'map_space' ? world.all(table).map((r) => (r.id === id ? own : r)) : world.all(table))) as World['all'];
   view.rows = ((table: TableName) => (table === 'map_space' ? view.all(table) : world.rows(table))) as World['rows'];
   // (Its own by its revision, as a shot's is, shot-looks.ts: what is kept of the project's pictures is not taken for it.)
-  Object.defineProperty(view, 'revision', { get: () => world.revision + 0.75, enumerable: true, configurable: true });
-  workedOn.set(world, { row, world: view });
+  Object.defineProperty(view, 'revision', { get: () => world.revision + 0.75 + mark, enumerable: true, configurable: true });
+  workedOn.set(world, { row, mark, world: view });
   return view;
 }
 
@@ -98,7 +107,7 @@ export function asWorkedOn(world: World, id: string): World {
 export function mapContentKey(): string {
   const e = store.engine;
   // (D1200: a world's look on the globe is none of its map's: a change of it draws nothing of the map anew.)
-  return `${store.projectId}|${store.world ? contentRevision(store.world) : 0}|${e?.revision ?? 0}|${store.branch}|${store.spaceId}|${store.time.day}|${store.time.ms}${planned ? `|${planned.key}` : ''}${moment ? `|play-${moment.seconds.toFixed(3)}` : ''}${looksKey(looks)}${withRelief(store.world?.get('map_space', store.spaceId)) ? '|relief' : ''}`;
+  return `${store.projectId}|${store.world ? contentRevision(store.world) : 0}|${e?.revision ?? 0}|${store.branch}|${store.spaceId}|${store.time.day}|${store.time.ms}${planned ? `|${planned.key}` : ''}${moment ? `|play-${moment.seconds.toFixed(3)}` : ''}${looksKey(looks)}${withRelief(store.world?.get('map_space', store.spaceId)) ? '|relief' : ''}${left.length ? `|without-${left.join('-')}` : ''}`;
 }
 /** (D1014) Whether a picture's key is of the map open now (whatever its date and its changes). */
 export const ofMapOpen = (key: string): boolean => { const k = key.split('|'); return k[0] === String(store.projectId) && k[4] === store.spaceId; };
@@ -155,7 +164,7 @@ export async function drawFlatMap(kind: MapPicture, box: [number, number, number
   await preloadShot(world, shot, 0);
   // (The project may have changed while the data came, or another picture been asked for.)
   if (mapContentKey() !== key || !wanted()) return null;
-  const def: ExportPassDef = { name: 'globe', label: 'Globe', blend: 'Normal', passes: PICTURE_PASSES[kind], overlays: false, background: kind === 'map' };
+  const def: ExportPassDef = { name: 'globe', label: 'Globe', blend: 'Normal', passes: PICTURE_PASSES[kind].filter((x) => x !== 'fills' || !left.includes('fills')), overlays: false, background: kind === 'map' };
   const { view, t, options } = frameSetup(world, shot, 0, def, size.width, size.height, basemap, ground, null, engine);
   view.unit = unit;
   view.key += `|u${unit.toFixed(5)}`;
