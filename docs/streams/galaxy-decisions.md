@@ -6,7 +6,7 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 ## D3032 (27 December 2026): no white dots in a galaxy's heart on Apple's cards
 
 **Why.** Found by step 9 on GitHub's Mac: the finished picture from the side had a few white dots in the very middle, before that step too. **Cause.** The disc's warp asks for the angle of every place, and the exact middle has none: Apple's
-cards make no number of it, others nought. **What.** There it is nought everywhere now (`warped`). `MADE` is 2: finished galaxies kept on a computer are made anew once, or the dots would stay. **Checked.** Six finished pictures (two galaxies, three views, small) before and now without a card: the same to the last byte. Types, all tests, the build. On the Mac: see the area's page.
+cards make no number of it, others nought. **What.** There it is nought everywhere now (`warped`). `MADE` is 2: finished galaxies kept on a computer are made anew once, or the dots would stay. **Checked.** Six finished pictures (two galaxies, three views, small) before and now without a card: the same to the last byte. Types, all tests, the build. On GitHub's Mac (run 52176029325): the heart from the side in three finished pictures before, dots in each; in three now, none (other galaxies of the same kind, by lot).
 
 ## D3031 (27 December 2026): a galaxy that moves is a true picture in every frame (step 9)
 
