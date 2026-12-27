@@ -99,13 +99,26 @@ test('the pace: a moment\'s hiccup of the card, or a page that wants much of it,
   const slow = driven((c) => c * 7); assert.ok(slow.stopped > 40 && slow.stopped < 120, `${slow.stopped}`);
 });
 
-test('the pace: a card far too slow for whole frames is found out after a few of them, and asked again only after a while; one like GitHub\'s is not', () => {
-  const pacer = new Pacer6(), d = driven((c) => c * 40, { pacer }); assert.ok(d.stopped > 0 && d.took.length <= 4, `${d.took.length} frames of ${Math.round(d.took[0])} ms`); const e = view(50, 0), least = costOf(e, PACES[PACES.length - 1], 1.5e6, false);
-  assert.ok(pacer.hopeless(least, 10e3)); assert.ok(pacer.hopeless(least, 19e3)); assert.equal(pacer.hopeless(least, 60e3), false); assert.equal(driven((c) => c).stopped, -1); assert.equal(driven((c) => c, { side: true }).stopped, -1);
+test('the pace: a card far too slow for whole frames is found out after a few of them, and is judged again only at rest, after a while; one like GitHub\'s is not', () => {
+  const pacer = new Pacer6(), d = driven((c) => c * 40, { pacer }); assert.ok(d.stopped > 0 && d.took.length <= 6 && d.stopped < 100, `${d.took.length} frames of ${Math.round(d.took[0])} ms`); const e = view(50, 0), least = costOf(e, PACES[PACES.length - 1], 1.5e6, false), now = performance.now();
+  assert.ok(pacer.barred && pacer.hopeless(least, now) && pacer.hopeless(least, now + 60e3), 'no movement asks it again'); pacer.learn(400, 10); assert.ok(pacer.hopeless(least, now)); assert.equal(pacer.asks, false); assert.ok(pacer.hopeless(least, now - 60e3));
+  assert.equal(driven((c) => c).stopped, -1); assert.equal(driven((c) => c, { side: true }).stopped, -1);
+});
+
+test('the pace: a card is judged at rest, and one that was ever quick enough is never held too slow again, whatever holds the computer up', () => {
+  const e = view(50, 0), least = costOf(e, PACES[PACES.length - 1], 1.5e6, false), judged = (ms: number): Pacer6 => { const p = new Pacer6(); assert.ok(p.asks && !p.barred); p.learn(ms, 16); return p; };
+  const good = judged(24); assert.equal(good.ratio, 1.5); assert.equal(good.asks, false); assert.equal(good.hopeless(least), false); assert.equal(good.asks || good.barred, false); for (let i = 0; i < 40; i++) good.took(500, 7); assert.equal(good.hopeless(least), false);
+  // (GitHub's Mac, half a second for each of two frames in the middle of a turn: whole frames before and after, coarser for a moment)
+  let n = 0; const stop = driven((c) => (n++ > 100 && n < 104 ? 491 : c * 1.3), { pacer: judged(21), seconds: 10 }); assert.equal(stop.stopped, -1); assert.ok(stop.fps >= 55, `${stop.fps}`);
+  // (the same as the very first movement begins, before it was judged; and one that is quick by its own frames)
+  n = 0; const first = driven((c) => (n++ < 3 ? 400 : c * 1.3)); assert.equal(first.stopped, -1); assert.ok(first.fps >= 55 && !first.pacer.asks, `${first.fps}`);
+  const bad = judged(500); assert.ok(bad.hopeless(least) && bad.barred && !bad.asks); bad.learn(20, 16); assert.equal(bad.hopeless(least), false); assert.equal(bad.barred, false);
+  // (one not judged yet begins coarsely, and is fine soon)
+  const usual = driven((c) => c * 0.3); assert.ok(usual.paces[0] >= 6 && usual.paces[40] <= 3 && usual.fps >= 57, usual.paces.slice(0, 60).join(' '));
 });
 
 test('once the camera stands each frame may take longer, and is as large as the picture at rest on a card like GitHub\'s; never coarser than while it moved', () => {
-  const e = view(50, 0), cost = (k: number): number => costOf(e, PACES[k], 1.5e6, false), p = new Pacer6(); p.took(0, 0); p.at = PACES.length - 1; const k = p.still(cost); assert.equal(PACES[k].scale, 1); assert.ok(k < p.at); p.at = 0; assert.equal(p.still(cost), 0);
+  const e = view(50, 0), cost = (k: number): number => costOf(e, PACES[k], 1.5e6, false), p = new Pacer6(1); p.took(0, 0); p.at = PACES.length - 1; const k = p.still(cost); assert.equal(PACES[k].scale, 1); assert.ok(k < p.at); p.at = 0; assert.equal(p.still(cost), 0);
   p.ratio = 1e3; p.at = 5; assert.equal(p.still(cost), 5);
 });
 

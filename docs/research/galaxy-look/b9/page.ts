@@ -4,7 +4,7 @@
 // B9_ANGLE=metal (a Mac), d3d11 (Windows): in a window of its own, drawn that way. B9_LOOK=tiny: a small galaxy (to try the tool); B9_QUICK=-8: a moving view's frames whole though there is no card, at that pace;
 // B9_LOG=30: what the making does, half second by half second, so many seconds long; B9_MAP=1916x1118: how large the map is to be; B9_DPR=2: with so many pixels to a point; B9_KEEP=0: no pictures; B9_TRACE=1: what the browser itself was busy with in one more turn of each view (trace.ts); B9_ARGS: more for the browser's command line; B9_COPY=1: the galaxy's canvas copied for the map, not handed over. Then: python3 docs/research/galaxy-look/b9/moving.py <folder>
 import { chromium, type Page } from 'playwright';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Harness } from '../../../../e2e/harness.ts';
 import { TRACED, traced } from './trace.ts';
@@ -33,14 +33,14 @@ const WATCH = `window.__b9 = (() => {
     since(t) { const l = (__mapmaker.look6State()?.slices ?? []).filter((x) => x.t >= t), sum = (k) => l.reduce((a, x) => a + (x[k] ?? 0), 0), one = l[l.length - 1]; return l.length + ' slices held to cost ' + sum('est').toFixed(0) + ' took ' + sum('ms').toFixed(0) + (one ? ', the last ' + one.what + ' ' + one.units + ': ' + [one.est, one.ms, one.page, one.seen].map((x) => (x === undefined ? '-' : x.toFixed(1))).join(' ') : ''); },
   };
 })();`;
-type Got = { ms: number; frames: number[]; steps: [number, number][]; long: number[]; sized: number[]; pictures: number; live: { pace: number; ratio: number; known: number; times: [number, number, number][] } | null };
+type Got = { ms: number; frames: number[]; steps: [number, number][]; long: number[]; sized: number[]; pictures: number; live: { pace: number; ratio: number; known: number; barred: boolean; times: [number, number, number][] } | null };
 const mid = (l: number[], q = 0.5): number => (l.length ? [...l].sort((a, b) => a - b)[Math.min(Math.floor(q * l.length), l.length - 1)] : NaN);
 /** The table's line of one movement. */
 function tell(name: string, g: Got): void {
   const s = g.ms / 1000, gaps = g.frames.slice(1).map((t, i) => t - g.frames[i]), l = g.live?.times ?? [], between = l.slice(1).map((x, i) => x[0] - l[i][0]);
   // (how late: from the pointer's last step before a picture was given to the card till the card had it done)
   const late = l.map(([at, done]) => { let e: number | null = null; for (const x of g.steps) if (x[0] <= at) e = x[1]; else break; return e === null ? NaN : done - e; }).filter((x) => x === x);
-  say(`${name}: the page ${(g.frames.length / s).toFixed(0)} frames a second (at most ${Math.max(...gaps).toFixed(0)} ms between two); the galaxy ${(g.pictures / s).toFixed(0)} pictures a second${l.length > 2 ? `, ${mid(between).toFixed(1)} ms from one to the next, one in ten over ${mid(between, 0.9).toFixed(1)}, at most ${Math.max(...between).toFixed(0)}; the card took ${mid(l.map((x) => x[2])).toFixed(1)} ms over one (one in ten over ${mid(l.map((x) => x[2]), 0.9).toFixed(1)}); there ${mid(late).toFixed(1)} ms after the hand (one in ten over ${mid(late, 0.9).toFixed(1)}); pace ${g.live!.pace}, ${g.live!.ratio.toFixed(2)} times as long as counted` : ''}; the page stood still over 50 ms ${g.long.length} times${g.long.length ? `, at most ${Math.max(...g.long)}` : ''}; a canvas made anew ${g.sized.length} times${g.sized.length ? ` (${g.sized.slice(0, 12).join(' ')})` : ''}`);
+  say(`${name}: ${g.live?.barred ? 'HELD TOO SLOW FOR WHOLE FRAMES; ' : ''}the page ${(g.frames.length / s).toFixed(0)} frames a second (at most ${Math.max(...gaps).toFixed(0)} ms between two); the galaxy ${(g.pictures / s).toFixed(0)} pictures a second${l.length > 2 ? `, ${mid(between).toFixed(1)} ms from one to the next, one in ten over ${mid(between, 0.9).toFixed(1)}, at most ${Math.max(...between).toFixed(0)}; the card took ${mid(l.map((x) => x[2])).toFixed(1)} ms over one (one in ten over ${mid(l.map((x) => x[2]), 0.9).toFixed(1)}); there ${mid(late).toFixed(1)} ms after the hand (one in ten over ${mid(late, 0.9).toFixed(1)}); pace ${g.live!.pace}, ${g.live!.ratio.toFixed(2)} times as long as counted` : ''}; the page stood still over 50 ms ${g.long.length} times${g.long.length ? `, at most ${Math.max(...g.long)}` : ''}; a canvas made anew ${g.sized.length} times${g.sized.length ? ` (${g.sized.slice(0, 12).join(' ')})` : ''}`);
 }
 const rested = async (seconds = 240): Promise<void> => { await page().waitForFunction(() => { const v = (window as any).__mapmaker.galaxyVolume()?.drawn; return !!v && v.done; }, null, { polling: 50, timeout: seconds * 1000 }); };
 /** The pointer goes along `way` (pixels from the middle, by seconds) as a mouse tells of it, 125 times a second, for so long: a hand does not wait for the page to have taken in the step before. */
@@ -53,12 +53,15 @@ async function drag(name: string, at: { x: number; y: number }, way: (t: number)
   const got = await p.evaluate(() => (window as any).__b9.stop()) as Got; await p.mouse.up(); return got;
 }
 /** How long after the last step the picture at rest is there (all its stars and rays; and passed in wholly); where that takes long, what was being worked on, each half second, and what a thousand units of each kind were held to cost. */
-const sharp = async (most = 20): Promise<string> => page().evaluate((most) => new Promise<string>((then) => {
+const sharp = async (most = 20, name = ''): Promise<string> => { const [says, rest] = await rests(most); if (name) appendFileSync(join(into, 'rest.txt'), `${name}: ${says.split('\n')[0]}\n${rest}\n`); return says; };
+const rests = (most: number): Promise<[string, string]> => page().evaluate((most) => new Promise<[string, string]>((then) => {
   const t = performance.now(), m = (window as any).__mapmaker, n = m.look6State().pictures, log: string[] = []; let first = 0, told = 0; const large: number[] = [];
   const look = (): void => {
     const s = m.look6State(), v = m.galaxyVolume()?.drawn, ms = performance.now() - t; if (!first && v?.samples > 0) first = ms; for (const [i, k] of [1, 4].entries()) if (!large[i] && (s.live?.stills ?? 0) >= k) large[i] = ms;
     if (ms > told) { told += 500; log.push(`${(ms / 1000).toFixed(1)} ${s.job || '-'} | ${(window as any).__b9.since(performance.now() - 500)} | ${JSON.stringify(s.costs ?? {}).replace(/["{}]/g, '')}`); }
-    if (v?.done || ms > 1000 * most) then(`${large.length ? `as large as at rest after ${large[0].toFixed(0)} ms, four such frames after ${(large[1] ?? NaN).toFixed(0)}; ` : ''}all its stars and rays ${first.toFixed(0)} ms after the last step, all done ${ms.toFixed(0)}; ${s.pictures - n} pictures${ms > 4000 ? `\n           ${log.slice(0, 40).join('\n           ')}` : ''}`); else requestAnimationFrame(look);
+    if (v?.done || ms > 1000 * most) then([`${large.length ? `as large as at rest after ${large[0].toFixed(0)} ms, four such frames after ${(large[1] ?? NaN).toFixed(0)}; ` : ''}all its stars and rays ${first.toFixed(0)} ms after the last step, all done ${ms.toFixed(0)}; ${s.pictures - n} pictures${ms > 4000 ? `\n           ${log.slice(0, 40).join('\n           ')}` : ''}`,
+      // (ms after the last step: a moving view's frame given to the card, done, of that the card's; a slice of the work at rest: when it was done, what it was, of how much, held to cost, took, of which the page may have had, seen under way)
+      [...(s.live?.times ?? []).filter((x: number[]) => x[1] >= t).map((x: number[]) => [x[0] - t, `   ${(x[0] - t).toFixed(0)} a frame, done ${(x[1] - t).toFixed(0)}, took ${x[2].toFixed(1)}`]), ...(s.slices ?? []).filter((x: any) => x.t >= t).map((x: any) => [x.t - t, `   ${(x.t - t).toFixed(0)} ${x.what} ${x.units}: ${[x.est, x.ms, x.page, x.seen].map((y) => (Number.isFinite(y) ? y.toFixed(1) : '-')).join(' ')}`])].sort((a: any, b: any) => a[0] - b[0]).map((x: any) => x[1]).join('\n')]); else requestAnimationFrame(look);
   }; look();
 }), most);
 const camera = (c: Record<string, number>): Promise<void> => page().evaluate((c) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, ...c }); }, c);
@@ -88,9 +91,9 @@ try {
   };
   for (const name of wants.filter((x) => views[x])) {
     await camera(views[name]); await p.waitForTimeout(300); await rested(); await p.waitForTimeout(700);
-    tell(`${name}, a usual turn`, await drag(name, middle, turns(400, name === 'above' ? 40 : 0), 2.5, keeps ? [40, 90] : [], canvas)); say(`${name}: ${await sharp()}`);
+    tell(`${name}, a usual turn`, await drag(name, middle, turns(400, name === 'above' ? 40 : 0), 2.5, keeps ? [40, 90] : [], canvas)); say(`${name}: ${await sharp(20, `${name}, a usual turn`)}`);
     if (process.env.B9_TRACE) { await h.browser.startTracing(p, { categories: TRACED }); const g = await drag(`${name}-traced`, middle, turns(400), 1.2, [], canvas), json = (await h.browser.stopTracing()).toString(); tell(`${name}, a usual turn, watched`, g); say(`what the browser was busy with, in ms a frame of the page:\n           ${traced(json, Math.max(g.frames.length, 1)).join('\n           ')}`); if (process.env.B9_TRACE !== '1') writeFileSync(join(into, `${name}-trace.json`), json); await sharp(); }
-    tell(`${name}, the fastest`, await drag(`${name}-fast`, middle, turns(1500), 1.5, keeps ? [30] : [], canvas)); say(`${name}: ${await sharp()}`); await save();
+    tell(`${name}, the fastest`, await drag(`${name}-fast`, middle, turns(1500), 1.5, keeps ? [30] : [], canvas)); say(`${name}: ${await sharp(20, `${name}, the fastest`)}`); await save();
   }
   if (wants.includes('wheel')) {
     await camera({ lat: 50, zoom: 0 }); await p.waitForTimeout(300); await rested(); await p.waitForTimeout(500); await p.mouse.move(middle.x, middle.y); await p.evaluate(([of, k]) => (window as any).__b9.start('wheel', of, k), [canvas, keeps ? [50] : []] as const);

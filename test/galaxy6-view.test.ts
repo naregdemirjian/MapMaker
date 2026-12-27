@@ -176,6 +176,11 @@ test('a camera stands still only once the hand\'s next step is long overdue: no 
   assert.ok(!v.stands(35) && v.stands(45), 'a mouse that tells of itself sixty times a second'); v.gap = 8; assert.ok(!v.stands(29) && v.stands(30), 'one that does so more often'); v.gap = 30; assert.ok(!v.stands(70) && v.stands(80), 'a slow hand'); v.gap = 80; assert.ok(!v.stands(89) && v.stands(90), 'never longer than that'); v.idle = 1; assert.ok(!v.stands(500), 'a page held up for half a second has yet to hear of the next step');
 });
 
+test('let go of, it gets as many full frames as give every pixel its ray, eight at the most, and no more than three once an eighth of a second is over (D3031)', () => {
+  const v = Object.assign(Object.create(View6.prototype) as object, { stills: 0, stood: 0, fills: 4 }) as unknown as { stills: number; fills: number; sharpens: (now: number) => boolean }, runs = (ms: number, fills: number): number => { v.fills = fills; for (v.stills = 0; v.sharpens(v.stills * ms); v.stills++); return v.stills; };
+  assert.deepEqual([runs(16, 4), runs(16, 9), runs(16, 64), runs(33, 9), runs(60, 9), runs(400, 9)], [4, 8, 8, 4, 3, 3]);
+});
+
 test('a small picture is taken of the map\'s own galaxy once that is finished and at rest, and gives way to the map (D3030)', () => {
   const { v, g } = atRest({ looked: 1e12 }); assert.equal(v.rested('a'), 'soon', 'still being made'); assert.equal(v.rested('b'), null, 'the map has another');
   g.whole = true; assert.equal(v.rested('a'), g); g.lent = true; assert.equal(v.rested('a'), 'soon', 'a render has it'); assert.equal(v.rested('a', true), g, 'its own to go on with');
