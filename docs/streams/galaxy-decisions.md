@@ -3,6 +3,46 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3030 (26 December 2026): the new galaxies made fast, no picture the worse for it (step 8, first part)
+
+**Why.** The user, 22 December: "Quality and aesthetic is #1 priority. Performance is second highest priority"; now its turn, and no picture may lose by it (`BRIEF_8.md`). All here is measured without a graphics card; GitHub's machines wait for the user's leave.
+
+**Before and now**, whole galaxies at 1,916 x 1,118, nothing else running, by one tool (`docs/research/galaxy-look/b8/measure.ts`; the tools: its `README.md`), in seconds:
+
+| | the first picture | all its shapes | finished | the page stood still for over 0.05 s |
+|---|---|---|---|---|
+| *Make one now* | 6.2 -> 4.0 | 47 -> 32 | 438 -> 210 | 835 times, 62 in all, at most 0.63 -> 5 times, 0.5, at most 0.19 |
+| the studio opened | 5.7 -> 3.1 | 39 -> 34 | 325 -> 232 | 20 times, 2.9 in all -> 3 times, 0.3 |
+| a start chosen ° | 1.7 -> 1.0 | 41 -> 27 | 360 -> 204 | 26 times, 2.8 in all -> 3 times, 0.2 |
+| a slider let go ° | 0.8 -> 0.8 | 42 -> 28 | 386 -> 201 | 24 times, 3.1 in all -> once, 0.06 |
+| a dial of light alone | 0.7 -> 0.7 | 16 -> 12 | 25 -> 19 | 10 times, 1.0 in all -> never |
+| *Use this galaxy*: the map ° | 1.8 -> 1.6 | | 103 -> 24 | 175 times, 13.5 in all -> once, 0.16 |
+| a map opened again | as made anew -> 6.0 | | 26 | |
+| a kept galaxy (of the looks before) in the shot editor | | | | 127 in one go -> 5 times, 0.4, at most 0.1 |
+
+° before: taken two hours earlier, the machine some 15 % slower. Memory: the card's pictures at most 735 -> 550 MB, its process 990 -> 800, the page's 1,240 -> 1,030.
+
+**Where the time went** (*Make one now*, 362 s of drawing; `now` lists it program by program): the finer pieces of the whole view 51 %, its gas in all four sheets 24 %, the picture at rest 11 %. By program: the parcels of gas laid through the flows 62 %, the same finished picture drawn again and again 9 %, blurs 6 %, rays 8 %. The processor: births 12.5 s, foundations 8.6, both in one worker. **On a real card** (a guess) parcels, blurs and rays cost next to nothing; what stays is the processor's part, reading back, and making some fifty programs.
+
+**What was done**, by what it gained.
+- *Nothing twice*: the pieces of a whole view are laid at once into their sheets, no parcel that reaches none; what every parcel worked out for itself (its strand's numbers, the noise's corners) is worked out once; a map at rest is drawn when something is new (2,588 -> 48 times).
+- *The processor's part by the workers at once*: the foundation in parts, births, wisps, clouds, haze, star lists.
+- *Kept on this computer* (`galaxy6-shelf.ts`, `galaxy6-shelved.ts`): the finished galaxy of a map lies in the browser's own store, the last four, some 270 MB each; nothing of the project is written, and one that is gone is made again. `MADE` there is raised when a galaxy is worked out another way (`test/galaxy6-shelf.test.ts` tells when).
+- *Never held up*: without a card the page stood still whenever it asked the card for something (a picture taken from its canvas, whether a program is ready). Pictures come by a buffer now, once they are there. Kept galaxies' programs, small pictures and shots come in steps too (`galaxy-older.ts`, `stillSoon`), and their view at rest gives way to a picture made beside it. While a map is being opened, or a window drawn larger, nothing is made for sizes gone a moment later, and what lies on the card's canvas is taken before the card gets more to do (that alone was 0.7 s at the click on *Use*; `test/galaxy6-view.test.ts`). Variations, a film, a poster: at most 0.07 s in one piece. What is left of a click on *Make one now* or *Use* is the page opening the map.
+- *A poster, film or render beside other work* crawled, at worst for ever: every slice told how far it was, the whole window was drawn anew each time, and the slice after it seemed as dear as that wait; so the slices grew ever smaller, down to single stars. It is told four times a second now, and work seems dearer only for as long as it was *seen* under way (a sync object before each batch too, `Costs6`). Four posters at once here: 40 s and more each -> 10 to 14; one alone 9.8 -> 7.8.
+- *Painted quickly, several strokes were one step of Undo* (all had one name, and what one control does within 1.2 s is one step; it showed once the page no longer stood still between two strokes): each is one now, and so is each ring added or taken away.
+- *The Export page's guess of a shot's size* was twelve times too small for a new galaxy (it was read before the picture was there); it waits for it now: 6.5 MB for files of 11. *Small pictures* are taken of the map's own galaxy; *the programs of the looks before* are made only when such a galaxy is drawn.
+
+**The same pictures.** Nine galaxies, three views each, as plain numbers before and now (`b8-1.jpg` to `b8-3.jpg`). Of the six that were to stay as they were, three pictures of eighteen are the same to the last byte; in the others at most one point in 900 differs, by 2 of 255 at most, the middle one by 0 (the same sums added in another order). The other three galaxies changed on purpose and were looked at at full size. Kept galaxies: `stills` the same to the last byte, 18 of 18. **Three faults of the look mended** (seen by the parent; two trials each; `b8-4-faults.jpg`): *Ragged dwarf*'s straight dark lane from the side (its dust hangs in loose clouds now); *Barred*'s two blue strokes; the row of tufts from the side of a galaxy made by hand. Seven starts' pictures taken anew.
+
+**For a real card** (point 5): `windows.yml` and `mac.yml` have a run of their own, some minutes, started by nobody (how: `b8/README.md`); rehearsed here with small galaxies. It fails if a program reads more than 16 pictures (here: 9 at most, D437). Help's computer test says the same main numbers in a line one can send.
+
+**Tried, not kept**: births in smaller groups (under a tenth). The picture shown before the work, while the view moves too (20 frames a second against 22, zooming 20 against 27). What six variations share made once: they share a foundation in 20 of 378, some 5 %. Not tried: the flows' wander read from a picture, or the places worked out more coarsely (neither to the byte). The parcels have had their two trials; the next piece would gain under a tenth.
+
+**Checked.** **Shared files touched**: `windows.yml`, `mac.yml` (an input and a job each), `SpaceView.tsx`, `scene.ts`, `map-pictures.tsx`, `Presentation.tsx`, `export-driver.ts`, `main.tsx` (for the tests).
+
+**Not good enough, said plainly.** Without a graphics card a finished galaxy still takes over three minutes. How fast a real card is, is not known. Help's computer test still holds the page while it times the looks before (11 s without a card, as it did). **A fault outside the area**: the Earth's finest coasts are got ready in one piece, 0.1 to 1.1 s, some two seconds after a start (`readySteps`, `basemap.ts`); that is what holds up *Make one now* longest.
+
 ## D3029 (26 December 2026): every galaxy made from now on has the new look, kept ones keep theirs (step 6f, second part)
 
 **Why.** The user, 26 December: old galaxy maps stay as they are, "I just want the new ones" (`BRIEF_6F2.md`).
