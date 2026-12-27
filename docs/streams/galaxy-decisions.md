@@ -41,7 +41,7 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 
 **Checked.** **Shared files touched**: `windows.yml`, `mac.yml` (an input and a job each), `SpaceView.tsx`, `scene.ts`, `map-pictures.tsx`, `Presentation.tsx`, `export-driver.ts`, `main.tsx` (for the tests).
 
-**Not good enough, said plainly.** Without a graphics card a finished galaxy still takes over three minutes. How fast a real card is, is not known. Help's computer test still holds the page while it times the looks before (11 s without a card, as it did). **A fault outside the area**: the Earth's finest coasts are got ready in one piece, 0.1 to 1.1 s, some two seconds after a start (`readySteps`, `basemap.ts`); that is what holds up *Make one now* longest.
+**Not good enough, said plainly.** Without a graphics card a finished galaxy still takes over three minutes. How fast a real card is, is not known. Help's computer test still holds the page while it times the looks before (11 s without a card, as it did). A kept galaxy's view crawls beside other heavy work, for the price of its slices counts the waiting (`galaxy-slices.ts`, as before: twelve samples beside four browsers 262 s before, 124 now). **A fault outside the area**: the Earth's finest coasts are got ready in one piece, 0.1 to 1.1 s, some two seconds after a start (`readySteps`, `basemap.ts`); that is what holds up *Make one now* longest.
 
 ## D3029 (26 December 2026): every galaxy made from now on has the new look, kept ones keep theirs (step 6f, second part)
 

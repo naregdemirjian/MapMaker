@@ -2231,7 +2231,7 @@ export class GalaxyVolume {
    * dark one is taken off; `alpha`: its light as its opacity. Null where the card cannot draw it.
    */
   async thumbSoon(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, o: { over?: boolean; alpha?: boolean } = {}): Promise<OffscreenCanvas | null> {
-    const shot = shotOf(view, 1); return !this.ok ? null : draws6(g) ? this.small6(g, look, shot, o) : this.after(() => this.thumbMade(g, look, shot));
+    const shot = shotOf(view, 1); return !this.ok ? null : draws6(g) ? this.small6(g, look, shot, o) : this.after(() => this.thumbMade(g, look, shot), 1);
   }
   private async small6(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { over?: boolean; alpha?: boolean }): Promise<OffscreenCanvas | null> {
     const key = this.smallKey(g, look, shot, o), had = this.smallKept.get(key); if (had) return had;
@@ -2252,7 +2252,7 @@ export class GalaxyVolume {
   lays6(g: GalaxySettings): boolean { return this.ok && !!this.six?.lays(plan6Key(g)); }
   /** (D3014) A galaxy's face from above, as `face` gives it at once: that of a galaxy of look 6 is made first. */
   async faceSoon(g: GalaxySettings, look: GalaxyAppearance, size = FACE_SIZE): Promise<{ canvas: OffscreenCanvas; extent: number } | null> {
-    if (!this.ok) return null; if (!draws6(g)) return this.after(() => this.faceMade(g, look, size));
+    if (!this.ok) return null; if (!draws6(g)) { this.facing++; this.asides++; try { return await this.faceMade(g, look, size); } finally { this.facing--; this.asides--; } }
     const extent = pictureExtent(drawnModel(g)), canvas = await this.small6(g, { ...look, background: 0 }, faceShot(size, extent), { over: true }); return canvas && { canvas, extent };
   }
   /** (D3011) The working view of a galaxy of look 6: the card holds one galaxy's at a time, so today's looks' are let go of; while a final picture is made it shows its latest (D909). */
@@ -2400,6 +2400,7 @@ export class GalaxyVolume {
     const draft = held ? 'quick' : o.draft ?? (this.soft ? 'quick' : 'low');
     const full = shotOf(view, k), shape = volumeKey(g);
     const key = `${shape}|${shotKey(full)}|${lightKey(look)}`;
+    if (this.facing && !o.again && st.rest?.key === key) return { ...st.rest.frame, fresh: false };
     // (Moving until 0.3 s after the last change, or two and a half frames where frames are slower: a dial dragged on
     // a computer without a graphics card is not taken for one at rest between two of its frames.)
     if (now - st.last < 2000 && now - wk.changed < 2000) st.gap = st.gap * 0.6 + (now - st.last) * 0.4;
@@ -2484,11 +2485,13 @@ export class GalaxyVolume {
       st.drawn = d;
       return true;
     };
+    /** (D3030) A frame at rest noted, if its draft is whole: the one that stays while a picture from above is waited for. */
+    const rests = (frame: DesignFrame): DesignFrame => { st.rest = !moving && (draft === 'low' || (st.quick.whole && st.quick.for === dKey)) ? { key, frame } : null; return frame; };
     const fit = (s: GalaxyShot) => { if (this.canvas.width !== s.width || this.canvas.height !== s.height) { this.canvas.width = s.width; this.canvas.height = s.height; } };
     if (moving || !big) {
       const fresh = shows(`d|${drawnDraft}|${draftExposure}`);
       if (fresh) { fit(dShot); this.display(draftLight, draftGlow, look, draftExposure, dShot, 0, 0, false, null, 7, GRAIN, { p: maps, sky: true }); }
-      return { canvas: this.canvas, samples: 0, done: false, draft, shown: 0, full: !!big, fresh, held };
+      return rests({ canvas: this.canvas, samples: 0, done: false, draft, shown: 0, full: !!big, fresh, held });
     }
     // At rest: the 3D gathers light; the draft stays until it is cleaner, then one cross-fade (no samples meanwhile, so
     // that the fade is seen without a graphics card too).
@@ -2526,7 +2529,7 @@ export class GalaxyVolume {
       if (fresh) { fit(dShot); this.display(draftLight, draftGlow, look, draftExposure, dShot, 0, 0, false, null, 7, GRAIN, { p: maps, sky: true }); }
     }
     const done = fade >= 1 && acc.n >= max && this.smallDone(sm) && !this.closes.next && (big.look < 4 || this.metered(g, look));
-    return { canvas: this.canvas, samples: acc.n, done, draft, shown: fade, full: true, fresh };
+    const frame = { canvas: this.canvas, samples: acc.n, done, draft, shown: fade, full: true, fresh }; return fading ? frame : rests(frame);
   }
   /** The Galaxy Studio's own parts (D491): its draft maps, its quick picture, its low picture, its cross-fade. */
   private studio: {
@@ -2539,7 +2542,9 @@ export class GalaxyVolume {
     last: number; gap: number;
     /** (D909) While a final picture is made: the earliest the quick picture may be drawn again (its time a tenth of all). */
     heldNext: number;
-  } = { draftMaps: null, quick: quickParts(), quickNext: quickParts(), quickJob: null, quickDrawn: 0, quickMs: 120, low: null, lowExposure: 1, lowDrawn: 0, shown: null, sharp: null, fadeKey: '', fadeFrom: 0, drawn: '', last: 0, gap: 16, heldNext: 0 };
+    /** (D3030) The last frame at rest, and what it shows. */
+    rest: { key: string; frame: DesignFrame } | null;
+  } = { draftMaps: null, quick: quickParts(), quickNext: quickParts(), quickJob: null, quickDrawn: 0, quickMs: 120, low: null, lowExposure: 1, lowDrawn: 0, shown: null, sharp: null, fadeKey: '', fadeFrom: 0, drawn: '', last: 0, gap: 16, heldNext: 0, rest: null };
 
   /** A target of this size kept (or made again at another). */
   private sized(t: Target | null, w: number, h: number, format: number, filter: number): Target {
@@ -2750,38 +2755,44 @@ export class GalaxyVolume {
   }
   /** (D3030) `face`'s, likewise. */
   private async faceMade(g: GalaxySettings, look: GalaxyAppearance, size: number): Promise<{ canvas: OffscreenCanvas; extent: number } | null> {
-    if (!(await this.each(never, () => this.older(g)))) return null;
-    if (!(await this.each(never, () => (this.prepared?.key === volumeKey(g) && this.prepared.size >= DETAIL.work.map) || this.partsThere(g, DETAIL.work.map, STAR_COUNT)))) return null;
+    if (!(await this.each(never, () => this.older(g), true))) return null;
+    if (!(await this.each(never, () => (this.prepared?.key === volumeKey(g) && this.prepared.size >= DETAIL.work.map) || this.partsThere(g, DETAIL.work.map, STAR_COUNT), true))) return null;
     const mine = !(this.prepared?.key === volumeKey(g) && this.prepared.size >= DETAIL.work.map), p = mine ? this.makePrepared(g, DETAIL.work.map, STAR_COUNT) : this.prepared, over = (): boolean => !mine && this.prepared !== p; if (!p) return null;
     try {
-      if (!(await this.each(over, () => this.paintSlice(p, p, 'small')))) return null;
+      if (!(await this.each(over, () => this.paintSlice(p, p, 'small'), true))) return null;
       const extent = pictureExtent(p.model), canvas = await this.quickMade(p, look, faceShot(size, extent), false, async (own) => {
-        if (p.look >= 4 && !(await this.each(over, () => { if (!this.metered(g, look)) this.designExposure(g, look, 'ahead'); return this.metered(g, look); }))) return null;
+        if (p.look >= 4 && !(await this.each(over, () => { if (!this.metered(g, look)) this.designExposure(g, look, 'ahead'); return this.metered(g, look); }, true))) return null;
         return p.look >= 4 ? this.designExposure(g, look) : own;
       }, over);
       return canvas && { canvas, extent };
-    } finally { if (mine && this.ok) this.freePrepared(p); }
+    } finally {
+      // (painted whole, they are the working view's from now on: the map that opens shows this very galaxy)
+      const had = this.prepared, same = had?.key === p.key;
+      if (mine && this.ok) { if (p.done && !this.finals.size && !(same && had!.size >= p.size)) { this.freePrepared(had); if (!same) this.freeCloses(); this.prepared = p; } else this.freePrepared(p); }
+    }
   }
   /** (D3030) A quick picture on a canvas of its own (`small`: a small one, the far galaxies behind it and the camera's grain on it; else a face, with its single stars). */
   private async quickMade(p: Prepared, look: GalaxyAppearance, shot: GalaxyShot, small: boolean, exposed: (own: number) => Promise<number | null>, over = never): Promise<OffscreenCanvas | null> {
-    const gl = this.gl, who = 'small', ss = scaledShot(shot, (small ? SMALL_SIZE : SMALL_SIZE * 0.66) / Math.max(shot.width, shot.height)), light = this.target(shot.width, shot.height, gl.RGBA16F, gl.NEAREST), [few, glow, tmp] = [0, 1, 2].map(() => this.target(ss.width, ss.height, gl.RGBA16F, gl.LINEAR));
+    const gl = this.gl, who = 'small', first = !small, each = (step: () => boolean): Promise<boolean> => this.each(over, step, first), ss = scaledShot(shot, (small ? SMALL_SIZE : SMALL_SIZE * 0.66) / Math.max(shot.width, shot.height)), light = this.target(shot.width, shot.height, gl.RGBA16F, gl.NEAREST), out = this.target(shot.width, shot.height, gl.RGBA8, gl.NEAREST), [few, glow, tmp] = [0, 1, 2].map(() => this.target(ss.width, ss.height, gl.RGBA16F, gl.LINEAR));
     try {
-      if (!(await this.each(over, this.rowsOf(who, p, look, shot, light, small)))) return null;
-      let first = small ? p.starCount : 0;
-      if (!(await this.each(over, () => {
-        if (first >= p.starCount) return true;
+      if (!(await each(this.rowsOf(who, p, look, shot, light, small)))) return null;
+      let star = small ? p.starCount : 0;
+      if (!(await each(() => {
+        if (star >= p.starCount) return true;
         const ms = this.allow(who); if (!(ms > 0)) return false;
-        const per = this.costs.unit('stars'), n = sliceUnits(p.starCount - first, ms, per); this.starsTo(p, look, shot, light, 0, 0, 'work', 1, first, n); this.sent([{ kind: 'stars', est: n * per, units: n }]); first += n; return first >= p.starCount;
+        const per = this.costs.unit('stars'), n = sliceUnits(p.starCount - star, ms, per); this.starsTo(p, look, shot, light, 0, 0, 'work', 1, star, n); this.sent([{ kind: 'stars', est: n * per, units: n }]); star += n; return star >= p.starCount;
       }))) return null;
-      if (!(await this.each(over, this.rowsOf(who, p, look, ss, few, false)))) return null;
-      const px = await this.lightOf(few, over); if (!px) return null;
+      if (!(await each(this.rowsOf(who, p, look, ss, few, false)))) return null;
+      const px = await this.lightOf(few, over, first); if (!px) return null;
       const exposure = await exposed(meterLight(px)); if (exposure === null) return null;
       if (look.glow > 0) this.blurGlow(few, glow, tmp);
-      if (!(await this.each(over, () => this.landed()))) return null;
-      if (this.canvas.width !== shot.width || this.canvas.height !== shot.height) { this.canvas.width = shot.width; this.canvas.height = shot.height; }
-      this.display(light, look.glow > 0 ? glow : null, look, exposure, shot, 0, 0, false, null, 7, small ? GRAIN : 0, { p, sky: small }); if (!this.ok) return null;
-      const c = new OffscreenCanvas(shot.width, shot.height); c.getContext('2d')!.drawImage(this.canvas, 0, 0); return c;
-    } finally { if (this.ok) for (const t of [light, few, glow, tmp]) this.free(t); }
+      if (!(await each(() => this.landed()))) return null;
+      // (developed into a target of its own and read once it is there, its rows upwards: taken from the canvas, a picture from above held the page a sixth of a second)
+      this.display(light, look.glow > 0 ? glow : null, look, exposure, shot, 0, 0, false, out.fb, 7, small ? GRAIN : 0, { p, sky: small });
+      const w = shot.width, h = shot.height, up = await this.readOf(out, over, new Uint8Array(w * h * 4), first); if (!up || !this.ok) return null;
+      const c = new OffscreenCanvas(w, h), down = new Uint8ClampedArray(up.length); for (let y = 0; y < h; y++) down.set(up.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4);
+      c.getContext('2d')!.putImageData(new ImageData(down, w, h), 0, 0); return c;
+    } finally { if (this.ok) for (const t of [light, out, few, glow, tmp]) this.free(t); }
   }
   /** (D3030) `thumbExposure`'s, likewise. */
   private async smallExposure(g: GalaxySettings, p: Prepared, look: GalaxyAppearance): Promise<number | null> {
@@ -2839,24 +2850,32 @@ export class GalaxyVolume {
     if (draws6(g)) return this.thumbSoon(g, look, view, { over: true, alpha }).then(() => undefined);
     return this.after(() => this.stillMade(g, look, shotOf(view, k), alpha, samples, gone)).then(() => undefined);
   }
-  private stills: Promise<unknown> = Promise.resolve();
+  private lines: Promise<unknown>[] = [Promise.resolve(), Promise.resolve()];
   /** (D3030) How many pictures are being made beside the views; a view at rest that shows something by now waits with its next samples until they are there: they had the card for themselves when they held the page. */
   private asides = 0;
   /** (D3030) When a map's view of a look before was last drawn, and whether it showed something: until it does the pictures made beside it wait. */
   private olderView = { at: -1e9, there: true };
   private givesWay(a: Accumulator): boolean { return this.asides > 0 && a.n > 0; }
-  /** (D3030) A step of a picture made beside the views, again and again until it says that it is done; false: `over`, nobody wants it any more. (A view that moves and a final picture have the card first.) */
-  private async each(over: () => boolean, step: () => boolean): Promise<boolean> {
+  /**
+   * (D3030) How many pictures from above are being made (the studio closes once its galaxy's is there: somebody waits). They go before a render and before every other picture made beside the views, and the
+   * studio's own picture stays as it is meanwhile: it took the card's time from what it waited for (14 s for 4), and behind a render the click waited for the whole of it.
+   */
+  private facing = 0;
+  /**
+   * (D3030) A step of a picture made beside the views, again and again until it says that it is done; false: `over`, nobody wants it any more. `first`: a picture from above, which somebody waits for. The others
+   * wait for that, for a view that moves and for one that has nothing to show yet; beside a final picture they share the card with it (waiting for it, a list stayed empty for as long as a render took).
+   */
+  private async each(over: () => boolean, step: () => boolean, first = false): Promise<boolean> {
     for (;;) {
       if (over() || !this.ok) return false;
       const now = performance.now(), view = this.olderView;
-      if (!this.finals.size && now - this.work.changed >= MOVING_MS && (view.there || now - view.at > 1000) && step()) return true;
+      if ((first || (!this.facing && now - this.work.changed >= MOVING_MS && (view.there || now - view.at > 1000))) && step()) return true;
       await new Promise<void>((r) => setTimeout(r, 0)); this.tick++;
     }
   }
   private stillHad: { key: string; canvas: OffscreenCanvas } | null = null;
-  /** (D3030) Pictures of the looks before made beside the views: one after the other. */
-  private after<T>(f: () => Promise<T>): Promise<T | null> { const p = this.stills.then(() => { this.asides++; return f().finally(() => { this.asides--; }); }).catch((e) => { if (this.ok) console.warn('A picture of a galaxy could not be made ahead:', e); return null; }); this.stills = p; return p; }
+  /** (D3030) Pictures of the looks before made beside the views: one after the other, the small ones (`line` 1) in a line of their own, for a still can take minutes. */
+  private after<T>(f: () => Promise<T>, line = 0): Promise<T | null> { const p = this.lines[line].then(() => { this.asides++; return f().finally(() => { this.asides--; }); }).catch((e) => { if (this.ok) console.warn('A picture of a galaxy could not be made ahead:', e); return null; }); this.lines[line] = p; return p; }
   /** (D3030) A quick picture's rows drawn into a target, a slice at each turn: true once all are there. */
   private rowsOf(who: string, p: Prepared, look: GalaxyAppearance, s: GalaxyShot, into: Target, background: boolean, core = true): () => boolean {
     let r = 0; return () => {
@@ -2865,11 +2884,13 @@ export class GalaxyVolume {
     };
   }
   /** (D3030) A target's light, read once the card has it; null: `over`. */
-  private async lightOf(t: Target, over: () => boolean): Promise<Float32Array | null> {
-    const gl = this.gl, b = gl.createBuffer()!, px = new Float32Array(t.w * t.h * 4);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, px.byteLength, gl.STREAM_READ); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  private lightOf(t: Target, over: () => boolean, first = false): Promise<Float32Array | null> { return this.readOf(t, over, new Float32Array(t.w * t.h * 4), first); }
+  /** (D3030) What a target holds, likewise, into `px`: its light, or the colours of one of eight bits. */
+  private async readOf<T extends Float32Array | Uint8Array>(t: Target, over: () => boolean, px: T, first = false): Promise<T | null> {
+    const gl = this.gl, b = gl.createBuffer()!;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, px.byteLength, gl.STREAM_READ); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.readPixels(0, 0, t.w, t.h, gl.RGBA, px instanceof Uint8Array ? gl.UNSIGNED_BYTE : gl.FLOAT, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!; gl.flush();
-    try { if (!(await this.each(over, () => gl.clientWaitSync(f, 0, 0) !== gl.TIMEOUT_EXPIRED))) return null; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); return px; } finally { gl.deleteSync(f); gl.deleteBuffer(b); }
+    try { if (!(await this.each(over, () => gl.clientWaitSync(f, 0, 0) !== gl.TIMEOUT_EXPIRED, first))) return null; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); return px; } finally { gl.deleteSync(f); gl.deleteBuffer(b); }
   }
   private async stillMade(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, alpha: boolean, samples: number, gone: () => boolean): Promise<void> {
     const key = stillKey(g, look, shot, alpha, samples); if (gone() || !this.ok || this.stillHad?.key === key || !(await this.each(gone, () => this.older(g)))) return;
