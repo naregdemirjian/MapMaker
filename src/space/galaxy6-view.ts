@@ -360,8 +360,9 @@ export class View6 {
     if (moving) return null;
     // (without a graphics card the picture at rest takes its time: the far sky is there again before it)
     if (!is.samples && is.sky < 0.7 && this.soft) return this.quickJob(g.now, w, 1);
-    if (g.now.faint) return is.eye.width < w.eye.width ? this.quickJob(g.now, w, 1, SOFTLY) : null;
-    const r = g.now, side = showsLifted(w.eye);
+    // (the very first picture came without its net, the sooner: that is made at once after it)
+    const r = g.now, side = showsLifted(w.eye), bare = !is.samples && !is.live && !this.nets.has(w.key) ? this.netJob(r, w) : null;
+    if (r.faint) return is.eye.width < w.eye.width ? this.quickJob(r, w, 1, SOFTLY) : bare; if (bare) return bare;
     if (side && !r.h.lifted) { const l = r.lift(); return this.jobOf('lift', w, l.list, l.at); }
     if (!side && r.h.lifted && !this.solid && Math.abs(w.eye.forward[2]) > 0.6) r.settle();
     if (!is.samples || is.of !== r || (side && !is.lifted)) return this.restJob(r, w, is.of !== r ? FINISH_MS : is.live ? LIVE_FADE_MS : FADE_MS);
@@ -439,7 +440,7 @@ export class View6 {
     if (!r.faint && (set.deep !== deep || !set.at || !shownIn(e, set.at, r.h.facts.own ? 6 : 1))) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), once(() => { set.at = wide; set.deep = deep; })); }
     const grown = (from: Pic, into: Pic): PhotoJob => card.pass<PhotoKind>('tone', into, WHOLE_VS, GROWN_FS, () => ({ u_from: from, u_size: [f.w, f.h], u_by: q.by }), 1.5);
     return [
-      ...counts, once(() => { f.holds = ''; if (!same) f.under = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, r.faint ? 0 : w.look.stars), few, { lifted: veil, soft: r.faint }), ...this.nets.jobs(w.key, h, e, w.look, r.faint), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), ...(same ? [] : [emptyJob(card, f.heaven)]),
+      ...counts, once(() => { f.holds = ''; if (!same) f.under = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, r.faint ? 0 : w.look.stars), few, { lifted: veil, soft: r.faint }), ...(this.is ? this.nets.jobs(w.key, h, e, w.look, r.faint) : []), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), ...(same ? [] : [emptyJob(card, f.heaven)]),
       ...(r.faint ? [] : set.stars.draw(h, e, w.look, d, f.points, { lifted: veil })), ...aroundJobs(card, h, e, f.through, f.points, 1 / q.scale), ...(same ? [] : [r.sky.draw(e, f.through, sky, f.heaven, q.scale)]), once(() => { f.holds = w.key; f.under = under; }),
       ...this.developed(f, r, e, w.dials, (pic) => then({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 })),
     ];
