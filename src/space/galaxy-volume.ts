@@ -550,7 +550,7 @@ export class GalaxyVolume {
     // (The costs this card's computer test measured, if it ran on this card: D900; else a cautious guess.)
     this.renderer = renderer;
     this.costs = new SliceCosts(seedCosts(renderer) ?? guessCosts(this.soft));
-    this.costs6 = new Costs6(guessCosts6(this.soft));
+    this.costs6 = new Costs6(guessCosts6(this.soft), !this.soft);
     this.gl = gl;
     this.canvas.addEventListener?.('webglcontextlost', () => { this.lost = true; });
     this.empty = gl.createVertexArray()!;
