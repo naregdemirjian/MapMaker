@@ -133,10 +133,8 @@ export function GlobeWorlds() {
       {!sys.rows.length && <div className="section-body globe-section"><div className="muted">Nothing in it yet.</div></div>}
       {sys.lent && sys.rows.length > 0 && <div className="globe-section muted" data-testid="globe-no-star">This system has no star. So that its worlds can be seen, they are lit as by a star in its middle.</div>}
       {sys.rows.length > 0 && <div className="section">
-        <div className="section-head">Shown</div>
+        <div className="section-head">Sizes</div>
         <div className="section-body globe-section">
-          <label className="check globe-check"><input type="checkbox" checked={s.worldNames} onChange={(e) => setGlobe({ worldNames: e.target.checked })} data-testid="globe-system-names" />Names</label>
-          <label className="check globe-check"><input type="checkbox" checked={s.orbitLines} onChange={(e) => setGlobe({ orbitLines: e.target.checked })} data-testid="globe-system-lines" />Orbit lines</label>
           <div className="globe-row"><SizesSwitch /><Help text="At true sizes the worlds are only points from outside. Enlarged, they are large and close together, as on the system’s own map; their light is then the same everywhere." /></div>
         </div>
       </div>}

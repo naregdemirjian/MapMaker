@@ -20,9 +20,10 @@ import { BALLS_TWIN } from './shaders.ts';
 import { WORN_BALLS, fillLight, type OwnPicture } from './bodies-frame.ts';
 import * as V from './system-view.ts';
 import { OUTSIDE, SystemCamera, type OwnSystem } from './system-flight.ts';
+import * as Hand from './hand.ts';
 import { overSystem, type InSystem, type Over } from './system-over.ts';
 import * as C from './camera.ts';
-import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
+import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, axesAt, carry, type PathKind, type PathStart } from './paths.ts';
 import { counts, fineness } from './pace.ts';
 import * as Ground from './stand.ts';
 import * as Films from './system-films.ts';
@@ -180,14 +181,17 @@ export interface GlobeViewOptions {
 /**
  * (D671) Another hand on the globe, where something else than turning it is done there (the plan): it has the left button,
  * and the pointer while no button is down, and the keyboard stays where it is. The other buttons move the camera: the right
- * one turns the globe, and one that did not move is said; the middle one, or Shift, looks round. (In the page's own pixels.)
+ * one turns it (D1256: as the left one does elsewhere), and one that did not move is said; the middle one flies on and back, with
+ * Shift moves aside. (In the page's own pixels.)
  */
 export interface GlobeHand { down(x: number, y: number): void; move(x: number, y: number): void; up(x: number, y: number): void; still(e: PointerEvent, x: number, y: number): void; leaves(): void; stops(): void; cursor(): string }
 /** (D9018) What of the map on the globe can be pressed: told where the pointer is while no button is down (its answer: the cursor, null: the globe's own), and of a press that moved nothing (its answer: whether it was for something of the map; else the ground has it, D1209). (In the page's own pixels.) */
 export interface GlobePoints { moves(x: number, y: number): string | null; pressed(e: PointerEvent, x: number, y: number): boolean; leaves(): void }
 
-/** (D1137) The worlds in the sky that can be pressed: told where the pointer is (its answer: the cursor, null: none there), and of a press that moved nothing (its answer: whether one was pressed). */
-export interface GlobeWorlds { moves(x: number, y: number): string | null; pressed(x: number, y: number): boolean; leaves(): void }
+/** (D1137) The worlds in the sky that can be pressed: told where the pointer is (its answer: the cursor, null: none there), of a press that moved nothing (its answer: whether one is there), and (D1256) of a double click (its answer: whether that was for a world there, or for the empty sky). */
+export interface GlobeWorlds { moves(x: number, y: number): string | null; pressed(x: number, y: number): boolean; double(x: number, y: number): boolean; leaves(): void }
+/** (D1256) What a drag does with the camera: round what is selected, aside, on and back, about where it stands (as on the ground, or free), or something else's. */
+type Drag = 'round' | 'slide' | 'ahead' | 'look' | 'sky' | 'hand';
 /** (D1204) The ground of the world shown, where it has any: told of a press there that moved nothing and was for nothing else (the place, in degrees, and where it is in the page's own pixels; either button). `cursor`: over the globe while a place is asked for. */
 export interface GlobeGround { pressed(lon: number, lat: number, x: number, y: number): void; cursor?: string }
 
@@ -197,7 +201,6 @@ export class GlobeView {
   points: GlobePoints | null = null;
   worlds: GlobeWorlds | null = null;
   grounds: GlobeGround | null = null;
-  private worldPressed = -1e9;
   readonly renderer: GlobeRenderer;
   private host: HTMLElement;
   private o: GlobeViewOptions;
@@ -220,7 +223,12 @@ export class GlobeView {
   private frameGaps: number[] = [];
   private lastFrameAt = 0;
   private keys = new Set<string>();
-  private pointer: { id: number; x: number; y: number; look: boolean; hand?: boolean; still?: boolean; /** (D1204) Standing on the ground: the sky follows it. */ sky?: boolean; /** How far it has gone since it went down. */ gone?: number } | null = null;
+private pointer: { id: number; x: number; y: number; how: Drag; still?: boolean; /** The upright axis of the drag, kept to its end. */ axis?: Vec3; /** How far it has gone since it went down. */ gone?: number } | null = null;
+  /**
+   * (D1256) What is selected, and the hand goes round: the world shown ('own', where it stands alone), or a body by its number (in a
+   * system also the middle of a map further out); null: nothing, the camera is free. Nothing in the picture tells of it.
+   */
+  private held: 'own' | number | null = 'own';
   private anim: { from: C.View; to: C.View; t0: number; ms: number } | null = null;
   private resizeObs: ResizeObserver;
   private statsTimer = 0;
@@ -383,7 +391,7 @@ export class GlobeView {
   }
 
   /** The view as the clock moves (paths.ts amongStars; D1169: in a system, SystemCamera.carried). */
-  private onWith(t0: number, t1: number): C.View { return this.sys ? (this.sys.flight ? this.view : this.sys.carried(this.view, t0, t1)) : amongStars(this.view, this.world(), t0, t1); }
+  private onWith(t0: number, t1: number): C.View { return !this.sys && typeof this.held === 'number' ? this.withHeld(t0, t1) : this.sys ? (this.sys.flight ? this.view : this.sys.carried(this.view, t0, t1)) : amongStars(this.view, this.world(), t0, t1); }
   /** (D1169) A picture of the planet worn, by its name on the card. */
   private mine(name: string): string { return name + this.worn.tag; }
   /** (D1169) The way the map is laid over the world worn: in a system only over the one whose map is open, and by a lamp's light only where the camera is at rest there. */
@@ -571,7 +579,17 @@ export class GlobeView {
   /** The world at a place of the picture on the screen (its dots; null: none, or the globe itself is before it), a small one within `reach` of it. */
   worldAt(x: number, y: number, reach: number): number | null {
     const cam = this.farCamera(this.seen()), W = this.canvas.width, H = this.canvas.height;
-    return pressedIn(this.skyNow(cam, W, H), x, y, reach, groundAt(cam, W, H, x, y, cam.R))?.id ?? null;
+    return pressedIn(this.skyNow(cam, W, H), x, y, reach, groundAt(cam, W, H, x, y, cam.R))?.id ?? (this.onMoon(x, y, reach) ? 1 : null);
+  }
+  /** (D1256) The real Earth's Moon there, where it is drawn, and not behind the Earth. (No name of the user's is on it: it is in no list.) */
+  private onMoon(x: number, y: number, reach: number): boolean {
+    if (this.sys || this.world().id !== 'earth' || !this.moonDrawn()) return false;
+    const v = this.seen(), W = this.canvas.width, H = this.canvas.height, o = this.overhead()[1], to = A.sub(o.at, v.pos), z = A.dot(to, v.fwd), t = Math.tan((v.fov * Math.PI) / 360);
+    if (z <= 0) return false;
+    const px = W * (0.5 + A.dot(to, C.rightOf(v)) / z / t / 2), py = H / 2 - (W * A.dot(to, v.up)) / z / t / 2;
+    return Math.hypot(x - px, y - py) <= Math.max(reach, (W * o.R) / z / t / 2) && (groundAt(this.farCamera(v), W, H, x, y, A.R_EARTH) === Infinity || A.len(to) < A.len(v.pos));
+  }
+  private moonDrawn(): boolean { return this.settings.moon && this.settings.world === 'earth' && !lampLit(this.look()) && !this.far(this.farCamera(this.seen())).hidden;
   }
   /** The camera turned to a world in the sky, and round the globe where that hides it. False: it is not there. */
   turnTo(id: number, now = false): boolean {
@@ -654,8 +672,8 @@ export class GlobeView {
     if (to) this.goTo(to);
   }
   /** All that stands round it, each with its number. */
-  private overhead(): Array<Ground.Over & { id: number }> {
-    const time = this.settings.time, sys = this.sys, w = this.world(), k = A.R_EARTH / w.R, own = (v: Vec3) => A.scale(this.onGlobe(v, time), k);
+  private overhead(time = this.settings.time): Array<Ground.Over & { id: number }> {
+    const sys = this.sys, w = this.world(), k = A.R_EARTH / w.R, own = (v: Vec3) => A.scale(this.onGlobe(v, time), k);
     if (sys) {
       const st = sys.stand(time), m = A.R_EARTH / st.R;
       return sys.course.discs(time).filter((d) => d.id !== sys.at).map((d) => ({ id: d.id, at: A.scale(toOwn(st.own, A.sub(d.at, st.at)), m), R: d.R * m, star: d.star }));
@@ -699,7 +717,7 @@ export class GlobeView {
       const keep = this.bags.get(was!.at) ?? null;
       for (const b of this.bags.values()) if (b !== keep) this.letGo(b);
       this.bags.clear(); this.faces.clear(); this.renderer.drop('faces');
-      this.sys = null; this.home = null; this.standing = null;
+      this.sys = null; this.home = null; this.standing = null; this.held = 'own';
       this.worn = keep ?? bare();
       if (keep) this.rename(keep, '');
       if (!keep || C.altitude(this.view) > this.topAlt()) this.view = presetView('photo', time, this.world());
@@ -725,6 +743,9 @@ export class GlobeView {
     for (const m of [...this.faces.keys()]) if (!marks.has(m)) this.faces.delete(m);
     next.course.ring = (id) => { const r = this.looks.get(id); return r?.rings ? r.ringOuter : id === this.ringsFor ? PLAIN_LOOK.ringOuter : 0; };
     this.sys = next; this.home = o.home ?? null;
+    // (D1256: opened at a world, that is what the hand goes round; what is no longer there is let go.)
+    if (!was || o.other || next.at !== was.at) this.held = next.at === OUTSIDE ? null : next.at;
+    else if (typeof this.held !== 'number' || !next.has(this.held)) this.held = null;
     for (const b of own.space.bodies) this.dressFace(b.id);
     // (D1222) A system with the real Earth among its worlds: its pictures are brought before anyone flies there (D1230: where the globe opens at it, `load` brings them, and its drawing is asked of the card before all others).
     if (!this.loaded && this.earthWaits()) this.foreseeEarth(next.at);
@@ -804,6 +825,7 @@ export class GlobeView {
     // (D1253: no flight while a film is made: it would leave the worlds it is of.)
     if (!sys || !sys.has(id) || this.filming) return false;
     this.stopPath();
+    this.held = id === OUTSIDE ? null : id;
     if (!sys.flight && id === sys.at && !sys.away(this.view, time)) { if (id === OUTSIDE) this.toWhole(now); else this.goTo(sys.arrival(id, this.view, time, this.aspect()), now); return true; }
     this.anim = null;
     if (now) {
@@ -820,6 +842,85 @@ export class GlobeView {
     this.touch();
     return true;
   }
+
+  // ---------------------------------------------------------------- what is selected (D1256)
+  /** What is selected: a body's number (or a map further out), 'own' (the world shown, alone), null: nothing. */
+  get selected(): 'own' | number | null { return this.held; }
+  /** Selected where the camera is, or (null) let go: the camera stays as it is. (Of a world alone, 'own' is that one.) */
+  select(id: 'own' | number | null): void { if (id === null || (this.sys ? typeof id === 'number' && this.sys.has(id) : id === 'own')) this.held = id; }
+  /** Beside a world alone: a world in its sky selected, and the camera glides to it. One too far off to go to (its star) is turned to, and what was selected stays. */
+  selectInSky(id: number, now = false): boolean {
+    const all = this.sys || this.filming ? [] : this.overhead(), o = all.find((x) => x.id === id);
+    if (!o) return false;
+    if (!o.star && this.world().id === 'earth' && !this.moonDrawn()) return false;
+    const off = 4.2 * o.R, star = all.find((x) => x.star), way = A.normalize(A.sub(this.view.pos, o.at));
+    if (o.star || A.len(o.at) + off > A.R_EARTH + this.topAlt()) return this.turnTo(id, now);
+    // (From the side it is seen from, and its lit one.)
+    const from = A.normalize(A.add(way, A.scale(star ? A.normalize(A.sub(star.at, o.at)) : way, 0.9)));
+    this.goTo(Hand.clearOf(C.viewAt(A.add(o.at, A.scale(from, off)), o.at, 50), this.solid(), this.topAlt()), now, 2600);
+    this.held = id;
+    return true;
+  }
+  /** The view as the clock moves, a world in the sky selected: beside it, still among the stars, as that goes its way. */
+  private withHeld(t0: number, t1: number): C.View {
+    const w = this.world(), f0 = axesAt(w, t0), f = axesAt(w, t1), at = (t: number) => this.overhead(t).find((x) => x.id === this.held)?.at, a = at(t0), b = at(t1);
+    if (!a || !b || t0 === t1) return this.view;
+    const v = carry(this.view, f0, f), was = carry({ ...this.view, pos: a }, f0, f).pos;
+    return C.orthonormal({ ...v, pos: A.add(v.pos, A.sub(b, was)) });
+  }
+  /** What is selected as the hand goes round it: its middle and its size, as the view is told. */
+  private about(): Hand.About {
+    const o = !this.sys && typeof this.held === 'number' ? this.overhead().find((x) => x.id === this.held) : null;
+    return o ?? { at: [0, 0, 0], R: A.R_EARTH };
+  }
+  /** All the camera cannot go into, the world its view is told from first. */
+  private solid(): Hand.About[] { return [{ at: [0, 0, 0], R: A.R_EARTH }, ...(this.sys && this.sys.at < OUTSIDE ? [] : this.overhead())]; }
+  /** How far off the nearest ground the camera is: a free camera's pace. */
+  private offAll(): number { return Hand.offGround(this.view, this.solid()); }
+  /** The ways that may be up: the world's own axis, and that of what it is in. */
+  private ups(): Vec3[] {
+    const w = this.world(), time = this.settings.time, z: Vec3 = [0, 0, 1];
+    return [z, this.sys ? toOwn(this.sys.stand(time).own, z) : this.onGlobe(z, time)];
+  }
+  private uprightHere(): Vec3 {
+    const d = A.len(this.view.pos), low = !this.sys || this.sys.at > OUTSIDE ? d - A.R_EARTH < 0.15 * A.R_EARTH : false;
+    return Hand.uprightHere(this.view, low ? A.normalize(this.view.pos) : null, this.ups());
+  }
+  /**
+   * In a system the camera's view is told from the body that is selected, before the hand moves it; with nothing selected, from the
+   * one it has come close to: its pictures are then brought, and it turns with it. Where the camera stands and looks stays.
+   */
+  private toldAnew(): void {
+    const sys = this.sys, time = this.settings.time;
+    if (!sys || sys.flight || this.filming) return;
+    let to = this.held;
+    if (to === null) {
+      const eye = sys.cam(this.view, time).eye, off = (d: { at: Vec3; R: number }) => A.len(A.sub(eye, d.at)) / d.R, all = sys.course.discs(time), here = all.find((d) => d.id === sys.at);
+      if (sys.at < OUTSIDE) return;
+      const near = all.sort((a, b) => off(a) - off(b))[0];
+      if (!near || off(near) > 60 || (here && off(near) > 0.5 * off(here))) return;
+      to = near.id;
+    }
+    if (typeof to !== 'number' || to === sys.at || !sys.has(to)) return;
+    const cam = sys.cam(this.view, time), S = sys.lightNow(this.view, time);
+    sys.at = to; sys.eyeS = S;
+    this.wearHere();
+    this.view = sys.view(cam, time);
+    this.layFaces();
+    this.o.onTravel?.();
+  }
+  /** The wheel, `by` closer: to what is selected; free, on the way the camera looks, or, with what it is told from before it, to that. */
+  private wheel(by: number): C.View {
+    const v = this.view, sys = this.sys, time = this.settings.time;
+    if (!sys && typeof this.held === 'number') return Hand.closer(v, by, this.about());
+    const before = A.dot(v.fwd, A.scale(v.pos, -1 / A.len(v.pos))) > 0.82;
+    if (this.held === null && !before && !(sys?.beyond.length && by < 0)) {
+      const off = this.offAll();
+      return { ...v, pos: A.add(v.pos, A.scale(v.fwd, off * (1 - Math.pow(0.85, by)))) };
+    }
+    return sys?.beyond.length && !lampLit(this.look()) ? sys.zoomed(v, by, time) : C.zoom(v, by, this.topAlt());
+  }
+
   private stopFlight(tell = true): void {
     if (!this.sys?.flight) return;
     this.view = this.sys.stop(this.view, this.settings.time);
@@ -838,8 +939,9 @@ export class GlobeView {
 
   /** (D1244) Whether nothing of a system is at a place of the picture on the screen (its dots): no world, the one the camera is at neither, and no star. */
   emptyAt(x: number, y: number): boolean {
-    const on = this.inSystem();
-    return !!on && !this.stands && V.pressedOn(on.cam, this.canvas.width, this.canvas.height, on.course.discs(on.time), x, y, 0) === null;
+    const on = this.inSystem(), W = this.canvas.width, H = this.canvas.height;
+    if (!this.sys) { const cam = this.farCamera(this.seen()); return !this.stands && groundAt(cam, W, H, x, y, cam.R) === Infinity && this.worldAt(x, y, 0) === null; }
+    return !!on && !this.stands && V.pressedOn(on.cam, W, H, on.course.discs(on.time), x, y, 0) === null;
   }
 
   /** For one of the system's worlds (its body's number): what is said in `f` is said of it, not of the world the camera is at. */
@@ -1451,6 +1553,8 @@ export class GlobeView {
     // (D1191: a view kept from farther out than the links lead now: all of what the camera is at.)
     if (this.sys && C.altitude(v) > this.sys.top(this.settings.time) * 1.001) v = this.sys.arrival(this.sys.at, this.view, this.settings.time, this.aspect());
     this.onFeet = Ground.looksOut(v);
+    // (D1256: a view of a world alone is a view of that, whatever was selected before.)
+    if (!this.sys) this.held = 'own';
     if (now) { this.anim = null; this.view = v; this.viewMoved(); } else { this.anim = { from: this.view, to: v, t0: performance.now(), ms }; this.cameraMoves(); }
     this.touch();
   }
@@ -1820,7 +1924,13 @@ export class GlobeView {
       changed = true;
     }
     const move = this.keyMove();
-    if (move) { this.view = this.free(C.fly(this.view, move, dt, this.keys.has('shift'))); changed = true; this.viewMoved(); }
+    // (D1256: with nothing selected they fly the way the camera looks; else round the world, the horizon level, as ever.)
+    if (move) {
+      const fast = this.keys.has('shift'), round = this.sys ? this.held === this.sys.at && this.held > OUTSIDE : this.held === 'own';
+      if (this.stands || round) this.view = this.free(C.fly(this.view, move, dt, fast));
+      else { this.toldAnew(); this.view = this.bounded(Hand.flyFree(this.view, move, dt, this.offAll(), fast)); }
+      changed = true; this.viewMoved();
+    }
     // (D1001) The eye: by the clock's true seconds (a slow card's eye is as quick as a fast one's).
     if (this.eyeTick(this.lastFrameAt ? Math.min(5, (now - this.lastFrameAt) / 1000) : 1 / 60)) changed = true;
     // (D1083) The clouds' height has come from the card: the picture drawn without it is drawn again. (D1087: where their
@@ -1913,6 +2023,8 @@ export class GlobeView {
   }
   /** (D1169) A view the hand has moved: in a system never inside one of its bodies. */
   private free(v: C.View): C.View { return this.sys ? this.sys.clear(v, this.settings.time) : v; }
+  /** (D1256) ...and by the drags and the flights that go any way: out of the ground too, and no further off than it may be. */
+  private bounded(v: C.View): C.View { return this.free(Hand.clearOf(v, this.sys ? this.solid().slice(0, 1) : this.solid(), Math.max(this.topAlt(), C.altitude(this.view)))); }
 
   private adapt(now: number) {
     const gap = now - this.lastFrameAt, soft = this.renderer.software;
@@ -1928,35 +2040,52 @@ export class GlobeView {
     const at = (e: MouseEvent) => { const r = c.getBoundingClientRect(); const k = c.width / Math.max(1, r.width); return [(e.clientX - r.left) * k, (e.clientY - r.top) * k] as const; };
     const own = (e: MouseEvent) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
     c.addEventListener('contextmenu', (e) => e.preventDefault());
-    c.addEventListener('mousedown', (e) => { if (this.hand) e.preventDefault(); });
+    // (The middle button's own scrolling of a page is not wanted.)
+    c.addEventListener('mousedown', (e) => { if (this.hand || e.button === 1) e.preventDefault(); });
+    /**
+     * (D1256) What a button does, wherever the pointer is: the left one goes round what is selected (nothing: turns the camera where it
+     * stands), the right one moves aside, the middle one on and back; Shift looks about from anywhere. On the ground, and
+     * riding an orbit, the camera is held where it is, and is only turned.
+     */
+    const howOf = (button: number, shift: boolean): Drag => {
+      const turns: Drag = this.held === null ? 'look' : 'round';
+      if (this.hand) return button === 1 ? (shift ? 'slide' : 'ahead') : shift ? 'look' : turns;
+      if (this.stands) return button === 0 && !shift ? 'sky' : 'look';
+      if (button === 0) return shift || this.path?.start.station ? 'look' : turns;
+      return button === 1 ? 'ahead' : 'slide';
+    };
     c.addEventListener('pointerdown', (e) => {
       if (this.pointer) return;
       const hand = this.hand, menu = e.button === 2 || (e.ctrlKey && /mac/i.test(navigator.platform));
       if (!hand) c.focus();
       c.setPointerCapture(e.pointerId);
       const [x, y] = at(e);
-      if (hand && e.button === 0 && !menu) { this.pointer = { id: e.pointerId, x, y, look: false, hand: true }; hand.down(...own(e)); c.style.cursor = hand.cursor(); return; }
+      if (hand && e.button === 0 && !menu) { this.pointer = { id: e.pointerId, x, y, how: 'hand' }; hand.down(...own(e)); c.style.cursor = hand.cursor(); return; }
       this.anim = null;
-      const look = hand ? e.button === 1 || e.shiftKey : e.button === 2 || e.shiftKey;
+      const how = howOf(menu ? 2 : e.button, e.shiftKey);
       // (On the station's orbit, looking around turns the way the camera looks, and the station flies on.)
-      if (!(look && this.path?.start.station)) this.stopPath();
+      if (!(how === 'look' && this.path?.start.station)) this.stopPath();
       this.stopFlight();
-      this.pointer = { id: e.pointerId, x, y, look, still: !!hand && menu, sky: !look && !hand && this.stands };
-      c.style.cursor = this.pointer.look ? 'move' : 'grabbing';
+      this.toldAnew();
+      const axis = how === 'round' ? Hand.uprightRound(this.view, this.about().at, this.ups()) : how === 'look' ? this.uprightHere() : undefined;
+      this.pointer = { id: e.pointerId, x, y, how, axis, still: !!hand && menu };
+      c.style.cursor = how === 'round' || how === 'sky' ? 'grabbing' : 'move';
       this.touch();
     });
     c.addEventListener('pointermove', (e) => {
-      if (this.hand && (!this.pointer || this.pointer.hand)) { this.hand.move(...own(e)); c.style.cursor = this.hand.cursor(); return; }
+      if (this.hand && (!this.pointer || this.pointer.how === 'hand')) { this.hand.move(...own(e)); c.style.cursor = this.hand.cursor(); return; }
       if (!this.pointer && (this.points || this.worlds || this.grounds)) c.style.cursor = this.worlds?.moves(...own(e)) ?? this.points?.moves(...own(e)) ?? this.grounds?.cursor ?? 'grab';
       if (!this.pointer || e.pointerId !== this.pointer.id) return;
       const [x, y] = at(e);
-      const p = this.pointer;
-      p.gone = (p.gone ?? 0) + Math.hypot(x - p.x, y - p.y);
+      const p = this.pointer, dx = x - p.x, dy = y - p.y;
+      p.gone = (p.gone ?? 0) + Math.hypot(dx, dy);
       // (A press that asks for the menu moves nothing until it has gone a few pixels.)
-      if (p.still) { if (Math.hypot(x - p.x, y - p.y) < 4) return; p.still = false; }
-      const seen = this.seen();
-      if (p.look) this.sys?.looks();
-      this.view = this.free({ ...(p.look ? C.look(seen, c.width, x - p.x, y - p.y) : p.sky ? Ground.turned(seen, c.width, x - p.x, y - p.y) : C.drag(seen, c.width, c.height, p.x, p.y, x, y)), fov: this.view.fov });
+      if (p.still) { if (Math.hypot(dx, dy) < 4) return; p.still = false; }
+      const seen = this.seen(), about = this.about(), [W] = this.size(), off = () => (this.held === null ? this.offAll() : Hand.offGround(this.view, [about]));
+      if (p.how === 'look' || p.how === 'slide') this.sys?.looks();
+      const next = p.how === 'look' ? Hand.lookAbout(seen, W, dx, dy, p.axis!) : p.how === 'sky' ? Ground.turned(seen, W, dx, dy) : p.how === 'slide' ? Hand.slide(seen, W, dx, dy, off())
+        : p.how === 'ahead' ? Hand.ahead(seen, c.height, dy, off()) : Hand.round(seen, W, dx, dy, about, p.axis!);
+      this.view = { ...(p.how === 'look' || p.how === 'sky' ? this.free(next) : this.bounded(next)), fov: this.view.fov };
       const st = this.path?.start.station;
       if (this.path && st) this.path.start = { ...this.path.start, station: { ...st, look: lookOn(st, this.view, this.settings.time, this.world()) } };
       p.x = x; p.y = y;
@@ -1970,27 +2099,31 @@ export class GlobeView {
       const was = this.pointer, hand = this.hand, gone = e.type === 'pointercancel';
       this.pointer = null;
       c.style.cursor = hand ? hand.cursor() : 'grab';
-      if (was.hand || was.still) {
-        if (gone) hand?.stops(); else if (was.hand) hand?.up(...own(e)); else hand?.still(e, ...own(e));
+      if (was.how === 'hand' || was.still) {
+        if (gone) hand?.stops(); else if (was.how === 'hand') hand?.up(...own(e)); else hand?.still(e, ...own(e));
         if (hand) c.style.cursor = hand.cursor();
         return;
       }
-      if (e.button === 0 && !was.look && !gone && (was.gone ?? 0) < 4) {
+      if (e.button === 0 && !e.shiftKey && !hand && !gone && (was.gone ?? 0) < 4) {
         // (D1204) A place asked for before all else.
         if (this.grounds?.cursor) { onGround(e); this.viewMoved(); this.touch(); return; }
-        // (D1137) A world in the sky first (its view is on its way: nothing else moves the camera now); else what of the map is there.
-        if (this.worlds?.pressed(...own(e))) { this.worldPressed = performance.now(); return; }
-        if (!this.points?.pressed(e, ...own(e))) onGround(e);
-      } else if (e.button === 2 && was.look && !gone && (was.gone ?? 0) < 4) onGround(e);
+        // (D1137) A world in the sky first (D1256: a single click on it does nothing, a double one selects it); else what of the map is there.
+        if (!this.worlds?.pressed(...own(e)) && !this.points?.pressed(e, ...own(e))) onGround(e);
+      } else if (e.button === 2 && !hand && !gone && (was.gone ?? 0) < 4) onGround(e);
       this.viewMoved();
       this.touch();
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
     c.addEventListener('pointerleave', () => { if (!this.pointer) { this.worlds?.leaves(); (this.hand ?? this.points)?.leaves(); } });
-    // (input-29, D497) A double-click flies closer to the place under the pointer: it comes to the middle, at half the height.
+    // (D1256) A double click selects the world there and flies to it, or on the empty sky lets go; on the one selected (input-29,
+    // D497) it flies closer to the place under the pointer: that comes to the middle, at half the height.
     c.addEventListener('dblclick', (e) => {
-      if (e.button !== 0 || e.shiftKey || this.hand || performance.now() - this.worldPressed < 700) return;
+      if (e.button !== 0 || e.shiftKey || this.hand || this.grounds?.cursor) return;
+      const away = !this.sys && typeof this.held === 'number';
+      if (this.worlds?.double(...own(e)) || this.stands) return;
+      // (From beside its moon back to the world itself: all of it is seen first.)
+      if (away) { this.goTo(C.viewAt(A.scale(A.normalize(this.view.pos), 3.4 * A.R_EARTH), [0, 0, 0], this.view.fov), false, 2600); return; }
       const [x, y] = at(e);
       this.goTo(C.zoom({ ...C.drag(this.seen(), c.width, c.height, x, y, c.width / 2, c.height / 2), fov: this.view.fov }, 4, this.topAlt()), false, 700);
     });
@@ -2007,8 +2140,10 @@ export class GlobeView {
         return;
       }
       // (D448) Out past the Moon to the galaxy, round the Earth and the planets.
+      this.toldAnew();
       const by = Math.max(-4, Math.min(4, steps)), was = this.sys?.at;
-      this.view = this.free(this.sys?.beyond.length && !lampLit(this.look()) ? this.sys.zoomed(this.view, by, this.settings.time) : C.zoom(this.view, by, this.topAlt()));
+      this.view = this.bounded(this.wheel(by));
+      if (this.sys && was !== this.sys.at) this.held = this.sys.at > OUTSIDE ? this.sys.at : null;
       this.viewMoved();
       // (D1185: home from a map further out.)
       if (this.sys && was !== this.sys.at) { this.wearHere(); this.layFaces(); this.o.onTravel?.(); }
@@ -2090,7 +2225,7 @@ export class GlobeView {
       altitude: C.altitude(this.view) * (w.R / A.R_EARTH), lon, lat, sunLon, sunLat, ...(over?.length ? { over } : {}), moonDays: earth ? moonAge(date) : NaN,
       software: this.renderer.software, card: this.renderer.card, drawn: this.drawn,
       light: earth ? 1 : w.light(A.moment(date).jdTT), suns: this.sunsAt(w, this.settings.time)?.map((s) => s.S), eyeStops: this.eye.stops, preparing: this.preparing && !this.failed,
-      stands: this.stands, ground: this.hasGround(), ringed: this.ringed(), whole: this.sys?.at === OUTSIDE && this.fitted?.moves === this.moveCount,
+      free: this.held === null, stands: this.stands, ground: this.hasGround(), ringed: this.ringed(), whole: this.sys?.at === OUTSIDE && this.fitted?.moves === this.moveCount,
     });
   }
 

@@ -3,6 +3,26 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1257. What is shown on the globe: one small menu (27 December 2026)
+
+**Why.** The user: "a simple viewing settings menu", titles of planets, borders, country titles, "not actual rendering stuff", "accessible but not standing out".
+**What.** A small eye at the globe's top right, beside Pictures and films. Ticks, only those that apply: names of worlds, orbit lines; on the map country names, cities, borders, country colours, areas, lines and points,
+rivers; the words of height and place. It stays open while ticking; Esc or a click elsewhere closes it. Kept on this computer, for every map; the map itself and its own "What is shown" are untouched (what is off there is
+grey here, and says so). Pictures and films of the globe follow it. The ticks that lay in the Globe look and Worlds panels moved here. Cities have a switch of their own (they went with the names).
+**Left out**: latitude and longitude lines: they are on the map, but so faint (6 of 255 at most) that the tick seemed to do nothing.
+**Checked** (`docs/research/globe/camera-and-shown.jpg`) in the app on an Earth map with three countries, two cities, a line: each tick takes away its own thing alone (dots changed, and by eye), and it comes back.
+
+### D1256. The globe's camera goes round what is selected, wherever the pointer is (27 December 2026)
+
+**Why.** The user: dragging did one thing on a planet and another on the background; it should go by what is selected, and with nothing selected be a free camera.
+**What.** Left drag: round what is selected. Right drag: aside, up and down. Middle drag: forward and back. Double click on a world: selected, and flown to; on the empty sky (or Esc in a system): let go. On the one selected: closer
+to that place, as before. Nothing in the picture tells of it: the same thing is what Properties shows, both ways, open or hidden. Nothing selected: left drag turns the camera where it stands, W A S D fly the way it looks (R F up and
+down, Shift faster). A world alone is selected from the start; "The whole system" selects nothing. The real Earth's Moon, where it is drawn, can be selected too. The moves are pure sums in `src/globe3d/hand.ts`.
+**Kept as it was**: standing on the ground and riding the station's orbit the camera only turns; a right click that does not move is the ground's menu; with a tool of Plan in hand the left button is the tool's, the right one
+turns the globe. Shift and drag looks about from anywhere. **Gone, as asked**: one click on a world no longer flies there; grabbing the ground so that it stays under the pointer (the turn is still slower close in).
+**Too far to go to** beside a world alone (its star, its sister planets): the camera turns to it, and what was selected stays.
+**Checked** in the app with a real mouse: the same drag from the planet and from the empty sky gives the same turn (32.6 degrees each); system, moon, star, station, ground, Plan; no page error.
+
 ### D1255. The Mac's globe check stood too far off for the clouds' height (27 December 2026)
 
 **Why.** Mac run 52059741480 failed on two parts: under a moon's shadow close in, the clouds with height were "not drawn by

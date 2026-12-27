@@ -3,7 +3,7 @@
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { cleanSettings, cleanLooks, cleanChosen, openingLook, mapPictureOf, paleNames, lampLit, worldLookOf, PLAIN_LOOK, SPEED_SIZES, GLOBE_WORLDS, WORLD_LOOK_KEYS, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset, type WorldLook } from '../globe3d/settings.ts';
+import { SHOWN_KEYS, cleanSettings, cleanLooks, cleanChosen, openingLook, mapPictureOf, paleNames, lampLit, worldLookOf, PLAIN_LOOK, SPEED_SIZES, GLOBE_WORLDS, WORLD_LOOK_KEYS, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset, type WorldLook } from '../globe3d/settings.ts';
 import { dressOf, dressOfRow, keepTried, lookBefore, sameLook, asTried, tryLook, wornBefore, type Dress } from './globe-looks.ts';
 import { globeScope, type GlobeScope } from './map-views.ts';
 import { earthMap, eachRow, faceMade, giveFaces, makeAFace, onStarsRead, opensAt, OUTSIDE, cleanPlaces, outwardMaps, rowOf, systemNow, wornMap, type OutRow, type SystemNow } from './globe-system-state.ts';
@@ -15,7 +15,7 @@ import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
 import type { FilmAt, ReadyFilm, Shot } from '../globe3d/system-films.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
-import { drawFlatMap, globeMapProblem, mapContentKey, newDrawer, ofMapOpen, playMoment, setMapPlanned, unplanned, type Drawer, type FlatMap, type MapPlanned } from './globe-map.ts';
+import { leaveOff, drawFlatMap, globeMapProblem, mapContentKey, newDrawer, ofMapOpen, playMoment, setMapPlanned, unplanned, type Drawer, type FlatMap, type MapPlanned } from './globe-map.ts';
 import { flatToLonLat, pictureSize, holds, inBox, mapNext } from './globe-boxes.ts';
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
@@ -193,6 +193,8 @@ export function showGlobe(box: HTMLElement): void {
     // (D1244: at the world chosen in Orbits meanwhile.)
     const sys = systemNow(state.settings.sizes), id = sys ? chosenIn(sys) : undefined;
     if (id !== undefined && view.at !== null && view.at !== id) view.flyTo(id, true);
+    // (D1256: what is selected on the globe, Properties shows.)
+    else if (sys && id === undefined && sys.on.id === store.spaceId && typeof view.selected === 'number') choose(view.selected);
     void goOver();
     // (The map may have changed meanwhile, in another studio; and with it the invented planet shown.)
     void refreshInvented().then(() => refreshMap());
@@ -279,6 +281,8 @@ function goInto(v: GlobeView, sys: SystemNow): void {
     v.of(at, () => v.awaits(spec));
     v.flyTo(at, true);
   }
+  // (D1256: opened at a world, that one is selected, and Properties shows it.)
+  if (!same && sys.home === null && at > OUTSIDE) choose(at);
 }
 /** (D1170) The globe shows a world alone again, in no system of the user's own. */
 function alone(v: GlobeView): void {
@@ -368,6 +372,22 @@ function choose(id: number): void {
   if (state.system?.id !== store.spaceId || (was && was.kind !== 'star')) return;
   if (id > OUTSIDE ? was?.id !== id : was) store.set({ selection: id > OUTSIDE ? { kind: 'star', id } : null });
 }
+/**
+ * (D1256) What Properties shows is what is selected on the globe, whoever chose it: another world chosen there, in a list or by Find is
+ * flown to; let go there (Esc), it is let go here, and the camera is free where it is.
+ */
+let chosenLast: { map: string; id: number | null } | null = null;
+function followChoice(): void {
+  const sys = view && view.at !== null && state.system?.id === store.spaceId ? systemNow(state.settings.sizes) : null;
+  if (!sys) { chosenLast = null; return; }
+  const was = chosenLast, id = chosenIn(sys) ?? null;
+  // (An event or a country chosen is no world let go.)
+  if (id === null && store.selection) return;
+  chosenLast = { map: store.spaceId, id };
+  if (!was || was.map !== store.spaceId || was.id === id) return;
+  if (id === null) { if (typeof view!.selected === 'number' && view!.selected > OUTSIDE) view!.select(null); }
+  else if (view!.selected !== id) view!.flyTo(id);
+}
 /** What brings the system's own map to the world chosen ("Turn the view around it", Find) brings its globe there. */
 let aimed: { map: string; target: unknown } | null = null;
 function followAim(): void {
@@ -375,7 +395,7 @@ function followAim(): void {
   aimed = { map: store.spaceId, target };
   if (!host || !view || !target || !was || was.target === target || was.map !== store.spaceId || state.system?.id !== store.spaceId) return;
   const sys = systemNow(state.settings.sizes), id = sys ? chosenIn(sys) : undefined, st = id === undefined ? undefined : spaceScene(store.seenSpace(sys!.on), store.time).cat?.byId.get(id);
-  if (st && placeOf(st).every((x, i) => Math.abs(x - target[i]) < 1e-6)) flyToWorld(id!);
+  if (st && placeOf(st).every((x, i) => Math.abs(x - target[i]) < 1e-6) && !(view.selected === id && view.flying)) flyToWorld(id!);
 }
 /** (D1170) The map of a world of the system opened, as any map is. */
 export function openItsMap(id: number): void { const map = rowOf(state.system?.rows ?? [], id)?.map; if (map && store.world?.get('map_space', map)) store.openMap(map); }
@@ -604,7 +624,10 @@ async function start(): Promise<void> {
     names.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
     names.dataset.testid = 'globe-names';
     layOver(host);
-    view.worlds = skyHand(() => (state.sky.any || state.system ? view : null), (id) => (state.system ? flyToWorld(id) : turnToWorld(id)), () => choose(OUTSIDE));
+    // (D1256: the names of the worlds and the empty sky are the globe's own, whatever stands round it.)
+    view.worlds = skyHand(() => view, (id) => { if (state.system) flyToWorld(id); else { forgetSky(); view?.selectInSky(id); } },
+      () => { if (!view || view.selected === (state.system ? view.at : 'own')) return; if (state.system) { view.select(view.at); choose(view.at!); } else view.select('own'); },
+      () => { view?.select(null); choose(OUTSIDE); });
     await view.load();
     set({ ready: true, progress: null });
     void goOver();
@@ -612,7 +635,7 @@ async function start(): Promise<void> {
     // (D447) The invented planet's pictures follow the project: its relief and ground arrive while the studio is open.
     dateWatch ??= store.subscribeLive(() => { followAim(); followMap(); });
     storeWatch ??= store.subscribe(() => {
-      if (host) wearLooks();
+      if (host) { wearLooks(); followChoice(); }
       window.clearTimeout(storeTimer);
       // (D1170: sooner where a flight comes to a planet whose land is being made.)
       storeTimer = window.setTimeout(() => { if (host && state.settings.world === 'invented') void refreshInvented().then((changed) => { if (changed) void refreshMap(); }); }, state.system && state.invented.waiting ? 60 : 400);
@@ -680,6 +703,8 @@ export function setGlobe(change: Partial<GlobeSettings>): void {
     forgetSky();
     void refreshInvented().then(() => refreshMap());
   } else if (patch.mapLook !== undefined && patch.mapLook !== look) { hourOfLook(); void refreshMap(); }
+  // (D1257: something of the map left off, or shown again.)
+  else if (SHOWN_KEYS.some((k) => patch[k] !== undefined)) void refreshMap();
   // (The clock slowed: the sharper picture it waited for.)
   else if (patch.speed !== undefined && speed > CLOCK_SEEN && Math.abs(patch.speed) <= CLOCK_SEEN) void refreshDetail(mapJob);
 }
@@ -892,6 +917,7 @@ function mapDate(): string {
  * photo's look none is needed: the pictures are let go.
  */
 async function refreshMap(quick = false): Promise<void> {
+  leaveOff(state.settings);
   if (following) return drawMap(quick);
   // (D1016: asked for by itself, another look chosen, say: of the moment it is drawn at; what came meanwhile follows.)
   playMoment();
@@ -1058,14 +1084,14 @@ function clearNames(): void {
 function drawNamesOn(ctx: CanvasRenderingContext2D, at: Projector, W: number, keepOut: Array<[number, number, number, number]> = []): number {
   const s = drawn();
   const kind = mapPictureOf(s.mapLook);
-  if (!s.names || !kind || state.map.problem || !mapOnWorld()) return 0;
+  if (!(s.names || s.cities) || !kind || state.map.problem || !mapOnWorld()) return 0;
   const b = flat.base, d = flat.detail;
   if (!b) return 0;
   const unit = W / 1920;
   const sources: Parameters<MapRenderer['drawTextsOnSphere']>[1] = [];
   if (d) sources.push({ from: d.renderer, toLonLat: (x, y) => flatToLonLat(d, x, y), k: unit / d.unit });
   sources.push({ from: b.renderer, toLonLat: (x, y) => flatToLonLat(b, x, y), k: unit / b.unit, keep: d ? (lon, lat) => !inBox(d, lon, lat) : undefined });
-  return b.renderer.drawTextsOnSphere(ctx, sources, (lon, lat) => at(lon, lat), unit, { labels: true, cities: true, pale: paleNames(s.mapLook), on: at.on, keepOut });
+  return b.renderer.drawTextsOnSphere(ctx, sources, (lon, lat) => at(lon, lat), unit, { labels: s.names, cities: s.cities, pale: paleNames(s.mapLook), on: at.on, keepOut });
 }
 
 /** Where the globe's buttons and notes lie over the names' canvas (its pixels), read again at most every 0.3 s. */
@@ -1111,7 +1137,7 @@ function drawNames(at: Projector, W: number, H: number, far: FarCamera): void {
   if (!c) return;
   // (No names wanted, as in the photograph's look: the layer hidden, nothing done a frame.)
   const s = drawn();
-  if (!s.names || !mapPictureOf(s.mapLook) || state.map.problem || !flat.base || !mapOnWorld() || tooFar(far)) {
+  if (!(s.names || s.cities) || !mapPictureOf(s.mapLook) || state.map.problem || !flat.base || !mapOnWorld() || tooFar(far)) {
     if (c.style.display !== 'none') { c.style.display = 'none'; c.dataset.names = '0'; }
     return;
   }
