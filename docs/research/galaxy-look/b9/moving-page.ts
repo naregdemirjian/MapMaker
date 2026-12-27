@@ -69,6 +69,7 @@ const away = (ask: boolean): void => {
   const b = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, one.fb); gl.clear(gl.COLOR_BUFFER_BIT); if (ask) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one.to); gl.bindFramebuffer(gl.FRAMEBUFFER, b);
 };
 const mid = (t: number[]): number => [...t].sort((a, b) => a - b)[t.length >> 1];
+w.AWAY = away; w.REAL = real;
 /** What each part of a moving view's frame costs on this card: the middle of so many frames after the first ones, in ms (each part drawn `times` over, then the card waited for). */
 w.parts = async (cams: Cam[], times = 1, skip = 4): Promise<Array<{ part: string; ms: number }>> => {
   const was = Live6.prototype.frame, all: number[][] = [], names: string[] = [], idle: number[] = []; let n = -1;
