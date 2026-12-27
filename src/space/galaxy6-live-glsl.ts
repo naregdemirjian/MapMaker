@@ -35,20 +35,6 @@ export const RAYS_DEEP_FS = changed(RAYS_FS, ['void main() {', `\n#ifdef LIFTED\
 );
 
 /**
- * How deep what the eye follows lies, for each of the new rays: the mean over those about it, by how much of it each has
- * met, so that all that lies together moves together; where there is nothing of it, the galaxy's plane. And how far from
- * that it is spread.
- */
-const NEAR_ = `const int NEAR = ${(globalThis as any).LIVE?.near ?? 1}, ALL = (2 * NEAR + 1) * (2 * NEAR + 1);\n`;
-export const DEEP_FS = `${HEAD}${NEAR_}
-uniform sampler2D u_deep; uniform vec2 u_middle, u_off, u_by; uniform float u_focal, u_distance; uniform vec3 u_right, u_up, u_forward, u_target; out vec4 o;
-void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy), n = textureSize(u_deep, 0) - 1; vec3 a = vec3(0.0);
-  for (int y = -NEAR; y <= NEAR; y++) for (int x = -NEAR; x <= NEAR; x++) a += exp(-0.4 * float(x * x + y * y)) * texelFetch(u_deep, clamp(c + ivec2(x, y), ivec2(0), n), 0).xyz;
-  vec2 p = (u_by * vec2(c) + u_off - u_middle) / u_focal; vec3 d = p.x * u_right + p.y * u_up; float z = d.z + u_forward.z, q = clamp(abs(z) > 1e-6 ? -(u_target.z + u_distance * d.z) / z : 0.0, -22.0, 22.0);
-  a += 1e-4 * vec3(1.0, q, q * q); a.yz /= a.x; o = vec4(a.y, sqrt(max(a.z - a.y * a.y, 0.0)), a.x, 1.0);
-}`;
-/**
  * Where a pixel of the view of now (x: pixels from its corner) lay in the frame before: by how deep what one sees there lies
  * (q, units along the camera's way from what it looks at). u_turn, u_moved: from the camera of now to that one's.
  */
@@ -64,16 +50,25 @@ vec4 was(vec2 y) {
   return o / (m.x * m.y + m.x * (a.y + d.y) + m.y * (a.x + d.x));
 }
 `;
-/** What the new rays (each at the middle of one pixel of u_by.x by u_by.y) see more than the frame before told. */
-export const MORE_FS = `${HEAD}${BACK}uniform sampler2D u_light; out vec4 o;
-void main() { ivec2 c = ivec2(gl_FragCoord.xy); vec2 x = u_by * vec2(c) + u_off, q = texelFetch(u_deep, c, 0).xy, y = back(x, q.x); float v = there(x, y, q); o = v > 0.0 ? v * (texelFetch(u_light, c, 0) - was(y)) : vec4(0.0); }`;
+/**
+ * How deep what the eye follows lies, for each of the new rays (each through the middle of one pixel of u_by.x by u_by.y): the mean
+ * over those about it, by how much of it each has met, so that all that lies together moves together; where there is nothing of it,
+ * the galaxy's plane. And how far from that it is spread. Then what the ray sees more than the frame before told.
+ */
+export const MORE_FS = `${HEAD}${BACK}uniform sampler2D u_light; uniform vec3 u_right, u_up, u_forward, u_target; layout(location = 0) out vec4 o_deep; layout(location = 1) out vec4 o;
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy), n = textureSize(u_deep, 0) - 1; vec3 a = vec3(0.0); for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) a += exp(-0.4 * float(x * x + y * y)) * texelFetch(u_deep, clamp(c + ivec2(x, y), ivec2(0), n), 0).xyz;
+  vec2 x = u_by * vec2(c) + u_off, p = (x - u_middle) / u_focal; vec3 d = p.x * u_right + p.y * u_up; float z = d.z + u_forward.z, q = clamp(abs(z) > 1e-6 ? -(u_target.z + u_distance * d.z) / z : 0.0, -22.0, 22.0);
+  a += 1e-4 * vec3(1.0, q, q * q); a.yz /= a.x; o_deep = vec4(a.y, sqrt(max(a.z - a.y * a.y, 0.0)), a.x, 1.0);
+  vec2 y = back(x, o_deep.x); float v = there(x, y, o_deep.xy); o = v > 0.0 ? v * (texelFetch(u_light, c, 0) - was(y)) : vec4(0.0);
+}`;
 /** That, as the rays about each see it together: one that met a bright knot, or missed it, is no measure for the places beside it. */
-export const EVEN_FS = `${HEAD}${NEAR_}
+export const EVEN_FS = `${HEAD}
 uniform sampler2D u_more; uniform float u_even; out vec4 o;
 void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy), n = textureSize(u_more, 0) - 1; vec4 v[ALL]; float g[ALL], all = 0.0, much = 0.0; int i = 0;
-  for (int y = -NEAR; y <= NEAR; y++) for (int x = -NEAR; x <= NEAR; x++, i++) { v[i] = texelFetch(u_more, clamp(c + ivec2(x, y), ivec2(0), n), 0); g[i] = exp(-u_even * float(x * x + y * y)); all += g[i]; much += g[i] * dot(abs(v[i].rgb), vec3(1.0 / 3.0)); }
-  much = 1.5 * much / all + 1e-5; o = vec4(0.0); all = 0.0; for (i = 0; i < ALL; i++) { float w = g[i] / (1.0 + dot(v[i].rgb, v[i].rgb) / (much * much)); o += w * v[i]; all += w; } o /= all;
+  ivec2 c = ivec2(gl_FragCoord.xy), n = textureSize(u_more, 0) - 1; vec4 v[9]; float g[9], all = 0.0, much = 0.0; int i = 0;
+  for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++, i++) { v[i] = texelFetch(u_more, clamp(c + ivec2(x, y), ivec2(0), n), 0); g[i] = exp(-u_even * float(x * x + y * y)); all += g[i]; much += g[i] * dot(abs(v[i].rgb), vec3(1.0 / 3.0)); }
+  much = 1.5 * much / all + 1e-5; o = vec4(0.0); all = 0.0; for (i = 0; i < 9; i++) { float w = g[i] / (1.0 + dot(v[i].rgb, v[i].rgb) / (much * much)); o += w * v[i]; all += w; } o /= all;
 }`;
 /** The light of this frame: what the one before saw, from where it lies now, and what the new rays about it see more; where that frame had nothing, the new rays alone. (Twice: for the next frame, and for the stars to be laid over.) */
 export const CARRIED_FS = `${HEAD}${BACK}uniform sampler2D u_light, u_more, u_even; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o_too;

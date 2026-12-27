@@ -100,13 +100,13 @@ export function heldShare(broad: Float32Array, first = 0, step = 1, { knee, stre
 const highest = (share: number, { knee, stretch }: Curve6): number => { const from = Math.log(DEVELOP.from); return from + (Math.log(knee * Math.sinh(DEVELOP.top * stretch)) - from) / share; };
 
 /** The light of a pixel, the camera set: what came in, spread a little by the lens, over the sky's own faint glow. */
-const LIGHT = `
+export const LIGHT = `
 uniform sampler2D u_smooth, u_points, u_sky, u_near, u_far; uniform float u_back; uniform vec2 u_glow; uniform vec3 u_gain, u_dark;
 vec3 lens(vec2 p) { return u_glow.x * textureLod(u_near, p / (2.0 * vec2(textureSize(u_near, 0))), 0.0).rgb + u_glow.y * textureLod(u_far, p / (8.0 * vec2(textureSize(u_far, 0))), 0.0).rgb; }
 vec3 light(ivec2 c, vec3 spread) { vec3 x = max(texelFetch(u_smooth, c, 0).rgb + texelFetch(u_points, c, 0).rgb, 0.0) + u_back * texelFetch(u_sky, c, 0).rgb; return ((1.0 - u_glow.x - u_glow.y) * x + spread) * u_gain + u_dark; }
 `;
 /** The logarithm of the light, a little softly (1.5 pixels), from its picture at half the size; p: a place in that picture. */
-const SOFTLY = `
+export const SOFTLY = `
 uniform sampler2D u_logs;
 float softly(vec2 p) { vec2 s = 1.0 / vec2(textureSize(u_logs, 0)); float o = 0.577; return 0.25 * (textureLod(u_logs, (p + vec2(o, o)) * s, 0.0).x + textureLod(u_logs, (p + vec2(-o, o)) * s, 0.0).x + textureLod(u_logs, (p + vec2(o, -o)) * s, 0.0).x + textureLod(u_logs, (p - vec2(o, o)) * s, 0.0).x); }
 `;
@@ -137,7 +137,7 @@ void main() {
   o = vec4(s, u_what == 3 ? s.x * texelFetch(u_thin, c, 0).x + s.y : 0.0, 0.0);
 }`;
 /** The picture. */
-const TONE_FS = `${PHOTO_HEAD}${CHANCE}${LIGHT}${SOFTLY}
+export const TONE_FS = `${PHOTO_HEAD}${CHANCE}${LIGHT}${SOFTLY}
 uniform sampler2D u_held; uniform float u_knot, u_knots, u_knotSoft, u_share, u_from, u_high, u_last, u_softly, u_knee, u_stretch, u_noise; uniform vec2 u_part; uniform vec3 u_to; uniform uint u_lot; ${OUT}
 void main() {
   // (u_part: the corner of this part in the whole picture; u_to: from here to the picture the wide things were worked out in)
@@ -173,19 +173,22 @@ type Values = Record<string, Value>;
 /** The wide things of a picture, worked out from all of it: the lens's glow, the light's logarithm, how the broad light follows it; and what the camera set itself to. */
 export interface Wide6 { near: Pic; far: Pic; logs: Pic; held: Pic; level: number; share: number }
 /** The light as the camera takes it. */
-type Printed6 = Pick<Facts6, 'lot' | 'print' | 'unit' | 'blaze'>;
+export type Printed6 = Pick<Facts6, 'lot' | 'print' | 'unit' | 'blaze'>;
 /** How fast light may rise at the least above where it is held back: (D3024) faster where the camera is set for the thin gas about a small galaxy's burst, whose body burns white. */
 const leastOf = ({ unit, blaze = 0 }: Printed6): number => DEVELOP.least + BURNS * slight(unit) * blaze;
 /** (D3024) The sky about a small faint galaxy is no brighter than about any other, however long it is exposed: it came out as a crowd of great burnt stars, its galaxy lost among them. */
 export const skyOf = (look: Look6, level: number, unit: number): number => { const s = small6(unit); return s > 0 ? look.background * Math.min(level, 1) ** s : look.background; };
-const lightValues = (x: Exposed6, w: Wide6, look: Look6, { print, unit }: Printed6): Values => { const [r, g, b] = print.skyColour, dark = (3 * curveOf(print).dark) / (r + g + b); return { u_smooth: x.smooth, u_points: x.points, u_sky: x.sky, u_near: w.near, u_far: w.far, u_back: skyOf(look, w.level, unit), u_gain: print.balance.map((c) => (c * look.exposure) / w.level), u_glow: DEVELOP.glow.map((v) => v * look.glow), u_dark: [r * dark, g * dark, b * dark] }; };
+const lensValues = (w: Wide6, look: Look6, { print, unit }: Printed6): Values => { const [r, g, b] = print.skyColour, dark = (3 * curveOf(print).dark) / (r + g + b); return { u_near: w.near, u_far: w.far, u_back: skyOf(look, w.level, unit), u_gain: print.balance.map((c) => (c * look.exposure) / w.level), u_glow: DEVELOP.glow.map((v) => v * look.glow), u_dark: [r * dark, g * dark, b * dark] }; };
+const lightValues = (x: Exposed6, w: Wide6, look: Look6, of: Printed6): Values => ({ u_smooth: x.smooth, u_points: x.points, u_sky: x.sky, ...lensValues(w, look, of) });
 /** How a picture is finished: how wide its colour is softened (pixels; under 1: not at all), how much of the camera's noise it has; a part of a larger one: its corner there, and where its pixels lie in the picture of the wide things (so many of that one's to one of its own, and its corner there). */
 export interface Finish6 { colour?: number; grain?: number; part?: readonly [number, number]; to?: readonly [number, number, number] }
+/** What the curve and the noise go by. */
+export const toneValues = (w: Wide6, look: Look6, of: Printed6, o: Finish6 = {}): Values => { const D = DEVELOP, film = curveOf(of.print); return { ...lensValues(w, look, of), u_logs: w.logs, u_held: w.held, u_share: w.share, u_from: Math.log(D.from), u_high: highest(w.share, film), u_last: D.last, u_knot: Math.log(film.knee * Math.sinh(D.top * film.stretch)), u_knots: D.knots + (1 - D.knots) * 0.8 * slight(of.unit) * (of.blaze ?? 0), u_knotSoft: D.knotSoft, u_softly: D.soft, u_knee: film.knee, u_stretch: film.stretch, u_noise: D.noise * (o.grain ?? 1), u_part: o.part ?? [0, 0], u_to: o.to ?? [1, 0, 0], u_lot: 1000 * of.lot + 820 }; };
 /** The last of the developing, which each part of a large picture has for itself: the curve and the noise, then the colour softened. */
 function finishJobs(card: Card6, x: Exposed6, wide: () => Wide6, into: { picture: Pic; plain: Pic; colour: Pic }, look: Look6, of: Printed6, o: Finish6): PhotoJob[] {
-  const D = DEVELOP, film = curveOf(of.print), soft = o.colour ?? D.colour, pass = (to: Pic, fs: string, values: () => Values, weight: number): PhotoJob => card.pass('tone', to, WHOLE_VS, fs, values, weight);
+  const D = DEVELOP, soft = o.colour ?? D.colour, pass = (to: Pic, fs: string, values: () => Values, weight: number): PhotoJob => card.pass('tone', to, WHOLE_VS, fs, values, weight);
   return [
-    pass(soft >= 1 ? into.plain : into.picture, TONE_FS, () => { const w = wide(); return { ...lightValues(x, w, look, of), u_logs: w.logs, u_held: w.held, u_share: w.share, u_from: Math.log(D.from), u_high: highest(w.share, film), u_last: D.last, u_knot: Math.log(film.knee * Math.sinh(D.top * film.stretch)), u_knots: D.knots + (1 - D.knots) * 0.8 * slight(of.unit) * (of.blaze ?? 0), u_knotSoft: D.knotSoft, u_softly: D.soft, u_knee: film.knee, u_stretch: film.stretch, u_noise: D.noise * (o.grain ?? 1), u_part: o.part ?? [0, 0], u_to: o.to ?? [1, 0, 0], u_lot: 1000 * of.lot + 820 }; }, 14),
+    pass(soft >= 1 ? into.plain : into.picture, TONE_FS, () => { const w = wide(); return { ...lightValues(x, w, look, of), ...toneValues(w, look, of, o) }; }, 14),
     ...(soft >= 1 ? [pass(into.colour, COLOUR_FS, () => ({ u_from: into.plain }), 2), pass(into.picture, SOFTENED_FS, () => ({ u_from: into.plain, u_colour: into.colour, u_wide: Math.sqrt(Math.max((soft * soft - 0.25) / 4 - 1 / 6, 0)), u_vivid: of.print.vivid, u_own: D.own }), 4)] : []),
   ];
 }

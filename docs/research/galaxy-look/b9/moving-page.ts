@@ -6,6 +6,7 @@ import { DEFAULT_APPEARANCE } from '../../../../src/space/galaxy-look.ts';
 import { Card6 } from '../../../../src/space/galaxy6-card.ts';
 import { guessPhotoCosts } from '../../../../src/space/galaxy6-photo.ts';
 import { Live6, livePrograms } from '../../../../src/space/galaxy6-live.ts';
+import { PACES } from '../../../../src/space/galaxy6-live-pace.ts';
 import type { Kind6 } from '../../../../src/space/galaxy6-ready.ts';
 import { View6 } from '../../../../src/space/galaxy6-view.ts';
 import { finesOf, galaxyLens, newMilkyWay, plan6Key, plan6Of, setLook6 } from '../../../../src/space/galaxy6-view-on.ts';
@@ -34,7 +35,7 @@ const wait = async (): Promise<void> => { const f = gl.fenceSync(gl.SYNC_GPU_COM
 
 /** A galaxy (none: the Milky Way of new maps), `size` true: as the app makes it. `card`: the way of making a moving view's pictures (galaxy6-view-on.ts, `quick`). */
 w.begin = async (o: Trial | null, size: boolean | 'tiny', width: number, height: number, quick?: number, sky = false, stars = true): Promise<void> => {
-  look = { ...DEFAULT_APPEARANCE, ...(sky ? {} : { background: 0 }), ...(stars ? {} : { stars: 0 }) }; setLook6(size, quick); W = width; H = height; g = settings(o); canvas = new OffscreenCanvas(1, 1); gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }) as WebGL2RenderingContext;
+  look = { ...DEFAULT_APPEARANCE, ...(sky ? {} : { background: 0 }), ...(stars ? {} : { stars: 0 }) }; setLook6(size, quick); w.pace = (k: number): void => setLook6(size, -1 - k); W = width; { const l = w.LIVE; if (l) for (const p of PACES as any[]) { if (l.by) p.above = p.side = l.by; if (l.stars) p.stars = l.stars; if (l.scale) p.scale = l.scale; } } H = height; g = settings(o); canvas = new OffscreenCanvas(1, 1); gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }) as WebGL2RenderingContext;
   gl.getExtension('EXT_color_buffer_float'); gl.getExtension('OES_texture_float_linear');
   // (as if on a card: `soft` false, or the pictures at rest would come beside the page, by buffers, by the real clock)
   view = new View6(new Card6(gl), canvas, { allow: () => (free ? 1e4 : given), sent: (parts) => { for (const p of parts) { given = Math.max(given - p.est, 0); spent[p.kind] = (spent[p.kind] ?? 0) + p.units; } }, pump: (f) => { pumps.push(f); }, unit }, false);

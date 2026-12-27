@@ -13,14 +13,14 @@ import { RADIUS } from './galaxy6-settings.ts';
 type Values = Record<string, Value>;
 /** So many stars to a row of a list's pictures; the most of one list, with a graphics card and without one. */
 const WIDE = 2048;
-export const MOST_LISTED = { card: (globalThis as any).LIVE?.most ?? 2e6, soft: 3e5 } as const;
+export const MOST_LISTED = { card: 2e6, soft: 3e5 } as const;
 /** What laying a star costs, and looking up the dust before one (`READ`: as the rays tell it), for one of a picture at rest, which does both and lays it over its pixels; what drawing one from a list does. */
 const LAID = 0.5, VEILED = 0.6, READ = 0.05, DRAWN = 0.15;
 /**
  * The dust before a star is looked up by steps as for pixels so many times as wide (`COARSE`), in a moving view for such a share of them in every frame (`TURN`). From the side a star's own way through the
  * dust is a long one: it is told by the few rays of the frame (`Told6`), for more of them (`TOLD`); and as those rays fall elsewhere in every frame, what they tell counts by so much against what was there (`NEW`).
  */
-const COARSE = (globalThis as any).LIVE?.coarse ?? 2, TURN = (globalThis as any).LIVE?.turn ?? 1 / 16, TOLD = (globalThis as any).LIVE?.told ?? 1 / 4, NEW = (globalThis as any).LIVE?.snew ?? 0.5;
+const COARSE = 2, TURN = 1 / 16, TOLD = 1 / 4, NEW = 0.5;
 /** How much dust a frame's rays have met by four places of their way, and (its last number) on all of it; the place of the first of them and how far apart they are (pixels). */
 export interface Told6 { before: Pic; met: Pic; few: readonly number[] }
 /** No star at all (as a limit of the faintest drawn). */
@@ -81,15 +81,15 @@ export class List6 {
     this.was = { key, left }; return left;
   }
   /** The dust looked up before some rows of a class: as the view has it by then. */
-  private veils(c: Class6, by: Listing6, now: () => Sees6, from: number, rows: number, told: Told6 | null = null): PhotoJob {
+  private veils(c: Class6, by: Listing6, now: () => Sees6, from: number, rows: number, told: Told6 | null = null, into = c.veil): PhotoJob {
     const { card } = this, { gl } = card, fs = (v: Sees6): string => (told ? TOLD_FS : veilText(v.h, v.lifted));
-    return { kind: 'stars', units: rows * WIDE, step: WIDE, weight: told ? READ : VEILED, ready: () => card.ahead(WHOLE_VS, fs(now())), draw: (a, n) => { const v = now(), p = card.program(WHOLE_VS, fs(v)); card.into(c.veil); card.use(p, { ...(told ? { ...eyeValues(v.e), u_before: told.before, u_met: told.met, u_few: told.few } : by.veil(v)), u_stars: c.star }); gl.bindVertexArray(emptyOf(card)); if (told) { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendColor(0, 0, 0, NEW); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); } else gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from + a / WIDE, WIDE, n / WIDE); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); } };
+    return { kind: 'stars', units: rows * WIDE, step: WIDE, weight: told ? READ : VEILED, ready: () => card.ahead(WHOLE_VS, fs(now())), draw: (a, n) => { const v = now(), p = card.program(WHOLE_VS, fs(v)); card.into(into); card.use(p, { ...(told ? { ...eyeValues(v.e), u_before: told.before, u_met: told.met, u_few: told.few } : by.veil(v)), u_stars: c.star }); gl.bindVertexArray(emptyOf(card)); if (told) { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendColor(0, 0, 0, NEW); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); } else gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from + a / WIDE, WIDE, n / WIDE); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); } };
   }
   /** The same before every star of a class. */
   veiled(c: Class6, by: Listing6, now: () => Sees6): PhotoJob { return this.veils(c, by, now, 0, c.star.h); }
-  /** The same before such a share of those drawn, going on where the last frame ended. */
-  turned(by: Listing6, now: Sees6, deep: Goes6, told: Told6 | null): PhotoJob[] {
-    const out: PhotoJob[] = [], on = this.shown(deep); let left = Math.max(Math.round((told ? TOLD : TURN) * on.reduce((a, c) => a + c.star.h, 0)), 1);
+  /** The same before such a share of those drawn, going on where the last frame ended (`aside`: before some of them, laid there and not here). */
+  turned(by: Listing6, now: Sees6, deep: Goes6, told: Told6 | null, aside: Pic | null = null): PhotoJob[] {
+    const out: PhotoJob[] = [], on = this.shown(deep); if (aside) return on.length ? [this.veils(on[0], by, () => now, 0, 1, told, aside)] : []; let left = Math.max(Math.round((told ? TOLD : TURN) * on.reduce((a, c) => a + c.star.h, 0)), 1);
     for (let n = 0; n < on.length && left > 0; n++) {
       const c = on[(this.next %= on.length)], rows = Math.min(left, c.star.h - c.turn); out.push(this.veils(c, by, () => now, c.turn, rows, told)); c.turn += rows; left -= rows; if (c.turn >= c.star.h) { c.turn = 0; this.next++; }
     }
@@ -190,9 +190,10 @@ export class Lists6 {
     if (this.seeing?.by === by) { if (this.seeing.list.length) return this.seeing; this.seenBy = by; this.seeing = null; return null; }
     const on = this.seeing = { by, list: l.classes.filter((c) => c.laid && c.n).map((c) => l.veiled(c, this.stars!, () => this.now!)), at: { n: 0 } }; return on;
   }
-  /** A view's stars from this list, down to there, laid over a picture; first the dust looked up again before some of them (`told`: by the frame's rays). */
-  draw(l: List6, now: Sees6, look: Look6, deep: Goes6, told: Told6 | null, into: Pic): PhotoJob[] {
-    this.now = now; this.seenBy = ''; this.seeing = null; const s = this.stars!; return [...l.turned(s, now, deep, told), ...l.draw(s.drawn(now.h, now.e, look), look, deep, into)];
+  /** A view's stars from this list, down to there, laid over a picture; first the dust looked up again before some of them (`told`: by the frame's rays). `trial`: for a picture nobody sees, and the lists stay as they are. */
+  draw(l: List6, now: Sees6, look: Look6, deep: Goes6, told: Told6 | null, into: Pic, trial = false): PhotoJob[] {
+    const s = this.stars!, { card } = this, draws = l.draw(s.drawn(now.h, now.e, look), look, deep, into); if (trial) { const aside = card.pic(WIDE, 1, card.gl.R16F, false); return [...l.turned(s, now, deep, told, aside), once(() => { card.free(aside); }), ...draws]; }
+    this.now = now; this.seenBy = ''; this.seeing = null; return [...l.turned(s, now, deep, told), ...draws];
   }
   free(): void { for (const l of [this.whole, this.about, this.on?.made]) l?.free(); this.whole = this.about = this.on = this.seeing = null; this.seenBy = ''; this.stars?.free(); this.stars = null; }
 }

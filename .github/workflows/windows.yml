@@ -12,7 +12,7 @@ on:
       check:
         description: "What to run: everything and the installer; the installer alone with the two short desktop checks (a few minutes); only the new galaxies through Direct3D, timed; or only the globe through Direct3D"
         type: choice
-        options: [everything, installer, galaxy, globe]
+        options: [everything, installer, galaxy, galaxy-made, globe]
         default: everything
 
 concurrency:
@@ -46,10 +46,58 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # (D3030) The new galaxies through Direct3D alone: how long each of their programs takes to be made and how many
-  # pictures it reads, the times from a click to the finished picture, how smoothly they move; pictures to compare.
+  # (D3031) How the new galaxies move, through Direct3D (no graphics card there): every program of a moving view, how long
+  # it takes to be made and how many pictures it reads; the app moved with the mouse: some minutes.
   galaxy:
     if: github.event_name == 'workflow_dispatch' && inputs.check == 'galaxy'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install packages
+        run: npm ci
+      - name: Build
+        run: node scripts/build.mjs
+      - name: Every program of a moving view
+        timeout-minutes: 8
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/programs.ts all
+        env:
+          B9_ANGLE: d3d11
+      - name: A small galaxy moved with the mouse in the app, every frame whole
+        if: ${{ !cancelled() }}
+        timeout-minutes: 9
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page above,side,close
+        env:
+          B9_ANGLE: d3d11
+          B9_LOOK: tiny
+          B9_MAP: 958x560
+          B9_QUICK: -5
+      - name: The same as the app has it there
+        if: ${{ !cancelled() }}
+        timeout-minutes: 7
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page-as-it-is above
+        env:
+          B9_ANGLE: d3d11
+          B9_LOOK: tiny
+          B9_MAP: 958x560
+          B9_KEEP: 0
+      - name: Keep the times and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: The new galaxies moving, through Direct3D (Windows)
+          path: e2e/output/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # (D3030) The new galaxies through Direct3D alone: how long each of their programs takes to be made and how many
+  # pictures it reads, the times from a click to the finished picture, how smoothly they move; pictures to compare.
+  galaxy-made:
+    if: github.event_name == 'workflow_dispatch' && inputs.check == 'galaxy-made'
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -83,7 +131,7 @@ jobs:
           retention-days: 14
 
   windows:
-    if: github.event_name != 'workflow_dispatch' || (inputs.check != 'globe' && inputs.check != 'galaxy')
+    if: github.event_name != 'workflow_dispatch' || (inputs.check != 'globe' && inputs.check != 'galaxy' && inputs.check != 'galaxy-made')
     runs-on: windows-latest
     # (About an hour: the galaxy's interface test alone takes some 20 minutes on a machine without a graphics card, D436.)
     timeout-minutes: 120

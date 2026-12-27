@@ -2268,6 +2268,9 @@ export class GalaxyVolume {
     // (finished, it counts as many samples as a finished picture of today's looks: the tests wait for those)
     return r && { ...r, samples: r.done ? DETAIL.work.samples : r.samples, close: 0, ...(held ? { held } : {}) };
   }
+  /** (D3031) Whether the map's galaxy moves, every frame of the screen a picture of its own; and whether it has the one for this frame already (galaxy6-view.ts). */
+  get lively6(): boolean { return this.ok && !!this.six?.lively; }
+  get early6(): boolean { return this.ok && !!this.six?.early; }
   /** (D3030) The map at rest asks this in place of a frame while its galaxy of look 6 is made (`View6.waits`): so long till it is to ask again (ms); 0: a frame is wanted. */
   waits(now = performance.now()): number {
     // (one of the looks before that gives way to a picture made beside it has nothing new; its frames would only take that picture's time)

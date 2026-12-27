@@ -187,14 +187,15 @@ export const threaded = (h: Held6): boolean => !!h.lifted && !h.lifted.high;
 export const THREADED = (l: Lifted6): string => `#define THREADS\n${threadParts(l)}`;
 /** The rays' program for a galaxy with tints. */
 const TINTED = '#define TINTED\n';
-/** The rays' program for this galaxy (`deep`: a moving view's). */
-export const raysText = (h: Held6, deep: boolean, lifted?: Veil6 | null): string => withParts(deep ? RAYS_DEEP_FS : GLSL.RAYS_FS, parts(h, lifted) + (h.tint ? TINTED : '') + (deep && lifted && threaded(h) ? THREADED(h.lifted!) : ''));
+/** The rays' program for this galaxy (`deep`: a moving view's), and the parts of it that this galaxy has. */
+export const raysParts = (h: Held6, deep: boolean, lifted?: Veil6 | null): string => parts(h, lifted) + (h.tint ? TINTED : '') + (deep && lifted && threaded(h) ? THREADED(h.lifted!) : '');
+export const raysText = (h: Held6, deep: boolean, lifted?: Veil6 | null): string => withParts(deep ? RAYS_DEEP_FS : GLSL.RAYS_FS, raysParts(h, deep, lifted));
 /** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures; `soft`: through the foundation alone. */
 export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic; /** (D3031) A moving view's: how deep lies what one sees there; from the side, how much dust is before some places of its way. */ deep?: Pic; before?: Pic }, o: { shift?: number; lifted?: Veil6 | null; soft?: boolean; /** (D3031) How wide a ray is (units; not given: as far as the next is off). */ wide?: number } = {}): PhotoJob {
   const threads = !!out.deep && !!o.lifted && threaded(h), fs = raysText(h, !!out.deep, o.lifted);
   const gl = card.gl, f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), one = 1 / FULL_LIGHT, [dim, dimIn] = dimOf(f), pink = one * look.gas * f.print.pink * dim, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
   const values: Values = {
-    ...spaceValues(h, e, look, o.lifted), ...(o.wide ? { u_least: o.wide } : {}), ...(out.deep ? { u_long: (globalThis as any).LIVE?.long ?? (o.lifted ? 2 : 1.4) } : {}), ...(threads ? threadValues(h.lifted!, o.wide ?? perPixel(e)) : {}), ...eyeValues(e), u_light: h.light, u_haze: h.haze, ...(h.tint ? { u_tint: h.tint } : {}), u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
+    ...spaceValues(h, e, look, o.lifted), ...(o.wide ? { u_least: o.wide } : {}), ...(out.deep ? { u_long: o.lifted ? 2 : 1.4 } : {}), ...(threads ? threadValues(h.lifted!, o.wide ?? perPixel(e)) : {}), ...eyeValues(e), u_light: h.light, u_haze: h.haze, ...(h.tint ? { u_tint: h.tint } : {}), u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
     u_left: row(left.sooner?.old ?? [left.old]), u_less: row(left.sooner?.aged ?? [left.aged]), u_sooner: left.sooner?.law ?? [0, 1, 0],
     u_in: times(old.inner, one * dim), u_out: times(old.outer, one * dim), u_body: times(old.bulge, one * look.core * dimIn), u_heart: times(old.bulge, f.heart[0] * one * look.core * dimIn),
     ...ownValues(card, f.own), ...(f.own ? { u_ballIn: times(BALL.inner, PALER(dimIn), one * look.core * dimIn), u_ballOut: times(BALL.outer, PALER(dimIn), one * look.core * dimIn), u_haloLit: times(BALL.halo, one * look.core * dimIn), u_thick: f.own.side.thick, u_thickLit: REDDER(f.own.side.thick), u_slab: SLAB + bendMost(f.own.side) + 1.5 * (f.own.side.flare - 1) } : {}),

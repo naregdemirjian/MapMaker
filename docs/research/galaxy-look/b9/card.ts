@@ -21,10 +21,10 @@ try {
     for (const [name, v] of Object.entries(VIEWS)) {
       const cams = (n: number): number[][] => Array.from({ length: n }, (_, i) => [v[0], v[1] - 2.33 * (i + 1), v[2], v[3], v[4], 0, 0]);
       await p.evaluate((c) => (window as any).rest(c), [...v, 0, 0] as any); say(`${name}: at rest`);
-      const whole: string[] = []; for (const pace of (process.env.B9_PACES ?? '0,1,2,3,4,5,6,7').split(',').map(Number)) { const t = await p.evaluate(([c, k]) => { (window as any).LIVE = { pace: k }; return (window as any).fast(c); }, [cams(60), pace] as const) as { ms: number; page: number }; whole.push(`${pace}: ${t.ms.toFixed(1)} ms (the page ${t.page.toFixed(1)})`); }
+      const whole: string[] = []; for (const pace of (process.env.B9_PACES ?? '0,1,2,3,4,5,6,7').split(',').map(Number)) { const t = await p.evaluate(([c, k]) => { (window as any).pace(k); return (window as any).fast(c); }, [cams(60), pace] as const) as { ms: number; page: number }; whole.push(`${pace}: ${t.ms.toFixed(1)} ms (the page ${t.page.toFixed(1)})`); }
       say(`${name}, whole frames by pace: ${whole.join(' · ')}`);
       if (name === 'low' || (name === 'close' && px !== '1916x1118')) continue;
-      const parts = await p.evaluate(([c, times]) => { (window as any).LIVE = { pace: 2 }; return (window as any).parts(c, times); }, [cams(16), angle ? 6 : 1] as const) as Array<{ part: string; ms: number }>;
+      const parts = await p.evaluate(([c, times]) => { (window as any).pace(2); return (window as any).parts(c, times); }, [cams(16), angle ? 6 : 1] as const) as Array<{ part: string; ms: number }>;
       say(`${name}, part by part (pace 2), ${parts.reduce((a, x) => a + x.ms, 0).toFixed(1)} ms in all: ${parts.map((x) => `${x.part} ${x.ms.toFixed(2)}`).join(' · ')}`);
     }
     say(`the galaxy: ${JSON.stringify((await p.evaluate(() => (window as any).now()) as any).state?.times)}`); await p.close();

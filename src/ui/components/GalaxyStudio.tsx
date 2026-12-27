@@ -782,6 +782,10 @@ function Picture({ g, camera, onCamera, radius, label, brush }: { g: GalaxySetti
   const path = sv && outline.pts.length >= 4 ? Array.from({ length: outline.pts.length / 2 }, (_, i) => sv.project([outline.pts[i * 2], outline.pts[i * 2 + 1], 0])).filter((q): q is [number, number, number] => !!q).map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ') : '';
   const [state, setState] = useState({ samples: 0, done: false, waiting: false, quick: false, held: false });
   const drag = useRef<{ x: number; y: number } | null>(null);
+  // (D3031) The camera as the hand has it by now, drawn in the very next frame of the screen: the studio itself follows when it comes to it (`sent`: what it has yet to give back), and no step of the pointer is lost meanwhile.
+  const hand = useRef({ now: camera, given: camera, sent: [] as Camera[] }).current, wake = useRef<() => void>(() => {});
+  if (hand.given !== camera) { hand.given = camera; const i = hand.sent.indexOf(camera); hand.sent = i < 0 ? [] : hand.sent.slice(i + 1); if (i < 0) hand.now = camera; }
+  const move = (c: Camera): void => { hand.now = c; hand.sent.push(c); wake.current(); onCamera(c); };
   useLayoutEffect(() => {
     const el = box.current!;
     const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
@@ -800,11 +804,12 @@ function Picture({ g, camera, onCamera, radius, label, brush }: { g: GalaxySetti
     const dpr = window.devicePixelRatio || 1, W = Math.round(size.w * dpr), H = Math.round(size.h * dpr);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     const ctx = c.getContext('2d')!;
-    const v = makeSpaceView(camera, size.w, size.h, radius, false, galaxyLens(g));
-    const look = appearanceOf(g.appearance), t0 = performance.now();
-    let raf = 0, live = true, first = true;
+    const look = appearanceOf(g.appearance);
+    let raf = 0, live = true, first = true, of: Camera | null = null, v: ReturnType<typeof makeSpaceView> | null = null, t0 = 0;
+    const ask = (): void => { raf ||= requestAnimationFrame(frame); };
     const frame = () => {
-      if (!live) return;
+      raf = 0; if (!live) return;
+      const cam = hand.now; if (cam !== of || !v) { of = cam; v = makeSpaceView(cam, size.w, size.h, radius, false, galaxyLens(g)); t0 = performance.now(); }
       // (The volume asked for each frame: after a card reset it is made again, and the picture shown meanwhile stays: D900.)
       const vv = galaxyVolume();
       if (vv !== vol) first = true;
@@ -819,11 +824,12 @@ function Picture({ g, camera, onCamera, radius, label, brush }: { g: GalaxySetti
       // big picture being made meanwhile.
       const next = { samples: r?.samples ?? 0, done: !!r?.done, waiting: performance.now() - t0 > 1000, quick: !!r && r.shown < 1, held: !!r?.held };
       setState((was) => (was.samples === next.samples && was.done === next.done && was.waiting === next.waiting && was.quick === next.quick && was.held === next.held ? was : next));
-      if (!r?.done) raf = requestAnimationFrame(frame);
+      if (!r?.done) ask();
     };
-    raf = requestAnimationFrame(frame);
-    return () => { live = false; cancelAnimationFrame(raf); };
-  }, [g, camera, size.w, size.h, radius]);
+    wake.current = ask; ask();
+    return () => { live = false; cancelAnimationFrame(raf); if (wake.current === ask) wake.current = () => {}; };
+  }, [g, size.w, size.h, radius]);
+  useEffect(() => { wake.current(); }, [camera]);
   const max = DETAIL.work.samples;
   const word = state.done ? 'Finished picture' : state.held ? 'Quick picture (the sharp one waits)' : state.quick ? 'Quick picture' : state.samples ? 'Sharpening…' : 'Drawing…';
   // (D909) While a render or poster is made, the sharp picture waits for it; the quick picture follows the dials.
@@ -837,14 +843,14 @@ function Picture({ g, camera, onCamera, radius, label, brush }: { g: GalaxySetti
           if (brush) { if (e.button !== 0) return; stroke.current = { pts: [], sent: performance.now() }; paintMove(e.clientX, e.clientY); return; }
           drag.current = { x: e.clientX, y: e.clientY };
         }}
-        onPointerMove={(e) => { if (brush) { paintMove(e.clientX, e.clientY); return; } const d = drag.current; if (!d) return; onCamera(orbitCamera(camera, e.clientX - d.x, e.clientY - d.y)); drag.current = { x: e.clientX, y: e.clientY }; }}
+        onPointerMove={(e) => { if (brush) { paintMove(e.clientX, e.clientY); return; } const d = drag.current; if (!d) return; move(orbitCamera(hand.now, e.clientX - d.x, e.clientY - d.y)); drag.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={(e) => {
           drag.current = null;
           const st = stroke.current;
           if (brush && st) { paintMove(e.clientX, e.clientY, true); stroke.current = null; setOutline((o) => ({ ...o, pts: [] })); brush.onStroke(st.pts); }
         }}
         onPointerLeave={() => { if (brush && !stroke.current) setOutline({ at: null, pts: [] }); }}
-        onWheel={(e) => onCamera({ ...camera, zoom: Math.max(-3, Math.min(8, camera.zoom - Math.sign(e.deltaY) * 0.25)) })} />
+        onWheel={(e) => move({ ...hand.now, zoom: Math.max(-3, Math.min(8, hand.now.zoom - e.deltaY / 400)) })} />
       {!state.done && !state.quick && state.waiting && <div className="gs-progress" data-testid="gs-progress"><i style={{ width: `${Math.min(100, (state.samples / max) * 100)}%` }} /></div>}
       <div className="gs-status" data-testid="gs-status" data-done={state.done ? '1' : '0'} data-quick={state.quick ? '1' : '0'} data-held={state.held ? '1' : '0'} title={tip}>{word}</div>
       {brush && <svg className="gs-brush" width={size.w} height={size.h} aria-hidden="true" data-testid="gs-brush">

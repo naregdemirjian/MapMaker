@@ -25,6 +25,9 @@ export const MOVES: Record<string, { from?: (c: Cam) => Cam; at: (c: Cam, t: num
   wheel: { at: (c, t) => [c[0], c[1], c[2] + 0.25 * Math.floor(1 + t * 12), ...c.slice(3)] as Cam, keep: [10, 25, 40] },
   out: { from: (c) => [c[0], c[1], 2.4, ...c.slice(3)] as Cam, at: (c, t) => [c[0], c[1], c[2] - 0.25 * Math.floor(1 + t * 12), ...c.slice(3)] as Cam, keep: [10, 25, 40] },
   close: { from: (c) => [50, c[1], 2.4, 14000, 9000, 0, 0], at: drag(300, 40), keep: [15, 30, 45] },
+  // a turn that is let go of after a third of a second: the last frame of it, and those after
+  stop: { at: (c, t) => drag(400, 60)(c, Math.min(t, 1 / 3)), keep: [18, 19, 20, 22, 24, 26, 28, 32, 36, 44] },
+  stopside: { from: (c) => [4, c[1], 0.3, ...c.slice(3)] as Cam, at: (c, t) => drag(400, 0)(c, Math.min(t, 1 / 3)), keep: [18, 19, 20, 22, 24, 26, 28, 32, 36, 44] },
 };
 const [into, whose = 'milkyway', which = 'turn', size = 'tiny', px = '1916x1118'] = process.argv.slice(2), [W, H] = px.split('x').map(Number), home = process.env.B9_HOME ?? '/tmp/b9-home', page = 'http://127.0.0.1:4591/';
 mkdirSync(into, { recursive: true });

@@ -5,6 +5,7 @@
 // framing it sets the shot's still camera, as on other maps.
 import { MAP_DRAG_TYPE, linkDropped } from '../own-maps.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useLiveMap, store, type MenuItem } from '../store.ts';
 import { controlsKey } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -206,6 +207,9 @@ export function SpaceView() {
     const c = canvasRef.current; window.clearTimeout(laterAsked.current);
     // (Paused while the Galaxy Studio is open over it: the graphics card draws one galaxy at a time, D489.)
     if (!c || !s.world || s.dialog === 'galaxy-studio') return;
+    // (D3031) A galaxy that moves is drawn once for every frame of the screen: with the pointer's step, or without one in the frame itself; not a second time after it.
+    const soon = (): void => { frameAsked.current ||= requestAnimationFrame(() => { frameAsked.current = 0; const vol = volumeOk ? galaxyVolume() : null; if (vol?.early6) soon(); else if (vol?.lively6) flushSync(() => force((n) => n + 1)); else force((n) => n + 1); }); };
+    if (volumeOk && galaxyVolume()?.early6) { soon(); return; }
     const dpr = (window.devicePixelRatio || 1) * s.viewSettings.resolution;
     const W = Math.round(size.w * dpr), H = Math.round(size.h * dpr);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
@@ -236,7 +240,7 @@ export function SpaceView() {
     // ((D3030) And then only if there is something new, or the line at the foot is due.)
     const ask = (): void => { const due = coming === null && !!comingFrom.current && performance.now() - comingFrom.current >= 1000, ms = due ? 0 : galaxyVolume()?.waits() ?? 0; if (ms) laterAsked.current = window.setTimeout(ask, ms); else force((n) => n + 1); };
     if (lv && !lv.done && lv.later) laterAsked.current = window.setTimeout(ask, lv.later);
-    else if (lv && !lv.done && !frameAsked.current) frameAsked.current = requestAnimationFrame(() => { frameAsked.current = 0; force((n) => n + 1); });
+    else if (lv && !lv.done) soon();
     // The box being drawn with the Star systems tool.
     const d = drag.current;
     if (d.kind === 'box') {
