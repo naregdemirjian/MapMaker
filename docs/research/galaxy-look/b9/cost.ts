@@ -1,4 +1,4 @@
-// (D3032) What each program of a moving view costs a graphics card (cost-page.ts): for GitHub's Mac (B9_ANGLE=metal), or this machine without a card (to try the tool).
+// (D3033) What each program of a moving view costs a graphics card (cost-page.ts): for GitHub's Mac (B9_ANGLE=metal), or this machine without a card (to try the tool).
 //   node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/cost.ts [tiny|whole] [file for the table]
 import { build } from 'esbuild';
 import { chromium } from 'playwright';

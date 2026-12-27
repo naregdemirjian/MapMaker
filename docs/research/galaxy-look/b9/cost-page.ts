@@ -1,4 +1,4 @@
-// (D3032) The page of cost.ts: what each program of a moving view, and some ways it might be made, cost a graphics card.
+// (D3033) The page of cost.ts: what each program of a moving view, and some ways it might be made, cost a graphics card.
 import './moving-page.ts';
 import { FACE_FS, FLAT_FS, LOW_FS, BETWEEN_FS, SMOOTH_FS } from '../../../../src/space/galaxy6-live-light.ts';
 import { STARS_FS, STARS_VS } from '../../../../src/space/galaxy6-live-glsl.ts';

@@ -1,4 +1,4 @@
-// Look 6 while the camera moves (D3032): the programs by which each frame of a moving view is as the picture at rest has it,
+// Look 6 while the camera moves (D3033): the programs by which each frame of a moving view is as the picture at rest has it,
 // from nothing but the galaxy: no frame before it is asked. What makes a ray dear is the dust, fine as a pixel; the light
 // about it is smooth. So the light is gathered by few rays, apart by how much of it lies before the dust's layer, within and
 // behind it; and the dust, from above, is looked up for every pixel where its ray goes through that layer. From the side,
