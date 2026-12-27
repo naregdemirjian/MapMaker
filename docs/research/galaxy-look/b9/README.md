@@ -56,3 +56,23 @@ of each movement; the worst of them, for the light's mean and the fine structure
 
 What a coarser pace costs, turned from above (fine structure, alike): a ray for every 16th pixel 0.89, 0.91; every 36th 0.87, 0.90; every 64th 0.83, 0.88; the picture 0.8 as large each way 0.59, 0.75, 0.66 as large 0.49, 0.67,
 half as large 0.34, 0.52. So size is saved on last. After letting go, from a coarse pace: the third full-size frame is alike 0.80 from above and 0.41 from the side, the eighth 0.84 and 0.52; the finished picture then passes in.
+
+**On GitHub's machines** (27 December). *The Mac* (Apple's own graphics through Metal, a share of a small card; run 52168062309, the last code; a galaxy of *Make one now*, whole, 1,916 x 1,118 points; all at the coarsest pace, the picture 0.45
+as large each way). A usual movement of the mouse, then the fastest. Two runs of the same code may differ by half: these machines are shared. The code before made 0 to 1 pictures of the galaxy a second there, and was finished 8 to over 20 s after letting go.
+
+| | the page's frames a second | the galaxy's | there after the hand (ms) | let go: as large as at rest after (s) | finished after (s) | Retina: the page's | the galaxy's | after the hand | as large | finished |
+|---|---|---|---|---|---|---|---|---|---|---|
+| from above | 54, 59 | 45, 58 | 38, 34 | 0.10, 0.07 | 1.1, 1.0 | 55, 58 | 51, 59 | 38, 33 | 0.09, 0.16 | 2.0, 1.7 |
+| low (14 degrees) | 55, 58 | 48, 60 | 38, 24 | 0.06, 0.08 | 1.5, 1.2 | 58, 58 | 50, 51 | 40, 38 | 0.10, 0.09 | 2.2, 2.1 |
+| from the side (4 degrees) | 60, 60 | 59, 53 | 31, 36 | 0.10, 0.08 | 1.7, 1.8 | 57, 59 | 38, 34 | 55, 62 | 0.13, 0.09 | 4.0, 3.4 |
+| close in | 60, 58 | 61, 56 | 20, 23 | 0.07, 0.11 | 1.4, 1.3 | 57, 56 | 56, 42 | 30, 42 | 0.05, 0.10 | 3.1, 3.0 |
+| moved sideways | 59, 58 | 61, 59 | 20, 20 | 0.03, 0.04 | 1.3, 1.6 | 60, 59 | 57, 56 | 31, 30 | 0.14, 0.10 | 2.4, 1.9 |
+| zoomed in and out | 56 | 52 | 63 | 0.07 | 1.0 | 60 | 57 | 73 | 0.16 | 1.6 |
+| the shot editor | 51 | 51 | 30 | 0.07 | 1.9 | 54 | 47 | 43 | 0.11 | 2.0 |
+| the studio | 59 | 57 | 22 |  |  | 58 | 56 | 22 |  |  |
+| the studio while the galaxy is made | 60 | 49 | 29 |  |  | 56 | 44 | 25 |  |  |
+
+*Windows* (Direct3D, no graphics card at all; run 52164273534): it takes all 55 programs of a moving view, none wrong, at most 15 pictures each, 17.7 s for all of them. The net there: the page 33 to 43 frames a second, no border.
+
+*What the Mac alone showed*: a row of stars stood black through the heart, from the side. The one cell at the galaxy's exact middle, in the picture of how high its gas stands, holds no number on Apple's cards (`warped`, `galaxy6-glsl.ts`, asks there for
+the angle of a point). A moving view is safe from it now; the finished picture shows it as some white dots in the heart from the side, as it did before this step (`b9-3-*.jpg` is from that Mac).

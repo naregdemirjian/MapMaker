@@ -3,6 +3,41 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3031 (27 December 2026): a galaxy that moves is a true picture in every frame (step 9)
+
+**Why.** The user, 27 December, on their own Mac: "whenever I move the mouse around, it looks like a flat plain until I stop moving the camera. And if I move quick enough, I see black borders around the edges of the frame", "almost at a few frames per second", "it feels delayed"; and "seamless without loosing quality" (`BRIEF_9.md`; the marks, written before the building, and all tools: `docs/research/galaxy-look/b9/README.md`).
+
+**Before and now** (`b9-1-*.jpg` to `b9-3-*.jpg`: pictures taken during a drag beside the finished one of the very same camera; `b9-film.mp4`: both ways side by side):
+
+| | before | now |
+|---|---|---|
+| **In the pictures** (whole Milky Way, 1,916 x 1,118, played here at the middle pace), turned from above: light off on average, at one place in a hundred (of 255); fine structure alike (1: the same) | 3.3, 13; 0.49 | 1.3, 6; 0.87 |
+| ... turned from the side: the same; things out of their place; not found again | 9.9, 58; 0.04; 95 pixels; 18 % | 1.6, 10; 0.44; 1 pixel; none |
+| ... tilted from above to the side | 25.5, 176; 0.24; 118 pixels; 95 % | 2.4, 17; 0.54; 1 pixel; none |
+| ... drawn away fast: of the picture black | 64 % | none |
+| **GitHub's Mac** (Apple's graphics, a share of a small card), 1 pixel to a point: pictures of the galaxy a second | 0 to 1 | 45 to 62, the page 51 to 60; there 20 to 38 ms after the hand (the wheel 63) |
+| ... after letting go: as large as at rest; the exact finished picture | finished 8 to over 20 s | 0.03 to 0.11 s; 1.0 to 1.9 s |
+| ... 2 pixels to a point (Retina): pictures of the galaxy a second; then as large as at rest, finished | not measured | 34 to 59, the page 51 to 60; 0.05 to 0.16 s; 1.6 to 4.0 s |
+| **Without a graphics card** (here, whole galaxy): frames a second, turning; zooming | 20; 18 | 31; 39 |
+
+**What was wrong**, by measuring. A moving picture was a job of many parts, in slices, each waited for, its price guessed from times that held our own waiting: so small pictures, and few. Between two of them the last one lay as a flat sheet just as large as the window. The map drew the galaxy a second time after every frame; the studio lost the pointer's steps while it drew. Without a card the map drew the same view three to four times between two steps of the hand, and waited each time for all the card had been given.
+
+**What was done.**
+- *A true picture for every frame of the screen, on a graphics card* (`galaxy6-live*.ts`): a ray for every 4th to 64th pixel, with its depth; what the frames before saw is carried by that depth to where it lies now and set right by the new rays; up to two million stars, brightest first, out of lists laid once on the card, each at its place and height behind its own dust; a developing of its own. All in one piece; nothing in it counted, measured or waited for.
+- *As fine as the card can* (`galaxy6-live-pace.ts`): a frame's cost is counted beforehand and set right by the card's own times; nine paces, size saved on last; at most two frames under way. A card is judged at rest, by frames nobody sees, and called too slow only when four looks one after the other say so (one hitch had made GitHub's Mac "too slow" for good; its Windows machine, without a card, was "quick" with a picture that has no stars yet). What the next movement needs is made ready at rest too.
+- *Let go*: up to eight frames as large as the picture at rest, their rays added up; then the finished picture passes in over the same view.
+- *Without a card, or on one too slow* (`galaxy6-net.ts`): the last picture lies on a net in space, by how deep each thing in it lies, a small picture of all the galaxy behind it: solid for turns of some degrees, never a border. A step of the hand is shown first, the work goes on after it.
+- *The page*: the map draws once for a frame of the screen and takes the galaxy's frame without a copy; the studio follows the hand by itself. Slices at rest hold as much as they are meant to (a Mac's clock had made them ten times too small). Help's computer test tells the moving numbers too.
+- *Black patches from the side, on Apple's cards alone*: a row of stars through the heart stood black till the view rested. For the galaxy's exact middle the program that lays how high the gas stands asks an angle, which a point has not: there no number comes of it, a ray through it brings dust that is none, and half the old with half the new keeps that for good. A star whose rays bring none keeps the dust it had, and none is drawn with one (`B9_HOLES` finds such numbers): in the Mac's frames no black block is left (up to 10,359 in one before).
+
+**Tried, not kept.** Fine dust read straight from the maps at every pixel (glittering specks). A ray's own pixel set wholly (rows of dots). Rays 4 by 4 from the side. More stars, or a ray for every pixel, for a sharper view from the side: no more alike. The dust before each star told by the frame's rays from above too. The net covering by how much galaxy each knot has. The far sky left out where it is dimmed (its brightest stars blink). A coarser pace for Retina: by then the page's own share is the larger. Without a card: work ahead of every frame, or at once after it (fewer steps of the hand).
+
+**The same pictures at rest, to the last byte**: nine galaxies in three views, small, and the whole Milky Way and one like M51 in three views at 1,916 x 1,118, taken with the code before and with this one: every one the same; and after any movement, on the net or in whole frames (browser test, part `moving`).
+
+**Checked.** Types, all 2,897 Node tests, build; the galaxy's browser test part by part with small galaxies, `moving`, `final`, `drag`, `face`, `lively`, `resume` on the last code. GitHub's Mac (Metal, run 52168062309, the last code): the table. GitHub's Windows (Direct3D, no graphics card, run 52164273534): it takes all 55 programs of a moving view, none wrong, at most 15 pictures each; its net 33 to 43 frames a second, no border. **Shared files touched**: `SpaceView.tsx` (a frame of a moving galaxy asked for once), `mac.yml`, `windows.yml` (the run `galaxy` is about moving now, `galaxy-made` the one of D3030).
+
+**Not good enough, said plainly.** *From the side and low down* the finest dust is alike 0.3 to 0.5 while it moves, for a mark of 0.7 (more than two tries). *GitHub's Mac* takes the coarsest pace, 0.45 as large each way: the right galaxy, softer while it moves; on a better card finer. **Not known**: the user's own card and any real Windows card (Help's computer test tells it). *The last fineness* after letting go takes 1 to 4 s there, not half a second; the first picture as large as at rest is well under it. *A session's first movement* is coarser for a quarter of a second. *Without a card*, turned fast from the side or low down, things stand up to 55 pixels off; the studio while a galaxy is made 16 frames a second (20 to 25 before). *The far sky* dims while a view turns, as before (D3011). **Found, not touched**, for the picture at rest was to stay as it is: on Apple's cards the *finished* picture from the side has some white dots in its heart, before this step too, from that same middle; the mend is one line in `warped` (`galaxy6-glsl.ts`: no angle asked where the warp is nought) and should leave every other place as it is (reckoned, not tried).
+
 ## D3030 (26 December 2026): the new galaxies made fast, no picture the worse for it (step 8, first part)
 
 **Why.** The user, 22 December: "Quality and aesthetic is #1 priority. Performance is second highest priority"; now its turn, and no picture may lose by it (`BRIEF_8.md`). All here is measured without a graphics card; GitHub's machines wait for the user's leave.
