@@ -989,9 +989,11 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 2, undefined, { polling: 500 });
     await page.evaluate(([g, c]) => (window as any).__mapmaker.galaxyFinalStart(g, c, 256, 160, 2), [MW, camS] as const);
-    // (look 6's map is finished by now and asks for no more frames; in use the render's or the poster's job tells it)
-    if (LOOK6) await page.evaluate(() => (window as any).__mapmaker.store.notify());
+    // (look 6's map is finished by now and asks for no more frames; in use the render's or the poster's job tells it, four
+    // times a second: the render may wait first till the map's own small picture gives the galaxy back)
+    const told = Date.now(); if (LOOK6) await page.evaluate(() => { const w = window as any; w.__told = setInterval(() => w.__mapmaker.store.notify(), 250); });
     await page.getByTestId('galaxy-held').waitFor({ timeout: 10000 });
+    if (LOOK6) { console.log(`  (the map says that it waits ${Date.now() - told} ms after the render was asked for)`); await page.evaluate(() => clearInterval((window as any).__told)); }
     assert.equal(await page.getByTestId('galaxy-held').textContent(), 'A render is being made · the 3D view waits');
     assert.ok(((await page.evaluate(() => (window as any).__mapmaker.galaxyVolume()?.drawn?.samples)) ?? 0) >= 2, 'the map keeps its picture meanwhile');
     await h.screenshot('final-map-waits');
