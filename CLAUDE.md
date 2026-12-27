@@ -87,7 +87,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **City maps** (design D387 to D389, `docs/CITY_MAPS_PLAN.md`): steps C0 to C6 done (D390–D427); since then
   speed, part exports, its test `e2e/city-maps.e2e.ts` (D428–D431). Real cities: `docs/research/city-maps/real/`.
 - **The globe** (D443 to D448; overhaul D1000 to D1254, `docs/research/globe/overhaul/PLAN.md`): done. Clouds stay
-  still (the user, 25 December). 60 fps first. 16 pictures a program at most (D437; the build's `check: globe`).
+  still (25 December). 60 fps first. 16 pictures a program at most (D437; the build's `check: globe`).
 - **Views and links (the user, 11 December; plan D438, built D439 to D442, `docs/VIEWS_AND_LINKS_PLAN.md`)**: a view is a way to see a
   map (the View button, top right: map, terrain, globe) and changes nothing of it; the globe is a view, not a studio.
   Maps connect only by links the user makes, **any map to any map** (D450; a right click on a map: rename, copy,
