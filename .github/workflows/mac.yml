@@ -11,13 +11,55 @@ on:
     branches: ['claude/**']
     paths: ['.github/workflows/mac.yml']
   workflow_dispatch:
+    inputs:
+      check:
+        description: "What to run: everything and the installers; or only the new galaxies through Metal, timed"
+        type: choice
+        options: [everything, galaxy]
+        default: everything
 
 concurrency:
   group: mac-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # (D3030) The new galaxies through Metal alone: as windows.yml's, on the Mac's own graphics.
+  galaxy:
+    if: github.event_name == 'workflow_dispatch' && inputs.check == 'galaxy'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install packages
+        run: npm ci
+      - name: Build
+        run: node scripts/build.mjs
+      - name: The new galaxies through Metal, timed
+        timeout-minutes: 45
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b8/measure.ts card
+        env:
+          B8_ANGLE: metal
+      - name: Their pictures, beside the same drawn without a graphics card
+        if: ${{ !cancelled() }}
+        timeout-minutes: 35
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b8/pictures.ts card e2e/output/b8-pictures
+        env:
+          B8_ANGLE: metal
+      - name: Keep the times and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: The new galaxies through Metal (Mac)
+          path: e2e/output/
+          if-no-files-found: ignore
+          retention-days: 14
+
   mac:
+    if: github.event_name != 'workflow_dispatch' || inputs.check != 'galaxy'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:

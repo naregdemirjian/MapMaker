@@ -82,7 +82,7 @@ export function spaceScene(settings: SpaceSettings | null, t: Instant, onLoad?: 
     const rings = Array.from({ length: Math.floor(R / step + 1e-9) }, (_, i) => ({ r: step * (i + 1), label: `${(step * (i + 1)).toLocaleString('en-GB')} light-years` }));
     // (A held system's realm reaches about half way to its neighbours.)
     const systems = Math.max(1, g.cat.stars.filter((s) => s.minor).length);
-    return { cat: g.cat, radius: R, rings, axisLabel: null, unit: 'ly', dust: g.dust, galaxy: settings.galaxy, armNames: g.arms, dropLines: false, realmReach: Math.max(R / 200, (0.9 * R) / Math.sqrt(systems)), middle: [0, 0, 0], atlas: { home: g.model.home, homeName: g.cat.byId.get(0)?.name ?? 'Sun', ...(draws6(settings.galaxy) ? { clear: true } : {}) } };
+    return { cat: g.cat, radius: R, rings, axisLabel: null, unit: 'ly', get dust() { return g.dust; }, galaxy: settings.galaxy, armNames: g.arms, dropLines: false, realmReach: Math.max(R / 200, (0.9 * R) / Math.sqrt(systems)), middle: [0, 0, 0], atlas: { home: g.model.home, homeName: g.cat.byId.get(0)?.name ?? 'Sun', ...(draws6(settings.galaxy) ? { clear: true } : {}) } };
   }
   const planets = exoplanetsNow(onLoad);
   return { cat: nearbyStarsNow(onLoad), radius: settings?.radiusLy ?? 50, unit: 'ly', planets: planets ? hostsOf(planets) : undefined };

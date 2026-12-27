@@ -146,3 +146,13 @@ function square(a: Float32Array, w: number, h: number, by: number): Float32Array
   };
   return one(one(a, w, 1, h, w), h, w, w, 1);
 }
+
+/** A picture (W by H pixels) made `by` times smaller about its middle, w by h: each pixel the mean of all it covers (their colour by how much of it there is, where some are see-through). */
+export function shrunk(px: Uint8Array | Uint8ClampedArray, W: number, H: number, w: number, h: number, by: number): Uint8ClampedArray<ArrayBuffer> {
+  // (one way, then the other: which pixels each new one covers, and how much of them)
+  const covers = (n: number, N: number): Array<[number, number][]> => Array.from({ length: n }, (_, i) => { const a = (N - n * by) / 2 + i * by, b = a + by, out: [number, number][] = []; for (let k = Math.max(Math.floor(a), 0); k < Math.min(Math.ceil(b), N); k++) { const part = Math.min(k + 1, b) - Math.max(k, a); if (part > 1e-6) out.push([k, part]); } return out; });
+  const across = covers(w, W), down = covers(h, H), rows = new Float32Array(4 * w * H), out = new Uint8ClampedArray(4 * w * h);
+  for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) { let r = 0, g = 0, b = 0, a = 0; for (const [i, f] of across[x]) { const k = 4 * (y * W + i), o = f * px[k + 3]; r += o * px[k]; g += o * px[k + 1]; b += o * px[k + 2]; a += o; } const k = 4 * (y * w + x); rows[k] = r; rows[k + 1] = g; rows[k + 2] = b; rows[k + 3] = a; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let r = 0, g = 0, b = 0, a = 0; for (const [j, f] of down[y]) { const k = 4 * (j * w + x); r += f * rows[k]; g += f * rows[k + 1]; b += f * rows[k + 2]; a += f * rows[k + 3]; } const k = 4 * (y * w + x); if (a) { out[k] = r / a; out[k + 1] = g / a; out[k + 2] = b / a; out[k + 3] = a / (by * by); } }
+  return out;
+}

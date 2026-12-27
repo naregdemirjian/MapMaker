@@ -45,7 +45,7 @@ export type Maps6 = Record<'plan' | 'sheet' | 'more' | 'lights' | 'bends', Float
  * The processor's part: the births, from the gas as it is and that of the older ages. `early`: a group's gas is there (the
  * first's as it is; the older ones' by PAST_AGES), so that its clusters may be worked out while the card goes on.
  */
-export interface Work6 { births: (now: GasMap, past: readonly GasMap[]) => Promise<Clusters6 | M.Born6> | Clusters6 | M.Born6; early?: (group: number, gas: GasMap) => void; /** The births of this very galaxy, made before (a card lost and regained). */ known?: M.Born6; /** (D3023) Its own births are known, and only what is painted by hand is another: its gas is not asked for. */ own?: true }
+export interface Work6 { births: (now: GasMap, past: readonly GasMap[]) => Promise<Clusters6 | M.Born6> | Clusters6 | M.Born6; early?: (group: number, gas: GasMap) => void; /** The births of this very galaxy, made before (a card lost and regained). */ known?: M.Born6; /** (D3023) Its own births are known, and only what is painted by hand is another: its gas is not asked for. */ own?: true; /** (D3030) The rest of its part. */ beside?: M.Beside6 }
 
 /** A stage of a making: its name, its part of the whole (as measured), its jobs, worked out when it is reached: so pictures are taken only when needed. */
 type Stage6 = [string, number, () => MakeJob[]];
@@ -145,7 +145,7 @@ export class Making6 extends Staged6 {
       // (D3023: by no stroke is the rest of the galaxy to grow darker or brighter, so the camera sets itself by the galaxy without them)
       ...(s.strokes ? [['bare', 0.06, () => {
         const own = born.mine ?? born, small = smallerGas(card, () => gas, N), b = bare!; b.gas = keep(small.pic); b.haze = little();
-        return [...spots({ ...list, young: own.young }), M.gasJob(card, s, ground(), a, { broad, holes, light }, gas, o.ly), ...small.jobs, ...M.hazeJobs(card, s, more, b.gas, list, own.born, faintest, b.haze, o.ly, (w) => { b.glow = w.glow; }, undefined, undefined, own)];
+        return [...spots({ ...list, young: own.young }), M.gasJob(card, s, ground(), a, { broad, holes, light }, gas, o.ly), ...small.jobs, ...M.hazeJobs(card, s, more, b.gas, list, own.born, faintest, b.haze, o.ly, (w) => { b.glow = w.glow; }, undefined, undefined, own, work.beside)];
       }] as Stage6] : []),
       // (D3023: what is painted by hand is laid when the births have been told from the galaxy's own gas: it changes none of
       // them. Where gas is lifted above the layer hangs on the galaxy's own dust alone too: so its picture is made first)
@@ -163,11 +163,14 @@ export class Making6 extends Staged6 {
       }],
       ['haze', 0.05, () => {
         haze = keep(card.pic(wide, wide, gl.RGBA16F, true));
-        return M.hazeJobs(card, s, more, gas, list, born.born, faintest, haze, o.ly, (w) => { glow = w.glow; dust = w.dust; }, kept, lain && { laid: lain, own: bare!.gas! });
+        return M.hazeJobs(card, s, more, gas, list, born.born, faintest, haze, o.ly, (w) => { glow = w.glow; dust = w.dust; }, kept, lain && { laid: lain, own: bare!.gas! }, undefined, work.beside);
       }],
       ['clouds', 0.01, () => {
-        const small = card.pic(CLOUDS, CLOUDS, gl.R16F, false);
-        return [M.meanJob(card, gas, 3, small), ...M.broughtBack(card, small, (v) => { card.free(small); clouds = keep(card.pic(CLOUDS, CLOUDS, gl.R16F, true, M.cloudWidths(s, v, CLOUDS).map((x) => x * o.ly))); })];
+        const small = card.pic(CLOUDS, CLOUDS, gl.R16F, false); let seen: Float32Array | null = null;
+        return [
+          M.meanJob(card, gas, 3, small), ...M.broughtBack(card, small, (v) => { card.free(small); seen = v; }),
+          ...card.meanwhile(() => { const v = seen!; seen = null; return (work.beside ?? M.HERE).clouds(s, v, CLOUDS); }, (v) => { clouds = keep(card.pic(CLOUDS, CLOUDS, gl.R16F, true, v.map((x) => x * o.ly))); }),
+        ];
       }],
       ['made', 0, () => {
         this.made = { ly: o.ly, half: EXT * o.ly, unit: s.unit, gas, clouds, light: smooth, haze, faintest, list, glow, born: born.born, warp: M.discWarp(s), more, dust, ...(mine ? { mine } : {}), ...(kept ? { kept } : {}), ...(lain ? { lain } : {}), ...(bare ? { bare } : {}), births: born, close: o.close ? { wings, wide: diffuse, deep: deeply, broad, mean: a.mean, power: a.power, meanBy: M.meanBy(s, N) } : null };

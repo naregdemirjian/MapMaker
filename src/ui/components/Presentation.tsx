@@ -897,7 +897,7 @@ function SizeEstimate({ shot, passes, estimateKey, onEstimate }: { shot: ShotSet
     let idle = 0;
     const run = () => {
       if (stale || (!passes.length && !isVideoFormat(shot.format)) || !s.world || !s.engine) return;
-      estimateExportBytes(s.world, s.engineFor(shot.branch), shot, passes).then((bytes) => { if (!stale) onEstimate({ key: estimateKey, bytes }); }, () => undefined);
+      estimateExportBytes(s.world, s.engineFor(shot.branch), shot, passes, 1, () => stale).then((bytes) => { if (!stale) onEstimate({ key: estimateKey, bytes }); }, () => undefined);
     };
     const timer = window.setTimeout(() => {
       if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(run, { timeout: 2500 });

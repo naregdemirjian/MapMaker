@@ -70,6 +70,8 @@ void main() {
   o = vec4((middle(x, textureLod(u_sheet, x / 40.0 + 0.5, 0.0)) + warped(x, length(x))) * u_ly, deepOf(b) * u_ly, 0.0, 1.0);
 }`;
 /** A piece in cells twice as wide, for rays that stand further apart. */
+/** (D3030) A piece's gas cut out of that of all the whole view's pieces. */
+export const CUT_FS = `${HEAD}uniform sampler2D u_from; uniform ivec2 u_at; out vec4 o; void main() { o = vec4(texelFetch(u_from, ivec2(gl_FragCoord.xy) + u_at, 0).x, 0.0, 0.0, 0.0); }`;
 export const HALF_FS = `${HEAD}
 precision highp sampler2DArray; uniform sampler2DArray u_from; uniform int u_layer; out vec4 o;
 void main() { ivec2 p = 2 * ivec2(gl_FragCoord.xy); o = 0.25 * (texelFetch(u_from, ivec3(p, u_layer), 0) + texelFetch(u_from, ivec3(p + ivec2(1, 0), u_layer), 0) + texelFetch(u_from, ivec3(p + ivec2(0, 1), u_layer), 0) + texelFetch(u_from, ivec3(p + 1, u_layer), 0)); }`;

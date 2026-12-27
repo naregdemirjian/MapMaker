@@ -106,5 +106,10 @@ test('the computer test\'s times turned into the studio\'s: every slice within i
   assert.match(says({ finished: { seconds: 14.2, over: false } })[0], /^A new galaxy's finished picture about 14 s after you let go, a soft one at once; one of a galaxy made before the new look about 5\.2 s after$/);
   assert.match(says({ finished: { seconds: 14.2, over: false } })[1], /^  A new galaxy at \d+ x \d+, from letting go of a dial to its finished picture: about 14 s$/);
   assert.match(says({ finished: { seconds: 120, over: true } })[0], /^A new galaxy's finished picture more than 2 minutes after/);
+  // (D3030) And, where they were timed, when its other pictures are there, how long its programs took, how smoothly it turns.
+  const all = { seconds: 11.2, over: false, first: 0.42, shapes: 2.3, programs: 3.4, turning: 58.6 };
+  assert.match(says({ finished: all })[0], /^A new galaxy's finished picture about 11 s after you let go, a soft one after 0\.4 s, 59 pictures a second as you turn it; one of a galaxy made before the new look about 5\.2 s after$/);
+  assert.match(says({ finished: all })[1], /to its finished picture: a soft picture after 0\.4 s, all its shapes after 2\.3 s, about 11 s; its drawing programs were 3\.4 s in the making, the first time; turned, 59 new pictures a second$/);
+  assert.match(says({ finished: { seconds: 120, over: true, first: 1.4, shapes: 38 } })[1], /: a soft picture after 1\.4 s, all its shapes after 38 s, more than 2 minutes$/);
   assert.match(says({})[0], /^A new kind of part about 0\.4 s here, a new shape about 0\.2 s, the picture sharp about 5\.2 s after you let go$/);
 });

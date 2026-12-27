@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
 import type { Instant } from '../core-time/index.ts';
 import { basemapFor, drawSpaceFrame, frameSetup, galaxySmallReady, passDefsFor, preloadShot, shotFrame, shotPasses, terrainFor, type ExportPassDef } from '../presentation/export-driver.ts';
 import { draws6 } from '../space/galaxy6-view-on.ts';
+import { galaxyVolume } from '../space/galaxy-volume.ts';
 import { posterCamera } from '../presentation/poster.ts';
 import { defaultShot, type ShotSettings } from '../presentation/sequence.ts';
 import { shotLooksAt, shotWorld } from '../presentation/shot-looks.ts';
@@ -111,7 +112,7 @@ async function next(): Promise<void> {
   // (While history or a shot plays, nothing else is drawn.)
   if (document.hidden || store.playing || store.historyPlay.on) { soon(1000); return; }
   const due = [...wants.values()].filter((w) => w.seen && looked.has(w.key) && kept.get(w.key)?.stamp !== stampOf(w.of) && !waits(w)), fresh = due.find((w) => !kept.has(w.key)), w = fresh ?? due[0];
-  if (!w) return;
+  if (!w) { if ([...wants.values()].some((q) => q.seen && comes(q.of))) soon(1000); return; }
   const rested = performance.now() - touched, rest = fresh ? REST : REST_ANEW;
   if (rested < rest) { soon(rest - rested); return; }
   busy = true;
@@ -127,7 +128,9 @@ async function next(): Promise<void> {
 }
 /** Those that could not be drawn as the project stands (its place stays empty, or as it was). */
 const no = new Map<string, string>();
-const waits = (w: Want): boolean => no.get(w.key) === stampOf(w.of) || unopened(w.of);
+const waits = (w: Want): boolean => no.get(w.key) === stampOf(w.of) || unopened(w.of) || comes(w.of);
+/** (D3030) Whether a picture shows the galaxy that the map in front is still making: it is drawn once that is finished, and taken from it (a second galaxy was made for it, a tenth of all the work). */
+function comes(of: PictureOf): boolean { const id = 'space' in of ? of.space : null, space = id && id === store.spaceId ? store.world?.get('map_space', id) : null; return !!space && isSpaceMap(space) && !!galaxyVolume()?.comes6(spaceSettingsOf(space)?.galaxy); }
 
 /** The maps whose ground takes long to make (a planet's, the Earth's past): drawn only once they have been open here. */
 const wasOpen = new Set<string>();

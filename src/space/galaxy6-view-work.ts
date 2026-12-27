@@ -1,15 +1,23 @@
 // Look 6 in the app (D3011): the processor's part of a galaxy's making, done by the app's workers so that the map goes on
 // meanwhile (planet/worker/tasks.ts; ui/galaxy-workers.ts hands them over): its foundation; the clusters of two groups of
 // ages at a time, each as soon as the card has brought its gas back; all of them gathered, as the card takes them.
-import { AGES, birthGround, gathered, groundFor, groupBorn, type BirthGround, type Clusters6, type GasMap, type Group6 } from './galaxy6-births.ts';
+import { olderParts, type OlderParts } from './galaxy-older.ts';
+import type { GalaxySettings } from './galaxy.ts';
+import { AGES, birthGround, gathered, groundFor, groupBorn, oneIn, type BirthGround, type Clusters6, type GasMap, type Group6 } from './galaxy6-births.ts';
 import type { Course6 } from './galaxy6-courses.ts';
-import { between } from './galaxy6-fields.ts';
-import { foundation6, type Foundation6 } from './galaxy6-foundation.ts';
-import { packed, type Born6, unpacked } from './galaxy6-make.ts';
+import { between, KEPT_SIDE } from './galaxy6-fields.ts';
+import { foundation6, type Foundation6, GROUND_PARTS, type GroundPart, type GroundParts } from './galaxy6-foundation.ts';
+import { type Beside6, cloudWidths, gleanedIn, type Gleaned, packed, type Born6, unpacked } from './galaxy6-make.ts';
 import type { Maps6, Work6 } from './galaxy6-making.ts';
+import { clustersGiven, clusterTable } from './galaxy6-light.ts';
+import { skyDirections, skyGiven, skyKnown, skyOf } from './galaxy6-photo-sky.ts';
+import { strayedGiven, strayedTable } from './galaxy6-photo-stars.ts';
 import type { Make6 } from './galaxy6-settings.ts';
+import { BROWSER, type Cells } from './galaxy6-shelf.ts';
+import { measured, shrunk } from './galaxy6-view-eye.ts';
 import { softLot, softTop, type SoftMaps6 } from './galaxy6-soft.ts';
 import { paintedClusters, starry, withPainted } from './galaxy6-touches.ts';
+import { wispBody } from './galaxy6-wisps.ts';
 
 /** Numbers at half their length, as the card keeps its pictures (to the nearest, a half to the even one): half the memory, and nothing to work out as they go to the card. */
 export function halves(a: Float32Array): Uint16Array {
@@ -26,7 +34,7 @@ export function halves(a: Float32Array): Uint16Array {
 
 /** A foundation as it travels and is kept: the card's maps, and what the births ask of it. */
 export interface Kept6 extends Maps6 { ask: Pick<BirthGround, 'n' | 'may' | 'height' | 'ringed'> }
-type Ground = { s: Make6; courses: readonly Course6[]; cells: number };
+type Ground = { s: Make6; courses: readonly Course6[]; cells: number; given?: GroundParts };
 /** How high a galaxy's gas stands: asked for where stars are painted by hand (D3023). */
 type High = Pick<BirthGround, 'n' | 'height'>;
 /** A galaxy's own clusters and those painted beside them, as the card takes them. */
@@ -34,7 +42,12 @@ const listed = (s: Make6, own: Clusters6, high?: High): Born6 => packed(s, high 
 const mapsOf = (f: Foundation6): Maps6 => ({ plan: halves(f.plan), sheet: halves(f.sheet), more: halves(f.more), lights: halves(f.lights), bends: halves(f.bends) });
 /** What the workers can be asked: all plain numbers and lists. */
 export const GALAXY6_TASKS = {
-  galaxy6Ground: (a: Ground): Kept6 => { const f = foundation6(a.s, a.courses, a.cells); return { ...mapsOf(f), ask: groundFor(f) }; },
+  galaxy6Ground: (a: Ground): Kept6 => { const f = foundation6(a.s, a.courses, a.cells, a.given); return { ...mapsOf(f), ask: groundFor(f) }; },
+  // (D3030: a part of it by itself, for a finished galaxy's: what the rest asks of it; what is a map of the card's already, but for rings laid by hand, which change the old light's; how high the cold gas lies)
+  galaxy6Part: (a: Ground & { part: GroundPart }): { given: Array<Float32Array | null>; map?: Uint16Array; high?: Float32Array } => {
+    const given: Array<Float32Array | null> = [...GROUND_PARTS[a.part](a.s, a.courses, a.cells)], one = given[0]; if (!one || (a.part !== 'light' && a.part !== 'sheets') || (a.part === 'light' && a.s.rings?.length)) return { given };
+    given[0] = new Float32Array(0); return { given, map: halves(one), ...(a.part === 'sheets' ? { high: oneIn(one, 0) } : {}) };
+  },
   // (D3020: the studio's soft picture's: its foundation; what hangs on the lot alone)
   galaxy6Soft: (a: Ground): Omit<SoftMaps6, 'uneven'> => { const f = foundation6(a.s, a.courses, a.cells); return { ...mapsOf(f), top: softTop(a.s, f), ...(f.born ? { born: { map: halves(f.born), mean: f.born.reduce((t, v) => t + v, 0) / f.born.length, most: f.born.reduce((t, v) => Math.max(t, v), 0) } } : {}) }; },
   galaxy6Lot: (a: { lot: number }): Uint16Array[] => softLot(a.lot).map(halves),
@@ -42,7 +55,22 @@ export const GALAXY6_TASKS = {
   galaxy6Gather: (a: { s: Make6; groups: Group6[]; high?: High }): Born6 => listed(a.s, gathered(a.s, a.groups), a.high),
   // (D3023: the same galaxy with other strokes: its own clusters are the ones it had)
   galaxy6Paint: (a: { s: Make6; had: Born6; high?: High }): Born6 => listed(a.s, unpacked(a.had), a.high),
+  // (D3030: what the page did itself between two of the card's pictures, and stood still for: the haze's light weighed, how wide its pink clouds are, how bright it is from a height; a small picture made out of a larger one)
+  galaxy6Haze: (a: { s: Make6; hand: number; a: Float32Array }): Gleaned => gleanedIn(a.s, a.hand, a.a),
+  galaxy6Clouds: (a: { s: Make6; glow: Float32Array; n: number }): Float32Array => cloudWidths(a.s, a.glow, a.n),
+  galaxy6Bright: (a: { of: Parameters<typeof measured> }): ReturnType<typeof measured> => measured(...a.of),
+  galaxy6Shrunk: (a: { of: Parameters<typeof shrunk> }): ReturnType<typeof shrunk> => shrunk(...a.of),
+  // (D3030: what every galaxy with finer pieces needs once; a part of a finished galaxy laid away on this computer, of a picture's four numbers a cell the first `few`, at half their length; parts fetched)
+  galaxy6Wisps: (_: object): Uint8Array => wispBody(),
+  galaxy6Tables: (_: object): { stars: ReturnType<typeof clusterTable>; strayed: ReturnType<typeof strayedTable> } => ({ stars: clusterTable(), strayed: strayedTable() }),
+  galaxy6Sky: (a: ReturnType<typeof skyOf>): Float32Array => skyDirections(a.lot, undefined, a.stars),
+  // (D3030: the processor's part of a galaxy of a look before look 6)
+  galaxyOlder: (a: { g: GalaxySettings; stars: number; clusters: boolean; front: boolean }): OlderParts => olderParts(a.g, a.stars, a.clusters, a.front),
+  galaxy6Lay: async (a: { name: string; cells: Cells; few: number }): Promise<number> => { const v = a.few ? halves(firstOf(a.cells as Float32Array, a.few)) : a.cells; await BROWSER.put(a.name, v); return v.byteLength; },
+  galaxy6Fetch: (a: { names: readonly string[] }): Promise<Array<Cells | undefined>> => Promise.all(a.names.map((n) => BROWSER.get(n) as Promise<Cells | undefined>)),
 };
+/** Of four numbers a cell the first few. */
+function firstOf(a: Float32Array, few: number): Float32Array { if (few === 4) return a; const out = new Float32Array((a.length / 4) * few); for (let i = 0, o = 0; i < a.length; i += 4) for (let c = 0; c < few; c++) out[o++] = a[i + c]; return out; }
 type Tasks6 = typeof GALAXY6_TASKS;
 /** Has a worker do a task (`signal`: no longer wanted; `gently`: then let it finish, the worker being worth more warm). */
 export type Run6 = (task: string, args: unknown, signal?: AbortSignal, gently?: boolean) => Promise<unknown>;
@@ -51,13 +79,34 @@ export type Run6 = (task: string, args: unknown, signal?: AbortSignal, gently?: 
 const here: Run6 = async (task, args) => (GALAXY6_TASKS[task as keyof Tasks6] as (a: unknown) => unknown)(args);
 let run: Run6 = here;
 export function workGalaxies6With(f: Run6 | null): void { run = f ?? here; }
-async function ask<K extends keyof Tasks6>(task: K, args: Parameters<Tasks6[K]>[0], signal?: AbortSignal, gently = true): Promise<ReturnType<Tasks6[K]>> {
-  try { return await run(task, args, signal, gently) as ReturnType<Tasks6[K]>; }
-  catch (e) { if (signal?.aborted || run === here) throw e; return here(task, args) as Promise<ReturnType<Tasks6[K]>>; }
+async function ask<K extends keyof Tasks6>(task: K, args: Parameters<Tasks6[K]>[0], signal?: AbortSignal, gently = true): Promise<Awaited<ReturnType<Tasks6[K]>>> {
+  try { return await run(task, args, signal, gently) as Awaited<ReturnType<Tasks6[K]>>; }
+  catch (e) { if (signal?.aborted || run === here) throw e; return here(task, args) as Promise<Awaited<ReturnType<Tasks6[K]>>>; }
 }
+/** (D3030) Lays a part of a galaxy away on this computer, and how many bytes it has there; fetches some. */
+export const askLay = (a: { name: string; cells: Cells; few: number }): Promise<number> => ask('galaxy6Lay', a);
+export const askFetch = (a: { names: readonly string[] }): Promise<Array<Cells | undefined>> => ask('galaxy6Fetch', a);
+export const BESIDE: Beside6 = { haze: (s, hand, a) => ask('galaxy6Haze', { s, hand, a }), clouds: (s, glow, n) => ask('galaxy6Clouds', { s, glow, n }) };
+export const askShrunk = (...of: Parameters<typeof shrunk>): Promise<ReturnType<typeof shrunk>> => ask('galaxy6Shrunk', { of });
+export const askBright = (...of: Parameters<typeof measured>): Promise<ReturnType<typeof measured>> => ask('galaxy6Bright', { of });
+let wisps: Promise<Uint8Array> | null = null;
+/** (D3030) The wisps' body (galaxy6-wisps.ts), worked out once: a second of the page's own time until then. */
+export const askWisps = (): Promise<Uint8Array> => (wisps ??= ask('galaxy6Wisps', {}).catch((e: unknown) => { wisps = null; throw e; }));
+/** (D3030) The processor's part of a galaxy of a look before look 6. */
+export const askOlder = (g: GalaxySettings, stars: number, clusters: boolean, front: boolean): Promise<OlderParts> => ask('galaxyOlder', { g, stars, clusters, front });
+let tables: Promise<void> | null = null;
+/** (D3030) What every galaxy's light is reckoned from, worked out once beside the page; and the sky about a galaxy of this lot. */
+export const askTables = (): Promise<void> => (tables ??= ask('galaxy6Tables', {}).then((t) => { clustersGiven(t.stars); strayedGiven(t.strayed); }, () => { tables = null; }));
+export const askSky = (...of: Parameters<typeof skyOf>): Promise<void> => { const s = skyOf(...of); return skyKnown(s) ? Promise.resolve() : ask('galaxy6Sky', s).then((D) => skyGiven(s, D), () => {}); };
 
-/** A galaxy's foundation, `cells` a side (a finished galaxy's takes seconds: one no longer wanted is stopped). */
-export const askGround = (s: Make6, courses: readonly Course6[], cells: number, signal?: AbortSignal): Promise<Kept6> => ask('galaxy6Ground', { s, courses, cells }, signal, cells <= 512);
+/** A galaxy's foundation, `cells` a side. (D3030) A finished galaxy's takes seconds: its parts are worked out by as many workers as are free, and what hangs on all of them last. (One no longer wanted is left to finish what it is at, under a second: a worker stopped would have to learn everything anew.) */
+export async function askGround(s: Make6, courses: readonly Course6[], cells: number, signal?: AbortSignal, apart = cells > KEPT_SIDE && run !== here): Promise<Kept6> {
+  if (!apart) return ask('galaxy6Ground', { s, courses, cells }, signal);
+  const parts = {} as Record<GroundPart, Awaited<ReturnType<Tasks6['galaxy6Part']>>>, given = {} as GroundParts;
+  await Promise.all((Object.keys(GROUND_PARTS) as GroundPart[]).map(async (part) => { const p = await ask('galaxy6Part', { s, courses, cells, part }, signal); parts[part] = p; given[part] = p.given; }));
+  const got = await ask('galaxy6Ground', { s, courses, cells, given }, signal);
+  return { ...got, sheet: parts.sheets.map!, lights: parts.light.map ?? got.lights, ask: { ...got.ask, height: parts.sheets.high! } };
+}
 /** What hangs on a lot alone, of the last few. */
 const lots = new Map<number, Promise<Uint16Array[]>>();
 function lotOf(lot: number): Promise<Uint16Array[]> {
@@ -76,8 +125,9 @@ export function askSoft(key: string, s: Make6, courses: readonly Course6[], cell
 /** The births of a galaxy with this foundation, for its making. `had`: its own are known, made for other strokes than it has now (D3023). */
 export function birthsWork(s: Make6, ground: Promise<Kept6>, signal?: AbortSignal, had?: Born6): Work6 {
   const gas: GasMap[] = [], pairs: Promise<Group6[]>[] = [], groups = AGES.length - 1, high = async (): Promise<{ high?: High }> => (starry(s) ? { high: await ground.then((f) => ({ n: f.ask.n, height: f.ask.height })) } : {});
-  if (had) return { own: true, births: async () => ask('galaxy6Paint', { s, had, ...(await high()) }, signal) };
+  if (had) return { own: true, beside: BESIDE, births: async () => ask('galaxy6Paint', { s, had, ...(await high()) }, signal) };
   return {
+    beside: BESIDE,
     early: (group, map) => {
       gas[group] = map;
       const from = group - (group & 1), two = Math.min(from + 2, groups);

@@ -76,7 +76,7 @@ export interface Make6 {
   /** Where stars may be born: outer edge, its fade, inner edge, its width, how ragged that is; the clusters. (`most`: how rich the richest complex is, `grow`: how a complex's width grows with its number, a power. The study's pictures had 0, and a `most` of 120: D3013. `strays`: how many young stars strayed from their groups, for one of the middle-aged stars' light, the Milky Way's 1: D3017.) */
   births: {
     out: number; fade: number; from: number; fromW: number; rag: number;
-    clusters: number; power: number; uneven: number; hold: number; pattern: number; own: number; cross: number; shear: number;
+    clusters: number; power: number; uneven: number; hold: number; pattern: number; own: number; cross: number; shear: number; /** (D3030) With a bar longer than usual: its half length, and how firmly what is born at its ends goes round with it (0 to 1). */ bound?: readonly [number, number];
     complexes: number; most: number; rich: number; grow: number; size: number; sub: number; lightOut: readonly [number, number]; light: number; burst: number; burstL: number; strays: number; /** (D3024) How much brighter a ring is than what is born in the galaxy today says (`ringOf`). */ ringLit?: number; /** (D3022) How many stars are born away from every arm, for the most on one; how much gas on an arm gives half of that. */ apart: readonly [number, number]; /** How much of what is older than some twenty million years was never born; the heaviest cluster (1: 64 Suns). */ quiet: number; heavy: number;
     /** (D3024, small galaxies) How far its births lie in a few very unequal regions (galaxy6-regions.ts). */ regions?: number;
     /** (D3024) How deep a burst in the middle stands (units); how much deeper than usual the clusters lie. */ high?: number; deeper?: number;
@@ -209,7 +209,9 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
   if (small > 0) { Object.assign(s.dust, { hole: s.dust.hole * (1 + 5 * small), holeR: s.dust.holeR * (1 + 0.8 * small) }); s.glow.cap *= 1 - 0.5 * small; s.glow.ball *= 1 - 0.85 * small; s.glow.leak = 1 - 0.75 * small; }
   // (D3024) and those few regions, very unequal, hold all its ages: nothing carries the older ones round, they only drift apart; it has hardly any dust to throw light about
   const few = slight(u); if (few > 0) { const b = s.births; Object.assign(b, { regions: few, cross: b.cross * (1 - 0.92 * few), pattern: b.pattern * (1 - 0.6 * few), own: b.own * (1 + 0.6 * few), hold: b.hold * 25 ** few }); s.thrown.share *= 1 - 0.85 * few - 0.1 * small; }
-  if (few > 0) { const [old, young] = thickIn(few); Object.assign(s.light, { depth: s.light.depth * old, midDeep: MID_DEEP * young, youngDeep: YOUNG_DEEP * young }); s.births.deeper = young; s.births.heavy *= 1 + few; s.glow.steep += 0.5 * few; s.glow.gain *= 1 + 1.6 * few * (1 - small); s.sheet.cold *= 1 + 2 * few; s.sheet.warm *= 1 + 2 * few; }
+  if (few > 0) { const [old, young] = thickIn(few); Object.assign(s.light, { depth: s.light.depth * old, midDeep: MID_DEEP * young, youngDeep: YOUNG_DEEP * young }); s.births.deeper = young; s.births.heavy *= 1 + few; s.glow.steep += 0.5 * few; s.glow.gain *= 1 + 1.6 * few * (1 - small);
+    // (D3030) and one that turns so slowly has no settled lane: its dust lies about as deep as its young stars, in loose clouds. From the side it had a great spiral's dark, even, straight line
+    const loose = laws === 'lens' ? 0 : clamp((few - 0.3) / 0.7, 0, 1); s.sheet.cold *= (1 + 2 * few) * 3.1 ** loose; s.sheet.warm *= (1 + 2 * few) * 2.07 ** loose; s.sheet.heave *= 11.7 ** loose; }
   // (its great holes are its shells: galaxy6-foundation.ts)
   if (few > 0) Object.assign(s.dust, { hole: s.dust.hole * (1 - 0.65 * few), holeR: s.dust.holeR * (1 - 0.35 * small * few) });
   if (ragged) {       // no arms, little turning to draw things out, the bar off its middle, births in clumps anywhere, little dust (few metals)
@@ -263,7 +265,7 @@ function shapedBy(s: Make6, h: Shape6, kind: number, birth: number): void {
     // (D3025: one longer than usual reaches where the shades between the arms lie, and has swept them up: hardly any gas is left beside it)
     const long = smooth((h.half / USUAL_HALF - 1) / 1.7); g.swirl *= 1 - long; g.bayGas *= 1 - 0.7 * long;
     // (its arms begin where the stars go round as fast as it does: what was born on them is still there, and no pale fan of it fills the bays, cut off where births end)
-    b.pattern *= 1 - 0.88 * long; b.cross *= 1 - 0.88 * long;
+    b.pattern *= 1 - 0.88 * long; b.cross *= 1 - 0.88 * long; if (long > 0) b.bound = [h.half, long];
     // (and its middle is no larger for it: a slim bar, dark bays)
     if (long > 0) Object.assign(l, { barW: l.barW * (1 - 0.2 * long), boxA: l.boxA * (1 - 0.4 * long), boxB: l.boxB * (1 - 0.35 * long) });
   } else s.bar.angle = h.angle;

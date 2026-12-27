@@ -218,17 +218,21 @@ function periodicNoise(seed: number, period: number): (x: number, y: number, z: 
  * with a second octave; in the second, finer ones. About 0.5 on average.
  */
 export function noiseVolume(size = 64, seed = 5): Uint8Array {
+  const { out, layer } = noiseLayers(size, seed); for (let k = 0; k < size; k++) layer(k); return out;
+}
+/** (D3030) The same, a layer at a time: the whole, and what works one of its layers out. */
+export function noiseLayers(size = 64, seed = 5): { out: Uint8Array; layer: (k: number) => void } {
   const coarse = periodicNoise(seed, 8), finer = periodicNoise(seed + 1, 16), fine2 = periodicNoise(seed + 2, 32);
   const out = new Uint8Array(size * size * size * 2);
-  for (let k = 0; k < size; k++) for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+  const layer = (k: number): void => { for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const x = i / size, y = j / size, z = k / size;
     const a = coarse(x * 8, y * 8, z * 8) * 0.7 + finer(x * 16, y * 16, z * 16) * 0.3;
     const b = finer(x * 16 + 0.5, y * 16 + 0.5, z * 16 + 0.5) * 0.65 + fine2(x * 32, y * 32, z * 32) * 0.35;
     const q = ((k * size + j) * size + i) * 2;
     out[q] = Math.max(0, Math.min(255, Math.round((0.5 + a * 0.75) * 255)));
     out[q + 1] = Math.max(0, Math.min(255, Math.round((0.5 + b * 0.75) * 255)));
-  }
-  return out;
+  } };
+  return { out, layer };
 }
 
 /**

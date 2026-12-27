@@ -72,16 +72,9 @@ export class WispBody {
   }
 }
 
-/** The bytes, once worked out, serve every galaxy. */
-let body: Uint8Array | null = null, making: { b: WispBody; done: number } | null = null;
-/** Works the body out (if that is not yet done) and gives it as a picture on the card. */
-export function wispJobs(card: Card6, then: (p: Pic) => void): MakeJob[] {
-  const { n, high } = WISPS, cells = n * n * high;
-  return [
-    // (two galaxies may be at it by turns: each does what is not yet done)
-    ...(body ? [] : [{ kind: 'births', units: cells, step: 4 * n, weight: 8, draw: (from: number, many: number) => { if (body) return; making ??= { b: new WispBody(), done: 0 }; if (from + many > making.done) { making.b.work(making.done, from + many - making.done); making.done = from + many; } } } satisfies MakeJob]),
-    card.once(() => { if (!body) { body = making!.b.shared(); making = null; } then(card.body(n, high, body)); }),
-  ];
-}
+/** The body's bytes: a second's work, once for every galaxy (galaxy6-view-work.ts has a worker do it, D3030). */
+export const wispBody = (): Uint8Array => { const b = new WispBody(); b.work(0, b.cells); return b.shared(); };
+/** The body as a picture on the card. */
+export const wispJobs = (card: Card6, body: () => Promise<Uint8Array>, then: (p: Pic) => void): MakeJob[] => card.meanwhile(body, (b) => then(card.body(WISPS.n, WISPS.high, b)));
 /** How the programs find a place's wisps (galaxy6-photo-glsl.ts): the turn and one over the width, and where it begins, by the galaxy's lot. */
 export const wispAt = (lot: number): [number, number, number, number] => { const a = 0.5 + (hash(lot, 0, 0, 5200) % 1024) / 1024, s = WISPS.side; return [Math.cos(a) / s, Math.sin(a) / s, (hash(lot, 1, 0, 5200) % 4096) / 4096, (hash(lot, 2, 0, 5200) % 4096) / 4096]; };

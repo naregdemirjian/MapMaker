@@ -17,7 +17,9 @@ import { appearanceOf } from '../../../../src/space/galaxy-look.ts';
 import { summaryOf } from '../../../../src/space/galaxy-design.ts';
 import { GalaxyVolume } from '../../../../src/space/galaxy-volume.ts';
 import { makeSpaceView, spaceCamera } from '../../../../src/space/space-view.ts';
-import { shrunk } from '../../../../src/space/galaxy6-final.ts';
+import { shrunk } from '../../../../src/space/galaxy6-view-eye.ts';
+import { Near6 } from '../../../../src/space/galaxy6-near.ts';
+import { foundation6 } from '../../../../src/space/galaxy6-foundation.ts';
 import { trialDesign, type Trial } from '../b4/trial.ts';
 import { variations } from '../../../../src/space/galaxy-starts.ts';
 
@@ -57,4 +59,4 @@ async function smallOf(o: Trial, lat: number, lon: number, zoom: number, W: numb
 }
 /** Lets go of the app's engine (each asking brings the code anew, and with it another). */
 const smallDone = (): void => { (app as any)?.gl.getExtension('WEBGL_lose_context')?.loseContext(); app = null; };
-Object.assign(B, { smallOf, smallDone, radiusOf, shrunk, trialDesign, variations, K, kept, pieces, photographed, png, liftedFor, freeLifted: (l: any) => freeLifted(B.card, l) });
+Object.assign(B, { Near6, foundation6, smallOf, smallDone, radiusOf, shrunk, trialDesign, variations, K, kept, pieces, photographed, png, liftedFor, freeLifted: (l: any) => freeLifted(B.card, l) });

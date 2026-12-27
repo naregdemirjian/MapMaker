@@ -170,10 +170,10 @@ export async function faceLater(spaceId: string, rests: () => boolean): Promise<
   const one = `${projectId} ${spaceId} ${shape}`; if (facesComing.has(one)) return; facesComing.add(one);
   try {
     const same = (): boolean => { const g = now(); return !!g && galaxyShapeKey(g) === shape; };
-    // (The map goes first: all of its galaxy, then its picture at rest, waited for two minutes at most: a view that is turned on and on never rests.)
+    // (The map goes first: all of its galaxy, then its picture at rest, then (D3030) the galaxy kept on this computer; waited for two minutes at most: a view that is turned on and on never rests.)
     for (let whole = 0; same(); await new Promise((r) => setTimeout(r, 1000))) {
       if (galaxyVolume()?.finished6(now()!) === false) continue;
-      whole ||= performance.now(); if (rests() || performance.now() - whole > 120_000) break;
+      whole ||= performance.now(); if ((rests() && !galaxyVolume()?.lays6(now()!)) || performance.now() - whole > 120_000) break;
     }
     const g = now(), face = g && same() ? await galaxyFace(g, spaceId) : null;
     if (face && same() && face !== now()!.design?.face && !store.savingStopped && !store.lookingOnly) store.execute((w) => cmd.setGalaxyFace(w, spaceId, face));

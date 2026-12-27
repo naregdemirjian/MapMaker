@@ -51,40 +51,85 @@ const pushedOf = (N: number, lot: number, wander: number): readonly [Float32Arra
   return [x, y, placesOf(x, y).box] as const;
 });
 
-/** `N`: cells a side (a draft's fewer: the same fields, their finest waves left out). */
-export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): Foundation6 {
-  const n2 = N * N, g = s.gas, lot = s.lot * 1000, hR = s.scale, half = s.bar.half, cb = Math.cos(s.bar.angle), sb = Math.sin(s.bar.angle), f32 = (): Float32Array => new Float32Array(n2);
-  const plan = new Float32Array(n2 * 4), sheet = new Float32Array(n2 * 4), more = new Float32Array(n2 * 4), lights = new Float32Array(n2 * 4), [X, Y, R, box] = cellsOf(N), still: Places = { x: X, y: Y, box };
+/** What a line holds between two of its points; a second line's share laid over a first one's. */
+const on = (a: Float64Array, i: number, t: number): number => a[i] + (a[i + 1] - a[i]) * t;
+const add = (a: Float32Array, c: number, v: number): void => { a[c] = Math.max(a[c], v) * 0.6 + (a[c] + v) * 0.4; };
+/** How far out a cell lies in the disc of gas, which is lopsided. (A lopsided disc has its own middle; what lies about the bar and where the arms begin goes by the galaxy's.) */
+function farOut(s: Make6, N: number, slow: Float32Array): (c: number) => number {
+  const g = s.gas, [X, Y, R] = cellsOf(N), cl = Math.cos(g.lopAt), sl = Math.sin(g.lopAt), [gx, gy] = g.at, aside = gx !== 0 || gy !== 0;
+  return (c) => { let x = X[c], y = Y[c], r = R[c]; if (aside) { x -= gx; y -= gy; r = Math.sqrt(x * x + y * y) + 1e-4; } return r / (1 + (g.lop * (x * cl + y * sl)) / r + 0.05 * slow[c]); };
+}
+/**
+ * (D3030) What of a foundation takes long and hangs on nothing else of it. Each can be worked out beside the others, by a
+ * worker of its own, and is given to the rest (galaxy6-view-work.ts, `askGround`): a finished galaxy's, a million cells, is
+ * there in half the time, the same to the last bit. The longest first.
+ */
+export const GROUND_PARTS = {
+  /** The gas the arms gather, and how far they draw it to their lanes. It does not follow the courses to the letter: the places are pushed about a little, as by great eddies. */
+  arms(s: Make6, courses: readonly Course6[], N: number): Float32Array[] {
+    const g = s.gas, [wx, wy, box] = pushedOf(N, s.lot * 1000, g.wander), pushed: Places = { x: wx, y: wy, box }, Sg = new Float32Array(N * N), DX = new Float32Array(N * N), DY = new Float32Array(N * N);
+    for (const k of courses) {
+      const [nx, ny] = sideways(k.x, k.y, k.n), w = k.wide;
+      for (let i = 0; i < k.n; i++) if (nx[i] * k.x[i] + ny[i] * k.y[i] < 0) { nx[i] = -nx[i]; ny[i] = -ny[i]; }          // outward
+      nearLine(k.x, k.y, k.n, Math.min(5, Math.max(7 * g.laneFall * w, 1.2)), pushed, (c, i, t, d) => {
+        const px = wx[c], py = wy[c], qx = on(k.x, i, t), qy = on(k.y, i, t), off = g.laneOff * w;
+        // a sharp rise on the side the gas comes in from (the lane), a slow fall behind it
+        const u = (px * px + py * py >= qx * qx + qy * qy ? d : -d) + off, v = on(k.gas, i, t);
+        if (v > 0) add(Sg, c, v * (u < 0 ? Math.exp(-0.5 * (u / (g.laneIn + 0.06 * w)) ** 2) : g.laneShare * Math.exp(-u / (0.2 * g.laneFall * w)) + (1 - g.laneShare) * Math.exp(-u / (g.laneFall * w))));
+        if (d > 2) return;
+        // the arms' own flow draws gas to that inner edge, never past it
+        const ax = on(nx, i, t), ay = on(ny, i, t), e = (px - qx) * ax + (py - qy) * ay + off, side = e < 0 ? 0 : 1, a = -e * g.laneC[side] * on(k.lane, i, t) * Math.exp(-Math.abs(e) / (g.laneW[side] * (0.6 + 0.5 * w)));
+        DX[c] += a * ax; DY[c] += a * ay;
+      });
+    }
+    return [Sg, DX, DY];
+  },
+  /** The old light's map; the slow field that makes the disc uneven, and how unevenly gas is lifted. */
+  light(s: Make6, courses: readonly Course6[], N: number): Float32Array[] {
+    const n2 = N * N, lot = s.lot * 1000, cells = N / (2 * EXT), l = s.light, [X, Y, R, box] = cellsOf(N), still: Places = { x: X, y: Y, box }, So = new Float32Array(n2), map = new Float32Array(n2 * 4);
+    for (const k of courses) nearLine(k.x, k.y, k.n, Math.min(5, 4 * k.wideOld), still, (c, i, t, d) => add(So, c, on(k.old, i, t) * Math.exp(-0.5 * (d / k.wideOld) ** 2)));
+    const [slow, uneven] = keptFields(N, lot + 91, near(12), several([0.6, 14], [0.2, 5])), [mottle, patch] = keptFields(N, lot + 301, several([0.7, 1.6], [0.6, 0.5], [0.4, 0.15]), several([0.75, 0.9], [0.66, 0.35])), far = farOut(s, N, slow);
+    // The old stars' weak wave on the arms, against its own ring; the mottling of those of middle age, no finer than their layer is deep.
+    const wave = soften(So, N, 0.3 * cells), young = soften(So, N, 0.25 * cells);
+    for (let c = 0; c < n2; c++) {
+      const w = Math.fround(far(c)), out = smooth((l.armOut[0] - w) / l.armOut[1]); wave[c] = 1 + l.arm * Math.min(wave[c] * out, 1.4);
+      young[c] = Math.exp(-w / (l.midLength * s.scale) + l.mottleOwn * mottle[c]) * smooth((23 - w) / 14) * (1 + l.midArm * Math.min(young[c] * out, 1.4));
+    }
+    const ringWave = rings(wave, R, 20, 5), ringYoung = rings(young, R, 20, 5); for (let c = 0; c < n2; c++) young[c] /= Math.max(ringYoung(R[c]), 1e-9);
+    const mot = soften(young, N, l.mottleSoft * cells), ca = Math.cos(l.ragAt), sa = Math.sin(l.ragAt);
+    for (let c = 0, o = 0; c < n2; c++, o += 4) { const r = R[c]; map[o] = wave[c] / Math.max(ringWave(r), 1e-6); map[o + 1] = (0.8 * (X[c] * ca + Y[c] * sa)) / r + uneven[c]; map[o + 2] = mot[c]; }
+    return [map, slow, patch];
+  },
+  /** The lanes on the bar (how much gas, how they draw it), and the dust that spirals into the heart. */
+  inner(s: Make6, _: readonly Course6[], N: number): Array<Float32Array | null> {
+    const [X, Y, , box] = cellsOf(N), [much, dx, dy] = s.gas.barGas > 0 ? barLanes(s, { x: X, y: Y, box }) : [null, null, null];
+    return [much, dx, dy, s.gas.heart > 0 ? heart(s, N)[0] : null];
+  },
+  /** The gas's sheets, and how deep they are; how the stirring wanders. */
+  sheets(s: Make6, _: readonly Course6[], N: number): Float32Array[] {
+    const n2 = N * N, lot = s.lot * 1000, own = s.sheet, [, , R] = cellsOf(N), map = new Float32Array(n2 * 4), deep = new Float32Array(n2);
+    const [stir, deeper] = keptFields(N, lot + 64, near(2), near(1.5)), [a, b] = keptFields(N, lot + 81, several([0.88, 1.5], [0.45, 0.6], [0.15, 0.25]), several([0.88, 1.2], [0.45, 0.5], [0.15, 0.22]));
+    let depth = 0; for (let c = 0; c < n2; c++) depth += deep[c] = Math.exp(own.vary * deeper[c]); depth /= n2;
+    for (let c = 0, o = 0; c < n2; c++, o += 4) { const up = 1 + own.flare * smooth((R[c] - 8) / 8), h = deep[c] / depth; map[o] = own.heave * up * a[c]; map[o + 1] = own.cold * up * h; map[o + 2] = own.heave * up * (0.5 * a[c] + 0.87 * b[c]); map[o + 3] = own.warm * up * h; }
+    return [map, stir];
+  },
+  /** The long shades between the arms. */
+  shade(s: Make6, _: readonly Course6[], N: number): Float32Array[] { const [X, Y, , box] = cellsOf(N); return [shades(s, { x: X, y: Y, box })[0]]; },
+};
+export type GroundPart = keyof typeof GROUND_PARTS;
+export type GroundParts = Record<GroundPart, ReadonlyArray<Float32Array | null>>;
 
-  // The arms. The gas does not follow the courses to the letter: the places are pushed about a little, as by great eddies.
-  const [wx, wy, pushedBox] = pushedOf(N, lot, g.wander), pushed: Places = { x: wx, y: wy, box: pushedBox }, So = f32(), Sg = f32(), DX = f32(), DY = f32(), add = (a: Float32Array, c: number, v: number): void => { a[c] = Math.max(a[c], v) * 0.6 + (a[c] + v) * 0.4; };
-  for (const k of courses) {
-    const [nx, ny] = sideways(k.x, k.y, k.n), w = k.wide, mix = (a: Float64Array, i: number, t: number): number => a[i] + (a[i + 1] - a[i]) * t;
-    for (let i = 0; i < k.n; i++) if (nx[i] * k.x[i] + ny[i] * k.y[i] < 0) { nx[i] = -nx[i]; ny[i] = -ny[i]; }          // outward
-    nearLine(k.x, k.y, k.n, Math.min(5, 4 * k.wideOld), still, (c, i, t, d) => add(So, c, mix(k.old, i, t) * Math.exp(-0.5 * (d / k.wideOld) ** 2)));
-    nearLine(k.x, k.y, k.n, Math.min(5, Math.max(7 * g.laneFall * w, 1.2)), pushed, (c, i, t, d) => {
-      const px = wx[c], py = wy[c], qx = mix(k.x, i, t), qy = mix(k.y, i, t), off = g.laneOff * w;
-      // a sharp rise on the side the gas comes in from (the lane), a slow fall behind it
-      const u = (px * px + py * py >= qx * qx + qy * qy ? d : -d) + off, v = mix(k.gas, i, t);
-      if (v > 0) add(Sg, c, v * (u < 0 ? Math.exp(-0.5 * (u / (g.laneIn + 0.06 * w)) ** 2) : g.laneShare * Math.exp(-u / (0.2 * g.laneFall * w)) + (1 - g.laneShare) * Math.exp(-u / (g.laneFall * w))));
-      if (d > 2) return;
-      // the arms' own flow draws gas to that inner edge, never past it
-      const ax = mix(nx, i, t), ay = mix(ny, i, t), e = (px - qx) * ax + (py - qy) * ay + off, side = e < 0 ? 0 : 1, a = -e * g.laneC[side] * mix(k.lane, i, t) * Math.exp(-Math.abs(e) / (g.laneW[side] * (0.6 + 0.5 * w)));
-      DX[c] += a * ax; DY[c] += a * ay;
-    });
-  }
+/** `N`: cells a side (a draft's fewer: the same fields, their finest waves left out). `given`: parts worked out before (their numbers are changed; a map of theirs that would only come back as it is may be empty). */
+export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND, given: Partial<GroundParts> = {}): Foundation6 {
+  const n2 = N * N, g = s.gas, lot = s.lot * 1000, hR = s.scale, half = s.bar.half, cb = Math.cos(s.bar.angle), sb = Math.sin(s.bar.angle), f32 = (): Float32Array => new Float32Array(n2), part = (name: GroundPart): Float32Array[] => (given[name] ?? GROUND_PARTS[name](s, courses, N)) as Float32Array[];
+  const plan = new Float32Array(n2 * 4), more = new Float32Array(n2 * 4), [X, Y, R, box] = cellsOf(N), still: Places = { x: X, y: Y, box }, [Sg, DX, DY] = part('arms'), [lights, slow, patch] = part('light'), [sheet, stir] = part('sheets');
 
   // The disc's gas: lopsided, its rim ragged, thinning out before the map ends; in complexes, here rich, there nearly empty.
-  const [rag, lumps] = keptFields(N, lot + 92, several([1, 3], [0.15, 1]), near(4)), [slow, uneven] = keptFields(N, lot + 91, near(12), several([0.6, 14], [0.2, 5])), [cloud, inner] = keptFields(N, lot + 401, several([0.8, 1.8], [0.6, 0.7]), several([1, 1.5], [0.7, 0.5]));
-  const Rw = f32(), Rr = f32(), sig = f32(), [shade] = shades(s, still), cl = Math.cos(g.lopAt), sl = Math.sin(g.lopAt);
-  // (a lopsided disc has its own middle; what lies about the bar and where the arms begin goes by the galaxy's)
-  const [gx, gy] = g.at, aside = gx !== 0 || gy !== 0, Ri = aside ? f32() : Rr;
+  const [rag, lumps] = keptFields(N, lot + 92, several([1, 3], [0.15, 1]), near(4)), [cloud, inner] = keptFields(N, lot + 401, several([0.8, 1.8], [0.6, 0.7]), several([1, 1.5], [0.7, 0.5]));
+  const Rw = f32(), Rr = f32(), sig = f32(), [shade] = part('shade'), aside = g.at[0] !== 0 || g.at[1] !== 0, Ri = aside ? f32() : Rr, far = farOut(s, N, slow);
   let sum = 0, many = 0;
   for (let c = 0; c < n2; c++) {
-    const r = R[c]; let w: number;
-    if (aside) { Ri[c] = r * (1 + g.rimRag * rag[c]); const x = X[c] - gx, y = Y[c] - gy, a = Math.sqrt(x * x + y * y) + 1e-4; w = a / (1 + (g.lop * (x * cl + y * sl)) / a + 0.05 * slow[c]); }
-    else w = r / (1 + (g.lop * (X[c] * cl + Y[c] * sl)) / r + 0.05 * slow[c]);
-    const q = w * (1 + g.rimRag * rag[c]); Rw[c] = w; Rr[c] = q;
+    const r = R[c], w = far(c), q = w * (1 + g.rimRag * rag[c]); if (aside) Ri[c] = r * (1 + g.rimRag * rag[c]); Rw[c] = w; Rr[c] = q;
     const v = Math.exp(-w / (1.8 * hR) + g.lumps * lumps[c]) * smooth((g.edge[0] - q) / g.edge[1]) * (g.floor * (1 - g.bay * Math.exp(-((r / (0.95 * half)) ** 4))) + g.gain * Sg[c]);
     if (r > 7.5 && r < 8.5) { sum += v; many++; }
     sig[c] = v;
@@ -98,35 +143,23 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
     if (g.barClear > 0) v *= 1 - g.barClear * Math.exp(-((xb / (0.95 * half)) ** 4) - (yb / (g.barClearW * half)) ** 2);
     sig[c] = v;
   }
-  if (g.barGas > 0) { const [much, dx, dy] = barLanes(s, still); for (let c = 0; c < n2; c++) { sig[c] += much[c]; DX[c] += dx[c]; DY[c] += dy[c]; } }
-  if (g.heart > 0) { const [much] = heart(s, N); for (let c = 0; c < n2; c++) sig[c] += much[c]; }
+  const [much, dx, dy, dust] = part('inner') as Array<Float32Array | null>;
+  if (much && dx && dy) for (let c = 0; c < n2; c++) { sig[c] += much[c]; DX[c] += dx[c]; DY[c] += dy[c]; }
+  if (dust) for (let c = 0; c < n2; c++) sig[c] += dust[c];
 
-  const blown = g.shells > 0 ? shells(s, pushed, sig) : null, rim = blown?.rim;
+  const [wx, wy, pushedBox] = g.shells > 0 ? pushedOf(N, lot, g.wander) : [X, Y, box], blown = g.shells > 0 ? shells(s, { x: wx, y: wy, box: pushedBox }, sig) : null, rim = blown?.rim;
 
-  // How strongly it is stirred: more by the arms and in the inner disc, less toward the rim, wandering. The gas's sheets, and how deep they are.
-  const [stir, deeper] = keptFields(N, lot + 64, near(2), near(1.5)), [a, b] = keptFields(N, lot + 81, several([0.88, 1.5], [0.45, 0.6], [0.15, 0.25]), several([0.88, 1.2], [0.45, 0.5], [0.15, 0.22])), [mottle, patch] = keptFields(N, lot + 301, several([0.7, 1.6], [0.6, 0.5], [0.4, 0.15]), several([0.75, 0.9], [0.66, 0.35]));
-  const cells = N / (2 * EXT), smoothGas = soften(sig, N, 0.16 * cells), ringGas = rings(smoothGas, R, 4, 2), l = s.light, t = s.births, own = s.sheet, deep = f32(); let depth = 0;
-  for (let c = 0; c < n2; c++) depth += deep[c] = Math.exp(own.vary * deeper[c]);
-  depth /= n2;
-  // The old stars' weak wave on the arms, against its own ring; the mottling of those of middle age, no finer than their layer is deep.
-  const wave = soften(So, N, 0.3 * cells), young = soften(So, N, 0.25 * cells);
+  // How strongly it is stirred: more by the arms and in the inner disc, less toward the rim, wandering.
+  const smoothGas = soften(sig, N, 0.16 * (N / (2 * EXT))), ringGas = rings(smoothGas, R, 4, 2), t = s.births;
   for (let c = 0; c < n2; c++) {
-    const out = smooth((l.armOut[0] - Rw[c]) / l.armOut[1]); wave[c] = 1 + l.arm * Math.min(wave[c] * out, 1.4);
-    young[c] = Math.exp(-Rw[c] / (l.midLength * hR) + l.mottleOwn * mottle[c]) * smooth((23 - Rw[c]) / 14) * (1 + l.midArm * Math.min(young[c] * out, 1.4));
-  }
-  const ringWave = rings(wave, R, 20, 5), ringYoung = rings(young, R, 20, 5); for (let c = 0; c < n2; c++) young[c] /= Math.max(ringYoung(R[c]), 1e-9);
-  const mot = soften(young, N, l.mottleSoft * cells), ca = Math.cos(l.ragAt), sa = Math.sin(l.ragAt);
-  for (let c = 0; c < n2; c++) {
-    const r = R[c], o = c * 4, up = 1 + own.flare * smooth((r - 8) / 8), h = deep[c] / depth;
+    const r = R[c], o = c * 4;
     plan[o] = sig[c]; plan[o + 1] = Math.min(Math.max((g.stir + g.stirArm * Math.min(Sg[c], 1) + g.stirWander * stir[c]) * (1 - 0.35 * smooth((r - 8) / 8)), 0.2), 1.4); plan[o + 2] = DX[c]; plan[o + 3] = DY[c];
-    sheet[o] = own.heave * up * a[c]; sheet[o + 1] = own.cold * up * h; sheet[o + 2] = own.heave * up * (0.5 * a[c] + 0.87 * b[c]); sheet[o + 3] = own.warm * up * h;
     more[o] = Rr[c];
     // cold and dense enough to stand in threads: the arms, the spurs, the inner disc; between the arms most is diffuse
     more[o + 1] = Math.max(smooth((smoothGas[c] / Math.max(ringGas(r), 1e-6) - s.warm.coldAt[0]) / s.warm.coldAt[1]), 1 - smooth((r - g.inner[0]) / g.inner[1]));
     // stars are born in the arms, few between them, none in a ring round the bar, whose edge is a ragged ramp
     more[o + 2] = smooth((t.out - Rr[c]) / t.fade) * smooth((Ri[c] - t.from + 0.5 * t.fromW) / t.fromW) ** 2 * (t.apart[0] + Sg[c] / (t.apart[1] + Sg[c])) * Math.exp(t.rag * inner[c] * smooth((7 - r) / 4)) * (rim ? 1 + 3 * rim[c] : 1);
     more[o + 3] = Math.exp(s.lifted.patch * patch[c] - 0.5 * s.lifted.patch ** 2);
-    lights[o] = wave[c] / Math.max(ringWave(r), 1e-6); lights[o + 1] = (0.8 * (X[c] * ca + Y[c] * sa)) / r + uneven[c]; lights[o + 2] = mot[c];
   }
   if (t.born[2] < 1) elsewhere(s, plan, more, Rr, blown?.left ?? null);
   // (last of all, so that everything else is as it is without them)

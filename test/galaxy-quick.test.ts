@@ -3,7 +3,7 @@
 // e2e/galaxy-studio.e2e.ts, GALAXY_STUDIO_ONLY=agree.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lightKey, thickShare } from '../src/space/galaxy-volume.ts';
+import { GalaxyVolume, lightKey, thickShare } from '../src/space/galaxy-volume.ts';
 import { DEFAULT_APPEARANCE, volumeParams } from '../src/space/galaxy-content.ts';
 import { galaxyModel, type GalaxySettings } from '../src/space/galaxy.ts';
 import { systemsLine } from '../src/ui/galaxy-studio-model.ts';
@@ -33,4 +33,19 @@ test('What it is says the star systems of the design, and the map\'s until appli
   assert.equal(systemsLine(342, 342), '342 star systems on the map');
   assert.equal(systemsLine(342, 600), '342 star systems (the map has 600 until you apply)');
   assert.equal(systemsLine(1200, 600), '1,200 star systems (the map has 600 until you apply)');
+});
+
+test('a kept galaxy\'s pictures made beside its views (D3030): the one from above goes first, for the studio waits for it to close; the others wait for it, for a view that moves and for one that shows nothing yet, not for a render', async () => {
+  const each = (GalaxyVolume.prototype as unknown as { each(this: object, over: () => boolean, step: () => boolean, first?: boolean): Promise<boolean> }).each;
+  // (The drawing's own counts, a render under way, no card.)
+  const drawing = (more: object = {}): object => ({ ok: true, facing: 0, tick: 0, work: { changed: -1e9 }, olderView: { at: -1e9, there: true }, finals: new Set([{}]), ...more });
+  const goesOn = async (d: object, first = false): Promise<boolean> => {
+    let over = false, steps = 0; const made = each.call(d, () => over, () => { steps++; return true; }, first);
+    await new Promise((r) => setTimeout(r, 30)); over = true; assert.equal(await made, steps > 0); return steps > 0;
+  };
+  const moves = { work: { changed: performance.now() + 1000 } }, empty = { olderView: { at: performance.now(), there: false } }, facing = { facing: 1 };
+  assert.equal(await goesOn(drawing()), true, 'a small picture beside a render');
+  for (const [what, more] of [['a view that moves', moves], ['a view with nothing to show yet', empty], ['a picture from above', facing]] as const) assert.equal(await goesOn(drawing(more)), false, `waits for ${what}`);
+  assert.equal(await goesOn(drawing({ ...moves, ...empty, ...facing }), true), true, 'the picture from above waits for nothing');
+  assert.equal(await goesOn(drawing({ ok: false }), true), false, 'a card that was lost: none');
 });

@@ -24,15 +24,18 @@ export class Costs6<K extends string> {
    * (0: none did). Such a slice teaches only what is certain: its work cost no more than all its time, and no less than
    * what the page cannot have taken, where two in a row say so (one late frame proves nothing) or it was far too long.
    * A part of one unit is a thing done once (a picture brought back): it says nothing of its kind, but for the far sky,
-   * which is drawn as one.
+   * which is drawn as one. `seen`: how long its work was seen under way (D3030). Dearer than thought is only what was seen
+   * so long, or took far too long: on a busy computer a slice waits, for the card or for the page's next look at it,
+   * however little is in it; held to be its work's, that made the next smaller, and so on without end.
    */
-  learn(parts: ReadonlyArray<{ kind: K; est: number; units: number }>, ms: number, page = 0): void {
+  learn(parts: ReadonlyArray<{ kind: K; est: number; units: number }>, ms: number, page = 0, seen = Infinity): void {
     const all = parts.reduce((a, p) => a + p.est, 0);
     if (!page) { this.slices.push(ms); if (this.slices.length > 40) this.slices.shift(); }
     let own = ms - Math.min(PAGE_MOST, ...this.slices);
     if (page && ms > 3 * SLICE_MOST) own = ms - page;
     else if (page && ms >= all) { const r = all < SLICE_AIM / 4 ? 1 : Math.min(Math.max((ms - page) / all, 1), 2), both = Math.min(r, this.over); this.over = r; if (both <= 1) return; own = all * both; }
     else if (page) { own = ms; this.over = 1; }
+    else if (own > all) own = Math.max(all, Math.min(own, own > 3 * SLICE_MOST ? Math.max(seen, 2 * all) : seen));
     own = Math.max(own, all / CHEAPER);
     // (a slice small both ways: its time is mostly not its work's)
     if (!(all > 0) || Math.max(all, ms) < SLICE_AIM / 4) return;

@@ -148,7 +148,9 @@ export function galaxyCached(g: GalaxySettings): { cat: StarCatalogue; dust: Gal
   let c = made.get(key);
   if (!c) {
     const model = galaxyModel(g);
-    c = { cat: galaxyCatalogue(g), dust: galaxyDust(model, 18000, noiseSeedOf(g)), arms: isNewMilkyWay(g) ? milkyWayNames() : armLabels(model), model };
+    // (the dust as points is drawn only where there is no 3D: made when it is asked for, D3030)
+    let dust: GalaxyDust | null = null;
+    c = { cat: galaxyCatalogue(g), get dust() { return (dust ??= galaxyDust(model, 18000, noiseSeedOf(g))); }, arms: isNewMilkyWay(g) ? milkyWayNames() : armLabels(model), model };
     made.set(key, c);
     if (made.size > 6) made.delete(made.keys().next().value!);
   }

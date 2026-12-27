@@ -12,10 +12,11 @@ import { milkyWayPlan } from '../src/space/galaxy6-plan.ts';
 import { SOFT } from '../src/space/galaxy6-soft.ts';
 import { DRAFT, draws6, finesOf, galaxyLens, lensNote, look6, newMilkyWay, setLook6, TINY } from '../src/space/galaxy6-view-on.ts';
 import { askGround, birthsWork, halves } from '../src/space/galaxy6-view-work.ts';
-import { type Eye6, FAR_OFF, longLens } from '../src/space/galaxy6-photo.ts';
+import { type Eye6, FAR_OFF, longLens, PLAIN_LOOK } from '../src/space/galaxy6-photo.ts';
 import { RADIUS } from '../src/space/galaxy6-settings.ts';
 import { Costs6 } from '../src/space/galaxy6-view-costs.ts';
 import { exposureAt, eyeOf, follows, measured, placeIn, shownIn } from '../src/space/galaxy6-view-eye.ts';
+import { View6 } from '../src/space/galaxy6-view.ts';
 import { DEVELOP } from '../src/space/galaxy6-photo-tone.ts';
 import { CAMERA_DISTANCE, makeSpaceView, widerSpace, type Vec3 } from '../src/space/space-view.ts';
 
@@ -133,6 +134,42 @@ test('the stars counted for a view serve every later one that shows no more of t
   for (const e of [longLens(28, 0, 0, 1916, 1118), longLens(0, 0, 5, 1916, 1118)]) assert.ok(shownIn(e, longLens(90, 0, -2, 2000, 2000)));
 });
 
+/** A view at rest with a galaxy in hand, without a card: `worked` counts how often it went on with the making. */
+function atRest(o: Record<string, unknown> = {}) {
+  const now = {}, g = { key: 'a', error: null as unknown, lent: false, whole: false, next: null, now, share: 0.31, done: 2 }, told = { worked: 0, pumped: 0 };
+  const v = Object.assign(Object.create(View6.prototype) as object, {
+    card: { gl: { isContextLost: () => true } }, host: { pump: () => { told.pumped++; } }, galaxy: g, wish: { key: 'a|1', tone: 't' }, is: { of: now, at: 7, tone: 't', key: 'a|1', samples: 99, far: 99 }, was: null, job: null, parked: null, saw: '',
+    looked: 0, changed: -1e9, since: -1e9, lasts: 0, slides: 0, asked: -1e9, leave: () => undefined, work: () => { told.worked++; }, ...o,
+  }) as unknown as Pick<View6, 'rested'> & { waits: (now: number, held: boolean) => number; saw: string; told: (now: number) => string; away: ReturnType<typeof setTimeout>; is: { at: number } };
+  v.saw = v.told(performance.now()); return { v, g, told };
+}
+
+test('a map at rest whose galaxy is still being made asks for a frame only when there is something new (D3030)', () => {
+  const { v, g, told } = atRest(), ask = (held = false): number => { const ms = v.waits(performance.now(), held); clearTimeout(v.away); return ms; };
+  assert.ok(ask() > 0 && told.worked === 1 && told.pumped === 1, 'the making goes on as after a frame'); assert.ok(ask(true) > 0 && told.worked === 1, 'not while another picture has the card');
+  g.share = 0.34; assert.ok(ask() > 0, 'a little further on is nothing to tell'); g.share = 0.36; assert.equal(ask(), 0, 'the line at the foot goes on'); v.saw = v.told(performance.now()); assert.ok(ask() > 0);
+  v.is.at++; assert.equal(ask(), 0, 'a new picture is shown'); v.saw = v.told(performance.now()); g.whole = true; assert.equal(ask(), 0, 'so is that all is done');
+  v.saw = v.told(performance.now()); g.error = new Error('no'); assert.equal(ask(), 0, 'and that it cannot be');
+});
+
+test('without a graphics card nothing is made for a map while it is being opened, and its picture is taken before the card gets more to do (D3030)', () => {
+  // (otherwise the page stands still, taking its picture, until the card has done that too: 0.4 s at the click on Use this galaxy)
+  const canvas = {}, seen = { canvas: canvas as object, fresh: true }, plan = milkyWayPlan(), at = atRest({ soft: true, canvas, mapped: 0, sized: -1e9, owes: false, coming: null, shelveSoon: () => undefined, show: () => seen }), { told } = at;
+  Object.assign(at.g, { aim: () => undefined, plan }); const v = at.v as unknown as Record<'changed' | 'sized' | 'later', number> & { soft: boolean; owns: boolean; smalls: boolean; view: View6['view'] };
+  const drawn = (w: number, h: number, lon = -60): number => { const n = told.worked; v.view('a', () => plan, { draft: DRAFT, whole: DRAFT, quick: 0 }, PLAIN_LOOK, makeSpaceView({ ...CAM, lon }, w, h, 60000, false, 15), 1, false, performance.now()); clearTimeout(at.v.away); return told.worked - n; }, later = (): void => { v.changed -= 200; v.sized -= 200; };
+  assert.equal(drawn(800, 600), 0, 'just opened'); assert.equal(drawn(1258, 830), 0, 'the window laid out'); assert.equal(drawn(1258, 830), 0); later();
+  assert.equal(drawn(1258, 830), 0, 'at rest, its picture still on the card\'s canvas: that first'); assert.ok(v.later > 0 && v.later < 20, 'and the work a moment after'); assert.ok(at.v.waits(performance.now(), false) > 0 && told.worked === 1); clearTimeout(at.v.away);
+  seen.canvas = {}; assert.equal(drawn(1258, 830), 1, 'a picture that lies on a sheet waits for nothing'); assert.equal(drawn(1258, 830, -50), 1, 'a view that is turned has its pictures made at once');
+  later(); assert.equal(drawn(1400, 900, -50), 0, 'a window drawn larger'); Object.assign(v, { soft: false, owns: true, smalls: true, card: { gl: { isContextLost: () => true }, ahead: () => undefined } }); assert.equal(drawn(900, 700, -50), 1, 'a graphics card does all this meanwhile');
+});
+
+test('a small picture is taken of the map\'s own galaxy once that is finished and at rest, and gives way to the map (D3030)', () => {
+  const { v, g } = atRest({ looked: 1e12 }); assert.equal(v.rested('a'), 'soon', 'still being made'); assert.equal(v.rested('b'), null, 'the map has another');
+  g.whole = true; assert.equal(v.rested('a'), g); g.lent = true; assert.equal(v.rested('a'), 'soon', 'a render has it'); assert.equal(v.rested('a', true), g, 'its own to go on with');
+  Object.assign(v, { wish: { key: 'a|2', tone: 't' } }); assert.equal(v.rested('a', true), 'soon', 'the map was moved: it goes back');
+  g.lent = false; Object.assign(v, { looked: -1e9 }); assert.equal(v.rested('a'), null, 'a map no longer looked at is not waited for'); g.error = new Error('no'); assert.equal(v.rested('a'), null);
+});
+
 test('the exposure of a small picture is the developing\'s own, and goes smoothly between the heights it is measured at', () => {
   // (a bright middle on a faint disc)
   const w = 120, h = 80, a = new Float32Array(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const r = Math.hypot(i - 60, j - 40), v = 2 * Math.exp(-r / 14) + 60 * Math.exp(-((r / 5) ** 2)); a.set([v, v, v, 0.3 * Math.exp(-r / 20)], 4 * (j * w + i)); }
@@ -150,4 +187,20 @@ test('what a kind of work costs is learned from the work\'s own time: a slow pag
   // (a view that moves from the start: a guess far too cheap is seen through at once, one too dear as soon as a slice is over sooner than it should be)
   const e = new Costs6({ rays: 0.01, stars: 0.00002 }); run(e, 3, 75, 0.002); assert.ok(e.unit('stars') > 0.0015 && e.unit('stars') < 0.0022, `${e.unit('stars')}`);
   const f = new Costs6({ rays: 0.01, stars: 0.02 }); f.learn([{ kind: 'stars', est: 40, units: 2000 }], 6, 20); assert.ok(f.unit('stars') < 0.007);
+});
+
+test('on a busy computer the slices of a galaxy do not shrink without end, and one truly dear is still cut small (D3030)', () => {
+  // (slices of 24 ms by the book; a star truly costs 0.001 ms; `wait`: how long the card is busy elsewhere before it begins; `look`: how far apart the page's looks at it are)
+  let seed = 5; const rnd = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const run = (c: Costs6<'rays' | 'stars'>, n: number, wait: () => number, look: () => number, cost = 0.001): number[] => Array.from({ length: n }, () => {
+    const units = Math.max(1, Math.floor(24 / c.unit('stars'))), begins = wait(), ends = begins + units * cost; let t = 0, waited = 0, begun = 0, busy = 0;
+    for (;;) { t += look(); if (!begun) { if (t < begins) { waited = t; continue; } begun = t; } if (t >= ends) break; busy = t; }
+    c.learn([{ kind: 'stars', est: units * c.unit('stars'), units }], t - waited, 0, Math.max(0, busy - begun)); return units;
+  }), fresh = () => new Costs6<'rays' | 'stars'>({ rays: 0.01, stars: 0.002 }), middle = (a: number[]): number => [...a].sort((x, y) => x - y)[a.length >> 1];
+  const often = () => 4 + rnd(), seldom = () => 4 + 60 * rnd() ** 2, long = () => 10 + 90 * rnd();
+  const rest = middle(run(fresh(), 600, rnd, often).slice(100)); assert.ok(rest > 15000 && rest < 50000, `at rest ${rest}`);
+  const card = middle(run(fresh(), 600, long, often).slice(100)); assert.ok(card > 0.7 * rest, `the card busy elsewhere: ${card} of ${rest}`);
+  const page = run(fresh(), 600, rnd, seldom).slice(100); assert.ok(middle(page) > 0.15 * rest && middle(page.slice(-100)) > 0.15 * rest, `the page busy: ${middle(page.slice(-100))} of ${rest}`);
+  // (where stars lie ten times as close: at most three slices are too long, on a busy card too)
+  for (const wait of [rnd, long]) { const c = fresh(); run(c, 100, wait, often); const dense = run(c, 40, wait, often, 0.01).map((u) => 0.01 * u); assert.ok(dense.slice(3).every((ms) => ms < 100), `${dense.slice(0, 6).map(Math.round)}`); }
 });

@@ -48,6 +48,9 @@ const strayedLaw = (): Array<readonly [number, number, number, number]> => {
   return out.map(([n, red, vi, bv]) => [n, n ? red / n : 0, n > red ? vi / (n - red) : 0, n > red ? bv / (n - red) : 0]);
 };
 let strayed: ReturnType<typeof strayedLaw> | null = null;
+/** That law's numbers: a worker works them out, and the page is given them (galaxy6-view-work.ts, D3030). */
+export const strayedTable = (): ReturnType<typeof strayedLaw> => (strayed ??= strayedLaw());
+export const strayedGiven = (t: ReturnType<typeof strayedLaw>): void => { strayed ??= t; };
 /** A red supergiant's colours (V−I, B−V). */
 const RED = [2, 1.7] as const;
 /** So many Suns are born a year in the Milky Way for one Sun of its middle-aged stars' light. */
@@ -55,7 +58,7 @@ export const BORN_A_SUN = 1e-9;
 /** What the strayed stars down to this magnitude bring besides, as a share of the middle-aged stars' light (red, green, blue), at the Milky Way's pace. */
 export function strayedShare(deep: number): V3 {
   const out = [0, 0, 0], l = AGED_STARS;
-  (strayed ??= strayedLaw()).forEach(([n, red, vi, bv], b) => {
+  strayedTable().forEach(([n, red, vi, bv], b) => {
     const much = n * BORN_A_SUN * clamp((deep - l.from) / BIN - b, 0, 1), m = l.from + BIN * (b + 0.5);
     for (const [part, a, c] of [[red, ...RED], [1 - red, vi, bv]]) { const light = much * part * 10 ** (-0.4 * (m + a - 4.83)); out[0] += light * 10 ** (0.4 * (a - l.vi0)); out[1] += light; out[2] += light * 10 ** (-0.4 * (c - l.bv0)); }
   });
@@ -89,7 +92,7 @@ export function lawTables(faintest: number, poor = 0): Float32Array {
   // (a small galaxy has few metals (`poorIn`): its giants are pale yellow, not orange, D3022)
   const pale = (v: number, mean: number, by: number): number => mean + (v - mean) * (1 - 0.55 * poor) - by * poor;
   [OLD_STARS, AGED_STARS].forEach((l, row) => { for (let b = 0; b <= l.bins; b++) { const m = l.from + BIN * b; put(row, b, b < l.bins ? Math.max(l.count(m + BIN) - l.count(m), 0) : 0, pale(along(m, ...l.vi), l.vi0, 0.12), pale(along(m, ...l.bv), l.bv0, 0.2)); } });
-  (strayed ??= strayedLaw()).forEach(([n, ...v], b) => put(6, b, n * BORN_A_SUN, ...v));
+  strayedTable().forEach(([n, ...v], b) => put(6, b, n * BORN_A_SUN, ...v));
   MASSES.forEach((m, i) => put(2, i, m ** -1.35, Math.log(m)));
   const lnLife: number[] = [], bright: number[] = [], at = (span: readonly [number, number], i: number): number => span[0] + ((span[1] - span[0]) * i) / (W - 1);
   for (let i = 0; i < W; i++) { const m = Math.exp(at(LN_MASS_SPAN, i)); lnLife.push(Math.log(lifeOf(m))); bright.push(starOf(m, 0, 0.2, 0)![0]); put(3, i, lnLife[i], bright[i]); }

@@ -122,6 +122,9 @@ export function topicOfStep(key: string): TopicId | undefined {
   if (/^other-(systems|names)$/.test(key)) return 'map';
   return key === 'variation' ? 'variations' : key === 'put-back' ? 'whole' : key === 'details-disc' ? 'stars' : key.startsWith('ring') ? 'rings' : key.startsWith('little') ? 'around' : key.startsWith('touch') ? 'paint' : undefined;
 }
+/** (D3030) The step of Undo of a stroke painted on a galaxy that had so many, of this ring added or taken away: one of its own, however soon it follows the last (the moves of one dial close after each other are one step, and so were strokes painted quickly). */
+export const strokeStep = (had: number): string => `touch-add-${had}`;
+export const ringStep = (what: 'add' | 'remove', id: number): string => `ring-${what}-${id}`;
 /** A page kept with a draft (the steps before D3027 too: Shape, Extras). */
 export const topicKept = (step: string | undefined): TopicId => ((TOPIC_KEYS as string[]).includes(step ?? '') ? step as TopicId : step === 'extras' ? 'rings' : 'whole');
 
