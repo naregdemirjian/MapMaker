@@ -55,13 +55,13 @@ void main() {
   for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++, i++) { v[i] = texelFetch(u_more, clamp(c + ivec2(x, y), ivec2(0), n), 0); g[i] = exp(-u_even * float(x * x + y * y)); all += g[i]; much += g[i] * dot(abs(v[i].rgb), vec3(1.0 / 3.0)); }
   much = 1.5 * much / all + 1e-5; o = vec4(0.0); all = 0.0; for (i = 0; i < 25; i++) { float w = g[i] / (1.0 + dot(v[i].rgb, v[i].rgb) / (much * much)); o += w * v[i]; all += w; } o /= all;
 }`;
-/** The light of this frame: what the one before saw, from where it lies now, and what the new rays about it see more; where that frame had nothing, the new rays alone. */
-export const CARRIED_FS = `${HEAD}${BACK}uniform sampler2D u_light, u_more, u_even; out vec4 o;
+/** The light of this frame: what the one before saw, from where it lies now, and what the new rays about it see more; where that frame had nothing, the new rays alone. (Twice: for the next frame, and for the stars to be laid over.) */
+export const CARRIED_FS = `${HEAD}${BACK}uniform sampler2D u_light, u_more, u_even; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o_too;
 void main() {
   vec2 x = gl_FragCoord.xy, k = ((x - u_off) / u_by + 0.5) / vec2(textureSize(u_deep, 0)), q = textureLod(u_deep, k, 0.0).xy, y = back(x, q.x); float v = there(x, y, q);
   vec4 l = textureLod(u_light, k, 0.0); o = textureLod(u_even, k, 0.0) + (1.0 - v) * l; if (v > 0.0) o += v * was(y);
   vec2 r = (x - u_off) / u_by; if (all(lessThan(abs(r - round(r)), vec2(0.01)))) o += texelFetch(u_more, ivec2(round(r)), 0) - texelFetch(u_even, ivec2(round(r)), 0);          // (a ray's own pixel is as it sees it)
-  o = clamp(o, u_within.x * l, u_within.y * l + 0.01);          // (never far from what the rays about it see: at a sharp edge the light of the one side is no measure for the other's)
+  o = clamp(o, u_within.x * l, u_within.y * l + 0.01); o_too = o;          // (never far from what the rays about it see: at a sharp edge the light of the one side is no measure for the other's)
 }`;
 
 /** Only the stars that stand over a square of the plane (u_region: its middle, half its side), whoever looks. */
@@ -73,7 +73,8 @@ int upToHere(float x, int all, uint key) { if (x <= 0.0) return 0; x *= float(al
 int bright(ivec2 c, int kind, int b,`],
   ['float x = (u_deepest[kind] - g_sooner - float(b)) * float(all); int k = int(x);\n  return x >= float(all) ? all : k + (standing(key, k) < x - float(k) ? 1 : 0);', 'float most = u_deepest[kind] - g_sooner; g_before = upToHere(min(u_above[kind], most) - float(b), all, key); return upToHere(min(u_below[kind], most) - float(b), all, key) - g_before;'],
 ];
-/** Each star laid in its place of the list: where it stands and what it is (0 a star of the disc, 1 of the middle, 2 a young one); its light (a 256th of its Suns) and whether it counts as young light. */
+/** Each star laid in its place of the list: where it stands, how bright it is (its magnitude, by which a list is drawn as far as that) and what (100 more: a star of the middle; YOUNG: a young one, of any brightness); its light (a 256th of its Suns) and whether it counts as young light. */
+const YOUNG = '1000.0';
 const LISTED = (kind: string): string => `
 uniform ivec2 u_wide; flat out vec4 v_star, v_shine; float g_kind = ${kind};
 void lies(vec4 star, vec4 shine) { v_star = star; v_shine = shine; gl_PointSize = 1.0; gl_Position = vec4((vec2(gl_VertexID % u_wide.x, gl_VertexID / u_wide.x) + 0.5) / (0.5 * vec2(u_wide)) - 1.0, 0.0, 1.0); }
@@ -82,19 +83,24 @@ bool inPicture(vec3 p, out vec3 at) { at = vec3(0.0); return true; }
 void lay(vec3 p, vec3 at, vec3 light, float young) { lies(vec4(p, g_kind), vec4(light / 256.0, young)); }
 `;
 export const LISTED_FIELD_FS = changed(COUNT_FIELD_FS, [SEEN, OVER], ...CLASS), LISTED_YOUNG_FS = changed(COUNT_YOUNG_FS, [SEEN, OVER]);
-export const LIST_FIELD_VS = (parts: string): string => changed(FIELD_VS(parts), [LAY, LISTED('0.0')], ...CLASS, ['if (!found) { gone(); return; }', 'if (!found) { gone(); return; }\n  n += g_before; if (kind == 2) g_kind = 1.0;']);
-export const LIST_YOUNG_VS = (parts: string): string => changed(YOUNG_VS(parts), [LAY, LISTED('2.0')]);
+export const LIST_FIELD_VS = (parts: string): string => changed(FIELD_VS(parts), [LAY, LISTED('0.0')], ...CLASS, ['if (!found) { gone(); return; }', 'if (!found) { gone(); return; }\n  n += g_before; if (kind == 2) g_kind = 100.0;'], ['  vec3 as = vec3(', '  g_kind += M; vec3 as = vec3(']);
+export const LIST_YOUNG_VS = (parts: string): string => changed(YOUNG_VS(parts), [LAY, LISTED(YOUNG)]);
 export const LIST_FS = `${PHOTO_HEAD}flat in vec4 v_star, v_shine; layout(location = 0) out vec4 o_star; layout(location = 1) out vec4 o_shine; void main() { o_star = v_star; o_shine = v_shine; }`;
 /** By how much more dust is before a star, the flatter the eye looks over the disc. */
 const SLANT = 'float slant(float dz) { return inversesqrt(dz * dz + 0.0225); }\n';
 /** How much dust lies between each star of a list and the eye (as if it looked straight down): this is what a picture at rest works out for every star, here for some of them in every frame, in turns. */
 export const VEIL_FS = (parts: string): string => `${PHOTO_HEAD}${parts}uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target, u_dust; uniform float u_focal, u_distance, u_top;${SPACE}${BEFORE_AND_PLACE}${SLANT}uniform sampler2D u_stars; out vec4 o;
 void main() { vec4 s = texelFetch(u_stars, ivec2(gl_FragCoord.xy), 0); o = vec4(-log(before(s.xyz).x) / slant(u_forward.z), 0.0, 0.0, 1.0); }`;
-/** A list's stars in the picture (u_by: how strongly each kind of them shines): as those of a picture at rest, but for the dust before them, which is as when last looked at. */
+/** A list's stars in the picture (u_by: how strongly each kind of them shines; u_until: how faint the old ones go: a star there comes in or goes softly as that moves): as those of a picture at rest, but for the dust before them, which is as when last looked at. */
 export const STARS_VS = `${PHOTO_HEAD}${changed(LAY, ['flat out vec4 v_light, v_x, v_y;', 'flat out vec4 v_light; flat out mediump vec4 v_x, v_y;'], [BEFORE_AND_PLACE, `${BEFORE_AND_PLACE.slice(0, BEFORE_AND_PLACE.indexOf('vec3 before(vec3 p) {'))}vec3 g_veil;\n`], ['before(p)', 'g_veil'])}${SLANT}
-uniform sampler2D u_stars, u_shine, u_veils; uniform vec3 u_by;
+uniform sampler2D u_stars, u_shine, u_veils; uniform vec3 u_by; uniform float u_until;
 void main() {
-  int w = textureSize(u_stars, 0).x; ivec2 c = ivec2(gl_VertexID % w, gl_VertexID / w); vec4 s = texelFetch(u_stars, c, 0), l = texelFetch(u_shine, c, 0); vec3 at; if (l.g <= 0.0 || !inPicture(s.xyz, at)) { gone(); return; }
-  g_veil = exp(-slant(u_forward.z) * texelFetch(u_veils, c, 0).x * u_dust); lay(s.xyz, at, l.rgb * (256.0 * u_by[int(s.w + 0.5)]), l.a);
+  int w = textureSize(u_stars, 0).x; ivec2 c = ivec2(gl_VertexID % w, gl_VertexID / w); vec4 s = texelFetch(u_stars, c, 0); vec3 at; bool body = s.w > 50.0;
+  float much = s.w > 500.0 ? u_by.z : (body ? u_by.y : u_by.x) * clamp((u_until - s.w + (body ? 100.0 : 0.0)) * 10.0 + 0.5, 0.0, 1.0); if (much <= 0.0 || !inPicture(s.xyz, at)) { gone(); return; }
+  vec4 l = texelFetch(u_shine, c, 0); if (l.g <= 0.0) { gone(); return; }
+  g_veil = exp(-slant(u_forward.z) * texelFetch(u_veils, c, 0).x * u_dust); lay(s.xyz, at, l.rgb * (256.0 * much), l.a);
 }`;
 export const STARS_FS = changed(LAY_FS, ['flat in vec4 v_light, v_x, v_y;', 'flat in vec4 v_light; flat in mediump vec4 v_x, v_y;']);
+
+/** A program whose light the galaxy's dust dims pixel by pixel (u_through), before a moving view's few rays: looked up between them (u_few: the place of the first, how far apart they are). */
+export const between = (fs: string): string => changed(fs, ['uniform sampler2D u_through;', 'uniform sampler2D u_through; uniform vec3 u_few;'], ['texelFetch(u_through, ivec2(gl_FragCoord.xy), 0)', 'textureLod(u_through, ((gl_FragCoord.xy - u_few.xy) / u_few.z + 0.5) / vec2(textureSize(u_through, 0)), 0.0)']);

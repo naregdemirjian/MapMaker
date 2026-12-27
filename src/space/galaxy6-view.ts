@@ -12,7 +12,7 @@ import { along, small6 } from './galaxy6-light.ts';
 import { AROUND_PROGRAM } from './galaxy6-around.ts';
 import { aroundJobs, deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf, type Left6, type Look6, palePrograms, perPixel, type PhotoJob, type PhotoKind, photoPrograms, raysJob, showsLifted } from './galaxy6-photo.ts';
 import { SAME_FS, WHOLE_VS } from './galaxy6-photo-glsl.ts';
-import { Live6 } from './galaxy6-live.ts';
+import { Live6, PACES } from './galaxy6-live.ts';
 import { FROM_AFAR, youngShare } from './galaxy6-photo-stars.ts';
 import { curveOf, tonePrograms } from './galaxy6-photo-tone.ts';
 import type { Print6 } from './galaxy6-print.ts';
@@ -85,7 +85,7 @@ export interface Seen6 { canvas: OffscreenCanvas; samples: number; done: boolean
 interface Sheet6 { c: OffscreenCanvas; laid: string; of: string; key: string; samples: number }
 /** A finished picture: of which view, seen how, how many samples it has (0: a moving view's), of which galaxy, developed how. */
 interface Shown6 { pic: Pic; at: number; key: string; eye: Eye6; samples: number; of: Ready6; tone: string; /** How strong its far sky is; whether the gas above the layer was there; how much of what is drawn close in (`Ready6.far`). */ sky: number; lifted: boolean; far: number }
-interface Job6 { what: 'quick' | 'rest' | 'finer' | 'tone' | 'lift' | 'near'; key: string; tone: string; list: Jobs6; at: { n: number }; begun: boolean }
+interface Job6 { what: 'quick' | 'rest' | 'finer' | 'tone' | 'lift' | 'near' | 'lists'; key: string; tone: string; list: Jobs6; at: { n: number }; begun: boolean }
 /** What the map's frame asks for (`key`: the galaxy, the camera and what its light depends on; `seen`: without the galaxy). */
 interface Wish6 { key: string; seen: string; tone: string; eye: Eye6; look: Look6; dials: Look6 }
 
@@ -244,7 +244,7 @@ export class View6 {
       const on = g, first = this.soft && (this.still || (!studio && this.asked > this.mapped)), seen = first ? show() : null; if (!studio) this.mapped = now;
       // (A picture the page takes from the card's canvas waits for all the card was given: the work comes after it. And while the picture's size changes, a map being opened or a window drawn larger, the picture in hand follows, and nothing is made for sizes gone a moment later: the page stood still for 0.4 s at the click on Use this galaxy.)
       this.owes = !!seen?.fresh && seen.canvas === this.canvas; const waits = this.owes || (this.soft && !!this.is && now - this.sized < MOVING_MS);
-      if (fine.quick === -1 && !held && on.now && this.is && now - this.changed < MOVING_MS) { this.job = null; this.liveFrame(on.now, wish); return show(); }
+      if (fine.quick === -1 && !held && on.now && this.is && now - this.changed < MOVING_MS) { this.job = null; this.liveFrame(on.now, wish, now); return show(); }
       if (!held) { if (!on.lent) { if (!waits) this.work(now); if (now - this.changed >= MOVING_MS && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish && !on.lent) this.work(performance.now()); }); if (!studio) this.shelveSoon(on); } }
       else if (studio && now >= this.heldNext) { const ms = this.work(now, true); this.beside += ms; this.heldNext = Math.max(this.heldNext, now - OWED_MS) + ms / HELD_SHARE; }
       if (on.error) { this.dropPictures(); return null; }
@@ -317,6 +317,8 @@ export class View6 {
     if (!side && r.h.lifted && Math.abs(w.eye.forward[2]) > 0.6) r.settle();
     if (!is.samples || is.of !== r || (side && !is.lifted)) return this.restJob(r, w, is.of !== r ? FINISH_MS : FADE_MS);
     // close in: a picture as soon as coarser pieces cover it, then with all of them; a whole view has all its rays first (its own cells are as fine), then the pieces for whole views
+    // (D3031: then its stars in lists, for the next movement, and the dust before them as this view has it)
+    if (!this.soft && w.look.stars > 0) { const h = r.heldFor(w.eye, perPixel(w.eye), r.h), sees = { h, e: w.eye, lifted: side && h.lifted ? 'moving' as const : null }, l = r.lists.next(r.h, sees) ?? r.lists.fresh(sees, w.seen); if (l) return this.jobOf('lists', w, l.list, l.at); }
     const far = r.far(w.eye), all = is.samples >= SAMPLES.length; if (far > is.far && far >= 2) return this.restJob(r, w, FINISH_MS, all);
     if (far < ALL && (all || !r.whole(w.eye))) { const n = r.nearer(w.eye); if (n) return this.jobOf('near', w, n.list, n.at); is.far = ALL; }
     return is.samples < SAMPLES.length && g.whole ? this.finerJob(g.now, w) : null;
@@ -379,15 +381,14 @@ export class View6 {
     ]);
   }
   /** (D3031) A moving view's picture as it is in this very frame, all of it at once. */
-  private live: Live6 | null = null;
-  private liveFrame(r: Ready6, w: Wish6): void {
-    const K = (globalThis as unknown as { LIVE?: Record<string, number> }).LIVE ?? {}, { card } = this, e = w.eye, by = K.by ?? 4, lifted = showsLifted(e) && !!r.h.lifted, veil = lifted ? 'moving' : null, f = this.frame(e.width, e.height), is = this.is; this.quick = { scale: 1, by, fewer: 0 }; const d = K.deep ? { ...deepIn(r.h, e), ...(K.deep < 0 ? { old: K.deep, aged: K.deep } : {}) } : this.fewDeep(r, e), h = r.heldFor(e, perPixel(e), r.h), live = (this.live ??= new Live6(card));
-    const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = r.metering(e), set = r.moving, from = is?.samples && f.holds === is.key ? { pic: f.smooth, eye: is.eye } : null; if (from) live.forget();
-    const stars = !r.faint && w.look.stars > 0; if (stars && (set.deep !== deep || !set.at || !shownIn(e, set.at, r.h.facts.own ? 6 : 1))) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(...set.stars.count(r.h, wide, d)); set.at = wide; set.deep = deep; }
-    const sky = 1 / (1 + this.slides / BLURS), light = live.light(h, e, w.look, K.deep ? leftOf(d, r.faint ? 0 : w.look.stars, h.facts.thrown) : this.leftFew(h, d, r.faint ? 0 : w.look.stars), by, { lifted: veil, soft: r.faint, from });
-    const jobs = [...counts, ...light, card.pass<PhotoKind>('tone', f.through, WHOLE_VS, GROWN_FS, () => ({ u_from: live.through, u_size: [f.w, f.h], u_by: by }), 1.5), emptyJob(card, f.points), emptyJob(card, f.heaven), ...(stars ? set.stars.draw(h, e, w.look, d, f.points, { lifted: veil }) : []), ...aroundJobs(card, h, e, f.through, f.points), r.sky.draw(e, f.through, sky, f.heaven),
-      ...this.developed({ ...f, smooth: live.was!.pic } as unknown as Frame6, r, e, w.dials, (pic) => this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, 0))];
+  private live: Live6 | null = null; private lived = 0;
+  private liveFrame(r: Ready6, w: Wish6, now: number): void {
+    const { card } = this, gl = card.gl, pace = PACES[(globalThis as any).LIVE?.pace ?? 2], e = eyeAt(w.eye, pace.scale), f = this.frame(e.width, e.height), is = this.is, live = (this.live ??= new Live6(card)), rest = this.frames.find((x) => is && x.holds === is.key);
+    if (rest) live.from({ pic: rest.smooth, eye: is!.eye });
+    const pic = this.spare && this.spare.w === f.w && this.spare.h === f.h ? this.spare : (card.free(this.spare), card.pic(f.w, f.h, gl.RGBA8, true)); this.spare = null;
+    const sky = 1 / (1 + this.slides / BLURS), jobs = live.frame(r, f, { eye: e, look: w.look, dials: w.dials, sky }, pace, now - this.lived, pic); this.lived = now;
     for (const j of jobs) j.draw(0, j.units); f.holds = '';
+    this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted: showsLifted(e) && !!r.h.lifted, far: 0 }, 0);
   }
   /** A view at rest: every pixel its ray (or `all` of them), every star. */
   private restJob(r: Ready6, w: Wish6, fade: number, all = false): Job6 {

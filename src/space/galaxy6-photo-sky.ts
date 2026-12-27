@@ -4,6 +4,7 @@
 // by its dust. How many and how bright: by the real sky's counts for a galaxy 60 million parsecs off.
 import type { Card6, Pic } from './galaxy6-card.ts';
 import { small6 } from './galaxy6-light.ts';
+import { between } from './galaxy6-live-glsl.ts';
 import { gauss, uni } from './galaxy6-lots.ts';
 import { middleOf, type Eye6, type Facts6, type PhotoJob } from './galaxy6-photo.ts';
 import { PLAIN_PRINT, type Print6 } from './galaxy6-print.ts';
@@ -132,9 +133,9 @@ const nameOf = (s: ReturnType<typeof skyOf>): string => `${s.lot} ${s.stars}`;
 export const skyKnown = (s: ReturnType<typeof skyOf>): boolean => lastly.of === nameOf(s);
 export function skyGiven(s: ReturnType<typeof skyOf>, D: Float32Array): void { if (!skyKnown(s)) { lastly.of = nameOf(s); lastly.D = D; } }
 
+/** (D3031) The same before a moving view's few rays. */
+const SKY_FEW_FS = between(SKY_FS);
 /** The sky of one galaxy: its directions once, and what of it is in a view, drawn into a picture (added to what is there). */
-/** (D3031) The sky before a moving view's few rays: what the dust leaves of it, looked up between them (u_few: where they lie). */
-const SKY_FEW_FS = SKY_FS.replace('uniform sampler2D u_through;', 'uniform sampler2D u_through; uniform vec3 u_few;').replace('texelFetch(u_through, ivec2(gl_FragCoord.xy), 0)', 'textureLod(u_through, ((gl_FragCoord.xy - u_few.xy) / u_few.z + 0.5) / vec2(textureSize(u_through, 0)), 0.0)');
 export class Sky6 {
   private card: Card6; private of: Pick<Facts6, 'lot' | 'print' | 'unit'>; private D: Float32Array | null = null; private box: WebGLBuffer; private hand: WebGLVertexArrayObject;
   /** How many things were in the last picture. */

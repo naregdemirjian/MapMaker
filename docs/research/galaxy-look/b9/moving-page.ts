@@ -5,6 +5,7 @@ import { summaryOf } from '../../../../src/space/galaxy-design.ts';
 import { DEFAULT_APPEARANCE } from '../../../../src/space/galaxy-look.ts';
 import { Card6 } from '../../../../src/space/galaxy6-card.ts';
 import { guessPhotoCosts } from '../../../../src/space/galaxy6-photo.ts';
+import { Live6 } from '../../../../src/space/galaxy6-live.ts';
 import type { Kind6 } from '../../../../src/space/galaxy6-ready.ts';
 import { View6 } from '../../../../src/space/galaxy6-view.ts';
 import { finesOf, galaxyLens, newMilkyWay, plan6Key, plan6Of, setLook6 } from '../../../../src/space/galaxy6-view-on.ts';
@@ -58,3 +59,28 @@ w.laid = async (): Promise<boolean> => { free = true; for (const t0 = real(); re
 /** How many stars the pictures of the view last seen have: at rest, and while it moves. */
 w.many = (): unknown => { const r = (view as any).galaxy.now, e = (view as any).wish.eye; return { rest: r.resting.stars.many, moving: r.moving.stars.many, deep: r.resting.deep, few: r.moving.deep, px: e.distance / e.focal }; };
 w.now = () => ({ clock, state: view.state });
+/** The card waited for: a picture of one pixel asked back. */
+let one: { tex: WebGLTexture; fb: WebGLFramebuffer; to: Uint8Array } | null = null;
+const away = (ask: boolean): void => {
+  if (!one) { one = { tex: gl.createTexture()!, fb: gl.createFramebuffer()!, to: new Uint8Array(4) }; const b = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindTexture(gl.TEXTURE_2D, one.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1, 1); gl.bindFramebuffer(gl.FRAMEBUFFER, one.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, one.tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, b); }
+  const b = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, one.fb); gl.clear(gl.COLOR_BUFFER_BIT); if (ask) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one.to); gl.bindFramebuffer(gl.FRAMEBUFFER, b);
+};
+const mid = (t: number[]): number => [...t].sort((a, b) => a - b)[t.length >> 1];
+/** What each part of a moving view's frame costs on this card: the middle of so many frames after the first ones, in ms (each part drawn `times` over, then the card waited for). */
+w.parts = async (cams: Cam[], times = 1, skip = 4): Promise<Array<{ part: string; ms: number }>> => {
+  const was = Live6.prototype.frame, all: number[][] = [], names: string[] = [], idle: number[] = []; let n = -1;
+  // (what asking and changing to and fro cost by themselves)
+  for (let i = 0; i < 40; i++) { away(true); const t = real(); for (let k = 0; k < times; k++) away(false); away(true); idle.push(real() - t); }
+  Live6.prototype.frame = function (this: Live6, ...a: Parameters<Live6['frame']>) { return was.apply(this, a).map((j, i) => ({ ...j, units: j.units, step: j.step, draw: (from: number, m: number) => { away(true); const t = real(); for (let k = 0; k < times; k++) { j.draw(from, m); away(false); } away(true); names[i] = `${j.kind} ${j.units}`; if (n >= skip) (all[i] ??= []).push((real() - t - mid(idle)) / times); } })); };
+  try { for (n = 0; n < cams.length; n++) { clock += 1000 / 60; at = cams[n]; pumps = []; given = 40; seen(); await wait(); } } finally { Live6.prototype.frame = was; }
+  return all.map((t, i) => ({ part: names[i], ms: mid(t) }));
+};
+/** Whole frames one after another, as fast as the card takes them: how long each (ms; the middle of some runs of ten), and how long the page was busy with handing one over. */
+w.fast = async (cams: Cam[], runs = 5): Promise<{ ms: number; page: number }> => {
+  const t: number[] = []; let n = 0, page = 0, m = 0; const step = (): void => { clock += 1000 / 60; at = cams[n++ % cams.length]; pumps = []; given = 40; seen(); };
+  for (let i = 0; i < 6; i++) { step(); away(true); await new Promise((r) => setTimeout(r, 0)); }
+  for (let r = 0; r < runs; r++) { away(true); const t0 = real(); for (let i = 0; i < 10; i++) { const a = real(); step(); page += real() - a; m++; } away(true); t.push((real() - t0) / 10); await new Promise((q) => setTimeout(q, 0)); }
+  return { ms: mid(t), page: page / m };
+};
+/** Which card it is. */
+w.card = (): string => { const x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : 'not told'; };

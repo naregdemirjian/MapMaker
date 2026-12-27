@@ -361,7 +361,7 @@ export class Stars6 {
   free(): void { this.field.free(); this.young.free(); this.card.free(this.cells, this.laws); }
 }
 /** Its star clusters and little galaxies, added to a picture of points (`through`: what the galaxy's dust leaves of what lies behind). */
-export const aroundJobs = (card: Card6, h: Held6, e: Eye6, through: Pic, into: Pic, points = 1): PhotoJob[] => { const f = h.facts, a = f.own?.around; return a ? [aroundJob(card, a, f.ly, f.unit, e, eyeValues(e), through, into, FULL_LIGHT, points) as PhotoJob] : []; };
+export const aroundJobs = (card: Card6, h: Held6, e: Eye6, through: Pic, into: Pic, points = 1, few: readonly [number, number, number] | null = null): PhotoJob[] => { const f = h.facts, a = f.own?.around; return a ? [aroundJob(card, a, f.ly, f.unit, e, eyeValues(e), through, into, FULL_LIGHT, points, few) as PhotoJob] : []; };
 /** How faint the stars are drawn in a view (the young: as far as the haze has left them out). */
 export const deepIn = (h: Held6, e: Eye6): Deep6 => { const m = faintestOld(1000 * h.facts.unit * farther(h.facts.unit) * perPixel(e)); return { old: m, aged: m, young: h.faintest, before: BRIGHT * Math.max(Math.abs(e.forward[2]), 0.1), strays: h.facts.strays[2] }; };
 /** From what light on, along the line of sight (Suns a square parsec), the faintest stars are left to the haze: one at the limit is then a twenty-fifth of its pixel's light. (Without it 94 million stars were asked for close in at the middle, with it 27.) */

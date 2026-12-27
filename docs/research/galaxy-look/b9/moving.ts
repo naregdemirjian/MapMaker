@@ -2,6 +2,7 @@
 //   node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/moving.ts <folder> [galaxies, by commas] [movements, by commas] [tiny|whole] [1916x1118]
 // Then: python3 docs/research/galaxy-look/b9/moving.py <folder> [<folder of the state before>]          (the numbers, and sheets to look at)
 // B9_FAST: how many times as fast as the first guess for a card (1); B9_QUICK: the way of making a moving view's pictures; B9_KEEP: which frames are kept ("10,20,40"); B9_TRUE=0: without the finished pictures (they are there already);
+// B9_PARTS=12: what each part of a frame costs here, over so many frames, and nothing else;
 // B9_STARS=0: without its single stars, whose light the haze has then (for the smooth light alone). B9_SKY=1: with the far sky (left out for the numbers: it is dimmed while the view turns). B9_HOME: where the browser keeps the galaxies it made, so that each is made once (a folder outside the repository); several runs may go side by side.
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
@@ -40,6 +41,7 @@ try {
     const rest = async (c: Cam): Promise<{ rgb: string; ms: number }> => p.evaluate((c) => (window as any).rest(c), c);
     for (const move of which.split(',')) {
       const m = MOVES[move], c0 = m.from?.(start) ?? start, keep = process.env.B9_KEEP?.split(',').map(Number) ?? m.keep, cams = Array.from({ length: Math.max(...keep) + 1 }, (_, n) => m.at(c0, (n + 1) / FPS)), t0 = Date.now();
+      if (process.env.B9_PARTS) { await rest(c0); const l = await p.evaluate((c) => (window as any).parts(c), cams.slice(0, Number(process.env.B9_PARTS))) as Array<{ part: string; ms: number }>; console.log(`${name} ${move}: ${l.reduce((a, x) => a + x.ms, 0).toFixed(1)} ms a frame\n${l.map((x) => `  ${x.ms.toFixed(1).padStart(7)}  ${x.part}`).join('\n')}`); continue; }
       const first = await rest(c0), t1 = Date.now(), got = await p.evaluate(([cams, keep, fast]) => (window as any).frames(cams, keep, fast), [cams, keep, Number(process.env.B9_FAST ?? 1)] as const) as Array<{ n: number; rgb: string; of: string }>, t2 = Date.now();
       writeFileSync(join(into, `${name}-${move}-start.rgb`), Buffer.from(first.rgb, 'base64'));
       for (const g of got) { writeFileSync(join(into, `${name}-${move}-${g.n}-seen.rgb`), Buffer.from(g.rgb, 'base64')); writeFileSync(join(into, `${name}-${move}-${g.n}.json`), JSON.stringify({ W, H, cam: cams[g.n], before: g.n ? cams[g.n - 1] : c0, ...JSON.parse(g.of) })); }

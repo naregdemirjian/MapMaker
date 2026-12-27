@@ -11,6 +11,7 @@ import { addedJob, aroundJobs, atUsual, deepIn, emptyJob, type Eye6, eyeValues, 
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
+import { Lists6 } from './galaxy6-live-stars.ts';
 import { groundKey, landKey, type Plan6 } from './galaxy6-plan.ts';
 import { RADIUS } from './galaxy6-settings.ts';
 import { type Entry6, nameOnShelf, type Shelf6 } from './galaxy6-shelf.ts';
@@ -69,6 +70,8 @@ export class Ready6 {
   /** The stars of a moving view, and those of a view at rest. */
   private few: Sets6 | null = null; private all: Sets6 | null = null;
   readonly sky: Sky6;
+  /** (D3031) Its stars in lists, for a moving view on a graphics card. */
+  private listed: Lists6 | null = null; private soft: boolean;
   /** (D3020) The soft picture's galaxy (galaxy6-soft.ts): all its light is smooth, no star of it is drawn; it is seen in quick pictures alone. */
   readonly faint: boolean;
   private card: Card6; private making: Staged6; private s: Plan6['s']; private ground: Kept6 | null;
@@ -78,7 +81,7 @@ export class Ready6 {
   private lifting: { list: Jobs6; at: { n: number } } | null = null; private body: Lifted6 | null = null; private veil: Lifted6 | null = null;
   constructor(card: Card6, m: Staged6, s: Plan6['s'], fine: Fine6 | null, soft: boolean, ground: Kept6 | null, unit: (k: Kind6) => number) {
     const gl = card.gl, h = heldOf(m.made!, s);
-    this.card = card; this.making = m; this.h = h; this.faint = !fine; this.s = s; this.ground = ground; if (fine) this.fine = fine; else this.veil = h.lifted = veilOf(card, s, h.gas);
+    this.card = card; this.soft = soft; this.making = m; this.h = h; this.faint = !fine; this.s = s; this.ground = ground; if (fine) this.fine = fine; else this.veil = h.lifted = veilOf(card, s, h.gas);
     for (let n = h.gas.w / 2; n >= 256 && this.coarse.length < 3; n /= 2) this.coarse.push({ ...h, gas: card.pic(n, n, gl.RGBA16F, true) });
     this.sky = new Sky6(card, h.facts); this.near = m.made!.close && ground && fine?.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces, !!fine.wides) : null;
     if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true, !!s.own, !!s.sheet.sway)]) card.ahead(vs, fs); }
@@ -88,8 +91,9 @@ export class Ready6 {
   private set(): Sets6 { return { stars: new Stars6(this.card, this.h), at: null, deep: '' }; }
   get moving(): Sets6 { return (this.few ??= this.set()); }
   get resting(): Sets6 { return (this.all ??= this.set()); }
+  get lists(): Lists6 { return (this.listed ??= new Lists6(this.card, this.soft)); }
   /** Lets go of what is soon made again: the card is wanted for something else. */
-  rest(): void { for (const s of [this.few, this.all]) s?.stars.free(); this.few = this.all = null; this.settle(); this.near?.rest(); if (!this.misting) { this.card.free(this.mist?.pic); this.mist = null; } }
+  rest(): void { for (const s of [this.few, this.all]) s?.stars.free(); this.listed?.free(); this.few = this.all = this.listed = null; this.settle(); this.near?.rest(); if (!this.misting) { this.card.free(this.mist?.pic); this.mist = null; } }
   /** What is to be done before its first picture: the coarser gas; the exposure from every height (the soft picture's: when a view asks for it, `metering`; `known`: it was measured before). */
   jobs(known?: Meter6): Jobs6 {
     const { card, h } = this; if (known) { this.meter = known; METERED.forEach((_, i) => this.met.add(i)); }
@@ -136,7 +140,7 @@ export class Ready6 {
   relit(s: Plan6['s'], lights: Kept6['lights']): Jobs6 {
     const { card } = this, gl = card.gl, m = this.making.made!, n = Math.round(Math.sqrt(lights.length / 4)), pic = card.pic(n, n, gl.RGBA16F, true, lights); this.s = s;
     // (its plain numbers are one list for all its coarser gas)
-    Object.assign(this.h.facts, heldOf(m, s).facts); for (const q of [this.few, this.all]) if (q) q.deep = ''; this.met.clear();
+    Object.assign(this.h.facts, heldOf(m, s).facts); for (const q of [this.few, this.all]) if (q) q.deep = ''; this.met.clear(); this.listed?.free(); this.listed = null;
     return begun<Jobs6[number]>([lightJob(card, s, pic, m.light, m.ly), ...(m.bare?.light ? [lightJob(card, s, pic, m.bare.light, m.ly)] : []), ...olderJobs(card, s, m.light), once(() => card.free(pic)), ...this.tinted(), ...this.meterAt(METERED.map((_, i) => i))]);
   }
   /** What of the exposure a view needs and is not known yet: the two heights it lies between. */

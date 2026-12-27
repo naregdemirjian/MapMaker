@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       check:
-        description: "What to run: everything and the installers; or only the new galaxies through Metal, timed"
+        description: "What to run: everything and the installers; or only the new galaxies through Metal, timed: how they move, or (galaxy-made) how they are made"
         type: choice
-        options: [everything, galaxy]
+        options: [everything, galaxy, galaxy-made]
         default: everything
 
 concurrency:
@@ -23,9 +23,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # (D3030) The new galaxies through Metal alone: as windows.yml's, on the Mac's own graphics.
+  # (D3031) How the new galaxies move, on the Mac's own graphics (Metal): some minutes.
   galaxy:
     if: github.event_name == 'workflow_dispatch' && inputs.check == 'galaxy'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install packages
+        run: npm ci
+      - name: What a moving view's frame costs
+        timeout-minutes: 10
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/card.ts whole e2e/output/b9-card/card.txt
+        env:
+          B9_ANGLE: metal
+      - name: Keep the times and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: The new galaxies moving, through Metal (Mac)
+          path: e2e/output/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # (D3030) How the new galaxies are made, through Metal alone: as windows.yml's, on the Mac's own graphics.
+  galaxy-made:
+    if: github.event_name == 'workflow_dispatch' && inputs.check == 'galaxy-made'
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
@@ -59,7 +86,7 @@ jobs:
           retention-days: 14
 
   mac:
-    if: github.event_name != 'workflow_dispatch' || inputs.check != 'galaxy'
+    if: github.event_name != 'workflow_dispatch' || inputs.check == 'everything'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
