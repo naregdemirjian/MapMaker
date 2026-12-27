@@ -321,6 +321,8 @@ area's next task.
   the star's own field stops at -10, so no user meets it today (found by area 13, `docs/research/space-objects/fault-too-bright-star.jpg`).
 - **General interface**: the Export page of a project without shots tells of a "+ Shot" button that stands only on the Shots page
   (`Presentation.tsx`; found by Galaxy, 26 December).
+- **Earth maps**: the finest coasts are got ready in one piece soon after a start (0.1 to 1.1 s; `readySteps` in
+  `src/render-engine/basemap.ts`), which holds the page up (found by Galaxy, 27 December).
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
   26 December: the globe's own lists are all free now (D1188, `near-free-50ly.json`); left are the star maps' three: `nearby-50ly.json`,
