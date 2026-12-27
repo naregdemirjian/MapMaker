@@ -38,7 +38,7 @@ import { emptyUndo, record, sealed, type UndoState } from '../undo.ts';
 import { UndoButtons, useUndoScope } from './UndoButtons.tsx';
 import { JobStops, useTick } from './Jobs.tsx';
 import { useJobs, progressWords } from '../jobs.ts';
-import { galaxyDifferences, designLabel, designSteps, leastWhy, applyLine, systemsLine, ridesGalaxy, dialWord, dialShort, kindMoved, movedDials, putMovedBack, topicKept, topicName, topicOfStep, TOPICS, TOPIC_DIALS, type GalaxyDesign, type KindMoved, type TopicId } from '../galaxy-studio-model.ts';
+import { galaxyDifferences, designLabel, designSteps, leastWhy, applyLine, systemsLine, ridesGalaxy, dialWord, dialShort, kindMoved, movedDials, putMovedBack, ringStep, strokeStep, topicKept, topicName, topicOfStep, TOPICS, TOPIC_DIALS, type GalaxyDesign, type KindMoved, type TopicId } from '../galaxy-studio-model.ts';
 import { dropDraft, targetOf } from '../drafts.ts';
 import { GalaxyFilmSheet } from './GalaxyFilm.tsx';
 import { FILM_JOB_KEY } from '../galaxy-film-job.ts';
@@ -308,7 +308,7 @@ export function GalaxyStudio() {
   const ringAdded = d1 && rings.length < MOST_RINGS ? addRing(d1, nextWhere(d1)) : null;
   const ringName = (w: 0 | 1 | 2) => RING_KINDS[w].name;
   const ringPlace = (w: 0 | 1 | 2) => (w === 1 && !g.bar ? 'a sixth of the way out' : w === 0 && !g.bar ? 'round the heart' : RING_KINDS[w].word);
-  const addOne = () => { if (!d1 || !ringAdded) return; const id = d1.nextId; putDesign('ring-add', ringAdded); setOpenRing(id); unhover(); };
+  const addOne = () => { if (!d1 || !ringAdded) return; const id = d1.nextId; putDesign(ringStep('add', id), ringAdded); setOpenRing(id); unhover(); };
   /** A ring's dial (its card's: no kind drives it, so no tick, hand or lock). */
   const ringDial = (id: number, key: string, o2: { step?: number } = {}) => {
     const p = rings.find((x) => x.id === id), o = ringOption(key);
@@ -342,7 +342,7 @@ export function GalaxyStudio() {
     setWet(null);
     if (!d1 || !pts.length) return;
     const next = addTouch(d1, strokeOf(pts));
-    if (next !== d1) putDesign('touch-add', next, `Painted ${touchWords(brush).replace(/^./, (c) => c.toLowerCase())}`);
+    if (next !== d1) putDesign(strokeStep(touches.length), next, `Painted ${touchWords(brush).replace(/^./, (c) => c.toLowerCase())}`);
   };
   const wetG = useMemo(() => (wet && d1 ? gOf(addTouch(d1, strokeOf(wet))) : null), [wet, g, brush]);
   const brushDial = (key: string, o2: { step?: number } = {}) => {
@@ -639,7 +639,7 @@ export function GalaxyStudio() {
             <div key={p.id} className={`gs-card ${on ? 'on' : ''}`} data-testid="gs-ring-card">
               <div className="gs-card-head">
                 <button className="link gs-card-open" aria-expanded={on} onClick={() => setOpenRing(on ? null : p.id)} data-testid="gs-ring-open" title={on ? 'Fold this ring' : 'Change this ring'}><Fold open={on} /> <b>{ringName(w)}</b> <span className="muted">{ringPlace(w)}</span></button>
-                <button className="close small icon-only" onClick={() => { putDesign('ring-remove', removeRing(d1, p.id)); if (on) setOpenRing(null); }} aria-label={`Take the ${ringName(w).toLowerCase()} away`} title="Take this ring away (Undo brings it back)" data-testid="gs-ring-remove"><Icon name="close" size={12} /></button>
+                <button className="close small icon-only" onClick={() => { putDesign(ringStep('remove', p.id), removeRing(d1, p.id)); if (on) setOpenRing(null); }} aria-label={`Take the ${ringName(w).toLowerCase()} away`} title="Take this ring away (Undo brings it back)" data-testid="gs-ring-remove"><Icon name="close" size={12} /></button>
               </div>
               {on && <div className="gs-card-body">
                 {ringDial(p.id, 'ringWhere')}

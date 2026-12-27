@@ -6,7 +6,8 @@ import { GALAXY_OPTIONS, galaxyOption } from '../src/space/galaxy-options.ts';
 import { designLock, designSet, designUnhand, designValue, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { followKind, handOf, kindOf, workedOut } from '../src/space/galaxy-links.ts';
 import { START_GROUPS } from '../src/space/galaxy-starts.ts';
-import { dialShort, dialWord, galaxyDifferences, kindMoved, movedDials, putMovedBack, topicKept, topicOfStep, TOPICS, TOPIC_DIALS } from '../src/ui/galaxy-studio-model.ts';
+import { dialShort, dialWord, galaxyDifferences, kindMoved, movedDials, putMovedBack, ringStep, strokeStep, topicKept, topicOfStep, TOPICS, TOPIC_DIALS } from '../src/ui/galaxy-studio-model.ts';
+import { emptyUndo, record } from '../src/ui/undo.ts';
 import type { GalaxySettings } from '../src/space/galaxy.ts';
 
 const SIX: GalaxySettings = { kind: 'invented', seed: 7, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
@@ -22,10 +23,16 @@ test('every setting of the design is on one page, and on one alone; every page i
 
 test('undo shows the page of what it took back', () => {
   for (const [key, page] of [['size', 'whole'], ['bar', 'middle'], ['winding', 'arms'], ['start', 'arms'], ['lock-start', 'arms'], ['lock-around', 'around'], ['worked-stars', 'stars'], ['where', 'stars'], ['warp', 'side'], ['clusters', 'around'],
-    ['little-littleCount', 'around'], ['ring-3-ringLight', 'rings'], ['touch-add', 'paint'], ['systems', 'map'], ['other-names', 'map'], ['from-start', 'start'], ['bring-back', 'start'], ['variation', 'variations'], ['put-back', 'whole'], ['details-disc', 'stars'], ['arm-name', 'arms'],
+    ['little-littleCount', 'around'], ['ring-3-ringLight', 'rings'], [ringStep('add', 4), 'rings'], [ringStep('remove', 4), 'rings'], ['touch-add', 'paint'], [strokeStep(3), 'paint'], ['systems', 'map'], ['other-names', 'map'], ['from-start', 'start'], ['bring-back', 'start'], ['variation', 'variations'], ['put-back', 'whole'], ['details-disc', 'stars'], ['arm-name', 'arms'],
     ['name', undefined], ['start-again', undefined]] as const) assert.equal(topicOfStep(key), page, key);
   // A draft kept before the pages: its steps Shape and Extras.
   assert.deepEqual(['shape', 'extras', 'arms', 'map', 'start', undefined].map(topicKept), ['whole', 'rings', 'arms', 'map', 'start', 'whole']);
+});
+
+test('each stroke painted, each ring added or taken away is one step of Undo, however soon the next follows (D3030)', () => {
+  // (three within a third of a second, as a quick hand paints them; a dial moved so is one step)
+  const drawn = (key: (n: number) => string): number => { let u = emptyUndo<number>(); for (let n = 0; n < 3; n++) u = record(u, key(n), n, n + 1, () => 'a step', 1000 + 100 * n); return u.undo.length; };
+  assert.equal(drawn(strokeStep), 3); assert.equal(drawn((n) => ringStep('add', n)), 3); assert.equal(drawn((n) => ringStep('remove', n)), 3); assert.equal(drawn(() => 'winding'), 1);
 });
 
 test('what the kind moved: named from where the dials stood when it began, put back by hand values, gone once the kind stands elsewhere', () => {
