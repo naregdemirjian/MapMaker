@@ -95,8 +95,8 @@ test('the pace: a moment\'s hiccup of the card, or a page that wants much of it,
   const retina = driven((c) => PAGE.two + c, { w: 2688, h: 1568 }); assert.equal(retina.stopped, -1); assert.ok(retina.fps > 30, `${retina.fps}`); assert.ok(retina.last >= PACES.length - 2);
   // (a card of the usual kind there: every frame, as large as the picture at rest)
   const usual = driven((c) => PAGE.two / 4 + c * 0.3, { w: 2688, h: 1568 }); assert.ok(usual.fps >= 57, `${usual.fps}`); assert.equal(PACES[usual.last].scale, 1, `${usual.last}`); const small = driven((c) => PAGE.one / 4 + c * 0.3); assert.ok(small.fps >= 57 && small.last <= 2, `${small.fps}, ${small.last}`);
-  // (one that stays slow, but not three times too slow, is given up after a second)
-  const slow = driven((c) => c * 7); assert.ok(slow.stopped > 40 && slow.stopped < 90, `${slow.stopped}`);
+  // (one that stays slow, but not three times too slow, is given up after a second or two)
+  const slow = driven((c) => c * 7); assert.ok(slow.stopped > 40 && slow.stopped < 120, `${slow.stopped}`);
 });
 
 test('the pace: a card far too slow for whole frames is found out after a few of them, and asked again only after a while; one like GitHub\'s is not', () => {

@@ -54,6 +54,16 @@ jobs:
           B9_DPR: 2
           B9_KEEP: 0
           B9_TRACE: 1
+      - name: Both once more, its frames copied for the map instead of handed over
+        if: ${{ !cancelled() }}
+        timeout-minutes: 7
+        run: |
+          node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page-copied above,side
+          B9_DPR=2 node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page-2-copied above,side
+        env:
+          B9_ANGLE: metal
+          B9_COPY: 1
+          B9_KEEP: 0
       - name: Keep the times and the pictures
         if: always()
         uses: actions/upload-artifact@v4

@@ -164,6 +164,18 @@ test('without a graphics card nothing is made for a map while it is being opened
   later(); assert.equal(drawn(1400, 900, -50), 0, 'a window drawn larger'); Object.assign(v, { soft: false, owns: true, smalls: true, card: { gl: { isContextLost: () => true }, ahead: () => undefined } }); assert.equal(drawn(900, 700, -50), 1, 'a graphics card does all this meanwhile');
 });
 
+test('the map waits a frame of the screen while the card is behind with a moving galaxy, so that nothing laid over it runs ahead of it (D3031)', () => {
+  let many = 2, late = 0; const now = performance.now(), v = Object.assign(Object.create(View6.prototype) as object, { is: { live: true }, lived: now - 17, changed: now, gap: 1000 / 60, idle: 3, behind: -1e9, asked6: false, way: { many: () => many }, pacer: { late: () => { late++; } } }) as unknown as { early: boolean; lived: number; asked6: boolean; behind: number; changed: number; is: { live: boolean } };
+  assert.ok(v.early && v.early, 'two frames still to do'); assert.equal(late, 1, 'told once for a frame of the screen'); many = 1; assert.equal(v.early, false, 'one of them is done'); many = 2;
+  v.lived = now - 1000; assert.equal(v.early, false, 'not for ever'); v.lived = now - 17; v.behind = -1e9; v.changed = now - 60; assert.ok(v.early && late === 1, 'a camera that stands: no word to the pace'); v.changed = now;
+  v.asked6 = true; assert.equal(v.early, false, 'a test\'s own way'); v.asked6 = false; v.is.live = false; assert.equal(v.early, false, 'a picture at rest'); v.is.live = true; many = 0; v.lived = performance.now(); assert.ok(v.early, 'one was made for this very frame');
+});
+
+test('a camera stands still only once the hand\'s next step is long overdue: no larger frame slips in between two steps (D3031)', () => {
+  const v = Object.assign(Object.create(View6.prototype) as object, { changed: 0, gap: 1000 / 60, idle: 2 }) as unknown as { gap: number; idle: number; stands: (now: number) => boolean };
+  assert.ok(!v.stands(35) && v.stands(45), 'a mouse that tells of itself sixty times a second'); v.gap = 8; assert.ok(!v.stands(29) && v.stands(30), 'one that does so more often'); v.gap = 30; assert.ok(!v.stands(70) && v.stands(80), 'a slow hand'); v.gap = 80; assert.ok(!v.stands(89) && v.stands(90), 'never longer than that'); v.idle = 1; assert.ok(!v.stands(500), 'a page held up for half a second has yet to hear of the next step');
+});
+
 test('a small picture is taken of the map\'s own galaxy once that is finished and at rest, and gives way to the map (D3030)', () => {
   const { v, g } = atRest({ looked: 1e12 }); assert.equal(v.rested('a'), 'soon', 'still being made'); assert.equal(v.rested('b'), null, 'the map has another');
   g.whole = true; assert.equal(v.rested('a'), g); g.lent = true; assert.equal(v.rested('a'), 'soon', 'a render has it'); assert.equal(v.rested('a', true), g, 'its own to go on with');

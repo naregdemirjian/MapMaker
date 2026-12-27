@@ -46,7 +46,7 @@ const MOVING_MS = 140, FADE_MS = 220, FINISH_MS = 500;
  * soon after the last (ms); and it is to take the card no longer than such a share of the time from one to the next, of a 60th of a second at the most (ms). For so long after a movement (ms) the work at rest
  * comes in shorter slices, for the next to begin at once. How often it is asked whether what a movement begins with is there (ms).
  */
-const LIVE_MS = 90, STANDS_LIVE = 30, STILLS = 8, STILLS_MS = 500, LIVE_FADE_MS = 160, FRAME_MS = 13.5, EARLY_MS = 10, SHARE = AIM_MS / (1000 / 60), SIXTIETH = 1000 / 60, WAKE_MS = 1500, READY_MS = 100;
+const LIVE_MS = 90, STANDS_LIVE = 30, STILLS = 8, STILLS_MS = 500, LIVE_FADE_MS = 160, FRAME_MS = 13.5, EARLY_MS = 10, BEHIND_MS = 150, SHARE = AIM_MS / (1000 / 60), SIXTIETH = 1000 / 60, WAKE_MS = 1500, READY_MS = 100;
 /**
  * The studio (D3020): how long one soft picture takes to pass into the next (ms), or until the one after it comes, on a dial turned on and on; how long after a dial's last
  * change the draft is begun, and the finished galaxy; while another picture has the card the soft one takes a share of it (and
@@ -95,7 +95,7 @@ const WIDE = 640, WIDELY: Quick6 = { scale: 1, by: 3, fewer: 1 }, WIDE_TURN = 12
 const ROOM = 1.25;
 
 /** What a frame gets: the canvas; the samples of what it shows (0: a moving view's, or a soft picture); all done; not yet the finished galaxy; how far the making of that is (of 1); whether the canvas holds a new picture. */
-export interface Seen6 { canvas: OffscreenCanvas; samples: number; done: boolean; draft: boolean; share: number; fresh: boolean }
+export interface Seen6 { canvas: OffscreenCanvas | ImageBitmap; samples: number; done: boolean; draft: boolean; share: number; fresh: boolean }
 
 /** (D3030) A picture as the map can draw it at once: which lies there, how, of which view and galaxy, with how many samples. */
 interface Sheet6 { c: OffscreenCanvas; laid: string; of: string; key: string; samples: number }
@@ -146,8 +146,22 @@ export class View6 {
   get making(): boolean { return this.card.making; }
   /** After a frame: nothing new to show for so long (ms; 0: ask again at once). */
   get later(): number { const now = performance.now(); return now - this.changed < this.pause ? 0 : this.onWay || this.owes ? SOON_MS : this.was || this.job?.what === 'tone' ? 0 : LATER_MS; }
-  /** (D3031) The last picture of a moving view was made for this very frame of the screen: the next one is time enough for another. */
-  get early(): boolean { return !!this.is?.live && performance.now() - this.lived < EARLY_MS; }
+  /**
+   * (D3031) The map's next frame waits for the screen's next one: the last picture of a moving view was made for this very frame; or the card has two of them still to do (for no longer than so many ms): a frame now
+   * would show what lies over the galaxy ahead of it, and the card would have more to do for nothing.
+   */
+  get early(): boolean {
+    const now = performance.now(); if (!this.is?.live) return false; if (now - this.lived < EARLY_MS) return true; if (this.asked6 || now - this.lived > BEHIND_MS || !this.way || this.way.many(now) < 2) return false;
+    if (now - this.behind > EARLY_MS) { this.behind = now; if (!this.stands(now)) this.pacer.late(); } return true;
+  }
+  /** When the card was last found behind so; whether a test asks for a way of its own. */
+  private behind = -1e9; private asked6 = false;
+  /**
+   * (D3031) The usual time from one step of the hand to the next (ms), and how many frames came by since the last one. The camera stands still only once the next step is long overdue, and two frames had none (a page
+   * that was held up has yet to hear of it): a larger frame between two steps takes longer and holds up the next, and all it is made in, the canvas too, would be made anew for it, and again for that.
+   */
+  private gap = SIXTIETH; private idle = 0;
+  private stands(now: number): boolean { return this.idle > 1 && now - this.changed >= Math.min(Math.max(STANDS_LIVE, 2.5 * this.gap), LIVE_MS); }
   /** ... and whether the view moves so now: every frame of the screen wants a picture of its own. */
   get lively(): boolean { return !!this.is?.live && performance.now() - this.changed < this.pause; }
   /** What a frame would tell the map: the picture it would show, whether all is done, how far the making is, in steps of five in a hundred. */
@@ -259,8 +273,8 @@ export class View6 {
     const was = this.wish?.eye, dt = Math.max(now - this.looked, 1); this.looked = now;
     if (was) { const by = Math.hypot(...eye.forward.map((v, i) => v - was.forward[i])) * eye.focal; this.slides += (Math.min((by * 1000) / 60 / dt, 1000) - this.slides) * (1 - Math.exp(-dt / 60)); }
     if (was?.width !== eye.width || was.height !== eye.height) this.sized = now;
-    const begins = now - this.changed > this.pause; if (wish.seen !== this.wish?.seen) { if (begins) this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[Math.max(fine.quick, 0)]; this.changed = now; this.stills = 0; }
-    this.wish = wish; const on = g; this.solid = fine.quick === undefined ? !this.soft && !this.pacer.barred : fine.quick < 0; const lives = !held && !!on.now && !!this.is && this.lives(on.now, eye, fine.quick); this.pause = !lives ? MOVING_MS : this.stills < STILLS ? STILLS_MS : LIVE_MS; if (this.solid && this.trying === undefined && !held) this.rehearse();
+    const begins = now - this.changed > this.pause; if (wish.seen !== this.wish?.seen) { if (begins) { this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[Math.max(fine.quick, 0)]; this.gap = SIXTIETH; } else { const d = Math.min(now - this.changed, LIVE_MS) - this.gap; this.gap += d * (d > 0 ? 0.5 : 0.15); } this.changed = now; this.stills = this.idle = 0; } else this.idle++;
+    this.wish = wish; const on = g; this.asked6 = fine.quick !== undefined; this.solid = fine.quick === undefined ? !this.soft && !this.pacer.barred : fine.quick < 0; const lives = !held && !!on.now && !!this.is && this.lives(on.now, eye, fine.quick); this.pause = !lives ? MOVING_MS : this.stills < STILLS ? STILLS_MS : LIVE_MS; if (this.solid && this.trying === undefined && !held) this.rehearse();
     const show = (): Seen6 | null => this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha, again);
     try {
       // (D3030: without a graphics card shown first, then more work: the page, or the picture on its way, would wait for that. Lent to a small picture it is given back before the next frame.)
@@ -445,7 +459,7 @@ export class View6 {
   /** A frame of it given to the card in one piece; false: the card is still busy with two, and the last one stays. */
   private liveFrame(g: Galaxy6, w: Wish6, now: number, begins: boolean, quick?: number): boolean {
     const { card } = this, { gl } = card, r = g.now!, is = this.is!, side = showsLifted(w.eye), cost = this.counted(r, w.eye), way = (this.way ??= new Way6(gl, this.pacer));
-    const stands = now - this.changed >= STANDS_LIVE; this.job = null; if (quick === undefined && way.many() > 1) { if (!stands) this.pacer.late(); return false; } if (stands) this.stills++;
+    const stands = this.stands(now); this.job = null; if (quick === undefined && way.many() > 1) { if (!stands) this.pacer.late(); return false; } if (stands) this.stills++;
     if (!begins) this.beat += (Math.min(now - this.lived, 2 * SIXTIETH) - this.beat) * 0.1;
     const at = quick === undefined ? (stands ? this.pacer.still(cost) : this.pacer.next(cost, begins, SHARE * Math.min(this.beat, SIXTIETH))) : Math.min(-1 - quick, stands ? 2 : PACES.length - 1), e = eyeAt(w.eye, PACES[at].scale), live = (this.live ??= new Live6(card)), rest = this.frames.find((x) => x.holds === is.key);
     if (is.of !== r) live.from(null); else if (!is.live) { if (rest) live.from({ pic: rest.smooth, eye: is.eye }); else if (begins) live.from(null); }
@@ -512,9 +526,11 @@ export class View6 {
       if (!was) return null; if (!again) return { ...seen(0, false), fresh: false };
     }
     const t = this.passed(now), laid = this.laying(t), fresh = laid !== this.laid; this.saw = this.told(now); this.laid = laid;
-    if (fresh || again) { const a = this.asks; if (c.width !== a.w || c.height !== a.h) { c.width = a.w; c.height = a.h; } this.lay(t, null); }
-    return { ...seen(is.key === this.wish!.key ? is.samples : 0, true), fresh: fresh || again };
+    if (fresh || again) { const a = this.asks; if (c.width !== a.w || c.height !== a.h) { c.width = a.w; c.height = a.h; } this.lay(t, null); this.given?.close(); this.given = is.live && !this.soft && c.transferToImageBitmap ? c.transferToImageBitmap() : null; }
+    return { ...seen(is.key === this.wish!.key ? is.samples : 0, true), canvas: this.given ?? c, fresh: fresh || again };
   }
+  /** (D3031) A moving view's frame as the page has it, till the next: handed over as it is, where a canvas would be copied first, each time into a new picture. */
+  private given: ImageBitmap | null = null;
   /** How far the picture before has passed into the one shown (1: wholly; it is let go of). */
   private passed(now: number): number { const t = this.was && this.lasts > 0 ? Math.min((now - this.since) / this.lasts, 1) : 1; if (t >= 1) { this.letWas(); this.lasts = 0; } return t; }
   /** What lies on the canvas then: which picture, developed how, how far passed into, as which view shows it. */
@@ -588,7 +604,7 @@ export class View6 {
   }
 
   /** Lets go of what a moving view is made in. */
-  private unlive(): void { this.live?.free(); this.live = null; this.way?.free(); this.way = null; }
+  private unlive(): void { this.live?.free(); this.live = null; this.way?.free(); this.way = null; this.given?.close(); this.given = null; }
   /** Lets go of the galaxy and its last pictures. */
   private drop(): void { this.dropPictures(); for (const g of [this.galaxy, this.coming, this.parked]) g?.release(); this.galaxy = this.coming = this.parked = null; this.dials = ''; }
   private dropPictures(): void { this.job = null; this.unlaid(); this.card.free(this.is?.pic, this.was?.pic, this.wide?.pic, this.spare); this.is = this.was = this.wide = this.spare = null; this.nets.keep(); this.lasts = 0; for (const f of this.frames) f.holds = ''; }

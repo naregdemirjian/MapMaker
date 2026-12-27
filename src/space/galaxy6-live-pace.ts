@@ -63,8 +63,8 @@ export class Pacer6 {
   }
   /** The same of a frame drawn to find that out, before anything moved. */
   learn(ms: number, counted: number): void { if (!this.sure && counted > 0) { this.ratio = ms / counted; this.sure = true; } }
-  /** Two frames are still on their way as the next one is due. */
-  late(): void { if (this.at < PACES.length - 1) this.to(this.at + 1, true); }
+  /** Two frames are still on their way as the next one is due (once more only after two at the new pace: those on their way were made at the one before). */
+  late(): void { if (this.at < PACES.length - 1 && this.deaf < WAKES - 1) this.to(this.at + 1, true); }
   /** It was found too slow, and its next chance has not come yet. */
   get barred(): boolean { return this.slow > 0 && performance.now() - this.since < this.slow; }
   /** Whether this card is too slow for whole frames (`least`: what the coarsest counts). */

@@ -2,7 +2,7 @@
 // and pictures of the map taken in the middle of a drag, each beside the finished one of the very same camera. After a build:
 //   node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts <folder> [above,low,side,close,wheel,studio,shots,before]
 // B9_ANGLE=metal (a Mac), d3d11 (Windows): in a window of its own, drawn that way. B9_LOOK=tiny: a small galaxy (to try the tool); B9_QUICK=-8: a moving view's frames whole though there is no card, at that pace;
-// B9_LOG=30: what the making does, half second by half second, so many seconds long; B9_MAP=1916x1118: how large the map is to be; B9_DPR=2: with so many pixels to a point; B9_KEEP=0: no pictures; B9_TRACE=1: what the browser itself was busy with in one more turn of each view (trace.ts). Then: python3 docs/research/galaxy-look/b9/moving.py <folder>
+// B9_LOG=30: what the making does, half second by half second, so many seconds long; B9_MAP=1916x1118: how large the map is to be; B9_DPR=2: with so many pixels to a point; B9_KEEP=0: no pictures; B9_TRACE=1: what the browser itself was busy with in one more turn of each view (trace.ts); B9_ARGS: more for the browser's command line; B9_COPY=1: the galaxy's canvas copied for the map, not handed over. Then: python3 docs/research/galaxy-look/b9/moving.py <folder>
 import { chromium, type Page } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,10 +20,12 @@ const WATCH = `window.__b9 = (() => {
   let on = null, n = 0; const cam = () => structuredClone(__mapmaker.store.camera), copy = (c) => { const k = new OffscreenCanvas(c.width, c.height); k.getContext('2d').drawImage(c, 0, 0); return k; }, kept = [];
   const step = (e) => { if (on) on.steps.push([performance.now(), e.timeStamp]); }; addEventListener('pointermove', step, true); addEventListener('wheel', step, { capture: true, passive: true });
   try { new PerformanceObserver((l) => { if (on) for (const e of l.getEntries()) on.long.push(Math.round(e.duration)); }).observe({ type: 'longtask' }); } catch { /* not told here */ }
+  // (a canvas given another size is made anew, and the page waits for the card's process as it is)
+  { const d = Object.getOwnPropertyDescriptor(OffscreenCanvas.prototype, 'width'); Object.defineProperty(OffscreenCanvas.prototype, 'width', { ...d, set(v) { if (on && v !== d.get.call(this)) on.sized.push(v); d.set.call(this, v); } }); }
   const frame = (t) => { if (on) { n++; on.frames.push(t); if (on.keep.includes(n)) { const c = document.querySelector(on.of); kept.push({ name: on.name, n, cam: cam(), canvas: copy(c) }); } } requestAnimationFrame(frame); }; requestAnimationFrame(frame);
   return {
-    start(name, of, keep) { n = 0; on = { name, of, keep, t0: performance.now(), frames: [], steps: [], long: [], had: __mapmaker.look6State()?.pictures ?? 0 }; },
-    stop() { const o = on, s = __mapmaker.look6State(), end = performance.now(); on = null; return { ms: end - o.t0, frames: o.frames, steps: o.steps, long: o.long, pictures: (s?.pictures ?? 0) - o.had, live: s?.live ? { ...s.live, times: s.live.times.filter((x) => x[0] >= o.t0) } : null }; },
+    start(name, of, keep) { n = 0; on = { name, of, keep, t0: performance.now(), frames: [], steps: [], long: [], sized: [], had: __mapmaker.look6State()?.pictures ?? 0 }; },
+    stop() { const o = on, s = __mapmaker.look6State(), end = performance.now(); on = null; return { ms: end - o.t0, frames: o.frames, steps: o.steps, long: o.long, sized: o.sized, pictures: (s?.pictures ?? 0) - o.had, live: s?.live ? { ...s.live, times: s.live.times.filter((x) => x[0] >= o.t0) } : null }; },
     kept: () => kept.map(({ name, n, cam }) => ({ name, n, cam })),
     async bytes(i, of) { const c = i < 0 ? copy(document.querySelector(of)) : kept[i].canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = ''; const out = new Uint8Array(c.width * c.height * 3); for (let k = 0, q = 0; k < d.length; k += 4) { out[q++] = d[k]; out[q++] = d[k + 1]; out[q++] = d[k + 2]; } for (let k = 0; k < out.length; k += 32768) s += String.fromCharCode(...out.subarray(k, k + 32768)); return { w: c.width, h: c.height, rgb: btoa(s) }; },
     forget() { kept.length = 0; },
@@ -31,21 +33,23 @@ const WATCH = `window.__b9 = (() => {
     since(t) { const l = (__mapmaker.look6State()?.slices ?? []).filter((x) => x.t >= t), sum = (k) => l.reduce((a, x) => a + (x[k] ?? 0), 0), one = l[l.length - 1]; return l.length + ' slices held to cost ' + sum('est').toFixed(0) + ' took ' + sum('ms').toFixed(0) + (one ? ', the last ' + one.what + ' ' + one.units + ': ' + [one.est, one.ms, one.page, one.seen].map((x) => (x === undefined ? '-' : x.toFixed(1))).join(' ') : ''); },
   };
 })();`;
-type Got = { ms: number; frames: number[]; steps: [number, number][]; long: number[]; pictures: number; live: { pace: number; ratio: number; known: number; times: [number, number, number][] } | null };
+type Got = { ms: number; frames: number[]; steps: [number, number][]; long: number[]; sized: number[]; pictures: number; live: { pace: number; ratio: number; known: number; times: [number, number, number][] } | null };
 const mid = (l: number[], q = 0.5): number => (l.length ? [...l].sort((a, b) => a - b)[Math.min(Math.floor(q * l.length), l.length - 1)] : NaN);
 /** The table's line of one movement. */
 function tell(name: string, g: Got): void {
   const s = g.ms / 1000, gaps = g.frames.slice(1).map((t, i) => t - g.frames[i]), l = g.live?.times ?? [], between = l.slice(1).map((x, i) => x[0] - l[i][0]);
   // (how late: from the pointer's last step before a picture was given to the card till the card had it done)
   const late = l.map(([at, done]) => { let e: number | null = null; for (const x of g.steps) if (x[0] <= at) e = x[1]; else break; return e === null ? NaN : done - e; }).filter((x) => x === x);
-  say(`${name}: the page ${(g.frames.length / s).toFixed(0)} frames a second (at most ${Math.max(...gaps).toFixed(0)} ms between two); the galaxy ${(g.pictures / s).toFixed(0)} pictures a second${l.length > 2 ? `, ${mid(between).toFixed(1)} ms from one to the next, one in ten over ${mid(between, 0.9).toFixed(1)}, at most ${Math.max(...between).toFixed(0)}; the card took ${mid(l.map((x) => x[2])).toFixed(1)} ms over one (one in ten over ${mid(l.map((x) => x[2]), 0.9).toFixed(1)}); there ${mid(late).toFixed(1)} ms after the hand (one in ten over ${mid(late, 0.9).toFixed(1)}); pace ${g.live!.pace}, ${g.live!.ratio.toFixed(2)} times as long as counted` : ''}; the page stood still over 50 ms ${g.long.length} times${g.long.length ? `, at most ${Math.max(...g.long)}` : ''}`);
+  say(`${name}: the page ${(g.frames.length / s).toFixed(0)} frames a second (at most ${Math.max(...gaps).toFixed(0)} ms between two); the galaxy ${(g.pictures / s).toFixed(0)} pictures a second${l.length > 2 ? `, ${mid(between).toFixed(1)} ms from one to the next, one in ten over ${mid(between, 0.9).toFixed(1)}, at most ${Math.max(...between).toFixed(0)}; the card took ${mid(l.map((x) => x[2])).toFixed(1)} ms over one (one in ten over ${mid(l.map((x) => x[2]), 0.9).toFixed(1)}); there ${mid(late).toFixed(1)} ms after the hand (one in ten over ${mid(late, 0.9).toFixed(1)}); pace ${g.live!.pace}, ${g.live!.ratio.toFixed(2)} times as long as counted` : ''}; the page stood still over 50 ms ${g.long.length} times${g.long.length ? `, at most ${Math.max(...g.long)}` : ''}; a canvas made anew ${g.sized.length} times${g.sized.length ? ` (${g.sized.slice(0, 12).join(' ')})` : ''}`);
 }
 const rested = async (seconds = 240): Promise<void> => { await page().waitForFunction(() => { const v = (window as any).__mapmaker.galaxyVolume()?.drawn; return !!v && v.done; }, null, { polling: 50, timeout: seconds * 1000 }); };
-/** The pointer goes along `way` (pixels from the middle, by seconds) as a mouse tells of it, some 125 times a second, for so long. */
+/** The pointer goes along `way` (pixels from the middle, by seconds) as a mouse tells of it, 125 times a second, for so long: a hand does not wait for the page to have taken in the step before. */
 async function drag(name: string, at: { x: number; y: number }, way: (t: number) => [number, number], seconds: number, keep: number[], of: string): Promise<Got> {
   const p = page(), xy = (t: number): [number, number] => { const [a, b] = way(t); return [at.x + a, at.y + b]; };
   await p.mouse.move(...xy(0)); await p.mouse.down(); await p.evaluate(([n, of, k]) => (window as any).__b9.start(n, of, k), [name, of, keep] as const); const t = Date.now();
-  for (let s = 0; s < seconds; s = (Date.now() - t) / 1000) { await p.mouse.move(...xy(s)); await new Promise((r) => setTimeout(r, 7)); }
+  const on = new Set<Promise<unknown>>(), step = (s: number): void => { const m = p.mouse.move(...xy(s)).catch(() => undefined).finally(() => { on.delete(m); }); on.add(m); };
+  for (let s = 0, n = 0; s < seconds; s = (Date.now() - t) / 1000) { if (on.size < 40) step(s); await new Promise((r) => setTimeout(r, Math.max(8 * ++n - (Date.now() - t), 1))); }
+  await Promise.all(on);
   const got = await p.evaluate(() => (window as any).__b9.stop()) as Got; await p.mouse.up(); return got;
 }
 /** How long after the last step the picture at rest is there (all its stars and rays; and passed in wholly); where that takes long, what was being worked on, each half second, and what a thousand units of each kind were held to cost. */
@@ -60,8 +64,8 @@ const sharp = async (most = 20): Promise<string> => page().evaluate((most) => ne
 const camera = (c: Record<string, number>): Promise<void> => page().evaluate((c) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, ...c }); }, c);
 
 try {
-  await h.startServer(); h.browser = await chromium.launch({ channel: 'chrome', headless: !angle, args: angle ? [`--use-angle=${angle}`, '--ignore-gpu-blocklist'] : [] });
-  let size = { width: W, height: H }; h.context = await h.browser.newContext({ viewport: size, deviceScaleFactor: dpr }); await h.context.addInitScript({ content: WATCH }); h.page = h.watch(await h.context.newPage()); const p = page(); p.setDefaultTimeout(300_000);
+  await h.startServer(); h.browser = await chromium.launch({ channel: 'chrome', headless: !angle, args: [...(angle ? [`--use-angle=${angle}`, '--ignore-gpu-blocklist'] : []), ...(process.env.B9_ARGS?.split(' ') ?? [])] });
+  let size = { width: W, height: H }; h.context = await h.browser.newContext({ viewport: size, deviceScaleFactor: dpr }); await h.context.addInitScript({ content: `${process.env.B9_COPY ? 'delete OffscreenCanvas.prototype.transferToImageBitmap;' : ''}${WATCH}` }); h.page = h.watch(await h.context.newPage()); const p = page(); p.setDefaultTimeout(300_000);
   await p.goto(h.baseUrl); await p.waitForFunction(() => !!(window as any).__mapmaker); await p.evaluate(([v, q]) => (window as any).__mapmaker.setLook6(v === 'on' ? true : v, q ?? undefined), [look, quick] as const);
   await p.getByTestId('project-new').click(); await p.getByTestId('project-name').fill('Studio'); await p.getByTestId('project-create').click(); await p.getByTestId('map-gallery').waitFor();
   await p.getByTestId('new-map-galaxies').check(); await p.getByTestId('new-map-galaxy').focus(); await p.keyboard.press('Space'); await p.getByTestId('new-map-create').click(); await p.getByTestId('map-canvas').waitFor(); await p.waitForTimeout(1500);
