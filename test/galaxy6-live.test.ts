@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Card6, Pic } from '../src/space/galaxy6-card.ts';
-import { changed, TOLD_FS } from '../src/space/galaxy6-live-glsl.ts';
+import { changed, STARS_VS, TOLD_FS } from '../src/space/galaxy6-live-glsl.ts';
 import { aheadOf, backTo, CARRY, fewOf, turnsOf } from '../src/space/galaxy6-live.ts';
 import { AIM_MS, type By6, costOf, PACES, Pacer6, Way6 } from '../src/space/galaxy6-live-pace.ts';
 import { classesTo, List6, NONE } from '../src/space/galaxy6-live-stars.ts';
@@ -144,6 +144,7 @@ test('a star whose rays bring no number keeps the dust it had: kept, that would 
   const none = (x: number): boolean => (new Uint32Array(new Float32Array([x]).buffer)[0] & 0x7f800000) === 0x7f800000; for (const x of [NaN, Infinity, -Infinity]) assert.ok(none(x)); for (const x of [0, -0, 1e-40, 3, -65504, 3e38]) assert.ok(!none(x));
   assert.match(TOLD_FS, /bool nought\(vec4 v\) \{ return any\(equal\(floatBitsToUint\(v\) & 0x7f800000u, uvec4\(0x7f800000u\)\)\); \}/);
   const read = [...TOLD_FS.matchAll(/(\w+) = textureLod\((u_before|u_met),/g)], asked = TOLD_FS.indexOf('if (nought(b) || nought(m)) discard;'); assert.deepEqual(read.map((m) => m[1]), ['b', 'm']); for (const m of read) assert.ok(m.index < asked); assert.ok(asked < TOLD_FS.lastIndexOf('o = vec4('));
+  const drawn = STARS_VS.indexOf('g_veil = exp('), dust = STARS_VS.indexOf('float dust = texelFetch(u_veils, c, 0).x; if (nought(vec4(dust))) { gone(); return; }'); assert.ok(dust > 0 && dust < drawn && STARS_VS.split('u_veils, c').length === 2, 'and none is drawn with one');
 });
 
 test('a list of stars: the brightest first, no more than the pace has; what is not drawn is in the haze', () => {

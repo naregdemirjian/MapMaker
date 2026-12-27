@@ -133,14 +133,15 @@ void main() {
   vec3 d = normalize(p + u_forward * u_distance); float t = f / dot(d, u_forward), all = m.w; vec2 ends; vec4 at = knots(u_target + p - t * d, d, ends), a = vec4(ends.x, at.xyz);
   o = vec4((dot(clamp((t - a) / (at - a), 0.0, 1.0), b - vec4(0.0, b.xyz)) + clamp((t - at.w) / (ends.y - at.w), 0.0, 1.0) * max(all - b.w, 0.0)) / slant(u_forward.z), 0.0, 0.0, 1.0);
 }`;
-/** A list's stars in the picture (u_by: how strongly each kind of them shines; u_until: how faint the old ones go, and the young: a star there comes in or goes softly as that moves): as those of a picture at rest, but for the dust before them, which is as when last looked at. */
-export const STARS_VS = `${PHOTO_HEAD}${changed(LAY, ['flat out vec4 v_light, v_x, v_y;', 'flat out vec4 v_light; flat out mediump vec4 v_x, v_y;'], [BEFORE_AND_PLACE, `${BEFORE_AND_PLACE.slice(0, BEFORE_AND_PLACE.indexOf('vec3 before(vec3 p) {'))}vec3 g_veil;\n`], ['before(p)', 'g_veil'])}${SLANT}
+/** A list's stars in the picture (u_by: how strongly each kind of them shines; u_until: how faint the old ones go, and the young: a star there comes in or goes softly as that moves): as those of a picture at rest, but for the dust before them, which is as when last looked at (one whose dust is no number is not drawn). */
+export const STARS_VS = `${PHOTO_HEAD}${changed(LAY, ['flat out vec4 v_light, v_x, v_y;', 'flat out vec4 v_light; flat out mediump vec4 v_x, v_y;'], [BEFORE_AND_PLACE, `${BEFORE_AND_PLACE.slice(0, BEFORE_AND_PLACE.indexOf('vec3 before(vec3 p) {'))}vec3 g_veil;\n`], ['before(p)', 'g_veil'])}${SLANT}${NOUGHT}
 uniform sampler2D u_stars, u_shine, u_veils; uniform vec3 u_by; uniform vec2 u_until;
 void main() {
   int w = textureSize(u_stars, 0).x; ivec2 c = ivec2(gl_VertexID % w, gl_VertexID / w); vec4 s = texelFetch(u_stars, c, 0); vec3 at; int kind = s.w > 500.0 ? 2 : s.w > 50.0 ? 1 : 0;
   float much = u_by[kind] * clamp((kind == 2 ? u_until.y - s.w + 1000.0 : u_until.x - s.w + (kind == 1 ? 100.0 : 0.0)) * 10.0 + 0.5, 0.0, 1.0); if (much <= 0.0 || !inPicture(s.xyz, at)) { gone(); return; }
   vec4 l = texelFetch(u_shine, c, 0); if (l.g <= 0.0) { gone(); return; }
-  g_veil = exp(-slant(u_forward.z) * texelFetch(u_veils, c, 0).x * u_dust); lay(s.xyz, at, l.rgb * (256.0 * much), l.a);
+  float dust = texelFetch(u_veils, c, 0).x; if (nought(vec4(dust))) { gone(); return; }
+  g_veil = exp(-slant(u_forward.z) * dust * u_dust); lay(s.xyz, at, l.rgb * (256.0 * much), l.a);
 }`;
 export const STARS_FS = changed(LAY_FS, ['flat in vec4 v_light, v_x, v_y;', 'flat in vec4 v_light; flat in mediump vec4 v_x, v_y;']);
 
