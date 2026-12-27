@@ -2,11 +2,12 @@
 // and pictures of the map taken in the middle of a drag, each beside the finished one of the very same camera. After a build:
 //   node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts <folder> [above,low,side,close,wheel,studio,shots,before]
 // B9_ANGLE=metal (a Mac), d3d11 (Windows): in a window of its own, drawn that way. B9_LOOK=tiny: a small galaxy (to try the tool); B9_QUICK=-8: a moving view's frames whole though there is no card, at that pace;
-// B9_LOG=30: what the making does, half second by half second, so many seconds long; B9_MAP=1916x1118: how large the map is to be; B9_DPR=2: with so many pixels to a point; B9_KEEP=0: no pictures. Then: python3 docs/research/galaxy-look/b9/moving.py <folder>
+// B9_LOG=30: what the making does, half second by half second, so many seconds long; B9_MAP=1916x1118: how large the map is to be; B9_DPR=2: with so many pixels to a point; B9_KEEP=0: no pictures; B9_TRACE=1: what the browser itself was busy with in one more turn of each view (trace.ts). Then: python3 docs/research/galaxy-look/b9/moving.py <folder>
 import { chromium, type Page } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Harness } from '../../../../e2e/harness.ts';
+import { TRACED, traced } from './trace.ts';
 
 const [into = 'e2e/output/b9-page', which = 'above,low,side,close,wheel,studio,shots'] = process.argv.slice(2), angle = process.env.B9_ANGLE ?? '', port = Number(process.env.B9_PORT ?? 4593), h = new Harness(`b9-${port}`, port), t0 = Date.now();
 const [W, H] = (process.env.B9_MAP ?? '1916x1118').split('x').map(Number), dpr = Number(process.env.B9_DPR ?? 1), look = process.env.B9_LOOK ?? 'on', quick = process.env.B9_QUICK === undefined ? null : Number(process.env.B9_QUICK), keeps = process.env.B9_KEEP !== '0', wants = which.split(',');
@@ -84,6 +85,7 @@ try {
   for (const name of wants.filter((x) => views[x])) {
     await camera(views[name]); await p.waitForTimeout(300); await rested(); await p.waitForTimeout(700);
     tell(`${name}, a usual turn`, await drag(name, middle, turns(400, name === 'above' ? 40 : 0), 2.5, keeps ? [40, 90] : [], canvas)); say(`${name}: ${await sharp()}`);
+    if (process.env.B9_TRACE) { await h.browser.startTracing(p, { categories: TRACED }); const g = await drag(`${name}-traced`, middle, turns(400), 1.2, [], canvas), json = (await h.browser.stopTracing()).toString(); tell(`${name}, a usual turn, watched`, g); say(`what the browser was busy with, in ms a frame of the page:\n           ${traced(json, Math.max(g.frames.length, 1)).join('\n           ')}`); if (process.env.B9_TRACE !== '1') writeFileSync(join(into, `${name}-trace.json`), json); await sharp(); }
     tell(`${name}, the fastest`, await drag(`${name}-fast`, middle, turns(1500), 1.5, keeps ? [30] : [], canvas)); say(`${name}: ${await sharp()}`); await save();
   }
   if (wants.includes('wheel')) {

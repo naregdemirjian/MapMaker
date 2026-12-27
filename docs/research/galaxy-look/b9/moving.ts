@@ -3,6 +3,7 @@
 // Then: python3 docs/research/galaxy-look/b9/moving.py <folder> [<folder of the state before>]          (the numbers, and sheets to look at)
 // B9_FAST: how many times as fast as the first guess for a card (1); B9_QUICK: the way of making a moving view's pictures; B9_KEEP: which frames are kept ("10,20,40"); B9_TRUE=0: without the finished pictures (they are there already);
 // B9_PARTS=12: what each part of a frame costs here, over so many frames, and nothing else;
+// B9_PAGE: another page than moving-page.ts beside this file (the one of commit 7fe676bf, laid in a copy of the code before this step: the frames as they were);
 // B9_STARS=0: without its single stars, whose light the haze has then (for the smooth light alone). B9_SKY=1: with the far sky (left out for the numbers: it is dimmed while the view turns). B9_HOME: where the browser keeps the galaxies it made, so that each is made once (a folder outside the repository); several runs may go side by side.
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
@@ -31,7 +32,7 @@ export const MOVES: Record<string, { from?: (c: Cam) => Cam; at: (c: Cam, t: num
 };
 const [into, whose = 'milkyway', which = 'turn', size = 'tiny', px = '1916x1118'] = process.argv.slice(2), [W, H] = px.split('x').map(Number), home = process.env.B9_HOME ?? '/tmp/b9-home', page = 'http://127.0.0.1:4591/';
 mkdirSync(into, { recursive: true });
-const code = (await build({ entryPoints: [join(import.meta.dirname, 'moving-page.ts')], bundle: true, write: false, format: 'iife', target: 'es2022' })).outputFiles[0].text;
+const code = (await build({ entryPoints: [process.env.B9_PAGE ?? join(import.meta.dirname, 'moving-page.ts')], bundle: true, write: false, format: 'iife', target: 'es2022' })).outputFiles[0].text;
 try {
   for (const name of whose.split(',')) {
     // (a browser of its own for each run, begun with what the last one that made this galaxy kept)

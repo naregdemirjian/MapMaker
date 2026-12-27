@@ -16,8 +16,8 @@ export const PACES: readonly Pace6[] = [
   { scale: 1, above: [2, 2], side: [4, 2], stars: 2e6 }, { scale: 1, above: [3, 3], side: [4, 2], stars: 1.4e6 }, { scale: 1, above: [4, 4], side: [8, 2], stars: 9e5 }, { scale: 1, above: [6, 4], side: [8, 2], stars: 6e5 },
   { scale: 1, above: [6, 6], side: [8, 3], stars: 3.5e5 }, { scale: 1, above: [8, 8], side: [8, 4], stars: 2e5 }, { scale: 0.8, above: [6, 6], side: [8, 3], stars: 2e5 }, { scale: 0.62, above: [6, 6], side: [8, 2], stars: 2e5 }, { scale: 0.45, above: [4, 4], side: [6, 2], stars: 2e5 },
 ];
-/** What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; fitted to 64 measurements, docs/research/galaxy-look/b9): a ray; a star; a pixel of all the rest; what every frame costs. Seen from above, and from the side. */
-const RAY = [3e-5, 4e-5] as const, STAR = 5.3e-6, PIXEL = [3e-6, 4.5e-6] as const, ANYWAY = [5, 10] as const;
+/** What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; fitted to 72 measurements, docs/research/galaxy-look/b9): a ray; a star; a pixel of all the rest; what every frame costs. Seen from above, and from the side. */
+const RAY = [3e-5, 8e-5] as const, STAR = 4.5e-6, PIXEL = [2.7e-6, 2.5e-6] as const, ANYWAY = [4.5, 7.5] as const;
 export const costOf = (e: Eye6, p: Pace6, stars: number, side: boolean): number => { const n = e.width * e.height * p.scale ** 2, by = side ? p.side : p.above, k = side ? 1 : 0; return ANYWAY[k] + (n / (by[0] * by[1])) * RAY[k] + Math.min(stars, p.stars) * STAR + n * PIXEL[k]; };
 
 /** How long the card may take over a frame (ms), of the 16.7 there are: the page's own drawing wants the rest. */
@@ -30,15 +30,18 @@ const STILL_MS = 36;
 const AGAIN = 2, MOST = 16;
 /** The last so many frames count; of a movement's first ones, and the first after a change, none (the card has yet to wake, and had something else to do). */
 const LAST = 5, WAKES = 4;
-/** A card that takes longer than this even over the coarsest (ms; as many frames a second as the last picture laid as a sheet makes without a card) is too slow for whole frames; it is given another chance after so long (ms), and after twice as long the next time. */
-const SLOWEST_MS = 45, CHANCE_MS = 20e3;
+/**
+ * A card that takes longer than this even over the coarsest (ms; as many frames a second as the last picture laid as a sheet makes without a card) is too slow for whole frames: if it stays so for a while of one
+ * movement (ms; the card may have had something else to do for a moment), or takes three times as long; it is given another chance after so long (ms), and after twice as long the next time.
+ */
+const SLOWEST_MS = 45, STAYS_MS = 900, CHANCE_MS = 20e3;
 
 export class Pacer6 {
   /** The pace in use (PACES). */
   at = PACES.length - 1;
   /** How many times as long as counted frames take on this card; whether that was ever measured. */
   ratio: number; sure = false;
-  private seen: number[] = []; private calm = 0; private patience = 1; private deaf = WAKES; private tried = false; private slow = 0; private since = 0; /** So many frames one after the other took so long that nothing else can be meant than a card far too slow. */ private heavy = 0;
+  private seen: number[] = []; private calm = 0; private patience = 1; private deaf = WAKES; private tried = false; private slow = 0; private since = 0; /** Since when it is so slow, and when that was last asked. */ private slowly = 0; private asked = -1e9; /** So many frames one after the other took so long that nothing else can be meant than a card far too slow. */ private heavy = 0;
   constructor(ratio = 1) { this.ratio = ratio; }
   /** The pace for the next frame, which counts `cost` at each of them; `first`: a movement begins. */
   next(cost: (k: number) => number, first: boolean, aim = AIM_MS): number {
@@ -66,7 +69,8 @@ export class Pacer6 {
   get barred(): boolean { return this.slow > 0 && performance.now() - this.since < this.slow; }
   /** Whether this card is too slow for whole frames (`least`: what the coarsest counts). */
   hopeless(least: number, now = performance.now()): boolean {
-    if (!this.sure || this.ratio * least <= SLOWEST_MS) return false; if (!this.slow) { this.slow = CHANCE_MS; this.since = now; } if (now - this.since < this.slow) return true;
+    const anew = now - this.asked > 300; this.asked = now; if (!this.sure || this.ratio * least <= SLOWEST_MS) { this.slowly = 0; return false; }
+    if (!this.slow) { if (this.heavy < 2) { if (anew || !this.slowly) this.slowly = now; if (now - this.slowly < STAYS_MS) return false; } this.slow = CHANCE_MS; this.since = now; } if (now - this.since < this.slow) return true;
     this.slow = Math.min(2 * this.slow, 16 * CHANCE_MS); this.since = now; this.ratio = SLOWEST_MS / least; this.seen = []; this.sure = false; return false;
   }
   private to(k: number, back = false): void { if (back && this.tried) this.patience = Math.min(AGAIN * this.patience, MOST); this.tried = !back; this.at = k; this.calm = 0; this.deaf = WAKES; this.seen = []; }

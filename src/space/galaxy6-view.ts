@@ -461,18 +461,18 @@ export class View6 {
   }
   /**
    * (D3031) A card lays a program out only as it is first drawn with, for as long as several frames: so, as soon as all is there for it and nothing moves, a small picture of a moving view is drawn that
-   * nobody sees, from above and from the side: as near as the view of now, which asks for the finer pieces or not. Then the view itself twice, coarsely, to learn how fast this card is.
+   * nobody sees, from above and from the side: as near as the view of now, which asks for the finer pieces or not. Then, when the card is done with that, the view itself twice, coarsely, to learn how fast it is.
    */
   private rehearse(): void {
     const again = (): void => { this.trying = setTimeout(() => { this.trying = undefined; this.rehearse(); }, READY_MS); }, g = this.galaxy, r = g?.now, w = this.wish, { gl } = this.card; if (!g || !r || !w || g.error || gl.isContextLost() || performance.now() - this.looked > AWAY_MS) return;
     const { eye } = w, eyes = [50, 4].map((lat): Eye6 => { const { right, up, forward } = longLens(lat, 0, 0, 1, 1); return { ...eye, width: 160, height: 96, right, up, forward }; }), left = eyes.filter((e) => !this.known.has(this.kindOf(r, e)[0]));
-    if (!left.length) return; if (!left.map((e) => this.ready(r, e)).every((x) => x) || !this.listing(r, w) || (!r.faint && !r.h.lifted) || !this.still || this.job || g.lent) return again();
+    if (!left.length && (this.timed || this.pacer.sure)) return; if (!left.map((e) => this.ready(r, e)).every((x) => x) || !this.listing(r, w) || (!r.faint && !r.h.lifted) || !this.still || this.job || g.lent || !this.ready(r, eye)) return again();
     const { card } = this, draw = (e: Eye6, pace: Pace6): void => { const trial = new Live6(card), pic = card.pic(e.width, e.height, gl.RGBA8, true); for (const j of trial.frame(r, { eye: e, look: w.look, dials: w.dials, sky: 1 }, pace, SIXTIETH, pic, true)) j.draw(0, j.units); trial.free(); card.free(pic); };
-    for (const e of left) { draw(e, { ...PACES[2], stars: 2e5 }); this.known.add(this.kindOf(r, e)[0]); }
-    if (!this.pacer.sure) { const at = PACES.length - 2, way = (this.way ??= new Way6(gl, this.pacer)), t = performance.now(), e = eyeAt(eye, PACES[at].scale); draw(e, PACES[at]); draw(e, PACES[at]); way.sent(-2 * this.counted(r, eye)(at), t); }
-    gl.flush(); this.leave();
+    if (left.length) { for (const e of left) { draw(e, { ...PACES[2], stars: 2e5 }); this.known.add(this.kindOf(r, e)[0]); } gl.deleteSync(this.laidOut); this.laidOut = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); this.leave(); return again(); }
+    if (this.laidOut && gl.getSyncParameter(this.laidOut, gl.SYNC_STATUS) !== gl.SIGNALED) return again(); gl.deleteSync(this.laidOut); this.laidOut = null; this.timed = true;
+    const at = PACES.length - 2, way = (this.way ??= new Way6(gl, this.pacer)), t = performance.now(), e = eyeAt(eye, PACES[at].scale); draw(e, PACES[at]); draw(e, PACES[at]); way.sent(-2 * this.counted(r, eye)(at), t); this.leave();
   }
-  private known = new Set<string>(); private trying: ReturnType<typeof setTimeout> | undefined;
+  private known = new Set<string>(); private trying: ReturnType<typeof setTimeout> | undefined; private laidOut: WebGLSync | null = null; private timed = false;
   /** A view at rest: every pixel its ray (or `all` of them), every star. */
   private restJob(r: Ready6, w: Wish6, fade: number, all = false): Job6 {
     const e = w.eye, f = this.frame(e.width, e.height), far = r.far(e), h = r.heldFor(e, perPixel(e), r.h), lifted = showsLifted(e) && !!h.lifted;

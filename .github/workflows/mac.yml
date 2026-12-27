@@ -40,10 +40,11 @@ jobs:
         run: node scripts/build.mjs
       - name: The galaxy moved with the mouse in the app
         timeout-minutes: 6
-        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page above,low,side
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page above,side
         env:
           B9_ANGLE: metal
           B9_KEEP: 0
+          B9_TRACE: 1
       - name: The same with two pixels to a point (Retina)
         if: ${{ !cancelled() }}
         timeout-minutes: 5
@@ -52,12 +53,7 @@ jobs:
           B9_ANGLE: metal
           B9_DPR: 2
           B9_KEEP: 0
-      - name: What a moving view's frame costs
-        if: ${{ !cancelled() }}
-        timeout-minutes: 9
-        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/card.ts whole e2e/output/b9-card/card.txt
-        env:
-          B9_ANGLE: metal
+          B9_TRACE: 1
       - name: Keep the times and the pictures
         if: always()
         uses: actions/upload-artifact@v4

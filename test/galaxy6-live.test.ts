@@ -68,6 +68,8 @@ function driven(takes: (counted: number, busy: number) => number, { seconds = 6,
   }
   const late = Math.floor(paces.length / 2), settled = done.filter((t) => t > (seconds * 1000) / 2); return { paces, took, stopped, pacer, fps: settled.length / (seconds / 2), changes: paces.slice(late).filter((k, i, a) => i && k !== a[i - 1]).length, last: paces.at(-1)! };
 }
+/** What the page itself has the card do for each of its frames: at two pixels to a point as much as the galaxy (measured on GitHub's Mac). */
+const PAGE = { one: 2, two: 16 };
 /** Always the same lots. */
 const lots = (seed: number): (() => number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
 
@@ -86,6 +88,15 @@ test('the pace: sixty frames a second on every card that can, as fine as it can,
 test('the pace: a card that has little to do and runs slowly is not taken for a slow one; one that has something else to do for a while is given its fine frames again', () => {
   const lazy = driven((c, busy) => c * 0.35 * (busy < 0.45 ? 1.7 : 1), { seconds: 10 }), awake = driven((c) => c * 0.35, { seconds: 10 }); assert.ok(lazy.fps >= 57); assert.ok(lazy.last <= awake.last + 1, `${lazy.last} against ${awake.last}`);
   let n = 0; const held = driven((c) => c * 0.35 * (n++ > 60 && n < 90 ? 4 : 1), { seconds: 12 }); assert.ok(Math.max(...held.paces.slice(60, 120)) > awake.last); assert.ok(held.last <= awake.last + 1); assert.ok(held.fps >= 57);
+});
+
+test('the pace: a moment\'s hiccup of the card, or a page that wants much of it, is not taken for a card too slow for whole frames', () => {
+  let n = 0; const e = view(50, 0), hiccup = driven((c) => (n++ > 40 && n < 52 ? 90 : c * 0.8)); assert.equal(hiccup.stopped, -1); assert.ok(hiccup.fps >= 55, `${hiccup.fps}`); assert.ok(costOf(e, PACES[8], 1.5e6, false) < 10);
+  const retina = driven((c) => PAGE.two + c, { w: 2688, h: 1568 }); assert.equal(retina.stopped, -1); assert.ok(retina.fps > 30, `${retina.fps}`); assert.ok(retina.last >= PACES.length - 2);
+  // (a card of the usual kind there: every frame, as large as the picture at rest)
+  const usual = driven((c) => PAGE.two / 4 + c * 0.3, { w: 2688, h: 1568 }); assert.ok(usual.fps >= 57, `${usual.fps}`); assert.equal(PACES[usual.last].scale, 1, `${usual.last}`); const small = driven((c) => PAGE.one / 4 + c * 0.3); assert.ok(small.fps >= 57 && small.last <= 2, `${small.fps}, ${small.last}`);
+  // (one that stays slow, but not three times too slow, is given up after a second)
+  const slow = driven((c) => c * 7); assert.ok(slow.stopped > 40 && slow.stopped < 90, `${slow.stopped}`);
 });
 
 test('the pace: a card far too slow for whole frames is found out after a few of them, and asked again only after a while; one like GitHub\'s is not', () => {
