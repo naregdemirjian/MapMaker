@@ -42,8 +42,8 @@ export function backTo(now: Eye6, was: Eye6): Record<string, number | readonly n
  * much of what a ray alone sees more its own pixel takes on: from above, and from the side, where a ray meets a thread of dust that the next one misses (all of it: dark dots in rows, others in each frame).
  */
 export const CARRY = { loose: 3, even: 0.4, within: [0.4, 2.5], own: [0.8, 0.3] };
-/** How fast more or fewer stars are drawn (magnitudes a second), from the brightest on. */
-const DEEPER = 3, FIRST = -7;
+/** How fast more or fewer stars are drawn (magnitudes a second), while the camera moves and once it stands; from the brightest on. */
+const DEEPER = 3, SETTLES = 12, FIRST = -7;
 
 /** A frame's smooth light, and the camera it was seen by. */
 export interface Lit6 { pic: Pic; eye: Eye6 }
@@ -88,16 +88,16 @@ export class Live6 {
       { ...last, draw: (a, n) => { last.draw(a, n); this.letGo(); } },
     ];
   }
-  /** All the work of a frame, developed into `into`. `dt`: how long after the last (ms); `trial`: nobody will see it, and the lists stay as they are. */
-  frame(r: Ready6, w: Asked6, p: Pace6, dt: number, into: Pic, trial = false): PhotoJob[] {
+  /** All the work of a frame, developed into `into`. `dt`: how long after the last (ms); `trial`: nobody will see it, and the lists stay as they are; `stands`: the camera does. */
+  frame(r: Ready6, w: Asked6, p: Pace6, dt: number, into: Pic, trial = false, stands = false): PhotoJob[] {
     const { card } = this, { eye: e, look, dials } = w, h = r.heldFor(e, perPixel(e), r.h), side = showsLifted(e), lifted = side && h.lifted ? 'moving' : null, lists = r.faint || !(look.stars > 0) ? null : r.lists, list: List6 | null = lists?.of(e) ?? null;
     // (more or fewer stars come in or go softly, the faintest first)
-    const most = list?.within(p.stars) ?? { old: NONE, young: NONE }, to: Goes6 = { old: Math.min(most.old, deepIn(h, e).old), young: most.young }, step = (DEEPER * dt) / 1000, near = (v: number, m: number): number => (m <= NONE ? NONE : v <= NONE ? Math.min(FIRST, m) : v + Math.min(Math.max(m - v, -step), step)), goes = (this.goes = this.first || trial ? to : { old: near(this.goes.old, to.old), young: near(this.goes.young, to.young) }); this.first = false;
+    const most = list?.within(p.stars) ?? { old: NONE, young: NONE }, to: Goes6 = { old: Math.min(most.old, deepIn(h, e).old), young: most.young }, step = ((stands ? SETTLES : DEEPER) * dt) / 1000, near = (v: number, m: number): number => (m <= NONE ? NONE : v <= NONE ? Math.min(FIRST, m) : v + Math.min(Math.max(m - v, -step), step)), goes = (this.goes = this.first || trial ? to : { old: near(this.goes.old, to.old), young: near(this.goes.young, to.young) }); this.first = false;
     const left = list ? list.left(goes, look.stars, h.faintest) : allHaze(h), by = side ? p.side : p.above, turns = turnsOf(by), turn = turns[this.n++ % turns.length], few = [turn[0] + 0.5, turn[1] + 0.5, ...by] as const, set = exposureAt(r.meter, e);
-    const light = this.light(h, e, look, left, by, turn, { lifted, soft: r.faint }), { points, tone } = this.own!, { through, before, met } = this.few!, sky = w.sky * skyOf(dials, set.level, h.facts.unit);
+    const light = this.light(h, e, look, left, by, turn, { lifted, soft: r.faint }), { points, tone } = this.own!, { through, before, met } = this.few!, sky = w.sky * skyOf(dials, set.level, h.facts.unit), on = list && lists!.draw(list, { h, e, lifted }, look, goes, before ? { before, met, few } : null, points, trial);
     return [
-      ...light, ...(list ? lists!.draw(list, { h, e, lifted }, look, goes, before ? { before, met, few } : null, points, trial) : []), ...aroundJobs(card, h, e, through, points, 1 / p.scale, few), ...(sky > 0 ? [r.sky.draw(e, through, sky, points, p.scale, few)] : []),
-      ...tone.develop(points, dials, h.facts, set, p.scale, into),
+      ...light, ...(on?.stars ?? []), ...aroundJobs(card, h, e, through, points, 1 / p.scale, few), ...(sky > 0 ? [r.sky.draw(e, through, sky, points, p.scale, few)] : []),
+      ...tone.develop(points, dials, h.facts, set, p.scale, into), ...(on?.after ?? []),
     ];
   }
   private freeFew(): void { const f = this.few; if (f) this.card.free(f.light, f.through, f.met, f.deep, f.more, f.even, f.before); this.few = null; }

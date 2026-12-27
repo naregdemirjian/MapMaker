@@ -8,10 +8,13 @@ import type { Eye6 } from './galaxy6-photo.ts';
 export type By6 = readonly [number, number];
 /** How a moving view's frame is made: how large (each way, of the picture at rest); how far its rays stand apart, seen from above and from the side (where all lies close over one another); how many single stars it has at the most. */
 export interface Pace6 { scale: number; above: By6; side: By6; stars: number }
-/** From the finest on. */
+/**
+ * From the finest on. The size is saved on last: it is what the eye misses (measured, docs/research/galaxy-look/b9: turned for a quarter of a second, a frame is 0.91 like the finished picture of its camera; with a
+ * quarter of the rays and a third of the stars 0.88; four fifths as large 0.75, half as large 0.52). From the side what stands side by side lies over one another anyway: the rays may stand wide apart across, not up and down.
+ */
 export const PACES: readonly Pace6[] = [
-  { scale: 1, above: [2, 2], side: [2, 2], stars: 2e6 }, { scale: 1, above: [3, 3], side: [3, 2], stars: 2e6 }, { scale: 1, above: [4, 4], side: [4, 2], stars: 1.4e6 }, { scale: 1, above: [4, 4], side: [4, 3], stars: 9e5 },
-  { scale: 0.8, above: [4, 4], side: [4, 2], stars: 9e5 }, { scale: 0.66, above: [4, 4], side: [4, 2], stars: 6e5 }, { scale: 0.5, above: [4, 4], side: [4, 2], stars: 3.5e5 }, { scale: 0.36, above: [4, 4], side: [4, 2], stars: 2e5 },
+  { scale: 1, above: [2, 2], side: [4, 2], stars: 2e6 }, { scale: 1, above: [3, 3], side: [4, 2], stars: 1.4e6 }, { scale: 1, above: [4, 4], side: [8, 2], stars: 9e5 }, { scale: 1, above: [6, 4], side: [8, 2], stars: 6e5 },
+  { scale: 1, above: [6, 6], side: [8, 3], stars: 3.5e5 }, { scale: 1, above: [8, 8], side: [8, 4], stars: 2e5 }, { scale: 0.8, above: [6, 6], side: [8, 3], stars: 2e5 }, { scale: 0.62, above: [6, 6], side: [8, 2], stars: 2e5 }, { scale: 0.45, above: [4, 4], side: [6, 2], stars: 2e5 },
 ];
 /** What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; fitted to 64 measurements, docs/research/galaxy-look/b9): a ray; a star; a pixel of all the rest; what every frame costs. Seen from above, and from the side. */
 const RAY = [3e-5, 4e-5] as const, STAR = 5.3e-6, PIXEL = [3e-6, 4.5e-6] as const, ANYWAY = [5, 10] as const;
@@ -21,6 +24,8 @@ export const costOf = (e: Eye6, p: Pace6, stars: number, side: boolean): number 
 export const AIM_MS = 10.5;
 /** A frame that takes so many times as long is too dear. After so many frames without one the finest pace that should fit is taken; after a few more a finer one is tried, if it should take no more than so many times that. */
 const DEAR = 1.25, SOON = 12, CALM = 45, REACH = 1.3;
+/** The frames of a camera that stands still again are each to be as large as the picture at rest: the finest that takes no longer than this (ms; no hand waits for them). */
+const STILL_MS = 36;
 /** It did not hold: the next one waits so many times as long, up to so many. */
 const AGAIN = 2, MOST = 16;
 /** The last so many frames count; of a movement's first ones, and the first after a change, none (the card has yet to wake, and had something else to do). */
@@ -45,6 +50,8 @@ export class Pacer6 {
     if (fine < this.at && this.calm >= SOON * this.patience) this.to(fine); else if (this.at > 0 && this.calm >= CALM * this.patience && takes(this.at - 1) <= REACH * aim) this.to(this.at - 1);
     return this.at;
   }
+  /** The pace for a frame as the camera has come to a stand. */
+  still(cost: (k: number) => number): number { const k = PACES.findIndex((_, i) => this.ratio * cost(i) <= STILL_MS); return k < 0 ? this.at : Math.min(k, this.at); }
   /** The card took so long over a frame that counted so much. */
   took(ms: number, counted: number): void {
     if (!(counted > 0)) return; this.heavy = ms > 3 * SLOWEST_MS ? this.heavy + 1 : 0; if (this.heavy > 1) { this.ratio = ms / counted; this.sure = true; } if (this.deaf > 0) return;

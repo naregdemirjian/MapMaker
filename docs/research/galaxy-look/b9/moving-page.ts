@@ -30,7 +30,7 @@ const spaceOf = (c: Cam): any => makeSpaceView({ ...spaceCamera(c[2]), lat: c[0]
 let look = { ...DEFAULT_APPEARANCE, background: 0 };
 const seen = (): any => view.view(plan6Key(g), () => plan6Of(g), finesOf(g), look, spaceOf(at), 1, false, clock, false);
 const text = (b: Uint8Array): string => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
-const taken = (c: OffscreenCanvas): string => { const d = new OffscreenCanvas(W, H), t = d.getContext('2d')!; t.drawImage(c, 0, 0); const a = t.getImageData(0, 0, W, H).data, b = new Uint8Array(3 * W * H); for (let i = 0; i < W * H; i++) for (let k = 0; k < 3; k++) b[3 * i + k] = a[4 * i + k]; return text(b); };
+const taken = (c: OffscreenCanvas): string => { const d = new OffscreenCanvas(W, H), t = d.getContext('2d')!; t.drawImage(c, 0, 0, W, H); const a = t.getImageData(0, 0, W, H).data, b = new Uint8Array(3 * W * H); for (let i = 0; i < W * H; i++) for (let k = 0; k < 3; k++) b[3 * i + k] = a[4 * i + k]; return text(b); };
 /** The card done with all it was given. */
 const wait = async (): Promise<void> => { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!; gl.flush(); while (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED) await new Promise((r) => setTimeout(r, 1)); gl.deleteSync(f); };
 
@@ -77,6 +77,20 @@ w.parts = async (cams: Cam[], times = 1, skip = 4): Promise<Array<{ part: string
   Live6.prototype.frame = function (this: Live6, ...a: Parameters<Live6['frame']>) { return was.apply(this, a).map((j, i) => ({ ...j, units: j.units, step: j.step, draw: (from: number, m: number) => { away(true); const t = real(); for (let k = 0; k < times; k++) { j.draw(from, m); away(false); } away(true); names[i] = `${j.kind} ${j.units}`; if (n >= skip) (all[i] ??= []).push((real() - t - mid(idle)) / times); } })); };
   try { for (n = 0; n < cams.length; n++) { clock += 1000 / 60; at = cams[n]; pumps = []; given = 40; seen(); await wait(); } } finally { Live6.prototype.frame = was; }
   return all.map((t, i) => ({ part: names[i], ms: mid(t) }));
+};
+/** What the picture at rest of the view last seen costs, kind by kind: how many units, how long they took in all (ms), each job given whole and waited for. */
+w.still = async (): Promise<Array<{ kind: string; units: number; ms: number }>> => {
+  const v = view as any, all = new Map<string, { units: number; ms: number }>(), idle: number[] = []; for (let i = 0; i < 20; i++) { away(true); const t = real(); away(true); idle.push(real() - t); }
+  const list = [...v.restJob(v.galaxy.now, v.wish, 0).list, ...v.finerJob(v.galaxy.now, v.wish).list] as Array<{ kind: string; units: number; step: number; draw(from: number, n: number): void; ready?: () => boolean }>;
+  for (const j of list) { const { units } = j; away(true); const t = real(); for (let a = 0; a < units; ) { const n = Math.min(units - a, Math.max(j.step, Math.floor(units / 4 / j.step + 1) * j.step)); j.draw(a, n); a += n; } away(true); const s = all.get(j.kind) ?? { units: 0, ms: 0 }; s.units += units * ((j as any).weight ?? 1); s.ms += Math.max(real() - t - mid(idle), 0); all.set(j.kind, s); }
+  return [...all].map(([kind, s]) => ({ kind, ...s }));
+};
+/** Frames without a part of them, for what it adds: 'light' (the rays and what is made of them), 'stars', 'veils' (the dust looked up before them), 'develop', 'show' (laid on the canvas); 'before': the dust before the stars of the same frame; '': whole ones again. */
+const FRAME = Live6.prototype.frame, LAY = (View6.prototype as any).lay; type Job = ReturnType<Live6['frame']>[number];
+const partOf = (j: Job, i: number, all: Job[]): string => (j.kind === 'stars' ? (j.step === 1 ? 'stars' : 'veils') : i < 4 ? 'light' : j.kind === 'sky' ? 'sky' : all.slice(0, i).some((x) => x.kind === 'stars') || i > 4 ? 'develop' : 'light');
+w.without = (what: string): void => {
+  Live6.prototype.frame = what && what !== 'show' ? function (this: Live6, ...a: Parameters<Live6['frame']>) { const all = FRAME.apply(this, a); if (what !== 'before') return all.filter((j, i) => partOf(j, i, all) !== what); const v = all.filter((j, i) => partOf(j, i, all) === 'veils'); return [...all.slice(0, 4), ...v, ...all.slice(4).filter((j) => !v.includes(j))]; } : FRAME;
+  (View6.prototype as any).lay = what === 'show' ? () => {} : LAY;
 };
 /** Whole frames one after another, as fast as the card takes them: how long each (ms; the middle of some runs of ten), and how long the page was busy with handing one over. */
 w.fast = async (cams: Cam[], runs = 5): Promise<{ ms: number; page: number }> => {

@@ -40,12 +40,13 @@ export interface Host6 {
 /** How long a view counts as moving after its last change; how long one picture takes to pass into the next: into and out of the quick picture, to the finished galaxy (ms). */
 const MOVING_MS = 140, FADE_MS = 220, FINISH_MS = 500;
 /**
- * (D3031) The same of a view that is drawn whole in every frame: the picture at rest is begun sooner, and comes in over the last of the moving ones, which shows the same. What the galaxy's making (or its
+ * (D3031) The same of a view that is drawn whole in every frame. Once the camera has stood still for so long (ms) it gets so many frames more, as large as the picture at rest: with a camera that stands each one's rays
+ * add to those before, and it is sharp at once (they take no longer in all than so much, ms). Then the picture at rest is begun, and comes in over the last of them, which shows the same. What the galaxy's making (or its
  * stars being laid in lists) may have of a frame at the most (ms): what the frame itself leaves of so much. One such picture is made for every frame of the screen, for every other one of a fast screen: none so
  * soon after the last (ms); and it is to take the card no longer than such a share of the time from one to the next, of a 60th of a second at the most (ms). For so long after a movement (ms) the work at rest
  * comes in shorter slices, for the next to begin at once. How often it is asked whether what a movement begins with is there (ms).
  */
-const LIVE_MS = 90, LIVE_FADE_MS = 160, FRAME_MS = 13.5, EARLY_MS = 10, SHARE = AIM_MS / (1000 / 60), SIXTIETH = 1000 / 60, WAKE_MS = 1500, READY_MS = 100;
+const LIVE_MS = 90, STANDS_LIVE = 30, STILLS = 8, STILLS_MS = 500, LIVE_FADE_MS = 160, FRAME_MS = 13.5, EARLY_MS = 10, SHARE = AIM_MS / (1000 / 60), SIXTIETH = 1000 / 60, WAKE_MS = 1500, READY_MS = 100;
 /**
  * The studio (D3020): how long one soft picture takes to pass into the next (ms), or until the one after it comes, on a dial turned on and on; how long after a dial's last
  * change the draft is begun, and the finished galaxy; while another picture has the card the soft one takes a share of it (and
@@ -258,8 +259,8 @@ export class View6 {
     const was = this.wish?.eye, dt = Math.max(now - this.looked, 1); this.looked = now;
     if (was) { const by = Math.hypot(...eye.forward.map((v, i) => v - was.forward[i])) * eye.focal; this.slides += (Math.min((by * 1000) / 60 / dt, 1000) - this.slides) * (1 - Math.exp(-dt / 60)); }
     if (was?.width !== eye.width || was.height !== eye.height) this.sized = now;
-    const begins = now - this.changed > this.pause; if (wish.seen !== this.wish?.seen) { if (begins) this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[Math.max(fine.quick, 0)]; this.changed = now; }
-    this.wish = wish; const on = g; this.solid = fine.quick === undefined ? !this.soft && !this.pacer.barred : fine.quick < 0; const lives = !held && !!on.now && !!this.is && this.lives(on.now, eye, fine.quick); this.pause = lives ? LIVE_MS : MOVING_MS; if (this.solid && this.trying === undefined && !held) this.rehearse();
+    const begins = now - this.changed > this.pause; if (wish.seen !== this.wish?.seen) { if (begins) this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[Math.max(fine.quick, 0)]; this.changed = now; this.stills = 0; }
+    this.wish = wish; const on = g; this.solid = fine.quick === undefined ? !this.soft && !this.pacer.barred : fine.quick < 0; const lives = !held && !!on.now && !!this.is && this.lives(on.now, eye, fine.quick); this.pause = !lives ? MOVING_MS : this.stills < STILLS ? STILLS_MS : LIVE_MS; if (this.solid && this.trying === undefined && !held) this.rehearse();
     const show = (): Seen6 | null => this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha, again);
     try {
       // (D3030: without a graphics card shown first, then more work: the page, or the picture on its way, would wait for that. Lent to a small picture it is given back before the next frame.)
@@ -440,16 +441,16 @@ export class View6 {
   }
   /** The programs each kind of a moving view still waits for. */
   private can = new Map<string, ReadonlyArray<readonly [string, string]>>();
-  private live: Live6 | null = null; private lived = -1e9; private beat = SIXTIETH; private pacer = new Pacer6(); private way: Way6 | null = null;
+  private live: Live6 | null = null; /** How many frames it had since the camera stands still. */ private stills = STILLS; private lived = -1e9; private beat = SIXTIETH; private pacer = new Pacer6(); private way: Way6 | null = null;
   /** A frame of it given to the card in one piece; false: the card is still busy with two, and the last one stays. */
   private liveFrame(g: Galaxy6, w: Wish6, now: number, begins: boolean, quick?: number): boolean {
     const { card } = this, { gl } = card, r = g.now!, is = this.is!, side = showsLifted(w.eye), cost = this.counted(r, w.eye), way = (this.way ??= new Way6(gl, this.pacer));
-    this.job = null; if (quick === undefined && way.many() > 1) { this.pacer.late(); return false; }
+    const stands = now - this.changed >= STANDS_LIVE; this.job = null; if (quick === undefined && way.many() > 1) { if (!stands) this.pacer.late(); return false; } if (stands) this.stills++;
     if (!begins) this.beat += (Math.min(now - this.lived, 2 * SIXTIETH) - this.beat) * 0.1;
-    const at = quick === undefined ? this.pacer.next(cost, begins, SHARE * Math.min(this.beat, SIXTIETH)) : Math.min(-1 - quick, PACES.length - 1), e = eyeAt(w.eye, PACES[at].scale), live = (this.live ??= new Live6(card)), rest = this.frames.find((x) => x.holds === is.key);
+    const at = quick === undefined ? (stands ? this.pacer.still(cost) : this.pacer.next(cost, begins, SHARE * Math.min(this.beat, SIXTIETH))) : Math.min(-1 - quick, stands ? 2 : PACES.length - 1), e = eyeAt(w.eye, PACES[at].scale), live = (this.live ??= new Live6(card)), rest = this.frames.find((x) => x.holds === is.key);
     if (is.of !== r) live.from(null); else if (!is.live) { if (rest) live.from({ pic: rest.smooth, eye: is.eye }); else if (begins) live.from(null); }
     const { width, height } = e, pic = this.spare && this.spare.w === width && this.spare.h === height ? this.spare : (card.free(this.spare), card.pic(width, height, gl.RGBA8, true)); this.spare = null;
-    const sky = 1 / (1 + this.slides / BLURS), jobs = live.frame(r, { eye: e, look: w.look, dials: w.dials, sky }, PACES[at], begins ? 1000 / 60 : Math.min(now - this.lived, 100), pic); this.lived = now;
+    const sky = 1 / (1 + this.slides / BLURS), jobs = live.frame(r, { eye: e, look: w.look, dials: w.dials, sky }, PACES[at], begins ? 1000 / 60 : Math.min(now - this.lived, 100), pic, false, stands); this.lived = now;
     for (const j of jobs) j.draw(0, j.units); this.letWas(); this.lasts = 0;
     this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted: side && !!r.h.lifted, far: 0, live: true }, 0); way.sent(cost(at)); return true;
   }
@@ -499,7 +500,9 @@ export class View6 {
   /** Lays the pictures in hand on the canvas as the view of now has them. */
   private show(now: number, e: Eye6, at: readonly [number, number], w: number, h: number, alpha: boolean, again: boolean): Seen6 | null {
     const is = this.is, c = this.canvas; if (!is) { this.saw = ''; return null; }
-    this.asks = { e, at, w, h, alpha, of: [this.wish!.seen, alpha, w, h].join('|') };
+    // (D3031: a moving view's coarser frame lies on a canvas as small as itself, and the map lays that as large as it is to be: filling a large one and copying it cost a small card half as much as the frame)
+    const by = is.live ? Math.min(is.eye.width / e.width, 1) : 1, of = [this.wish!.seen, alpha, w, h, by].join('|'), of1 = (v: number): number => Math.max(Math.round(v * by), 1);
+    this.asks = by < 1 ? { e: { ...eyeAt(e, by), width: is.eye.width, height: is.eye.height }, at: [at[0] * by, at[1] * by], w: of1(w), h: of1(h), alpha, of } : { e, at, w, h, alpha, of };
     // (`draft`: what is shown is not yet the galaxy with all its detail)
     const g = this.galaxy!, seen = (samples: number, done: boolean): Omit<Seen6, 'fresh'> => ({ canvas: c, samples, done: done && now - this.changed >= MOVING_MS && this.settled(now), draft: !g.whole || !!g.next || is.of !== g.now, share: g.share });
     if (this.quietly(now)) {
@@ -509,7 +512,7 @@ export class View6 {
       if (!was) return null; if (!again) return { ...seen(0, false), fresh: false };
     }
     const t = this.passed(now), laid = this.laying(t), fresh = laid !== this.laid; this.saw = this.told(now); this.laid = laid;
-    if (fresh || again) { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } this.lay(t, null); }
+    if (fresh || again) { const a = this.asks; if (c.width !== a.w || c.height !== a.h) { c.width = a.w; c.height = a.h; } this.lay(t, null); }
     return { ...seen(is.key === this.wish!.key ? is.samples : 0, true), fresh: fresh || again };
   }
   /** How far the picture before has passed into the one shown (1: wholly; it is let go of). */

@@ -190,10 +190,14 @@ export class Lists6 {
     if (this.seeing?.by === by) { if (this.seeing.list.length) return this.seeing; this.seenBy = by; this.seeing = null; return null; }
     const on = this.seeing = { by, list: l.classes.filter((c) => c.laid && c.n).map((c) => l.veiled(c, this.stars!, () => this.now!)), at: { n: 0 } }; return on;
   }
-  /** A view's stars from this list, down to there, laid over a picture; first the dust looked up again before some of them (`told`: by the frame's rays). `trial`: for a picture nobody sees, and the lists stay as they are. */
-  draw(l: List6, now: Sees6, look: Look6, deep: Goes6, told: Told6 | null, into: Pic, trial = false): PhotoJob[] {
-    const s = this.stars!, { card } = this, draws = l.draw(s.drawn(now.h, now.e, look), look, deep, into); if (trial) { const aside = card.pic(WIDE, 1, card.gl.R16F, false); return [...l.turned(s, now, deep, told, aside), once(() => { card.free(aside); }), ...draws]; }
-    this.now = now; this.seenBy = ''; this.seeing = null; return [...l.turned(s, now, deep, told), ...draws];
+  /**
+   * A view's stars from this list, down to there, laid over a picture; and the dust looked up again before some of them, for the next frame (`told`: by this one's rays). In this order: the stars' places are asked for before
+   * anything is drawn, and what they are asked from must be done by then; looked up in the same frame the card would have to wait for it, and could not do the stars' places beside the rays (docs/research/galaxy-look/b9).
+   * `trial`: for a picture nobody sees, and the lists stay as they are.
+   */
+  draw(l: List6, now: Sees6, look: Look6, deep: Goes6, told: Told6 | null, into: Pic, trial = false): { stars: PhotoJob[]; after: PhotoJob[] } {
+    const s = this.stars!, { card } = this, stars = l.draw(s.drawn(now.h, now.e, look), look, deep, into); if (trial) { const aside = card.pic(WIDE, 1, card.gl.R16F, false); return { stars, after: [...l.turned(s, now, deep, told, aside), once(() => { card.free(aside); })] }; }
+    this.now = now; this.seenBy = ''; this.seeing = null; return { stars, after: l.turned(s, now, deep, told) };
   }
   free(): void { for (const l of [this.whole, this.about, this.on?.made]) l?.free(); this.whole = this.about = this.on = this.seeing = null; this.seenBy = ''; this.stars?.free(); this.stars = null; }
 }

@@ -28,15 +28,15 @@ void main() {
   vec3 p = u_turn * vec3((u_distance + q) / u_focal * (x - u_middle), q) + u_moved, s = u_safe * vec3(x, 1.0); vec2 y = u_wasMiddle + u_wasFocal * p.xy / max(u_wasDistance + p.z, 1e-3);
   float z = u_relief > 0.0 ? 1.0 : max(s.z, 1e-6); y = mix(s.xy / max(s.z, 1e-6) * u_wasSize, y, u_relief); gl_Position = vec4(((y - u_at) / u_window * 2.0 - 1.0) * z, 0.0, z); v_at = vec3(x / u_size, u_relief > 0.0 ? k.z : 1.0);
 }`;
-/** The picture on it, without the developing's own dark sky (galaxy6-view-glsl.ts, SHOW_FS): the empty sky covers nothing, its stars shine through what it lies over. u_much: how far it has come in; u_edge: how many times its edge's softness it is wide and high. */
-export const NET_FS = `${HEAD}uniform sampler2D u_is; uniform vec3 u_dark; uniform float u_much; uniform vec2 u_edge; in vec3 v_at; out vec4 o;
-void main() { vec2 a = min(v_at.xy, 1.0 - v_at.xy) * u_edge; o = vec4(clamp((textureLod(u_is, v_at.xy, 0.0).rgb - u_dark) / (1.0 - u_dark), 0.0, 1.0), v_at.z) * (u_much * clamp(min(a.x, a.y), 0.0, 1.0)); }`;
+/** The picture on it, without the developing's own dark sky (galaxy6-view-glsl.ts, SHOW_FS): u_part: only what has so much of the galaxy in it (the empty sky is laid first, then the galaxy over it). u_much: how far it has come in; u_edge: how many times its edge's softness it is wide and high. */
+export const NET_FS = `${HEAD}uniform sampler2D u_is; uniform vec3 u_dark; uniform float u_much; uniform vec2 u_edge, u_part; in vec3 v_at; out vec4 o;
+void main() { if (v_at.z < u_part.x || v_at.z >= u_part.y) discard; vec2 a = min(v_at.xy, 1.0 - v_at.xy) * u_edge; o = vec4(clamp((textureLod(u_is, v_at.xy, 0.0).rgb - u_dark) / (1.0 - u_dark), 0.0, 1.0), 1.0) * (u_much * clamp(min(a.x, a.y), 0.0, 1.0)); }`;
 export const netPrograms = (): Array<readonly [string, string]> => [[WHOLE_VS, KNOT_FS], [NET_VS, NET_FS]];
 
 /** About so many knots across a picture, no nearer to each other than so many pixels; how soft its edge is where another lies behind it (pixels). */
 const ACROSS = 60, LEAST = 8, EDGE = 28;
-/** What lies so near the galaxy's plane (units) is taken to lie in it, for a view that goes down or up so much a step at least (none of it, all of it); how much of what the eye follows a ray meets where the net hides what lies behind it. */
-export const NET = { plane: [0.35, 0.03, 0.12], most: 8 };
+/** What lies so near the galaxy's plane (units) is taken to lie in it, for a view that goes down or up so much a step at least (none of it, all of it); how much of what the eye follows a ray must meet not to be empty sky. */
+export const NET = { plane: [0.35, 0.03, 0.12], most: 8, sky: 0.1 };
 /** Between these angles from where it was taken (degrees) a picture from near the disc's edge (`side`: the plane goes down or up so little a step) turns into a sheet that faces the eye: its depths tell of what it saw, not of what lay behind that. */
 const FLATTENS = [16, 45] as const, SIDE = 0.12;
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], smooth = (a: number, b: number, x: number): number => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
@@ -95,9 +95,10 @@ export class Nets6 {
   draw(x: { key: string; pic: Pic; eye: Eye6 }, now: Eye6, at: readonly [number, number], w: number, h: number, dark: readonly number[], much: number, edge: boolean): void {
     const { card } = this, { gl } = card, net = this.all.get(x.key), e = net?.eye ?? x.eye, pic = net?.pic ?? (this.none ??= card.pic(1, 1, gl.RGBA16F, false)), side = Math.abs(e.forward[2]) <= SIDE;
     const safe = follows(e, now), relief = net ? (safe && side ? 1 - smooth(...FLATTENS, between6(e, now)) : 1) : 0, c = this.cellsFor(pic.w, pic.h), size = [e.width, e.height], p = card.program(NET_VS, NET_FS);
-    card.use(p, { ...backTo(e, now), u_net: pic, u_is: x.pic, u_size: size, u_by: net?.by ?? Math.max(...size), u_safe: safe ?? [1 / e.width, 0, 0, 0, 1 / e.height, 0, 0, 0, 1], u_relief: relief, u_at: at, u_window: [w, h], u_dark: dark, u_much: much, u_edge: edge ? size.map((v) => v / (EDGE * (e.width / now.width))) : [1e6, 1e6] });
-    const over = true; if (over) { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
-    gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 4 * c.n * orderOf(e, now)); gl.bindVertexArray(null); if (over) gl.disable(gl.BLEND);
+    const values = { ...backTo(e, now), u_net: pic, u_is: x.pic, u_size: size, u_by: net?.by ?? Math.max(...size), u_safe: safe ?? [1 / e.width, 0, 0, 0, 1 / e.height, 0, 0, 0, 1], u_relief: relief, u_at: at, u_window: [w, h], u_dark: dark, u_much: much, u_edge: edge ? size.map((v) => v / (EDGE * (e.width / now.width))) : [1e6, 1e6] };
+    gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (const part of relief > 0 ? [[-1, NET.sky], [NET.sky, 9]] : [[-1, 9]]) { card.use(p, { ...values, u_part: part }); gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 4 * c.n * orderOf(e, now)); }
+    gl.bindVertexArray(null); gl.disable(gl.BLEND);
   }
   private cellsFor(w: number, h: number): { vao: WebGLVertexArrayObject; n: number } {
     const { gl } = this.card, key = `${w} ${h}`; let c = this.cells.get(key);
