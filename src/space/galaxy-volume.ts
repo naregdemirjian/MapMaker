@@ -310,7 +310,7 @@ interface SlicePart { kind: SliceKind; est: number; units: number; rows?: { acc:
  * The slices sent to the card in one frame (D900): which frame, when, their expected cost, their parts, the sync object
  * after them, who had one; when the card was seen to have done them (a fine timer looks every few ms).
  */
-interface Batch { tick: number; sent: number; spent: number; parts: SlicePart[]; fence: WebGLSync | null; served: Set<string>; done: number; aim: number; /** (D3011) What the page's own frame may have taken of its time. */ page?: number; /** (D3030) A program was used in it for the first time: nobody knows how long that takes. */ first?: boolean }
+interface Batch { tick: number; sent: number; spent: number; parts: SlicePart[]; fence: WebGLSync | null; served: Set<string>; done: number; aim: number; /** (D3011) What the page's own frame may have taken of its time. */ page?: number; /** (D3030) A program was used in it for the first time: nobody knows how long that takes. */ first?: boolean; /** (D3030) Look 6's: a sync object before its first draw; when its own work was last seen waiting, first seen begun, last seen under way. */ before?: WebGLSync | null; waited?: number; begun?: number; busy?: number }
 /** A picture's small copy: its samples, its glow, and the exposure its light calls for (read back without waiting). */
 interface Small { acc: Accumulator; glow: Target; tmp: Target; key: string; exposure: number; metered: number; fence: WebGLSync | null; pbo: WebGLBuffer | null; pending: string; blurred: number; got: number }
 
@@ -636,7 +636,7 @@ export class GalaxyVolume {
   /** What was drawn so (from when) is not waited for, and nothing is learned from it. */
   private warmed(t0: number): void {
     const gl = this.gl;
-    for (const b of [this.under, this.batch]) if (b?.fence) gl.deleteSync(b.fence);
+    for (const b of [this.under, this.batch]) { if (b?.fence) gl.deleteSync(b.fence); if (b?.before) gl.deleteSync(b.before); }
     this.under = null; this.batch = { tick: -1, sent: t0, spent: 0, parts: [], fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), served: new Set(), done: 0, aim: 0 };
     gl.flush();
     this.watch();
@@ -788,6 +788,7 @@ export class GalaxyVolume {
       const gap = now - this.opened;
       this.opened = now;
       b = this.batch = { tick: this.tick, sent: now, spent: 0, parts: [], fence: null, served: new Set(), done: 0, aim: Math.max(aim, Math.min(SLICE_MOST * 0.8, gap * 0.6)) };
+      if (six) b.before = this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     }
     const left = b.aim - b.spent;
     if (b.parts.length && left < SLICE_AIM * 0.15) { this.wanting.set(who, now); return 0; }
@@ -825,8 +826,7 @@ export class GalaxyVolume {
       this.watching = 0;
       const b = this.under && !this.under.done ? this.under : this.batch, gl = this.gl;
       if (!b || !b.fence || b.done || !this.ok) return;
-      const st = gl.clientWaitSync(b.fence, 0, 0);
-      if (st === gl.TIMEOUT_EXPIRED) { this.watching = setTimeout(look, 2) as unknown as number; return; }
+      if (this.asked(b, performance.now()) === gl.TIMEOUT_EXPIRED) { this.watching = setTimeout(look, 2) as unknown as number; return; }
       b.done = performance.now(); b.page = this.pageIn(b.sent);
       this.pumpOn(); this.watch();
     };
@@ -867,26 +867,40 @@ export class GalaxyVolume {
     if (this.batch) { if (!this.drawn(this.batch, now)) return false; this.batch = null; }
     return true;
   }
-  /** Whether this batch is; and what it cost (from when it was sent, or from the end of the one it waited behind). */
+  /** Whether this batch is; and what it cost (from when it was sent, or from the end of the one it waited behind; look 6: from when it was last seen waiting). */
   private drawn(b: Batch, now: number): boolean {
-    if (!b.fence) return true;
-    const gl = this.gl, st = b.done ? gl.ALREADY_SIGNALED : gl.clientWaitSync(b.fence, 0, 0);
+    const gl = this.gl;
+    if (!b.fence) { if (b.before) gl.deleteSync(b.before); b.before = null; return true; }
+    const st = b.done ? gl.ALREADY_SIGNALED : this.asked(b, now);
     if (st === gl.TIMEOUT_EXPIRED) return false;
-    gl.deleteSync(b.fence); const end = b.done || now, from = Math.max(b.sent, Math.min(this.ended, end)); this.ended = end;
-    if (st !== gl.WAIT_FAILED) this.learn(b.parts, end - from, b.page ?? this.pageIn(b.sent));
+    const end = b.done || now, own = b.begun !== undefined, from = Math.max(b.sent, own ? b.waited ?? 0 : Math.min(this.ended, end)), next = this.batch;
+    gl.deleteSync(b.fence); this.ended = end;
+    // (what is behind it had not begun while this one was seen under way)
+    if (next && next !== b) next.waited = Math.max(next.waited ?? 0, b.busy ?? b.waited ?? 0);
+    if (st !== gl.WAIT_FAILED) this.learn(b.parts, end - from, b.page ?? this.pageIn(b.sent), own ? Math.max(0, (b.busy ?? 0) - b.begun!) : undefined);
     return true;
+  }
+  /** The state of a batch's sync object; (D3030) noted: when its own work was last seen waiting for its turn, first seen begun, and last seen under way. */
+  private asked(b: Batch, now: number): number {
+    const gl = this.gl;
+    if (b.before) {
+      if (gl.clientWaitSync(b.before, 0, 0) === gl.TIMEOUT_EXPIRED) { b.waited = now; return gl.TIMEOUT_EXPIRED; }
+      gl.deleteSync(b.before); b.before = null; b.begun = now;
+    }
+    const st = gl.clientWaitSync(b.fence!, 0, 0); if (st === gl.TIMEOUT_EXPIRED) b.busy = now;
+    return st;
   }
   /**
    * What slices of these parts took (ms): each part's share by what it was expected to cost (D900). A part small both
    * ways (expected and found under a quarter of a slice: a sample's last rows, a tiny draw) teaches nothing, its time
    * being mostly the slice's own.
    */
-  private learn(parts: SlicePart[], ms: number, page = 0): void {
+  private learn(parts: SlicePart[], ms: number, page = 0, seen?: number): void {
     if (!parts.length) return;
     this.sliceTimes.push(ms);
     this.sliceEnds.push(performance.now());
     if (this.sliceTimes.length > 400) { this.sliceTimes.shift(); this.sliceEnds.shift(); }
-    if (parts[0].six) { this.costs6.learn(parts.map((p) => ({ kind: p.six!, est: p.est, units: p.units })), ms, page); return; }
+    if (parts[0].six) { this.costs6.learn(parts.map((p) => ({ kind: p.six!, est: p.est, units: p.units })), ms, page, seen); return; }
     const shares = splitTime(ms, parts);
     parts.forEach((part, i) => {
       if (part.est < SLICE_AIM / 4 && shares[i] < SLICE_AIM / 4) return;
@@ -2195,7 +2209,9 @@ export class GalaxyVolume {
     // (the map's view may have begun a picture while this one waited: what that draws into is let go of when this one ends)
     this.six?.rest();
     const six = this.view6Of(), key = plan6Key(g), plan = plan6Of(g), { whole } = look6()!, lent = six.lend(key, () => new Galaxy6(six.card, key, plan, finesOf(g), this.soft, true, 'whole', SHELF));
-    const f = new Final6(six.card, { allow: () => this.allow('final', undefined, true), sent: this.sent6, unit: this.unit6, turn, check, ready }, lent ?? new Galaxy6(six.card, key, plan, { draft: whole, whole }, this.soft, true, 'whole', SHELF), !lent, look, ask);
+    // (D3030: told four times a second, not with every slice: each time the window is drawn anew, and the next slice waited for that)
+    let told = 0; const tell = ready && ((share: number): void => { const now = performance.now(); if (share < 1 && now - told < 250) return; told = now; ready(share); });
+    const f = new Final6(six.card, { allow: () => this.allow('final', undefined, true), sent: this.sent6, unit: this.unit6, turn, check, ready: tell }, lent ?? new Galaxy6(six.card, key, plan, { draft: whole, whole }, this.soft, true, 'whole', SHELF), !lent, look, ask);
     this.finals.add(f);
     try { return await f.begin(eyeOfShot(shot, plan.ly), this.about6(about, plan.ly)); } catch (e) { this.finalEnd(f); throw e; }
   }

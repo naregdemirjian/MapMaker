@@ -177,3 +177,19 @@ test('what a kind of work costs is learned from the work\'s own time: a slow pag
   const e = new Costs6({ rays: 0.01, stars: 0.00002 }); run(e, 3, 75, 0.002); assert.ok(e.unit('stars') > 0.0015 && e.unit('stars') < 0.0022, `${e.unit('stars')}`);
   const f = new Costs6({ rays: 0.01, stars: 0.02 }); f.learn([{ kind: 'stars', est: 40, units: 2000 }], 6, 20); assert.ok(f.unit('stars') < 0.007);
 });
+
+test('on a busy computer the slices of a galaxy do not shrink without end, and one truly dear is still cut small (D3030)', () => {
+  // (slices of 24 ms by the book; a star truly costs 0.001 ms; `wait`: how long the card is busy elsewhere before it begins; `look`: how far apart the page's looks at it are)
+  let seed = 5; const rnd = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const run = (c: Costs6<'rays' | 'stars'>, n: number, wait: () => number, look: () => number, cost = 0.001): number[] => Array.from({ length: n }, () => {
+    const units = Math.max(1, Math.floor(24 / c.unit('stars'))), begins = wait(), ends = begins + units * cost; let t = 0, waited = 0, begun = 0, busy = 0;
+    for (;;) { t += look(); if (!begun) { if (t < begins) { waited = t; continue; } begun = t; } if (t >= ends) break; busy = t; }
+    c.learn([{ kind: 'stars', est: units * c.unit('stars'), units }], t - waited, 0, Math.max(0, busy - begun)); return units;
+  }), fresh = () => new Costs6<'rays' | 'stars'>({ rays: 0.01, stars: 0.002 }), middle = (a: number[]): number => [...a].sort((x, y) => x - y)[a.length >> 1];
+  const often = () => 4 + rnd(), seldom = () => 4 + 60 * rnd() ** 2, long = () => 10 + 90 * rnd();
+  const rest = middle(run(fresh(), 600, rnd, often).slice(100)); assert.ok(rest > 15000 && rest < 50000, `at rest ${rest}`);
+  const card = middle(run(fresh(), 600, long, often).slice(100)); assert.ok(card > 0.7 * rest, `the card busy elsewhere: ${card} of ${rest}`);
+  const page = run(fresh(), 600, rnd, seldom).slice(100); assert.ok(middle(page) > 0.15 * rest && middle(page.slice(-100)) > 0.15 * rest, `the page busy: ${middle(page.slice(-100))} of ${rest}`);
+  // (where stars lie ten times as close: at most three slices are too long, on a busy card too)
+  for (const wait of [rnd, long]) { const c = fresh(); run(c, 100, wait, often); const dense = run(c, 40, wait, often, 0.01).map((u) => 0.01 * u); assert.ok(dense.slice(3).every((ms) => ms < 100), `${dense.slice(0, 6).map(Math.round)}`); }
+});
