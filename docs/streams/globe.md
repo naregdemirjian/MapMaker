@@ -538,6 +538,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   quick desert or volcanic planet is a flat, dull ball from afar; a small world without air by the planet maker has no craters and no mountains (a wish on Map Studio's page); on Mars's ground, away from the Sun, the ground is
   pale under a dark sky; to a star map with borders the globe cannot zoom out, for a star of it cannot be linked (a wish on Star maps' page); the film past worlds has a second and a half of nearly empty space. **A guess**: a
   real card's speed. **The overhaul's ten steps are done; what comes next, the user says.**
+- 27 December 2026, 01:25 UTC: **the Globe overhaul is done: steps 1 to 10 built, judged and joined** (a884a4fb; the last
+  Windows run 52035659134, all 58 pictures looked at; `docs/research/globe/overhaul/overview.jpg`). Left out: clouds that
+  move (the user), aurora, lightning, dust. **Open**: the maps' 10 km dots close in; a bare flat horizon on the ground;
+  quick desert and volcanic planets dull from afar; pale ground under a dark sky on Mars; about 1.5 s of nearly empty space
+  in the film past worlds; on Windows without a card the real Earth in an own system opens late (not settled why); speed on
+  a real graphics card never measured. **The user's to decide**: joining into `main`; the star maps' lists under a
+  share-alike licence (D1188). Nothing more is started without the user's word. The next free number: D1255.
 
 ## What the user asked for
 
