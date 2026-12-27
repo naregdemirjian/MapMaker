@@ -113,9 +113,8 @@ test('the pace: a card is judged at rest, and one that was ever quick enough is 
   // (the same as the very first movement begins, before it was judged; and one that is quick by its own frames)
   n = 0; const first = driven((c) => (n++ < 3 ? 400 : c * 1.3)); assert.equal(first.stopped, -1); assert.ok(first.fps >= 55 && !first.pacer.asks(), `${first.fps}`);
   const bad = judged(500); assert.ok(bad.hopeless(least) && bad.barred && !bad.asks()); bad.learn(20, 16); assert.equal(bad.hopeless(least), false); assert.equal(bad.barred, false);
-  // (four looks must say so, and the best of them counts: beside a galaxy in the making a card seems slower than it is; a look that saw the frames done together with what was before them tells only when they are quick)
+  // (four looks must say so, and the best of them counts: beside a galaxy in the making a card seems slower than it is)
   const beside = judged(500, 3); assert.ok(beside.asks() && !beside.hopeless(least)); beside.learn(24, 16); assert.ok(!beside.asks() && !beside.hopeless(least) && beside.ratio === 3);
-  const blind = judged(500, 0); for (let i = 0; i < 20; i++) blind.learn(500, 16, false, true); assert.ok(blind.asks() && !blind.hopeless(least)); blind.learn(30, 16, false, true); assert.ok(!blind.asks() && !blind.hopeless(least) && !blind.asks());
   // (quick with a galaxy still in the making, which has few stars or none: judged once more by the finished one, a Windows computer without a card found too slow by that; and then by nothing less)
   const windows = judged(35); assert.equal(windows.hopeless(least), false); assert.ok(!windows.asks() && windows.asks(true)); for (let i = 0; i < 9; i++) windows.learn(400, 16); assert.equal(windows.hopeless(least), false, 'nothing but the finished one'); for (let i = 0; i < 4; i++) { assert.ok(!windows.hopeless(least) && windows.asks(true)); windows.learn(310, 16, true); } assert.ok(windows.hopeless(least) && windows.barred);
   const t = performance.now(), then = (ms: number): void => { performance.now = () => t + ms; }, real = performance.now; try { then(1e3); assert.ok(windows.asksIn > 500 && !windows.asks(true)); then(2.5e3); assert.ok(windows.asks(true) && !windows.asks()); for (let i = 0; i < 4; i++) windows.learn(310, 16, true); assert.ok(windows.hopeless(least, t + 2.5e3) && windows.asksIn > 9e3, 'and less often'); } finally { performance.now = real; }
@@ -136,6 +135,8 @@ test('frames found done at one look share the time since the last: none is taken
   const seen: Array<[number, number]> = [], pacer = new Pacer6(); pacer.took = (ms, counted) => { seen.push([ms, counted]); }; const way = new Way6(gl, pacer), fences: object[] = []; (gl as unknown as { fenceSync: () => object }).fenceSync = () => { const f = {}; fences.push(f); return f; };
   way.sent(10, 0); way.sent(10, 16); assert.equal(way.many(20), 2); fences.forEach((f) => done.add(f)); assert.equal(way.many(40), 0); assert.deepEqual(seen, [[20, 10], [20, 10]]);
   way.sent(5, 100); way.sent(15, 116); fences.forEach((f) => done.add(f)); assert.equal(way.many(130), 0); assert.deepEqual(seen.slice(2), [[7.5, 5], [22.5, 15]]); way.free(); assert.equal(at.now, 0);
+  // (those a card is learned from count from when it was given them, however late or soon the browser says that they are done: slower than it is it may seem, never quicker)
+  const learnt: unknown[] = []; pacer.learn = (...a) => { learnt.push(a); }; way.sent(-16, 200, true); assert.equal(way.many(500), 1); fences.forEach((f) => done.add(f)); assert.equal(way.many(502), 0); assert.deepEqual(learnt, [[302, 16, true]]); assert.equal(seen.length, 4);
 });
 
 test('a star whose rays bring no number keeps the dust it had: kept, that would show it black until the view rests', () => {

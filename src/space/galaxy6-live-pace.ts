@@ -78,10 +78,10 @@ export class Pacer6 {
     this.seen.push(ms / counted); if (this.seen.length > LAST) this.seen.shift();
     if (this.seen.length >= 3) { this.ratio = [...this.seen].sort((a, b) => a - b)[this.seen.length >> 1]; this.sure = true; }
   }
-  /** The same of frames drawn at rest to find that out (`whole`: of a finished galaxy; `most`: at the most so long, what the card had to do before them is in it: that they are too slow does not follow). */
-  learn(ms: number, counted: number, whole = false, most = false): void {
+  /** The same of frames drawn at rest to find that out, by a card that had nothing else to do (`whole`: of a finished galaxy): so long at the most. */
+  learn(ms: number, counted: number, whole = false): void {
     if (!(counted > 0) || (this.quick && !whole)) return; if (this.saidWhole !== whole) { this.saidWhole = whole; this.said = []; }
-    const by = ms / counted, slow = (x: number): boolean => x * this.least > SLOWEST_MS; if (most && slow(by)) return; this.said.push(by); const best = Math.min(...this.said); if (slow(best) && this.said.length < LOOKS) return;
+    this.said.push(ms / counted); const best = Math.min(...this.said); if (best * this.least > SLOWEST_MS && this.said.length < LOOKS) return;
     this.said = []; this.whole ||= whole; this.quick = false; this.atRest = best; this.ratio = BESIDE * best; this.sure = true;
   }
   /** Two frames are still on their way as the next one is due (once more only after two at the new pace: those on their way were made at the one before). */
@@ -109,7 +109,10 @@ export class Way6 {
   /** (Told in Help and to the tests) of the last frames: when each was given to the card, when it had it done, how long it took over it (ms). */
   readonly times: Array<readonly [number, number, number]> = [];
   constructor(gl: WebGL2RenderingContext, pacer: Pacer6) { this.gl = gl; this.pacer = pacer; }
-  /** A frame was given to the card (below 0: frames to learn from, `whole` of a finished galaxy; 0: nothing, but from when it is done the next one's time counts: what the card had to do before is not the frame's). */
+  /**
+   * A frame was given to the card (below 0: frames to learn from, `whole` of a finished galaxy; `now`: since when it has them). A card is learned from only when it is known to have done all it had: a browser may tell so late when
+   * the work before the frames was done that they seem to have taken no time (a Windows computer without a card, once taken for a quick one so).
+   */
   sent(counted: number, now = performance.now(), whole = false): void { const { gl } = this; this.on.push({ f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!, at: now, counted, whole }); gl.flush(); this.look(); }
   /** (Asked every other ms: a browser tells of what the card has done only between two of the page's tasks.) */
   private look(): void { if (this.looks === undefined) this.looks = setTimeout(() => { this.looks = undefined; if (this.many()) this.look(); }, 2); }
@@ -118,9 +121,9 @@ export class Way6 {
     const { gl, on } = this; if (gl.isContextLost()) { on.length = 0; return 0; }
     // (those found done at one look share the time since the last: nobody saw when each was)
     const did: Array<{ at: number; counted: number; whole: boolean }> = []; while (on.length && gl.getSyncParameter(on[0].f, gl.SYNC_STATUS) === gl.SIGNALED) { const { f, ...one } = on.shift()!; gl.deleteSync(f); did.push(one); }
-    const from = did.length ? Math.max(did[0].at, this.done) : 0, all = did.reduce((a, d) => a + Math.abs(d.counted), 0), most = did.some((d) => !d.counted); if (did.length) this.done = now;
+    const from = did.length ? Math.max(did[0].at, this.done) : 0, all = did.reduce((a, d) => a + Math.abs(d.counted), 0); if (did.length) this.done = now;
     for (const { at, counted, whole } of did) {
-      const ms = ((now - from) * Math.abs(counted)) / all; if (counted <= 0) { this.pacer.learn(ms, -counted, whole, most); continue; } this.pacer.took(ms, counted); this.times.push([at, now, ms]); if (this.times.length > 600) this.times.shift();
+      const ms = ((now - from) * Math.abs(counted)) / all; if (counted < 0) { this.pacer.learn(ms, -counted, whole); continue; } this.pacer.took(ms, counted); this.times.push([at, now, ms]); if (this.times.length > 600) this.times.shift();
     }
     return on.length;
   }

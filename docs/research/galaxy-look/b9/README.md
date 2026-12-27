@@ -15,6 +15,7 @@ that very camera is taken: the true one.
 | A film of a galaxy moved by a hand, sixty frames a second | `N/film.ts <film.mp4> <galaxy> <tiny or whole> <WxH>` |
 | The app itself, moved with the mouse: pictures a second, how late after the hand, how soon sharp after letting go; frames of a drag beside the finished ones | after a build: `N/page.ts <folder> above,low,side,close,moved,wheel,studio,shots`; `B9_TRACE=1`: what the browser itself was busy with meanwhile (`trace.ts`) |
 | What each frame, each part of it and the picture at rest cost a graphics card | `N/card.ts whole <file>` |
+| Whether every number of a moving view is one (one that is none, as an endless one, stays and shows black), where not and why | `B9_HOLES=60 N/moving.ts <folder> new,milkyway low,side whole <WxH>`; `B9_BROKEN=1`: with one put in on purpose |
 | Every program of a moving view: whether the card takes it, how many pictures it reads (16 at most, D437), how long it is in the making | `N/programs.ts all` |
 
 **On real machines** (only with the user's leave): `gh api -X POST repos/naregdemirjian/MapMaker/actions/workflows/mac.yml/dispatches -f ref=claude/galaxy -f "inputs[check]=galaxy"`, and `windows.yml` alike. GitHub's
