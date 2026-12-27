@@ -321,6 +321,8 @@ area's next task.
   the star's own field stops at -10, so no user meets it today (found by area 13, `docs/research/space-objects/fault-too-bright-star.jpg`).
 - **General interface**: the Export page of a project without shots tells of a "+ Shot" button that stands only on the Shots page
   (`Presentation.tsx`; found by Galaxy, 26 December).
+- **Earth maps**: the finest coasts are got ready in one piece soon after a start (0.1 to 1.1 s; `readySteps` in
+  `src/render-engine/basemap.ts`), which holds the page up (found by Galaxy, 27 December).
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
   26 December: the globe's own lists are all free now (D1188, `near-free-50ly.json`); left are the star maps' three: `nearby-50ly.json`,
@@ -364,3 +366,15 @@ and Star maps' areas are at rest), the globe's part after the Globe's own steps.
 The Globe's main session reports all ten steps joined (`a884a4fb`, D1000 to D1254; its Windows check 52035659134 seen to have passed by the
 control room; 2,850 tests by its report). `CLAUDE.md`'s line on the globe says so, and that clouds stay still (the user, 25 December, by
 the Globe's page). `main` is not moved: the Globe asks the user; the join is the control room's, on the user's word.
+
+### D12013. A Mac app with everything, and a fault its check found (27 December 2026)
+
+**Why.** The user, 27 December: "ok everything is done, make the mac app with everything". **What.** Run 52059741480 of `c8b8186a` (the
+joined copy: the globe's overhaul to D1254, the galaxies to D3030, area 13's plan). The installer was made (artifact 17956127861). **The
+run is red**: of the globe's check through Metal two parts failed, each after waiting 240 s: close in under a moon's shadow, and under one
+of the two shadows of a moon of two suns, the clouds with height were "not drawn by its own programs" (`inventedBallsDeep`,
+`inventedSunsBallsDeep`); Metal makes those programs in 0.5 s, the renderer never drew by them. The same parts pass on Windows. Given to
+the Globe's main session. Everything else passed; all 56 pictures looked at on two sheets (the flight, the way out to the star map and
+the galaxy and home, rings, two suns, eclipses from afar, the real Earth in an own system: as they should be). **Checked here** on the
+same code: type check clean, 2,868 tests pass. Not tried: the user's Mac, a real card, the new galaxies' speed through Metal
+(`mac.yml`'s `galaxy` run, started by nobody).

@@ -3,6 +3,19 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1255. The Mac's globe check stood too far off for the clouds' height (27 December 2026)
+
+**Why.** Mac run 52059741480 failed on two parts: under a moon's shadow close in, the clouds with height were "not drawn by
+their own programs" (`inventedBallsDeep`, `inventedSunsBallsDeep`). They passed on Windows; no Mac run had had them before.
+**The cause: the check, not the drawing.** Both parts looked from 900 km up. Clouds have height by how large a dot of the
+picture is there (D1087: up to 0.32 of their height), so by the window's height too: in Windows' window (410 dots high) 900 km
+is 0.3197, in the Mac's (378 dots) 0.347. The Mac drew the flat clouds with the moon's shadow, as meant from so far; the parts
+from 410 and 320 km, with height, passed there.
+**What.** The two parts look from 500 km (0.19 on the Mac); a part that waits in vain now says who drew and whether the eye was
+close enough. Nothing of the app changed.
+**Proven**: Mac run 52061919540 and Windows run 52061917898 pass whole on c766448a; both parts came on the Mac 0.9 and 1.5 s after
+they were asked for, their pictures as Windows' (looked at side by side). 2,868 tests, type check, build.
+
 ### D1254. By day it is day on the ground; no dust; step 10 as a whole (26 December 2026)
 
 **Why.** With fresh eyes the ground by day was the worst picture left: the star 39° up over the user's own planet, and the land lay as at late dusk. The eye's camera goes by the brightest thing in the picture, as
