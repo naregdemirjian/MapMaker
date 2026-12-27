@@ -118,5 +118,72 @@ const KINDS: Record<string, any> = {
   plain: kindOf({}, {}), finer: kindOf({}, { near: {} }), 'finer, one torn layer': kindOf({ sway: 1 }, { near: {}, lifted: { high: 0, web: 0.5 } }), 'finer, a burst': kindOf({ sway: 1 }, { near: {}, lifted: { high: 0, blown: true } }),
   own: kindOf({ own: { around: {} } }, { near: {} }), 'own, one torn layer': kindOf({ sway: 1, own: { around: {} } }, { near: {}, lifted: { high: 0, web: 1 } }), 'own, painted': kindOf({ sway: 1, own: {} }, { near: {}, tint: {} }), 'own, painted, coarse': kindOf({ own: {} }, { tint: {} }), small: kindOf({ unit: 0.05, own: {} }, { near: {} }), soft: kindOf({ own: {} }, { lifted: { high: 0.3 } }),
 };
+/** The numbers in a picture that are none (infinite, or no number at all), by their bits: a card may leave a question for them out. For each block of sixteen by sixteen: how many places have one, the largest of the others, where the last one is, which of its four numbers. */
+const HOLES = (kind: string): string => `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray; precision highp sampler3D; uniform ${kind} u_p; uniform int u_layer; out vec4 o;
+void main() {
+  ivec2 c = 16 * ivec2(gl_FragCoord.xy), n = textureSize(u_p, 0).xy; o = vec4(0.0);
+  for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { ivec2 k = c + ivec2(x, y); if (k.x >= n.x || k.y >= n.y) continue; vec4 v = texelFetch(u_p, ${kind === 'sampler2D' ? 'k' : 'ivec3(k, u_layer)'}, 0); uvec4 b = uvec4(equal(floatBitsToUint(v) & 0x7f800000u, uvec4(0x7f800000u)));
+    if (b.x + b.y + b.z + b.w > 0u) { o.x += 1.0; o.z = float(k.x + 4096 * k.y); o.w = float(b.x + 2u * b.y + 4u * b.z + 8u * b.w); } else o.y = max(o.y, max(max(abs(v.x), abs(v.y)), max(abs(v.z), abs(v.w)))); }
+}`;
+type Hole = { of: string; many: number; most: number; at: [number, number, number]; which: number };
+const scans = new Map<string, WebGLProgram>(); let scanTo: { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number } | null = null;
+const FLOATS = (): Set<number> => new Set([gl.RGBA16F, gl.R16F, gl.RG16F, gl.RGBA32F, gl.R32F, gl.RG32F]);
+/** A picture looked through (all its layers). */
+const holesIn = (of: string, p: any): Hole => {
+  const flat = !p.deep, target = flat ? gl.TEXTURE_2D : p.apart ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_3D, kind = flat ? 'sampler2D' : p.apart ? 'sampler2DArray' : 'sampler3D', out: Hole = { of, many: 0, most: 0, at: [-1, -1, -1], which: 0 };
+  let q = scans.get(kind); if (!q) { q = gl.createProgram()!; for (const [t, src] of [[gl.VERTEX_SHADER, '#version 300 es\nvoid main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }'], [gl.FRAGMENT_SHADER, HOLES(kind)]] as const) { const x = gl.createShader(t)!; gl.shaderSource(x, src); gl.compileShader(x); gl.attachShader(q, x); } gl.linkProgram(q); if (!gl.getProgramParameter(q, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(q) ?? ''); scans.set(kind, q); }
+  const W0 = Math.ceil(p.w / 16), H0 = Math.ceil(p.h / 16), b = gl.getParameter(gl.FRAMEBUFFER_BINDING), had = gl.getParameter(gl.CURRENT_PROGRAM), unit = gl.getParameter(gl.ACTIVE_TEXTURE), port = gl.getParameter(gl.VIEWPORT); gl.activeTexture(gl.TEXTURE0); const on2 = gl.getParameter(gl.TEXTURE_BINDING_2D), on = flat ? on2 : gl.getParameter(p.apart ? gl.TEXTURE_BINDING_2D_ARRAY : gl.TEXTURE_BINDING_3D);
+  if (!scanTo || scanTo.w < W0 || scanTo.h < H0) { if (scanTo) { gl.deleteTexture(scanTo.tex); gl.deleteFramebuffer(scanTo.fb); } const w1 = Math.max(W0, scanTo?.w ?? 0), h1 = Math.max(H0, scanTo?.h ?? 0), tex = gl.createTexture()!, fb = gl.createFramebuffer()!; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, w1, h1); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); scanTo = { tex, fb, w: w1, h: h1 }; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, scanTo.fb); gl.viewport(0, 0, W0, H0); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.useProgram(q); gl.bindTexture(gl.TEXTURE_2D, on2); gl.bindTexture(target, p.tex); gl.uniform1i(gl.getUniformLocation(q, 'u_p'), 0); const d = new Float32Array(4 * W0 * H0);
+  for (let l = 0; l < Math.max(p.deep, 1); l++) { gl.uniform1i(gl.getUniformLocation(q, 'u_layer'), l); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, 0, W0, H0, gl.RGBA, gl.FLOAT, d); for (let i = 0; i < d.length; i += 4) { if (d[i]) { out.many += d[i]; out.at = [d[i + 2] % 4096, Math.floor(d[i + 2] / 4096), l]; out.which |= d[i + 3]; } if (d[i + 1] > out.most) out.most = d[i + 1]; } }
+  gl.bindTexture(target, on); gl.bindTexture(gl.TEXTURE_2D, on2); gl.activeTexture(unit); gl.useProgram(had); gl.viewport(port[0], port[1], port[2], port[3]); gl.bindFramebuffer(gl.FRAMEBUFFER, b); return out;
+};
+/** Every picture of numbers something has. */
+const picturesOf = (from: Record<string, unknown>): Array<[string, any]> => {
+  const out: Array<[string, any]> = [], had = new Set<unknown>(), kinds = FLOATS();
+  const walk = (of: string, o: any, deep: number): void => { if (!o || typeof o !== 'object' || had.has(o) || deep > 7 || o instanceof WebGL2RenderingContext || o instanceof Card6 || ArrayBuffer.isView(o)) return; had.add(o); if (o.tex) { if (kinds.has(o.format) && o.w > 1) out.push([of, o]); return; } for (const [k, v] of o instanceof Map ? o.entries() : Object.entries(o)) walk(`${of}.${String(k).slice(0, 24)}`, v, deep + 1); };
+  for (const [k, v] of Object.entries(from)) walk(k, v, 0); return out;
+};
+/** One place of a picture. */
+const placeOf = (p: any, x: number, y: number): number[] => { const b = gl.getParameter(gl.FRAMEBUFFER_BINDING), f = gl.createFramebuffer(), d = new Float32Array(4); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, p.tex, 0); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.FLOAT, d); gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.deleteFramebuffer(f); return [...d]; };
+const said = (l: number[]): string => l.map((x) => (Number.isFinite(x) ? x.toPrecision(4) : String(x))).join(' ');
+/** The rays' program with some places of it otherwise; what it held at the first step whose dust is no number (in the pictures of the light, the depth, the dust before), written out in three parts. */
+const at1 = (s: string, a: string, b: string): string => { const i = s.indexOf(a); if (i < 0) return s; return s.slice(0, i) + b + s.slice(i + a.length); }, STEP = 'tau += rho * ds;';
+const toldAs = (s: string, light: string, deep: string, before: string): string => at1(at1(at1(s, 'void main() {\n  o_light', '\n#ifdef CLOSE\n#define TWO u2, al.x\n#else\n#define TWO 0.0, 0.0\n#endif\nbool none_(float x) { return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }\nvoid main() {\n  bool found = false; vec4 d0 = vec4(-1.0), d1 = d0, d2 = d0;\n  o_light'), STEP, `if (!found && (none_(rho) || none_(ds) || none_(tau + rho * ds))) { found = true; d0 = vec4(${light}); d1 = vec4(${deep}); d2 = vec4(${before}); } ${STEP}`), 'o_before = before;\n#endif\n', 'o_before = d2;\n#endif\n o_light = d0; o_deep = d1;\n').replace(/o_light = vec4\(L \+ Y, dot\(Y, vec3\(1\.0 \/ 3\.0\)\)\);/, '');
+const OTHERWISE: Record<string, (s: string) => string> = {
+  'as it is': (s) => s,
+  'no root of less than nothing': (s) => s.replaceAll('sqrt(1.0 - exp(-q * (1.2732395 + 0.147 * q) / (1.0 + 0.147 * q)))', 'sqrt(max(1.0 - exp(-q * (1.2732395 + 0.147 * q) / (1.0 + 0.147 * q)), 0.0))'),
+  'without its threads': (s) => at1(s, 'rho += threads(', 'rho += 0.0 * threads('),
+  'without the heart': (s) => s.replaceAll('u_heart * cusp(p, q)', 'vec3(0.0)'),
+  'without the finer pieces\' two parts': (s) => at1(s, 'rho = both(0.5 * (a.c + g.c), 0.5 * (a.c2 + g.c2), u.x, u2, al);', 'rho = 0.5 * (a.c + g.c) * u.x + 0.5 * (a.c2 + g.c2) * u2;'),
+  'each of its sums by the book (isnan)': (s) => at1(s, STEP, `if (isnan(rho)) rho = 0.0; ${STEP}`),
+};
+/**
+ * Whether every number of a moving view is one, frame after frame: a number that is none is kept by the pictures the next frames are made from, and shows black where a star has it (Apple's cards; others hide some). `most`: the largest numbers of all
+ * frames, picture by picture (a half-float holds 65,504 at the most). At the first frames whose rays bring one: where, what the program held there, and which of some changes of it is without.
+ */
+w.holes = async (cams: Cam[], tellings = 3, broken = false): Promise<string[]> => {
+  const out: string[] = [], most = new Map<string, number>(), many = new Map<string, [number, number]>(), v = view as any, light = (Live6.prototype as any).light; let rays: any = null, left = tellings;
+  (Live6.prototype as any).light = function (this: any, ...a: any[]) { const l = light.apply(this, a); rays = { job: l[0], few: this.few, eye: a[1], by: a[4], turn: a[5] }; return l; };
+  const all = picturesOf({ view: v }), bad = all.map(([of, p]) => holesIn(of, p)).filter((h) => h.many); out.push(`at rest: ${all.length} pictures; with numbers that are none: ${bad.map((h) => `${h.of} ${h.many} (at ${h.at}, ${h.which})`).join(', ') || 'none of them'}`);
+  const card0 = v.card, own = card0.program, spoil = (s: string): string => (broken ? at1(s, STEP, `if (length(px) < 1.0 && u_shift > 0.5) rho = sqrt(-1.0 - abs(rho)); ${STEP}`) : s), deep = (fs: string): boolean => fs.includes('o_before') || fs.includes('o_deep = vec4(0.0)'), whole = (): void => { if (broken) card0.program = function (this: any, vs: string, fs: string) { return own.call(this, vs, deep(fs) ? spoil(fs) : fs); }; else delete card0.program; };
+  whole();
+  try {
+    for (const [n, c] of cams.entries()) {
+      clock += 1000 / 60; at = c; pumps = []; given = 40; rays = null; seen(); await wait(); const lists = v.galaxy?.now?.lists ?? v.galaxy?.lists;
+      const found = picturesOf({ live: v.live, lists }).filter(([of]) => !/\.(star|shine)$/.test(of)).map(([of, p]) => [holesIn(of, p), p] as const);
+      for (const [h] of found) { most.set(h.of, Math.max(most.get(h.of) ?? 0, h.most)); if (h.many) { const [f, m] = many.get(h.of) ?? [n, 0]; many.set(h.of, [f, Math.max(m, h.many)]); } }
+      const h = found.map((x) => x[0]).find((x) => x.many && /few\.(before|met|light)$/.test(x.of)); if (!h || !rays || left-- <= 0) continue;
+      const [x, y] = h.at, f = rays.few, eye = rays.eye, px = [rays.by[0] * x + rays.turn[0] + 0.5 - eye.width / 2, rays.by[1] * y + rays.turn[1] + 0.5 - eye.height / 2];
+      out.push(`frame ${n}: ${h.of} has ${h.many} that are none, the last at ${x}, ${y} (${said(px)} pixels from the middle of ${eye.width} x ${eye.height}): its light ${said(placeOf(f.light, x, y))}; how deep ${said(placeOf(f.met, x, y))}; the dust before ${f.before ? said(placeOf(f.before, x, y)) : '-'}`);
+      const with_ = (change: (s: string) => string): void => { card0.program = function (this: any, vs: string, fs: string) { return own.call(this, vs, deep(fs) ? change(spoil(fs)) : fs); }; try { rays.job.draw(0, rays.job.units); } catch (e) { out.push(`   ${String(e).slice(0, 300)}`); } finally { whole(); } };
+      for (const [what, l, d, b] of [['the steps\' ends over the sheet, over the plane', 'e, f, A, B', 'a.s, g.s, a.c, g.c', 'u.x, ds, t, float(n)'], ['the broad part; where', 'e2, f2, TWO', 'a.s2, g.s2, a.c2, g.c2', 'p.xyz, rho']] as const) { with_((s) => toldAs(s, l, d, b)); out.push(`   ${what}: ${l} = ${said(placeOf(f.light, x, y))}; ${d} = ${said(placeOf(f.met, x, y))}; ${b} = ${f.before ? said(placeOf(f.before, x, y)) : '-'}`); }
+      for (const [what, change] of Object.entries(OTHERWISE)) { with_(change); const a = holesIn('', f.met), b = f.before ? holesIn('', f.before) : null, l0 = holesIn('', f.light); out.push(`   ${what}: ${a.many} of the depth, ${b?.many ?? '-'} of the dust before, ${l0.many} of the light`); }
+      with_((s) => s);
+    }
+  } finally { (Live6.prototype as any).light = light; delete card0.program; }
+  out.push(`${cams.length} frames; numbers that are none: ${[...many].map(([k, [f, m]]) => `${k} at most ${m}, first in frame ${f}`).join('; ') || 'nowhere'}`, `the largest: ${[...most].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, x]) => `${k} ${x.toFixed(0)}`).join(', ')}`); return out;
+};
 /** Which card it is. */
 w.card = (): string => { const x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : 'not told'; };

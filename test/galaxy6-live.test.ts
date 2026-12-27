@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Card6, Pic } from '../src/space/galaxy6-card.ts';
-import { changed } from '../src/space/galaxy6-live-glsl.ts';
+import { changed, TOLD_FS } from '../src/space/galaxy6-live-glsl.ts';
 import { aheadOf, backTo, CARRY, fewOf, turnsOf } from '../src/space/galaxy6-live.ts';
 import { AIM_MS, type By6, costOf, PACES, Pacer6, Way6 } from '../src/space/galaxy6-live-pace.ts';
 import { classesTo, List6, NONE } from '../src/space/galaxy6-live-stars.ts';
@@ -106,16 +106,19 @@ test('the pace: a card far too slow for whole frames is found out after a few of
 });
 
 test('the pace: a card is judged at rest, and one that was ever quick enough is never held too slow again, whatever holds the computer up', () => {
-  const e = view(50, 0), least = costOf(e, PACES[PACES.length - 1], 1.5e6, false), judged = (ms: number): Pacer6 => { const p = new Pacer6(); assert.ok(p.asks() && !p.barred); p.learn(ms, 16); return p; };
+  const e = view(50, 0), least = costOf(e, PACES[PACES.length - 1], 1.5e6, false), judged = (ms: number, looks = 4): Pacer6 => { const p = new Pacer6(); assert.ok(!p.hopeless(least) && p.asks() && !p.barred); for (let i = 0; i < looks && p.asks(); i++) p.learn(ms, 16); return p; };
   const good = judged(24); assert.equal(good.ratio, 3, 'twice what it took: nothing was drawn beside it'); assert.equal(good.asks(), false); assert.equal(good.hopeless(least), false); assert.equal(good.asks() || good.barred, false); for (let i = 0; i < 40; i++) good.took(500, 7); assert.equal(good.hopeless(least), false);
   // (GitHub's Mac, half a second for each of two frames in the middle of a turn: whole frames before and after, coarser for a moment)
   let n = 0; const stop = driven((c) => (n++ > 100 && n < 104 ? 491 : c * 1.3), { pacer: judged(21), seconds: 10 }); assert.equal(stop.stopped, -1); assert.ok(stop.fps >= 55, `${stop.fps}`);
   // (the same as the very first movement begins, before it was judged; and one that is quick by its own frames)
   n = 0; const first = driven((c) => (n++ < 3 ? 400 : c * 1.3)); assert.equal(first.stopped, -1); assert.ok(first.fps >= 55 && !first.pacer.asks(), `${first.fps}`);
   const bad = judged(500); assert.ok(bad.hopeless(least) && bad.barred && !bad.asks()); bad.learn(20, 16); assert.equal(bad.hopeless(least), false); assert.equal(bad.barred, false);
+  // (four looks must say so, and the best of them counts: beside a galaxy in the making a card seems slower than it is; a look that saw the frames done together with what was before them tells only when they are quick)
+  const beside = judged(500, 3); assert.ok(beside.asks() && !beside.hopeless(least)); beside.learn(24, 16); assert.ok(!beside.asks() && !beside.hopeless(least) && beside.ratio === 3);
+  const blind = judged(500, 0); for (let i = 0; i < 20; i++) blind.learn(500, 16, false, true); assert.ok(blind.asks() && !blind.hopeless(least)); blind.learn(30, 16, false, true); assert.ok(!blind.asks() && !blind.hopeless(least) && !blind.asks());
   // (quick with a galaxy still in the making, which has few stars or none: judged once more by the finished one, a Windows computer without a card found too slow by that; and then by nothing less)
-  const windows = judged(35); assert.equal(windows.hopeless(least), false); assert.ok(!windows.asks() && windows.asks(true)); windows.learn(400, 16); assert.equal(windows.hopeless(least), false, 'nothing but the finished one'); windows.learn(310, 16, true); assert.ok(windows.hopeless(least) && windows.barred);
-  const t = performance.now(), then = (ms: number): void => { performance.now = () => t + ms; }, real = performance.now; try { then(1e3); assert.ok(windows.asksIn > 500 && !windows.asks(true)); then(2.5e3); assert.ok(windows.asks(true) && !windows.asks()); windows.learn(310, 16, true); assert.ok(windows.hopeless(least, t + 2.5e3) && windows.asksIn > 30e3, 'and less often'); } finally { performance.now = real; }
+  const windows = judged(35); assert.equal(windows.hopeless(least), false); assert.ok(!windows.asks() && windows.asks(true)); for (let i = 0; i < 9; i++) windows.learn(400, 16); assert.equal(windows.hopeless(least), false, 'nothing but the finished one'); for (let i = 0; i < 4; i++) { assert.ok(!windows.hopeless(least) && windows.asks(true)); windows.learn(310, 16, true); } assert.ok(windows.hopeless(least) && windows.barred);
+  const t = performance.now(), then = (ms: number): void => { performance.now = () => t + ms; }, real = performance.now; try { then(1e3); assert.ok(windows.asksIn > 500 && !windows.asks(true)); then(2.5e3); assert.ok(windows.asks(true) && !windows.asks()); for (let i = 0; i < 4; i++) windows.learn(310, 16, true); assert.ok(windows.hopeless(least, t + 2.5e3) && windows.asksIn > 9e3, 'and less often'); } finally { performance.now = real; }
   const mac = judged(8); mac.hopeless(least); mac.learn(9, 16, true); assert.equal(mac.hopeless(least), false); assert.equal(mac.asks(true) || mac.asks() || mac.barred, false); for (let i = 0; i < 40; i++) mac.took(500, 7); assert.equal(mac.hopeless(least), false);
   // (one not judged yet begins coarsely, and is fine soon)
   const usual = driven((c) => c * 0.3); assert.ok(usual.paces[0] >= 6 && usual.paces[40] <= 3 && usual.fps >= 57, usual.paces.slice(0, 60).join(' '));
@@ -133,6 +136,13 @@ test('frames found done at one look share the time since the last: none is taken
   const seen: Array<[number, number]> = [], pacer = new Pacer6(); pacer.took = (ms, counted) => { seen.push([ms, counted]); }; const way = new Way6(gl, pacer), fences: object[] = []; (gl as unknown as { fenceSync: () => object }).fenceSync = () => { const f = {}; fences.push(f); return f; };
   way.sent(10, 0); way.sent(10, 16); assert.equal(way.many(20), 2); fences.forEach((f) => done.add(f)); assert.equal(way.many(40), 0); assert.deepEqual(seen, [[20, 10], [20, 10]]);
   way.sent(5, 100); way.sent(15, 116); fences.forEach((f) => done.add(f)); assert.equal(way.many(130), 0); assert.deepEqual(seen.slice(2), [[7.5, 5], [22.5, 15]]); way.free(); assert.equal(at.now, 0);
+});
+
+test('a star whose rays bring no number keeps the dust it had: kept, that would show it black until the view rests', () => {
+  // (seen on a Mac, from the side: half the old and half the new is none for good, once one of them was. Asked by its bits, which no card may leave out as it may `isnan` or `x != x`)
+  const none = (x: number): boolean => (new Uint32Array(new Float32Array([x]).buffer)[0] & 0x7f800000) === 0x7f800000; for (const x of [NaN, Infinity, -Infinity]) assert.ok(none(x)); for (const x of [0, -0, 1e-40, 3, -65504, 3e38]) assert.ok(!none(x));
+  assert.match(TOLD_FS, /bool nought\(vec4 v\) \{ return any\(equal\(floatBitsToUint\(v\) & 0x7f800000u, uvec4\(0x7f800000u\)\)\); \}/);
+  const read = [...TOLD_FS.matchAll(/(\w+) = textureLod\((u_before|u_met),/g)], asked = TOLD_FS.indexOf('if (nought(b) || nought(m)) discard;'); assert.deepEqual(read.map((m) => m[1]), ['b', 'm']); for (const m of read) assert.ok(m.index < asked); assert.ok(asked < TOLD_FS.lastIndexOf('o = vec4('));
 });
 
 test('a list of stars: the brightest first, no more than the pace has; what is not drawn is in the haze', () => {

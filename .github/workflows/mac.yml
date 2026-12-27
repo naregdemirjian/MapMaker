@@ -51,25 +51,14 @@ jobs:
           B9_ANGLE: metal
           B9_DPR: 2
           B9_KEEP: 40
-      - name: The app as it was before step 9
-        if: ${{ !cancelled() }}
-        uses: actions/checkout@v4
-        with:
-          ref: 44ae1a2ff507bae710916a9f20b6fc0bab7b41b3
-          path: before
-      - name: Both once more with the app before step 9
+      - name: Whether every number of a moving view is one, and where not, why
         if: ${{ !cancelled() }}
         timeout-minutes: 8
-        run: |
-          cp -R docs/research/galaxy-look/b9 before/docs/research/galaxy-look/
-          ln -s ../node_modules before/node_modules
-          cd before
-          node scripts/build.mjs
-          node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts ../e2e/output/b9-page-before above,side,wheel
-          B9_DPR=2 node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts ../e2e/output/b9-page-2-before above,side
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/moving.ts e2e/output/b9-holes new,new2,milkyway low,side whole 1916x1118
         env:
           B9_ANGLE: metal
-          B9_KEEP: 40
+          B9_QUICK: -9
+          B9_HOLES: 60
       - name: Keep the times and the pictures
         if: always()
         uses: actions/upload-artifact@v4

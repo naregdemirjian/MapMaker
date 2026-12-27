@@ -118,13 +118,19 @@ const SLANT = 'float slant(float dz) { return inversesqrt(dz * dz + 0.0225); }\n
 const VEILING = changed(`${SPACE}${BEFORE_AND_PLACE}`, THREADED, met('rho += lifted(k, t - 0.5 * ds, over, 0.5 * (p + q), 0.5 * (A + B));', 'threads(p, q - p, ds, t - ds, over, A, B, fract(0.754878 * gl_FragCoord.x + 0.569840 * gl_FragCoord.y + 0.618034 * float(n) + u_lot))'), LONGER, ['float ds = stride(a, e, e2, d.z);', 'float ds = stride(a, e, e2, d.z); if (n == 0) ds *= 0.3 + 0.7 * fract(0.754878 * gl_FragCoord.x + 0.569840 * gl_FragCoord.y + u_lot);']);
 /** How much dust lies between each star of a list and the eye (as if it looked straight down): this is what a picture at rest works out for every star, here for some of them in every frame, in turns. */
 export const VEIL_FS = (parts: string): string => `${PHOTO_HEAD}${parts}uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target, u_dust; uniform float u_focal, u_distance, u_top, u_lot;${VEILING}${SLANT}uniform sampler2D u_stars; out vec4 o;
-void main() { vec4 s = texelFetch(u_stars, ivec2(gl_FragCoord.xy), 0); o = vec4(-log(before(s.xyz).x) / slant(u_forward.z), 0.0, 0.0, 1.0); }`;
-/** The same from the side, where a star's own way through the dust is a long one: told by the rays that pass about it (KNOTS; u_met: how much dust is on all of a ray's way). A star outside the picture keeps what it had. */
-export const TOLD_FS = `${PHOTO_HEAD}uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_distance; uniform vec4 u_few; uniform sampler2D u_stars, u_before, u_met; out vec4 o;${KNOTS}${SLANT}
+void main() { vec4 s = texelFetch(u_stars, ivec2(gl_FragCoord.xy), 0); o = vec4(-log(max(before(s.xyz).x, 1e-30)) / slant(u_forward.z), 0.0, 0.0, 1.0); }`;
+/** Whether something read from a picture is no number (infinite, or none at all), by its bits: a card may leave any other question for that out. */
+const NOUGHT = 'bool nought(vec4 v) { return any(equal(floatBitsToUint(v) & 0x7f800000u, uvec4(0x7f800000u))); }\n';
+/**
+ * The same from the side, where a star's own way through the dust is a long one: told by the rays that pass about it (KNOTS; u_met: how much dust is on all of a ray's way). A star outside the picture keeps what it had; so does
+ * one whose rays bring no number: with that it would stand black in every frame until the view rests.
+ */
+export const TOLD_FS = `${PHOTO_HEAD}uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_distance; uniform vec4 u_few; uniform sampler2D u_stars, u_before, u_met; out vec4 o;${KNOTS}${SLANT}${NOUGHT}
 void main() {
   vec3 p = texelFetch(u_stars, ivec2(gl_FragCoord.xy), 0).xyz - u_target; float f = dot(p, u_forward); vec2 k = ((u_middle + u_focal / (u_distance + f) * vec2(dot(p, u_right), dot(p, u_up)) - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_before, 0));
   if (u_distance + f < 1.0 || any(lessThan(k, vec2(0.0))) || any(greaterThan(k, vec2(1.0)))) discard;
-  vec3 d = normalize(p + u_forward * u_distance); float t = f / dot(d, u_forward), all = textureLod(u_met, k, 0.0).w; vec2 ends; vec4 at = knots(u_target + p - t * d, d, ends), a = vec4(ends.x, at.xyz), b = textureLod(u_before, k, 0.0);
+  vec4 b = textureLod(u_before, k, 0.0), m = textureLod(u_met, k, 0.0); if (nought(b) || nought(m)) discard;
+  vec3 d = normalize(p + u_forward * u_distance); float t = f / dot(d, u_forward), all = m.w; vec2 ends; vec4 at = knots(u_target + p - t * d, d, ends), a = vec4(ends.x, at.xyz);
   o = vec4((dot(clamp((t - a) / (at - a), 0.0, 1.0), b - vec4(0.0, b.xyz)) + clamp((t - at.w) / (ends.y - at.w), 0.0, 1.0) * max(all - b.w, 0.0)) / slant(u_forward.z), 0.0, 0.0, 1.0);
 }`;
 /** A list's stars in the picture (u_by: how strongly each kind of them shines; u_until: how faint the old ones go, and the young: a star there comes in or goes softly as that moves): as those of a picture at rest, but for the dust before them, which is as when last looked at. */
