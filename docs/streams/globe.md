@@ -524,19 +524,20 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   it stays** (its sheet and the pictures of Windows run 52004911459 looked at); mountains' shadows are a quiet gain, the
   maps' 10 km dots set the limit. **Started: step 10, the last**: films of an own system, a last look over the whole globe,
   one trial of still dust (D1240 to D1254). Aurora and lightning left out.
-- 27 December 2026, 00:50 UTC: **step 10, the last: a look over the whole globe with fresh eyes, three ready films, one trial of dust: built, proved, joined** (D1240 to D1254; no switch, no new panel. One page of the globe as
-  it is now, beside the start: `docs/research/globe/overhaul/overview.jpg`; the faults before and now: `step10/mended.jpg`; a film: `step10/own-system-film.mp4`). **What the user sees**: by day it is bright day on a planet's ground
-  (it was as dark as dusk); the globe no longer freezes where several worlds are in view, nor is it a white ball after the real Solar System's; the whole of a system stays whole while worlds are added, from the first star on;
-  Properties and the globe go together; a planet by the planet maker is offered its land in detail on the globe too; the clock and the eclipses say which star; no spark on the dark moon in a ring-shaped eclipse; "Night lines"
-  are seen; a look by the star's light opens by day; an enlarged star shines as large as it is shown; a picture at rest stays at rest. **Films** ("Pictures and films", Camera): past several worlds, a year of the system from
-  outside, an eclipse from the ground: two clicks each, and only where they fit. **Dust**: one trial beside NASA's Sahara and Mars, no better, left out (`step10/dust-not-kept.jpg`). Of 30 things on the list 26 were mended, 3
-  are other areas' (on their pages), one was no fault. **As before**: an airless world to the last dot; the Earth, the real planets and an ice world by 7 of 255 at most, for the fine weave over open sea is gone (D1247).
-  **Measured** (software, before and now in turns): 0.98 to 1.04 of before; what is new holds the page 47 ms at most. **Windows**: the check `globe` passes on the last code (run 52031633544), all its 58 pictures looked at;
-  ready after 9.2 s on a machine half as slow again as step 9's (5.4 s): by each machine's own speed the same, and so are a flight and an own system's opening. Its check of the rings from the ground counts a paler green now,
-  for by day the sky there is bright. **Not good enough yet, of the whole globe**: a dot of the maps is 10 km, which sets the limit close in; on the ground there is the sky and a bare, flat horizon; a quick desert or volcanic
-  planet is a flat, dull ball from afar; a small world without air by the planet maker has no craters and no mountains (a wish on Map Studio's page); on Mars's ground, away from the Sun, the ground is pale under a dark sky; to
-  a star map with borders the globe cannot zoom out, for a star of it cannot be linked (a wish on Star maps' page); the film past worlds has a second and a half of nearly empty space. **A guess**: a real card's speed. **The
-  overhaul's ten steps are done; what comes next, the user says.**
+- 27 December 2026, 01:20 UTC: **step 10, the last: a look over the whole globe with fresh eyes, three ready films, one trial of dust: built, proved, joined** (D1240 to D1254; no switch, no new panel. One page of the globe as
+  it is now, beside the start: `docs/research/globe/overhaul/overview.jpg`; the faults before and now: `step10/mended.jpg`; a film: `step10/own-system-film.mp4`). **What the user sees**: by day it is bright day on a planet's
+  ground (it was as dark as dusk); the globe no longer freezes where several worlds are in view, nor is it a white ball after the real Solar System's; the whole of a system stays whole while worlds are added, from the first
+  star on; Properties and the globe go together; a planet by the planet maker is offered its land in detail on the globe too; the clock and the eclipses say which star; no spark on the dark moon in a ring-shaped eclipse;
+  "Night lines" are seen; a look by the star's light opens by day; an enlarged star shines as large as it is shown; a picture at rest stays at rest. **Films** ("Pictures and films", Camera): past several worlds, a year of the
+  system from outside, an eclipse from the ground: two clicks each, and only where they fit. **Dust**: one trial beside NASA's Sahara and Mars, no better, left out (`step10/dust-not-kept.jpg`). Of 31 things on the list 27 were
+  mended, 3 are other areas' (on their pages), one was no fault. **As before**: an airless world to the last dot; the Earth, the real planets and an ice world by 7 of 255 at most, for the fine weave over open sea is gone
+  (D1247). **Measured** (software, before and now in turns): 0.98 to 1.04 of before; what is new holds the page 47 ms at most. **Windows**: the check `globe` passes on the last code (run 52035659134), all its 58 pictures
+  looked at. Five whole runs in this step, on five machines that differ by half in speed: ready after 2.5 to 9.2 s (step 9: 5.4 and 8.4), an own system's first planet after 19.5 to 22.9 (17.2; step 8: 22.3), a flight's picture
+  every 137 to 177 ms (112; 175): against each machine's own speed no slower. The real Earth's globe in an own system was heard to be open after 16 to 41 s (14; 23): D1254, fault 31. The check of the rings from the ground
+  counts a paler green now, for by day the sky there is bright. **Not good enough yet, of the whole globe**: a dot of the maps is 10 km, which sets the limit close in; on the ground there is the sky and a bare, flat horizon; a
+  quick desert or volcanic planet is a flat, dull ball from afar; a small world without air by the planet maker has no craters and no mountains (a wish on Map Studio's page); on Mars's ground, away from the Sun, the ground is
+  pale under a dark sky; to a star map with borders the globe cannot zoom out, for a star of it cannot be linked (a wish on Star maps' page); the film past worlds has a second and a half of nearly empty space. **A guess**: a
+  real card's speed. **The overhaul's ten steps are done; what comes next, the user says.**
 
 ## What the user asked for
 
@@ -733,6 +734,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   of the user's sets it to `''`, or that map comes back with a camera that is not its own (the white ball). *Films of an own system*: `src/globe3d/system-films.ts`
   (a film is a list of parts, each a view and a moment for every second; tested in Node), made by `makeFilm` in `globe-state.ts`, which waits before each part until
   its worlds' finer pictures have come (`filmSees`); while a film is made the canvas has the class `filming`. *An eclipse's view* is kept with its moment (`ofMoment`).
+  *What the window hears*: `[globe: held]` in the last commit's message, then the check `globe`: the app opened anew four times (5 minutes), how late a hand on the window and an answer of the page are heard while a system's sky is made.
   *A picture at rest*: whoever calls `view.redraw()` while nothing changed in the picture makes it go soft for half a second (a galaxy being painted did so fifty times:
   it is heard now only where the maps of what is far out show); `kit/use/asked.mjs` says who asks. *The whole of a system* stays whole by `wholeAfter` (`system-flight.ts`).
   *The app by hand*: `kit/use/hand.mjs`, `hand.sh`, `hand-parts.js`: a browser that stays open and is told one thing at a time, in a second or two; nearly all of the

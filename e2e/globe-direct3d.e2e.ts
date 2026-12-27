@@ -16,6 +16,7 @@ import { outwardOnCard } from './globe-outward-card.ts';
 import { landOnCard } from './globe-land-card.ts';
 import { prepareOnCard } from './globe-prepare-card.ts';
 import { firstOnCard } from './globe-first-card.ts';
+import { heldOnCard } from './globe-held-card.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'e2e', 'output', 'globe-direct3d');
@@ -40,6 +41,12 @@ mkdirSync(OUT, { recursive: true });
 if (ASKED === 'first') {
   const from = Date.now();
   await firstOnCard(OUT, (...a: unknown[]) => console.log(`[${((Date.now() - from) / 1000).toFixed(1)} s]`, ...a), (process.env.GLOBE_WAS ?? /\[globe: first ([\w ]+)\]/.exec(execSync('git log -1 --format=%B', { cwd: ROOT }).toString())?.[1] ?? '').split(' ').filter(Boolean), process.env.GLOBE_ANGLE ?? 'd3d11');
+  console.log('a part alone was asked for, and is no check'); process.exit(1);
+}
+// (D1254) What the window hears while a system's globe opens and its sky is made: that part, too, opens the app by itself.
+if (ASKED === 'held') {
+  const from = Date.now();
+  await heldOnCard((...a: unknown[]) => console.log(`[${((Date.now() - from) / 1000).toFixed(1)} s]`, ...a), process.env.GLOBE_ANGLE ?? 'd3d11');
   console.log('a part alone was asked for, and is no check'); process.exit(1);
 }
 

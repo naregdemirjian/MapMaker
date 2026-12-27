@@ -24,13 +24,25 @@ maps of what is far out lie over it (here 45 drawings for nothing, now none; the
 **Dust of dry worlds (idea 14): one trial, left out.** Dust from dry, low land (by the planet's own colours and heights), carried 2,000 km down the wind of its belt, standing still, thicker toward the rim. Beside NASA's
 Sahara of 16 June 2020 and Mars it was not better: over the Sahara it only veils the ground and tints the sea off Africa mauve, on a dry planet of the user's it draws streaks like brush strokes, and the app's Sahara without it is
 nearer to the photograph. Nothing of it is in the app; the sheet: `docs/research/globe/overhaul/step10/dust-not-kept.jpg`.
-**Step 10 as a whole.** The globe used as the user would, from an empty project on, by mouse and keyboard, large and in a small window: 30 things on the list, 26 mended here, 3 on other areas' pages (Map Studio, Solar system),
+**The sky of a place took every processor (fault 31, older; found in the Windows check's own times).** In two of this step's first four whole runs on Windows the globe of an own system with the real Earth was heard to be open
+after 40 s, in the other two after 16 and 19. In the two slow runs, too, the globe itself was at rest after some 20 s (what it makes in quiet moments, begun only then, had begun by 23 at the latest); the *answer* came 20 s
+late, for the machine was taken up: three workers made the sky of the place on four processors, and with the browser's clearing up after them they took 76 to 97 % of all four, though one was meant to be left. Measured on
+Windows, the app opened anew four times on one machine, turn about (`[globe: held]`, `e2e/globe-held-card.ts`): with three workers the answer came 2.6 and 10.4 s late and the sky was made in 31.0 and 33.5 s; with two 0.7 and
+0.6 s late, in 32.3 and 32.1. Two processors are left now (two workers on four, six on eight, as before). It is the same sky: its picture to the last byte, its 606,368 stars one by one. Here, with nothing else to do, the four
+processors take 18 s for it instead of 14. For the user it was no freeze: a hand on the window's bar was heard after 2 to 3 ms in the middle while the sky was made, at the longest 0.6 s with three workers and 1.1 with two.
+**Not settled**: four openings are few. In the whole check on the mended code that opening's answer came at once (24.3 s, 12 of them named waits), but there 9 s had gone by before the globe was even asked for, with no sky in
+the making: that machine is late for other reasons too, which this does not mend. And in step 9 an answer came some 19 and 60 s late (two runs), which D1230 laid to the plain ball alone. **Seen and left**: while such a globe
+opens on a computer that draws without a graphics card, the app's main program is held for 4 to 6 s at a time, and so is every other program, for the drawing takes all processors. With a card that work is the card's; a guess,
+not measured.
+
+**Step 10 as a whole.** The globe used as the user would, from an empty project on, by mouse and keyboard, large and in a small window: 31 things on the list, 27 mended here, 3 on other areas' pages (Map Studio, Solar system),
 one (the rings' hard shadows under two suns) no fault. The worst: the globe froze where several worlds were in view (D1240), the ground by day as dark as dusk, the white ball. **Pictures**:
 `docs/research/globe/overhaul/overview.jpg` (twelve of today, three from the start), `step10/mended.jpg` (six faults, before and now), `step10/own-system-film.mp4` (15 s). **The same as before** (stills, dot for dot): an
 airless world; of the Earth, an ice world and the real planets some views, the rest by 7 of 255 at most, D1247's smoothed weave; what a mend changes on purpose is said there. **Speed** (software, before and now in turns,
 twelve views of the Earth and an own planet): 0.98 to 1.04. **What is new holds the page** 47 ms at most (the way down to the ground, waiting for a program as before); a film's pictures wait for the card, as ever. **Windows**:
-the check `globe` passes on the last code (run 52031633544), all its 58 pictures looked at; ready after 9.2 s on a machine half as slow again as step 9's (5.4 s): by each machine's own speed the same, and so are a flight and
-an own system's opening. Its check of the rings from the ground counts a paler green now, for by day the sky there is bright. **Tests**: all 2,850 pass; type check and build clean. **A guess**: a real card's speed.
+the check `globe` passes on the last code (run 52035659134), all its 58 pictures looked at. Five whole runs in this step, on five machines that differ by half in speed: ready after 2.5 to 9.2 s (step 9: 5.4 and 8.4), an own
+system's first planet after 19.5 to 22.9 (17.2; step 8: 22.3), a flight's picture every 137 to 177 ms (112; 175): against each machine's own speed no slower. The real Earth's globe in an own system was heard to be open after
+16 to 41 s (14; 23): see fault 31. The check of the rings from the ground counts a paler green now, for by day the sky there is bright. **Tests**: all 2,850 pass; type check and build clean. **A guess**: a real card's speed.
 
 ### D1253. Three ready films of an own system, and an eclipse left comes back (26 December 2026)
 

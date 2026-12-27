@@ -157,13 +157,14 @@ function feed(u: Under): void {
 }
 /** How many pieces a worker has before it (a quarter of a second's work): a page busy with its picture answers late, and what is begun when the hand comes to the globe is still finished. */
 const AHEAD = 3;
-/** The sky that is not kept yet is made, in a quiet moment, by all processors but one. True while it is being looked for or made. */
+/** The sky that is not kept yet is made, in a quiet moment, by all processors but two. True while it is being looked for or made. */
 export function skyInQuiet(): boolean {
   const u = now;
   if (!u?.wanted.galaxy || u.stage === 'there' || u.stage === 'failed') return false;
   if (u.stage !== 'none kept') return u.stage !== 'keeping';
-  // (Six at most: each takes some 130 MB while it works.)
-  const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
+  // (Six at most: each takes some 130 MB while it works. D1254: two processors are left, for the page and for the browser's clearing up after the workers: with one left, four
+  // were all taken for half a minute, and the sky was there no sooner.)
+  const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 2));
   u.stage = 'making'; u.from = performance.now();
   u.next = handOut(W, H, PIECE, n);
   for (let i = 0; i < n; i++) { const w = i === 0 ? u.first : worker((m, x) => heard(u, m, x), () => failed(u)); if (w) { u.pool.push(w); ask(w, { job: u.wanted.galaxy.job, W, H }); } }
