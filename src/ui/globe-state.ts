@@ -594,7 +594,9 @@ async function start(): Promise<void> {
     space ??= Object.assign(document.createElement('canvas'), { className: 'globe-space' });
     space.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
     space.dataset.testid = 'globe-space';
-    galaxyWatch ??= onGalaxyPictures(() => view?.redraw());
+    // (D1254: only where the maps of what is far out lie over the globe. While a galaxy's picture is painted, in quiet moments, it tells some fifty times how far it
+    // has come: near a world the picture at rest went soft and sharp again at each, with nothing of the galaxy in it.)
+    galaxyWatch ??= onGalaxyPictures(() => { if (space?.dataset.on === '1') view?.redraw(); });
     // (D1185: the nearby stars read, the system stands among them.)
     onStarsRead(() => { if (view && host) tellSystem(view); });
     // (The map's names are drawn over the globe, on a canvas of their own that lets the pointer through.)

@@ -18,6 +18,9 @@ window in their own shape, without the live names and lines over them: they were
 picture was white. The globe did not note that the user's map had left it, and gave the whole system the camera of a planet alone. It notes it now; the ways round it (left at a planet, at a planet alone) come back right too.
 **The first planet of a new system** (fault 29, found while proving): star first, planet next, all on the globe, and the planet's orbit ran out of the picture. A star alone reaches no further than nothing, so D1243 did not
 count it as a change, but forgot by it that the whole was shown; the planet after it found nothing to keep whole. The rule is now one of its own (`wholeAfter`, tested), and a first star, a moon or a new name leave it in force.
+**A picture at rest that did not rest** (fault 30, seen in the Windows check's times: one picture in every run since step 7 took some 50 s to come to rest). While a galaxy the system is linked to is painted in quiet moments, it
+tells some fifty times how far it has come, and the globe was drawn anew for each: near a world it went soft and sharp again all the while, once a galaxy, with nothing of the galaxy in the picture. It is drawn anew only where the
+maps of what is far out lie over it (here 45 drawings for nothing, now none; the wait 15 s, now 3).
 **Dust of dry worlds (idea 14): one trial, left out.** Dust from dry, low land (by the planet's own colours and heights), carried 2,000 km down the wind of its belt, standing still, thicker toward the rim. Beside NASA's
 Sahara of 16 June 2020 and Mars it was not better: over the Sahara it only veils the ground and tints the sea off Africa mauve, on a dry planet of the user's it draws streaks like brush strokes, and the app's Sahara without it is
 nearer to the photograph. Nothing of it is in the app; the sheet: `docs/research/globe/overhaul/step10/dust-not-kept.jpg`.
