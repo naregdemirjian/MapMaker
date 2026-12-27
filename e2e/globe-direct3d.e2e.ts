@@ -501,7 +501,10 @@ try {
         const from = Date.now();
         await moon(R, at, wide, of);
         const came = await drawnBy(kind);
-        if (came === null) { fail(`${what}: not drawn by its own programs (${kind})`); return; }
+        if (came === null) {
+          const by = await page.evaluate(() => { const g = (window as any).__globe; return `drawn by ${g.renderer.drawnBy}, ${g.canvas.width} by ${g.canvas.height} dots, ${g.renderer.cloudsClose ? 'close enough' : 'too far off'} to ask for its clouds' height`; });
+          fail(`${what}: not drawn by its own programs (${kind}): ${by}`); return;
+        }
         await sharp();
         const p = await picture(name), is = await against(), be = await should(), all = be.shade + be.face;
         log(`${what}: drawn by its own programs (${kind}) ${came.toFixed(1)} s after they were asked for (${((Date.now() - from) / 1000).toFixed(1)} s to the still); ${(100 * is.darker).toFixed(1)}% of the picture darker than without the moon (by plain sums ${(100 * be.shade).toFixed(1)}% in its shadow, ${(100 * be.face).toFixed(1)}% behind it), ${(100 * is.lighter).toFixed(1)}% lighter; ${share(p, p.lit).toFixed(1)}% lit`);
@@ -534,8 +537,10 @@ try {
       else if (face.day < 60 || face.day > 235 || face.night < 8 || face.night > 0.55 * face.day || face.sky > 30) fail('the moon\'s day and night are not lit as they should be');
       // Close in, under the shadow's edge: the clouds' height by the twin with the bodies.
       await page.evaluate(() => (window as any).__globe.set({ camera: 'true' }));
-      await over(900);
-      await held('moon-shadow-near', 'close in under the edge of a moon\'s shadow, the clouds with height', 'inventedBallsDeep', 2600, [90000, 2300, 0]);
+      // (D1255: 500 km up, not 900. Clouds have height by how large a dot of the picture is there (DEEP_ZONE), so by the
+      // window's height too: 900 km was just near enough in Windows' window, 410 dots high, and not in the Mac's, 378.)
+      await over(500);
+      await held('moon-shadow-near', 'close in under the edge of a moon\'s shadow, the clouds with height', 'inventedBallsDeep', 2600, [90000, 2430, 0]);
       // The same under two suns: half the light gone from half of the picture.
       await held('moon-two-suns-near', 'close in under one of the two shadows of a moon of two suns, the clouds with height', 'inventedSunsBallsDeep', 900, [20000, 900, 0], { wide: 24 });
       // Two suns: two shadows of a near moon.
