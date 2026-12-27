@@ -7,7 +7,7 @@ Branch `claude/galaxy` · decisions in `docs/streams/galaxy-decisions.md`, D3000
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
 - **What it is about**: the look of all galaxies is made anew (the user's wish below). The study is closed (seven rounds; its page-by-page history: `docs/research/galaxy-look/ROUNDS.md`); the plan the building goes by is
-  `docs/research/galaxy-look/PLAN.md` (D3008), eight steps, one sub-session each. **Every galaxy made from now on has it ("look 6")**: new maps of the Milky Way since 24 December, the studio's and *Make one now*'s since 26 December (D3029). Every map made before keeps the look it had (`draws6` in `src/space/galaxy6-view-on.ts` says who has which; "The switch", below).
+  `docs/research/galaxy-look/PLAN.md` (D3008), nine steps, one sub-session each. **Every galaxy made from now on has it ("look 6")**: new maps of the Milky Way since 24 December, the studio's and *Make one now*'s since 26 December (D3029). Every map made before keeps the look it had (`draws6` in `src/space/galaxy6-view-on.ts` says who has which; "The switch", below).
 - **Decided by the user (22 December)**: the default Milky Way gets layout (b), two great arms from the bar, the Sun in a gap.
 - **Done (23 December)**: step 1, the making (D3009, pictures `docs/research/galaxy-look/b1-*.jpg`); step 2, the photograph (D3010, `b2-*.jpg`). Looked at by the parent session at full size and accepted: whole views equal the
   study's; two fresh judges saw no difference or preferred ours, never the study's. **Not claimed: that they pass for photographs** (among real ones the study's were still named, 85 to 95 % sure).
