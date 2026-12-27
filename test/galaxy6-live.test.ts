@@ -107,7 +107,7 @@ test('the pace: a card far too slow for whole frames is found out after a few of
 
 test('the pace: a card is judged at rest, and one that was ever quick enough is never held too slow again, whatever holds the computer up', () => {
   const e = view(50, 0), least = costOf(e, PACES[PACES.length - 1], 1.5e6, false), judged = (ms: number): Pacer6 => { const p = new Pacer6(); assert.ok(p.asks && !p.barred); p.learn(ms, 16); return p; };
-  const good = judged(24); assert.equal(good.ratio, 1.5); assert.equal(good.asks, false); assert.equal(good.hopeless(least), false); assert.equal(good.asks || good.barred, false); for (let i = 0; i < 40; i++) good.took(500, 7); assert.equal(good.hopeless(least), false);
+  const good = judged(24); assert.equal(good.ratio, 3, 'twice what it took: nothing was drawn beside it'); assert.equal(good.asks, false); assert.equal(good.hopeless(least), false); assert.equal(good.asks || good.barred, false); for (let i = 0; i < 40; i++) good.took(500, 7); assert.equal(good.hopeless(least), false);
   // (GitHub's Mac, half a second for each of two frames in the middle of a turn: whole frames before and after, coarser for a moment)
   let n = 0; const stop = driven((c) => (n++ > 100 && n < 104 ? 491 : c * 1.3), { pacer: judged(21), seconds: 10 }); assert.equal(stop.stopped, -1); assert.ok(stop.fps >= 55, `${stop.fps}`);
   // (the same as the very first movement begins, before it was judged; and one that is quick by its own frames)
@@ -115,6 +115,8 @@ test('the pace: a card is judged at rest, and one that was ever quick enough is 
   const bad = judged(500); assert.ok(bad.hopeless(least) && bad.barred && !bad.asks); bad.learn(20, 16); assert.equal(bad.hopeless(least), false); assert.equal(bad.barred, false);
   // (one not judged yet begins coarsely, and is fine soon)
   const usual = driven((c) => c * 0.3); assert.ok(usual.paces[0] >= 6 && usual.paces[40] <= 3 && usual.fps >= 57, usual.paces.slice(0, 60).join(' '));
+  // (one judged at rest, whose moving frames take two and a half times as long as that, with the page's own drawing beside them: no more than two sizes on the way to its own)
+  const small = driven((c) => c * 1.27, { pacer: judged(8.2) }), sizes = small.paces.map((k) => PACES[k].scale), many = new Set(sizes.slice(0, 60)).size; assert.ok(many <= 2, `${many} sizes: ${small.paces.slice(0, 60).join(' ')}`);
 });
 
 test('once the camera stands each frame may take longer, and is as large as the picture at rest on a card like GitHub\'s; never coarser than while it moved', () => {

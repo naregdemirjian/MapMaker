@@ -184,7 +184,7 @@ export class View6 {
    * card). How long till this is to be asked again (ms); 0: a frame would show something new.
    */
   waits(now: number, held: boolean): number {
-    const g = this.galaxy, w = this.wish; if (!g || !w || g.error || !this.later || (this.small && now - this.changed >= this.pause)) return 0;
+    const g = this.galaxy, w = this.wish; if (!g || !w || g.error || !this.later || (this.small && !this.is?.live && now - this.changed >= this.pause)) return 0;
     if (this.quietly(now)) { this.fetched(now); this.leave(); } if (this.told(now) !== this.saw) return 0;
     clearTimeout(this.away); this.away = setTimeout(() => { if (!this.card.gl.isContextLost()) this.rest(); }, AWAY_MS);
     this.slides *= Math.exp(-(now - this.looked) / 60); this.looked = now; if (held || g.lent) return ASKED_MS;
@@ -633,7 +633,7 @@ export class View6 {
     this.galaxy?.rest(); this.parked?.rest(); this.leave();
   }
   /** Lets go of all it holds on the card (another look's galaxy is drawn now). */
-  clear(): void { clearTimeout(this.away); clearTimeout(this.trying); this.trying = undefined; this.unlive(); this.nets.free(); this.card.free(this.under); this.under = null; if (!this.galaxy && !this.parked && !this.frames.length) return; this.drop(); for (const f of this.frames.splice(0)) f.free(); }
+  clear(): void { clearTimeout(this.away); clearTimeout(this.after); clearTimeout(this.trying); this.after = this.trying = undefined; this.unlive(); this.nets.free(); this.card.free(this.under); this.under = null; if (!this.galaxy && !this.parked && !this.frames.length) return; this.drop(); for (const f of this.frames.splice(0)) f.free(); }
 }
 /** The dark sky as the developing shows it (of 1). */
 export const skyShown = (print: Print6): number[] => { const c = curveOf(print), m = print.skyColour.reduce((a, v) => a + v, 0) / 3; return print.skyColour.map((v) => Math.asinh((v * c.dark) / m / c.knee) / c.stretch); };

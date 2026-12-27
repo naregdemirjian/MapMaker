@@ -1,16 +1,16 @@
 // (D3031) The galaxy moved with the mouse in the app itself: how many pictures of it a second, how late each comes after the hand, how long after letting go it is sharp;
 // and pictures of the map taken in the middle of a drag, each beside the finished one of the very same camera. After a build:
-//   node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts <folder> [above,low,side,close,wheel,studio,shots,before]
+//   node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts <folder> [above,low,side,close,moved,wheel,studio,shots,before]
 // B9_ANGLE=metal (a Mac), d3d11 (Windows): in a window of its own, drawn that way. B9_LOOK=tiny: a small galaxy (to try the tool); B9_QUICK=-8: a moving view's frames whole though there is no card, at that pace;
-// B9_LOG=30: what the making does, half second by half second, so many seconds long; B9_MAP=1916x1118: how large the map is to be; B9_DPR=2: with so many pixels to a point; B9_KEEP=0: no pictures; B9_TRACE=1: what the browser itself was busy with in one more turn of each view (trace.ts); B9_ARGS: more for the browser's command line; B9_COPY=1: the galaxy's canvas copied for the map, not handed over. Then: python3 docs/research/galaxy-look/b9/moving.py <folder>
+// B9_LOG=30: what the making does, half second by half second, so many seconds long; B9_MAP=1916x1118: how large the map is to be; B9_DPR=2: with so many pixels to a point; B9_KEEP=0: no pictures; 40: only of that frame of each usual turn; B9_TRACE=1: what the browser itself was busy with in one more turn of each view (trace.ts); B9_ARGS: more for the browser's command line; B9_COPY=1: the galaxy's canvas copied for the map, not handed over. Then: python3 docs/research/galaxy-look/b9/moving.py <folder>
 import { chromium, type Page } from 'playwright';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Harness } from '../../../../e2e/harness.ts';
 import { TRACED, traced } from './trace.ts';
 
-const [into = 'e2e/output/b9-page', which = 'above,low,side,close,wheel,studio,shots'] = process.argv.slice(2), angle = process.env.B9_ANGLE ?? '', port = Number(process.env.B9_PORT ?? 4593), h = new Harness(`b9-${port}`, port), t0 = Date.now();
-const [W, H] = (process.env.B9_MAP ?? '1916x1118').split('x').map(Number), dpr = Number(process.env.B9_DPR ?? 1), look = process.env.B9_LOOK ?? 'on', quick = process.env.B9_QUICK === undefined ? null : Number(process.env.B9_QUICK), keeps = process.env.B9_KEEP !== '0', wants = which.split(',');
+const [into = 'e2e/output/b9-page', which = 'above,low,side,close,moved,wheel,studio,shots'] = process.argv.slice(2), angle = process.env.B9_ANGLE ?? '', port = Number(process.env.B9_PORT ?? 4593), h = new Harness(`b9-${port}`, port), t0 = Date.now();
+const [W, H] = (process.env.B9_MAP ?? '1916x1118').split('x').map(Number), dpr = Number(process.env.B9_DPR ?? 1), look = process.env.B9_LOOK ?? 'on', quick = process.env.B9_QUICK === undefined ? null : Number(process.env.B9_QUICK), keeps = (process.env.B9_KEEP ?? '40,90').split(',').map(Number).filter((n) => n > 0), few = !!process.env.B9_KEEP, wants = which.split(',');
 mkdirSync(into, { recursive: true });
 const lines: string[] = [], say = (s: string): void => { const l = `${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s  ${s}`; lines.push(l); console.log(l); writeFileSync(join(into, 'page.txt'), lines.join('\n')); };
 const page = (): Page => h.page;
@@ -44,13 +44,13 @@ function tell(name: string, g: Got): void {
 }
 const rested = async (seconds = 240): Promise<void> => { await page().waitForFunction(() => { const v = (window as any).__mapmaker.galaxyVolume()?.drawn; return !!v && v.done; }, null, { polling: 50, timeout: seconds * 1000 }); };
 /** The pointer goes along `way` (pixels from the middle, by seconds) as a mouse tells of it, 125 times a second, for so long: a hand does not wait for the page to have taken in the step before. */
-async function drag(name: string, at: { x: number; y: number }, way: (t: number) => [number, number], seconds: number, keep: number[], of: string): Promise<Got> {
+async function drag(name: string, at: { x: number; y: number }, way: (t: number) => [number, number], seconds: number, keep: number[], of: string, shift = false): Promise<Got> {
   const p = page(), xy = (t: number): [number, number] => { const [a, b] = way(t); return [at.x + a, at.y + b]; };
-  await p.mouse.move(...xy(0)); await p.mouse.down(); await p.evaluate(([n, of, k]) => (window as any).__b9.start(n, of, k), [name, of, keep] as const); const t = Date.now();
+  await p.mouse.move(...xy(0)); if (shift) await p.keyboard.down('Shift'); await p.mouse.down(); await p.evaluate(([n, of, k]) => (window as any).__b9.start(n, of, k), [name, of, keep] as const); const t = Date.now();
   const on = new Set<Promise<unknown>>(), step = (s: number): void => { const m = p.mouse.move(...xy(s)).catch(() => undefined).finally(() => { on.delete(m); }); on.add(m); };
   for (let s = 0, n = 0; s < seconds; s = (Date.now() - t) / 1000) { if (on.size < 40) step(s); await new Promise((r) => setTimeout(r, Math.max(8 * ++n - (Date.now() - t), 1))); }
   await Promise.all(on);
-  const got = await p.evaluate(() => (window as any).__b9.stop()) as Got; await p.mouse.up(); return got;
+  const got = await p.evaluate(() => (window as any).__b9.stop()) as Got; await p.mouse.up(); if (shift) await p.keyboard.up('Shift'); return got;
 }
 /** How long after the last step the picture at rest is there (all its stars and rays; and passed in wholly); where that takes long, what was being worked on, each half second, and what a thousand units of each kind were held to cost. */
 const sharp = async (most = 20, name = ''): Promise<string> => { const [says, rest] = await rests(most); if (name) appendFileSync(join(into, 'rest.txt'), `${name}: ${says.split('\n')[0]}\n${rest}\n`); return says; };
@@ -80,7 +80,13 @@ try {
   if (!wants.includes('before')) tell('turned while it is made', await drag('making', middle, turns(400), 2, [], 'canvas'));
   if (process.env.B9_LOG) say(`while it is made: ${await sharp(Number(process.env.B9_LOG))}`);
   await rested(600); say(`the galaxy is made: ${JSON.stringify(await p.evaluate(() => (window as any).__mapmaker.look6State()?.times))}`); await p.waitForTimeout(1500);
-  const canvas = '[data-testid=map-canvas]', views: Record<string, Record<string, number>> = { above: { lat: 50, zoom: 0 }, low: { lat: 14, zoom: 0.3 }, side: { lat: 4, zoom: 0.3 }, close: { lat: 50, zoom: 2.4 } };
+  const canvas = '[data-testid=map-canvas]', views: Record<string, Record<string, number>> = { above: { lat: 50, zoom: 0 }, low: { lat: 14, zoom: 0.3 }, side: { lat: 4, zoom: 0.3 }, close: { lat: 50, zoom: 2.4 }, moved: { lat: 50, zoom: 1 } };
+  /** (of the shot editor and of the studio: the frames as they were) */
+  const look1 = async (of: string): Promise<void> => {
+    const list = await p.evaluate(() => (window as any).__b9.kept()) as { name: string; n: number }[];
+    for (const [i, k] of list.entries()) { const g = await p.evaluate(([j, of]) => (window as any).__b9.bytes(j, of), [i, of] as const) as { w: number; h: number; rgb: string }; writeFileSync(join(into, `look-${k.name}-${k.n}-${g.w}x${g.h}.rgb`), Buffer.from(g.rgb, 'base64')); }
+    await p.evaluate(() => (window as any).__b9.forget());
+  };
   const save = async (): Promise<void> => {
     const list = await p.evaluate(() => (window as any).__b9.kept()) as { name: string; n: number; cam: Record<string, number> }[];
     for (const [i, k] of list.entries()) {
@@ -91,12 +97,12 @@ try {
   };
   for (const name of wants.filter((x) => views[x])) {
     await camera(views[name]); await p.waitForTimeout(300); await rested(); await p.waitForTimeout(700);
-    tell(`${name}, a usual turn`, await drag(name, middle, turns(400, name === 'above' ? 40 : 0), 2.5, keeps ? [40, 90] : [], canvas)); say(`${name}: ${await sharp(20, `${name}, a usual turn`)}`);
+    const shift = name === 'moved'; tell(shift ? 'moved sideways' : `${name}, a usual turn`, await drag(name, middle, turns(400, name === 'above' || shift ? 40 : 0), 2.5, keeps, canvas, shift)); say(`${name}: ${await sharp(20, `${name}, a usual turn`)}`);
     if (process.env.B9_TRACE) { await h.browser.startTracing(p, { categories: TRACED }); const g = await drag(`${name}-traced`, middle, turns(400), 1.2, [], canvas), json = (await h.browser.stopTracing()).toString(); tell(`${name}, a usual turn, watched`, g); say(`what the browser was busy with, in ms a frame of the page:\n           ${traced(json, Math.max(g.frames.length, 1)).join('\n           ')}`); if (process.env.B9_TRACE !== '1') writeFileSync(join(into, `${name}-trace.json`), json); await sharp(); }
-    tell(`${name}, the fastest`, await drag(`${name}-fast`, middle, turns(1500), 1.5, keeps ? [30] : [], canvas)); say(`${name}: ${await sharp(20, `${name}, the fastest`)}`); await save();
+    tell(`${name}, the fastest`, await drag(`${name}-fast`, middle, turns(1500), 1.5, few ? [] : [30], canvas, shift)); say(`${name}: ${await sharp(20, `${name}, the fastest`)}`); await save();
   }
   if (wants.includes('wheel')) {
-    await camera({ lat: 50, zoom: 0 }); await p.waitForTimeout(300); await rested(); await p.waitForTimeout(500); await p.mouse.move(middle.x, middle.y); await p.evaluate(([of, k]) => (window as any).__b9.start('wheel', of, k), [canvas, keeps ? [50] : []] as const);
+    await camera({ lat: 50, zoom: 0 }); await p.waitForTimeout(300); await rested(); await p.waitForTimeout(500); await p.mouse.move(middle.x, middle.y); await p.evaluate(([of, k]) => (window as any).__b9.start('wheel', of, k), [canvas, few ? [] : [50]] as const);
     const t = Date.now(); for (let s = 0; s < 3; s = (Date.now() - t) / 1000) { await p.mouse.wheel(0, s < 1.5 ? -14 : 14); await p.waitForTimeout(12); } tell('zoomed in and out', await p.evaluate(() => (window as any).__b9.stop()) as Got); say(`wheel: ${await sharp()}`); await save();
   }
   if (wants.includes('before')) {
@@ -106,7 +112,7 @@ try {
   }
   if (wants.includes('shots')) {
     await h.goto('shots'); await p.getByTestId('new-shot').click(); await p.waitForTimeout(1500); await rested(); await p.waitForTimeout(500); const c = p.locator('canvas:visible').first(), b = (await c.boundingBox())!;
-    tell('the shot editor, a usual turn', await drag('shots', { x: b.x + b.width / 2, y: b.y + b.height / 2 }, turns(400), 2.5, [], canvas)); say(`shots: ${await sharp()}`); await p.screenshot({ path: join(into, 'shots.png') }); await h.goto('map'); await p.waitForTimeout(500);
+    tell('the shot editor, a usual turn', await drag('shots', { x: b.x + b.width / 2, y: b.y + b.height / 2 }, turns(400), 2.5, keeps.slice(0, 1), 'canvas')); say(`shots: ${await sharp()}`); await look1('canvas'); await p.screenshot({ path: join(into, 'shots.png') }); await h.goto('map'); await p.waitForTimeout(500);
   }
   if (wants.includes('studio')) {
     await p.getByTestId('menu-map').click().catch(() => undefined); await p.keyboard.press('Escape');
@@ -114,7 +120,7 @@ try {
     await p.getByTestId('new-map-galaxies').check(); await p.getByTestId('new-map-galaxy').focus(); await p.keyboard.press('Space'); await p.getByTestId('new-map-galaxy-studio').click(); await p.getByTestId('galaxy-studio').waitFor();
     const done = (): Promise<unknown> => p.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-done') === '1', null, { polling: 100, timeout: 600_000 }); await p.waitForTimeout(3000); const c = (await p.getByTestId('gs-canvas').boundingBox())!, at = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
     tell('the studio, a usual turn while the galaxy is made', await drag('studio-making', at, turns(400), 2, [], canvas)); await done(); await p.waitForTimeout(1500); say(`the studio's picture ${c.width.toFixed(0)} x ${c.height.toFixed(0)} points`);
-    tell('the studio, a usual turn', await drag('studio', at, turns(400), 2.5, [], canvas)); await done(); await p.screenshot({ path: join(into, 'studio.png') });
+    tell('the studio, a usual turn', await drag('studio', at, turns(400), 2.5, keeps.slice(0, 1), '[data-testid=gs-canvas]')); await look1('[data-testid=gs-canvas]'); await done(); await p.screenshot({ path: join(into, 'studio.png') });
   }
   say(`what its work costs here: ${JSON.stringify(await p.evaluate(() => (window as any).__mapmaker.look6State()?.costs))}`); await h.finish();
 } catch (e) { say(`failed: ${(e as Error).message}`); await h.page?.screenshot({ path: join(into, 'FAILED.png') }).catch(() => undefined); await h.finish(e); }

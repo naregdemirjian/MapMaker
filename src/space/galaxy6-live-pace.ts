@@ -30,6 +30,8 @@ const STILL_MS = 36;
 const AGAIN = 2, MOST = 16;
 /** The last so many frames count; of a movement's first ones, and the first after a change, none (the card has yet to wake, and had something else to do). */
 const LAST = 5, WAKES = 4;
+/** A card judged at rest had nothing else to do: moving, with the page's own drawing beside it, a frame takes two to three times as long (GitHub's Mac). So much is allowed for as the first movement begins, or it would fall through one size after the other. */
+const BESIDE = 2;
 /**
  * A card that takes longer than this even over the coarsest (ms; as many frames a second as the last picture laid as a sheet makes without a card) is too slow for whole frames. It is judged at rest, by two frames
  * nobody sees: a stop of half a second while something moves is the computer's, not the card's (GitHub's Mac, which makes sixty a second, had one in every other run, and was held too slow from then on). Once seen to be
@@ -74,7 +76,7 @@ export class Pacer6 {
     if (this.seen.length >= 3) { this.ratio = [...this.seen].sort((a, b) => a - b)[this.seen.length >> 1]; this.sure = true; }
   }
   /** The same of frames drawn at rest to find that out. */
-  learn(ms: number, counted: number): void { if (!(counted > 0) || this.quick) return; this.atRest = this.ratio = ms / counted; this.sure = true; }
+  learn(ms: number, counted: number): void { if (!(counted > 0) || this.quick) return; this.atRest = ms / counted; this.ratio = BESIDE * this.atRest; this.sure = true; }
   /** Two frames are still on their way as the next one is due (once more only after two at the new pace: those on their way were made at the one before). */
   late(): void { if (this.at < PACES.length - 1 && this.deaf < WAKES - 1) this.to(this.at + 1, true); }
   /** It was found too slow for whole frames. */
