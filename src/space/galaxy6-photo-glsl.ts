@@ -284,7 +284,7 @@ float noise(vec3 p, uint s) {
 }
 `;
 /** The view as the passes that count ask it: may what stands between these two ends of a column, so far spread, be in the picture? */
-const SEEN = `
+export const SEEN = `
 uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_distance;
 bool seen(vec3 a, vec3 b, float wide) {
   a -= u_target; b -= u_target; float da = u_distance + dot(a, u_forward), db = u_distance + dot(b, u_forward), d = min(da, db); if (d < 1.0 + wide) return true;
@@ -321,7 +321,7 @@ vec4 lawAt(int row, float x, vec2 span) { float k = clamp((x - span.x) / (span.y
 `;
 
 /** Where a point of light stands in the picture, and what the dust between it and the eye leaves of each colour. */
-const BEFORE_AND_PLACE = `
+export const BEFORE_AND_PLACE = `
 // where it stands (pixels, the first one's middle at nought) and one over the square of a unit there
 bool inPicture(vec3 p, out vec3 at) { p -= u_target; float d = u_distance + dot(p, u_forward), s = u_focal / max(d, 1e-3); at = vec3(u_middle + s * vec2(dot(p, u_right), dot(p, u_up)) - 0.5, s * s); return d > 1.0 && at.x > -1.5 && at.y > -1.5 && at.x < 2.0 * u_half.x + 0.5 && at.y < 2.0 * u_half.y + 0.5; }
 vec3 before(vec3 p) {
@@ -350,7 +350,7 @@ vec3 before(vec3 p) {
  * A point of light in the picture: its place, how strongly it shines there, what the dust before it leaves of each colour.
  * It is laid over four by four pixels as a finer picture made smaller would show it, a little soft by the lens.
  */
-const LAY = `
+export const LAY = `
 uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target, u_dust; uniform float u_focal, u_distance, u_sun, u_top, u_round;
 flat out vec2 v_at; flat out vec4 v_light, v_x, v_y;
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_at = vec2(0.0); v_light = v_x = v_y = vec4(0.0); }

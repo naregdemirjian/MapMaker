@@ -12,6 +12,7 @@ import { along, small6 } from './galaxy6-light.ts';
 import { AROUND_PROGRAM } from './galaxy6-around.ts';
 import { aroundJobs, deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf, type Left6, type Look6, palePrograms, perPixel, type PhotoJob, type PhotoKind, photoPrograms, raysJob, showsLifted } from './galaxy6-photo.ts';
 import { SAME_FS, WHOLE_VS } from './galaxy6-photo-glsl.ts';
+import { Live6 } from './galaxy6-live.ts';
 import { FROM_AFAR, youngShare } from './galaxy6-photo-stars.ts';
 import { curveOf, tonePrograms } from './galaxy6-photo-tone.ts';
 import type { Print6 } from './galaxy6-print.ts';
@@ -234,7 +235,7 @@ export class View6 {
     const was = this.wish?.eye, dt = Math.max(now - this.looked, 1); this.looked = now;
     if (was) { const by = Math.hypot(...eye.forward.map((v, i) => v - was.forward[i])) * eye.focal; this.slides += (Math.min((by * 1000) / 60 / dt, 1000) - this.slides) * (1 - Math.exp(-dt / 60)); }
     if (was?.width !== eye.width || was.height !== eye.height) this.sized = now;
-    if (wish.seen !== this.wish?.seen) { if (now - this.changed > MOVING_MS) this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[fine.quick]; this.changed = now; }
+    if (wish.seen !== this.wish?.seen) { if (now - this.changed > MOVING_MS) this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[Math.max(fine.quick, 0)]; this.changed = now; }
     this.wish = wish;
     const show = (): Seen6 | null => this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha, again);
     try {
@@ -243,6 +244,7 @@ export class View6 {
       const on = g, first = this.soft && (this.still || (!studio && this.asked > this.mapped)), seen = first ? show() : null; if (!studio) this.mapped = now;
       // (A picture the page takes from the card's canvas waits for all the card was given: the work comes after it. And while the picture's size changes, a map being opened or a window drawn larger, the picture in hand follows, and nothing is made for sizes gone a moment later: the page stood still for 0.4 s at the click on Use this galaxy.)
       this.owes = !!seen?.fresh && seen.canvas === this.canvas; const waits = this.owes || (this.soft && !!this.is && now - this.sized < MOVING_MS);
+      if (fine.quick === -1 && !held && on.now && this.is && now - this.changed < MOVING_MS) { this.job = null; this.liveFrame(on.now, wish); return show(); }
       if (!held) { if (!on.lent) { if (!waits) this.work(now); if (now - this.changed >= MOVING_MS && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish && !on.lent) this.work(performance.now()); }); if (!studio) this.shelveSoon(on); } }
       else if (studio && now >= this.heldNext) { const ms = this.work(now, true); this.beside += ms; this.heldNext = Math.max(this.heldNext, now - OWED_MS) + ms / HELD_SHARE; }
       if (on.error) { this.dropPictures(); return null; }
@@ -375,6 +377,17 @@ export class View6 {
       ...(r.faint ? [] : set.stars.draw(h, e, w.look, d, f.points, { lifted: veil })), ...aroundJobs(card, h, e, f.through, f.points, 1 / q.scale), ...(same ? [] : [r.sky.draw(e, f.through, sky, f.heaven, q.scale)]), once(() => { f.holds = w.key; f.under = under; }),
       ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, this.is?.samples || full ? FADE_MS : 0)),
     ]);
+  }
+  /** (D3031) A moving view's picture as it is in this very frame, all of it at once. */
+  private live: Live6 | null = null;
+  private liveFrame(r: Ready6, w: Wish6): void {
+    const K = (globalThis as unknown as { LIVE?: Record<string, number> }).LIVE ?? {}, { card } = this, e = w.eye, by = K.by ?? 4, lifted = showsLifted(e) && !!r.h.lifted, veil = lifted ? 'moving' : null, f = this.frame(e.width, e.height), is = this.is; this.quick = { scale: 1, by, fewer: 0 }; const d = K.deep ? { ...deepIn(r.h, e), ...(K.deep < 0 ? { old: K.deep, aged: K.deep } : {}) } : this.fewDeep(r, e), h = r.heldFor(e, perPixel(e), r.h), live = (this.live ??= new Live6(card));
+    const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = r.metering(e), set = r.moving, from = is?.samples && f.holds === is.key ? { pic: f.smooth, eye: is.eye } : null; if (from) live.forget();
+    const stars = !r.faint && w.look.stars > 0; if (stars && (set.deep !== deep || !set.at || !shownIn(e, set.at, r.h.facts.own ? 6 : 1))) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(...set.stars.count(r.h, wide, d)); set.at = wide; set.deep = deep; }
+    const sky = 1 / (1 + this.slides / BLURS), light = live.light(h, e, w.look, K.deep ? leftOf(d, r.faint ? 0 : w.look.stars, h.facts.thrown) : this.leftFew(h, d, r.faint ? 0 : w.look.stars), by, { lifted: veil, soft: r.faint, from });
+    const jobs = [...counts, ...light, card.pass<PhotoKind>('tone', f.through, WHOLE_VS, GROWN_FS, () => ({ u_from: live.through, u_size: [f.w, f.h], u_by: by }), 1.5), emptyJob(card, f.points), emptyJob(card, f.heaven), ...(stars ? set.stars.draw(h, e, w.look, d, f.points, { lifted: veil }) : []), ...aroundJobs(card, h, e, f.through, f.points), r.sky.draw(e, f.through, sky, f.heaven),
+      ...this.developed({ ...f, smooth: live.was!.pic } as unknown as Frame6, r, e, w.dials, (pic) => this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, 0))];
+    for (const j of jobs) j.draw(0, j.units); f.holds = '';
   }
   /** A view at rest: every pixel its ray (or `all` of them), every star. */
   private restJob(r: Ready6, w: Wish6, fade: number, all = false): Job6 {

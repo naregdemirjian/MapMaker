@@ -31,11 +31,35 @@ const seed = (lot: number, star: boolean): number => 1000 * lot + (star ? 811 : 
 /** How far from its middle a law falls under NOTHING. */
 const reach = (r: number): number => Math.min(REACH, Math.ceil(r + 1.5));
 
+/** The directions by the part of the sphere they lie in (the six sides of a cube, each in PARTS by PARTS): the first number of each part in `order`, the parts' middles, how far (its cosine and sine) their things lie from these. */
+interface Parts6 { first: Uint32Array; order: Uint32Array; middle: Float64Array; wide: Float64Array }
+const PARTS = 28, partsOf = new WeakMap<Float32Array, Parts6>();
+function skyParts(D: Float32Array): Parts6 {
+  const had = partsOf.get(D); if (had) return had; const n = D.length / 3, all = 6 * PARTS * PARTS, of = new Uint16Array(n), first = new Uint32Array(all + 1), order = new Uint32Array(n), middle = new Float64Array(3 * all), wide = new Float64Array(2 * all).fill(1);
+  const cell = (a: number): number => Math.min(Math.floor(((a + 1) / 2) * PARTS), PARTS - 1);
+  for (let i = 0; i < n; i++) {
+    const x = D[3 * i], y = D[3 * i + 1], z = D[3 * i + 2], a = Math.abs(x), b = Math.abs(y), c = Math.abs(z), k = a >= b && a >= c ? (x < 0 ? 1 : 0) : b >= c ? (y < 0 ? 3 : 2) : z < 0 ? 5 : 4, m = Math.max(a, b, c), [u, v] = k < 2 ? [y, z] : k < 4 ? [z, x] : [x, y];
+    const p = (of[i] = (k * PARTS + cell(v / m)) * PARTS + cell(u / m)); first[p + 1]++; middle[3 * p] += x; middle[3 * p + 1] += y; middle[3 * p + 2] += z;
+  }
+  for (let p = 0; p < all; p++) { first[p + 1] += first[p]; const l = Math.hypot(middle[3 * p], middle[3 * p + 1], middle[3 * p + 2]) || 1; for (let q = 0; q < 3; q++) middle[3 * p + q] /= l; }
+  const at = first.slice(); for (let i = 0; i < n; i++) { const p = of[i]; order[at[p]++] = i; wide[2 * p] = Math.min(wide[2 * p], D[3 * i] * middle[3 * p] + D[3 * i + 1] * middle[3 * p + 1] + D[3 * i + 2] * middle[3 * p + 2]); }
+  for (let p = 0; p < all; p++) { wide[2 * p] -= 1e-6; wide[2 * p + 1] = Math.sqrt(Math.max(1 - wide[2 * p] ** 2, 0)); }
+  const o = { first, order, middle, wide }; partsOf.set(D, o); return o;
+}
+/** Those that may lie within a cone round a direction (the cosine and sine of its half width), in the order of their numbers. */
+function skyNear(D: Float32Array, F: readonly number[], c: number, s: number): Uint32Array {
+  const { first, order, middle, wide } = skyParts(D), on: number[] = []; let n = 0;
+  for (let p = 0; p < first.length - 1; p++) if (first[p + 1] > first[p] && middle[3 * p] * F[0] + middle[3 * p + 1] * F[1] + middle[3 * p + 2] * F[2] >= c * wide[2 * p] - s * wide[2 * p + 1]) { on.push(p); n += first[p + 1] - first[p]; }
+  const out = new Uint32Array(n); n = 0; for (const p of on) { out.set(order.subarray(first[p], first[p + 1]), n); n += first[p + 1] - first[p]; } return out.sort();
+}
+
 /** What of the sky is in the picture: SKY_NUMBERS each. `big`: how large what counts in pixels is drawn in it; `print`: how much of it a galaxy's photographs show; `unit`: how large the galaxy is: of a small one's sky a photograph shows but a patch, with hardly a star of our own before it, faint and pale (D3024). */
 export function skyInView(D: Float32Array, lot: number, e: Eye6, galaxies = FAR_GALAXIES, big = 1, print: Pick<Print6, 'front' | 'far'> = PLAIN_PRINT, unit = 1): number[] {
   const out: number[] = [], { right: R, up: U, forward: F, width: W, height: H } = e, f = e.focal, [mx, my] = middleOf(e), far = REACH * Math.max(big, 1), share = e.sky ?? 1, few = share * print.far * galaxies, small = small6(unit), m = Math.min(D.length / 3, galaxies + share * print.front * FRONT_STARS * (1 - 0.88 * small));
-  for (let n = 0; n < m; n++) {
-    if (n === Math.ceil(few)) n = Math.max(n, galaxies); if (n >= m) break;
+  // (D3031: only what lies in the parts of the sphere the picture may show is looked at, in the same order: all of it took some milliseconds of every frame)
+  const t = Math.hypot(Math.max(mx, W - mx) + far, Math.max(my, H - my) + far) / f, near = t < 1 ? skyNear(D, F, 1 / Math.sqrt(1 + t * t), t / Math.sqrt(1 + t * t)) : null;
+  for (let i = 0, all = near ? near.length : D.length / 3; i < all; i++) {
+    const n = near ? near[i] : i; if (n >= m) break; if (n >= few && n < galaxies) continue;
     const x = D[3 * n], y = D[3 * n + 1], z = D[3 * n + 2], d = x * F[0] + y * F[1] + z * F[2];
     if (d < 0.2) continue;
     const a = (f * (x * R[0] + y * R[1] + z * R[2])) / d, b = (f * (x * U[0] + y * U[1] + z * U[2])) / d;
@@ -109,6 +133,8 @@ export const skyKnown = (s: ReturnType<typeof skyOf>): boolean => lastly.of === 
 export function skyGiven(s: ReturnType<typeof skyOf>, D: Float32Array): void { if (!skyKnown(s)) { lastly.of = nameOf(s); lastly.D = D; } }
 
 /** The sky of one galaxy: its directions once, and what of it is in a view, drawn into a picture (added to what is there). */
+/** (D3031) The sky before a moving view's few rays: what the dust leaves of it, looked up between them (u_few: where they lie). */
+const SKY_FEW_FS = SKY_FS.replace('uniform sampler2D u_through;', 'uniform sampler2D u_through; uniform vec3 u_few;').replace('texelFetch(u_through, ivec2(gl_FragCoord.xy), 0)', 'textureLod(u_through, ((gl_FragCoord.xy - u_few.xy) / u_few.z + 0.5) / vec2(textureSize(u_through, 0)), 0.0)');
 export class Sky6 {
   private card: Card6; private of: Pick<Facts6, 'lot' | 'print' | 'unit'>; private D: Float32Array | null = null; private box: WebGLBuffer; private hand: WebGLVertexArrayObject;
   /** How many things were in the last picture. */
@@ -120,19 +146,19 @@ export class Sky6 {
     for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 4 * SKY_NUMBERS, 16 * k); gl.vertexAttribDivisor(k, 1); }
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
-  /** `through`: what the galaxy's dust leaves of the light behind it (the rays' second picture); `gain`: how strong the sky is; `big`: how large a pixel of the finished picture is in this one (a picture of fewer pixels, to be brought up). */
-  draw(e: Eye6, through: Pic, gain: number, into: Pic, big = 1): PhotoJob {
+  /** `through`: what the galaxy's dust leaves of the light behind it (the rays' second picture); `gain`: how strong the sky is; `big`: how large a pixel of the finished picture is in this one (a picture of fewer pixels, to be brought up). `few`: `through` is that of rays so many pixels apart, the first at that place (a moving view's, D3031). */
+  draw(e: Eye6, through: Pic, gain: number, into: Pic, big = 1, few: readonly [number, number, number] | null = null): PhotoJob {
     const gl = this.card.gl;
     return {
-      kind: 'sky', units: 1, step: 1, weight: 1, ready: () => this.card.ahead(SKY_VS, SKY_FS),
+      kind: 'sky', units: 1, step: 1, weight: 1, ready: () => this.card.ahead(SKY_VS, few ? SKY_FEW_FS : SKY_FS),
       draw: () => {
         if (e.chart) return;
-        const p = this.card.program(SKY_VS, SKY_FS), { lot, print, unit } = this.of, sky = skyOf(lot, print), of = nameOf(sky), view = [of, eyeKey(e), e.sky ?? 1, big, print.front, print.far, unit].join();
+        const p = this.card.program(SKY_VS, few ? SKY_FEW_FS : SKY_FS), { lot, print, unit } = this.of, sky = skyOf(lot, print), of = nameOf(sky), view = [of, eyeKey(e), e.sky ?? 1, big, print.front, print.far, unit].join();
         if (!this.D) { if (!skyKnown(sky)) skyGiven(sky, skyDirections(lot, FAR_GALAXIES, sky.stars)); this.D = lastly.D!; }
         if (lastly.view !== view) { lastly.a = new Float32Array(skyInView(this.D, lot, e, FAR_GALAXIES, big, print, unit)); lastly.view = view; }
         const a = lastly.a!;
         this.many = a.length / SKY_NUMBERS;
-        this.card.into(into); this.card.use(p, { u_size: [e.width, e.height], u_big: big, u_through: through, u_gain: gain });
+        this.card.into(into); this.card.use(p, { u_size: [e.width, e.height], u_big: big, u_through: through, u_gain: gain, ...(few ? { u_few: few } : {}) });
         gl.bindVertexArray(this.hand); gl.bindBuffer(gl.ARRAY_BUFFER, this.box); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STREAM_DRAW);
         gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.many); gl.disable(gl.BLEND);
         gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);

@@ -177,7 +177,7 @@ type Printed6 = Pick<Facts6, 'lot' | 'print' | 'unit' | 'blaze'>;
 /** How fast light may rise at the least above where it is held back: (D3024) faster where the camera is set for the thin gas about a small galaxy's burst, whose body burns white. */
 const leastOf = ({ unit, blaze = 0 }: Printed6): number => DEVELOP.least + BURNS * slight(unit) * blaze;
 /** (D3024) The sky about a small faint galaxy is no brighter than about any other, however long it is exposed: it came out as a crowd of great burnt stars, its galaxy lost among them. */
-const skyOf = (look: Look6, level: number, unit: number): number => { const s = small6(unit); return s > 0 ? look.background * Math.min(level, 1) ** s : look.background; };
+export const skyOf = (look: Look6, level: number, unit: number): number => { const s = small6(unit); return s > 0 ? look.background * Math.min(level, 1) ** s : look.background; };
 const lightValues = (x: Exposed6, w: Wide6, look: Look6, { print, unit }: Printed6): Values => { const [r, g, b] = print.skyColour, dark = (3 * curveOf(print).dark) / (r + g + b); return { u_smooth: x.smooth, u_points: x.points, u_sky: x.sky, u_near: w.near, u_far: w.far, u_back: skyOf(look, w.level, unit), u_gain: print.balance.map((c) => (c * look.exposure) / w.level), u_glow: DEVELOP.glow.map((v) => v * look.glow), u_dark: [r * dark, g * dark, b * dark] }; };
 /** How a picture is finished: how wide its colour is softened (pixels; under 1: not at all), how much of the camera's noise it has; a part of a larger one: its corner there, and where its pixels lie in the picture of the wide things (so many of that one's to one of its own, and its corner there). */
 export interface Finish6 { colour?: number; grain?: number; part?: readonly [number, number]; to?: readonly [number, number, number] }
@@ -218,8 +218,8 @@ export class Tone6 {
   measure(x: Exposed6): PhotoJob[] {
     return [this.pass(this.blocks, BLOCKS_FS, () => ({ u_smooth: x.smooth, u_points: x.points }), 100), ...this.back(this.blocks, (a) => { this.level = armsLight(a); })];
   }
-  /** Develops. */
-  develop(x: Exposed6, look: Look6, of: Printed6, o: Finish6 = {}): PhotoJob[] {
+  /** Develops (`into`: the finished picture there and not into its own, D3031). */
+  develop(x: Exposed6, look: Look6, of: Printed6, o: Finish6 = {}, into = this.picture): PhotoJob[] {
     const D = DEVELOP;
     const bell = (from: Pic, into: Pic, way: readonly [number, number], width: number): PhotoJob => this.pass(into, BELL_FS, () => ({ u_from: from, u_way: way, u_wide: width }), 6);
     const square = (from: Pic, into: Pic, way: readonly [number, number], what: number): PhotoJob => this.pass(into, SQUARE_FS, () => ({ u_from: from, u_thin: this.thin, u_way: way, u_what: what, u_edge: D.edge }), 14);
@@ -231,7 +231,7 @@ export class Tone6 {
       this.pass(this.logs, LOGS_FS, () => lightValues(x, this, look, of), 8), this.pass(this.thin, THIN_FS, () => ({ u_logs: this.logs }), 3),
       square(this.thin, this.square, [1, 0], 1), square(this.square, this.held, [0, 1], 2), square(this.held, this.square, [1, 0], 1), square(this.square, this.held, [0, 1], 3),
       ...this.back(this.held, (a) => { this.share = heldShare(a, 2, 4, curveOf(of.print), leastOf(of)); }),
-      ...finishJobs(this.card, x, () => this, { picture: this.picture, plain: this.plain, colour: this.colour }, look, of, o),
+      ...finishJobs(this.card, x, () => this, { picture: into, plain: this.plain, colour: this.colour }, look, of, o),
     ];
   }
   free(): void { this.card.free(this.picture, this.plain, this.blocks, this.near, this.near2, this.far, this.far2, this.logs, this.thin, this.square, this.held, this.colour); }
