@@ -3,6 +3,11 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3032 (27 December 2026): no white dots in a galaxy's heart on Apple's cards
+
+**Why.** Found by step 9 on GitHub's Mac: the finished picture from the side had a few white dots in the very middle, before that step too. **Cause.** The disc's warp asks for the angle of every place, and the exact middle has none: Apple's
+cards make no number of it, others nought. **What.** There it is nought everywhere now (`warped`). `MADE` is 2: finished galaxies kept on a computer are made anew once, or the dots would stay. **Checked.** Six finished pictures (two galaxies, three views, small) before and now without a card: the same to the last byte. Types, all tests, the build. On the Mac: see the area's page.
+
 ## D3031 (27 December 2026): a galaxy that moves is a true picture in every frame (step 9)
 
 **Why.** The user, 27 December, on their own Mac: "whenever I move the mouse around, it looks like a flat plain until I stop moving the camera. And if I move quick enough, I see black borders around the edges of the frame", "almost at a few frames per second", "it feels delayed"; and "seamless without loosing quality" (`BRIEF_9.md`; the marks, written before the building, and all tools: `docs/research/galaxy-look/b9/README.md`).

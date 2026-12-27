@@ -189,7 +189,8 @@ float lit(float light, vec2 x) {
   return u_cap * (1.0 - exp(-max(light * exp(rg - 0.5 * u_rag * u_rag), 0.0) / u_cap));
 }
 // the disc's slow warp, which stars and gas share
-float warped(vec2 x, float R) { float wa = smooth01((R - u_disc.y) / u_disc.z); return u_disc.x * wa * wa * sin(atan(x.y, x.x) - u_disc.w); }
+// (D3032: the very middle has no angle, and Apple's cards make no number of one asked for there: white dots in the heart from the side)
+float warped(vec2 x, float R) { float wa = smooth01((R - u_disc.y) / u_disc.z); return u_disc.x * wa * wa * sin(atan(x.y, x == vec2(0.0) ? 1.0 : x.x) - u_disc.w); }
 `;
 /**
  * What the gas's last two programs share: the gas of a cell as four bells standing one on another (the kit's `stack`):

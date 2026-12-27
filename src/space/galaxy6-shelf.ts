@@ -6,7 +6,7 @@
 import { keyOf } from '../planet/state/hash.ts';
 
 /** To be raised whenever a finished galaxy is worked out another way, on the card or beside it, or those kept would stay as they were (test/galaxy6-shelf.test.ts tells when). */
-export const MADE = 1;
+export const MADE = 2;
 /** The most that are kept (some 270 MB each); of more, those not looked at for longest go. */
 export const MOST = 4;
 
