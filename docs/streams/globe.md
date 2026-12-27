@@ -713,6 +713,15 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (it then always ends as failed), `[globe: traced]` the whole check with its flights traced. **Where a processor draws** (`renderer.software`)
   the globe is given no third picture while two are still to do (`mark`, `behind`), and its fineness while it moves is told in
   `src/globe3d/pace.ts`; a test that moves the clock by hand sets `renderer.behind = () => false`.
+- **The last look over the globe (step 10, D1240 to D1254)**. *Day on the ground*: standing on a world by day the eye goes by the middle of the picture, not by its
+  brightest thing: `groundOpen` (`light.ts`, its two numbers `GROUND`), told how far day stands over the camera by `awayFromSuns` (`stand.ts`: 0 with a star in the
+  picture or just outside it, by night, without air) as `Frame.under`; the meter says two numbers (`meterNow()`: `{ peak, mid }`). *Which names are behind a world*:
+  `hidden` (`system-view.ts`), stricter near its ground. *Which map is on the globe*: `openedFor` (`globe-state.ts`): whatever puts something else there than a map
+  of the user's sets it to `''`, or that map comes back with a camera that is not its own (the white ball). *Films of an own system*: `src/globe3d/system-films.ts`
+  (a film is a list of parts, each a view and a moment for every second; tested in Node), made by `makeFilm` in `globe-state.ts`, which waits before each part until
+  its worlds' finer pictures have come (`filmSees`); while a film is made the canvas has the class `filming`. *An eclipse's view* is kept with its moment (`ofMoment`).
+  *The app by hand*: `kit/use/hand.mjs`, `hand.sh`, `hand-parts.js`: a browser that stays open and is told one thing at a time, in a second or two; nearly all of the
+  step's faults were found with it. **Go from map to map with it, not from an empty start each time**: the two worst faults showed only after other maps' globes.
 - **The eye's meter** is the fourth number of the scene's picture, carried down the bloom's copies and read back
   from the smallest (`meterBegin`, `meterPoll`; at once with `meterNow` for stills and films). `view.settled()`
   says when the picture on the screen is the eye's settled one: the kit's scripts wait for it. The map's own looks

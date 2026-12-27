@@ -179,6 +179,17 @@ test('a world the camera is at gets its map, or loses it: seen from the same sid
   addOwnBody(w, on, { kind: 'star', name: 'Far', orbit: { au: 60, start: 10 } }); assert.equal(new SystemCamera(now(), OUTSIDE).reachesOther(wide), true, 'a star at its edge does');
 });
 
+test('the whole of a system from its first star on: what was shown whole stays whole (D1254)', () => {
+  const w = new World(); cmd.seedProject(w, 'Earth');
+  const on = cmd.createSpaceMap(w, 'New', 'solar', undefined, undefined, true).result, cam = () => new SystemCamera({ key: '', ...spaceOf(w, w.get('map_space', on)!)!, mark: () => null }, OUTSIDE);
+  addOwnBody(w, on, { kind: 'star', name: 'First' }); const star = cam();
+  const its = addOwnBody(w, on, { kind: 'planet', name: 'Its planet' }).result, planet = cam();
+  assert.equal(planet.wholeAfter(star, true, false), 'again', 'the planet\'s orbit comes into the picture'); assert.equal(star.wholeAfter(planet, true, false), 'again', 'and Undo takes the camera back');
+  addOwnBody(w, on, { kind: 'moon', name: 'Its moon', around: its.id }); const moon = cam();
+  assert.equal(moon.wholeAfter(planet, true, false), 'still', 'a moon changes nothing, and it is the whole still: the next planet counts'); assert.equal(moon.wholeAfter(planet, false, true), 'again', 'on its way there it goes on');
+  assert.equal(planet.wholeAfter(star, false, false), null, 'a view the hand has moved is the hand\'s');
+});
+
 test('as the clock runs: over a world the camera turns with it, from far off it keeps its place among the stars, and no body runs it over', () => {
   const t = told(randomSystem(lots(9))), a = t.space.bodies.find((b) => b.around === 0)!.id, sys = new SystemCamera(t, a), R = sys.stand(T).R, day = 86_400_000;
   const over = (far: number): View => sys.view({ eye: add(sys.stand(T).at, [far * R, 0, 0]), fwd: [-1, 0, 0], up: [0, 0, 1], fov: 58 }, T);

@@ -226,3 +226,10 @@ panel, or `setLooks`.)
 
 **Step 9 (the ground in the light, D1220 to D1230).** `ground/README.md`: a photographer that keeps one world of the app open and takes shots, times and a new build as
 jobs, so that a second look costs no second opening. The step's sheets (`../step9/`) are laid out by `bodies/sheet.py`.
+
+**Step 10 (the last look, D1240 to D1254).** `use/hand.mjs`: a browser with the app that stays open and does what it is told, one line of script at a time:
+`node docs/research/globe/overhaul/kit/use/hand.mjs <root of a built copy> <out> <port> <hand port> &`, then
+`sh use/hand.sh <hand port> "$(cat use/hand-parts.js) await row('My map'); await fly('My planet'); await shot('there');"`. What the page says (errors, warnings) comes
+back with every line. `hand-parts.js` has the ways about (a map's row, a flight to a world, standing on a place, the globe from so many degrees beside its star) and
+the globe's own stills. Two of them on two ports show the state before and the state now side by side. The pages of pictures (`../overview.jpg`, `../step10/`) are laid
+out by `bodies/sheet.py`, its `W` set to 1916.

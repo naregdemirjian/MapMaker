@@ -731,12 +731,13 @@ export class GlobeView {
     else if (!this.earthHigh && !this.earthComing && own.space.bodies.some((b) => own.seat(b.id)?.world?.wears)) this.earthSoon(false);
     this.wearHere();
     if (this.ringed()) void this.worldPictures();
-    let fitted = false, whole = false;
+    let fitted = false;
+    const whole = cam && same && next.at === OUTSIDE && !o.view ? next.wholeAfter(was!, this.fitted?.moves === this.moveCount, !!glide && glide.to === this.fits) : null, shape = this.fitted?.aspect;
     if (o.view) this.view = next.clear(o.view, time);
     // (Outside, with other sizes: the whole of it in the picture again, from where the hand had turned it to.)
     else if (cam && next.at === OUTSIDE && !same && this.fitted?.moves === this.moveCount) { this.view = next.arrival(OUTSIDE, this.view, time, this.aspect()); fitted = true; }
     // (D1243) ...and where a world came or went, or got another orbit, while nobody had moved the camera since: it draws back, or comes closer, until all of it is in the picture again.
-    else if (cam && next.at === OUTSIDE && same && (this.fitted?.moves === this.moveCount || (glide && glide.to === this.fits)) && next.reachesOther(was!)) { this.view = next.view(cam, time); whole = true; }
+    else if (cam && whole === 'again') this.view = next.view(cam, time);
     else if (cam && next.at === OUTSIDE) this.view = next.view(same ? cam : { ...cam, eye: A.scale(cam.eye, next.reach / was!.reach) }, time);
     else if (turned) this.view = next.again(was, this.view, time);
     // (On the globe of a planet's own map: as that opens without a system.)
@@ -751,9 +752,9 @@ export class GlobeView {
     if (next.beyond.length) this.renderer.foresee('invented');
     this.layFaces();
     this.cameraMoves();
-    this.fitted = fitted ? { moves: this.moveCount, aspect: this.aspect() } : null;
+    this.fitted = fitted || whole === 'still' ? { moves: this.moveCount, aspect: (whole === 'still' && shape) || this.aspect() } : null;
     // (At once where the globe is not on the page.)
-    if (whole) this.toWhole(!this.attached);
+    if (whole === 'again') this.toWhole(!this.attached);
     this.touch();
   }
   /** (D1170) The view a system was opened with, and the one from outside, while nobody has moved the camera: made anew where the picture has got another shape since (the list of worlds takes its room). */

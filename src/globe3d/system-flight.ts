@@ -78,6 +78,12 @@ export class SystemCamera {
   view(cam: V.Cam, time: number): View { return orthonormal(V.viewOf(this.stand(time), cam)); }
   /** (D1243) Whether the whole of the system is wider or narrower than it was in `was`: a world came or went at its edge. */
   reachesOther(was: SystemCamera): boolean { return Math.abs(this.far / was.far - 1) > 0.01; }
+  /**
+   * (D1243) What becomes of the view of the whole system where the system changes. 'again': all of it was in the picture, and nobody has moved the camera since
+   * (`shown`; `coming`: it still glides there), and now it is wider or narrower; 'still': the same view, and still that of all of it (D1254: a first star is no
+   * wider than nothing, the planet after it is); null: the hand's own view, left as it is.
+   */
+  wholeAfter(was: SystemCamera, shown: boolean, coming: boolean): 'again' | 'still' | null { return coming || (shown && this.reachesOther(was)) ? 'again' : shown ? 'still' : null; }
   /** (D1242) The view a camera of the same system as it was before has of the body both are at, from the same place in space: that body turns, or is as large, otherwise now. */
   again(was: SystemCamera, view: View, time: number): View {
     const cam = was.cam(view, time), before = was.stand(time), now = this.stand(time);
