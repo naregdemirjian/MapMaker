@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..');
 
 /** A star and the real Earth, on a star map of one's own, which stands in an arm of a galaxy of one's own (made in the page). */
-const MAKE = `
+export const MAKE = `
 import { createSpaceMap, createWorld } from './src/domain/commands.ts';
 import { addOwnBody } from './src/domain/own-system.ts';
 import { linkMap } from './src/domain/links.ts';
