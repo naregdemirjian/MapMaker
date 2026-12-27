@@ -76,15 +76,16 @@ jobs:
           B9_LOOK: tiny
           B9_MAP: 958x560
           B9_QUICK: -5
+          B9_KEEP: 3
       - name: The same as the app has it there
         if: ${{ !cancelled() }}
         timeout-minutes: 7
-        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page-as-it-is above
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page-as-it-is above,side
         env:
           B9_ANGLE: d3d11
           B9_LOOK: tiny
           B9_MAP: 958x560
-          B9_KEEP: 0
+          B9_KEEP: 6
       - name: Keep the times and the pictures
         if: always()
         uses: actions/upload-artifact@v4
