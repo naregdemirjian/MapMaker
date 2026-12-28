@@ -87,5 +87,30 @@ try {
     await id('town-build-part').click(); await wait(page, 1500); await flush(); say(`built again: "${await id('town-gone').innerText().catch(() => '')}"`); await jpeg('gone-5-built-again');
     await id('town-bring-back').click(); await wait(page, 1500); await flush(); say(`brought back: the line is ${(await id('town-gone').count()) ? 'still there' : 'gone'}; said ${await told()}`, !(await id('town-gone').count())); await jpeg('gone-6-back');
   }
+  if (on('keep')) {
+    // A part kept as it is while the rest is built another way, with other main roads, then in quarters; a quarter kept; the part made the user's own.
+    const ready = async () => { await page.waitForFunction(() => { const e = document.querySelector('[data-testid=town-sketch]'); return !e || !/Sketching|Building|Laying/.test(e.textContent); }, null, { timeout: 60000 }); await wait(page, 200); };
+    const built = async () => { await ready(); await page.waitForFunction(() => /All built/.test(document.querySelector('[data-testid=town-build]')?.textContent ?? ''), null, { timeout: 120000 }); await flush(); await wait(page, 300); await away(); };
+    const menu = async (w) => { await id('town-menu').click(); await wait(page, 150); await jpegOnce('keep-1-menu', w === 'town-keep'); await id(w).click(); await wait(page, 300); };
+    let shot = false; const jpegOnce = async (n, yes) => { if (yes && !shot) { shot = true; await jpeg(n); } };
+    const geoms = (test) => page.evaluate((test) => { const m = window.__mapmaker, s = m.store, F = m.bench.flat, l = [], ok = new Function('t', `return ${test}`); F.eachThing(s.world, s.spaceId, (t) => { if (ok(t)) l.push(JSON.stringify([t.kind, t.geom])); }); return l; }, test);
+    const still = async (name, was) => { const now = new Set(await geoms('true')), lost = was.filter((x) => !now.has(x)); say(`${name}: ${was.length - lost.length} of ${was.length} streets and houses of what is kept stand as they stood`, !lost.length); };
+    await see(250, 20, 1.25); await tool('town', { town: { part: 'p1', hand: 'part' } }); await wait(page, 300); await jpeg('keep-0-before');
+    const mine = await geoms("t.props.fill && t.props.fill.endsWith('.p1')");
+    await menu('town-keep'); say(`the panel says: "${await id('town-kept').innerText().catch(() => '')}"`, (await id('town-kept').count()) > 0);
+    await id('town-part-rest').click(); await id('town-way').selectOption('slabs'); await id('town-mains').selectOption('crossing'); await ready(); await page.keyboard.press('Enter'); await built();
+    await still('the rest another way, other main roads', mine); await jpeg('keep-2-rest-otherwise');
+    await id('town-mains').selectOption('rings'); await ready(); await page.keyboard.press('Enter'); await built(); await still('in quarters, rings and spokes', mine); await jpeg('keep-3-rings');
+    // A quarter.
+    await id('town-hand-quarter').click(); await page.mouse.click(...(await at(-520, -60))); await wait(page, 400);
+    const q = await page.evaluate(() => window.__mapmaker.store.flatTool.town.quarter), there = await geoms(`t.props.q === '${q}'`);
+    await id('town-quarter-keep').click(); await wait(page, 300); say(`the quarter: "${(await id('town-quarter').innerText()).replace(/\s+/g, ' ')}", ${there.length} things; "${await id('town-quarter-kept').innerText().catch(() => '')}"`, there.length > 5 && (await id('town-quarter-kept').count()) > 0); await jpeg('keep-4-quarter');
+    await id('town-menu').click(); await id('town-build-all').click(); await wait(page, 500); await built(); await still('the whole city again', [...mine, ...there]);
+    await id('town-hand-city').click(); await id('town-part-rest').click(); await id('town-mains').selectOption('grid'); await id('town-way').selectOption('lots'); await ready(); await page.keyboard.press('Enter'); await built(); await still('main roads crossing, the rest houses with gardens', [...mine, ...there]); await jpeg('keep-5-both');
+    // The user's own.
+    await id('town-part-p1').click(); await menu('town-yours'); await flush(); const plain = await geoms("!t.props.fill && !t.props.q && !t.props.pk");
+    say(`made theirs: ${plain.length} plain things of ${mine.length}; in the list: ${await id('town-part-p1').count()}; said ${await told()}`, plain.length === mine.length && !(await id('town-part-p1').count())); await away();
+    await id('town-way').selectOption('courts'); await ready(); await page.keyboard.press('Enter'); await built(); await still('built again round what is theirs', [...mine, ...there]); await jpeg('keep-6-yours');
+  }
 } catch (e) { console.log('FAILED', String(e.stack ?? e).slice(0, 1500)); await page.screenshot({ path: join(resolve(out), 'failed.png') }).catch(() => {}); process.exitCode = 1; }
 finally { await browser.close(); server.kill(); }

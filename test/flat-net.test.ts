@@ -44,3 +44,10 @@ test('a bent street keeps its points between the junctions', () => {
   assert.equal(net.blocks.length, 2);
   assert.ok(net.blocks.every((b) => b.ring.length === 10));
 });
+
+test('an outline that goes out along a street and back keeps the ground on its two sides apart (D8048)', () => {
+  // (A town's edge, a road from it to a part inside, round that part and back; two more streets end on that road.)
+  const road = [0, 50, 40, 50], part = [40, 50, 40, 40, 60, 40, 60, 60, 40, 60, 40, 50], edge = [0, 50, 0, 100, 100, 100, 100, 0, 0, 0, 0, 50];
+  const net = netOf([{ geom: part }, { geom: road }, { geom: edge }, { geom: [...road.slice(2), ...road.slice(0, 2)] }, { geom: [20, 0, 20, 50] }, { geom: [20, 50, 20, 100] }], { reach: 0.5 });
+  assert.deepEqual(net.blocks.map((b) => Math.round(b.area)).sort((a, b) => a - b), [400, 1000, 1000, 7600]);
+});

@@ -102,3 +102,22 @@ export function clearOf(g: readonly number[], lines: Lines, reach: (line: number
   const runs = runsOf(g, 3, 0, (x, y, ux, uy) => { const n = lines.near(x, y, most, (k) => ok(k) && reach(k) > 0, ux, uy); return n && n.d <= reach(n.line) && Math.abs((x - n.x) * n.ux + (y - n.y) * n.uy) <= 0.7 * n.d + 0.3 ? 1 : 0; });
   return runs.some((r) => r.said) ? runs.filter((r) => !r.said && lineLen(r.geom) >= least).map((r) => r.geom) : [g as number[]];
 }
+/** A line without corners closer together than `least` metres (which way it leaves a crossing would be read from them); its ends stay where they are. */
+export function spaced(g: readonly number[], least = 0.5): number[] {
+  const out = [g[0], g[1]], ex = g[g.length - 2], ey = g[g.length - 1];
+  for (let i = 2; i + 3 < g.length; i += 2) if (Math.hypot(g[i] - out[out.length - 2], g[i + 1] - out[out.length - 1]) >= least) out.push(g[i], g[i + 1]);
+  while (out.length > 2 && Math.hypot(ex - out[out.length - 2], ey - out[out.length - 1]) < least) out.length -= 2;
+  out.push(ex, ey);
+  return out;
+}
+/** (D8048) What of a new line does not run on one that is there (within some metres of it, the same way): its pieces, each ended on that one. */
+export function offLines(g: number[], at: Lines): number[][] {
+  const runs = runsOf(g, 2, 0, (x, y, ux, uy) => (at.near(x, y, 3, undefined, ux, uy) ? 1 : 0));
+  if (!runs.some((r) => r.said)) return [g];
+  return runs.flatMap((r, k) => {
+    if (r.said || lineLen(r.geom) < 20) return [];
+    const h = r.geom.slice();
+    for (const end of [false, true]) { if (!runs[k + (end ? 1 : -1)]) continue; const i = end ? h.length - 2 : 0, n = at.near(h[i], h[i + 1], 5); if (n) { if (end) h.push(n.x, n.y); else h.unshift(n.x, n.y); } }
+    return [spaced(h)];
+  });
+}

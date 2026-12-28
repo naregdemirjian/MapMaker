@@ -904,6 +904,26 @@ hall could stand across a bend of a street (6 buildings in 48 hilly towns): the 
 Cities that stand stay as they are; a quarter built again in one keeps the old roads' marks and meets its old
 neighbours' streets less often than theirs met each other.
 
+**D8048: a part or a quarter can be kept as it is, or made the user's own.** In the part's menu "Keep <part> as it is":
+no Build touches it, whatever is built round it; its panel says so, with "Let it go". "Make <part> yours": its things
+become ordinary streets and buildings, the part leaves the list, and the city builds nothing on that ground until it is
+painted over again. A quarter of a great city has the same buttons in its panel. All of it is one Undo each.
+
+What is kept is known in two ways: by its things' marks (they never go) and by its exact outline, as it was when it was
+kept (nothing is laid or built in it). Main roads along it stay as they are; new ones end on them. The first try went by
+outlines read again from each new net of main roads: under rings and spokes 18 of 3,757 things were lost, because a new
+quarter took in ground of an old one. Now none: in the app a part of 2,359 streets and houses and a quarter came through
+five builds of the city (another way, crossing roads, rings, a grid, blocks round courtyards) to the last house; tests
+do the same for six layouts in a row. In a great city keeping and letting go is known at once, its roads are not laid
+again. Kept ground is not painted over; let it go first. Keep and Make it yours are off while a city is being built.
+
+**Found by looking at the pictures, mended**: (1) a part that lies wholly inside another, with one road leading to it,
+was built over by the other's way (7 to 45 houses among its own), because the net of streets swapped the two sides of a
+road it walked along twice: also without keeping; (2) old houses left just outside a kept quarter, where a new main road
+ran 40 m along its border road. **Left**: "The rest" as a whole has no Keep (its quarters have); a main road that ran
+through a kept quarter's edge ends there with a T; a kept part's streets keep their old places, so new streets meet its
+border road where they can, not always opposite. Pictures: `trials/T5/` (`kept`, `keep-menu`, `yours`).
+
 ## D8080 to D8084: the ground under a city, step T4 (28 December 2026)
 
 The user: "sometimes also maybe I'd want to make some areas flat just for the city, but that's also too manual for me

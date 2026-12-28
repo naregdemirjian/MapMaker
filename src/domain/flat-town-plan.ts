@@ -21,7 +21,7 @@ import { easeGone } from './flat-ground.ts';
 import { alongHeld, anyKept, Ground, heldGround, heldRoads, inGround, isKept, keepFrom, keepOf, keptMarks, mostly, quartersRow, type Keep, type KeptQuarter } from './flat-town-keep.ts';
 export { anyKept, keepOf, keptMarks, quartersRow, type Keep, type KeptQuarter } from './flat-town-keep.ts';
 import { partTown, ringsArea, ringsBox, ringsWithout, inRings, REST, type Parted, type Rings } from './flat-town-parts.ts';
-import { clearOf, endOn, flipped, lineLen, Lines, outStraight, runsOf } from './flat-town-lines.ts';
+import { clearOf, endOn, flipped, lineLen, Lines, offLines, outStraight, runsOf } from './flat-town-lines.ts';
 export { clearOf, endOn, flipped, lineLen, Lines, outStraight, runsOf, type Near } from './flat-town-lines.ts';
 import { LAYOUTS, type LayoutId, type LayoutNumbers } from './flat-layout.ts';
 import { dialled, dialsFrom, MIDDLE, plainWords, wayById, APP_WAYS, type Dials, type Way } from './flat-town-ways.ts';
@@ -322,7 +322,7 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
   for (const s of parted.seams) divide(s.geom, (geom) => fresh(geom, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', numbersOf([s.a, s.b]), 's'), false);
   yield out;
   // Its main streets, where they were not laid before.
-  const taken = new Lines(bounds.map((b) => ({ geom: b.geom })));
+  const taken = new Lines(bounds.map((b) => ({ geom: b.geom }))), staysAt = held && out.left.length ? new Lines(out.left) : null;
   /** New main streets put in: not inside `not`, not along another line of the town's. */
   const lay = (made: readonly TownLine[], not: (x: number, y: number) => boolean, gates: readonly number[] = []) => {
     for (const m of made) {
@@ -335,8 +335,7 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
         const geom = r.geom.slice();
         // (An end goes on to the line it gives way to; where it leaves a part that has none, to the line that bounds that part.)
         for (const [j, end] of [[k - 1, false], [k + 1, true]] as const) { const b = runs[j]?.said; if (b !== undefined) endOn(taken, geom, end, b >= 0 ? 90 : 45, b >= 0 ? (q) => q === b : (q) => bounds[q].line >= 0); }
-        const b = bounds.push({ geom, line: fresh(geom.map(r2), m.cls, numbersAt(geom), 'r') }) - 1;
-        taken.add(geom, b);
+        for (const g of staysAt ? offLines(geom, staysAt) : [geom]) { const b = bounds.push({ geom: g, line: fresh(g.map(r2), m.cls, numbersAt(g), 'r') }) - 1; taken.add(g, b); }
       });
     }
   };

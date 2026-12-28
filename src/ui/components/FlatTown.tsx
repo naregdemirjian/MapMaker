@@ -9,14 +9,14 @@ import type { FlatSettings } from '../../domain/flat.ts';
 import { STANDS, type Recipe, type Stand } from '../../domain/flat-fill.ts';
 import { TOWN_PATTERNS, type TownNumbers, type TownPattern } from '../../domain/flat-town.ts';
 import { REST, ringsBox } from '../../domain/flat-town-parts.ts';
-import { byHand, mainsChanged, partedOf, townsOf, wishNow, type Town } from '../../domain/flat-town-plan.ts';
+import { byHand, keepOf, mainsChanged, partedOf, townsOf, wishNow, type Town } from '../../domain/flat-town-plan.ts';
 import { atMiddle, deleteWay, DIALS, MIDDLE, saveWay, waysOf, type Dials } from '../../domain/flat-town-ways.ts';
 import { inQuarters, layoutForCity } from '../../domain/flat-town-city.ts';
 import { LAYOUTS, type LayoutId, type LayoutField } from '../../domain/flat-layout.ts';
 import { buildCity, cityBuilding, cityGuess, cityNow, cityState, FULL, pauseCity, quarterIs, stopCity, type CityNow } from '../flat-city-tool.ts';
 import { jobFor, progressWords, timeWords, useJobs } from '../jobs.ts';
 import { useTick } from './Jobs.tsx';
-import { anotherOne, bringThemBack, buildNow, makePart, changePlan, dropPart, dropTown, namePart, NEW_TOWN, partName, partNow, pickWay, setTownTool, sketchDone, takenFrom, townBuilding, townNow, townStates, townTodo, wish, wishOfPart } from '../flat-town-tool.ts';
+import { anotherOne, bringThemBack, buildNow, makePart, changePlan, dropPart, dropTown, keepIt, keptAt, makeItYours, namePart, NEW_TOWN, partName, partNow, partsShown, pickWay, setTownTool, sketchDone, takenFrom, townBuilding, townNow, townStates, townTodo, wish, wishOfPart } from '../flat-town-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { Help } from './Help.tsx';
 import { RefitLine } from './FlatRefit.tsx';
@@ -35,7 +35,7 @@ const HANDS: Array<{ id: Hand; name: string; hint: string }> = [
   { id: 'clear', name: 'Keep clear', hint: 'Paint a place where nothing is built' },
 ];
 const MAINS: Array<{ id: Town['mains']; name: string }> = [{ id: 'auto', name: 'To the centre, if any' }, { id: 'middle', name: 'To the middle' }, { id: 'grid', name: 'Crossing each other' }, { id: 'none', name: 'None' }];
-const NONE = 'none';
+const NONE = 'none', /** "Crossing each other" in the list (a layout is called `grid` too). */ CROSS = 'crossing';
 
 export function TownOptions({ f: _f }: { f: FlatSettings }) {
   const s = useStore(), o = s.flatTool.town, t = townNow(), w = s.world;
@@ -46,13 +46,14 @@ export function TownOptions({ f: _f }: { f: FlatSettings }) {
       {busy ? 'Building…' : !todo.ids.length ? 'All built' : never ? 'Build the city' : todo.anew ? 'Build the city again' : todo.ids.length === 1 ? `Build ${partName(t, todo.ids[0])}` : `Build ${todo.ids.length} parts`} {todo.ids.length > 0 && !busy && <kbd>Enter</kbd>}
     </button>
   </div>);
-  if (t && o.page === 'all') return <div className="layout-options town-options" data-testid="town-options"><AllNumbers t={t} part={part} />{foot}</div>;
+  if (t && o.page === 'all' && !keepOf(t, part)) return <div className="layout-options town-options" data-testid="town-options"><AllNumbers t={t} part={part} />{foot}</div>;
   return (
     <div className="layout-options town-options" data-testid="town-options">
-      <CornerMenu testId="town-menu" title="More: another city, build it all again, take it out">
+      <CornerMenu testId="town-menu" title="More: another city, build it all again, keep a part as it is, take it out" shuts>
         <button className="small link" onClick={() => setTownTool({ id: NEW_TOWN, part: REST, hand: 'city' })} data-testid="town-new">Begin another city</button>
         {t?.laid && <button className="small link" onClick={() => void buildNow('all')} data-testid="town-build-all" title="Its main streets and every part again; what you changed by hand stays">Build the whole city again</button>}
         {t && <KeepWay t={t} part={part} />}
+        {t && part !== REST && <KeepPart t={t} part={part} />}
         {t && part !== REST && <button className="small link" onClick={() => dropPart(part)} title="Take this part away, with what it built; its ground is the city's again" data-testid="town-part-out">Take {partName(t, part)} out</button>}
         {t && <button className="small link" onClick={() => dropTown(true)} data-testid="town-out" title="Its plan and what it built; what you changed by hand or locked stays">Take the city out</button>}
         {t?.laid && <button className="small link" onClick={() => dropTown(false)} data-testid="town-forget" title="The streets and buildings stay, as if drawn by hand">Forget the plan only</button>}
@@ -84,7 +85,7 @@ export function TownOptions({ f: _f }: { f: FlatSettings }) {
 /** The city's parts: each one's name, its way, and whether it stands. */
 function Parts({ t, part }: { t: Town; part: string }) {
   const s = useStore(), w = s.world!, states = townStates(t), city = inQuarters(t) ? cityNow(t) : null, quarters = city && cityState(city), again = !city && mainsChanged(t), parted = partedOf(t);
-  const list = [...t.parts.map((p) => p.id), REST].filter((p) => p !== REST || !t.parts.length || states.has(REST) || part === REST);
+  const shown = partsShown(t), list = [...shown.map((p) => p.id), REST].filter((p) => p !== REST || !shown.length || states.has(REST) || part === REST);
   // (A long list scrolls by itself to the part in hand.)
   const box = useRef<HTMLDivElement>(null), few = s.flatTool.town.page === 'more', n0 = list.length;
   useEffect(() => { const el = box.current, on = el?.querySelector<HTMLElement>('.on'); if (!el || !on) return; const a = on.offsetTop - el.offsetTop, b = a + on.offsetHeight; if (a < el.scrollTop) el.scrollTop = a; else if (b > el.scrollTop + el.clientHeight) el.scrollTop = b - el.clientHeight; }, [part, few, n0]);
@@ -92,11 +93,11 @@ function Parts({ t, part }: { t: Town; part: string }) {
     <div className={`town-parts ${few ? 'few' : ''}`} data-testid="town-parts" ref={box}>
       {list.map((p) => {
         const st = states.get(p), of = quarters?.parts.get(p), n = !city && st === 'built' && !again ? byHand(w, s.spaceId, t, p) : 0, q = wishOfPart(t, p), way = wishNow(w, t, p).way?.name ?? '', own = !!q.own || !atMiddle(q.dials);
-        const said = !st ? 'covered' : of && of.built > 0 && of.built < of.all ? `${of.built.toLocaleString('en')} of ${of.all.toLocaleString('en')}` : st === 'new' ? 'not built' : st === 'changed' || again ? 'changed' : n ? `${n.toLocaleString('en')} by hand` : 'built';
+        const kept = keepOf(t, p), said = kept ? 'kept' : !st ? 'covered' : of && of.built > 0 && of.built < of.all ? `${of.built.toLocaleString('en')} of ${of.all.toLocaleString('en')}` : st === 'new' ? 'not built' : st === 'changed' || again ? 'changed' : n ? `${n.toLocaleString('en')} by hand` : 'built';
         return (
           <button key={p} className={`town-part ${p === part ? 'on' : ''}`} aria-pressed={p === part} onClick={() => setTownTool({ part: p })} data-testid={`town-part-${p}`}
-            title={`${partName(t, p)}: ${way}${own ? ', with your numbers' : ''}\n${!st ? 'No ground left: other parts lie over it' : st === 'new' ? 'Not built yet' : st === 'changed' || again ? 'Changed since it was built: Build makes it again' : n ? `Built; ${n.toLocaleString('en')} of its streets and buildings changed or taken away by hand (they stay so when it is built again)` : 'Built'}${st ? `\n${hectares(parted.parts.get(p)?.area ?? 0)}` : ''}`}>
-            <b>{partName(t, p)}</b><i className={`town-state ${said === 'not built' || said === 'changed' || (of && of.built < of.all) ? 'todo' : ''}`}>{said}</i><span className="muted">{way}{own ? ' *' : ''}</span>
+            title={`${partName(t, p)}: ${way}${own ? ', with your numbers' : ''}\n${kept ? 'Kept as it is: no Build touches it' : !st ? 'No ground left: other parts lie over it' : st === 'new' ? 'Not built yet' : st === 'changed' || again ? 'Changed since it was built: Build makes it again' : n ? `Built; ${n.toLocaleString('en')} of its streets and buildings changed or taken away by hand (they stay so when it is built again)` : 'Built'}${st ? `\n${hectares(parted.parts.get(p)?.area ?? 0)}` : ''}`}>
+            <b>{partName(t, p)}</b><i className={`town-state ${said === 'not built' || said === 'changed' || (!kept && of && of.built < of.all) ? 'todo' : ''}`}>{said}</i><span className="muted">{way}{own ? ' *' : ''}</span>
           </button>
         );
       })}
@@ -109,6 +110,11 @@ const hectares = (m2: number) => (m2 >= 1e8 ? `${Math.round(m2 / 1e6).toLocaleSt
 function Chosen({ t, part }: { t: Town; part: string }) {
   const s = useStore(), w = s.world!, o = s.flatTool.town, q = wishOfPart(t, part), rest = part === REST, name = rest ? t.name : t.parts.find((p) => p.id === part)?.name ?? '', state = townStates(t).get(part), busy = townBuilding(), great = inQuarters(t);
   const ways = waysOf(w), own = !!q.own, gone = takenFrom(t).get(part) ?? 0;
+  if (keepOf(t, part)) return <>
+    <TextBox value={name} placeholder="Name of this part" onCommit={(v) => namePart(part, v)} title="Its name" testId="town-name" />
+    <span className="muted" data-testid="town-kept" title="Whatever you change around it, and however often the city is built again, everything in it stays where it is. You can still change it by hand">Kept as it is: no Build touches it.</span>
+    <div className="town-buttons"><button className="small" disabled={busy || (great && !!cityBuilding())} onClick={() => keepIt(part, false)} title="It can be built again, by its way of building; nothing changes by itself" data-testid="town-let-go">Let it go</button></div>
+  </>;
   return <>
     <TextBox value={name} placeholder={rest ? 'The city\'s name' : 'Name of this part'} onCommit={(v) => namePart(part, v)} title={rest ? 'The city\'s name' : 'Its name; a name such as downtown or gardens calls a way of building'} testId="town-name" />
     <label className="town-line wide" title="The way it is built"><select value={own ? 'own' : q.way} onChange={(e) => pickWay(part, e.target.value)} aria-label="Its way of building" data-testid="town-way">
@@ -141,15 +147,15 @@ function MainRoads({ t, more, all }: { t: Town; more: boolean; all: boolean }) {
   const l = t.mains === 'layout' ? t.layout : null, kind = l && LAYOUTS.find((x) => x.id === l.id), N = l?.numbers ?? {}, b = ringsBox(t.rings);
   const pick = (v: string) => {
     const k = LAYOUTS.find((x) => x.id === v);
-    if (!k) { changePlan({ mains: v as Town['mains'] }, 'Change the main roads'); return; }
+    if (!k) { changePlan({ mains: v === CROSS ? 'grid' : v as Town['mains'] }, 'Change the main roads'); return; }
     changePlan({ mains: 'layout', layout: t.layout?.id === k.id ? t.layout : { id: k.id as LayoutId, numbers: layoutForCity(k.id, Math.max(b[2] - b[0], b[3] - b[1])), seed: t.layout?.seed ?? 1 } }, `Main roads: ${k.name}`);
   };
   const set = (f: LayoutField, v: number) => l && changePlan({ layout: { ...l, numbers: { ...l.numbers, [f.key]: Math.max(f.min, Math.min(f.max, v)) } } }, `Main roads: ${f.label}`);
   // (The green in the middle of a sector is the Layout tool's; the few that say most first.)
   const fields = (kind?.fields ?? []).filter((f) => f.key !== 'green'), few = fields.filter((f) => !f.check && !/^(wide|turn|bends)/.test(f.key)).slice(0, 3), shown = more ? fields : few, lot = l && (l.id === 'grown' || l.id === 'rings' || (l.id === 'shore' && N.cross > 0) || (N.bends ?? 0) > 0 || (l.id === 'grid' && N.across > 0));
   return <>
-    <label className="town-line wide" title={kind ? `${kind.hint}\nAs in ${kind.cities}.` : 'The wide roads through the whole city'}><span>Main roads</span><select value={l?.id ?? t.mains} onChange={(e) => pick(e.target.value)} data-testid="town-mains">
-      {MAINS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+    <label className="town-line wide" title={kind ? `${kind.hint}\nAs in ${kind.cities}.` : 'The wide roads through the whole city'}><span>Main roads</span><select value={l?.id ?? (t.mains === 'grid' ? CROSS : t.mains)} onChange={(e) => pick(e.target.value)} data-testid="town-mains">
+      {MAINS.map((m) => <option key={m.id} value={m.id === 'grid' ? CROSS : m.id}>{m.name}</option>)}
       <optgroup label="Laid over the whole city">{LAYOUTS.map((x) => <option key={x.id} value={x.id} title={`${x.hint} As in ${x.cities}.`}>{x.name}</option>)}</optgroup>
     </select></label>
     {l ? <>
@@ -198,18 +204,35 @@ function CityFoot({ c }: { c: CityNow }) {
 /** (D8039) The quarter in hand, and what can be done with it alone. */
 function OneQuarter({ c }: { c: CityNow }) {
   const o = useStore().flatTool.town, q = c.frame?.quarters.find((x) => x.id === o.quarter), s = cityState(c), busy = !!cityBuilding();
+  const keep = q && keptAt(c.t, q);
   if (!q) return <span className="muted" data-testid="town-quarter-hint">{c.frame ? 'Click a quarter: the ground between main roads.' : 'Laying the main roads…'}</span>;
-  const todo = s?.todo.some((x) => x.id === q.id), is = quarterIs(q.id);
+  if (keep) return <>
+    <span data-testid="town-quarter">A quarter of {partName(c.t, q.part)}, {hectares(q.area)}<i className="town-state"> {keep}</i></span>
+    <span className="muted" data-testid="town-quarter-kept">{keep === 'yours' ? 'Yours: the city builds nothing there. Paint on it to give it back.' : keepOf(c.t, q.part) ? `Kept as it is with ${partName(c.t, q.part)}.` : 'Kept as it is: no Build touches it.'}</span>
+    {keep === 'kept' && !keepOf(c.t, q.part) && <div className="town-buttons"><button className="small" disabled={busy} onClick={() => keepIt(q, false)} title="It can be built again; nothing changes by itself" data-testid="town-quarter-let-go">Let it go</button></div>}
+  </>;
+  const todo = s?.todo.some((x) => x.id === q.id), is = quarterIs(q.id), stands = !todo || !!s?.changed;
   return <>
     <span data-testid="town-quarter">A quarter of {partName(c.t, q.part)}, {hectares(q.area)}<i className={`town-state ${todo ? 'todo' : ''}`}> {is === 'now' ? 'being built' : is === 'waits' ? 'waits' : todo ? 'not built' : 'built'}</i></span>
     <div className="town-buttons">
       <button className="small" disabled={busy} onClick={() => void buildCity(c.t, { quarter: q.id })} title="Build this quarter alone, or again; everything outside it stays the very same" data-testid="town-quarter-build">Build it</button>
       <button className="small" disabled={busy} onClick={() => void buildCity(c.t, { quarter: q.id, again: true })} title="The same way with another roll, this quarter alone" data-testid="town-quarter-another">Another one</button>
       <button className="small" disabled={busy} onClick={() => makePart(q.ring)} title="Make it a part of the city, with a name and a way of its own" data-testid="town-quarter-part">Make it a part</button>
+      <button className="small" disabled={busy || !stands} onClick={() => keepIt(q, true)} title="No Build touches it from here on, whatever you change around it, until you let it go" data-testid="town-quarter-keep">Keep it</button>
+      <button className="small" disabled={busy || !stands} onClick={() => makeItYours(q)} title="Its streets and buildings become ordinary ones, no part of the city's plan: the city builds nothing there any more" data-testid="town-quarter-yours">Make it yours</button>
     </div>
   </>;
 }
 
+/** (D8048) The part in hand kept as it is, or made the user's own. */
+function KeepPart({ t, part }: { t: Town; part: string }) {
+  const st = townStates(t).get(part), stands = st === 'built' || st === 'changed', busy = townBuilding() || !!cityBuilding(), name = partName(t, part), kept = keepOf(t, part);
+  return <>
+    {kept ? <button className="small link" disabled={busy} onClick={() => keepIt(part, false)} title="It can be built again, by its way of building; nothing changes by itself" data-testid="town-menu-let-go">Let {name} go</button>
+      : <button className="small link" disabled={busy || !stands} onClick={() => keepIt(part, true)} title={stands ? 'No Build touches it from here on, whatever you change around it, until you let it go' : 'Build it first: then it can be kept as it is'} data-testid="town-keep">Keep {name} as it is</button>}
+    <button className="small link" disabled={busy || !stands} onClick={() => makeItYours(part)} title="Its streets and buildings become ordinary ones, as if drawn by hand, and it leaves the city's plan: the city builds nothing there any more" data-testid="town-yours">Make {name} yours</button>
+  </>;
+}
 /** A part's numbers kept as a way of the user's own, once they are not the way's; a way of theirs deleted. */
 function KeepWay({ t, part }: { t: Town; part: string }) {
   const s = useStore(), w = s.world!, q = wishOfPart(t, part);

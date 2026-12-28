@@ -127,7 +127,10 @@ export function netOf(lines: readonly NetLine[], o: { reach?: number; /** Dead e
     out[st.from].push(2 * s); out[st.to].push(2 * s + 1);
   });
   const place = new Map<number, number>();
-  out.forEach((list) => { list.sort((a, b) => ang[a] - ang[b] || a - b); list.forEach((h, i) => place.set(h, i)); });
+  // (D8048) Two stretches that lie on one another from junction to junction (an outline out along a street and back)
+  // stand in one order at the one end and in the other at the other end: else the ground on their two sides is swapped.
+  const far = (h: number) => (h & 1 ? stretches[h >> 1].from : stretches[h >> 1].to);
+  out.forEach((list, n) => { list.sort((a, b) => ang[a] - ang[b] || (far(a) === far(b) && n < far(a) ? b - a : a - b)); list.forEach((h, i) => place.set(h, i)); });
   const done = new Uint8Array(stretches.length * 2), blocks: NetBlock[] = [];
   for (let h0 = 0; h0 < done.length; h0++) {
     if (done[h0] || (stretches[h0 >> 1].loose && !o.spikes)) continue;
