@@ -1054,9 +1054,9 @@ a smaller city. Tried and not kept: distances by the root of the size there too 
 | Port town; Hill town; Village | 1.8; 1; 0.7 km | 5; 5; 4 | 1 s | 0.7 s | 2,914; 1,570; 542 |
 
 (Actions from the closed Town tool to Enter; on an empty map up to 50 km the tool is open and it is one fewer.)
-Checked in the app: Port city and Port town with the sea in the east, the south and round an island, and the port on a
-fourth coast: the harbour at the water each time, 1.4 to 2.3 % of the city past the shore (its road along the water, on
-purpose), no part in the sea. Three rolls, three cities. Before Build a part renamed, one taken away, one painted: every
+Checked in the app: Port city and Port town with the sea in the east, the south, the west and round an island: the
+harbour at the water each time, no part in the sea; what lies at the shore reaches one step past it, for the road along the
+water (1.3 to 2.3 % of the city). Three rolls, three cities. Before Build a part renamed, one taken away, one painted: every
 other part the same. After it one part built another way: 678 of 51,457 things changed, those outside it at its edge. A
 port of the user's own from a west coast on an east coast at half its size: 11 parts of 11, their names and ways, its
 docks at the water. `kit/t2.mjs` and `kit/t6-hand.mjs` pass. Pictures: `trials/T7/`.
