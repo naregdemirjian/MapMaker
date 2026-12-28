@@ -8,7 +8,7 @@ import { shotsAbout, type GalaxyShot } from '../src/space/galaxy-volume.ts';
 import type { Card6 } from '../src/space/galaxy6-card.ts';
 import type { Made6 } from '../src/space/galaxy6-making.ts';
 import { discWarp } from '../src/space/galaxy6-make.ts';
-import { layerOf, Near6, cellAt, shownPieces, sideAt, WIDE_PIECES } from '../src/space/galaxy6-near.ts';
+import { layerOf, Near6, cellAt, SETS, shownPieces, sideAt, WIDE_PIECES } from '../src/space/galaxy6-near.ts';
 import { FAR_OFF, longLens, middleOf, partOf, perPixel, type Eye6 } from '../src/space/galaxy6-photo.ts';
 import { EXT, RADIUS } from '../src/space/galaxy6-settings.ts';
 import { milkyWayPlan } from '../src/space/galaxy6-plan.ts';
@@ -100,6 +100,22 @@ test('whole views have pieces of the first level all over the galaxy, each in a 
   // a whole view asks for no finer ones, and lacks them all to begin with; without the setting it lacks nothing
   for (const lat of [90, 50, 28, 12]) { const e = longLens(lat, -60, 0.45, 1258, 830, [0, 0, 0]); assert.equal(n.wanted(e), null); assert.equal(n.stage(e), 0); assert.equal(n.lacks(e), 32); assert.equal(n.close(e, perPixel(e)), null, 'the whole galaxy\'s own cells until they are there'); }
   const off = new Near6(null as unknown as Card6, S, { warp: WARP } as unknown as Made6, () => { throw new Error('nothing is made'); }, 24, false), e = longLens(28, -60, 0.45, 1258, 830, [0, 0, 0]); assert.equal(off.stage(e), 2); assert.equal(off.lacks(e), 0);
+});
+
+test('a picture in the making keeps its own table of pieces, whatever other view is asked about before it is done (D3034)', () => {
+  // (a card that keeps what each table was filled with)
+  const held = new Map<object, string>(), gone = new Set<object>(), card = { gl: { RG32UI: 1 }, pic: () => { const p = {}; held.set(p, ''); return p; }, fill: (p: object, data: Uint32Array) => { held.set(p, data.join()); }, free: (...l: Array<object | undefined>) => { for (const p of l) if (p) gone.add(p); } };
+  const n = new Near6(card as unknown as Card6, S, { warp: WARP, close: { deep: {} } } as unknown as Made6, () => { throw new Error('nothing is made'); }, 32, false), eye = (x: number, y: number, W = 1916, H = 1118): Eye6 => longLens(50, -60, 2.4, W, H, [x, y, 0]);
+  const e = eye(4.29, 2.76), w = n.wanted(e)!; assert.ok(w.level === 2 && w.list.length > 8, `${w.list.length} pieces of level ${w.level}`);
+  Object.assign(n as unknown as object, { store: {}, pieces: new Map(w.list.map(([x, y], layer) => [`2/${x}/${y}`, { level: 2, x, y, layer, used: 0 }])) });
+  // what a finished picture is begun with; then, as a card is made ready for the next movement, two small looks from elsewhere, and a camera that goes on
+  const mine = n.close(e, perPixel(e))!, was = held.get(mine.pages)!; assert.ok(was.length > 0);
+  const others = [50, 4].map((lat) => { const { right, up, forward } = longLens(lat, 0, 0, 1, 1); return n.close({ ...e, width: 160, height: 96, right, up, forward }, perPixel(e))!; }), read = new Set([mine, ...others].map((c) => held.get(c.pages)));
+  assert.ok(read.size > 1, 'another look asks for another table'); assert.ok(others.some((c) => c.corner.join() !== mine.corner.join()), 'which begins elsewhere');
+  for (let k = 1; k <= 5; k++) n.close(eye(4.29 + 0.8 * k, 2.76), perPixel(e));
+  assert.equal(held.get(mine.pages), was, 'the picture\'s own table is as it was'); const again = n.close(e, perPixel(e))!; assert.equal(again.pages, mine.pages); assert.equal(again.of, mine.of, 'the same set has the same name'); assert.deepEqual(again.corner, mine.corner);
+  // there are never more than a few of them, and all of them go with the pieces
+  for (let k = 0; k < 60; k++) n.close(eye(-6 + 0.2 * k, 1.5 + 0.1 * k), perPixel(e)); assert.ok(held.size <= SETS, `${held.size} tables`); n.rest(); assert.ok([...held.keys()].every((p) => gone.has(p)));
 });
 
 test('a film passes softly from one fineness to the next, and what would flicker hardly comes', () => {

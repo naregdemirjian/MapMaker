@@ -9,7 +9,7 @@ import { keyOf } from '../src/planet/state/hash.ts';
 import { newDesign } from '../src/space/galaxy-design.ts';
 import { applyStart, startById } from '../src/space/galaxy-starts.ts';
 import { Card6, doJobs, type MakeJob, type Pic, type Program, type Value } from '../src/space/galaxy6-card.ts';
-import { WHOLE } from '../src/space/galaxy6-make.ts';
+import { type Born6, WHOLE } from '../src/space/galaxy6-make.ts';
 import { longLens } from '../src/space/galaxy6-photo.ts';
 import { milkyWayPlan, studioPlan } from '../src/space/galaxy6-plan.ts';
 import { Galaxy6, type Ready6 } from '../src/space/galaxy6-ready.ts';
@@ -84,13 +84,14 @@ test('what a finished galaxy is worked out by is what it was when MADE was given
     // (and what a whole view's finer pieces are laid by: all of their gas, then the first of them)
     const eye = longLens(28, -60, 0.45, 1258, 830, [0, 0, 0]);
     for (const _ of [0, 1]) { const more: NonNullable<ReturnType<Ready6['nearer']>> = g.now.nearer(eye)!, { list, at } = more; for (let n = 0; n < 4000 && list.length; n++) { doJobs(list, at, 1e9, () => 1e-9); await new Promise((r) => { setImmediate(r); }); } assert.equal(list.length, 0); }
-    const f = await askGround(plan.s, plan.courses, fine.ground); found[id || 'milky way'] = [card.asked.length, keyOf(card.asked), keyOf([f.plan, f.sheet, f.more, f.lights, f.bends].map(rough))]; g.free();
+    const f = await askGround(plan.s, plan.courses, fine.ground), born = (g.now as unknown as { making: { made: { births: Born6 } } }).making.made.births;          // (D3034: the clusters go to the card as lists, which no program is asked with: a change in them went by unseen)
+    found[id || 'milky way'] = [card.asked.length, keyOf(card.asked), keyOf([f.plan, f.sheet, f.more, f.lights, f.bends].map(rough)), keyOf([born.n, born.young, five(born.born), rough(born.list)])]; g.free();
   }
   assert.deepEqual(found, PINNED, 'galaxies kept on a computer would stay as they were made before: raise MADE in galaxy6-shelf.ts (but not where they were proved the same to the last bit), then pin what is found now');
 });
 /** What it was when MADE was last raised. */
 const PINNED = {
-  made: 2, fine: '{"ground":1024,"gas":3072,"warm":1536,"past":1024,"lights":1536,"pieces":32,"wides":true}',
-  'milky way': [195, '4ce471a747fc74c37911c7e1c5d40dc8', '7d0be5bc33d561205b9d72125be8298f'], m51: [195, '3916eeaaae741531f82700e4591c63af', '0d7d17ddf7afd430a2e6a1d0a40da3aa'],
-  ngc1300: [195, 'e640d1bfe53cc2cfd5c992641b8733a3', 'e3b33541584479b350c11d0c65b3f4ca'], ragged: [195, '06164c52178ccb6e3f046e4dcb9dc2ee', 'e09928d99b23219e33a5938dcd09f2de'],
+  made: 3, fine: '{"ground":1024,"gas":3072,"warm":1536,"past":1024,"lights":1536,"pieces":32,"wides":true}',
+  'milky way': [195, '4ce471a747fc74c37911c7e1c5d40dc8', '7d0be5bc33d561205b9d72125be8298f', '682528b2a4e0ba34daed29a2bc6e86f4'], m51: [195, '3916eeaaae741531f82700e4591c63af', '0d7d17ddf7afd430a2e6a1d0a40da3aa', '91ddb864c5ab7ee8d4379eac187abb9f'],
+  ngc1300: [195, 'e640d1bfe53cc2cfd5c992641b8733a3', 'e3b33541584479b350c11d0c65b3f4ca', '494aeb28eb9ce1cb8bbb627d6872c81a'], ragged: [195, '06164c52178ccb6e3f046e4dcb9dc2ee', 'e09928d99b23219e33a5938dcd09f2de', 'f5a227567bb6ab6b426b9a0c6958b72e'],
 };
