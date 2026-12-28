@@ -474,8 +474,10 @@ quarter, a few blocks; `all-four.jpg`); how they were made: `kit/t1.mjs`.
   likes (main and road 8 %, street 12, lane 15) stays up to half as much again and is counted; beyond that it
   becomes steps or is left out; all three are said in the result line. Loose ends are taken away, closes made by
   design kept. Buildings stand along the blocks' true sides by Fill's own rules and numbers (rows, lots, courts,
-  free); their sizes match Fill's (measured on six recipes, medians within a metre); density paint is read. A last
-  look per quarter leaves out a building that would stand in another.
+  free); their sizes match Fill's (measured on six recipes, medians within a metre) but for one mend: wall to
+  wall, a slice under half the usual width goes to its neighbour (Fill's towers leave slices 3 to 6 m wide; the
+  narrowest tenth of towers is 12 m now, was 5). Density paint is read. A last look per quarter leaves out a
+  building that would stand in another.
 - **D8031, on the map: a part is a remembered fill** (`flat-town-map.ts`, `flat-fill.ts`). `Filled` gains `town`
   (the builder's version and numbers); a fill without it is Fill's own and unchanged (tested: its record has no
   `town`, its things are kept as before). A part's things are kept packed by the square kilometre, in one step,
@@ -489,9 +491,10 @@ quarter, a few blocks; `all-four.jpg`); how they were made: `kit/t1.mjs`.
 **Measured.** Node: 2 km² in 70 to 115 ms. In the app (the test browser, 1,916 × 1,118): a part of 2 km² shown
 0.07 to 0.13 s after its outline, kept in 0.5 s (the plan's mark: a square kilometre in about 4 s). All four parts:
 no building on water, in a street or in another, no loose street end (the same checks in the tests, on seven
-ways and patterns). One Undo took the last part back whole (8,063 → 7,746 things) and Redo brought it again. The
-towers part built again with another try: the other 6,302 things identical (compared by sum). `npm test` 2,955 of
-2,955 before the last taking in; type check and build clean.
+ways and patterns). One Undo took the last part back whole (7,288 → 6,971 things) and Redo brought it again. The
+towers part built again with another try: the other 6,133 things identical (compared by sum). `npm test` 2,955 of
+2,955 before the last taking in, the flat maps' 237 tests and `e2e/city-maps.e2e.ts` (12 of 12 steps) after it;
+type check and build clean.
 
 **Faults seen, not mended.**
 - On this hilly ground much of the net is over its kind's limit (towers: 16 of 34 km, the steepest 12 %; rings:

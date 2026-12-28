@@ -882,10 +882,20 @@ function buildBlock(S: Site, Q: Quarter, ring: number[], lines: number[], sideOf
     const gap = Math.max(0.5, r.gap), slotW = lot ? r.width + gap : r.width, count = Math.max(1, Math.round(A / slotW));
     const ws: number[] = [], sizes: number[] = [];
     for (let k = 0; k < count; k++) { const g = gauss(); sizes.push(Math.exp(g * sig)); ws.push(lot ? Math.max(0.55, Math.min(2.2, Math.exp(g * sig * 0.4))) : Math.max(Math.max(0.5, Math.exp(-1.8 * sig)), Math.min(Math.exp(2.4 * sig), sizes[k]))); }
-    const ways = r.stand === 'row' && r.row > 0 ? Math.floor((count - 1) / r.row) : 0, WAY = 3;
+    // (Wall to wall, very unequal: a slice under half the usual width is no building of its own; it goes to its
+    // neighbour. Fill's own engine leaves such slices 3 to 6 m wide between towers.)
+    if (!lot && ws.length > 1) {
+      const least = (0.45 * r.width * ws.reduce((x, y) => x + y, 0)) / A;
+      for (let k = 0; k < ws.length && ws.length > 1; ) {
+        if (ws[k] >= least) { k++; continue; }
+        const to = k + 1 < ws.length ? k + 1 : k - 1;
+        ws[to] += ws[k]; ws.splice(k, 1); sizes.splice(k, 1);
+      }
+    }
+    const n = ws.length, ways = r.stand === 'row' && r.row > 0 ? Math.floor((n - 1) / r.row) : 0, WAY = 3;
     const fit = (A - ways * WAY) / ws.reduce((x, y) => x + y, 0);
     let t = t0;
-    for (let k = 0; k < count; k++) {
+    for (let k = 0; k < n; k++) {
       const slot = ws[k] * fit;
       if (ways && k > 0 && k % r.row === 0) t += WAY;
       const ta = t, tb = t + slot, mid = t + slot / 2;
