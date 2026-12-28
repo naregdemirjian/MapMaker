@@ -12,6 +12,7 @@ import { flatOf, frameOf, seaNow, thingsOf, type Thing } from './flat.ts';
 import { chunkThings, chunksIn, headOf } from './flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { contourLines, heightAt, heightsOf, simplify, smoothLine, type Heights } from './flat-ground.ts';
+import { fineWindow } from './flat-grown.ts';
 import { bboxOf, pointInRing, riverOutline, roadClass, smoothRoad, type BBox } from './flat-things.ts';
 import { buildingClass } from './flat-kinds.ts';
 import { connectWay, type ConnectGround } from './flat-connect.ts';
@@ -485,7 +486,7 @@ export function layCity(ask: CityAsk): CityFrame { const g = layingCity(ask); fo
 
 /** The ground's window in a box and a little round it, copied. */
 export function windowOf(ask: Pick<CityAsk, 'hs' | 'sea' | 'lakes' | 'rivers'>, b: BBox, pad = 400): TownGround {
-  const hs = ask.hs, g: TownGround = { x0: 0, y0: 0, cell: 1, cols: 0, rows: 0, h: null, sea: ask.sea, waters: [] }, w: BBox = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+  const g: TownGround = { x0: 0, y0: 0, cell: 1, cols: 0, rows: 0, h: null, sea: ask.sea, waters: [] }, w: BBox = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], hs = ask.hs && fineWindow(ask.hs, w);
   if (hs) {
     const c0 = Math.max(0, Math.floor((w[0] - hs.x0) / hs.cell) - 1), c1 = Math.min(hs.cols - 1, Math.ceil((w[2] - hs.x0) / hs.cell) + 1), r0 = Math.max(0, Math.floor((hs.y0 - w[3]) / hs.cell) - 1), r1 = Math.min(hs.rows - 1, Math.ceil((hs.y0 - w[1]) / hs.cell) + 1);
     if (c1 > c0 && r1 > r0) {

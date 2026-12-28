@@ -1,9 +1,10 @@
 // (D8064) A flat map's size, in Properties, This map: its width and height as numbers, which side of the map stays put
-// when one is typed, and "Change the size", which puts handles on the map's frame (flat-size-tool.ts).
+// when one is typed, "Change the size", which puts handles on the map's frame (flat-size-tool.ts), what the land beyond
+// the old edge is made as (D8068), and what lies outside a frame made smaller, with Trim (D8067).
 import { useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { flatOf, type FlatSettings } from '../../domain/flat.ts';
-import { MOST_ACROSS, frameSized } from '../../domain/flat-size.ts';
+import { MOST_ACROSS, frameSized, outsideOf, outsideWords, trimFlat } from '../../domain/flat-size.ts';
 import { NumberField } from '../inputs.tsx';
 import { setSize, sizeAsk, sizing, startSizing, stopSizing } from '../flat-size-tool.ts';
 
@@ -31,9 +32,10 @@ export function FlatSize({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const size = (key: 'width' | 'height', label: string) => (
     <label>{label}<span className="with-unit"><NumberField min={0.01} max={most} value={Math.round((asked ?? f)[key] / shown.metres * 100) / 100} onCommit={(n) => { if (n > 0) ask(key, n * shown.metres); }} testId={`flat-${key}`} title={`At most ${most.toLocaleString('en')} ${shown.short}. What lies on the map stays where it is`} /> {shown.short}</span></label>
   );
+  const out = s.world ? outsideWords(outsideOf(s.world, spaceId)) : '';
   return (
     <>
-      <div className="flat-size">
+      <div className="flat-size" onKeyDownCapture={(e) => { if (e.key === 'Escape' && sizing()) stopSizing(); }}>
         {size('width', 'Width')}
         {size('height', 'Height')}
         <span className="flat-keep" role="radiogroup" aria-label="What stays put when a size is typed" data-testid="flat-keep">
@@ -44,6 +46,10 @@ export function FlatSize({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
         </span>
       </div>
       <button className={`small ${on ? 'on' : ''}`} onClick={() => (on ? stopSizing() : startSizing())} title={on ? 'Take the handles off the map (Esc)' : 'Handles at the sides and corners of the map: drag one to make the map larger or smaller there'} data-testid="flat-size-on-map">{on ? 'Done' : 'Change the size'}</button>
+      <p className="flat-outside"><span>New ground</span><span className="seg" role="radiogroup" aria-label="What the land past the old edge is, when the map grows" data-testid="flat-new-land">
+        {([['same', 'More of the same land', 'When the map grows, its land goes on past the old edge. Rivers cut by the old edge are not carried on'], ['sea', 'Sea', 'When the map grows, the land at the old edge runs down to the sea']] as const).map(([id, name, title]) => <button key={id} type="button" role="radio" aria-checked={sizeAsk.land === id} className={`small ${sizeAsk.land === id ? 'on' : ''}`} title={title} onClick={() => { sizeAsk.land = id; drawn((n) => n + 1); }} data-testid={`flat-new-${id}`}>{name}</button>)}
+      </span></p>
+      {out && <p className="flat-outside" data-testid="flat-outside"><span>{out}</span><button className="small" onClick={() => s.execute((w) => trimFlat(w, spaceId))} title="Take out what lies wholly outside the map (what is locked stays). One step of Undo. Left alone, it is there again when the map grows" data-testid="flat-trim">Trim</button></p>}
     </>
   );
 }

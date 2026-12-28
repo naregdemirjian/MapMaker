@@ -5,7 +5,10 @@
 import { World, Tx } from '../world-model/world.ts';
 import type { FlatTileRow, RowDiff } from '../world-model/schema.ts';
 import { FLAT_TILE, flatOf, groundGrid, yearShown, type FlatGround, type FlatSettings, type GroundGrid } from './flat.ts';
+import { worldSettings } from '../world-model/world-settings.ts';
 import { coarseField, surfaceField } from './flat-surface.ts';
+import { keptHeightAt } from './flat-grown.ts';
+import type { LandMaker, MadeLand } from './flat-more-land.ts';
 import { fbm, ridged } from './flat-noise.ts';
 import { beginFit, endFit, fitHold, fitReach, fitTo, type CellBox, type Fit } from './flat-fit.ts';
 export { noise, fbm } from './flat-noise.ts';
@@ -299,6 +302,7 @@ export const planX = (hs: Heights, c: number) => hs.x0 + (c + 0.5) * hs.cell;
 export const planY = (hs: Heights, r: number) => hs.y0 - (r + 0.5) * hs.cell;
 /** The height at a place (bilinear), metres. */
 export function heightAt(hs: Heights, x: number, y: number): number {
+  if (hs.kept) return keptHeightAt(hs, x, y);
   const fx = Math.max(0, Math.min(hs.cols - 1, cellX(hs, x))), fy = Math.max(0, Math.min(hs.rows - 1, cellY(hs, y)));
   const c = Math.min(hs.cols - 2, Math.floor(fx)), r = Math.min(hs.rows - 2, Math.floor(fy)), u = fx - c, v = fy - r, n = hs.cols;
   const a = hs.h[r * n + c], b = hs.h[r * n + c + 1], d = hs.h[(r + 1) * n + c], e = hs.h[(r + 1) * n + c + 1];
@@ -675,13 +679,24 @@ export function recipeHeights(hs: Pick<Heights, 'cols' | 'rows' | 'cell'>, recip
   }
   return h;
 }
+/** (D8068) The grid a recipe was made on, as a map's record of its land keeps it. */
+export const gridAt = (hs: Heights): Pick<MadeLand, 'x0' | 'y0' | 'cell' | 'cols' | 'rows'> => ({ x0: hs.x0, y0: hs.y0, cell: hs.cell, cols: hs.cols, rows: hs.rows });
+/** (D8068) The whole ground made anew (within a step): how it was made is kept (null: from elsewhere), it counts as made at the map's size now, and what was known of ground beyond it is let go. */
+function wholeLand(tx: Tx, spaceId: string, hs: Heights, maker: LandMaker | null): void {
+  const sp = tx.world.get('map_space', spaceId)!, st = worldSettings(sp) as { flat?: { ground?: Record<string, unknown> } }, g = st.flat?.ground;
+  if (!g) return;
+  const { maker: _m, made: _a, finer: _f, known: _k, ...rest } = g;
+  void _m; void _a; void _f; void _k;
+  const c0 = hs.c0 ?? 0, r0 = hs.r0 ?? 0;
+  tx.update('map_space', { ...sp, settings: JSON.stringify({ ...st, flat: { ...st.flat, ground: { ...rest, ...(rest.origin ? { known: [[c0, r0, c0 + hs.cols - 1, r0 + hs.rows - 1]] } : {}), ...(maker ? { maker } : {}) } } }) });
+}
 export function applyRecipe(world: World, spaceId: string, recipe: GroundRecipe, seed: number, relief: number, from: number | null = null) {
   const hs = heightsOf(world, spaceId), f = flatOf(world.get('map_space', spaceId));
   if (!hs || !f?.ground) throw new Error('This map has no ground yet.');
   const h = recipeHeights(hs, recipe, seed, relief, f.ground.base, f.ground.sea);
   const name = GROUND_RECIPES.find((x) => x.id === recipe)?.name ?? recipe;
   return run(world, `Ground: ${name}${fromText(from)}`, (tx) => {
-    if (from === null) fineGone(tx, spaceId);
+    if (from === null) { fineGone(tx, spaceId); wholeLand(tx, spaceId, hs, recipe === 'even' ? { v: 1, recipe } : { v: 1, recipe, seed, relief, base: f.ground!.base, sea: f.ground!.sea, ...gridAt(hs) }); }
     if (recipe === 'even' && from === null && !datedOf(tx.world, spaceId)) { for (const t of tx.world.all('flat_tile')) if (t.space_id === spaceId) tx.remove('flat_tile', t.id); return; }
     writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], from);
   });
@@ -710,7 +725,7 @@ export function heightsFromPicture(world: World, spaceId: string, grey: Float32A
     const g = (grey[y * w + x] * (1 - u) + grey[y * w + x + 1] * u) * (1 - v) + (grey[(y + 1) * w + x] * (1 - u) + grey[(y + 1) * w + x + 1] * u) * v;
     h[r * hs.cols + c] = low + (high - low) * g;
   }
-  return run(world, `Ground from a height picture${fromText(from)}`, (tx) => { if (from === null) fineGone(tx, spaceId); writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], from); });
+  return run(world, `Ground from a height picture${fromText(from)}`, (tx) => { if (from === null) { fineGone(tx, spaceId); wholeLand(tx, spaceId, hs, null); } writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], from); });
 }
 
 // ------------------------------------------------------------------------------------------------ contours
@@ -914,6 +929,11 @@ export function spotHeights(hs: Heights, reach: number, most = 60): Array<{ x: n
     }
     if (mine) kept.push(p);
     if (kept.length >= most) break;
+  }
+  // (D8066) Where the ground is kept finer than its cells: the top itself, as it was marked before the map grew.
+  if (hs.kept) for (const p of kept) {
+    const st = finestCell(hs), x = p.x, y = p.y, m = Math.round(hs.cell / st);
+    for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) { const u = x - hs.cell / 2 + (a + 0.5) * st, v = y - hs.cell / 2 + (b + 0.5) * st, h = heightAt(hs, u, v); if (h > p.h || (!a && !b)) { p.x = u; p.y = v; p.h = h; } }
   }
   return kept;
 }
@@ -1148,12 +1168,14 @@ function eachInRing(hs: Heights, g: number[], all: boolean, f: (c: number, r: nu
   const st = all ? 1 : Math.max(1, Math.ceil(Math.max(cb - ca, rb - ra) / 60));
   for (let r = ra; r <= rb; r += st) for (let c = ca; c <= cb; c += st) if (ringHas(g, planX(hs, c), planY(hs, r))) f(c, r);
 }
+/** (D8066) The size of the finest cells the ground is kept at, metres. */
+const finestCell = (hs: Heights): number => hs.cell / (hs.kept ? hs.kept[hs.kept.length - 1].f : 1);
 /** A river's line in steps of a cell, to the sea. */
 function riverSteps(hs: Heights, g: number[], sea: number): number[] {
   const out: number[] = [];
   let land = false;
   for (let i = 0; i + 2 < g.length; i += 2) {
-    const n = Math.max(1, Math.ceil(Math.hypot(g[i + 2] - g[i], g[i + 3] - g[i + 1]) / hs.cell));
+    const n = Math.max(1, Math.ceil(Math.hypot(g[i + 2] - g[i], g[i + 3] - g[i + 1]) / finestCell(hs)));
     for (let k = i ? 1 : 0; k <= n; k++) { const x = g[i] + ((g[i + 2] - g[i]) * k) / n, y = g[i + 1] + ((g[i + 3] - g[i + 1]) * k) / n, wet = heightAt(hs, x, y) < sea; if (wet && land) return out; if (!wet) land = true; out.push(x, y); }
   }
   return out;
@@ -1163,7 +1185,14 @@ function misfitOf(hs: Heights, t: Water, sea: number): { at: [number, number]; b
   let worst = 0, at: [number, number] = [t.geom[0], t.geom[1]];
   if (t.kind === 'lake' && t.geom.length >= 6) {
     const level = lakeLevel(hs, t.geom);
-    eachInRing(hs, t.geom, false, (c, r) => { const d = hs.h[r * hs.cols + c] - level; if (d > worst) { worst = d; at = [planX(hs, c), planY(hs, r)]; } });
+    if (hs.kept) {
+      // (D8066) The cells are larger than the shore's: the ground is read at places inside it.
+      const g = t.geom;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let i = 0; i < g.length; i += 2) { x0 = Math.min(x0, g[i]); x1 = Math.max(x1, g[i]); y0 = Math.min(y0, g[i + 1]); y1 = Math.max(y1, g[i + 1]); }
+      const st = Math.max(finestCell(hs), Math.max(x1 - x0, y1 - y0) / 60);
+      for (let y = y1 - st / 2; y > y0; y -= st) for (let x = x0 + st / 2; x < x1; x += st) if (ringHas(g, x, y)) { const d = heightAt(hs, x, y) - level; if (d > worst) { worst = d; at = [x, y]; } }
+    } else eachInRing(hs, t.geom, false, (c, r) => { const d = hs.h[r * hs.cols + c] - level; if (d > worst) { worst = d; at = [planX(hs, c), planY(hs, r)]; } });
   } else if (t.kind === 'river' && t.geom.length >= 4) {
     const st = riverSteps(hs, t.geom, sea);
     let low = Infinity;

@@ -5,7 +5,8 @@ import { World, Tx, newId } from '../world-model/world.ts';
 import { invertDiffs, type RowDiff } from '../world-model/schema.ts';
 import { worldSettings, type MapLink } from '../world-model/world-settings.ts';
 import { run, type CommandResult } from './commands.ts';
-import { flatOf, createFlatPlan, thingsOf, thingCount, type FlatUnit } from './flat.ts';
+import { flatOf, frameOf, createFlatPlan, thingsOf, thingCount, type FlatUnit } from './flat.ts';
+import { flatRadiusKm } from '../render-engine/camera.ts';
 import { chunksOf, chunkId } from './flat-chunks.ts';
 import { tileId } from './flat-ground.ts';
 import { kindsOf, packOf, KIND_BLOCKS, type Pack, type KindBlock } from './flat-kinds.ts';
@@ -86,7 +87,7 @@ export interface MyStart {
   /** The ground's tiles [i, j, data], and those of years (D426) [year, i, j, data]. */
   tiles: Array<[number, number, string]>; dated: Array<[number, number, number, string]>;
   /** (D8017) The finer heights where the ground was worked from near. */
-  fine?: Array<[number, number, string]>;
+  fine?: Array<[number, number, string, number?]>;
   /** Things kept singly [layer, kind, name, props, geom], and the squares of the many (D391) [i, j, head, data]. */
   things: Array<[string, string, string, string, string]>; chunks: Array<[number, number, string, string]>;
   /** (D8036) What it remembers of its fills and its towns [fill or town, id, number, data]. */
@@ -94,7 +95,7 @@ export interface MyStart {
   /** The kinds of the user's own (and the look of the user's own) it may use, as a pack holds them. */
   kinds: Pack['kinds']; look?: { id: string; name: string; props: Record<string, unknown> };
 }
-const DATED = '#ground@', FINER = `${DATED}fine8`, MADE = ['fill', 'town'];
+const DATED = '#ground@', FINER = `${DATED}fine`, MADE = ['fill', 'town'];
 
 /** A flat map as a start. */
 export function startOf(world: World, spaceId: string): MyStart {
@@ -108,7 +109,7 @@ export function startOf(world: World, spaceId: string): MyStart {
     const m = MADE.find((k) => t.space_id === `${spaceId}#${k}`);
     if (t.space_id === spaceId) tiles.push([t.i, t.j, t.data]);
     else if (m) made.push([m, t.id.slice(t.id.lastIndexOf('#') + 1), t.i, t.data]);
-    else if (t.space_id.startsWith(`${spaceId}${DATED}`)) { const y = Number(t.space_id.slice(spaceId.length + DATED.length)); if (Number.isFinite(y)) dated.push([y, t.i, t.j, t.data]); else if (t.space_id === `${spaceId}${FINER}`) fine.push([t.i, t.j, t.data]); }
+    else if (t.space_id.startsWith(`${spaceId}${DATED}`)) { const y = Number(t.space_id.slice(spaceId.length + DATED.length)); if (Number.isFinite(y)) dated.push([y, t.i, t.j, t.data]); else { const f = /^#ground@fine(\d+)$/.exec(t.space_id.slice(spaceId.length)); if (f) fine.push(f[1] === '8' ? [t.i, t.j, t.data] : [t.i, t.j, t.data, Number(f[1])]); } }
   }
   const things: MyStart['things'] = world.rows('flat_thing').filter((t) => t.space_id === spaceId).sort((a, b) => a.created_seq - b.created_seq).map((t) => [t.layer, t.kind, t.name, t.props, t.geom]);
   const chunks: MyStart['chunks'] = chunksOf(world, spaceId).map((r) => [r.i, r.j, r.head, r.data]);
@@ -126,7 +127,7 @@ export function startFrom(json: unknown): MyStart | null {
   return {
     w: Number(j.w), h: Number(j.h), n: Number(j.n) || 0, flat: { ...j.flat },
     tiles: arr(j.tiles, (x) => Array.isArray(x) && isInt(x[0]) && isInt(x[1]) && isStr(x[2])),
-    ...(Array.isArray(j.fine) ? { fine: arr<[number, number, string]>(j.fine, (x) => Array.isArray(x) && isInt(x[0]) && isInt(x[1]) && isStr(x[2])) } : {}),
+    ...(Array.isArray(j.fine) ? { fine: arr<[number, number, string, number?]>(j.fine, (x) => Array.isArray(x) && isInt(x[0]) && isInt(x[1]) && isStr(x[2]) && (x[3] === undefined || (isInt(x[3]) && x[3] > 1))) } : {}),
     ...(Array.isArray(j.made) ? { made: arr<[string, string, number, string]>(j.made, (x) => Array.isArray(x) && MADE.includes(String(x[0])) && isStr(x[1]) && /^[\w-]{1,60}$/.test(x[1]) && isInt(x[2]) && isStr(x[3])) } : {}),
     dated: arr(j.dated, (x) => Array.isArray(x) && Number.isFinite(x[0]) && isInt(x[1]) && isInt(x[2]) && isStr(x[3])),
     things: arr(j.things, (x) => Array.isArray(x) && x.length === 5 && x.every(isStr)),
@@ -195,7 +196,9 @@ export function createFromStart(world: World, o: { name: string; link?: { on: st
         if (start.look && start.look.id === lookId) tx.insert('flat_kind', { id: `look:${lookId}`, block: 'look', kind_id: lookId, name: start.look.name, props: JSON.stringify(start.look.props), gone: 0, into_id: '', created_seq: nextSeq(tx) });
         else flat.own = '';
       }
-      tx.update('map_space', { ...sp, settings: JSON.stringify({ ...worldSettings(sp), flat }) });
+      // (D8065) A map whose size was changed may lie to one side of where it began: its hidden globe reaches as far.
+      const reach = Math.max(...frameOf(flatOf({ ...sp, settings: JSON.stringify({ flat }) })!).map(Math.abs)), R = sp.radius_m ?? 0;
+      tx.update('map_space', { ...sp, ...(reach > R * Math.tan(5 * Math.PI / 180) * 1.0001 ? { radius_m: flatRadiusKm((2 * reach) / 1000) * 1000 } : {}), settings: JSON.stringify({ ...worldSettings(sp), flat }) });
       const kinds = kindsOf(tx.world);
       for (const k of start.kinds) {
         // (One the project has made or changed stays the project's; an app's kind it never changed takes the start's.)
@@ -204,7 +207,7 @@ export function createFromStart(world: World, o: { name: string; link?: { on: st
         tx.insert('flat_kind', { id: `${k.block}:${k.id}`, block: k.block, kind_id: k.id, name: k.name, props: JSON.stringify(k.settings), gone: 0, into_id: '', created_seq: nextSeq(tx) });
       }
       for (const [i, j, data] of start.tiles) tx.insert('flat_tile', { id: tileId(id, i, j), space_id: id, i, j, data });
-      for (const [i, j, data] of start.fine ?? []) { const sid = `${id}${FINER}`; tx.insert('flat_tile', { id: tileId(sid, i, j), space_id: sid, i, j, data }); }
+      for (const [i, j, data, f] of start.fine ?? []) { const sid = `${id}${FINER}${f ?? 8}`; tx.insert('flat_tile', { id: tileId(sid, i, j), space_id: sid, i, j, data }); }
       for (const [y, i, j, data] of start.dated) { const sid = `${id}${DATED}${y}`; tx.insert('flat_tile', { id: tileId(sid, i, j), space_id: sid, i, j, data }); }
       for (const [kind, mid, n, data] of start.made ?? []) tx.insert('flat_tile', { id: `${id}#${kind}#${mid}`, space_id: `${id}#${kind}`, i: n, j: 0, data });
       let seq = tx.world.nextSeq('flat_thing');
