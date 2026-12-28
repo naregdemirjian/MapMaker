@@ -32,9 +32,9 @@ const NONE = 'none';
 export function TownOptions({ f: _f }: { f: FlatSettings }) {
   const s = useStore(), o = s.flatTool.town, t = townNow(), w = s.world;
   if (!w) return null;
-  const all = townsOf(w, s.spaceId), part = partNow(t), todo = t ? townTodo(t) : { ids: [], anew: false }, busy = townBuilding(), never = !!t && !t.laid;
+  const all = townsOf(w, s.spaceId), part = partNow(t), todo = t ? townTodo(t) : { ids: [], anew: false, much: false }, busy = townBuilding(), never = !!t && !t.laid;
   const foot = t && <div className="maker-foot" data-testid="town-foot">
-    <button className="small primary" onClick={() => void buildNow()} disabled={!todo.ids.length || busy} data-testid="town-build" title="Put the streets and buildings on the map (Enter): what is not built yet, and what you changed since. What you changed by hand stays. One Undo takes it back">
+    <button className="small primary" onClick={() => void buildNow()} disabled={!todo.ids.length || todo.much || busy} data-testid="town-build" title="Put the streets and buildings on the map (Enter): what is not built yet, and what you changed since. What you changed by hand stays. One Undo takes it back">
       {busy ? 'Building…' : !todo.ids.length ? 'All built' : never ? 'Build the city' : todo.anew ? 'Build the city again' : todo.ids.length === 1 ? `Build ${partName(t, todo.ids[0])}` : `Build ${todo.ids.length} parts`} {todo.ids.length > 0 && !busy && <kbd>Enter</kbd>}
     </button>
   </div>;
@@ -65,7 +65,7 @@ export function TownOptions({ f: _f }: { f: FlatSettings }) {
       {!t ? <span className="muted" data-testid="town-hint">Paint where the city is.{'\u00a0'}<Help text="Paint where the city is. Then paint its parts and name them: downtown, blocks, row houses, gardens, closes, lanes, estate, old town. The streets show as a sketch. Enter builds it." /></span> : <>
         <Parts t={t} part={part} />
         <Chosen t={t} part={part} />
-        {todo.ids.length > 0 && <span className="muted" data-testid="town-sketch" title="In orange on the map: the streets as Build will lay them">{busy ? 'Building…' : !sketchDone() ? 'Sketching the streets…' : never && !t.parts.length ? 'Now its parts, or Build.' : 'Orange: a sketch.'}</span>}
+        {todo.ids.length > 0 && <span className="muted" data-testid="town-sketch" title="In orange on the map: the streets as Build will lay them">{busy ? 'Building…' : todo.much ? 'More than 200 km²: build it part by part.' : !sketchDone() ? 'Sketching the streets…' : never && !t.parts.length ? 'Now its parts, or Build.' : 'Orange: a sketch.'}</span>}
         {foot}
       </>}
     </div>
@@ -159,7 +159,7 @@ function TextBox({ value, placeholder, onCommit, title, testId }: { value: strin
   useEffect(() => setV(value), [value]);
   return <input value={v} placeholder={placeholder} title={title} onChange={(e) => setV(e.target.value)} onBlur={() => v !== value && onCommit(v)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} data-testid={testId} />;
 }
-const Row = ({ label, hint, children }: { label: string; hint: string; children: React.ReactNode }) => <label className="town-line" title={hint}><span>{label}</span><span className="town-box">{children}</span></label>;
+const Row = ({ label, hint, pair, children }: { label: string; hint: string; /** Two boxes. */ pair?: boolean; children: React.ReactNode }) => <label className="town-line" title={hint}><span>{label}</span><span className={`town-box ${pair ? 'pair' : ''}`}>{children}</span></label>;
 
 // ------------------------------------------------------------------------------------------------ the numbers
 
@@ -202,14 +202,14 @@ function AngleRow({ value, onValue, rings }: { value: number | null; onValue: (v
 }
 function Storeys({ t, part }: { t: Town; part: string }) {
   const { n, set } = useNumbers(t, part), [lo, hi] = n.floors;
-  return <Row label="Storeys" hint="The fewest and the most storeys (0 and 0: as the kind of building has it)">
+  return <Row label="Storeys" hint="The fewest and the most storeys (0 and 0: as the kind of building has it)" pair>
     <NumberField value={lo} min={0} max={400} step={1} onCommit={(v) => set({}, { floors: [Math.round(v), Math.max(Math.round(v), hi)] })} testId="town-floors-lo" />–<NumberField value={hi} min={0} max={400} step={1} onCommit={(v) => set({}, { floors: [Math.min(lo, Math.round(v)), Math.round(v)] })} testId="town-floors-hi" />
   </Row>;
 }
 /** "More": the numbers that matter most. */
 function Some({ t, part }: { t: Town; part: string }) {
   const { r, len } = useNumbers(t, part);
-  return <div className="town-group" data-testid="town-some"><Pattern t={t} part={part} />{r.buildings && <>{len('width', 'Houses, wide', 2, 400, 'A building\'s usual width along the street', 0.5)}<Storeys t={t} part={part} /></>}</div>;
+  return <div className="town-group" data-testid="town-some"><Pattern t={t} part={part} />{r.buildings && <>{len('width', 'House width', 2, 400, 'A building\'s usual width along the street', 0.5)}<Storeys t={t} part={part} /></>}</div>;
 }
 
 const GROUPS = [['streets', 'Street pattern'], ['roads', 'Kinds of street'], ['buildings', 'Buildings'], ['kinds', 'Storeys and kinds']] as const;

@@ -52,24 +52,33 @@ function thinRing(ring: readonly number[], tol: number): number[] {
 
 // ------------------------------------------------------------------------------------------------ painting
 
-/** What a round brush covers along a stroke, as outlines (what a stroke closes in is covered too). */
+/**
+ * What a round brush covers along a stroke, as outlines (what a stroke closes in is covered too). Thin gaps between
+ * two passes of a hand going to and fro are filled, and the notches at their ends: anything narrower than about
+ * eight tenths of the brush's radius.
+ */
 export function strokeRings(points: ReadonlyArray<Pt>, radius: number): Rings {
   if (!points.length || !(radius > 0)) return [];
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of points) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const more = 0.4 * radius, wide = radius + more, R2 = radius * radius, W2 = wide * wide;
   let cell = radius / 10;
-  while (((x1 - x0 + 2 * radius) / cell + 6) * ((y1 - y0 + 2 * radius) / cell + 6) > 1_500_000) cell *= 1.5;
-  x0 -= radius + 2 * cell; y0 -= radius + 2 * cell;
-  const cols = Math.ceil((x1 + radius + 2 * cell - x0) / cell), rows = Math.ceil((y1 + radius + 2 * cell - y0) / cell), on = new Uint8Array(cols * rows), R2 = radius * radius;
+  while (((x1 - x0 + 2 * wide) / cell + 6) * ((y1 - y0 + 2 * wide) / cell + 6) > 1_500_000) cell *= 1.5;
+  x0 -= wide + 2 * cell; y0 -= wide + 2 * cell;
+  // (1: under the brush. 2: within a little more of it.)
+  const cols = Math.ceil((x1 + wide + 2 * cell - x0) / cell), rows = Math.ceil((y1 + wide + 2 * cell - y0) / cell), near = new Uint8Array(cols * rows);
   for (let k = 0; k < points.length; k++) {
     const [ax, ay] = points[Math.max(0, k - 1)], [bx, by] = points[k], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-    const c0 = Math.max(0, Math.floor((Math.min(ax, bx) - radius - x0) / cell)), c1 = Math.min(cols - 1, Math.ceil((Math.max(ax, bx) + radius - x0) / cell)), r0 = Math.max(0, Math.floor((Math.min(ay, by) - radius - y0) / cell)), r1 = Math.min(rows - 1, Math.ceil((Math.max(ay, by) + radius - y0) / cell));
+    const c0 = Math.max(0, Math.floor((Math.min(ax, bx) - wide - x0) / cell)), c1 = Math.min(cols - 1, Math.ceil((Math.max(ax, bx) + wide - x0) / cell)), r0 = Math.max(0, Math.floor((Math.min(ay, by) - wide - y0) / cell)), r1 = Math.min(rows - 1, Math.ceil((Math.max(ay, by) + wide - y0) / cell));
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-      if (on[r * cols + c]) continue;
-      const x = x0 + (c + 0.5) * cell, y = y0 + (r + 0.5) * cell, t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0, ex = x - ax - dx * t, ey = y - ay - dy * t;
-      if (ex * ex + ey * ey <= R2) on[r * cols + c] = 1;
+      if (near[r * cols + c] === 1) continue;
+      const x = x0 + (c + 0.5) * cell, y = y0 + (r + 0.5) * cell, t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0, ex = x - ax - dx * t, ey = y - ay - dy * t, d2 = ex * ex + ey * ey;
+      if (d2 <= R2) near[r * cols + c] = 1; else if (d2 <= W2) near[r * cols + c] = 2;
     }
   }
+  // (A place a little off the brush is covered where it is hemmed in: everything as far round it as that little is near the brush too.)
+  const round = Array.from({ length: 16 }, (_, k): [number, number] => [Math.round((more * Math.cos((k * Math.PI) / 8)) / cell), Math.round((more * Math.sin((k * Math.PI) / 8)) / cell)]), on = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const v = near[r * cols + c]; if (v === 1 || (v === 2 && round.every(([a, b]) => c + a >= 0 && c + a < cols && r + b >= 0 && r + b < rows && near[(r + b) * cols + c + a] > 0))) on[r * cols + c] = 1; }
   return traced(on, cols, rows, x0, y0, cell);
 }
 /** The outer outlines of the cells that are on (row 0 the southernmost), anticlockwise, their stairs smoothed (`holes`: with the holes in them, clockwise). */
