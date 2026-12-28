@@ -15,6 +15,7 @@ import { aroundJobs, deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf
 import { SAME_FS, WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { aheadOf, Live6, liveKind, livePrograms, starsOf } from './galaxy6-live.ts';
 import { AIM_MS, costOf, type Pace6, PACES, Pacer6, Way6 } from './galaxy6-live-pace.ts';
+import { done6, LOST_MS, mark6, told6 } from './galaxy6-marks.ts';
 import { allOf, between6, hasAll, netPrograms, Nets6, sameView, within } from './galaxy6-net.ts';
 import { FROM_AFAR, youngShare } from './galaxy6-photo-stars.ts';
 import { curveOf, tonePrograms } from './galaxy6-photo-tone.ts';
@@ -172,7 +173,7 @@ export class View6 {
   /** What a frame would tell the map: the picture it would show, whether all is done, how far the making is, in steps of five in a hundred. */
   private told(now: number): string {
     const g = this.galaxy, is = this.is; if (!g || !is) return ''; const s = this.quietly(now) ? this.sheetOf() : undefined;
-    return [s === undefined ? this.laying(1) : s?.laid, now - this.changed >= this.pause && this.settled(now), !g.whole || !!g.next || is.of !== g.now, Math.floor(20 * g.share)].join('|');
+    return [s === undefined ? this.laying(1) : s?.laid, this.over(now), !g.whole || !!g.next || is.of !== g.now, Math.floor(20 * g.share)].join('|');
   }
   /**
    * (D3030) The map's view rests and its galaxy is still being made: asked in place of a frame. A frame laid on the canvas what lay there already, had it fetched from the card, and had the map's
@@ -183,7 +184,7 @@ export class View6 {
     const g = this.galaxy, w = this.wish; if (!g || !w || g.error || !this.later || (this.small && !this.is?.live && now - this.changed >= this.pause)) return 0;
     if (this.quietly(now)) { this.fetched(now); this.leave(); } if (this.told(now) !== this.saw) return 0;
     clearTimeout(this.away); this.away = setTimeout(() => { if (!this.card.gl.isContextLost()) this.rest(); }, AWAY_MS);
-    this.looked = now; if (held || g.lent) return ASKED_MS;
+    this.looked = now; this.backFrom(g, now, held); if (held || g.lent) return ASKED_MS;
     this.clearParked(g, now); this.owes = false;
     try { this.work(now); if (!this.settled(performance.now())) this.host.pump(() => { if (this.wish === w && !g.lent) this.work(performance.now()); }); } finally { this.leave(); }
     return this.told(performance.now()) !== this.saw ? 0 : this.onWay || now - this.changed < this.pause ? SOON_MS : ASKED_MS;
@@ -278,7 +279,7 @@ export class View6 {
     const was = this.wish?.eye; this.looked = now;
     if (was?.width !== eye.width || was.height !== eye.height) this.sized = now;
     const begins = now - this.changed > this.pause; if (wish.seen !== this.wish?.seen) { if (begins) { this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[Math.max(fine.quick, 0)]; this.gap = SIXTIETH; } else { const d = Math.min(now - this.changed, LIVE_MS) - this.gap; this.gap += d * (d > 0 ? 0.5 : 0.15); } this.changed = now; this.stills = this.idle = 0; } else this.idle++;
-    this.wish = wish; const on = g; this.asked6 = fine.quick !== undefined; this.solid = fine.quick === undefined ? !this.soft && !this.pacer.barred : fine.quick < 0; const lives = !held && !!on.now && !!this.is && this.lives(on.now, eye, fine.quick); this.pause = !lives ? MOVING_MS : this.stills < STILLS ? STILLS_MS : LIVE_MS; if ((this.solid || (fine.quick === undefined && !this.soft && this.pacer.asks(true))) && this.trying === undefined && !held) this.rehearse();
+    this.wish = wish; const on = g; this.backFrom(on, now, held); this.asked6 = fine.quick !== undefined; this.solid = fine.quick === undefined ? !this.soft && !this.pacer.barred : fine.quick < 0; const lives = !held && !!on.now && !!this.is && this.lives(on.now, eye, fine.quick); this.pause = !lives ? MOVING_MS : this.stills < STILLS ? STILLS_MS : LIVE_MS; if ((this.solid || (fine.quick === undefined && !this.soft && this.pacer.asks(true))) && this.trying === undefined && !held) this.rehearse();
     const show = (): Seen6 | null => this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha, again);
     try {
       // (D3030: without a graphics card shown first, then more work: the page, or the picture on its way, would wait for that. Lent to a small picture it is given back before the next frame.)
@@ -315,7 +316,19 @@ export class View6 {
     const u = this.host.unit, n = e.width * e.height, stars = along(nearer(e), ...QUICK_STARS);
     return ways.find((q) => n * q.scale ** 2 * (u(rays) / q.by ** 2 + TONE_UNITS * u('tone')) + stars * 4 ** -q.fewer * u('stars') + u('sky') < QUICK_MS) ?? ways[ways.length - 1];
   }
-  private settled(now: number): boolean { const g = this.galaxy, w = this.wish; return !!g && g.whole && !g.next && !!w && !this.job && (!this.lists || !!g.now && this.listing(g.now, w)) && this.is?.key === w.key && this.is.samples >= SAMPLES.length && this.is.far >= ALL && this.is.tone === w.tone && this.is.of === g.now && now - this.since >= this.lasts && !(g.now && this.fainter(g.now, w)); }
+  /** Whether all of the view of now is made and shown. */
+  private settled(now: number): boolean {
+    const g = this.galaxy, w = this.wish, is = this.is; if (!g?.now || !g.whole || g.next || !w || this.job || is?.key !== w.key || is.samples < SAMPLES.length || is.tone !== w.tone || is.of !== g.now || now - this.since < this.lasts) return false;
+    // (D3033: with nothing left to do for it, it is done, whatever may be missing)
+    return this.spent === w || (is.far >= ALL && (!this.lists || this.listing(g.now, w)) && !this.fainter(g.now, w));
+  }
+  /** The view at rest there was found to be nothing left to do for. */
+  private spent: Wish6 | null = null;
+  /** ... and whether the map is told so: as soon as it rests. (D3033: asked in two ways, it was found done once and never told.) */
+  private over(now: number): boolean { return now - this.changed >= Math.max(this.pause, MOVING_MS) && this.settled(now); }
+  /** (D3033) A small picture that has the galaxy on loan gives it back between two slices once the map's view wants it. One that does not, whatever holds it, loses it after so long: it finds that out at its next step. */
+  private backFrom(g: Galaxy6, now: number, held: boolean): void { if (held || !g.lent || this.settled(now)) this.missed = 0; else if (now - (this.missed ||= now) > LOST_MS) { this.missed = 0; g.lent = false; } }
+  private missed = 0;
 
   /** A slice of the work. What goes wrong is told by the galaxy: it is drawn as before look 6. */
   private work(now: number, held = false): number {
@@ -330,7 +343,7 @@ export class View6 {
     const parts: Parts6 = []; let left = ms;
     for (let n = 0; n < 6 && left > 0.1 * ms; n++) {
       if (this.job && this.job.key !== this.wish!.key && (this.job.what !== 'quick' || !this.job.begun)) this.job = null;
-      const j = (this.job ??= this.next(moving, held)); if (!j) break;
+      const j = (this.job ??= this.next(moving, held)); if (!j) { if (!moving && !held) this.spent = this.wish; break; }
       const did = doJobs<Kind6>(j.list, j.at, left, unit); j.begun ||= did.some((p) => p.units > 1);
       for (const p of did) left -= p.est; parts.push(...did);
       if (j.list.length) break;
@@ -394,7 +407,7 @@ export class View6 {
     const now = performance.now(), fading = !!this.was && now - this.since < this.lasts;
     if (!this.is) { this.is = next; this.since = now; this.lasts = 0; return; }
     // (a moving view's pictures come one after the other: the one at rest goes on passing into them; those of a dial's places pass into each other)
-    if (this.soft) { const { gl } = this.card; gl.deleteSync(this.there); this.there = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); }
+    if (this.soft) { const { gl } = this.card; gl.deleteSync(this.there); this.there = mark6(gl); }
     if (next.of !== this.is.of) ms ||= now - this.since < 3 * PASS_MS ? now - this.since : PASS_MS;
     if (!next.samples && (!this.is.samples || !ms) && next.of === this.is.of) { this.letGo(this.is); this.is = next; if (!fading) { this.lasts = 0; this.letWas(); } return; }
     this.letWas(); this.was = this.is; this.is = next; this.since = now; this.lasts = ms;
@@ -498,14 +511,14 @@ export class View6 {
     const { eye } = w, { card, pacer } = this, small = (lat?: number): Eye6 => { const e = { ...eye, width: 160, height: 96 }; if (lat === undefined) return e; const { right, up, forward } = longLens(lat, 0, 0, 1, 1); return { ...e, right, up, forward }; };
     const whole = g.whole && !g.next && !r.faint && this.listing(r, w), free = !this.asked6, slow = free && pacer.hopeless(this.counted(r, eye)(PACES.length - 1)), asks = free && pacer.asks(whole), left = slow ? [] : [50, 4].map((lat) => small(lat)).filter((e) => !this.known.has(this.kindOf(r, e).kind));
     if (!asks && !left.length) { if (slow || (free && pacer.asks(true))) again(Math.max(pacer.asksIn, READY_MS)); return; }
-    let idle = false; if (this.laidOut) { if (gl.getSyncParameter(this.laidOut, gl.SYNC_STATUS) !== gl.SIGNALED) return again(); gl.deleteSync(this.laidOut); this.laidOut = null; idle = true; }
+    let idle = false; if (this.laidOut) { if (!done6(gl, this.laidOut)) return again(); idle = told6(gl, this.laidOut); gl.deleteSync(this.laidOut); this.laidOut = null; }
     if (!(asks ? [eye] : left).map((e) => this.ready(r, e)).every((x) => x) || !this.still || this.job || g.lent || (this.way?.many() ?? 0) > 0 || (!asks && (!this.listing(r, w) || (!r.faint && !r.h.lifted)))) return again();
     const draw = (e: Eye6, pace: Pace6): void => { const trial = new Live6(card), pic = card.pic(e.width, e.height, gl.RGBA8, true); for (const j of trial.frame(r, { eye: e, look: w.look, dials: w.dials, sky: 1 }, pace, SIXTIETH, pic, true)) j.draw(0, j.units); trial.free(); card.free(pic); };
     const own = `now ${this.kindOf(r, eye).kind}`, first = asks ? (this.known.has(own) ? [] : [small()]) : left;
     if (first.length) { for (const e of first) draw(e, { ...PACES[2], stars: 2e5 }); if (asks) this.known.add(own); else for (const e of left) this.known.add(this.kindOf(r, e).kind); }
     // (timed is only a card that is known to have done all it had: Way6.sent)
     else if (idle) { const at = PACES.length - 2, way = (this.way ??= new Way6(gl, pacer)), e = eyeAt(eye, PACES[at].scale), from = performance.now(); draw(e, PACES[at]); draw(e, PACES[at]); way.sent(-2 * this.counted(r, eye)(at), from, whole); this.leave(); return again(); }
-    this.laidOut = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); this.leave(); return again(first.length ? READY_MS : EARLY_MS);
+    this.laidOut = mark6(gl); gl.flush(); this.leave(); return again(first.length ? READY_MS : EARLY_MS);
   }
   private known = new Set<string>(); private trying: ReturnType<typeof setTimeout> | undefined; private laidOut: WebGLSync | null = null;
   /** A view at rest: every pixel its ray (or `all` of them), every star. */
@@ -540,7 +553,7 @@ export class View6 {
     const by = is.live || (!is.samples && !this.was && now - this.changed < this.pause) ? Math.min(is.eye.width / e.width, 1) : 1; this.small = by < 1; const of = [this.wish!.seen, alpha, w, h, by].join('|'), of1 = (v: number): number => Math.max(Math.round(v * by), 1);
     this.asks = by < 1 ? { e: { ...eyeAt(e, by), width: is.eye.width, height: is.eye.height }, at: [at[0] * by, at[1] * by], w: of1(w), h: of1(h), alpha, of } : { e, at, w, h, alpha, of };
     // (`draft`: what is shown is not yet the galaxy with all its detail)
-    const g = this.galaxy!, seen = (samples: number, done: boolean): Omit<Seen6, 'fresh'> => ({ canvas: c, samples, done: done && now - this.changed >= MOVING_MS && this.settled(now), draft: !g.whole || !!g.next || is.of !== g.now, share: g.share });
+    const g = this.galaxy!, seen = (samples: number, done: boolean): Omit<Seen6, 'fresh'> => ({ canvas: c, samples, done: done && this.over(now), draft: !g.whole || !!g.next || is.of !== g.now, share: g.share });
     if (this.quietly(now)) {
       const s = this.fetched(now), was = this.laid; this.saw = this.told(now);
       if (s) { this.laid = s.laid; return { ...seen(s.key === this.wish!.key ? s.samples : 0, s.laid === this.laying(1)), canvas: s.c, fresh: again || was !== s.laid }; }
@@ -591,7 +604,7 @@ export class View6 {
   private sheetOf(): Sheet6 | null { return this.sheet?.of === this.asks?.of ? this.sheet : null; }
   /** The same after what was on its way was laid on it, if it is there by now; and the next picture sent for, if there is something new. */
   private fetched(now: number): Sheet6 | null {
-    const { card } = this, { gl } = card, a = this.asks!, is = this.is, r = this.onWay, come = (f: WebGLSync): boolean => gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED;
+    const { card } = this, { gl } = card, a = this.asks!, is = this.is, r = this.onWay, come = (f: WebGLSync): boolean => done6(gl, f);
     if (!is || gl.isContextLost()) return this.sheetOf();
     if (r && come(r.f)) {
       const { w, h } = r, row = 4 * w, px = new Uint8Array(row * h), up = new Uint8ClampedArray(row * h); this.onWay = null;
@@ -612,7 +625,7 @@ export class View6 {
       if (this.sheetOf()?.laid !== laid) {
         if (this.pane?.w !== w || this.pane.h !== h) { card.free(this.pane); this.pane = card.pic(w, h, gl.RGBA8, false); }
         this.lay(t, this.pane); const b = gl.createBuffer()!; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, 4 * w * h, gl.STREAM_READ);
-        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.onWay = { b, f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!, w, h, laid, of: a.of, key: is.key, samples: is.samples }; gl.flush();
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.onWay = { b, f: mark6(gl), w, h, laid, of: a.of, key: is.key, samples: is.samples }; gl.flush();
       }
     }
     return this.sheetOf();
