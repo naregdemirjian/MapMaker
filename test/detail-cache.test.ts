@@ -121,6 +121,26 @@ test('the working view is drawn nested (D357): what was sharp stays, laid over w
   assert.deepEqual(stackOf(close, closeNeed, 20000 + FADE_MS)!.grids.map((g) => g.key), [g1.key]);
 });
 
+test('(D2001) zoomed out from closer in: under a finer grid that only just covers the view the view\'s own, for its soft edge would show the far heights', async () => {
+  forgetDetail(); asked = [];
+  const stackOf = (v: ReturnType<typeof viewOf>, need: ReturnType<typeof needFor>, now: number) => detailStack(v, need, base, () => undefined, true, 4096, () => [], now)!;
+  const close = viewOf(44, 42, 600), closeNeed = needFor(close, 400);
+  stackOf(close, closeNeed, 0);
+  await answerAll();
+  const g1 = stackOf(close, closeNeed, 1000).grids[0], w = g1.width * g1.dLon, h = g1.height * g1.dLat;
+  // A view that ends a fiftieth of the close grid's region inside it, on every side.
+  const wide = { west: g1.west + w / 50, east: g1.west + w * 0.98, south: g1.north - h * 0.98, north: g1.north - h / 50 }, wideNeed = needFor(wide, 800);
+  assert.ok(covers(g1, wide) && wideNeed.z < closeNeed.z);
+  const meanwhile = stackOf(wide, wideNeed, 5000);
+  assert.ok(meanwhile.grids[0] === g1 && meanwhile.grids[1].z < wideNeed.z, 'at once a coarser one kept, till the view\'s own is made');
+  await answerAll();
+  const coming = stackOf(wide, wideNeed, 9000), done = stackOf(wide, wideNeed, 9000 + FADE_MS);
+  assert.ok(coming.grids[0] === g1 && coming.fades[0] === 1 && coming.grids[1].z === wideNeed.z && coming.fades[1] === 0, 'the sharper stays on top; the view\'s own fades in under it');
+  assert.ok(done.grids.length === 2 && done.grids[0] === g1 && done.grids[1].z === wideNeed.z && covers(done.grids[1], wide) && !done.settling);
+  // Back in the close view, which it covers with room to spare: alone again.
+  assert.deepEqual(stackOf(close, closeNeed, 20000).grids.map((g) => g.key), [g1.key]);
+});
+
 test('a texture\'s heights made beforehand (D357): metres as floats, halved down to one cell', () => {
   const grid = { width: 5, height: 2, step: 2, data: Int16Array.from([1, 3, 5, 7, 9, 11, 13, 15, 17, 19]) } as ElevationGrid;
   const levels = heightLevels(grid);

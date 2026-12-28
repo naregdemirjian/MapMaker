@@ -126,9 +126,9 @@ export const within = (p: Bounds, q: Bounds, r: Bounds) => {
   return ((p.east - p.west) * (p.north - p.south) - both) / Math.max(1e-12, (r.east - r.west) * (r.north - r.south)) < 0.1;
 };
 
-/** A view with a fifth more on every side: a new grid is started before the last one's edge comes into the view (D355). */
-const roomy = (v: Bounds): Bounds => {
-  const dx = (v.east - v.west) * 0.2, dy = (v.north - v.south) * 0.2;
+/** A view with a fifth more on every side (or `more` of it): a new grid is started before the last one's edge comes into the view (D355). */
+const roomy = (v: Bounds, more = 0.2): Bounds => {
+  const dx = (v.east - v.west) * more, dy = (v.north - v.south) * more;
   return { west: v.west - dx, east: v.east + dx, south: Math.max(-90, v.south - dy), north: Math.min(90, v.north + dy) };
 };
 
@@ -175,6 +175,9 @@ function stackFor(view: Bounds, need: DetailNeed, baseKey: string, maxCells: num
     for (const p of most(telling(parts), 2)) { want.push(p.grid); const k = built.find((b) => b.grid === p.grid); if (k) k.used = ++uses; }
   }
   if (best) want.push(best.grid);
+  // (D2001) Zoomed out from closer in, the finest may reach past the view by less than its soft edge (some 64 pixels):
+  // under it the finest that has room for that, or a blurred strip of the far heights stands along the picture's side.
+  if (best && want.length < 3 && !covers(best.grid, roomy(view, 0.1))) { const under = finest(roomy(view, 0.1), baseKey); if (under) want.push(under.grid); }
   const fresh = want.map((g) => stack.find((s) => s.grid === g) ?? { grid: g, since: now });
   const fading = fresh.some((s) => now - s.since < FADE_MS);
   let before: typeof stack = [];
