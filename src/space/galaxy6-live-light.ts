@@ -68,7 +68,12 @@ const THIN = `vec3 thin(vec2 p, vec2 way) {
   return o * 0.33333333;
 }
 `, THINLY = (deep = 'uniform vec4 u_deep; '): string => `uniform sampler2D u_light, u_haze; uniform vec3 u_aged, u_young, u_thin, u_less[${SHARES}]; ${deep}${SOONER}${THIN}
-vec3 thinner(vec2 p, vec3 d, float had) { float one = 1.0 / max(abs(d.z), 0.05); vec3 x = thin(p, one * d.xy); return smoothstep(0.2, 0.5, abs(d.z)) * one * x * (1.0 - had / max(dot(x, vec3(1.0 / 3.0)), 0.25 * had + 1e-9)); }
+// (where there is far too much of it, it comes off in the colour of the light there (all): in that of the little that should be there it left a turquoise patch where a bright haze ends)
+vec3 thinner(vec2 p, vec3 d, float had, vec3 all) {
+  float one = 1.0 / max(abs(d.z), 0.05); vec3 x = thin(p, one * d.xy); float is = dot(x, vec3(1.0 / 3.0)), mean = max(dot(all, vec3(1.0 / 3.0)), 1e-9);
+  float far = had / max(is, 1e-9), w = smoothstep(1.0, 2.0, far);
+  return smoothstep(0.2, 0.5, abs(d.z)) * (one * x * (1.0 - min(far, 4.0)) * (1.0 - w) - w * min(one * max(had - is, 0.0) / mean, 0.75) * all);
+}
 `;
 /** Where in the dust's layer a step lies (from 0, before it, to 1, behind it), and what light it brings, added up as it is, by that and by its square. */
 const PLACED = (light: string, of: 'vec3' | 'vec4' = 'vec3'): string => `{ ${of} J = ${light}; float S = 0.70710678 / max(0.5 * (a.s2 + g.s2), 1e-3), c0 = 0.5 - 0.5 * on * area(e2 * S), c1 = 0.5 - 0.5 * on * area(f2 * S); m0 += J; m1 += J * (0.5 * (c0 + c1)); m2 += J * ((c0 * c0 + c0 * c1 + c1 * c1) / 3.0); }`;
@@ -179,7 +184,7 @@ void main() {
 /** What a pixel's own ray meets of the dust and of the thin light, by the formula (k: where it lies among the smooth light's rays). */
 const TELLS = `${COLUMNS(5)}${THINLY()}uniform sampler2D u_m0, u_m1, u_m2;
 vec3 tells(vec4 c, float deep, float lies, float high, vec2 over, vec3 d, vec2 k) {
-  vec4 a = textureLod(u_m0, k, 0.0), b = textureLod(u_m1, k, 0.0), g = textureLod(u_m2, k, 0.0); vec3 behind, x = thinner(over, d, g.a); a.rgb += x; b.rgb += 0.5 * x; g.rgb += x / 3.0; return faced(c, deep, lies, high, a, b, g, abs(u_forward.z), behind).rgb;
+  vec4 a = textureLod(u_m0, k, 0.0), b = textureLod(u_m1, k, 0.0), g = textureLod(u_m2, k, 0.0); vec3 behind, x = thinner(over, d, g.a, a.rgb); a.rgb += x; b.rgb += 0.5 * x; g.rgb += x / 3.0; return faced(c, deep, lies, high, a, b, g, abs(u_forward.z), behind).rgb;
 }
 `;
 export const LESS_FS = `${PHOTO_HEAD}
@@ -300,7 +305,7 @@ void main() {
   vec4 k1; vec3 k2; places(o, d, k1, k2); vec4 c0 = lit(0); float had = c0.a; c0.a = 0.0; vec4 c1 = lit(1), c2 = lit(2), c3 = lit(3), c4 = lit(4), c5 = lit(5), c6 = lit(6); mat4 D1 = mat4(c1 - c0, c2 - c1, c3 - c2, c4 - c3); mat2x4 D2 = mat2x4(c5 - c4, c6 - c5); vec4 n1 = 1.0 / max(vec4(k1.yzw, k2.x) - k1, 1e-3); vec2 n2 = 1.0 / max(k2.yz - k2.xy, 1e-3);
   vec3 eo = vec3(o.xy, o.z / 0.75), ed = vec3(d.xy, d.z / 0.75); float el = length(ed), te = -dot(eo, ed) / (el * el), ef = dot(eo, eo) - te * te * el * el; bool heart = ef < 16.0 * u_old.w * u_old.w; vec4 es = u_old.w * vec4(1.0, 0.3333, 0.1111, 0.037), ew = es * es + 0.2 * u_pixel * u_pixel, eh = vec4(0.675, 0.225, 0.075, 0.025) * exp(-0.5 * ef / ew) / (4.712389 * ew * el), en = 0.70710678 * el / sqrt(ew);
   if (t >= t1) { if (heart) o_light.rgb += dot(eh, vec4(1.0)) * u_heart; return; }
-  vec3 thinly = thinner(o.xy + g_at * d.xy, d, had) / max(all.a, 1e-9);
+  vec3 thinly = thinner(o.xy + g_at * d.xy, d, had, all.rgb) / max(all.a, 1e-9);
 #ifdef TINTED
   thinly *= tinted(o.xy + g_at * d.xy, 0.0, 1.0);
 #endif

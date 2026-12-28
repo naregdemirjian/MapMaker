@@ -125,6 +125,12 @@ test('the pace: what the page has of every frame is not taken for the galaxy\'s 
     assert.equal(d.stopped, -1); assert.equal(PACES[d.last].scale, 1, told); if (best >= 0 && best < 6) assert.ok(d.last <= best + 2 && d.last >= best - 1, told); else assert.ok(page + cost(d.last) <= 1.3 * (page + cost(coarse)), told);
     assert.ok(d.fps >= Math.min(29, 0.75 * (1000 / (page + cost(coarse)))), told); assert.ok(d.changes <= 6, told);
   }
+  // (GitHub's Mac as it is: the times go to and fro by half, a movement's first frames take thrice as long, now and then one takes four times as long, or half a second of them twice: full size all the way, and mostly as fine as it can be)
+  for (const [name, w, h] of [['above', W, H], ['side', W, H], ['near', W, H], ['above', 2688, 1568]] as const) {
+    const lot = lots(11), p = rested(name), all: number[] = []; let slow = 0; for (let turn = 0; turn < 8; turn++) { let n = 0; const d = driven((c) => { n++; if (n % 60 === 30) slow = 14; const at = (9 + 1.05 * c) * Math.exp(0.9 * (lot() + lot() - 1)); return at * (n < 7 ? 3 : 1) * (lot() < 0.02 ? 4 : 1) * (slow-- > 0 ? 2 : 1); }, { name, w, h, seconds: 4, pacer: p }); all.push(...d.paces); }
+    const full = all.filter((k) => PACES[k].scale === 1).length / all.length, cost = priced(seen(name, w, h)), best = PACES.findIndex((_, k) => 9 + 1.05 * cost(k) <= MOST_MS), near = all.filter((k) => k <= best + 1).length / all.length, told = `${name} ${w}: full size ${(100 * full).toFixed(0)} %, ${best} or next to it ${(100 * near).toFixed(0)} %, ${p.ratio.toFixed(2)}`; if (process.env.TOLD) console.log(told);
+    assert.ok(full > 0.97 && near > 0.6, told);
+  }
   // (a card that seemed three times slower at rest, where it slept, than it is)
   const slept = driven((c) => 4 + c * 0.5, { seconds: 8, pacer: rested('above', 1.5) }); assert.equal(slept.last, 0); assert.ok(slept.pacer.ratio < 1.5);
 });
