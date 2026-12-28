@@ -334,7 +334,9 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
     // A street where two parts meet, unless a road runs near there already: then the border is that road. (Where the
     // border has not moved since, what is there stays.)
     const strong = (id: string) => { const s = W(id).recipe.street; return s === 'lane' || s === 'path' ? 0 : s === 'road' || s === 'main' ? 2 : 1; };
-    for (const s of seams) lay(s.geom, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', { room, least: 120, kind: 's', not: (x, y) => inRings(ask.clear, x, y) || !!before?.near(x, y, 1.5 * parted.cell + 12) });
+    // (Where it would lie lengthwise in water, in the sea or along a river, there is none: a bridge across is no longer than this.)
+    const ashore = (g: number[]): number[][] => (!shore.any ? [g] : runsOf(g, 12, 0, (x, y) => (shore.at(x, y) < 0.95 * shoreAt ? 1 : 0)).filter((r) => { if (!r.said) return true; let l = 0; for (const p of runsOf(r.geom, 12, 0, (x, y) => (wet(x, y) ? 1 : 0))) if (p.said) l += lineLen(p.geom); return l <= 420; }).reduce<number[][]>((all, r) => { const last = all[all.length - 1]; if (last && Math.hypot(last[last.length - 2] - r.geom[0], last[last.length - 1] - r.geom[1]) < 0.01) last.push(...r.geom.slice(2)); else all.push(r.geom.slice()); return all; }, []));
+    for (const s of seams) for (const g of ashore(s.geom)) lay(g, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', { room, least: 120, kind: 's', not: (x, y) => inRings(ask.clear, x, y) || !!before?.near(x, y, 1.5 * parted.cell + 12) });
     yield out;
     let net = netOf(B.list, { reach: 1 });
     yield out;

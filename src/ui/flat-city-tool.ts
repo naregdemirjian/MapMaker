@@ -266,9 +266,9 @@ function finish(b: Build, how: 'done' | 'stopped' | 'undone' | 'gone'): void {
   const l = b.line, ms = performance.now() - b.t0 - b.waited, n = l.notes, steep: string[] = [];
   last = { ms, most: b.most, pieces: b.pieces, quarters: l.built, buildings: l.buildings, area: l.area };
   if (how === 'done' && !b.failed) learnPace('city', b.helped / 1000, ms / 1000);
-  if (n.stepsM > 0) steep.push(`${km(n.stepsM)} are steps`);
-  if (n.droppedM > 0) steep.push(`${km(n.droppedM)} left out`);
-  if (n.overM > 0) steep.push(`${km(n.overM)} of main streets steeper than their kind allows (up to ${Math.round(n.steepest)} %)`);
+  if (n.stepsM > 50) steep.push(`${km(n.stepsM)} made steps`);
+  if (n.droppedM > 50) steep.push(`${km(n.droppedM)} left out`);
+  if (n.overM > 50) steep.push(`${km(n.overM)} steeper than such streets like (the steepest ${Math.round(n.steepest)} %)`);
   const what = `${l.buildings.toLocaleString('en')} building${l.buildings === 1 ? '' : 's'}, ${km(l.metres)} of street${steep.length ? `. The land is too steep for some of it: ${steep.join(', ')}` : ''}${b.failed ? `. ${b.failed} quarter${b.failed === 1 ? '' : 's'} could not be built` : ''}.`;
   if (how === 'gone') b.job.gone();
   else if (how === 'undone') b.job.stopped(`The build of ${b.name} was taken back.`);
