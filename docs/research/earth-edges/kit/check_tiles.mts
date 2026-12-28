@@ -33,8 +33,14 @@ for (const p of list.tiles) {
 const far = new Int16Array(720 * list.beyond.length), lon = Array.from({ length: 720 }, (_, i) => (((i + 0.5) / 2 - 180) * Math.PI) / 180), sin = lon.map(Math.sin), cos = lon.map(Math.cos);
 list.beyond.forEach((lat, r) => beyondRow(data, lat, sin, cos, far, r * 720));
 console.log('beyond the last row:', say(compare(far, i16('beyond')), far.length));
-const m = i16('cells.in'), read = new Int16Array(700 * 900), step = (n: number, i: number) => (i * 255) / (n - 1);
-for (let j = 0; j < 700; j++) for (let i = 0; i < 900; i++) { const fy = step(700, j), fx = step(900, i), y = Math.floor(fy), x = Math.floor(fx), r = Math.min(255, y + 1) * 256, e = Math.min(255, x + 1); read[j * 900 + i] = between(m[y * 256 + x], m[y * 256 + e], m[r + x], m[r + e], fx - x, fy - y); }
+const step = (n: number, i: number) => (i * 255) / (n - 1);
+const readAt = (m: Int16Array, basin: boolean) => {
+  const read = new Int16Array(700 * 900);
+  for (let j = 0; j < 700; j++) for (let i = 0; i < 900; i++) { const fy = step(700, j), fx = step(900, i), y = Math.floor(fy), x = Math.floor(fx), r = Math.min(255, y + 1) * 256, e = Math.min(255, x + 1); read[j * 900 + i] = between(m[y * 256 + x], m[y * 256 + e], m[r + x], m[r + e], fx - x, fy - y, basin); }
+  return read;
+};
+console.log('between the pixels by a dry basin:', say(compare(readAt(i16('basin.in'), true), i16('basin')), 700 * 900));
+const read = readAt(i16('cells.in'), false);
 console.log('between the pixels:', say(compare(read, i16('cells')), read.length));
 t = performance.now(); shoal(read, 900, 700);
 console.log('by the shore:', say(compare(read, i16('shoal')), read.length), `(${(performance.now() - t).toFixed(1)} ms for ${(read.length / 1e6).toFixed(2)} million cells)`);

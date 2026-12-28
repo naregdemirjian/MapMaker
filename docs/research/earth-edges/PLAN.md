@@ -59,7 +59,7 @@ The rules are those of `kit/compose_tiles.py`, `tile()` and what it calls; read 
   Netherlands): there the coastline decides, as it always has.** (`v & 1` holds for negative numbers.)
 - *Sea floor*: from zoom 9 on it is zoom 8's, smoothly (`smooth`), but where the finer zoom's own depth is worth keeping (`near`); zoom 7's in the columns by the date
   line, going over in 48 cells; the mends (`sea-mends.bin`); the pole files from 60° on.
-- *Land*: today's tiles as they are; [Mapterhorn](https://mapterhorn.com/)'s north of 59.2° to 60.5° N, south of 56° S, in the columns by the date line and in the
+- *Land*: today's tiles as they are; [Mapterhorn](https://mapterhorn.com/)'s north of 59.2° to 60.5° N, south of 39.9° S (56° S until D2002), in the columns by the date line and in the
   listed island tiles; south of 60° S land is what the shipped 1:10m outline says (`ne-10m.json`, read only there), its height Mapterhorn's, else `pole-s-land`'s, going over
   into `pole-s-inner`'s from 84.6° to 85° S.
 - *Beyond 85.05°*, where the tiles end: `beyond()`.
@@ -77,7 +77,7 @@ of another kind (land, water, unsure): 99.9 % the same in each tile, the rest ex
   wanted: the tile `z−1/(x>>1)/(y>>1)` holds the app's tile `z/x/y` as a quarter). Lengths first as today; 0: cannot be had; 0xFFFFFFFF: **nothing there** (404 or 204: all sea).
 - Kept as today's are, under `<the tiles' folder>/mapterhorn/{z}/{x}/{y}.webp`, an empty file for "nothing there".
 - An option for the source, as `tileSource`; **`none` where `tileSource` is `none`: tests never reach the network.** No user agent that names the user or the app.
-- "Prepare ahead" (`terrain-prepare.ts`, `PrepareHeights.tsx`): the whole-Earth job also fetches Mapterhorn's zoom 6 and coarser north of 59.2° N and south of 56° S
+- "Prepare ahead" (`terrain-prepare.ts`, `PrepareHeights.tsx`): the whole-Earth job also fetches Mapterhorn's zoom 6 and coarser north of 59.2° N and south of 41° S (56° S until D2002)
   (some 2,500 at zoom 6); an area's job the parents of those of its tiles that use them. The estimate counts them. What was prepared before stays good.
 
 ### A3. The maker: `src/terrain/detail-maker.ts`, `detail-worker.ts`, `detail.ts`, `detail-cache.ts` (this area's)

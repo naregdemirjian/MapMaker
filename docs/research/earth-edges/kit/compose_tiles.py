@@ -13,7 +13,7 @@ from functools import lru_cache
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import map_coordinates, distance_transform_cdt
+from scipy.ndimage import map_coordinates, distance_transform_cdt, maximum_filter
 import sketch
 AWS, MH = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium', 'https://tiles.mapterhorn.com'; N = 256; at = (np.arange(N) + 0.5) / N
 ss = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -43,7 +43,7 @@ class Mends:                                           # sea-mends.bin: depth an
     def __init__(s):
         m = sketch.grid('sea-mends').reshape(-1, 2000).astype(np.int32); t = m.ravel(); n, r = t[0] + (t[1] << 15), t[3]; k = -(-n // 200)
         cut = lambda q: q.reshape(k, 10, 200, 10).transpose(0, 2, 1, 3).reshape(-1, 10, 10)[:n]; s.depth, s.weight = cut(m[r:r + k * 10]), cut(m[r + k * 10:r + k * 20]); b = t[4:4 + 2 * n].reshape(-1, 2); s.index = np.full((1080, 2160), -1, dtype=np.int32); s.index[b[:, 1], b[:, 0]] = np.arange(n)
-        pairs = lambda a, k: (set(map(tuple, t[a:a + 2 * k].reshape(-1, 2).tolist())), a + 2 * k); s.islands, a = pairs(4 + 2 * n, t[2]); s.low, a = pairs(a + 1, t[a])
+        pairs = lambda a, k: (set(map(tuple, t[a:a + 2 * k].reshape(-1, 2).tolist())), a + 2 * k); s.islands, a = pairs(4 + 2 * n, t[2]); s.low, a = pairs(a + 1, t[a]); s.inland, a = pairs(a + 1, t[a])
     def cell(s, j, i): b = s.index[np.clip(j // 10, 0, 1079), (i := i % 21600) // 10]; ok = b >= 0; b = np.maximum(b, 0); w = s.weight[b, j % 10, i % 10] * ok; return s.depth[b, j % 10, i % 10] * ok, (w & 15) / 15.0, w >= 16, ok
     def at(s, lon, lat):                               # smooth (a cubic B-spline over 4 x 4 cells: no crease shows between cells): depth, weight; and whether no land is here (the cell's own)
         u, v = (lon + 180) * 60 - 0.5, (90 - lat) * 60 - 0.5; i, j = np.floor(u).astype(int), np.floor(v).astype(int); B = lambda f: ((1 - f) ** 3 / 6, (3 * f ** 3 - 6 * f ** 2 + 4) / 6, (-3 * f ** 3 + 3 * f ** 2 + 3 * f + 1) / 6, f ** 3 / 6); bx, by = B(u - i), B(v - j); W, Z, K = np.zeros(u.shape), np.zeros(u.shape), np.zeros(u.shape)
@@ -64,7 +64,7 @@ def antarctic(z, x, y):                                 # which of a tile's cell
 # ---- The composer ----
 def true_land(z, x, y):                                 # whether a tile's land comes from Mapterhorn
     n = 2 ** z; lat = lambda q: math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * q / n)))); k = max(0, z - 8)
-    return lat(y) > 59.2 or lat(y + 1) < -56 or (z >= 8 and ((x >> k) in (0, 255) or (x >> k, y >> k) in mends().islands))
+    return lat(y) > 59.2 or lat(y) < -39.9 or lat(y + 1) < -56 or (z >= 8 and ((x >> k) in (0, 255) or (x >> k, y >> k) in mends().islands))
 def smooth(z, x, y, k):                                 # the sea floor (land counted as 0 m) of the tile `k` zooms coarser on this tile's cells (cubic B-spline)
     n = 2 ** (z - k); X, Y = (x + at) / 2 ** k * N - 0.5, (y + at) / 2 ** k * N - 0.5; I, J = np.arange(math.floor(X[0]) - 1, math.floor(X[-1]) + 3), np.arange(math.floor(Y[0]) - 1, math.floor(Y[-1]) + 3); q = np.zeros((len(J), len(I)), np.float32); J = np.clip(J, 0, n * N - 1)
     for ty in np.unique(J // N):
@@ -90,9 +90,12 @@ def tile(z, x, y):
         if k_.any(): s = np.minimum(s, -1) * (1 - k_) + deep(lon, lat) * k_
     # the land
     old_land = (mine >= 0.5) & ~none; low = (mine < -0.5) & ~none          # (as the app takes them today: under half a metre is water)
-    if a is not None and not (z >= 8 and (x >> k, y >> k) in mends().low): low = low & ~((mine > -10) & (s < -25))       # (a few metres below the sea where its floor lies far deeper is no low land: the old heights dip so beside steep shores, and over false shoals)
+    basin = z >= 8 and (x >> k, y >> k) in mends().low; deep = np.zeros((N, N), bool) if a is None or basin else (mine > -10) & (s < -25)          # (a few metres below the sea where its floor lies far deeper is no low land: the old heights dip so beside steep shores, and over false shoals)
+    low = low & ~deep
+    def rims(land, low, sea):                           # round a dry basin the ground crosses 0 m: what lies within half a metre of it between land and lower land (within four cells of both; at the tile's edge of one) is ground too, no water; and all of it where no sea comes near
+        L, U = maximum_filter(land, 9, mode='constant'), maximum_filter(low, 9, mode='constant'); q = (np.arange(N) < 4) | (np.arange(N) > N - 5); return ~land & ~low & ~sea & (((x >> k, y >> k) in mends().inland) | np.where(q[:, None] | q[None, :], L | U, L & U))
     whole = lambda land, h, low: np.where(land, np.maximum(1, np.floor(h + 0.5)), (lambda d: np.where(low, d & ~1, d | 1))(np.minimum(-1, np.floor(s + 0.5)).astype(np.int32))).astype(np.int16)
-    if not true_land(z, x, y): return whole(old_land, mine, low)
+    if not true_land(z, x, y): return np.where(rims(old_land, low, none), -2, whole(old_land, mine, low)).astype(np.int16) if basin else whole(old_land, mine, low)
     t = mapterhorn(z - 1, x >> 1, y >> 1); m = np.zeros((N, N)) if t is None else t[(y & 1) * N:(y & 1) * N + N, (x & 1) * N:(x & 1) * N + N]
     own = np.ones((N, N))                               # how far Mapterhorn's land stands for the old: 1 everywhere, but
     if la.max() > 59.2: own = own if seam or (z >= 8 and (x >> k, y >> k) in mends().islands) else kn        # over 1.3 degrees at 60 N,
@@ -102,15 +105,16 @@ def tile(z, x, y):
             if not true_land(8, ((x >> k) + dx) % 256, (y >> k) + dy): f = np.minimum(f, np.clip(far / 24, 0, 1))
         own = f
     by60 = la.max() > 59.2 and not (seam or (z >= 8 and (x >> k, y >> k) in mends().islands)); first = own > 0 if by60 else own >= 0.5        # (by 60 N Mapterhorn says where land is from the band's first row on, though the heights go over: the old tiles have fjords filled there, Russell Fiord, and a rim of false land along many shores)
-    land = np.where(first, m > 0.5, old_land); low = low & ~first; h = np.where((m > 0.5) & (mine > 0.5) & (own < 1), mine * (1 - own) + m * own, np.where(first, m, mine))
+    land = np.where(first, m > 0.5, old_land); low = np.where(first, (a is not None) & (m < -0.5) & ~none, low) & ~deep          # (Mapterhorn's sea is 0 m to the bit: what it has below that is land, Patagonia's dry basins)
+    h = np.where((m > 0.5) & (mine > 0.5) & (own < 1), mine * (1 - own) + m * own, np.where(first, m, mine))
     if la.min() < -60: out = antarctic(z, x, y); g = south_land(lon, lat); inner = ss(-lat, 84.6, 85.0); south = lat < -60; h = np.where(south, np.where(m > 0.5, m, g), h); h = np.where(south & (inner > 0), h * (1 - inner) + south_inner(lon, np.minimum(lat, -84.41)) * inner, h); land = np.where(south, out, land); low = low & ~south
-    return whole(land, h, low)
+    return np.where(rims(land, low, none), -2, whole(land, h, low)).astype(np.int16) if basin else whole(land, h, low)
 def beyond(lon, lat): return np.where(lat < 0, np.maximum(1, np.round(south_inner(lon, np.minimum(lat, -84.41)))), np.minimum(-1, np.round(north_sea(lon, lat))).astype(np.int32) | 1).astype(np.int16)
-def cells(m, fy, fx):                                   # rows and columns (in pixels, between their middles) of whole tiles put together
+def cells(m, fy, fx, basin=False):                                   # rows and columns (in pixels, between their middles) of whole tiles put together
     j, i = np.floor(fy).astype(int), np.floor(fx).astype(int); v, u = (fy - j)[:, None], (fx - i)[None, :]; J, I = [np.clip(j + k, 0, m.shape[0] - 1) for k in (0, 1)], [np.clip(i + k, 0, m.shape[1] - 1) for k in (0, 1)]
     q = [(m[np.ix_(J[b], I[a])].astype(np.int32), (v if b else 1 - v) * (u if a else 1 - u)) for b in (0, 1) for a in (0, 1)]; water = [(t < 1) & ((t & 1 == 1) | (t == 0)) for t, _ in q]
     h = np.floor(sum(np.where(k, 0, t) * w for (t, w), k in zip(q, water)) + 0.5).astype(np.int32); W = sum(w * k for (_, w), k in zip(q, water)); D = sum(w * (t < 0) for t, w in q); d = np.minimum(-1, np.floor(np.where(D > 0, sum(w * np.where(t < 0, t, 0) for t, w in q) / np.maximum(D, 1e-9), -1) + 0.5)).astype(np.int32)
-    return np.where(h >= 1, h, np.where((W >= 0.5) | (h == 0), d | 1, d & ~1)).astype(np.int16)
+    return np.where(h >= 1, h, np.where((W >= 0.5) | ((h == 0) & (not basin)), d | 1, d & ~1)).astype(np.int16)
 def shoal(h, cell):                                     # the finished grid, close in: of the water known as such the cell beside land has a tenth of its depth, the next two thirds (the shore lies at 0 m), else every shore by deep water has a dark rim. (Wider, 500 m, gave every island a halo.) cell: a cell's metres
     if cell > 155 or not (h >= 1).any(): return h
     f = ss(distance_transform_cdt(h < 1, 'chessboard'), 0.5, 3); return np.where((h < 0) & (h & 1 == 1), np.minimum(-1, np.floor(h * f + 0.5)).astype(np.int32) | 1, h).astype(np.int16)

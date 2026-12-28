@@ -84,7 +84,7 @@ test('prepared ahead: an area\'s tiles with the land they have from the edges\' 
   const api = async (path: string, method = 'GET', body?: unknown) => (await fetch(`http://127.0.0.1:${port}/api/terrain-prepare${path}`, { method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json' } })).json();
   const over = async () => { for (let k = 0; k < 400; k++) { const j = (await api('')).job; if (j?.phase === 'over') return j; await new Promise((r) => setTimeout(r, 25)); } throw new Error('too slow'); };
   try {
-    assert.deepEqual((await api('')).edges, { kept: 0, total: 3364 }, 'the whole Earth\'s, down from zoom 6');
+    assert.deepEqual((await api('')).edges, { kept: 0, total: 3700 }, 'the whole Earth\'s, down from zoom 6');
     // Oslo's fjord: part of its tiles with land from the edges' source, all with the old tiles.
     const oslo = { west: 9.5, east: 11.5, south: 58.6, north: 60 }, parents = (z: number, a: typeof oslo) => {
       const t = tilesOf(a, z), s = new Set<string>();

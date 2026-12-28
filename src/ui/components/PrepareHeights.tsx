@@ -19,7 +19,7 @@ const MOST_BYTES = 20e9, SPARE_BYTES = 1e9;
 /** A zoom-7 tile's mean size over the whole Earth, and our own overview made from them (D358's run). */
 const PIECE = 42200, OVERVIEW = 0.3e9;
 /** (D2001) The same of the far north's and south's land, which has a source of its own (EDGE_MEAN_BYTES). */
-const EDGE_PIECE = 48600;
+const EDGE_PIECE = 44800;
 /** Metres a pixel of a zoom-0 tile covers at the equator. */
 const Z0 = (2 * Math.PI * 6378137) / 256;
 

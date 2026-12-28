@@ -24,15 +24,15 @@ const MOST_TILES = 300_000;
 const OWN_TILES = [6, 5, 4, 3, 2].reduce((n, z) => n + 4 ** z, 0);
 /**
  * (D2001) The land at the Earth's edges that belongs to the whole Earth's heights: every tile of Mapterhorn's that
- * holds one of zoom 7 and coarser with land beyond 59.2° N or 56° S (3,364, down from zoom 6; about 0.16 GB: the mean
- * of 160 at random, those with nothing in them counted, 28 December 2026).
+ * holds one of zoom 7 and coarser with land beyond 59.2° N or 41° S (3,700, down from zoom 6; about 0.17 GB: the mean
+ * of 160 at random and of all between 41° and 56° S, those with nothing in them counted, 28 December 2026).
  */
 const EDGE_OVERVIEW: Array<[number, number, number]> = [6, 5, 4, 3, 2, 1].flatMap((z) => {
   const out: Array<[number, number, number]> = [];
   for (let y = 0; y < 2 ** z; y++) if (trueLand(z, 1, y, null)) for (let x = 0; x < 2 ** z; x++) out.push([z, x, y]);
   return out;
 });
-export const EDGE_MEAN_BYTES = 48600;
+export const EDGE_MEAN_BYTES = 44800;
 
 type Region = { west: number; south: number; east: number; north: number };
 export interface PrepareRequest { kind: 'world' | 'area'; area?: Region; zmax?: number }

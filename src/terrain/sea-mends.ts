@@ -14,8 +14,8 @@ export interface SeaMends {
   index: Int32Array;
   /** A hundred cells a block, row by row: the depth (metres, below 0), and its weight: 0 (the tile's own) to 15 (all from here), 16 more where no land is, whatever the tile says. */
   depth: Int16Array; weight: Uint8Array;
-  /** Tiles of zoom 8 (row × 256 + column): whose land is Mapterhorn's; those by dry basins. */
-  islands: Set<number>; low: Set<number>;
+  /** Tiles of zoom 8 (row × 256 + column): whose land is Mapterhorn's; those by dry basins; those of them that no sea comes near (D2002). */
+  islands: Set<number>; low: Set<number>; inland: Set<number>;
 }
 
 /** The mends from the shipped grid's numbers. */
@@ -32,9 +32,9 @@ export function readSeaMends(g: ElevationGrid): SeaMends {
     }
   }
   const pairs = (at: number, count: number) => { const s = new Set<number>(); for (let k = 0; k < count; k++) s.add(t[at + 2 * k + 1] * 256 + t[at + 2 * k]); return s; };
-  const at = 4 + 2 * n, then = at + 2 * t[2];
-  return { index, depth, weight, islands: pairs(at, t[2]), low: pairs(then + 1, t[then]) };
+  const at = 4 + 2 * n, then = at + 2 * t[2], last = then + 1 + 2 * t[then];
+  return { index, depth, weight, islands: pairs(at, t[2]), low: pairs(then + 1, t[then]), inland: pairs(last + 1, t[last]) };
 }
 
 /** No mends at all: the tiles as they are (tests; a file that could not be read). */
-export const NO_MENDS: SeaMends = { index: new Int32Array(BLOCKS_X * BLOCKS_Y).fill(-1), depth: new Int16Array(0), weight: new Uint8Array(0), islands: new Set(), low: new Set() };
+export const NO_MENDS: SeaMends = { index: new Int32Array(BLOCKS_X * BLOCKS_Y).fill(-1), depth: new Int16Array(0), weight: new Uint8Array(0), islands: new Set(), low: new Set(), inland: new Set() };

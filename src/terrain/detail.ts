@@ -8,7 +8,7 @@
 // beyond the tiles' last rows, the poles' own files. The bundled grid is kept where the ground was sculpted without
 // its heights from before (D98), and where a tile could not be had (offline).
 import { heightAt, type ElevationGrid } from './grid.ts';
-import { beyondRow, between, blocksOf, CLOSE_CELL, MISSING, shoal, type EdgeData } from './edge-tiles.ts';
+import { beyondRow, between, blocksOf, byBasin, CLOSE_CELL, MISSING, shoal, type EdgeData } from './edge-tiles.ts';
 
 /** Pixels across a tile. */
 export const TILE = 256;
@@ -189,13 +189,14 @@ export function detailCells(need: DetailNeed, maxCells = 2048): { west: number; 
 
 /**
  * (D2001) A run of a row's cells between the same two tiles (`t` and `u`, their rows from `p` and `q` on; `px`: each
- * column's pixel, `fx`: how far past it), into `data` from `k` on; false where a pixel could not be had: then cell by cell.
+ * column's pixel, `fx`: how far past it; `basin`: a tile by a dry basin, D2002), into `data` from `k` on; false where a
+ * pixel could not be had: then cell by cell.
  */
-function readRun(t: TileHeights, p: number, u: TileHeights, q: number, px: Int32Array, fx: Float64Array, ay: number, from: number, to: number, data: Int16Array, k: number): boolean {
+function readRun(t: TileHeights, p: number, u: TileHeights, q: number, px: Int32Array, fx: Float64Array, ay: number, basin: boolean, from: number, to: number, data: Int16Array, k: number): boolean {
   for (let i = from; i < to; i++) {
     const x = px[i], a = t[p + x], b = t[p + x + 1], c = u[q + x], d = u[q + x + 1];
     if (a === MISSING || b === MISSING || c === MISSING || d === MISSING) return false;
-    data[k + i] = between(a, b, c, d, fx[i], ay);
+    data[k + i] = between(a, b, c, d, fx[i], ay, basin);
   }
   return true;
 }
@@ -215,10 +216,11 @@ export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => 
   const g = base.grid, touched = base.touched ?? null, under = base.under ?? null;
   // The tiles of the region and one more all round (a height between pixels may reach into them; had if kept, not fetched).
   const tx0 = need.x0 - 1, ty0 = need.y0 - 1, tw = need.x1 - need.x0 + 3, th = need.y1 - need.y0 + 3;
-  const T: Array<TileHeights | null> = new Array(tw * th);
+  const T: Array<TileHeights | null> = new Array(tw * th), basin = new Uint8Array(tw * th);
   for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
     const y = ty0 + ty, x = (((tx0 + tx) % n) + n) % n;
     T[ty * tw + tx] = y < 0 || y >= n ? null : tile(x, y);
+    if (y >= 0 && y < n && byBasin(z, x, y, edge?.mends ?? null)) basin[ty * tw + tx] = 1;
   }
   // Each column's place in the tiles (the two pixels a height lies between, and how far along), its longitude's sine
   // and cosine (for the poles' files), and its cell of the bundled grid (for what was sculpted).
@@ -263,7 +265,7 @@ export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => 
         while (r < runs.length && runs[r] < i) r += 3;
         if (plain && r < runs.length && runs[r] === i) {
           const over = T[ra + runs[r + 2]], under = T[rb + runs[r + 2]];
-          if (over && under && readRun(over, oa, under, ob, pa, fx, ay, i, runs[r + 1], data, j * width)) { k += runs[r + 1] - 1 - i; i = runs[r + 1] - 1; continue; }
+          if (over && under && readRun(over, oa, under, ob, pa, fx, ay, basin[ra + runs[r + 2]] === 1, i, runs[r + 1], data, j * width)) { k += runs[r + 1] - 1 - i; i = runs[r + 1] - 1; continue; }
         }
         let v = MISSING;
         if (past) { if (edge) v = data[k]; }
@@ -280,7 +282,7 @@ export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => 
               const floor = heightAt(g, west + (i + 0.5) * dLon, lat);
               if (floor < -50) { if (flatWater(a)) a = floor; if (flatWater(b)) b = floor; if (flatWater(c)) c = floor; if (flatWater(d)) d = floor; }
             }
-            v = between(a, b, c, d, fx[i], ay);
+            v = between(a, b, c, d, fx[i], ay, basin[ra + ca[i]] === 1);
           }
         }
         // Where the ground was sculpted (D98): the finer heights with what sculpting did laid over them (the difference

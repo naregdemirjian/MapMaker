@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { decodeTerrain, type ElevationGrid } from '../src/terrain/grid.ts';
 import { BLOCKS_X, BLOCKS_Y, NO_MENDS, readSeaMends, type SeaMends } from '../src/terrain/sea-mends.ts';
-import { beyondRow, between, blocksOf, coarseMarks, coarseOf, composeTile, filesOf, landBy, markShores, MISSING, shoal, southCoast, trueLand, usesOld, type EdgeData, type Heights, type SouthCoast, type TileParts } from '../src/terrain/edge-tiles.ts';
+import { beyondRow, between, blocksOf, byBasin, coarseMarks, coarseOf, composeTile, filesOf, landBy, markShores, MISSING, shoal, southCoast, trueLand, usesOld, type EdgeData, type Heights, type SouthCoast, type TileParts } from '../src/terrain/edge-tiles.ts';
 import { tileXY } from '../src/terrain/detail.ts';
 
 const N = 256, even = (h: number) => (h & 1) === 0;
@@ -22,19 +22,21 @@ const at = (z: number, lon: number, lat: number): [number, number, number] => { 
 const make = (t: [number, number, number], p: TileParts, d: EdgeData = none) => composeTile(...t, p, d)!;
 const every = (a: ArrayLike<number>, f: (h: number, i: number, j: number) => boolean) => { for (let o = 0; o < a.length; o++) if (!f(a[o], o % N, Math.floor(o / N))) return false; return true; };
 /** Mends that are the same everywhere, but for the tiles named. */
-const mends = (depth: number, weight: number, islands: number[] = [], low: number[] = []): SeaMends =>
-  ({ index: new Int32Array(BLOCKS_X * BLOCKS_Y), depth: new Int16Array(100).fill(depth), weight: new Uint8Array(100).fill(weight), islands: new Set(islands), low: new Set(low) });
+const mends = (depth: number, weight: number, islands: number[] = [], low: number[] = [], inland: number[] = []): SeaMends =>
+  ({ index: new Int32Array(BLOCKS_X * BLOCKS_Y), depth: new Int16Array(100).fill(depth), weight: new Uint8Array(100).fill(weight), islands: new Set(islands), low: new Set(low), inland: new Set(inland) });
 const key8 = (t: [number, number, number]) => (t[2] >> (t[0] - 8)) * 256 + (t[1] >> (t[0] - 8));
 
 test('whose land a tile has: Mapterhorn\'s far north and south, by the date line and on the small islands; the old tiles\' elsewhere', () => {
   for (const z of [6, 8, 10]) {
     assert.ok(trueLand(...at(z, -40, 72), NO_MENDS) && trueLand(...at(z, 15, 78), NO_MENDS) && trueLand(...at(z, 100, -75), NO_MENDS));
-    assert.ok(!trueLand(...at(z, 8, 46.5), NO_MENDS) && !trueLand(...at(z, 170, -44), NO_MENDS));
+    assert.ok(trueLand(...at(z, -72, -53), NO_MENDS) && trueLand(...at(z, 170, -44), NO_MENDS));
+    assert.ok(!trueLand(...at(z, 8, 46.5), NO_MENDS) && !trueLand(...at(z, 175, -37), NO_MENDS));
   }
   assert.ok(trueLand(...at(8, 179.9, -17), NO_MENDS) && trueLand(...at(11, -179.9, -17), NO_MENDS), 'both sides of the date line');
   assert.ok(!trueLand(...at(8, 178, -17), NO_MENDS) && !trueLand(...at(7, 179.9, -17), NO_MENDS), 'not beside it, nor in coarser zooms');
-  const isle = at(8, -36.5, -54.4), sea = mends(-9, 0, [key8(isle)]);
-  assert.ok(trueLand(...isle, sea) && trueLand(...at(11, -36.5, -54.4), sea) && !trueLand(...isle, NO_MENDS) && !trueLand(...isle, null));
+  assert.ok(trueLand(8, 76, 159, NO_MENDS) && trueLand(10, 304, 636, NO_MENDS) && !trueLand(8, 76, 158, NO_MENDS) && !trueLand(10, 304, 635, NO_MENDS), 'from 39.9 degrees south on, in all the finer zooms alike');
+  const isle = at(8, -28.5, 38.5), sea = mends(-9, 0, [key8(isle)]);
+  assert.ok(trueLand(...isle, sea) && trueLand(...at(11, -28.5, 38.5), sea) && !trueLand(...isle, NO_MENDS) && !trueLand(...isle, null));
   assert.ok(usesOld(8, at(8, 0, 50)[2]) && usesOld(6, at(6, 0, 60.4)[2]) && !usesOld(8, at(8, 0, 70)[2]) && !usesOld(8, at(8, 0, -70)[2]));
   assert.deepEqual(filesOf(8, at(8, 0, 45)[2]), []);
   assert.deepEqual(filesOf(8, at(8, 0, 70)[2]), ['northSea']);
@@ -82,12 +84,35 @@ test('at the edges the land is Mapterhorn\'s: over 60° N the old goes over into
 });
 
 test('a small island\'s land is Mapterhorn\'s, and goes over into the old within 24 cells of a tile beside it', () => {
-  const isle = at(8, -36.5, -53.5), m = mends(-50, 0, [key8(isle)]), out = make(isle, parts(flat(100), flat(400, 2 * N)), { ...none, mends: m });
+  const isle = at(8, -28.5, 38.5), m = mends(-50, 0, [key8(isle)]), out = make(isle, parts(flat(100), flat(400, 2 * N)), { ...none, mends: m });
   assert.equal(out[128 * N + 128], 400);
   assert.ok(out[128 * N] < 120 && out[128 * N + 12] > out[128 * N] && out[128 * N + 12] < 400 && out[128 * N + 30] === 400, 'over its western edge');
   // With the tile to the west an island too, no edge there.
   const two = mends(-50, 0, [key8(isle), key8(isle) - 1]);
   assert.equal(make(isle, parts(flat(100), flat(400, 2 * N)), { ...none, mends: two })[128 * N], 400);
+});
+
+test('the far south\'s land is Mapterhorn\'s too, over into the old at 39.9° S; dry land below the sea stays a question for the coastline there', () => {
+  const first = make([8, 76, 159], parts(flat(100), flat(400, 2 * N)));
+  assert.ok(first[128] < 120 && first[12 * N + 128] > first[128] && first[12 * N + 128] < 400 && first[30 * N + 128] === 400, 'over its northern edge');
+  assert.ok(first[128 * N] === 400 && first[128 * N + 255] === 400 && first[255 * N + 128] === 400, 'and no other');
+  assert.ok(every(make([8, 76, 158], parts(flat(100))), (h) => h === 100));
+  // The Gran Bajo de San Julián: 109 m below the sea in both, its rim a metre above it in the old one alone; then the sea, 0 m to the bit in Mapterhorn's.
+  const t = at(8, -68.35, -49.58), old = field((i) => (i < 80 ? 12 : i < 160 ? -109 : i < 170 ? 1 : -40)), theirs = field((i) => (i % N < 80 ? 14 : i % N < 170 ? -108 : 0), 2 * N), out = make(t, parts(old, theirs));
+  assert.ok(every(out, (h, i) => (i < 80 ? h === 14 : i < 160 ? h === -110 : i < 170 ? h < 0 && even(h) : h === -39)));
+});
+
+test('round a dry basin the ground crosses 0 m as ground, no dotted line of water; elsewhere it is water as it always was', () => {
+  const t = at(9, 89.3, 42.7), listed = mends(-9, 0, [], [key8(t)]), old = field((i) => (i < 100 ? 20 : i < 103 ? 0.3 : i < 200 ? -60 : i < 240 ? 0 : -60)), coarse = () => flat(-60);
+  assert.ok(byBasin(...t, listed) && !byBasin(...t, NO_MENDS) && !byBasin(7, 0, 0, mends(-9, 0, [], [0])));
+  const by = make(t, parts(old, null, coarse), { ...none, mends: listed }), else_ = make(t, parts(old, null, coarse));
+  assert.ok(every(by, (h, i, j) => (i < 100 ? h === 20 : i < 103 ? h === -2 : i < 200 || i >= 240 ? h === -60 : h < 0 && even(h) === ((i < 204 || i >= 236) && (j < 4 || j > N - 5)))), 'between the land and the lower land: ground; beside the lower land alone: not, but at the edge, where land may lie beyond');
+  assert.ok(every(else_, (h, i) => (i >= 100 && i < 103 ? h < 0 && !even(h) : true)), 'elsewhere water');
+  // Where no sea comes near, all that lies at 0 m is ground, however wide (the steppe by the Caspian).
+  assert.ok(every(make(t, parts(old, null, coarse), { ...none, mends: mends(-9, 0, [], [key8(t)], [key8(t)]) }), (h, i) => h === (i < 100 ? 20 : i < 103 || (i >= 200 && i < 240) ? -2 : -60)));
+  // The same between a tile's pixels: three metres above the sea beside four below it.
+  assert.deepEqual([between(3, -4, 3, -4, 0.43, 0.5, true), between(3, -4, 3, -4, 0.43, 0.5)], [-4, -3]);
+  assert.deepEqual([between(3, -5, 3, -5, 0.43, 0.5, true), between(3, -5, 3, -5, 0.43, 0.5)], [between(3, -5, 3, -5, 0.43, 0.5), between(3, -5, 3, -5, 0.43, 0.5, true)], 'water that is certain stays water');
 });
 
 test('Antarctica: land is what its outline says; Mapterhorn\'s height, else the shipped one\'s; the sea floor of the pole\'s own file', () => {
@@ -112,7 +137,7 @@ test('the mends: their depth by their weight, and no land where they say so', ()
   const dip = field((i) => (i < 128 ? 14 : i < 131 ? -1.3 : 0)), by = (depth: number, low: number[] = []) => make(t, parts(dip), { ...none, mends: mends(depth, 15, [], low) });
   assert.ok(every(by(-182), (h, i) => (i < 128 ? h === 14 : h < -170 && !even(h))));
   assert.ok(every(by(-20), (h, i) => (i < 128 ? h === 14 : even(h) === i < 131)));
-  assert.ok(every(by(-182, [key8(t)]), (h, i) => (i < 128 ? h === 14 : even(h) === i < 131)));
+  assert.ok(every(by(-182, [key8(t)]), (h, i, j) => (i < 128 ? h === 14 : i < 131 ? even(h) : i < 132 || (i < 135 && (j < 4 || j > N - 5)) ? h === -2 : !even(h))), 'and the rim of the lower ground (D2002)');
 });
 
 test('every coarser tile the composer asks for is named beforehand', () => {
@@ -204,8 +229,9 @@ test('three real tiles as the reference has them: the mouths of the Ganges at 90
   const bin = (n: string) => read(`../data/terrain/${n}.bin`);
   const all: EdgeData = { mends: readSeaMends(await bin('sea-mends')), northSea: null, southSea: await bin('pole-s-sea'), southLand: await bin('pole-s-land'), southInner: null, coast: southCoast(JSON.parse(readFileSync(new URL('../data/natural-earth/ne-10m.json', import.meta.url), 'utf8'))) };
   const m = all.mends!;
-  assert.deepEqual([m.depth.length / 100, m.islands.size, m.low.size], [30753, 750, 518]);
-  assert.ok(m.depth.every((d) => d < 0 && d > -7000) && m.weight.every((w) => w < 32) && m.index.filter((b) => b >= 0).length === 30753);
+  assert.deepEqual([m.depth.length / 100, m.islands.size, m.low.size, m.inland.size], [30790, 754, 526, 350]);
+  assert.ok([...m.inland].every((t) => m.low.has(t)));
+  assert.ok(m.depth.every((d) => d < 0 && d > -7000) && m.weight.every((w) => w < 32) && m.index.filter((b) => b >= 0).length === 30790);
   const places: Array<[string, [number, number, number], Array<[number, number, number]>]> = [
     ['bengal', [9, 384, 223], [[9, 384, 223], [8, 191, 111], [8, 191, 112], [8, 192, 111], [8, 192, 112]]],
     ['south-georgia', [9, 204, 348], [[9, 204, 348], [8, 101, 173], [8, 101, 174], [8, 102, 173], [8, 102, 174]]],

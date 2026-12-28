@@ -41,13 +41,19 @@ function spline(f: number, w: Float64Array, o: number): void {
 
 // ---- What a tile needs ----
 
-/** Whether a tile's land comes from Mapterhorn: beyond 59.2° N and 56° S, by the date line, and on the small islands. */
+/**
+ * Whether a tile's land comes from Mapterhorn: beyond 59.2° N and 39.9° S (where a row of zoom 8 begins), by the date
+ * line, on the small islands and where the old land is broken. (Of the old land that of Patagonia and Tierra del Fuego
+ * is the worst: rows of false islets, straight walls, channels closed; D2002.)
+ */
 export function trueLand(z: number, x: number, y: number, mends: SeaMends | null): boolean {
-  if (latOf(y, z) > 59.2 || latOf(y + 1, z) < -56) return true;
+  if (latOf(y, z) > 59.2 || latOf(y, z) < -39.9 || latOf(y + 1, z) < -56) return true;
   if (z < 8) return false;
   const k = z - 8, x8 = x >> k;
   return x8 === 0 || x8 === 255 || !!mends?.islands.has((y >> k) * 256 + x8);
 }
+/** Whether a tile lies by a dry basin (the Dead Sea, Qattara, the Caspian's steppe, Patagonia's): what is below the sea there is land. */
+export const byBasin = (z: number, x: number, y: number, mends: SeaMends | null): boolean => z >= 8 && !!mends?.low.has((y >> (z - 8)) * 256 + (x >> (z - 8)));
 /** Whether the old tile is used at all: beyond 60.5° N and 61° S nothing of it is. */
 export const usesOld = (z: number, y: number): boolean => { const t = latOf(y + 0.5 / N, z), b = latOf(y + 1 - 0.5 / N, z); return !(t < -61 || b > 60.5); };
 /** The shipped files a tile is made with, besides the mends (needed first: they say which islands are Mapterhorn's). */
@@ -237,7 +243,7 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
     for (; o < N * N; o++) { const v = a[o]; if (v < 0.5) break; out[o] = whole(v); }
     if (o === N * N) return out;
     // (And with sea in it, but no finer than the zoom the sea floor is read from: its own depth, as it is.)
-    if (z < 9 && !(z === 8 && (x8 === 1 || x8 === 254))) {
+    if (z < 9 && !(z === 8 && (x8 === 1 || x8 === 254 || byBasin(z, x, y, mends)))) {
       for (; o < N * N; o++) { const v = a[o]; out[o] = v >= 0.5 ? Math.max(1, whole(v)) : v < -0.5 ? Math.min(-1, whole(v)) & ~1 : -1; }
       return out;
     }
@@ -275,7 +281,7 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
     const inner = antarctic?.inner ? ss(-lat[j], 84.6, 85) : 0, q = antarctic ? farFrom(lat[j], WIDE) : 0, qi = inner > 0 ? farFrom(Math.min(lat[j], -84.41), INNER) : 0;
     for (let i = 0; i < N; i++, o++) {
       const old = a ? a[o] : 0, gone = mended && noLand[o] === 1;
-      let h = 0;
+      let h = gone ? -1 : 0;
       if (!theirs) { if (old >= 0.5 && !gone) h = Math.max(1, whole(old)); else if (old < -0.5 && !gone) low[o] = 1; }
       else {
         const m = P ? P[p0 + j * 2 * N + i] : 0;
@@ -289,13 +295,15 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
         } else {
           const own = Math.min(ownX[i], ownY[j]), first = by60 ? own > 0 : own >= 0.5;
           if (first ? m > 0.5 : old >= 0.5 && !gone) h = Math.max(1, whole(m > 0.5 && old > 0.5 && own < 1 ? old * (1 - own) + m * own : first ? m : old));
-          else if (!first && old < -0.5 && !gone) low[o] = 1;
+          // (Mapterhorn's sea is 0 m to the bit: what it has below that is land, Patagonia's dry basins, 109 m deep.)
+          else if ((first ? !!a && m < -0.5 : old < -0.5) && !gone) low[o] = 1;
         }
       }
       out[o] = h;
       if (h < 1) wet = true;
     }
   }
+  if (wet && byBasin(z, x, y, mends)) rims(low, out, mends!.inland.has(t8));
   if (wet) seaFloor(z, x, y, a, parts, data, mended, seam, island, low, lat, kn, ks, sin, cos, out);
   // (Without Mapterhorn: the old land as ever, but not under the ice sheets, where the old tiles have the rock beneath them.)
   if (asToday) for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o++) if (lat[j] < -60 || (lat[j] >= 59 && lat[j] < 84 && greenland(((x + (i + 0.5) / N) / n) * 360 - 180))) out[o] = MISSING;
@@ -304,6 +312,24 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
 const greenland = (lon: number): boolean => lon >= -74 && lon < -10;
 
 /** The sea floor on a tile's cells that are no land (0 in `out`), whole metres, odd where it is water for certain. */
+/**
+ * Round a dry basin the ground crosses 0 m, and what lies within half a metre of it was water: a dotted blue line round every
+ * basin (D2002). Between land and lower land (within four cells of both) it is ground too: `low` 2, two metres down and the
+ * coastline's to say. (At the tile's edge one of the two is enough: the other may lie beyond.) `inland`: no sea comes near,
+ * and all that lies at 0 m is ground.
+ */
+function rims(low: Uint8Array, out: Int16Array, inland: boolean): void {
+  const R = 4;
+  for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o++) {
+    if (out[o] !== 0 || low[o] !== 0) continue;
+    if (inland) { low[o] = 2; continue; }
+    const j0 = Math.max(0, j - R), j1 = Math.min(N - 1, j + R), i0 = Math.max(0, i - R), i1 = Math.min(N - 1, i + R), cut = j1 - j0 < 2 * R || i1 - i0 < 2 * R;
+    let land = false, under = false;
+    for (let q = j0; q <= j1 && !(land && under); q++) for (let p = i0, r = q * N + i0; p <= i1; p++, r++) if (out[r] >= 1) land = true; else if (low[r] === 1) under = true;
+    if (cut ? land || under : land && under) low[o] = 2;
+  }
+}
+
 function seaFloor(z: number, x: number, y: number, a: Heights | null, parts: TileParts, data: EdgeData, mended: boolean, seam: boolean, island: boolean, low: Uint8Array, lat: Float64Array, kn: Float64Array, ks: Float64Array, sin: Float64Array, cos: Float64Array, out: Int16Array): void {
   const n = 2 ** z, k = Math.max(0, z - 8), x8 = x >> k, beside = z >= 8 && (x8 === 1 || x8 === 254);
   // Zoom 8 knows as much of the sea floor as the finer zooms (made from the same data), without their squares of 0 m by every coast and
@@ -342,6 +368,7 @@ function seaFloor(z: number, x: number, y: number, a: Heights | null, parts: Til
       if (south) s = Math.min(s, -1) * (1 - s1) + polar(south, q, sin[i], cos[i]) * s1;
       // (A few metres below the sea where its floor lies far deeper is no low land: the old heights dip so beside steep shores, and over false shoals.)
       if (a && a[o] > -10 && s < -25 && keep < 1) sure = true;
+      if (low[o] === 2) { out[o] = -2; continue; }
       const depth = Math.min(-1, whole(s));
       out[o] = sure ? depth | 1 : depth & ~1;
     }
@@ -364,17 +391,18 @@ export function beyondRow(data: EdgeData, lat: number, sin: ArrayLike<number>, c
 /**
  * How a grid's cell is read between four of the tiles' pixels (`ax`, `ay`: how far east and south of the first): water
  * counts as 0 m beside land, so that the land is to the cell what it was before the sea had its depth; what is no land
- * has the depth of the water around it.
+ * has the depth of the water around it. `basin`: by a dry basin, where the ground crosses 0 m between land and lower land
+ * it is ground there too (elsewhere water, as it always was).
  */
-export function between(a: number, b: number, c: number, d: number, ax: number, ay: number): number {
+export function between(a: number, b: number, c: number, d: number, ax: number, ay: number, basin = false): number {
   const wa = (1 - ax) * (1 - ay), wb = ax * (1 - ay), wc = (1 - ax) * ay, wd = ax * ay;
   if (a >= 1 && b >= 1 && c >= 1 && d >= 1) return whole(a * wa + b * wb + c * wc + d * wd);
   const odd = (a & b & c & d) & 1;
   if (a < 0 && b < 0 && c < 0 && d < 0 && odd === ((a | b | c | d) & 1)) { const s = Math.min(-1, whole((a * wa + b * wb + c * wc + d * wd) / (wa + wb + wc + wd))); return odd ? s | 1 : s & ~1; }
-  return mixed(a, b, c, d, wa, wb, wc, wd);
+  return mixed(a, b, c, d, wa, wb, wc, wd, basin);
 }
 /** The same where land, water and low land meet (apart from `between`, which is called for every cell and must stay small). */
-function mixed(a: number, b: number, c: number, d: number, wa: number, wb: number, wc: number, wd: number): number {
+function mixed(a: number, b: number, c: number, d: number, wa: number, wb: number, wc: number, wd: number, basin: boolean): number {
   let h = 0, W = 0, D = 0, s = 0;
   if (a >= 1) h += a * wa; else { if (a === 0 || (a & 1) === 1) W += wa; else h += a * wa; if (a < 0) { D += wa; s += a * wa; } }
   if (b >= 1) h += b * wb; else { if (b === 0 || (b & 1) === 1) W += wb; else h += b * wb; if (b < 0) { D += wb; s += b * wb; } }
@@ -383,7 +411,7 @@ function mixed(a: number, b: number, c: number, d: number, wa: number, wb: numbe
   h = whole(h);
   if (h >= 1) return h;
   const depth = D > 0 ? Math.min(-1, whole(s / D)) : -1;
-  return W >= 0.5 || h === 0 ? depth | 1 : depth & ~1;
+  return W >= 0.5 || (h === 0 && !basin) ? depth | 1 : depth & ~1;
 }
 
 /** Cells of the finished grid this wide (metres) and narrower: close in. The coast is then the heights' own (terrain-gl.ts), and lies at 0 m. */

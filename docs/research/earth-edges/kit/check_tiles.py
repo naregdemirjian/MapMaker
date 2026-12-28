@@ -1,5 +1,5 @@
-"""Does the app's composer (src/terrain/edge-tiles.ts) say what the reference says (compose_tiles.py)? Some fifty tiles of zooms 6 to 12, each chosen
-for a rule: the blends at 60 N and S, the date line and the columns beside it, small islands, dry basins, low lands, the cracks at 90 E and W, the poles.
+"""Does the app's composer (src/terrain/edge-tiles.ts) say what the reference says (compose_tiles.py)? Some seventy tiles of zooms 6 to 12, each chosen
+for a rule: the blends at 60 N, 40 S and 60 S, the date line and the columns beside it, small islands, dry basins, low lands, land below the sea from Mapterhorn, the cracks at 90 E and W, the poles.
 usage: python3 -I check_tiles.py <repository> <a folder for tiles> [<place> ...]     (the network for tiles not there yet; about a minute)
 Writes the reference's tiles and the raw ones they are made of (as float32: Node reads no WebP) into <a folder for tiles>/check, then runs check_tiles.mts.
 With FIXTURES=<folder>: two of the tiles as test/fixtures keeps them (edge-tile-<place>.bin, the app's own format, 256 wide, whole metres): under each other
@@ -15,7 +15,8 @@ PLACES = [('greenland', 6, -40, 72), ('blend60', 6, 20, 60), ('oslo', 9, 10.6, 5
           ('marquesas', 11, -140.1, -8.9), ('south-georgia', 9, -36.5, -54.4), ('kerguelen', 9, 69.3, -49.4), ('macquarie', 10, 158.9, -54.6), ('dead-sea', 9, 35.5, 31.5), ('caspian', 9, 51.5, 45), ('qattara', 8, 27.5, 30), ('netherlands', 9, 4.9, 52.4), ('netherlands', 11, 4.9, 52.45),
           ('kanto', 10, 139.9, 35.5), ('bengal', 9, 90.0, 22.2), ('louisiana', 9, -90.05, 29.3), ('louisiana', 11, -90.05, 29.2), ('crack-deep', 10, 90.02, 5), ('ocean', 9, -150, 10), ('alps', 9, 8, 46.5), ('milford', 12, 167.9, -44.6), ('hormuz', 10, 56.4, 26.6),
           ('shore-7', 7, 139, 35), ('shore-6', 6, 172, -41), ('south-orkney', 6, -45, -60.6), ('south-orkney', 9, -45.5, -60.6), ('larsen', 7, -61, -67), ('ross', 6, 179, -78), ('ross-line', 8, -179.9, -77.5), ('mcmurdo', 9, 166.7, -77.8), ('inner', 7, 90, -84.9), ('queen-maud', 8, -170, -84.9),
-          ('shetland', 10, -60.5, -62.6), ('drake', 8, -65, -58), ('bouvet', 10, 3.4, -54.4), ('heard', 9, 73.5, -53.1), ('faroe', 9, -6.9, 62), ('hawaii', 9, -155.9, 19.9)]
+          ('shetland', 10, -60.5, -62.6), ('drake', 8, -65, -58), ('bouvet', 10, 3.4, -54.4), ('heard', 9, 73.5, -53.1), ('faroe', 9, -6.9, 62), ('hawaii', 9, -155.9, 19.9),
+          ('row-159', 8, -72.5, -40.2), ('row-159', 10, 175.3, -39.95), ('row-158', 9, 175.5, -39.85), ('patagonia-7', 7, -73, -42), ('magellan', 9, -72.6, -53.3), ('julian', 8, -68.35, -49.58), ('julian', 10, -68, -49.4), ('valdes', 9, -63.95, -42.65), ('gualicho', 10, -65.25, -40.4), ('turpan', 10, 89.3, 42.7), ('danakil', 10, 40.4, 14.1), ('danakil', 8, 40.4, 14.1), ('steppe', 9, 49, 47.6), ('steppe-n', 8, 49.9, 49.4), ('steppe-n', 9, 50.4, 49.4), ('eyre', 9, 137.2, -28.6), ('kutch', 9, 69.7, 23.9), ('yemen', 8, 50.4, 15.0), ('arabia', 8, 36.4, 29.03)]
 def where(z, lon, lat): n = 2 ** z; p = math.radians(lat); return int((lon + 180) / 360 * n), min(n - 1, max(0, int((1 - math.asinh(math.tan(p)) / math.pi) / 2 * n)))
 def fixture(name, z, x, y, out):                       # (made of the raw tiles in whole metres, and answered anew from those)
     plain, theirs, pil, used, N = ct.aws, ct.mapterhorn, ct.antarctic, set(), 256; whole = lambda a: None if a is None else np.floor(a + 0.5); k = z - 8; ct.antarctic = exact
@@ -57,5 +58,6 @@ if __name__ == '__main__':
     ct.antarctic = pil; lon = (np.arange(720) + 0.5) / 2 - 180; rows = [85.1, 86, 89.9, -85.1, -87, -89.9]; ct.beyond(*np.meshgrid(lon, rows)).astype('<i2').tofile(f'{out}/beyond.i16')
     # (How cells are read between pixels, and the shore: over a real tile with land, low land and sea, at odd places.)
     m = ct.tile(9, *where(9, 4.9, 52.4)); m.astype('<i2').tofile(f'{out}/cells.in.i16'); fy, fx = np.linspace(0, 255, 700), np.linspace(0, 255, 900); c = ct.cells(m, fy, fx); c.tofile(f'{out}/cells.i16'); ct.shoal(c, 100).tofile(f'{out}/shoal.i16')
+    m = ct.tile(10, *where(10, -68, -49.4)); m.astype('<i2').tofile(f'{out}/basin.in.i16'); ct.cells(m, fy, fx, True).tofile(f'{out}/basin.i16')          # (and by a dry basin)
     json.dump(dict(tiles=todo, beyond=rows), open(f'{out}/check.json', 'w')); print(len(L), 'tiles of the reference in', round(time.time() - t0), 's', flush=True)
     sys.exit(subprocess.call(['node', '--disable-warning=ExperimentalWarning', os.path.dirname(os.path.abspath(__file__)) + '/check_tiles.mts', repo, out]))
