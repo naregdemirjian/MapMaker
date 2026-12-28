@@ -45,6 +45,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - **28 December 2026, 14:43 UTC**: T2 (the Town tool) judged from its pictures and accepted; **step T6 (big cities)
   started in its own session** (brief `briefs/T6-big-cities.md`, with D8025's list in it). The main session ran the type
   check and the whole of `npm test` on what was joined (c8c3c557): 2,982 of 2,982.
+- **28 December 2026, 16:43 UTC**: L2 (a map of any size) judged from its pictures and accepted; **step L3 (more land
+  and water), the last of the look and land track, started in its own session** (brief `briefs/L3-more-land-and-water.md`).
+  For the towns track, from L2: an empty small map opens on Layout, not on the Town tool (to settle in T5 or T7).
 
 - **Towns track**: step T1 (the builder) built on 28 December (D8030 to D8032). **In the app**: Fill's panel
   has "On the land": the area is built by the town builder on the real ground (main streets found over the
