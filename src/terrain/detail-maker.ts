@@ -6,7 +6,7 @@
 // D357), so that the map is never held up by it; in tests and where no worker can be had, in place.
 import { detailBuilder, coarserNeed, ownTiles, terrariumHeights, tileLonLat, tileXY, TILE, type DetailNeed, type DetailGrid } from './detail.ts';
 import { decodeTerrain, inflateInBrowser, type ElevationGrid } from './grid.ts';
-import { coarseOf, composeTile, filesOf, southCoast, trueLand, usesOld, type EdgeData, type EdgeFile, type Heights } from './edge-tiles.ts';
+import { coarseOf, composeTile, filesOf, markShores, southCoast, trueLand, usesOld, type EdgeData, type EdgeFile, type Heights } from './edge-tiles.ts';
 import { readSeaMends } from './sea-mends.ts';
 import { tilesMissing } from './missing.ts';
 
@@ -209,6 +209,7 @@ export function heightLevels(grid: ElevationGrid): Float32Array[] {
     level = next; w = nw; h = nh;
     out.push(level);
   }
+  if ((grid as DetailGrid).shores) markShores(out[0], grid.data, grid.width, grid.height);
   return out;
 }
 

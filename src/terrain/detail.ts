@@ -139,6 +139,8 @@ export interface DetailGrid extends ElevationGrid {
   west: number; north: number; dLon: number; dLat: number; z: number; key: string;
   /** Every height from the tiles and the poles' own files (none kept from the bundled grid: no tile missing, nothing sculpted): fine enough to draw the coast close in (D176). */
   whole?: boolean;
+  /** (D2001) Close in on the Earth: its shores lie at 0 m (shoal), and its texture says which water lies by one (markShores). */
+  shores?: boolean;
   /**
    * (D279) The land's colours for the same cells (RGBA, row by row): a simulated planet's ground at 5 km, drawn in
    * place of its whole picture's colours inside the region; the alpha whether water standing there lies frozen.
@@ -282,7 +284,7 @@ export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => 
     }
     grid.whole = whole;
   };
-  const shore = (from: number, to: number) => { if (dLat * 111195 <= CLOSE_CELL) shoal(data, width, height, from, to); };
+  const shore = (from: number, to: number) => { if (dLat * 111195 <= CLOSE_CELL) { shoal(data, width, height, from, to); grid.shores = true; } };
   return { grid, rows, shore };
 }
 

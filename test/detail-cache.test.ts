@@ -148,6 +148,11 @@ test('a texture\'s heights made beforehand (D357): metres as floats, halved down
   assert.deepEqual([...levels[0]], [2, 6, 10, 14, 18, 22, 26, 30, 34, 38]);
   assert.deepEqual([...levels[1]], [14, 22], 'each the mean of the four under it');
   assert.deepEqual([...levels[2]], [18]);
+  // (D2001) Of the Earth's grids close in, the finest heights alone say besides how near a shore is.
+  const shore = { width: 5, height: 1, step: 1, shores: true, data: Int16Array.from([4, -11, -31, -31, -31]) } as unknown as ElevationGrid;
+  const [top, half] = heightLevels(shore);
+  assert.deepEqual([...top], [4, -10.25, -30.25, -30.25, -30.25]);
+  assert.deepEqual([...half], [-3.5, -31]);
 });
 
 test('a grid made with a tile missing is made again a minute later; one with every tile is kept as it is', async () => {

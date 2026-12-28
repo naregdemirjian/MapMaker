@@ -13,6 +13,7 @@ import { noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
 import { PALETTES, SEA_FROM_SPACE, rampUniform, LIGHT, lightFrom, SUN, EXAGGERATION, RICH_RELIEF, type TerrainLook } from '../terrain/look.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
+import { markShores } from '../terrain/edge-tiles.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
 import type { ProjectionName } from './camera.ts';
 
@@ -141,6 +142,8 @@ uniform float u_band;
 uniform sampler2D u_mask;
 uniform int u_useMask;
 uniform int u_closeCoast;
+// (D2001) Whether the finer grid's water says where it lies by a shore (DetailGrid's "shores").
+uniform int u_shores;
 uniform sampler2D u_override;
 uniform int u_useOverride;
 uniform sampler2D u_cover;
@@ -224,12 +227,21 @@ vec3 rampLand(float e) {
   return c;
 }
 
+// (D2001) Whether a cell of the Earth's finer heights is water for certain: an odd number below the sea (edge-tiles.ts;
+// what it stands above that number says how near a shore is: markShores there).
+bool isWater(float v) { return v < 0.0 && mod(-floor(v), 2.0) > 0.5; }
+float cellAt(sampler2D tex, vec2 size, vec2 su) { return texelFetch(tex, clamp(ivec2(floor(su * size)), ivec2(0), ivec2(size) - 1), 0).r; }
+// (What was read about a place on such a grid, over a cell or many, and the cell there: taken as level with the sea if it
+// lies below it, but where the cell is one of those that may be low land.)
+float levelled(float e, float v) { return e < 0.0 && (v > -0.5 || isWater(v)) ? 0.0 : e; }
+
 // The heights between the grid's cells: the smooth surface through the cells' own heights (a Catmull-Rom
 // patch over the sixteen cells around a place), and its slope: the height (kept within the four nearest
 // cells' heights, so a cliff raises no rim beside it), and the rise per cell eastward and southward. "round":
 // the grid goes round the planet (its columns wrap); a region's grid stops at its edges.
-// (D2001) "dry": its slope with all below the sea taken as level with it, and the highest of the sixteen.
-vec3 smoothHeight(sampler2D tex, vec2 size, vec2 su, bool round, out vec3 dry) {
+// (D2001) "dry": its slope with all below the sea taken as level with it, and the highest of the sixteen; "sure": with
+// those cells alone that are water for certain (asked for by "kinds": the Earth's finer heights have them).
+vec3 smoothHeight(sampler2D tex, vec2 size, vec2 su, bool round, bool kinds, out vec3 dry, out vec2 sure) {
   vec2 tc = su * size - 0.5;
   vec2 i0 = floor(tc), f = tc - i0, f2 = f * f, f3 = f2 * f;
   vec4 wx = 0.5 * vec4(-f3.x + 2.0 * f2.x - f.x, 3.0 * f3.x - 5.0 * f2.x + 2.0, -3.0 * f3.x + 4.0 * f2.x + f.x, f3.x - f2.x);
@@ -239,19 +251,22 @@ vec3 smoothHeight(sampler2D tex, vec2 size, vec2 su, bool round, out vec3 dry) {
   ivec2 n = ivec2(size), base = ivec2(i0) - 1;
   float h = 0.0, hx = 0.0, hy = 0.0, lo = 1e9, hi = -1e9;
   dry = vec3(0.0, 0.0, -1e5);
+  sure = vec2(0.0);
   for (int b = 0; b < 4; b++) {
     int y = clamp(base.y + b, 0, n.y - 1);
-    float r = 0.0, rx = 0.0, q = 0.0, qx = 0.0;
+    float r = 0.0, rx = 0.0, q = 0.0, qx = 0.0, k = 0.0, kx = 0.0;
     for (int a = 0; a < 4; a++) {
       int x = base.x + a;
       x = round ? x - n.x * int(floor(float(x) / float(n.x))) : clamp(x, 0, n.x - 1);
       float v = texelFetch(tex, ivec2(x, y), 0).r;
       r += wx[a] * v; rx += dx[a] * v;
       q += wx[a] * max(v, 0.0); qx += dx[a] * max(v, 0.0); dry.z = max(dry.z, v);
+      if (kinds && !isWater(v)) { k += wx[a] * v; kx += dx[a] * v; }
       if ((a == 1 || a == 2) && (b == 1 || b == 2)) { lo = min(lo, v); hi = max(hi, v); }
     }
     h += wy[b] * r; hx += wy[b] * rx; hy += dy[b] * r;
     dry.x += wy[b] * qx; dry.y += dy[b] * q;
+    sure.x += wy[b] * kx; sure.y += dy[b] * k;
   }
   return vec3(clamp(h, lo, hi), hx, hy);
 }
@@ -272,7 +287,9 @@ void gridAt(sampler2D tex, vec2 size, vec2 su, vec2 sgx, vec2 sgy, bool round, v
     du = (eE - eW) / (2.0 * foot.x); dv = (eS - eN) / (2.0 * foot.y);
   }
   if (closeIn > 0.0) {
-    vec3 none, sm = smoothHeight(tex, size, su, round, none);
+    vec3 none, sm;
+    vec2 no;
+    sm = smoothHeight(tex, size, su, round, false, none, no);
     e = mix(e, sm.x, closeIn); du = mix(du, sm.y * size.x, closeIn); dv = mix(dv, sm.z * size.y, closeIn);
   }
   dE = vec2(du, dv) / span;
@@ -293,8 +310,9 @@ float toned(float s, float scale) {
 // per radian eastward and southward) times what its own exaggeration has over the finer slopes' ("kF"): nothing
 // where the two distances are one (a grid drawn larger than its cells, and close in). "hollow": how far the place
 // lies below the mean of what surrounds it, as a slope exaggerated alike (above it: negative).
-// (D2001) "dry": both with all below the sea taken as level with it, and the highest of what was read.
-void boldAt(sampler2D tex, vec2 size, vec2 su, vec2 sgx, vec2 sgy, vec2 span, float eHere, float kF, float reach, out vec2 add, out float hollow, out vec4 dry) {
+// (D2001) "dry": both with all below the sea taken as level with it, and the highest of what was read; "sure": both with
+// that alone taken so that is water for certain ("kinds", see smoothHeight).
+void boldAt(sampler2D tex, vec2 size, vec2 su, vec2 sgx, vec2 sgy, vec2 span, float eHere, float kF, float reach, bool kinds, out vec2 add, out float hollow, out vec4 dry, out vec3 sure) {
   vec2 off = max((abs(sgx) + abs(sgy)) * reach, 1.0 / size);
   vec2 bx = sgx * reach, by = sgy * reach;
   float eW = textureGrad(tex, su - vec2(off.x, 0.0), bx, by).r, eE = textureGrad(tex, su + vec2(off.x, 0.0), bx, by).r;
@@ -306,6 +324,13 @@ void boldAt(sampler2D tex, vec2 size, vec2 su, vec2 sgx, vec2 sgy, vec2 span, fl
   vec4 d = max(vec4(eW, eE, eN, eS), vec4(0.0));
   dry = vec4(vec2((d.y - d.x) / (2.0 * off.x), (d.w - d.z) / (2.0 * off.y)) / span * max(kB - kF, 0.0),
     (0.25 * (d.x + d.y + d.z + d.w) - max(eHere, 0.0)) / dist * kB, max(max(eW, eE), max(eN, eS)));
+  sure = vec3(add, hollow);
+  if (kinds && min(min(eW, eE), min(eN, eS)) < 0.0) {
+    vec2 ox = vec2(off.x, 0.0), oy = vec2(0.0, off.y);
+    d = vec4(levelled(eW, cellAt(tex, size, su - ox)), levelled(eE, cellAt(tex, size, su + ox)), levelled(eN, cellAt(tex, size, su - oy)), levelled(eS, cellAt(tex, size, su + oy)));
+    sure = vec3(vec2((d.y - d.x) / (2.0 * off.x), (d.w - d.z) / (2.0 * off.y)) / span * max(kB - kF, 0.0),
+      (0.25 * (d.x + d.y + d.z + d.w) - levelled(eHere, cellAt(tex, size, su))) / dist * kB);
+  }
 }
 
 // (D357) A place on a region's grid (longitudes taken round to the region's side of the planet).
@@ -410,8 +435,10 @@ void main() {
   float closeIn = 1.0 - smoothstep(0.5, 1.0, max(cellsPerPx.x, cellsPerPx.y));
   float e = 0.0, dEdu = 0.0, dEdv = 0.0;
   // (D2001: the slopes with all below the sea taken as level with it, and the highest of what was read.)
-  // ("beside": how deep the sea is around the place.)
+  // ("sure": with that alone taken so that is water for certain, for the land's own light; "beside": how deep the sea is around the place.)
   vec3 dry = vec3(0.0, 0.0, -1e5);
+  bool kinds = inD && (u_closeCoast == 1 || u_mode <= 1);
+  vec2 sure = vec2(0.0);
   float beside = 0.0;
   if (closeIn < 1.0) {
     float eW, eE, eN, eS;
@@ -431,11 +458,19 @@ void main() {
     dEdu = (eE - eW) / (2.0 * foot.x); dEdv = (eS - eN) / (2.0 * foot.y);
     dry = vec3((max(eE, 0.0) - max(eW, 0.0)) / (2.0 * foot.x), (max(eS, 0.0) - max(eN, 0.0)) / (2.0 * foot.y), max(max(eW, eE), max(eN, eS)));
     beside = 0.25 * (min(eW, 0.0) + min(eE, 0.0) + min(eN, 0.0) + min(eS, 0.0));
+    if (kinds) {
+      vec2 fx = vec2(foot.x, 0.0), fy = vec2(0.0, foot.y);
+      float vW = cellAt(u_detail, u_detailTex, su - fx), vE = cellAt(u_detail, u_detailTex, su + fx), vN = cellAt(u_detail, u_detailTex, su - fy), vS = cellAt(u_detail, u_detailTex, su + fy);
+      sure = vec2((levelled(eE, vE) - levelled(eW, vW)) / (2.0 * foot.x), (levelled(eS, vS) - levelled(eN, vN)) / (2.0 * foot.y));
+    }
   }
   if (closeIn > 0.0) {
-    vec3 sd, sm = inD ? smoothHeight(u_detail, u_detailTex, su, false, sd) : smoothHeight(u_elev, u_tex, su, true, sd);
+    vec3 sd, sm;
+    vec2 ss;
+    sm = inD ? smoothHeight(u_detail, u_detailTex, su, false, kinds, sd, ss) : smoothHeight(u_elev, u_tex, su, true, false, sd, ss);
     e = mix(e, sm.x, closeIn); dEdu = mix(dEdu, sm.y * texN.x, closeIn); dEdv = mix(dEdv, sm.z * texN.y, closeIn);
     dry = vec3(mix(dry.xy, sd.xy * texN, closeIn), max(dry.z, sd.z));
+    sure = mix(sure, ss * texN, closeIn);
   }
   // (D621, planets-82) Toward the poles a column of the grid is narrower on the ground than a row (by the cosine of the
   // latitude). A planet's heights there hold nothing finer than a row (its cells are of even size), so a step of its
@@ -460,6 +495,7 @@ void main() {
   vec2 boldAdd = vec2(0.0);
   float hollow = 0.0;
   vec4 dryLook = vec4(0.0, 0.0, 0.0, -1e5), dryBold = dryLook;
+  vec3 sureLook = vec3(0.0), sureBold = vec3(0.0);
   // (D360) On a poster, slopes are measured across its own pixels (all its detail), and the part of them that lasts
   // across one of the screen's pixels is added with the exaggeration that distance earns (lookAdd): from afar it is
   // lit as the screen's picture. The bold shapes are then those of the screen's reach. (Never nested: posters are not.)
@@ -469,17 +505,18 @@ void main() {
   float kLook = looked ? max(1.0 / 6.0, sqrt(2.0 * max((abs(sgx.y) + abs(sgy.y)) * u_lookPx, 1.0 / texN.y) * span.y * R / 20000.0)) : kPx;
   if (looked) {
     float none;
-    if (inD) boldAt(u_detail, u_detailTex, su, sgx, sgy, span, e, kPx, u_lookPx, lookAdd, none, dryLook);
-    else boldAt(u_elev, u_tex, su, sgx, sgy, span, e, kPx, u_lookPx, lookAdd, none, dryLook);
+    if (inD) boldAt(u_detail, u_detailTex, su, sgx, sgy, span, e, kPx, u_lookPx, kinds, lookAdd, none, dryLook, sureLook);
+    else boldAt(u_elev, u_tex, su, sgx, sgy, span, e, kPx, u_lookPx, false, lookAdd, none, dryLook, sureLook);
   }
   if (rich) {
-    if (inD) boldAt(u_detail, u_detailTex, su, sgx, sgy, span, e, kLook, u_rich.z * u_lookPx, boldAdd, hollow, dryBold);
-    else boldAt(u_elev, u_tex, su, sgx, sgy, span, e, kLook, u_rich.z * u_lookPx, boldAdd, hollow, dryBold);
+    if (inD) boldAt(u_detail, u_detailTex, su, sgx, sgy, span, e, kLook, u_rich.z * u_lookPx, kinds, boldAdd, hollow, dryBold, sureBold);
+    else boldAt(u_elev, u_tex, su, sgx, sgy, span, e, kLook, u_rich.z * u_lookPx, false, boldAdd, hollow, dryBold, sureBold);
   }
   // (D2001) What the light changes by where the grid's sea is taken as level: see "calm" below.
   float eOwn = e, topOwn = max(dry.z, max(dryLook.w, dryBold.w));
-  vec2 calmD = dry.xy - vec2(dEdu, dEdv), calmL = dryLook.xy - lookAdd, calmB = dryBold.xy - boldAdd;
+  vec2 calmD = dry.xy - vec2(dEdu, dEdv), calmL = dryLook.xy - lookAdd, calmB = dryBold.xy - boldAdd, sureD = sure - vec2(dEdu, dEdv);
   float calmH = dryBold.z - hollow;
+  vec3 sureL = sureLook - vec3(lookAdd, 0.0), sureB = sureBold - vec3(boldAdd, hollow);
   // (D433) How much each nested grid shows at the place: the finer, the first under it, the second, and the whole picture.
   vec4 nestW = vec4(1.0, 0.0, 0.0, 0.0);
   vec2 uvU = vec2(0.0), gxU = vec2(0.0), gyU = vec2(0.0), uvV = vec2(0.0), gxV = vec2(0.0), gyV = vec2(0.0);
@@ -502,21 +539,22 @@ void main() {
       float eL = 0.0, ge, gm, gh, hL = 0.0;
       vec2 dL = vec2(0.0), lL = vec2(0.0), gd, ga, bL = vec2(0.0);
       vec4 no;
+      vec3 nor;
       if (sU > 0.0) {
         gridAt(u_under, u_underTex, uvU, gxU, gyU, false, u_underBox.zw, ge, gd, gm);
         eL += sU * ge; dL += sU * gd; lL += sU * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
-        if (rich) { boldAt(u_under, u_underTex, uvU, gxU, gyU, u_underBox.zw, ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), u_rich.z, ga, gh, no); bL += sU * ga; hL += sU * gh; }
+        if (rich) { boldAt(u_under, u_underTex, uvU, gxU, gyU, u_underBox.zw, ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), u_rich.z, false, ga, gh, no, nor); bL += sU * ga; hL += sU * gh; }
       }
       if (sV > 0.0) {
         gridAt(u_under2, u_under2Tex, uvV, gxV, gyV, false, u_under2Box.zw, ge, gd, gm);
         eL += sV * ge; dL += sV * gd; lL += sV * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
-        if (rich) { boldAt(u_under2, u_under2Tex, uvV, gxV, gyV, u_under2Box.zw, ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), u_rich.z, ga, gh, no); bL += sV * ga; hL += sV * gh; }
+        if (rich) { boldAt(u_under2, u_under2Tex, uvV, gxV, gyV, u_under2Box.zw, ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), u_rich.z, false, ga, gh, no, nor); bL += sV * ga; hL += sV * gh; }
       }
       if (sB > 0.0) {
         if (inD) {
           gridAt(u_elev, u_tex, uv, gx, gy, true, vec2(2.0 * PI, PI), ge, gd, gm);
           eL += sB * ge; dL += sB * gd; lL += sB * gd * max(1.0 / 6.0, sqrt(gm / 20000.0));
-          if (rich) { boldAt(u_elev, u_tex, uv, gx, gy, vec2(2.0 * PI, PI), ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), u_rich.z, ga, gh, no); bL += sB * ga; hL += sB * gh; }
+          if (rich) { boldAt(u_elev, u_tex, uv, gx, gy, vec2(2.0 * PI, PI), ge, max(1.0 / 6.0, sqrt(gm / 20000.0)), u_rich.z, false, ga, gh, no, nor); bL += sB * ga; hL += sB * gh; }
         } else { eL += sB * eP; dL += sB * dP; lL += sB * dP * kP; bL += sB * boldAdd; hL += sB * hollow; }
       }
       e = mix(eL, eP, wD); dN = mix(dL, dP, wD); lit = mix(lL, dP * kP, wD);
@@ -529,8 +567,8 @@ void main() {
   // Where sculpting changed the terrain (D98), the terrain's own coast, whatever the coastline says.
   float over = u_useOverride == 1 ? texture(u_override, uv).r : 0.0;
   float h = e;
-  // (Close in on the finer heights, D176: how much of the pixel is land as they say, or -1.)
-  float closeA = -1.0;
+  // (Close in on the finer heights, D176: how much of the pixel is land as they say, or -1. D2001: and how near a shore is, 1 beside it.)
+  float closeA = -1.0, near = 0.0;
   if (u_useMask == 1) {
     bool onLand = texelFetch(u_mask, ivec2(dev), 0).a > 0.5;
     float byLine = onLand ? max(e, 0.5) : min(e, -0.5);
@@ -545,7 +583,8 @@ void main() {
       float w00 = texelFetch(u_detail, clamp(i0, ivec2(0), top), 0).r, w10 = texelFetch(u_detail, clamp(i0 + ivec2(1, 0), ivec2(0), top), 0).r;
       float w01 = texelFetch(u_detail, clamp(i0 + ivec2(0, 1), ivec2(0), top), 0).r, w11 = texelFetch(u_detail, clamp(i0 + ivec2(1, 1), ivec2(0), top), 0).r;
       vec4 L = vec4(w00, w10, w01, w11);
-      vec4 unsure = vec4(lessThan(L, vec4(-0.75))) * vec4(greaterThan(L, vec4(-500.0))) * vec4(lessThan(mod(floor(vec4(0.5) - L), 2.0), vec4(0.5)));
+      if (u_shores == 1) { vec4 s = min(fract(L) / 0.75 + vec4(greaterThan(L, vec4(0.5))), 1.0); near = mix(mix(s.x, s.y, fr.x), mix(s.z, s.w, fr.x), fr.y); }
+      vec4 unsure = vec4(lessThan(L, vec4(-0.75))) * vec4(greaterThan(L, vec4(-500.0))) * vec4(lessThan(mod(-floor(L), 2.0), vec4(0.5)));
       L = mix(sign(L - 0.5), vec4(1.0), onLand ? unsure : vec4(0.0));
       float land = mix(mix(L.x, L.y, fr.x), mix(L.z, L.w, fr.x), fr.y);
       byLine = onLand && e < -0.75 && land > 0.0 ? max(e, 0.5) : e - 0.5;
@@ -562,11 +601,17 @@ void main() {
   // depth's all the same. Where the coastline draws the shore, the sea is drawn first, all of it: mode 0.)
   float seaA = closeA >= 0.0 ? 1.0 - closeA : u_mode == 0 && inD ? 1.0 : 0.0;
   if (seaA > 0.0) {
-    float calm = nestW.x * seaA * (eOwn < 0.0 ? 1.0 - smoothstep(0.0, 0.6, topOwn / eOwn) : 1.0);
+    float calm = nestW.x * seaA * max(near, eOwn < 0.0 ? 1.0 - smoothstep(0.0, 0.6, topOwn / eOwn) : 1.0);
     dEdu += calm * calmD.x; dEdv += calm * calmD.y; lit += calm * kPx * calmD / span;
     lookAdd += calm * calmL; boldAdd += calm * calmB; hollow += calm * calmH;
     // (And specks of land the coastline does not have, the old heights' false islands in a fjord, take the depth beside them.)
     if (closeA < 0.0) h = min(h, beside * nestW.x * smoothstep(-1.0, 0.0, eOwn));
+  }
+  // (So is the land's own edge beside water that is certain: where the old heights had 0 m for the sea the land looks as it always did.)
+  float landS = kinds && u_mode != 0 ? nestW.x * (closeA >= 0.0 ? closeA : 1.0) : 0.0;
+  if (landS > 0.0) {
+    dEdu += landS * sureD.x; dEdv += landS * sureD.y; lit += landS * kPx * sureD / span;
+    lookAdd += landS * sureL.xy; boldAdd += landS * sureB.xy; hollow += landS * sureB.z;
   }
   float rel = h - u_seaLevel;
   // (A world with no sea, D271: its lowest ground lies at the level the heights are against, and is no shore.)
@@ -708,7 +753,7 @@ void main() {
   outColor = vec4(col, 1.0);
 }`;
 
-const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_coverOver', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_colourFade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_underColour', 'u_useUnderColour', 'u_under2Colour', 'u_useUnder2Colour', 'u_nestHard', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone', 'u_lookPx', 'u_evenCells'] as const;
+const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_shores', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_coverOver', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_colourFade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_underColour', 'u_useUnderColour', 'u_under2Colour', 'u_useUnder2Colour', 'u_nestHard', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone', 'u_lookPx', 'u_evenCells'] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
 
@@ -859,10 +904,14 @@ class TerrainGL {
       level = next; w = nw; h = nh;
     };
     while (w > this.max || h > this.max) halve();
+    // (D2001: the finest alone say how near a shore is, as heightLevels has it.)
+    const shores = !!(grid as DetailGrid).shores && level.length === grid.data.length;
+    if (shores) markShores(level, grid.data, w, h);
     let lv = 0;
     for (;;) {
       gl.texImage2D(gl.TEXTURE_2D, lv, this.exact ? gl.R32F : gl.R16F, w, h, 0, gl.RED, gl.FLOAT, level);
       if (w === 1 && h === 1) break;
+      if (shores && lv === 0) for (let k = 0; k < level.length; k++) level[k] = grid.data[k] * grid.step;
       halve();
       lv++;
     }
@@ -1076,6 +1125,7 @@ class TerrainGL {
     gl.uniform1i(u.u_mask, 1);
     gl.uniform1i(u.u_useMask, sea.mask ? 1 : 0);
     gl.uniform1i(u.u_closeCoast, sea.mask && sea.close && detail?.whole ? 1 : 0);
+    gl.uniform1i(u.u_shores, detail?.shores ? 1 : 0);
     gl.uniform1i(u.u_override, 2);
     gl.uniform1i(u.u_useOverride, over ? 1 : 0);
     gl.uniform1i(u.u_cover, 3);
