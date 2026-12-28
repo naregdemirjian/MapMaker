@@ -138,8 +138,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   numbers); new cities start on Ease; the ground is evened before the sketch and the roads, kept as a layer with the
   city (rows `<map>#ground@ease<f>.<city>`), added where heights are read, never written into the land; taken out with the
   city. Code: `src/domain/flat-ease.ts` (the evening, pure), `flat-town-ground.ts` (what the plan asks of the ground),
-  the layer in `flat-ground.ts`, `components/FlatTownGround.tsx`. **Not done yet**: the layer's own tests, the look in the
-  app and the numbers, pictures, streets level across close in (piece 5), the entry.
+  the layer in `flat-ground.ts`, `components/FlatTownGround.tsx`. Tests `test/flat-ease.test.ts`, `test/flat-town-ground.test.ts`; pictures side by side
+  `trials/T4/`, made by `kit/t4.mjs`. On the city of 42 km the streets too steep went from 5,457 km to 60 km. **Left out**: streets
+  level across and rows on terraces close in (two tries, neither looked right). **Not done yet**: kept maps compared, the
+  whole checks, the entry, the join.
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
   warning and cannot be opened again** (the project is read as one text; the edge is about 10.9 million plain
