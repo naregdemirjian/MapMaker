@@ -64,18 +64,20 @@ export type Stop = [number, string];
  * goes with the map's own dark style (its sea is the map's ocean colour at 3,000 m); "Atlas" is the
  * light green-to-brown of printed atlases; "Satellite" takes the land's colours from its land cover
  * (`cover`, D100: Earth's from Natural Earth I, a planet's from its biomes), its ramp standing in
- * until the cover is there.
+ * until the cover is there. (D2001) `glaciers`: on the Earth of today, its mapped ice lies over the land's ramp.
  */
-export const PALETTES: Record<TerrainPalette, { name: string; sea: Stop[]; land: Stop[]; cover?: true; own?: true }> = {
+export const PALETTES: Record<TerrainPalette, { name: string; sea: Stop[]; land: Stop[]; cover?: true; own?: true; glaciers?: true }> = {
   natural: {
     name: 'Natural (goes with the dark map)',
     sea: [[-11000, '#071624'], [-6000, '#0c2335'], [-3000, '#14324a'], [-1000, '#1a3f5b'], [-200, '#22506f'], [0, '#2d6283']],
     land: [[0, '#3c4d3a'], [300, '#4a5a3e'], [1000, '#5e6144'], [2000, '#6f664c'], [3000, '#7d7464'], [4500, '#968f86'], [6000, '#bdbab4'], [8000, '#e4e3e0']],
+    glaciers: true,
   },
   atlas: {
     name: 'Atlas (light, as in printed atlases)',
     sea: [[-11000, '#2f5f92'], [-6000, '#4a80b5'], [-3000, '#6ea2d0'], [-1000, '#8cbbe0'], [-200, '#a9d2ec'], [0, '#c8e6f6']],
     land: [[0, '#9fc58b'], [200, '#c3d99b'], [500, '#e6e0a8'], [1000, '#ddc58b'], [2000, '#c49c6e'], [3000, '#a7826a'], [4500, '#b9aea8'], [6500, '#f6f4f2']],
+    glaciers: true,
   },
   satellite: {
     name: 'Satellite (forests, grassland, deserts and ice)',

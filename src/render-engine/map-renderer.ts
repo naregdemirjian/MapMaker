@@ -2429,7 +2429,8 @@ export class MapRenderer {
     const look = terrain.look ?? DEFAULT_TERRAIN_LOOK;
     // (The sea's picture takes the cover too where the Earth is drawn as photographed, D138: its sea is the photograph's;
     // and where the cover says which of a planet's seas lie frozen, D271: their ice is drawn over them.)
-    const coverOf = PALETTES[look.palette].cover ? terrain.cover ?? null : null;
+    // (D2001: and the Earth's mapped ice, laid over the land's colours by height.)
+    const coverOf = PALETTES[look.palette].cover || (PALETTES[look.palette].glaciers && terrain.cover?.over) ? terrain.cover ?? null : null;
     const cover = kind === 'land' || kind === 'both' || (kind === 'sea' && ((look.photo && coverOf?.photo) || coverOf?.ice)) ? coverOf : null;
     const out = this.terrainPictures.image(terrain.grid, terrain.key, look, kind, frame, part, sea, terrain.override ?? null, cover, kind === 'override' ? null : terrain.detail ?? null, cover ? terrain.photo ?? null : null, kind === 'override' ? null : terrain.nest ?? null);
     if (!out) return;

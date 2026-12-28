@@ -147,6 +147,9 @@ uniform sampler2D u_cover;
 uniform int u_useCover;
 // (D271) 1 where the cover's alpha says how much of the sea lies frozen: ice is drawn over it.
 uniform int u_coverIce;
+// (D2001) 1 where the cover, and the finer grids' own colours, lie over the land's colour by height as far as their
+// alpha says (the Earth's mapped ice in the looks that colour by height), not in its place.
+uniform int u_coverOver;
 // (D271) 1 for a world with no sea: all of it land, whatever its heights against the sea's level.
 uniform int u_dry;
 uniform vec2 u_coverTex;
@@ -324,11 +327,12 @@ float whole(vec2 u, vec2 size) {
 
 // (D433) A nested grid's colours at a place, as much as it shows there ("w"), added to "lN" and its frozen sea's share
 // to "iN": its own where it has colours ("has"), else those under it all ("land", "ice": the whole picture's cover).
-// (D4011: "come", how far its own colours have come in over those.)
-void nestColour(sampler2D tex, bool has, float come, vec2 u, vec2 gxu, vec2 gyu, float w, vec3 land, float ice, inout vec3 lN, inout float iN) {
+// (D4011: "come", how far its own colours have come in over those. D2001: "bare", the land's colour by height alone.)
+void nestColour(sampler2D tex, bool has, float come, vec2 u, vec2 gxu, vec2 gyu, float w, vec3 land, vec3 bare, float ice, inout vec3 lN, inout float iN) {
   if (w <= 0.0) return;
   if (!has) { lN += w * land; iN += w * ice; return; }
   vec4 c = textureGrad(tex, u, gxu, gyu);
+  if (u_coverOver == 1) { lN += w * mix(land, mix(bare, c.rgb, c.a), come); return; }
   if (come < 1.0) { lN += w * mix(land, c.rgb, come); iN += w * mix(ice, smoothstep(0.35, 0.65, c.a), come); return; }
   lN += w * c.rgb; iN += w * smoothstep(0.35, 0.65, c.a);
 }
@@ -603,7 +607,7 @@ void main() {
     return;
   }
   // The land's colour: from its land cover in the satellite look (D100), else by its height.
-  vec3 land = rampLand(max(rel, 0.0));
+  vec3 land = rampLand(max(rel, 0.0)), bare = land;
   // (And over a frozen sea, its ice: D271.)
   float seaIce = 0.0;
   if (u_useCover == 1 && (u_mode != 0 || u_coverIce == 1)) {
@@ -611,7 +615,7 @@ void main() {
     float coverClose = 1.0 - smoothstep(0.5, 1.0, max(coverPerPx.x, coverPerPx.y));
     vec4 cv = coverClose < 1.0 ? textureGrad(u_cover, uv, gx, gy) : vec4(0.0);
     if (coverClose > 0.0) cv = mix(cv, smoothCover(uv), coverClose);
-    if (u_mode != 0) land = cv.rgb;
+    if (u_mode != 0) land = u_coverOver == 1 ? mix(bare, cv.rgb, cv.a) : cv.rgb;
     if (u_coverIce == 1) seaIce = smoothstep(0.35, 0.65, cv.a);
   }
   // (Inside the finer grid's region, its own colours where it has them, D279.)
@@ -619,15 +623,15 @@ void main() {
     // (D433) Nested, each grid's own colours where it shows, blended as its heights are; the cover's under them all.
     vec3 lN = vec3(0.0);
     float iN = 0.0;
-    nestColour(u_detailColour, inD && u_useDetailColour == 1, u_colourFade.x, uvD, gxD, gyD, nestW.x, land, seaIce, lN, iN);
-    nestColour(u_underColour, u_useUnderColour == 1, u_colourFade.y, uvU, gxU, gyU, nestW.y, land, seaIce, lN, iN);
-    nestColour(u_under2Colour, u_useUnder2Colour == 1, u_colourFade.z, uvV, gxV, gyV, nestW.z, land, seaIce, lN, iN);
-    nestColour(u_underColour, false, 1.0, uvU, gxU, gyU, nestW.w, land, seaIce, lN, iN);
+    nestColour(u_detailColour, inD && u_useDetailColour == 1, u_colourFade.x, uvD, gxD, gyD, nestW.x, land, bare, seaIce, lN, iN);
+    nestColour(u_underColour, u_useUnderColour == 1, u_colourFade.y, uvU, gxU, gyU, nestW.y, land, bare, seaIce, lN, iN);
+    nestColour(u_under2Colour, u_useUnder2Colour == 1, u_colourFade.z, uvV, gxV, gyV, nestW.z, land, bare, seaIce, lN, iN);
+    nestColour(u_underColour, false, 1.0, uvU, gxU, gyU, nestW.w, land, bare, seaIce, lN, iN);
     if (u_mode != 0) land = lN;
     if (u_coverIce == 1) seaIce = iN;
   } else if (inD && u_useDetailColour == 1) {
     vec4 dv = textureGrad(u_detailColour, uvD, gxD, gyD);
-    if (u_mode != 0) land = dv.rgb;
+    if (u_mode != 0) land = u_coverOver == 1 ? mix(bare, dv.rgb, dv.a) : dv.rgb;
     if (u_coverIce == 1) seaIce = smoothstep(0.35, 0.65, dv.a);
   }
   vec3 water = rampSea(min(rel, 0.0));
@@ -670,7 +674,7 @@ void main() {
   outColor = vec4(col, 1.0);
 }`;
 
-const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_colourFade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_underColour', 'u_useUnderColour', 'u_under2Colour', 'u_useUnder2Colour', 'u_nestHard', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone', 'u_lookPx', 'u_evenCells'] as const;
+const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_coverOver', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_colourFade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_underColour', 'u_useUnderColour', 'u_under2Colour', 'u_useUnder2Colour', 'u_nestHard', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone', 'u_lookPx', 'u_evenCells'] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
 
@@ -684,7 +688,7 @@ class TerrainGL {
   /** The finer grids' textures (D101), the last few: let go explicitly as the view moves on. */
   private details: Array<{ grid: DetailGrid; tex: WebGLTexture }> = [];
   /** (D279) The finer grids' colours' textures, the last few. */
-  private detailColours: Array<{ grid: DetailGrid; tex: WebGLTexture }> = [];
+  private detailColours: Array<{ grid: DetailGrid; colour: Uint8Array; tex: WebGLTexture }> = [];
   /** The Earth as photographed (D138): the whole planet's picture, and the last few regions' (let go as the view moves on). */
   private worlds = new WeakMap<object, WebGLTexture>();
   private photos: Array<{ key: string; tex: WebGLTexture }> = [];
@@ -750,7 +754,8 @@ class TerrainGL {
 
   /** A finer grid's colours as a texture (D279), made once; older ones are deleted. */
   private detailColourTexture(grid: DetailGrid): WebGLTexture {
-    const at = this.detailColours.findIndex((d) => d.grid === grid);
+    // (D2001: and the colours it wears now: the Earth's grids wear one picture in the satellite colours, another in the looks by height.)
+    const at = this.detailColours.findIndex((d) => d.grid === grid && d.colour === grid.colour);
     // (D433: the one used last is kept longest, as the heights' are: a picture may be drawn with three at once.)
     if (at >= 0) { const have = this.detailColours.splice(at, 1)[0]; this.detailColours.push(have); return have.tex; }
     const gl = this.gl, tex = gl.createTexture()!;
@@ -774,7 +779,7 @@ class TerrainGL {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    this.detailColours.push({ grid, tex });
+    this.detailColours.push({ grid, colour: grid.colour!, tex });
     while (this.detailColours.length > 4) gl.deleteTexture(this.detailColours.shift()!.tex);
     return tex;
   }
@@ -1042,6 +1047,7 @@ class TerrainGL {
     gl.uniform1i(u.u_cover, 3);
     gl.uniform1i(u.u_useCover, cover ? 1 : 0);
     gl.uniform1i(u.u_coverIce, cover?.ice ? 1 : 0);
+    gl.uniform1i(u.u_coverOver, cover?.over ? 1 : 0);
     gl.uniform1i(u.u_dry, noSeaAt(grid, sea.level) ? 1 : 0);
     const coverSize = cover ? this.coverSizes.get(cover.pixels) ?? [cover.width, cover.height] : [1, 1];
     gl.uniform2f(u.u_coverTex, coverSize[0], coverSize[1]);

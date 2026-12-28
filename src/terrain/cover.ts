@@ -23,6 +23,8 @@ export interface TerrainCover {
   ice?: boolean;
   /** (D290) Its colours are the ground's own as seen from space: the relief on them is lit by the land's true slopes, not exaggerated. */
   trueLight?: boolean;
+  /** (D2001) Laid over the land's colours by height as far as its alpha says (the Earth's mapped ice), not in their place. */
+  over?: boolean;
 }
 
 export const EARTH_COVER_KEY = 'earth-cover-4096';
@@ -58,6 +60,23 @@ export function loadEarthMapColour(url = 'data/terrain/earth-mapcolour-8192.webp
     earthOwn.catch(() => { earthOwn = null; });
   }
   return earthOwn;
+}
+
+export const EARTH_ICE_KEY = 'earth-ice-4096';
+let earthIce: Promise<TerrainCover> | null = null;
+
+/** (D2001) The Earth's lasting ice as it is mapped, laid over the land in the looks that colour it by its height (docs/research/earth-edges), loaded once. */
+export function loadEarthIce(url = 'data/terrain/earth-ice-4096.webp'): Promise<TerrainCover> {
+  if (!earthIce) {
+    earthIce = (async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("The Earth's ice could not be loaded.");
+      const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      return { width: bitmap.width, height: bitmap.height, pixels: bitmap, key: EARTH_ICE_KEY, over: true };
+    })();
+    earthIce.catch(() => { earthIce = null; });
+  }
+  return earthIce;
 }
 
 const kept = new Map<string, TerrainCover | 'working'>();

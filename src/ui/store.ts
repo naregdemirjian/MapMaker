@@ -36,7 +36,7 @@ import { planetTerrain } from '../terrain/planet-cache.ts';
 import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
 import { ownRock } from './mapcolour-source.ts';
 import { ReliefColouring } from './relief-colouring.ts';
-import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, coverMade, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
+import { loadEarthCover, loadEarthMapColour, loadEarthIce, coverSoon, coverAt, coverMade, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { landClimateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
 import type { EffectItem } from '../render-engine/effects-catalogue.ts';
@@ -1324,6 +1324,9 @@ export class AppStore {
   /** (Map Studio, D4003) The Earth's land in the software's own colours, once loaded. */
   earthMapColour: TerrainCover | null = null;
   private mapColourLoading = false;
+  /** (D2001) The Earth's mapped ice, for the looks that colour the land by its height, once loaded. */
+  earthIce: TerrainCover | null = null;
+  private iceLoading = false;
   private coverLoading = false;
   // ---- star maps: the workspace's own state (never saved in the project)
   starMode: StarMode = 'stars';
@@ -1819,6 +1822,16 @@ export class AppStore {
     // Coloured by the climate models (D169), once worked out (the simple colours meanwhile).
     if (terrainLook(space)?.climate) return this.quickCoverFor(params, radiusKm, ground) ?? simple;
     return simple;
+  }
+
+  /** (D2001) The Earth's mapped ice, laid over its land in the looks that colour it by its height, if ready (loaded on first use); null for any other world. */
+  earthIceOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): TerrainCover | null {
+    if (terrainSourceOf(space) !== 'earth') return null;
+    if (!this.earthIce && !this.iceLoading) {
+      this.iceLoading = true;
+      loadEarthIce().then((c) => { this.iceLoading = false; this.set({ earthIce: c }); }, (e: Error) => { this.iceLoading = false; this.toast(e.message, 'error'); });
+    }
+    return this.earthIce;
   }
 
   /**

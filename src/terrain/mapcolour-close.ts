@@ -1,23 +1,31 @@
 // Satellite colours close in (Map Studio, D4004): the land's colour from the fine heights. From afar the Earth's
 // finished picture is drawn (D4003). Where the map has finer heights (D101), each of their cells is coloured here by
 // the same rule (src/terrain/mapcolour.ts) from its parts on the shipped cells of 4.9 km (the open land's colour, the
-// woods' colour and share, the plants' density, the lasting ice, the snow line) and from the cell's own height and
-// slope: woods end at the tree line and keep to the slopes, then mountain meadow, bare rock, lasting snow above the
-// snow line. Only what the heights and the data say: no grain, no texture.
+// woods' colour and share, the plants' density, the snow line) and from the cell's own height and slope: woods end at
+// the tree line and keep to the slopes, then mountain meadow, bare rock, lasting snow above the snow line; and over it
+// the glaciers and ice sheets as they are mapped (D2001, ice.ts). Only what the heights and the data say: no grain, no texture.
 import type { DetailGrid } from './detail.ts';
 import { edgeTone, landColour, moistureOf, snowCover, warmTone, EDGE_DRAWN } from './mapcolour.ts';
 import { landTable, smoothLift, CLIMATE_N, TABLE_N } from './mapcolour-climate.ts';
 import { EXAGGERATION, RICH_RELIEF } from './look.ts';
+import { iceAlone, iceFar, iceOn, iceTone } from './ice.ts';
 
 /** The rule's parts over a region, on cells of `d` degrees from its north-west corner (bytes, row by row). */
 export interface LandPatch {
   west: number; north: number; d: number; width: number; height: number;
   /** The open land's colour and the woods' colour (three bytes a cell). */
   open: Uint8Array; woods: Uint8Array;
-  /** The woods' share, the lasting ice's share, the plants' density (0 to 255), and the snow line (25 m a step). */
+  /** The woods' share, the lasting ice's share (of the far picture's data; close in `glaciers`), the plants' density (0 to 255), and the snow line (25 m a step). */
   share: Uint8Array; ice: Uint8Array; plants: Uint8Array; snowLine: Uint8Array;
   /** (D4007) The woods' share on finer cells from the same corner, where there is one: used in place of `share`. */
   fine?: { d: number; width: number; height: number; data: Uint8Array };
+  /**
+   * (D2001) The ice as it is mapped, on finer cells from the same corner, where there is any: its share, two cells
+   * across and four down for each of this many cells of `d` degrees; how bare it lies, one across and two down.
+   */
+  glaciers?: { d: number; width: number; height: number; share: Uint8Array; bare: Uint8Array };
+  /** (D2001) The mapped ice alone is wanted (the other parts left empty), for the looks that colour the land by its height: its tone, its share in the alpha. */
+  alone?: boolean;
   /** (D4009) An invented planet's patch: its own climate on these cells, in place of the Earth's parts above (left empty). */
   climate?: ClimateCells;
 }
@@ -45,6 +53,9 @@ export function treeLine(lat: number): number {
   for (let i = 1; i < TREE_LAT.length; i++) if (a <= TREE_LAT[i]) return TREE_M[i - 1] + ((TREE_M[i] - TREE_M[i - 1]) * (a - TREE_LAT[i - 1])) / (TREE_LAT[i] - TREE_LAT[i - 1]);
   return 0;
 }
+
+/** (D2001) Antarctica's bare rock (nothing grows there: the ground is the data's own open colour, darker where it is thin). */
+const POLAR_ROCK = [0x6f / 255, 0x65 / 255, 0x57 / 255];
 
 /** A patch made `n` times finer, smoothly (cubic B-spline: no creases, no overshoot). */
 export function finerPatch(p: LandPatch, n: number): LandPatch {
@@ -78,7 +89,7 @@ export function finerPatch(p: LandPatch, n: number): LandPatch {
   // (D4009) A planet's climate: its cells alone.
   if (p.climate) return { ...p, d: p.d / n, width: W, height: H, climate: { ...p.climate, data: upOf(p.climate.data, CLIMATE_N, p.width, p.height, n) } };
   return { west: p.west, north: p.north, d: p.d / n, width: W, height: H, open: up(p.open, 3), woods: up(p.woods, 3), share: up(p.share, 1), ice: up(p.ice, 1), plants: up(p.plants, 1), snowLine: up(p.snowLine, 1),
-    ...(f ? { fine: m === 1 ? f : { d: f.d / m, width: f.width * m, height: f.height * m, data: upOf(f.data, 1, f.width, f.height, m) } } : {}) };
+    ...(f ? { fine: m === 1 ? f : { d: f.d / m, width: f.width * m, height: f.height * m, data: upOf(f.data, 1, f.width, f.height, m) } } : {}), ...(p.glaciers ? { glaciers: p.glaciers } : {}) };
 }
 
 /** How many times finer a patch is worth making for a grid: to the grid's own cells, four times at most, the whole kept small. */
@@ -88,7 +99,95 @@ export function finerFor(p: LandPatch, g: { dLon: number }): number {
   return n;
 }
 
+/** (D2001) A height as the Earth's land sees it: water known as such (an odd number below 0, edge-tiles.ts) lies at 0 m, whatever its depth, else every shore would be a cliff. */
+const dry = (h: number): number => (h < 0 && (h & 1) === 1 ? 0 : h);
+/** Heights with that done (in place). */
+export function dryHeights<A extends { length: number; [i: number]: number }>(data: A): A {
+  for (let i = 0; i < data.length; i++) { const h = data[i]; if (h < 0 && (h & 1) === 1) data[i] = 0; }
+  return data;
+}
+
+/**
+ * (D2001) The cells around a place and their weights, into `at` and `w` from `o` (`taps` of them): the smooth curve
+ * through the cells' own values (Catmull-Rom); where the place is `s` cells wide, the mean of it over that width.
+ */
+const partsOf = (s: number) => Math.max(1, Math.ceil(s - 0.1)), tapsFor = (s: number) => { const m = partsOf(s); return m > 1 ? 4 + m : 4; };
+function tapsAt(u: number, s: number, size: number, at: Int32Array, w: Float32Array, o: number): void {
+  const m = partsOf(s), taps = tapsFor(s), first = Math.floor(u - (s * (m - 1)) / (2 * m)) - 1;
+  for (let q = 0; q < taps; q++) { at[o + q] = Math.min(size - 1, Math.max(0, first + q)); w[o + q] = 0; }
+  for (let k = 0; k < m; k++) {
+    const v = u + (s * (2 * k + 1 - m)) / (2 * m), i = Math.floor(v), t = v - i, b = Math.min(taps - 4, Math.max(0, i - 1 - first));
+    w[o + b] += (0.5 * (-t * t * t + 2 * t * t - t)) / m; w[o + b + 1] += (0.5 * (3 * t * t * t - 5 * t * t + 2)) / m;
+    w[o + b + 2] += (0.5 * (-3 * t * t * t + 4 * t * t + t)) / m; w[o + b + 3] += (0.5 * (t * t * t - t * t)) / m;
+  }
+}
+
+/**
+ * (D2001) The mapped ice along a grid's rows: `row(lat)` reads one into `share` and `bare` (0 to 1 for each of the
+ * grid's cells) and says whether there is any along it. `on(share, slope, lat)`: how far a cell is ice; where a cell of
+ * the grid holds several of the ice's, more and more by the share itself, as from afar (small glaciers stay, faintly).
+ */
+export interface IceRows { share: Float32Array; bare: Float32Array; row: (lat: number) => boolean; on: (share: number, slope: number, lat: number) => number }
+export function iceRows(g: { width: number; west: number; dLon: number; dLat: number }, patch: LandPatch): IceRows | null {
+  const gl = patch.glaciers;
+  if (!gl) return null;
+  const W = g.width, share = new Float32Array(W), bare = new Float32Array(W), sw = 2 * gl.width, sh = 4 * gl.height, bh = 2 * gl.height, cw = gl.d / 2, ch = gl.d / 4;
+  const wideX = g.dLon / cw, wideY = g.dLat / ch, soft = ss(Math.max(wideX, wideY), 1.25, 3), nx = tapsFor(wideX), ny = tapsFor(wideY);
+  const xAt = new Int32Array(nx * W), xW = new Float32Array(nx * W), yAt = new Int32Array(ny), yW = new Float32Array(ny), line = new Float32Array(sw), bline = new Float32Array(gl.width), bAt = new Int32Array(W), bF = new Float32Array(W);
+  for (let x = 0; x < W; x++) {
+    const from = (((g.west + (x + 0.5) * g.dLon - patch.west) % 360) + 360) % 360, u = Math.min(gl.width - 1, Math.max(0, from / gl.d - 0.5));
+    tapsAt(from / cw - 0.5, wideX, sw, xAt, xW, nx * x);
+    bAt[x] = Math.min(Math.max(0, gl.width - 2), Math.floor(u)); bF[x] = gl.width > 1 ? u - bAt[x] : 0;
+  }
+  // (Rows of the ice's cells with next to none in them: most of the land's.)
+  const some = new Uint8Array(sh);
+  for (let j = 0, k = 0; j < sh; j++) for (let end = k + sw; k < end; k++) if (gl.share[k] > 3) { some[j] = 1; k = end - 1; }
+  const row = (lat: number): boolean => {
+    const v = patch.north - lat;
+    tapsAt(v / ch - 0.5, wideY, sh, yAt, yW, 0);
+    if (!yAt.some((j) => some[j])) return false;
+    line.fill(0);
+    for (let q = 0; q < ny; q++) { const w = yW[q] / 255; if (w !== 0 && some[yAt[q]]) for (let x = 0, k = yAt[q] * sw; x < sw; x++, k++) line[x] += gl.share[k] * w; }
+    const b = Math.min(bh - 1, Math.max(0, (2 * v) / gl.d - 0.5)), b0 = Math.min(Math.max(0, bh - 2), Math.floor(b)) * gl.width, b1 = Math.min((bh - 1) * gl.width, b0 + gl.width), f = b - b0 / gl.width;
+    for (let x = 0; x < gl.width; x++) bline[x] = (gl.bare[b0 + x] * (1 - f) + gl.bare[b1 + x] * f) / 255;
+    for (let x = 0, k = 0; x < W; x++) {
+      let t = 0;
+      for (let q = 0; q < nx; q++, k++) t += line[xAt[k]] * xW[k];
+      share[x] = t < 0 ? 0 : t > 1 ? 1 : t;
+      bare[x] = bline[bAt[x]] * (1 - bF[x]) + bline[Math.min(gl.width - 1, bAt[x] + 1)] * bF[x];
+    }
+    return true;
+  };
+  const on = (share: number, slope: number, lat: number): number => { const near = iceOn(share, slope); return soft > 0 ? near + (iceFar(share, lat) - near) * soft : near; };
+  return { share, bare, row, on };
+}
+
 const DEG = 180 / Math.PI, M_PER_DEG = 111320;
+/** (D2001) Whether a cell of a row (`r0`; the rows north and south of it) or one beside it is water known as such (dryHeights): no wall that sheds ice, so that an ice cliff is white to its edge. */
+const byWater = (d: ArrayLike<number>, W: number, x: number, r0: number, rn: number, rs: number): boolean => d[r0 + x] === 0 || d[r0 + Math.min(W - 1, x + 1)] === 0 || d[r0 + Math.max(0, x - 1)] === 0 || d[rn + x] === 0 || d[rs + x] === 0;
+/**
+ * (D2001) As gridColourer, but the mapped ice alone: its tone (where there is none too, so that nothing dark is blended
+ * in along its edge), and in the alpha how far each cell is ice.
+ */
+function iceColourer(g: DetailGrid, patch: LandPatch, above = 0, below = 0): { out: Uint8Array; rows: (y0: number, y1: number) => void } {
+  const W = g.width, H = g.height - above - below, d = g.data, out = new Uint8Array(4 * W * H), ice = iceRows(g, patch), tone = [0, 0, 0], north0 = g.north - above * g.dLat, dy2 = 2 * g.dLat * M_PER_DEG;
+  const rows = (ya: number, yb: number) => {
+    for (let y = Math.max(0, ya); y < Math.min(H, yb); y++) {
+      const lat = north0 - (y + 0.5) * g.dLat, icy = ice !== null && ice.row(lat), dx2 = 2 * g.dLon * M_PER_DEG * Math.max(0.05, Math.cos(lat / DEG));
+      const r0 = (y + above) * W, rn = Math.max(0, y + above - 1) * W, rs = Math.min(g.height - 1, y + above + 1) * W;
+      if (!icy) iceTone(0, tone);
+      for (let x = 0, o = 4 * y * W; x < W; x++, o += 4) {
+        const share = icy ? ice!.share[x] : 0;
+        if (icy) iceTone(ice!.bare[x], tone);
+        for (let k = 0; k < 3; k++) out[o + k] = Math.round(255 * tone[k]);
+        if (share <= 0) continue;
+        const sx = (d[r0 + Math.min(W - 1, x + 1)] - d[r0 + Math.max(0, x - 1)]) / dx2, sy = (d[rn + x] - d[rs + x]) / dy2;
+        out[o + 3] = Math.round(255 * ice!.on(share, d[r0 + x] < -20 || byWater(d, W, x, r0, rn, rs) ? 0 : Math.atan(Math.sqrt(sx * sx + sy * sy)) * DEG, lat));
+      }
+    }
+  };
+  return { out, rows };
+}
 /**
  * (D4015) A simulated planet's bare ground by its slope, over its mean tone (red, green, blue): on the flattest ground
  * and on the steepest, evenly between on the slope's logarithm. Measured on the Earth's bare ground in this look (its
@@ -112,12 +211,14 @@ function broadOf(g: DetailGrid, b = 4): BroadHeights {
 /** How rugged the land is around: the mean slope (degrees) over blocks of `B` cells of a grid, smoothed once; and, for a planet's own rule (`broad`), its heights seen broadly. */
 export interface Ruggedness { B: number; bw: number; bh: number; mean: Float32Array; broad?: BroadHeights }
 export function ruggednessOf(g: DetailGrid, mPerDeg = M_PER_DEG, broad = false): Ruggedness {
+  // (D2001: the Earth's water known as such at 0 m; a planet's heights as they are.)
+  const at = broad ? (i: number) => g.data[i] : (i: number) => dry(g.data[i]);
   const B = 24, bw = Math.max(1, Math.ceil(g.width / B)), bh = Math.max(1, Math.ceil(g.height / B)), sum = new Float32Array(bw * bh), num = new Float32Array(bw * bh);
   const dy = g.dLat * mPerDeg;
   for (let y = 1; y < g.height - 1; y += 6) {
     const dx = g.dLon * mPerDeg * Math.max(0.05, Math.cos((g.north - (y + 0.5) * g.dLat) / DEG));
     for (let x = 1; x < g.width - 1; x += 6) {
-      const i = y * g.width + x, sx = (g.data[i + 1] - g.data[i - 1]) / (2 * dx), sy = (g.data[i - g.width] - g.data[i + g.width]) / (2 * dy);
+      const i = y * g.width + x, sx = (at(i + 1) - at(i - 1)) / (2 * dx), sy = (at(i - g.width) - at(i + g.width)) / (2 * dy);
       const b = Math.floor(y / B) * bw + Math.floor(x / B);
       sum[b] += Math.atan(Math.sqrt(sx * sx + sy * sy)) * DEG; num[b]++;
     }
@@ -136,7 +237,8 @@ export function ruggednessOf(g: DetailGrid, mPerDeg = M_PER_DEG, broad = false):
  * What colours a grid's rows: made once, then called for runs of rows (so that the work can be done in slices). For a
  * band of a larger grid (the work shared among workers): `g` is the band with a row more above and below where the
  * grid goes on (`above`, `below`: 0 or 1), `rug` the whole grid's ruggedness and `row0` the band's first row in it;
- * the rows asked for and written are the band's own, without those extra rows.
+ * the rows asked for and written are the band's own, without those extra rows. (D2001) The Earth's heights with the
+ * water known as such at 0 m (dryHeights).
  */
 export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = ruggednessOf(g, patch.climate?.metresPerDegree, !!patch.climate), row0 = 0, above = 0, below = 0): { out: Uint8Array; rows: (y0: number, y1: number) => void } {
   const W = g.width, H = g.height - above - below, d = g.data, out = new Uint8Array(4 * W * H);
@@ -178,6 +280,12 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
   // (D4008) Where the grid's cells are much finer than the woods' data, the woods' edges are made firm: shapes with
   // an edge, not a blur beside sharp mountains.
   const firm = 0.85 * ss((fine ? fine.d : patch.d) / g.dLon, 1, 3);
+  // (D2001) The mapped ice; its tone.
+  const ice = cl ? null : iceRows(g, patch), tone = [0, 0, 0];
+  const layIce = (o: number, a: number, bare: number): void => {
+    iceTone(bare, tone);
+    for (let k = 0; k < 3; k++) out[o + k] = Math.round(out[o + k] + (255 * tone[k] - out[o + k]) * a);
+  };
   const rows = (ya: number, yb: number) => {
     for (let y = Math.max(0, ya); y < Math.min(H, yb); y++) {
       const lat = north0 - (y + 0.5) * g.dLat, dx2 = 2 * g.dLon * mPerDeg * Math.max(0.05, Math.cos(lat / DEG)), tl0 = treeLine(lat), north = lat > 0 ? 1 : -1;
@@ -189,7 +297,7 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
         line[o] = patch.open[3 * a] * gy + patch.open[3 * b] * fy; line[o + 1] = patch.open[3 * a + 1] * gy + patch.open[3 * b + 1] * fy; line[o + 2] = patch.open[3 * a + 2] * gy + patch.open[3 * b + 2] * fy;
         line[o + 3] = patch.woods[3 * a] * gy + patch.woods[3 * b] * fy; line[o + 4] = patch.woods[3 * a + 1] * gy + patch.woods[3 * b + 1] * fy; line[o + 5] = patch.woods[3 * a + 2] * gy + patch.woods[3 * b + 2] * fy;
         line[o + 6] = patch.share[a] * gy + patch.share[b] * fy; line[o + 7] = patch.plants[a] * gy + patch.plants[b] * fy;
-        line[o + 8] = patch.ice[a] * gy + patch.ice[b] * fy; line[o + 9] = (patch.snowLine[a] * gy + patch.snowLine[b] * fy) * 25;
+        line[o + 9] = (patch.snowLine[a] * gy + patch.snowLine[b] * fy) * 25;
       }
       if (fine) {
         const fv = Math.min(fh - 1, Math.max(0, (patch.north - lat) / fine.d - 0.5)), f0 = Math.min(Math.max(0, fh - 2), Math.floor(fv)), f1 = Math.min(fh - 1, f0 + 1), ff = fh > 1 ? fv - f0 : 0;
@@ -210,9 +318,11 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
       let fzRa = 0, fzRb = 0, fzT = 0;
       if (fz) { const fv = Math.min(fz.height - 1, Math.max(0, ((90 - lat) / 180) * fz.height - 0.5)), j = Math.min(Math.max(0, fz.height - 2), Math.floor(fv)); fzRa = j * fz.width; fzRb = Math.min(fz.height - 1, j + 1) * fz.width; fzT = fv - j; }
       let broadRead = false;
+      // (D2001) The mapped ice along the row; how far it stands alone there, without the snow line's; and south of 60° S, where nothing grows.
+      const icy = ice !== null && ice.row(lat), snowy = cl ? 1 : 1 - iceAlone(lat), polar = !cl && lat < -60;
       for (let x = 0; x < W; x++) {
         const h = d[r0 + x], o = 4 * (y * W + x), p = 10 * pxAt[x], q = p + (pw > 1 ? 10 : 0), f = pxF[x], e = 1 - f;
-        let share: number, plants: number, ice = 0, sl = 0, tlc = tl0, rain = 0, moist = 0, atSea = 0;
+        let share: number, plants: number, sl = 0, tlc = tl0, rain = 0, moist = 0, atSea = 0;
         if (cl) {
           // (D4009) An invented planet. The cell's own warmth: the climate's at sea level, colder with the cell's height.
           const fall = lapse * (h > 0 ? h : 0), warmth = line[p + 6] * e + line[q + 6] * f - fall, wg = warmTone(warmth);
@@ -252,13 +362,15 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
           share = share0 + firm * (ss(share0, 0.32, 0.68) - share0); plants = (line[p + 7] * e + line[q + 7] * f) / 255;
           out[o + 3] = 255;
         }
-        if (h < -20) { landColour(open, 0, woods, 0, share, plants, 0, 0, 0, 0, out, o, 255); continue; }
-        if (!cl) { ice = (line[p + 8] * e + line[q + 8] * f) / 255; sl = line[p + 9] * e + line[q + 9] * f; }
+        const glacier = icy ? ice!.share[x] : 0;
+        if (polar) { share = 0; plants = 0; }
+        if (h < -20) { landColour(open, 0, woods, 0, share, plants, 0, 0, 0, 0, out, o, 255); if (glacier > 0) layIce(o, ice!.on(glacier, 0, lat), ice!.bare[x]); continue; }
+        if (!cl) sl = line[p + 9] * e + line[q + 9] * f;
         const tl = Math.min(tlc, sl - 600);
         const sx = (d[r0 + Math.min(W - 1, x + 1)] - d[r0 + Math.max(0, x - 1)]) / dx2, sy = (d[rn + x] - d[rs + x]) / (2 * dy);
         const tan = Math.sqrt(sx * sx + sy * sy), r = rugRow[x];
         // (Flat low land far under every line: the open land and the woods by their share, nothing to work out.)
-        if (h < tl - 400 && (tan < 0.02 || r === 0) && ice < 0.3) { landColour(open, 0, woods, 0, Math.min(0.96, share * (1 - 0.45 * r)), plants, 0, 0, 0, 0, out, o, 255); continue; }
+        if (h < tl - 400 && (tan < 0.02 || r === 0) && glacier === 0) { landColour(open, 0, woods, 0, Math.min(0.96, share * (1 - 0.45 * r)), plants, 0, 0, 0, 0, out, o, 255); continue; }
         const slope = Math.atan(tan) * DEG, wall = cl ? Math.atan(tan * to100) * DEG : slope;
         // (A slope that rises to the pole looks at the sun: its lines lie higher; the shady side's lower.)
         const sun = tan > 1e-5 ? Math.min(1, Math.max(-1, (north * sy) / tan)) * Math.min(1, wall / 15) : 0;
@@ -296,11 +408,12 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
           }
           continue;
         }
-        // (D4012) The data's ice reaches under the snow line by its share: the white ends along the heights (a height
-        // 475 m lower where the cell is all ice), not along the data's 4.9 km cells (before: a soft straight smear).
-        const icy = ss(ice, 0.35, 0.7);
-        const snow = Math.max(ss(h, sl - 150 + 160 * sun, sl + 170 + 160 * sun) * (1 - 0.9 * ss(slope, 30, 44)), Math.min(1, 4 * icy) * ss(h, sl - 125 - 475 * icy, sl + 125 - 475 * icy));
-        landColour(open, 0, woods, 0, woodsA, plants, up, thin, rock, snow, out, o, 255);
+        const snow = snowy > 0 ? ss(h, sl - 150 + 160 * sun, sl + 170 + 160 * sun) * (1 - 0.9 * ss(slope, 30, 44)) * snowy : 0;
+        // (D2001) The mapped ice over all of it, by its tone; the snow line's snow (nearer the equator) joins it.
+        const lies = glacier > 0 ? ice!.on(glacier, byWater(d, W, x, r0, rn, rs) ? 0 : slope, lat) : 0;
+        if (polar) { const k = 0.35 * thin * (1 - rock); for (let c = 0; c < 3; c++) open[c] += (POLAR_ROCK[c] - open[c]) * k; landColour(open, 0, woods, 0, 0, 0, 0, 0, 0, lies > 0 ? 0 : snow, out, o, 255); }
+        else landColour(open, 0, woods, 0, woodsA, plants, up, thin, rock, lies > 0 ? 0 : snow, out, o, 255);
+        if (lies > 0) layIce(o, Math.max(lies, snow), ice!.bare[x]);
       }
     }
   };
@@ -312,7 +425,8 @@ export function patchRows(p: LandPatch, y0: number, y1: number): LandPatch {
   const a = Math.max(0, y0), b = Math.min(p.height, Math.max(a + 1, y1)), w = p.width;
   if (p.climate) return { ...p, north: p.north - a * p.d, height: b - a, climate: { ...p.climate, data: p.climate.data.slice(CLIMATE_N * a * w, CLIMATE_N * b * w) } };
   return { west: p.west, north: p.north - a * p.d, d: p.d, width: w, height: b - a, open: p.open.slice(3 * a * w, 3 * b * w), woods: p.woods.slice(3 * a * w, 3 * b * w), share: p.share.slice(a * w, b * w), ice: p.ice.slice(a * w, b * w), plants: p.plants.slice(a * w, b * w), snowLine: p.snowLine.slice(a * w, b * w),
-    ...(p.fine ? ((f, k) => ({ fine: { d: f.d, width: f.width, height: (b - a) * k, data: f.data.slice(a * k * f.width, b * k * f.width) } }))(p.fine, Math.round(p.fine.height / p.height)) : {}) };
+    ...(p.fine ? ((f, k) => ({ fine: { d: f.d, width: f.width, height: (b - a) * k, data: f.data.slice(a * k * f.width, b * k * f.width) } }))(p.fine, Math.round(p.fine.height / p.height)) : {}),
+    ...(p.alone ? { alone: true } : {}), ...(p.glaciers ? { glaciers: { ...p.glaciers, height: b - a, share: p.glaciers.share.slice(8 * a * w, 8 * b * w), bare: p.glaciers.bare.slice(2 * a * w, 2 * b * w) } } : {}) };
 }
 
 /**
@@ -331,7 +445,8 @@ export const HALO = 4;
 
 /** A grid's bands (`n` of them, or fewer), each with what it needs. */
 export function bandsOf(g: DetailGrid, patch: LandPatch, n: number, half = g.width * g.height > 1.5e6): BandJob[] {
-  const rug = ruggednessOf(g, patch.climate?.metresPerDegree, !!patch.climate), finer = finerFor(patch, half ? { dLon: g.dLon * 2 } : g), jobs: BandJob[] = [];
+  // (D2001: the ice alone asks for neither.)
+  const rug = patch.alone ? { B: 24, bw: 1, bh: 1, mean: new Float32Array(1) } : ruggednessOf(g, patch.climate?.metresPerDegree, !!patch.climate), finer = patch.alone ? 1 : finerFor(patch, half ? { dLon: g.dLon * 2 } : g), jobs: BandJob[] = [];
   const per = Math.max(64, 2 * Math.ceil(g.height / Math.max(1, n) / 2));
   for (let y0 = 0; y0 < g.height; y0 += per) {
     const y1 = Math.min(g.height, y0 + per), top = Math.min(HALO, y0), bottom = Math.min(HALO, g.height - y1);
@@ -345,11 +460,12 @@ export function bandsOf(g: DetailGrid, patch: LandPatch, n: number, half = g.wid
 /** A band's colours (RGBA for its own rows). The same whether a grid is coloured whole or in bands. */
 export function bandColours(j: BandJob): Uint8Array {
   const patch = finerPatch(j.patch, j.finer), W = j.width, all = j.top + j.rows + j.bottom;
+  if (!j.patch.climate) dryHeights(j.data);
   const whole = { width: W, height: all, data: j.data, west: j.west, north: j.north, dLon: j.dLon, dLat: j.dLat } as unknown as DetailGrid;
   if (!j.half) {
     const a = Math.min(1, j.top), b = Math.min(1, j.bottom);
     const g = a === j.top && b === j.bottom ? whole : { ...whole, height: a + j.rows + b, data: j.data.subarray((j.top - a) * W, (j.top + j.rows + b) * W), north: j.north - (j.top - a) * j.dLat } as unknown as DetailGrid;
-    const c = gridColourer(g, patch, j.rug, j.y0, a, b);
+    const c = patch.alone ? iceColourer(g, patch, a, b) : gridColourer(g, patch, j.rug, j.y0, a, b);
     c.rows(0, j.rows);
     return c.out;
   }
@@ -364,10 +480,10 @@ export function bandColours(j: BandJob): Uint8Array {
   const first = t2 - ca - sa, count = sa + ca + own2 + cb + sb;
   const g2 = { width: w2, height: count, data: d2.subarray(first * w2, (first + count) * w2), west: j.west, north: j.north - first * 2 * j.dLat, dLon: 2 * j.dLon, dLat: 2 * j.dLat } as unknown as DetailGrid;
   const rug2: Ruggedness = { ...j.rug, B: j.rug.B / 2, ...(j.rug.broad ? { broad: { ...j.rug.broad, b: j.rug.broad.b / 2 } } : {}) };
-  const c = gridColourer(g2, patch, rug2, (j.y0 - j.top) / 2 + first + sa, sa, sb);
+  const c = patch.alone ? iceColourer(g2, patch, sa, sb) : gridColourer(g2, patch, rug2, (j.y0 - j.top) / 2 + first + sa, sa, sb);
   const n2 = ca + own2 + cb;
   c.rows(0, n2);
-  const out = new Uint8Array(4 * W * j.rows), src = c.out, alpha = !!j.patch.climate;
+  const out = new Uint8Array(4 * W * j.rows), src = c.out, alpha = !!j.patch.climate || !!patch.alone;
   for (let y = 0; y < j.rows; y++) {
     // (The half grid's row of this row, counted from the first coloured one.)
     const v = Math.min(n2 - 1, Math.max(0, (j.top + y + 0.5) / 2 - 0.5 - (t2 - ca))), v0 = Math.min(Math.max(0, n2 - 2), Math.floor(v)), v1 = Math.min(n2 - 1, v0 + 1), fy = v - v0, gy = 1 - fy;

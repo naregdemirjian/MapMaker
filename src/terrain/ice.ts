@@ -27,5 +27,8 @@ export const iceOn = (share: number, slope: number): number => ss(share, 0.3, 0.
  */
 export const iceAlone = (lat: number): number => ss(Math.abs(lat), 57, 60);
 
+/** Where the shipped parts of it are (45° x 45° each; row by row from the north, by their column from 180° W): elsewhere there is none. */
+export const ICE_PARTS = ['01234567', '1234567', '247', '01234567'];
+
 /** From afar, on cells of 5 to 10 km: the ice by its share; nearer the equator from a small share on, so that glaciers read. */
 export const iceFar = (share: number, lat: number): number => { const k = iceAlone(lat); return share * k + ss(share, 0.15, 0.6) * (1 - k); };

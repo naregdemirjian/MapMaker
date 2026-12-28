@@ -61,12 +61,12 @@ import { planetKey } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { seaLevelAt } from '../terrain/sea-level.ts';
 import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terrain/grid.ts';
-import { loadEarthCover, loadEarthMapColour, coverNow, coverReady, coverAt, paintedCover, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
+import { loadEarthCover, loadEarthMapColour, loadEarthIce, coverNow, coverReady, coverAt, paintedCover, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { detailNeed, type DetailGrid } from '../terrain/detail.ts';
 import { detailNow } from '../terrain/detail-cache.ts';
 import { simMapCovers, simCloseColoursNow, simWholeCoverNow, wearColours } from '../ui/mapcolour-sim.ts';
 import { ownRock } from '../ui/mapcolour-source.ts';
-import { closeColoursNow } from '../terrain/mapcolour-tiles.ts';
+import { closeColoursNow, closeIceNow } from '../terrain/mapcolour-tiles.ts';
 import { refreshPrepared } from '../terrain/prepared.ts';
 import { photoNeed, METRES_PER_DEGREE, type PhotoRegion } from '../terrain/photo.ts';
 import { photoNow } from '../terrain/photo-cache.ts';
@@ -360,7 +360,8 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
   // (And fronts that mind the land, D142.)
   const fronts = !!shot && frontsMindLand(world, shotTransitions(shot));
   if (!shownLook && !seaLevelPoints(space).length && !sculptOf(space).length && !fields && !fronts) return null;
-  return { grid: await loadEarthTerrain(), key: EARTH_TERRAIN_KEY, cover: shownLook && PALETTES[look.palette].cover ? await (PALETTES[look.palette].own ? loadEarthMapColour() : loadEarthCover()) : null };
+  return { grid: await loadEarthTerrain(), key: EARTH_TERRAIN_KEY, cover: shownLook && PALETTES[look.palette].cover ? await (PALETTES[look.palette].own ? loadEarthMapColour() : loadEarthCover())
+    : shownLook && PALETTES[look.palette].glaciers ? await loadEarthIce() : null }; // (D2001: its mapped ice, laid over the colours by height)
 }
 
 // ---- Star maps (see star-map-renderer.ts): their shots' themes, cues and layers, mattes and stills.
@@ -480,7 +481,8 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
     heights = need ? await detailNow(shows, need, carved) : null;
     // (Map Studio, D4004) With the satellite colours, the finer heights' land in its own colours.
     if (heights) {
-      const c = look.colours && PALETTES[look.palette].own && shown(space, 'export', 'terrain') ? await closeColoursNow(heights) : null;
+      // (D2001: and in the looks that colour it by its height, its mapped ice alone.)
+      const c = !look.colours || !shown(space, 'export', 'terrain') ? null : PALETTES[look.palette].own ? await closeColoursNow(heights) : PALETTES[look.palette].glaciers ? await closeIceNow(heights) : null;
       if (c) heights.colour = c; else delete heights.colour;
     }
   }
@@ -592,10 +594,10 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   // The land's colours in the satellite look (D100): Earth's land cover, or the planet's biomes.
   const planet = planetOf(space);
   const bare = carved && terrainShown && PALETTES[look.palette].cover
-    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, landClimateOf(planet), !!PALETTES[look.palette].own) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) ?? coverSet.covers[0] : ground?.cover ?? null))
+    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, landClimateOf(planet), !!PALETTES[look.palette].own) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) ?? coverSet.covers[0] : ground?.cover?.over ? null : ground?.cover ?? null))
     : null;
-  // (With the biomes painted over it, D169.)
-  const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000, !!look && !!PALETTES[look.palette].own) : null;
+  // (With the biomes painted over it, D169. D2001: or the Earth's mapped ice, laid over the colours by height.)
+  const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000, !!look && !!PALETTES[look.palette].own) : terrainShown && PALETTES[look.palette].glaciers && ground?.cover?.over ? ground.cover : null;
   const terrain = carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel: seaLevelAt(seaPoints, t) + glacial, override: carved.touched && basemap ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes: relief?.lakeShapes && on('lakes') ? relief.lakeShapes : null, cover, detail: detail?.heights ?? null, photo: detail?.photo ?? null, ...(lookPx > 1 ? { lookPx } : {}) } : null;
   const passes = new Set<PassName>(def.passes.filter((p) => (p !== 'graticule' || (shot.graticule && on('graticule'))) && (p !== 'labels' || labels) && (p !== 'characters' || (shot.characters !== false && on('characters'))) && (p !== 'cities' || cities) && (p !== 'borders' || on('borders')) && (p !== 'features' || on('features')) && (p !== 'fields' || on('fields')) && (p !== 'terrain' || !!terrain?.look)));
   const transparent = def.name === 'all' ? shot.transparent : !def.background;
@@ -770,7 +772,10 @@ export function creditIdsFor(world: World, shot: ShotSettings, terrain: Ground |
   const photographed = !!terrain?.cover?.photo && !!exportLook?.photo && exportLook.colours && !!PALETTES[exportLook.palette].cover && shown(world.get('map_space', shot.spaceId), 'export', 'terrain');
   // (And a simulated planet's land with its fine pattern, learned from photographs of the Earth: D352, closer in D369.)
   const grained = !!terrain?.relief?.groundBaseFine && !!exportLook?.colours && !!PALETTES[exportLook.palette].cover && shown(world.get('map_space', shot.spaceId), 'export', 'terrain') && shown(world.get('map_space', shot.spaceId), 'export', 'grain');
-  return new Set([...(basemap || terrain?.cover ? ['natural-earth'] : []), ...(terrain?.key.startsWith(EARTH_TERRAIN_KEY) ? ['terrain-tiles', 'copernicus-dem'] : []), ...(closeUp ? ['terrain-tiles-close'] : []), ...(photographed || grained ? ['s2cloudless'] : []), ...(grained ? ['blue-marble-ng'] : []), ...(nearbyStars ? ['hyg', 'oec'] : []), ...(showsRealStars(world, shot.spaceId) ? ['hyg'] : []), ...(solarPhotos ? ['solar-system-scope'] : []), ...(isPaleoEarth(world.get('map_space', shot.spaceId)) ? ['paleomap', 'paleomap-plates'] : [])]);
+  // (D2001) The Earth's far coasts and islands with its coastline; both poles' heights with its terrain, its lasting ice
+  // with the looks that draw it; and the finer heights' own sources at the edges.
+  const iced = !!terrain?.key.startsWith(EARTH_TERRAIN_KEY) && !!exportLook?.colours && !!(PALETTES[exportLook.palette].own || PALETTES[exportLook.palette].glaciers) && shown(world.get('map_space', shot.spaceId), 'export', 'terrain');
+  return new Set([...(basemap || terrain?.cover ? ['natural-earth'] : []), ...(basemap ? ['earth-coast'] : []), ...(terrain?.key.startsWith(EARTH_TERRAIN_KEY) ? ['terrain-tiles', 'copernicus-dem', 'pole-heights'] : []), ...(iced ? ['earth-ice'] : []), ...(closeUp ? ['terrain-tiles-close', 'mapterhorn', 'sea-mends'] : []), ...(photographed || grained ? ['s2cloudless'] : []), ...(grained ? ['blue-marble-ng'] : []), ...(nearbyStars ? ['hyg', 'oec'] : []), ...(showsRealStars(world, shot.spaceId) ? ['hyg'] : []), ...(solarPhotos ? ['solar-system-scope'] : []), ...(isPaleoEarth(world.get('map_space', shot.spaceId)) ? ['paleomap', 'paleomap-plates'] : [])]);
 }
 
 /**
