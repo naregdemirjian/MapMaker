@@ -1,5 +1,8 @@
 # The edge lands: the plan (data D2000, drawing D2001)
 
+**All of it is built** (28 December 2026). What was made, measured and left below the marks: D2001 (`docs/streams/earth-decisions.md`); the sheets:
+`pictures/close-1-north.jpg` to `close-6-natural-atlas.jpg`.
+
 **The user, 28 December 2026:** "For the earth map. Greenland and Antarctica and all other lands especially on outer edges need to
 be fixed and made proper. Scour all over the internet and try to find the best sources you could find to take reference to build
 these lands and terrains. And make it consistent with the rest of the finished earth terrain map. … Do it all and don't stop unless
