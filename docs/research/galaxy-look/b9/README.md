@@ -16,6 +16,8 @@ that very camera is taken: the true one.
 | A film of a galaxy moved by a hand, sixty frames a second | `N/film.ts <film.mp4> <galaxy> <tiny or whole> <WxH>` |
 | The app itself, moved with the mouse: pictures a second, how late after the hand, how soon sharp after letting go; frames of a drag beside the finished ones | after a build: `N/page.ts <folder> above,low,side,close,moved,wheel,studio,shots`; `B9_TRACE=1`: what the browser itself was busy with meanwhile (`trace.ts`); `frames.txt`: each picture of a movement, how long the card took over it and at which pace; `B9_PROFILE=1`: what the page's own time went to (`profile.txt`) |
 | What each frame, each part of it and the picture at rest cost a graphics card | `N/card.ts whole <file>` |
+| What each part of a moving frame costs the card, by itself (D3033) | `N/cost.ts whole <file>` (its page: `cost-page.ts`) |
+| The map's galaxy in the app itself, at rest and so long after the hand let go, seen twice, opened again (D3034, D3035) | `N/rest.ts <folder> <galaxies> <views>`; on the Mac: `galaxy-rest` |
 | Whether every number of a moving view is one (one that is none, as an endless one, stays and shows black), where not and why | `B9_HOLES=60 N/moving.ts <folder> new,milkyway low,side whole <WxH>`; `B9_BROKEN=1`: with one put in on purpose |
 | Every program of a moving view: whether the card takes it, how many pictures it reads (16 at most, D437), how long it is in the making | `N/programs.ts all` |
 
@@ -92,6 +94,26 @@ By numbers: fine structure (`moving.py`) as much as finished (0.95 to 1.05) and 
 | from the side, 4 degrees | 0.94, 0.88 | 0.94, 0.91 | 0.95, 0.94 | 0.97, 0.97 |
 | close in, zoom 2.4 | 1.03, 0.97 | 1.04, 0.98 | 1.02, 0.98 | 0.97, 0.98 |
 | from above at the coarsest pace of full size (5) | 1.05, 0.95 | 1.03, 0.93 | 0.98, 0.91 | 0.95, 0.94 |
-| from the side at pace 1; 2; 3; 4 | 0.97, 0.87; 0.92, 0.84; 0.98, 0.74; 0.82, 0.73 | 0.96, 0.90; 0.91, 0.87; 0.90, 0.80; 0.88, 0.64 | 0.96, 0.94; 0.92, 0.94; 0.88, 0.90; 0.89, 0.77 | 0.97, 0.97; 0.95, 0.98; 0.93, 0.97; 0.92, 0.91 |
+| low, 14 degrees, at pace 3; 4; 5 | 0.82, 0.79; 0.82, 0.77; 0.76, 0.75 | 0.89, 0.84; 0.89, 0.79; 0.75, 0.71 | 0.95, 0.93; 0.90, 0.89; 0.81, 0.80 | 0.96, 0.98; 0.90, 0.95; 0.88, 0.92 |
+| from the side at pace 1; 2; 3; 4 | 0.97, 0.87; 0.92, 0.84; 0.98, 0.74; 0.99, 0.74 | 0.96, 0.90; 0.91, 0.87; 0.90, 0.80; 1.01, 0.70 | 0.96, 0.94; 0.92, 0.94; 0.88, 0.90; 0.93, 0.80 | 0.97, 0.97; 0.95, 0.98; 0.93, 0.97; 0.93, 0.93 |
 
-[MACTABLE]
+**On GitHub's machines** (28 December). *The Mac* (a share of a small card, where the page itself takes 10 to 20 ms of every frame; run 52239389407; a galaxy of *Make one now*, whole). A usual movement of the mouse, then the fastest; Retina: four times the pixels, drawn as the finished picture is. The paces go from 0, the finest, to 5, all of full size, and 6 to 8, smaller:
+
+| | pace | the galaxy's pictures a second | the page's | let go: as large as at rest after (s) | finished after (s) | Retina: pace | the galaxy's | the page's | as large | finished |
+|---|---|---|---|---|---|---|---|---|---|---|
+| from above | 2 to 3, 3 | 31, 33 | 56, 58 | 0.04, 0.07 | 1.6, 1.2 | 0 to 5, 3 to 5 | 16, 24 | 40, 48 | 0.04, 0.10 | 1.9, 1.4 |
+| low (14 degrees) | 2 to 5, 2 to 5 | 36, 28 | 57, 52 | 0.11, 0.04 | 2.0, 1.9 | 5 to 6, 5 | 24, 19 | 44, 38 | 0.04, 0.21 | 3.4, 3.5 |
+| from the side (4 degrees) | 3 to 5, 4 | 21, 33 | 46, 60 | 0.06, 0.07 | 2.3, 2.2 | 5 to 7, 5 | 24, 27 | 45, 51 | 0.08, 0.07 | 3.0, 3.0 |
+| close in | 2, 2 | 22, 40 | 37, 58 | 0.10, 0.06 | 3.6, 1.8 | 3 to 4, 3 to 4 | 26, 26 | 55, 53 | 0.06, 0.07 | 5.6, 4.3 |
+| moved sideways | 1 to 2, 1 to 4 | 25, 35 | 51, 56 | 0.07, 0.06 | 1.2, 1.1 | 3 to 5, 4 to 5 | 21, 28 | 44, 52 | 0.08, 0.12 | 2.8, 2.3 |
+| zoomed in and out | 1 to 5 | 24 | 43 | 0.05 | 1.5 | 2 to 5 | 33 | 56 | 0.07 | 1.9 |
+| the shot editor | 2 to 4 | 24 | 44 | 0.00 | 2.7 | 2 to 5 | 23 | 43 | 0.18 | 2.2 |
+| the studio | 0 to 5 | 20 | 39 |  |  | 1 to 5 | 20 | 42 |  |  |
+| the studio while the galaxy is made | 4 to 8 | 21 | 40 |  |  | 2 to 8 | 28 | 42 |  |  |
+| the map while the galaxy is made | 5 to 8 | 26 | 47 |  |  | 2 to 8 | 35 | 50 |  |  |
+
+Frames out of such drags (this run and 52229136897) beside the finished picture of the same camera (`moving.py`: how much fine structure, how alike): from above 0.90, 0.90; low 0.91, 0.89; moved sideways 0.96, 0.95; close in 1.04, 0.87. (The machine moves the mouse and draws at once: some kept frames are one step of the mouse older than the camera told; those say nothing and are left out.)
+
+*Windows* (Direct3D, no graphics card at all; run 52232637628): it takes all 116 programs of a moving view, none wrong, at most 16 pictures each, 32 s for all of them, the longest 0.9 s. Without a card the way before stays (the net; the page 46 to 52 frames a second), found out in the first second. (The pace was mended once more after that run; that touches nothing drawn there.)
+
+*What the Mac alone showed*: `isnan` in a program has Apple's cards do all its arithmetic the slow way (the rays took five to ten times as long); a mark set on the card can be lost, so everything waited for has a limit; a card asleep looks four to thirty times slower than it is, so it is woken by a frame, timed once that is done, four times, and the quickest look counts; timed beside the frame that woke it, it seemed three times too quick (ten pictures a second on a Retina screen: run 52236349962); its frame times go to and fro by half, so the pace goes by the better part of the last forty.
