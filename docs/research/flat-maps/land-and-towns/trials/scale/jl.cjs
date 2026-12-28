@@ -1,0 +1,5 @@
+const {DatabaseSync}=require('node:sqlite');
+for (const l of ['a-2.3M','b-5M','d-9.3M','c-11M']) { const d=new DatabaseSync(__dirname+'/projects-'+l+'/Scale.mapmaker/project.db',{readOnly:true});
+ let tot=0; const by={}; for (const {name} of d.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite%' AND name NOT IN ('journal','version','meta')").all()) { const cols=d.prepare(`PRAGMA table_info("${name}")`).all().map(c=>`'${c.name}',"${c.name}"`).join(','); let n=0; try { for (const r of d.prepare(`SELECT length(json_object(${cols})) n FROM "${name}"`).iterate()) n+=r.n+1; } catch(e){ by[name]=e.message } tot+=n; if(n>5e5) by[name]=n; }
+ console.log(l,'text sent when opened',(tot/1e6).toFixed(1),'M chars; limit',require('buffer').constants.MAX_STRING_LENGTH,JSON.stringify(by), 'things', d.prepare("SELECT sum(json_extract(head,'$.n')) n FROM flat_chunk").get().n, 'check', d.prepare('PRAGMA quick_check').get()); 
+ console.log('  journal text MB', JSON.stringify(d.prepare("SELECT * FROM journal").all().reduce((s,r)=>s+Object.values(r).reduce((q,v)=>q+(typeof v==='string'?v.length:0),0),0)/1e6)); d.close(); }

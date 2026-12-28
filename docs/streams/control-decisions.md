@@ -386,3 +386,7 @@ The user, 27 December: "yeah, just the windows app for now". The same had been a
 The control room's own run 52190174858 was a double and was stopped. **Checked**: that run's steps (city maps, desktop app, globe through
 Direct3D) all passed, its 82 pictures looked at on one sheet; here type check clean, 2,897 tests pass. Not run: the long Windows suites.
 Not tried: a real graphics card. Galaxy carries its step 9 on until 28 December, 06:57 UTC: not in this installer.
+
+**After (28 December).** This installer has two faults in galaxies on a real graphics card, mended since (D3035: close in, false dark cracks
+and dust in the wrong places; D3036: now and then a galaxy that stays coarse). GitHub's Windows machine has no card, so its green checks could not
+show them. The Mac app of D12013 has not got D3035's. The next installer comes on the user's word.

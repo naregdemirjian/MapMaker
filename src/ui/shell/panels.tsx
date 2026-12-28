@@ -5,6 +5,7 @@ import { isSpaceMap } from '../../world-model/world-settings.ts';
 import { MapView } from '../components/MapView.tsx';
 import { SpaceView } from '../components/SpaceView.tsx';
 import { ChartPanel } from '../charts/ChartHead.tsx';
+import { ChartList } from '../charts/ChartList.tsx';
 import { Timeline } from '../components/Timeline.tsx';
 import { StoryDesignPanel } from '../panels/StoryDesign.tsx';
 import { ShotEditor, ShotTimeline } from '../components/Presentation.tsx';
@@ -78,7 +79,8 @@ export function PanelContent({ id }: { id: PanelId }) {
     case 'shot': return <ShotEditor />;
     case 'export': return <ShotEditor only="export" />;
     case 'shot-timeline': return <ShotTimeline />;
-    case 'story': return <StoryPanel />;
+    // (D10000) On the Timeline page the story lines kept stand under it.
+    case 'story': return store.studioNow() === 'timeline' && !store.onStarMap ? <><StoryPanel /><ChartList /></> : <StoryPanel />;
     case 'notes': return <NotesList />;
     case 'types': return <TypesPanel />;
     case 'branches': return <BranchesPanel />;

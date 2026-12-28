@@ -3638,27 +3638,25 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-head.full[data-less~="9"] > .tl-only, .tl-head.full[data-less~="9"]:has(.tl-find:not(:placeholder-shown)) > .tl-path { display: none; }
 .tl-head.full[data-less~="10"] .datebar > .icon-only { display: none; }
 .tl-recording-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* (D691) Presentation › Charts: one bar over the chart, the pages' switch in its middle where it stands over a shot; in a
-   smaller window first in it. What goes when there is less room (`useRoom`) is in its ☰, or is no more than a help. */
+/* (D691, D10000) The story line: one bar over it, the Timeline page's switch in its middle; in a smaller window first in it. What goes when there is less room (`useRoom`) is in its ☰, or is no more than a help. */
 .tl-head.chart-head { height: 44px; min-height: 0; flex-wrap: nowrap; gap: 12px; }
 .chart-side { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .chart-side > * { flex: none; }
 .chart-side.end > :first-child { margin-left: auto; }
-.chart-head .present-pages { position: static; transform: none; flex: none; }
-.chart-head .present-pages .studio-page { height: 26px; }
+.chart-head > .tl-as { flex: none; }
 .chart-which, .chart-save { display: inline-flex; align-items: center; gap: 4px; }
 .chart-which { max-width: 240px; font-weight: 600; }
 .chart-which > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1500px) { .chart-head .present-pages { order: -1; } .chart-side:not(.end) { flex: 0 1 auto; } }
+@media (max-width: 1500px) { .chart-head > .tl-as { order: -1; } .chart-side:not(.end) { flex: 0 1 auto; } }
 .chart-head[data-less~="1"] .chart-which { max-width: 160px; }
 .chart-head[data-less~="2"] .period-here { display: none; }
-.chart-head[data-less~="3"] .seg { display: none; }
+.chart-head[data-less~="3"] .chart-zoom { display: none; }
 .chart-head[data-less~="4"] .tl-find:placeholder-shown:not(:focus) { width: 0; margin-right: -8px; padding: 0; border: none; opacity: 0; }
 .chart-head[data-less~="5"] .datebar .date-field { width: 140px; }
 .chart-head[data-less~="6"] :is(.tb-play-more, .play-word) { display: none; }
 .chart-head[data-less~="7"] .chart-save-more { display: none; }
 .chart-head[data-less~="8"] .datebar > .icon-only { display: none; }
-.chart-head[data-less~="9"] .chart-fit { display: none; }
+.chart-head[data-less~="9"] :is(.chart-fit, .chart-seen) { display: none; }
 .chart-head[data-less~="10"] .datebar { display: none; }
 /* The whole story in one line. */
 .tl-whole { position: relative; height: 100%; }

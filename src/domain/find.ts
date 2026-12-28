@@ -25,7 +25,7 @@ export const FIND_KINDS = ['event', 'country', 'city', 'person', 'other', 'area'
 export type FindKind = (typeof FIND_KINDS)[number];
 export const KIND_WORDS: Record<FindKind, { one: string; many: string }> = {
   event: { one: 'Event', many: 'Events' }, country: { one: 'Country', many: 'Countries' }, city: { one: 'City', many: 'Cities' }, person: { one: 'Person', many: 'People' }, other: { one: 'Other', many: 'Others' },
-  area: { one: 'Area, line or point', many: 'Areas, lines and points' }, chapter: { one: 'Chapter', many: 'Chapters' }, period: { one: 'Period', many: 'Periods' }, shot: { one: 'Shot', many: 'Shots' }, chart: { one: 'Chart', many: 'Charts' }, view: { one: 'Saved view', many: 'Saved views' }, map: { one: 'Map', many: 'Maps' },
+  area: { one: 'Area, line or point', many: 'Areas, lines and points' }, chapter: { one: 'Chapter', many: 'Chapters' }, period: { one: 'Period', many: 'Periods' }, shot: { one: 'Shot', many: 'Shots' }, chart: { one: 'Story line', many: 'Story lines' }, view: { one: 'Saved view', many: 'Saved views' }, map: { one: 'Map', many: 'Maps' },
   relation: { one: 'Relationship', many: 'Relationships' }, layer: { one: 'Layer', many: 'Layers' },
 };
 

@@ -111,7 +111,7 @@ function whatOf(f: Found): string {
     // (shell-90: in plain words, "A point in “Battles and sieges”".)
     case 'feature': { const l = w.get('layer', w.get('feature', f.id)?.layer_id ?? ''); return `${LAYER[l?.kind ?? ''] ?? 'A point'} in “${l?.name ?? 'a layer'}”${l && l.space_id !== s.spaceId ? ` · on ${w.get('map_space', l.space_id)?.name ?? 'another map'}` : ''}`; }
     case 'shot': return ['Shot', years(f.start, f.end)].filter(Boolean).join(' · ');
-    case 'chart': return `Chart · ${chartSays(storySettings(w, f.id))}`;
+    case 'chart': return `${chartSays(storySettings(w, f.id))}`;
     case 'view': { const v = savedView(w, f.id); return v ? `Saved view · ${viewSays(v)}` : ''; }
     case 'map': return mapWord(f.id);
     case 'relation': return 'Relationship';

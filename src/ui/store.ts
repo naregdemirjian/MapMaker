@@ -335,8 +335,9 @@ export class AppStore {
    * with `pageNow`: the mode can be changed from elsewhere (a search result opens the world).
    */
   page: Page = loadPage();
-  /** The page Presentation opens on: the one last used of its three. */
+  /** The page Presentation opens on: the one last used of its two; (D10000) and the Timeline: its events, or the story line. */
   presentPage: Page = 'shots';
+  timelinePage: Page = 'timeline';
   /** Each page's arrangement of panels, and the one saved for it (kept on this computer). */
   docks: Docks = loadDocks();
   /** The page being worked in: the one chosen, or the nearest that fits the mode. */
@@ -345,7 +346,7 @@ export class AppStore {
     if (this.mode === 'present') return presents(p) ? p : presents(this.presentPage) ? this.presentPage : 'shots';
     return presents(p) ? 'history' : p;
   }
-  /** (D691) At the story's events, with a map only as a small one beside them: the Timeline page, Presentation's Charts. */
+  /** (D691) At the story's events, with a map only as a small one beside them: the Timeline page, the story line too. */
   atEvents(): boolean { return this.mode !== 'present' && ofEvents(this.pageNow()); }
   studioNow(): Studio { return studioOf(this.pageNow()); }
   /** The tool last in hand in each page with tools (Map Studio's are the ground's, History's the history's, D235). */
@@ -361,7 +362,7 @@ export class AppStore {
     if (from === 'map' || from === 'history' || from === 'looks') this.toolOf[from] = this.tool === 'place' && from !== p ? 'select' : this.tool;
     const tool: Tool = (p === 'map' || p === 'history' || p === 'looks') && toolOnPage(this.toolOf[p], p) ? this.toolOf[p] : 'select';
     // (A page chosen by hand: no way back is offered from it.)
-    const back = { cameFrom: null, ...(present ? { presentPage: p } : {}) };
+    const back = { cameFrom: null, ...(present ? { presentPage: p } : studioOf(p) === 'timeline' ? { timelinePage: p } : {}) };
     if (presents(p)) this.set({ page: p, tool, ...back, ...(this.mode === 'present' ? {} : { mode: 'present' as const, historyPlay: { ...this.historyPlay, on: false } }) });
     else this.set({ page: p, tool, ...back, ...(this.mode === 'world' ? {} : { mode: 'world' as const, presentCamera: null, playing: false }) });
     // (D518, journeys-22) Back on the world after a shot of another map was chosen: said once, with the way back.
@@ -490,7 +491,7 @@ export class AppStore {
     return true;
   }
   /** A studio opened: its page (Presentation: the one of its two last used). */
-  setStudio(st: Studio) { this.setPage(st === 'present' ? this.presentPage : st); }
+  setStudio(st: Studio) { this.setPage(st === 'present' ? this.presentPage : st === 'timeline' ? this.timelinePage : st); }
   /** The arrangement of panels of the page worked in. */
   dockNow(): DockLayout { return this.docks[this.dockKey()].live; }
   /** (D530, mapstudio-88) Which arrangement is in use: the page's, or Map Studio's on a flat or city map. */
@@ -617,7 +618,10 @@ export class AppStore {
   storySteps: Record<string, number> = {};
   /** (D519, session-10) Cities placed with the Characters & cities tool stand from the beginning. */
   placeFromStart = false;
-  /** (D649) `scale`: the story line seen smaller than drawn (below 1), to have it all in view; missing: as drawn. */
+  /** (D10001) How every story line is seen: fixed, as a sheet of paper nearer or farther, or laid anew as one zooms; and how large each was seen when fixed. Kept with the project's view. */
+  storyFixed = false;
+  storyScales: Record<string, number> = {};
+  /** (D649) `scale`: the story line seen smaller than drawn (below 1), to have it all in view; missing: as drawn. (Fixed: nearer or farther, D10001.) */
   story: { step: number; scale?: number } = { step: 150 };
   /**
    * The story line viewed (D379; null: the project's first, or a new one at the first change), its settings while a
@@ -633,7 +637,7 @@ export class AppStore {
   storyTab: 'look' | 'chosen' | 'added' = 'look';
   storyRefs = true;
   /** The story line as laid out (for the tests, to fit it in view and to bring an event into view). */
-  storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; /** (D623) */ sections?: Array<{ id: string; x0: number; x1: number; row: number }>; top?: number; paths: number; strands: number; gaps: number; bridges: number; /** (D629) Where lines meet, the lines' order, how tangled they are. */ meets?: number; order?: string[]; tangles?: () => { crossings: number; bends: number }; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number }; /** (D649) Seen smaller than drawn (below 1). */ scale?: number; /** (D691) A timeline: how the whole of it is fitted in view (`all`: every row too). */ whole?: (all: boolean) => { step: number; scale: number }; crossings?: () => { stems: number; bends: number; which: string[] }; xOf?: (t: number) => number; /** (D627) The date at a place along the story line. */ tOf?: (x: number) => number; /** (D636) Fitted, the length shown; the drawing's size as saved; its rows; turned down; a point of the view on the story line, and back. */ fit?: number; drawn?: { w: number; h: number }; rows?: number; /** (D642) Where each row's top is drawn, and where the last ends. */ rowTops?: number[]; rowEnd?: number; down?: boolean; place?: (sx: number, sy: number) => { t: number; y: number }; screenOf?: (x: number, y: number) => { x: number; y: number } } | null = null;
+  storyLaid: { /** (D10001) Fixed: how large it is seen whole, and at the least. */ sheet?: { whole: number; least: number }; stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; /** (D623) */ sections?: Array<{ id: string; x0: number; x1: number; row: number }>; top?: number; paths: number; strands: number; gaps: number; bridges: number; /** (D629) Where lines meet, the lines' order, how tangled they are. */ meets?: number; order?: string[]; tangles?: () => { crossings: number; bends: number }; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number }; /** (D649) Seen smaller than drawn (below 1). */ scale?: number; /** (D691) A timeline: how the whole of it is fitted in view (`all`: every row too). */ whole?: (all: boolean) => { step: number; scale: number }; crossings?: () => { stems: number; bends: number; which: string[] }; xOf?: (t: number) => number; /** (D627) The date at a place along the story line. */ tOf?: (x: number) => number; /** (D636) Fitted, the length shown; the drawing's size as saved; its rows; turned down; a point of the view on the story line, and back. */ fit?: number; drawn?: { w: number; h: number }; rows?: number; /** (D642) Where each row's top is drawn, and where the last ends. */ rowTops?: number[]; rowEnd?: number; down?: boolean; place?: (sx: number, sy: number) => { t: number; y: number }; screenOf?: (x: number, y: number) => { x: number; y: number } } | null = null;
   /** Move everything after (D245): moving an event, or its end, moves the events after it by as much. */
   timelineRipple = false;
   /**
@@ -1501,7 +1505,7 @@ export class AppStore {
     if (!id) return;
     {
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, libraryBy: this.libraryBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineAs: this.timelineAs, timelineGroup: this.timelineGroup, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: this.isFitted() ? null : { space: this.spaceId, ...this.timeline }, trail: this.trail.keep(), left: (this.home && this.leftOff) || this.whereLeft?.() }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, libraryBy: this.libraryBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineAs: this.timelineAs, timelineGroup: this.timelineGroup, steps: this.storySteps, storyFixed: this.storyFixed, scales: this.storyScales, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: this.isFitted() ? null : { space: this.spaceId, ...this.timeline }, trail: this.trail.keep(), left: (this.home && this.leftOff) || this.whereLeft?.() }));
       } catch { /* storage may be unavailable */ }
     }
   }
@@ -1516,7 +1520,7 @@ export class AppStore {
     this.chosenBefore = null;
     this.leftOff = null;
     this.timelineAs = 'story'; this.timelineSort = { by: 'date', down: false }; this.timelineGroup = 'chapter'; this.timelineAsk = null;
-    this.storySteps = {};
+    this.storySteps = {}; this.storyFixed = false; this.storyScales = {};
     this.speedChosen = false;
     this.previewFollow = true;
     this.timelineLit = null;
@@ -1529,7 +1533,7 @@ export class AppStore {
     this.collapsed = [];
     this.multi = null; this.also = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { timelineAs?: unknown; timelineGroup?: unknown; trail?: unknown; left?: unknown; spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; libraryBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { storyFixed?: unknown; scales?: unknown; timelineAs?: unknown; timelineGroup?: unknown; trail?: unknown; left?: unknown; spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; libraryBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
       // (D683: a project never worked in on this computer.)
       if (!v) { this.leftOff = { at: 0 }; return; }
       if (typeof v.branch === 'string') this.useBranch(v.branch);
@@ -1559,6 +1563,8 @@ export class AppStore {
       if (v.timelineAs === 'list') this.timelineAs = 'list';
       if (typeof v.timelineGroup === 'string') this.timelineGroup = v.timelineGroup;
       if (v.steps && typeof v.steps === 'object') for (const [k, x] of Object.entries(v.steps)) if (typeof x === 'number' && x > 0 && Number.isFinite(x)) this.storySteps[k] = x;
+      if (v.storyFixed === true) this.storyFixed = true;
+      if (v.scales && typeof v.scales === 'object') for (const [k, x] of Object.entries(v.scales)) if (typeof x === 'number' && x > 0 && Number.isFinite(x)) this.storyScales[k] = x;
       // (D518, timeline-21) A play speed chosen by hand is kept with the project; else Play fits it to the story.
       if (typeof v.speed === 'number' && v.speed > 0 && Number.isFinite(v.speed)) { this.speedChosen = true; this.historyPlay = { ...this.historyPlay, yearsPerSecond: v.speed }; }
       if (v.follow === false) this.previewFollow = false;

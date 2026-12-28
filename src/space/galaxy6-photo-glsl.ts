@@ -106,11 +106,13 @@ float area(float x) { float q = x * x; return sign(x) * sqrt(1.0 - exp(-q * (1.2
 vec4 bell(vec4 a, vec4 b, vec4 s) { vec4 d = b - a, u = 0.5 * (a + b) / s; return mix(0.5 * (area(b / (1.4142136 * s)) - area(a / (1.4142136 * s))) / mix(d, vec4(1.0), equal(d, vec4(0.0))), exp(-0.5 * u * u) / (2.5066283 * s), lessThan(abs(d), 0.02 * s)); }
 float bell(float a, float b, float s) { float d = b - a; if (abs(d) < 0.02 * s) { float u = 0.5 * (a + b) / s; return exp(-0.5 * u * u) / (2.5066283 * s); } return 0.5 * (area(b / (1.4142136 * s)) - area(a / (1.4142136 * s))) / d; }
 #ifdef CLOSE
-// What the gas's two parts come to in a step (u, u2: their bells). Between threads the thin part is less than nothing, so that from above a gap is a gap. But a ray nearly along the disc stays in it so long that it
-// undid the dust before it as well, and the galaxy's middle shone through as a bright slit: for such a ray (along.x: 1) a gap is as deep as the broad part, and nowhere is less than nothing;
-// and quite from the side (along.y: 1) the threads, which all lie at one height and would stand in one row of dashes, are spread over the broad part's depth.
-vec2 along(float dz) { return 1.0 - smoothstep(vec2(0.09, 0.035), vec2(0.17, 0.09), vec2(abs(dz))); }
-float both(float c, float c2, float u, float u2, vec2 al) { float v = c * u + c2 * u2; return al.x > 0.0 ? mix(v, max(c, 0.0) * mix(u, u2, al.y) + max(c2 + min(c, 0.0), 0.0) * u2, al.x) : v; }
+// What the gas's two parts come to in a step (u, u2: their bells). Between threads the thin part is less than nothing, so that from above a gap is a gap. But that nothing lies as thin as a thread: a ray aslant through
+// a gap lost there the dust before and behind it as well. Nearly along the disc the galaxy's middle shone through as a bright slit, and in thick dust each gap was a hard white fleck (D3039). So a gap is as deep as the
+// broad part, and nowhere is less than nothing (al.x: how much it is so told: all for a flat ray, and for any other the more, the more dust lies on its way: through thick dust hardly a gap goes from end to end);
+// and quite from the side (al.y: 1) the threads, which all lie at one height and would stand in one row of dashes, are spread over the broad part's depth.
+vec3 along(float dz) { float a = abs(dz); return vec3(1.0 - smoothstep(0.25, 0.6, a), 1.0 - smoothstep(0.035, 0.09, a), 0.5 / max(a, 0.02)); }
+vec2 along(vec3 way, float c2) { return vec2(1.0 - (1.0 - way.x) * exp(-way.z * max(c2, 0.0)), way.y); }
+float both(float c, float c2, float u, float u2, vec2 al) { return mix(c * u + c2 * u2, max(c, 0.0) * mix(u, u2, al.y) + max(c2 + min(c, 0.0), 0.0) * u2, al.x); }
 #endif
 `;
 
@@ -220,7 +222,7 @@ void main() {
   const int MOST = 240;
 #endif
 #ifdef CLOSE
-  vec2 al = along(d.z);
+  vec3 way = along(d.z);
 #endif
   for (int n = 0; n < MOST; n++) {
     vec3 k = vec3(p.xy, p.z / 0.75); float ds = min(stride(a, e, e2, d.z), 0.25 * length(k) + 0.03);
@@ -251,7 +253,7 @@ void main() {
     float s = 0.5 * (a.s + g.s); vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, fl * u_deep.xyz)); float rho = 0.5 * (a.c + g.c) * u.x, G = 0.5 * (a.g + g.g), pink = G * u.x;
 #ifdef CLOSE
     // (a knot of glowing gas is as deep as it is wide, wider than a thread of dust)
-    float u2 = bell(e2, f2, 0.5 * (a.s2 + g.s2)), G2 = 0.5 * (a.g2 + g.g2); rho = both(0.5 * (a.c + g.c), 0.5 * (a.c2 + g.c2), u.x, u2, al); if (G != 0.0 || G2 != 0.0) { pink = both(G, G2, bell(e, f, max(s, fl * u_deep.w)), u2, al); G += G2; }
+    float u2 = bell(e2, f2, 0.5 * (a.s2 + g.s2)), G2 = 0.5 * (a.g2 + g.g2), c2 = 0.5 * (a.c2 + g.c2); vec2 al = along(way, c2); rho = both(0.5 * (a.c + g.c), c2, u.x, u2, al); if (G != 0.0 || G2 != 0.0) { pink = both(G, G2, bell(e, f, max(s, fl * u_deep.w)), u2, al); G += G2; }
 #endif
 #ifdef LIFTED
     rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));
@@ -341,13 +343,13 @@ vec3 before(vec3 p) {
   float A = p.z - plane(p.xy), far = dot(p - u_target, u_forward), t = -far / dot(d, u_forward); vec2 over = within(p + t * d, -d), k = (u_middle + u_focal / (u_distance + far) * vec2(dot(p - u_target, u_right), dot(p - u_target, u_up))) / (2.0 * u_half);
 #endif
 #ifdef CLOSE
-  vec2 al = along(d.z);
+  vec3 way = along(d.z);
 #endif
   for (int n = 0; n < 200; n++) {
     if (dot(p.xy, p.xy) > 384.0 || (abs(p.z) > u_top && p.z * d.z > 0.0) || tau > 14.0) break;
     float ds = stride(a, e, e2, d.z); vec3 q = p + ds * d; Sheet g = sheet(q.xy, q.z); float f = q.z - g.z, f2 = q.z - g.z2, u = bell(e, f, 0.5 * (a.s + g.s)), rho = 0.5 * (a.c + g.c) * u;
 #ifdef CLOSE
-    rho = both(0.5 * (a.c + g.c), 0.5 * (a.c2 + g.c2), u, bell(e2, f2, 0.5 * (a.s2 + g.s2)), al);
+    float c2 = 0.5 * (a.c2 + g.c2); rho = both(0.5 * (a.c + g.c), c2, u, bell(e2, f2, 0.5 * (a.s2 + g.s2)), along(way, c2));
 #endif
 #ifdef LIFTED
     float B = q.z - plane(q.xy); rho += lifted(k, t - 0.5 * ds, over, 0.5 * (p + q), 0.5 * (A + B)); A = B; t -= ds;

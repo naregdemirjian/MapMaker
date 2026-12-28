@@ -1,4 +1,4 @@
-// Presentation's pages, Shots | Charts | Export (shell-69, D691): over the shot's preview, and in the bar over a chart.
+// Presentation's pages, Shots | Export (shell-69): over the shot's preview.
 import { store, useStore } from '../store.ts';
 import { keyWords } from '../keys.ts';
 import { PAGES } from '../shell/studios.ts';

@@ -333,7 +333,7 @@ function StoryItemPanel() {
   return (
     <div className="panel" data-testid="story-item-panel">
       <h2>{kind}{words ? `: ${words.split('\n')[0].slice(0, 60)}` : ''}</h2>
-      <p className="muted">On the chart. Its settings are in Chart design.</p>
+      <p className="muted">On the story line. Its settings are in Story line design.</p>
       <button className="small" onClick={() => { store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); }} data-testid="story-item-settings">Its settings…</button>
     </div>
   );
