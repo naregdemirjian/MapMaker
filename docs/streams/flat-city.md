@@ -111,9 +111,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   the end of D8064 to D8069. **Step L3 (more land and water), being built, 28 December** (D8070 to D8075). **In the app
   and tested**: a river that finds its way downhill (no diagonals, joins, ends at sea, lake, river or edge), Mountain range
   and Hills that fit the land around, Valley and Plain as new brushes, each with its last stroke live and one Undo, and
-  Lake (the shore a height line, a river out of it, one Undo; its last stroke not live). Code: `src/domain/flat-river.ts`,
-  `flat-forms.ts`, `flat-lake.ts` (pure); tests `test/flat-river.test.ts`, `flat-forms.test.ts`, `flat-lake.test.ts`; `kit/l3.mjs`.
-  **Next**: "Carry it on" if time is left, the step's last checks (kept maps, speed, pictures) and its join.
+  Lake (the shore a height line, a river out of it, one Undo; its last stroke not live), and "Carry it on" for a river or
+  lake cut by a map's old edge. Code: `src/domain/flat-river.ts`, `flat-forms.ts`, `flat-lake.ts`, `flat-carry.ts` (pure);
+  tests `test/flat-river.test.ts`, `flat-forms.test.ts`, `flat-lake.test.ts`, `flat-carry.test.ts`; `kit/l3.mjs`.
+  **Next**: the step's last checks (speed, pictures, the whole test run) and its join.
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
   warning and cannot be opened again** (the project is read as one text; the edge is about 10.9 million plain

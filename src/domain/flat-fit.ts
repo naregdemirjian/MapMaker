@@ -23,7 +23,7 @@ export const FIT_ONLY: readonly string[] = ['valley', 'plain', 'lake'];
 /** Of them, those that go by the whole of the stroke's way: worked out all along with each piece, and once more when it ends. */
 const WHOLE: readonly string[] = ['ridge', 'valley', 'lake'];
 /** What a stroke is fitted with: its half width and its height (Sea: how deep) in metres, how far its shape wanders (0 to 1, by the brush's size), its lot. */
-export interface FitAsk { brush: FitBrush; radius: number; height: number; rough: number; seed: number }
+export interface FitAsk { brush: FitBrush; radius: number; height: number; rough: number; seed: number; /** (Lake) Its water is held where the land beyond lies lower (D8075). */ hold?: boolean }
 /**
  * The ground a stroke is fitted into: the map's cells, or a window of finer ones. `at`: where its first cell lies and how
  * wide its cells are, in the map's own cells ([0, 0, 1]: the whole map), so that a stroke makes the same land on either.

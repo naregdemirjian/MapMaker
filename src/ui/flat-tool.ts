@@ -29,6 +29,7 @@ import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
 import { riverGround, riverWay } from '../domain/flat-river.ts';
 import { layoutNumbersFor, rememberStep, groundBrushNow, groundFits, type Seen } from './flat-tool-state.ts';
+import { carryOn } from '../domain/flat-carry.ts';
 import { keepLake, lakeShore } from '../domain/flat-lake.ts';
 import { keepLive, keepForm, reshape, standing, type KeptStroke, type FormAsk } from '../domain/flat-reform.ts';
 import type { BuildStep } from '../domain/flat.ts';
@@ -1794,6 +1795,13 @@ function makeRiverDownhill(q: Pt): void {
   const way = riverWay(ground, q[0], q[1], riverWidths());
   if (!way) { tell(heightAt(ground.hs, q[0], q[1]) < ground.sea ? 'This is the sea: click on land, or in a lake.' : 'A river runs here already, or there is nowhere downhill.', 'info'); return; }
   addRiver(way.line, true);
+}
+
+/** (D8075) A river that ends on the land, or a lake cut by an old edge of the map, carried on. */
+export function carryWaterOn(id: string): void {
+  const got = store.execute((w) => carryOn(w, store.spaceId, id, { waters: watersHere(w), widths: riverWidths(), onto: (things) => onLevel(w, things) }, workYear()));
+  if (!got) tell('Nothing to carry it on to: the land beyond lies higher on every side.', 'info');
+  redraw();
 }
 
 function makeLake(q: Pt): void {

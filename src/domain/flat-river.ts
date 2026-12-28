@@ -24,6 +24,8 @@ export interface RiverGround {
   tol: number;
   /** The waters it can end in: lakes by their shores, rivers by their lines. */
   lakes: ReadonlyArray<{ id: string; geom: number[] }>; rivers: ReadonlyArray<{ id: string; geom: number[] }>;
+  /** (D8075) Ground it may not run over, round places x, y as far as r, one after another: along the river it carries on and those that run into it. */
+  bar?: readonly number[];
 }
 export type RiverEnd = 'sea' | 'lake' | 'river' | 'edge';
 /** A river found: its line from source to mouth (plan metres), what it ends in, and the lake it runs out of, if any. */
@@ -84,6 +86,10 @@ function cellsOf(r: RiverGround, g: Grid, rivers: ReadonlyArray<number[]>): Cell
     }
     line(l.geom, true, LAKE, k);
   });
+  if (r.bar) for (let i = 0; i < r.bar.length; i += 3) {
+    const x = r.bar[i], y = r.bar[i + 1], d = r.bar[i + 2];
+    for (let q = Math.max(0, rOf(y + d)); q <= Math.min(rows - 1, rOf(y - d)); q++) for (let c = Math.max(0, cOf(x - d)); c <= Math.min(cols - 1, cOf(x + d)); c++) if (Math.hypot(g.x0 + (c + 0.5) * cell - x, g.y0 - (q + 0.5) * cell - y) <= d) what[q * cols + c] = WALL;
+  }
   // The frame's outermost cells are where a river leaves the map; beyond them is nothing.
   const ca = Math.max(0, cOf(w + cell * 1e-3)), cb = Math.min(cols - 1, cOf(e - cell * 1e-3)), ra = Math.max(0, rOf(n - cell * 1e-3)), rb = Math.min(rows - 1, rOf(s + cell * 1e-3));
   const wl = g.x0 <= w + cell, el = g.x0 + cols * cell >= e - cell, nl = g.y0 >= n - cell, sl = g.y0 - rows * cell <= s + cell;

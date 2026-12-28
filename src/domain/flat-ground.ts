@@ -350,7 +350,7 @@ export const GROUND_BRUSHES: Array<{ id: GroundBrush; name: string; hint: string
 
 /** A smooth fall-off from the middle of a brush (1) to its edge (0). */
 const fall = (d: number) => (d >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d));
-export type StrokeAsk = { brush: GroundBrush; radius: number; strength: number; interval?: number; seed?: number; from?: number | null; rough?: number; detail?: number; /** (D8074) Lake: the lakes there are. */ lakes?: ReadonlyArray<{ id: string; geom: number[] }>; /** (D8058, D8072) The brushes of `FIT_BRUSHES`: fitted to the land around (`flat-fit.ts`); left out: the plain cut along the brush's edge, as before. */ fit?: boolean };
+export type StrokeAsk = { brush: GroundBrush; radius: number; strength: number; interval?: number; seed?: number; from?: number | null; rough?: number; detail?: number; /** (D8074) Lake: the lakes there are. */ lakes?: ReadonlyArray<{ id: string; geom: number[]; props?: Record<string, unknown> }>; /** (D8075) Lake: where the land beyond lies lower than the water, a low rise holds it. */ hold?: boolean; /** (D8058, D8072) The brushes of `FIT_BRUSHES`: fitted to the land around (`flat-fit.ts`); left out: the plain cut along the brush's edge, as before. */ fit?: boolean };
 /** (D8058) The roughness a fitted stroke has when none is set. */
 export const FIT_ROUGH = 0.5;
 /**
@@ -403,7 +403,7 @@ export function beginStroke(world: World, spaceId: string, o: StrokeAsk, near?: 
   // (D8058) A stroke that fits the land around: the same land on the map's cells and on finer ones (`at`: the window's place).
   const ready = (g: Heights, at: [number, number, number], fine?: GroundStroke['fine']): GroundStroke => {
     const h = new Float32Array(g.h), n = kind ? 0 : h.length;
-    const fit = kind ? beginFit({ cols: g.cols, rows: g.rows, cell: g.cell, h: g.h, sea, at, long, ...(kind === 'lake' && o.lakes?.length ? { old: lakesIn(g, o.lakes), oldLevel: o.lakes.map((l) => lakeLevel(g, l.geom)) } : {}) }, { brush: kind, radius: o.radius, height: o.strength, rough: Math.max(0, Math.min(1, o.rough ?? FIT_ROUGH)), seed: o.seed ?? 7 }, h) : undefined;
+    const fit = kind ? beginFit({ cols: g.cols, rows: g.rows, cell: g.cell, h: g.h, sea, at, long, ...(kind === 'lake' && o.lakes?.length ? { old: lakesIn(g, o.lakes), oldLevel: o.lakes.map((l) => { const low = lakeLevel(g, l.geom), said = Number(l.props?.level ?? NaN); return f0 && Math.abs(said - low) <= 2 * waterTol(f0) ? said : low; }) } : {}) }, { brush: kind, radius: o.radius, height: o.strength, rough: Math.max(0, Math.min(1, o.rough ?? FIT_ROUGH)), seed: o.seed ?? 7, ...(o.hold ? { hold: true } : {}) }, h) : undefined;
     return { hs: g, h, W: new Float32Array(n), D: new Float32Array(n).fill(1e9), o, last: null, first: null, moved: false, box: null, flatTo: 0, sea, n: 0, ...(fine ? { fine } : {}), ...(fit ? { fit } : {}) };
   };
   const C0 = hs.c0 ?? 0, R0 = hs.r0 ?? 0;
@@ -1132,10 +1132,24 @@ const ringHas = (g: number[], x: number, y: number): boolean => {
   for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) if ((g[i + 1] > y) !== (g[j + 1] > y) && x < ((g[j] - g[i]) * (y - g[i + 1])) / (g[j + 1] - g[i + 1]) + g[i]) inside = !inside;
   return inside;
 };
-/** A lake's water level: the lowest ground along its shore (D8074: where the map's edge cuts it, that is no shore). */
+/** (D8075) The dead straight stretches of a shore along the map's rows or columns, ten cells and a twelfth of it long or longer: where an edge of the map cut it. Each by its two ends, in the shore's order. */
+export function shoreCuts(g: readonly number[], cell: number): Array<[number, number, number, number]> {
+  const n = g.length / 2, out: Array<{ i: number; cut: [number, number, number, number] }> = [];
+  let round = 0;
+  for (let i = 0, j = n - 1; i < n; j = i++) round += Math.hypot(g[i * 2] - g[j * 2], g[i * 2 + 1] - g[j * 2 + 1]);
+  for (const q of [0, 1]) for (let i = 0; i < n;) {
+    let j = i;
+    while (j + 1 < i + n && Math.abs(g[((j + 1) % n) * 2 + q] - g[i * 2 + q]) <= 0.25 * cell) j++;
+    const b = j % n, cut: [number, number, number, number] = [g[i * 2], g[i * 2 + 1], g[b * 2], g[b * 2 + 1]];
+    if (j > i && Math.hypot(cut[2] - cut[0], cut[3] - cut[1]) >= Math.max(10 * cell, round / 12)) { out.push({ i, cut }); i = j; } else i++;
+  }
+  return out.sort((a, b) => a.i - b.i).map((x) => x.cut);
+}
+/** A lake's water level: the lowest ground along its shore (D8074: where an edge of the map cuts it or did, that is no shore). */
 export function lakeLevel(hs: Heights, g: readonly number[]): number {
   let lo = Infinity, all = Infinity;
-  for (let i = 0; i < g.length; i += 2) { const z = heightAt(hs, g[i], g[i + 1]), c = cellX(hs, g[i]), r = cellY(hs, g[i + 1]); if (z < all) all = z; if (z < lo && c >= 0 && r >= 0 && c <= hs.cols - 1 && r <= hs.rows - 1) lo = z; }
+  const cuts = shoreCuts(g, finestCell(hs)), m = 2 * finestCell(hs), cutAt = (x: number, y: number) => cuts.some((c) => x >= Math.min(c[0], c[2]) - m && x <= Math.max(c[0], c[2]) + m && y >= Math.min(c[1], c[3]) - m && y <= Math.max(c[1], c[3]) + m);
+  for (let i = 0; i < g.length; i += 2) { const z = heightAt(hs, g[i], g[i + 1]), c = cellX(hs, g[i]), r = cellY(hs, g[i + 1]); if (z < all) all = z; if (z < lo && c >= 0 && r >= 0 && c <= hs.cols - 1 && r <= hs.rows - 1 && !cutAt(g[i], g[i + 1])) lo = z; }
   return lo < Infinity ? lo : all;
 }
 /** The cells of a ring's box, at most some 60 each way when only looked at (`all`: every cell). */
@@ -1147,7 +1161,7 @@ function eachInRing(hs: Heights, g: number[], all: boolean, f: (c: number, r: nu
   for (let r = ra; r <= rb; r += st) for (let c = ca; c <= cb; c += st) if (ringHas(g, planX(hs, c), planY(hs, r))) f(c, r);
 }
 /** (D8066) The size of the finest cells the ground is kept at, metres. */
-const finestCell = (hs: Heights): number => hs.cell / (hs.kept ? hs.kept[hs.kept.length - 1].f : 1);
+export const finestCell = (hs: Heights): number => hs.cell / (hs.kept ? hs.kept[hs.kept.length - 1].f : 1);
 /** A river's line in steps of a cell, to the sea. */
 function riverSteps(hs: Heights, g: number[], sea: number): number[] {
   const out: number[] = [];
