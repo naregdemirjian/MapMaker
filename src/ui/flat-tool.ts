@@ -22,6 +22,7 @@ import { stripAlong, stripOnMap, stripRoom, drySide, toShore, STRIP_TEMPLATES, t
 import { SITE_TEMPLATES, siteIn, siteOnMap, type SiteMade } from '../domain/flat-site.ts';
 import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, fillsOf, fillAt, fillThings, takeOutFill, changeFillOnMap, fillGoes, type FillMade, type Recipe, type Filled } from '../domain/flat-fill.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
+import { squaredBox } from '../domain/flat-town-look.ts';
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
 import { layoutNumbersFor, rememberStep, groundBrushNow } from './flat-tool-state.ts';
@@ -37,6 +38,8 @@ import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engi
 import { uiFont } from './ui-font.ts';
 
 type Pt = [number, number];
+/** (D8056) A building dragged from `a` to `b`: squared to the street within 60 m of its middle, its size as dragged (the preview and the thing made alike). */
+const boxDragged = (a: Pt, b: Pt) => squaredBox(a, b, streetDirection(store.world!, store.spaceId, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 60) ?? 0);
 let redraw: () => void = () => {};
 /** The map view asks to be drawn again through this. */
 export function setFlatRedraw(f: () => void): void { redraw = f; }
@@ -757,13 +760,10 @@ export function flatUp(view: View, p: Pt): boolean {
       const r = tool.roads, gk = r.gridCls ?? 'street', roads = streetGrid(a, b, r.spacing, r.angle, gk).map((t) => ({ ...t, props: { ...t.props, bridges: r.bridges } }));
       chooseMade(store.execute((w) => addOnLevel(w, roads, `Add a grid of ${roads.length} streets`)));
     } else {
-      // A building squared to the street nearest it (or to the map), its corners where the drag began and ended.
-      const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      const ang = streetDirection(store.world!, store.spaceId, mid[0], mid[1], 60) ?? 0;
-      const ux = Math.cos(ang), uy = Math.sin(ang), dx = b[0] - a[0], dy = b[1] - a[1];
-      const w = Math.abs(dx * ux + dy * uy), dd = Math.abs(-dx * uy + dy * ux);
+      // A building squared to the street nearest it (or to the map), as wide and as deep as it was dragged (D8056).
+      const q = boxDragged(a, b), mid: Pt = [q.x, q.y];
       const k = buildingClass(tool.buildings.cls);
-      chooseMade(store.execute((wd) => addOnLevel(wd, [{ kind: 'building', props: { cls: k.id }, geom: rectRing(mid[0], mid[1], Math.max(2, w), Math.max(2, dd), ang) }, ...(k.symbol ? [{ kind: 'symbol' as const, props: { sym: k.symbol, size: sizeForMap(30, Math.max(flatHere()!.f.width, flatHere()!.f.height)) }, geom: [mid[0], mid[1]] }] : [])], `Add a ${k.name.toLowerCase()}`)));
+      chooseMade(store.execute((wd) => addOnLevel(wd, [{ kind: 'building', props: { cls: k.id }, geom: rectRing(q.x, q.y, q.w, q.d, q.ang) }, ...(k.symbol ? [{ kind: 'symbol' as const, props: { sym: k.symbol, size: sizeForMap(30, Math.max(flatHere()!.f.width, flatHere()!.f.height)) }, geom: [mid[0], mid[1]] }] : [])], `Add a ${k.name.toLowerCase()}`)));
     }
   } else if (d.kind === 'move') {
     const t = thingById(store.world!, d.id);
@@ -1289,16 +1289,18 @@ export function keepSkyline(): void {
   const here = flatHere(), made = skylineTried()?.made;
   if (!here || !made || !(made.rises.length + made.back.length)) return;
   if (lockedFor(['building'])) return;
+  // (D8054) Lit roofs show heights by themselves (shadows, paler tops): there the colours by height stay as the user has them.
+  const seen = here.f.heights || (here.f.town > 0 && here.f.townLook === 'roofs');
   const n = store.execute((w) => {
     const a = skylineOnMap(w, made);
-    if (here.f.heights) return a;
+    if (seen) return a;
     const b = setFlat(w, store.spaceId, { heights: true });
     return { label: a.label, diffs: [...a.diffs, ...b.diffs], result: a.result };
   });
   if (!n) return;
   store.set({ flatSkyline: null });
   chooseMade([] as readonly string[] | null);
-  store.result(`${made.rises.length.toLocaleString('en')} building${made.rises.length === 1 ? '' : 's'} given a height; the tallest ${made.tallest} m.${here.f.heights ? '' : ' Heights switched on (top bar).'}`);
+  store.result(`${made.rises.length.toLocaleString('en')} building${made.rises.length === 1 ? '' : 's'} given a height; the tallest ${made.tallest} m.${seen ? '' : ' Building heights switched on (View button).'}`);
   redraw();
 }
 
@@ -2063,9 +2065,8 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       }
     }
     else {
-      const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ang = streetDirection(store.world!, store.spaceId, mid[0], mid[1], 60) ?? 0;
-      const ux = Math.cos(ang), uy = Math.sin(ang), dx = b[0] - a[0], dy = b[1] - a[1];
-      line(rectRing(mid[0], mid[1], Math.abs(dx * ux + dy * uy), Math.abs(-dx * uy + dy * ux), ang), true, '#1a73e8', 1.5);
+      const q = boxDragged(a, b);
+      line(rectRing(q.x, q.y, q.w, q.d, q.ang), true, '#1a73e8', 1.5);
     }
   }
   // Connect being tried (D398): the way the line would take, and the places it passes.

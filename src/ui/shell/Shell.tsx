@@ -21,7 +21,8 @@ import { STEP_HOW } from '../flat-tool-state.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.ts';
 import { FlatTop } from '../components/FlatBuild.tsx';
 import { UndoButtons, LastChange, SavedMark } from '../components/UndoButtons.tsx';
-import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour, startSideLine } from '../flat-views.ts';
+import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour, setTownLook, startSideLine, townNow } from '../flat-views.ts';
+import { TOWN_LOOKS } from '../../domain/flat-town-look.ts';
 import { terrainSourceOf, isSpaceMap } from '../../world-model/world-settings.ts';
 import { globeScope } from '../map-views.ts';
 import { savedViews } from '../../domain/views.ts';
@@ -190,6 +191,10 @@ function ViewButton() {
                 {t.id === 'heights' && flat.f.heights && <span className="view-hour" title="The hour of the shadows (a spring day).">shadows at <select value={flat.f.hour} onChange={(e) => setShadowHour(Number(e.target.value))} data-testid="flat-hour">{SHADOW_HOURS.map((h) => <option key={h} value={h}>{h}:00</option>)}</select></span>}
               </label>
             ))}
+            <label className="view-tick" title={TOWN_LOOKS.find((l) => l.id === townNow(flat.f))?.hint}>
+              <span className="view-text"><b>Buildings</b></span>
+              <span className="view-hour"><select value={townNow(flat.f)} onChange={(e) => setTownLook(e.target.value)} data-testid="flat-town">{TOWN_LOOKS.map((l) => <option key={l.id} value={l.id} title={l.hint}>{l.name}</option>)}</select></span>
+            </label>
             {!presenting && <button className="view-sub link" onClick={() => { startSideLine(); setOpen(false); }} data-testid="view-side-line" title="Drag a line on the map to see its buildings from the side">Side view along a line…</button>}
           </div>}
           {/* (D551, views-42) In Presentation the globe is not missing without a word. */}

@@ -94,6 +94,8 @@ interface Rec { /** Its height, m (guessed where nobody has said it: `known` fal
 
 export interface TownDraw {
   c: CanvasRenderingContext2D; x: PlanXform; vb: BBox; pal: FlatPalette; look: TownLook;
+  /** The box out of which a shadow may still fall into `vb` (`vb` itself or more). */
+  from: BBox;
   /** Where the light comes from (east, north; a length of 1), and how a shadow falls for a height of 1 (0, 0: none). */
   light: readonly [number, number]; cast: readonly [number, number];
   /** Colours by height (the Heights view), in place of the building's own: '' for none. */
@@ -135,13 +137,12 @@ export class TownPainter {
     const { c, x, vb, pal } = o, a = x.a, st = townStyle(pal, o.look), [sx, sy] = st.plan && !o.tint ? [0, 0] : o.cast;
     const list: Thing[] = [], recs: Rec[] = [], casters: number[] = [], roofs: number[] = [];
     // A shadow is drawn from a length of some pixels on: a small one on every house costs more than it shows.
-    const least = (a >= 0.5 ? 1.2 : 2.2) / a, sl = Math.hypot(sx, sy);
+    const least = (a >= 0.5 ? 1.2 : 2.2) / a, sl = Math.hypot(sx, sy), near = sl ? o.from : vb;
     for (const t of things) {
       if (t.kind !== 'building' || t.geom.length < 6) continue;
-      const b = bboxOf(t), inside = b[0] <= vb[2] && b[2] >= vb[0] && b[1] <= vb[3] && b[3] >= vb[1];
-      if (!inside && !sl) continue;
-      // (Outside the view, only what a shadow of it may reach in from: 900 m is higher than anything built.)
-      if (!inside && (Math.min(b[0], b[0] + sx * 900) > vb[2] || Math.max(b[2], b[2] + sx * 900) < vb[0] || Math.min(b[1], b[1] + sy * 900) > vb[3] || Math.max(b[3], b[3] + sy * 900) < vb[1])) continue;
+      const b = bboxOf(t);
+      if (b[0] > near[2] || b[2] < near[0] || b[1] > near[3] || b[3] < near[1]) continue;
+      const inside = b[0] <= vb[2] && b[2] >= vb[0] && b[1] <= vb[3] && b[3] >= vb[1];
       const r = this.rec(t, st), dx = sx * r.h, dy = sy * r.h, casts = sl * r.h >= least && Math.min(b[0], b[0] + dx) <= vb[2] && Math.max(b[2], b[2] + dx) >= vb[0] && Math.min(b[1], b[1] + dy) <= vb[3] && Math.max(b[3], b[3] + dy) >= vb[1];
       if (!inside && !casts) continue;
       const i = list.push(t) - 1; recs.push(r);
@@ -178,7 +179,7 @@ export class TownPainter {
     let n = 0;
     g.beginPath();
     for (const i of casters) {
-      ring(g, x, sweepOf(list[i].geom, sx * recs[i].h, sy * recs[i].h, recs[i].foot.turn));
+      ringTo(g, x, sweepOf(list[i].geom, sx * recs[i].h, sy * recs[i].h, recs[i].foot.turn));
       // (A few to a path: one path of thousands of crossing shapes takes many times longer.)
       if (++n >= 24) { g.fill(); g.beginPath(); n = 0; }
     }
@@ -198,7 +199,7 @@ export class TownPainter {
         const f = r.foot, u = Math.max(f.long, least) / 2, v = least / 2;
         ringTo(p, x, [f.cx - f.ux * u + f.uy * v, f.cy - f.uy * u - f.ux * v, f.cx + f.ux * u + f.uy * v, f.cy + f.uy * u - f.ux * v, f.cx + f.ux * u - f.uy * v, f.cy + f.uy * u + f.ux * v, f.cx - f.ux * u - f.uy * v, f.cy - f.uy * u + f.ux * v]);
       }
-      if (edge) ringTo(edge, x, g);
+      if (edge) ringTo(edge, x, g, true);
     }
     fills.done();
     if (edge) { c.strokeStyle = st.edge; c.lineWidth = 0.8; c.stroke(edge); }
@@ -251,7 +252,7 @@ export class TownPainter {
     const near = a >= 1.5;
     for (const i of roofs) {
       const r = recs[i], g = list[i].geom, f = r.foot;
-      if (a >= 0.75) ringTo(edges, x, g);
+      if (a >= 0.75) ringTo(edges, x, g, true);
       if (r.roof) { if (a >= 0.8) seg(ridges, r.roof.ridge); if (near && r.roof.hips.length) seg(hips, r.roof.hips); continue; }
       if (!near && !(a >= 0.8 && f.area > 300)) continue;
       // A flat roof: its parapet, lit on the sides turned to the light; on a great one a plant room, placed by lot.
@@ -267,7 +268,7 @@ export class TownPainter {
       const stand = (r2: number[], high: number, turn: 1 | -1) => {
         ringTo(boxShade, x, insideOf(whole, sweepOf(r2, o.cast[0] * high, o.cast[1] * high, turn)));
         ringTo(boxShade, x, turn > 0 ? turned(r2) : r2);
-        ringTo(box, x, turn > 0 ? r2 : turned(r2)); ringTo(boxEdge, x, r2);
+        ringTo(box, x, turn > 0 ? r2 : turned(r2)); ringTo(boxEdge, x, r2, true);
       };
       // (A tower, by lot, steps in towards its top: some storeys set back.)
       let long = f.long, short = f.short;
@@ -317,13 +318,17 @@ class Fills {
 }
 /** A ring's points the other way round. */
 const turned = (g: readonly number[]): number[] => { const out: number[] = []; for (let i = g.length - 2; i >= 0; i -= 2) out.push(g[i], g[i + 1]); return out; };
-function ringTo(p: Path2D | CanvasRenderingContext2D, x: PlanXform, g: readonly number[]): void {
+/**
+ * A ring put on a path to be filled; `lineTo` its start again when it is to be stroked. Never `closePath`: the browser
+ * goes through every point the path has at each call of it (over half the time of a drawing of a city, measured).
+ */
+function ringTo(p: Path2D | CanvasRenderingContext2D, x: PlanXform, g: readonly number[], stroked = false): void {
   if (g.length < 6) return;
-  p.moveTo(x.e + g[0] * x.a, x.f - g[1] * x.a);
+  const X = x.e + g[0] * x.a, Y = x.f - g[1] * x.a;
+  p.moveTo(X, Y);
   for (let i = 2; i < g.length; i += 2) p.lineTo(x.e + g[i] * x.a, x.f - g[i + 1] * x.a);
-  p.closePath();
+  if (stroked) p.lineTo(X, Y);
 }
-const ring = ringTo;
 
 // ---------------------------------------------------------------------------------------------- from far
 

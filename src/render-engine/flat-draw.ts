@@ -460,12 +460,16 @@ export class FlatPainter {
     for (const r of inView) n += headOf(r).n;
     return n > FAR_COUNT;
   }
+  private tallest = new WeakMap<readonly Thing[], number>();
   /** (D8051) A box grown towards the light by the longest shadow that may fall into it from there. */
   private lightward(world: World, spaceId: string, vb: BBox): BBox {
     const [sx, sy] = this.townLook === 'plan' && !this.heights ? [0, 0] : this.townCast;
     if (!sx && !sy) return vb;
     const grown = (m: number): BBox => [Math.min(vb[0], vb[0] - sx * m), Math.min(vb[1], vb[1] - sy * m), Math.max(vb[2], vb[2] - sx * m), Math.max(vb[3], vb[3] - sy * m)];
-    let tall = 30;
+    // (The tallest of the buildings kept singly, wherever they stand, and of the squares near.)
+    const ones = thingsOf(world, spaceId);
+    let tall = this.tallest.get(ones);
+    if (tall === undefined) { tall = 30; for (const t of ones) if (t.kind === 'building') tall = Math.max(tall, heightOf(t) ?? 0); this.tallest.set(ones, tall = Math.min(1000, tall)); }
     for (const r of chunksIn(world, spaceId, grown(600))) { const h = headOf(r); tall = Math.max(tall, Math.min(600, h.b === undefined ? 250 : h.h ?? 0)); }
     return grown(tall);
   }
@@ -1587,7 +1591,7 @@ export class FlatPainter {
       if (scene.far && (passes.has('flat-roads') || passes.has('flat-buildings'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'over', passes);
       if (passes.has('flat-roads')) this.eachLevel(c, f, scene.lists, (things) => this.drawRoads(c, world, spaceId, things, pal, x, vb));
       // (D8053) A town from far has its buildings in the pictures laid under its roads.
-      if (passes.has('flat-buildings') && !this.townFar) this.eachLevel(c, f, scene.lists, (things) => this.drawBuildings(c, things, pal, x, vb));
+      if (passes.has('flat-buildings') && !this.townFar) { const from = this.town ? this.lightward(world, spaceId, vb) : vb; this.eachLevel(c, f, scene.lists, (things) => this.drawBuildings(c, things, pal, x, vb, from)); }
       if (passes.has('flat-symbols')) { const syms = this.shownOf(world, spaceId, f).filter((t) => this.draws(t)); this.eachLevel(c, f, () => [syms], (things) => this.drawSymbols(c, things, pal, x, vb)); }
     });
     c.restore();
@@ -1857,11 +1861,11 @@ export class FlatPainter {
     }
     c.restore();
   }
-  private drawBuildings(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+  private drawBuildings(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox, from: BBox = vb): void {
     const mpp = 1 / x.a;
     if (this.town) {
       const tint = this.heights ? (h: number) => { const step = heightStep(h); return step ? heightColour(pal, step) : ''; } : undefined;
-      this.towns.draw({ c, x, vb, pal, look: this.townLook, light: this.townLight, cast: this.townCast, tint }, things);
+      this.towns.draw({ c, x, vb, from, pal, look: this.townLook, light: this.townLight, cast: this.townCast, tint }, things);
       if (this.tilt) this.drawRaised(c, things, pal, x, vb);
       return;
     }

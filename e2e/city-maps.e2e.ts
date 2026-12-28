@@ -165,6 +165,44 @@ try {
     await h.screenshot('street-and-building');
   });
 
+  await step('Buildings one after another: as large as dragged beside a slanting street; the next begun on the small bar, which lets the wheel through', async () => {
+    const was = await counts();
+    const sides = () => page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, all = m.bench.flat.thingsOf(s.world, s.spaceId).filter((t: any) => t.kind === 'building'), g = all[all.length - 1].geom as number[];
+      return [Math.hypot(g[2] - g[0], g[3] - g[1]), Math.hypot(g[4] - g[2], g[5] - g[3])] as [number, number];
+    });
+    await page.getByTestId('build-roads').click();
+    await click(-900, -500); await dblclick(-500, -260);
+    await until('the slanting street', counts, (c) => c.road === was.road + 1);
+    await page.getByTestId('build-buildings').click();
+    await page.getByTestId('buildings-draw').click();
+    await drag(-700, -440, -580, -360);
+    await until('a building beside it', counts, (c) => c.building === was.building + 1);
+    // (D8056: before, a building beside a street that ran at a slant came out a sliver. A pixel of this map is some 3 m.)
+    const [w, d] = await sides();
+    assert.ok(Math.abs(w - 120) <= 8 && Math.abs(d - 80) <= 8, `as large as it was dragged: ${w.toFixed(0)} by ${d.toFixed(0)} m for 120 by 80`);
+    // (D8057: before, a drag begun on the bar under the building just made did nothing, and the wheel over it too.)
+    let n = was.building + 1;
+    for (const on of ['chosen-bar-copy', 'chosen-bar-kind']) {
+      const b = (await page.getByTestId(on).boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+      await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 44, y + 30, { steps: 8 }); await page.mouse.up();
+      n++;
+      await until(`the next building, begun on the bar (${on})`, counts, (c) => c.building === n);
+    }
+    const zoom = () => page.evaluate(() => (window as any).__mapmaker.store.camera.zoom as number);
+    const z = await zoom(), bar = (await page.getByTestId('chosen-bar').boundingBox())!;
+    await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2); await page.mouse.wheel(0, -120);
+    await until('the map nearer', zoom, (v) => v > z + 0.1);
+    await page.mouse.wheel(0, 120);
+    await page.getByTitle('Whole map', { exact: true }).click();
+    // A click on the bar is still the bar's.
+    await page.getByTestId('chosen-bar-delete').click();
+    await until('the last building deleted by its bar', counts, (c) => c.building === n - 1);
+    for (let k = 0; k < 5; k++) { const c = await counts(); if (c.building === was.building && c.road === was.road) break; const u = await undoSays(); await page.keyboard.press('Control+z'); await until('one step back', undoSays, (l) => l !== u || k > 0); await page.waitForTimeout(120); }
+    await until('the map as it was', counts, (c) => c.building === was.building && c.road === was.road);
+    await mouseOff();
+  });
+
   await step('Layout: an outline clicked, layouts tried, a grid of main roads kept', async () => {
     const before = await counts();
     await page.getByTestId('build-roads').click(); // (flatcity-11, D573) the maker is chosen inside its step
@@ -322,8 +360,8 @@ try {
     await page.getByTestId('skyline-keep').click();
     assert.deepEqual(await until('the heights given', sky, (v) => v.given === rise), { given: rise, tallest: top });
     assert.equal((await counts()).building, afterSite.building, 'no building made');
-    // The map shows heights by itself now; the tick hides and shows them.
-    assert.equal((await flatNow()).heights, true, 'the heights are seen once there are some');
+    // (D8054) The roofs' shadows show the heights by themselves; the tick adds and takes away their colours.
+    assert.equal((await flatNow()).heights, false, 'the colours of the heights wait for their tick');
     // (D498: the ticks are in the View button's list, and none of them is a step of Undo.)
     const viewTick = async (id: string, on?: boolean) => {
       await page.getByTestId('view-button').click();
@@ -334,16 +372,18 @@ try {
       await page.getByTestId('view-menu').waitFor({ state: 'detached' });
       return is;
     };
-    assert.ok(await viewTick('heights'));
-    assert.match((await page.getByTestId('view-mark').textContent()) ?? '', /^\+\d$/, 'the button says ticks are on');
     const stepBefore = await undoSays();
     await page.getByTestId('tool-select').click();
     await mouseOff();
-    await keepPicture('heights');
-    assert.ok(await differing('plain', 'heights') > 100, 'buildings with heights are drawn raised, with shadows');
+    await keepPicture('risen');
+    assert.ok(await differing('plain', 'risen') > 100, 'buildings given a height throw longer shadows');
+    assert.equal(await viewTick('heights'), false);
+    await viewTick('heights', true);
+    assert.match((await page.getByTestId('view-mark').textContent()) ?? '', /^\+\d$/, 'the button says ticks are on');
+    await until('the heights in their colours', async () => { await keepPicture('heights'); return differing('risen', 'heights'); }, (n) => n > 100);
     await viewTick('heights', false);
     assert.equal((await flatNow()).heights, false);
-    await until('the plain map again', async () => { await keepPicture('now'); return differing('plain', 'now'); }, (n) => n < 20);
+    await until('the map without them again', async () => { await keepPicture('now'); return differing('risen', 'now'); }, (n) => n < 20);
     await viewTick('heights', true);
     assert.equal((await flatNow()).heights, true);
     await until('the heights again', async () => { await keepPicture('now'); return differing('heights', 'now'); }, (n) => n < 20);
@@ -357,7 +397,7 @@ try {
     assert.equal((await flatNow()).tilt, false);
     await until('the map flat again', async () => { await keepPicture('now'); return differing('heights', 'now'); }, (n) => n < 20);
     await h.saved();
-    assert.equal(await undoSays(), stepBefore, 'four ticks, and Undo still takes back the step before them');
+    assert.equal(await undoSays(), stepBefore, 'the ticks, and Undo still takes back the step before them');
   });
 
   await step('Years: a building built in 1850 does not stand in 1840 and stands in 1860; "Work in" gives the year', async () => {
@@ -410,16 +450,18 @@ try {
     await page.getByTestId('tool-select').click();
     await mouseOff();
     await h.screenshot('in-1860');
+    // (Each building has a tone of its own, D8050: the new one is known by the one it was drawn in.)
+    const beside = await colourAt(120, 130);
     // Back in 1840 neither stands; in 2000 both do.
     const standing = () => page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store, F = m.bench.flat; let n = 0; F.eachThing(s.world, s.spaceId, (t: any) => { if (t.kind === 'building' && F.standsIn(t, F.yearShown())) n++; }); return n; });
     await h.setDate('1840');
     await until('1840 again', yearShown, (y) => y === 1840);
     assert.equal(await standing(), before.building - 1, 'the two with years are not standing in 1840');
-    await until('neither drawn in 1840', async () => Math.min(apart(await colourAt(120, 130), there), apart(await colourAt(-50, 140), there)), (d) => d > 40);
+    await until('neither drawn in 1840', async () => Math.min(apart(await colourAt(120, 130), beside), apart(await colourAt(-50, 140), there)), (d) => d > 40);
     await h.setDate('2000');
     await until('2000 again', yearShown, (y) => y === 2000);
     assert.equal(await standing(), before.building + 1);
-    await until('both drawn in 2000', async () => Math.max(apart(await colourAt(120, 130), there), apart(await colourAt(-50, 140), there)), (d) => d < 12);
+    await until('both drawn in 2000', async () => Math.max(apart(await colourAt(120, 130), beside), apart(await colourAt(-50, 140), there)), (d) => d < 12);
   });
 
   await step('Find: buildings 20 m high or more, counted and chosen; those built before 1900', async () => {
