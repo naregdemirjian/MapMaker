@@ -72,7 +72,19 @@ export function decodeBasemap(file: BasemapFile): BasemapScale {
   const lines = (name: string): GeoJSON.MultiLineString => ({
     type: 'MultiLineString', coordinates: ((file.layers[name]?.items ?? []) as number[][]).map((l) => decodeLine(l, q)),
   });
-  const land = polygons('land'), lakes = polygons('lakes'), coastline = lines('coastline'), borders = lines('borders');
+  const land = polygons('land'), lakes = polygons('lakes'), borders = lines('borders');
+  // (D2000: the file's coastline is the land's own edge: one line from every side that is not a cut between two tiles.)
+  const cut = (file.layers.coastline as { cut?: number } | undefined)?.cut;
+  const coastline: GeoJSON.MultiLineString = !cut ? lines('coastline') : { type: 'MultiLineString', coordinates: land.coordinates.flat().flatMap((ring) => {
+    const out: GeoJSON.Position[][] = [];
+    for (let i = 1, on = false; i < ring.length; i++) {
+      const a = ring[i - 1], b = ring[i];
+      if ((a[0] === b[0] && a[0] % cut === 0) || (a[1] === b[1] && a[1] % cut === 0)) { on = false; continue; }
+      if (on && out[out.length - 1].length < 400) out[out.length - 1].push(b); else out.push([a, b]);
+      on = true;
+    }
+    return out;
+  }) };
   return {
     scale: file.scale, land, lakes, coastline, borders,
     boxes: {

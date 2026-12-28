@@ -1,8 +1,9 @@
 # The edge lands' data: how it is made
 
-What the app ships for the Earth's far north and south (D2000), from public sources, nothing invented. Everything runs in a scratch
-folder (`$S` below), some 12 GB of it, one step at a time (a step takes up to 6 GB of memory), about 40 minutes in all with the
-downloads. Python 3 with numpy, scipy, Pillow, shapely, rasterio, pyproj and pyshp; Node for the two `.mts`/`.ts` steps.
+What the app ships for the Earth's far north and south and its small islands (D2000), from public sources, nothing invented. Everything
+runs in a scratch folder (`$S` below), some 13 GB of it, one step at a time (a step takes up to 6 GB of memory), about an hour in all
+with the downloads (Map Studio's layer 1 is another). Python 3 with numpy, scipy, Pillow, shapely, rasterio, pyproj and pyshp; Node for
+the two `.mts`/`.ts` steps.
 
 ## The sources
 
@@ -15,10 +16,12 @@ downloads. Python 3 with numpy, scipy, Pillow, shapely, rasterio, pyproj and pys
 | All other glaciers | [Randolph Glacier Inventory 7.0](https://ihp-wins.unesco.org/en/dataset/randolph-glacier-inventory-rgi-7-0-glacier-product) (doi 10.5067/f6jmovy5navz) | CC BY | glaciers and ice caps, all over the Earth |
 | The ice's surface and the sea floor, both poles | [GEBCO_2026](https://www.gebco.net/data-products/gridded-bathymetry-data) (doi 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa) | public domain, to be named | the heights from afar, the sea floor |
 | The last degrees at the South Pole | [Reference Elevation Model of Antarctica, mosaic 2.0](https://www.pgc.umn.edu/data/rema/) at 500 m (doi 10.7910/DVN/EBW8UC; its holes filled by its makers from Copernicus GLO-30) | CC BY 4.0 | heights beyond 85.05 S |
+| Coasts and islands by their true outline; the fine heights close in (streamed by the app) | [Mapterhorn](https://mapterhorn.com/) (terrain tiles joined from [open national surveys, Copernicus GLO-30 and others](https://mapterhorn.com/attribution)) | open, each source named by its makers | the coast north of 60 N and south of 40 S, every island under 3,000 km² between |
+| The rest of the coast | [Natural Earth 5.1.2](https://www.naturalearthdata.com/) | public domain | all other coasts, lakes, borders |
 | The Arctic's summer ground | [NASA MODIS (Terra), Worldview Snapshots](https://worldview.earthdata.nasa.gov/), 66 days | public domain | the bare ground's tone |
 
 Looked at and not used: the ready-made blue-ice map of Antarctica (Zenodo 10539933: it states no licence); the raster Circumpolar Arctic
-Vegetation Map (not for commercial use).
+Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence asks that what is made from it be shared alike).
 
 ## The order
 
@@ -35,7 +38,14 @@ Vegetation Map (not for commercial use).
 | Blue ice | `python3 -I $K/blue.py <the mosaic's .tif> $S/work` | `blue.u8` | 1 min |
 | Ice close in | `python3 -I $K/ice_tiles.py $S/work $S/out/ice .` | **`mapcolour/ice-<x>-<y>.webp`** | 3 min |
 | Ice from afar | `python3 -I $K/ice_far.py $S/work . $S/out/earth-ice-4096.webp` | **`earth-ice-4096.webp`** | 10 s |
-| The coast | `python3 -I $K/coast.py $S/src $S/out/polar` | **`antarctica-{110m,50m,10m}.json`** | 1 min |
+| Antarctica's outline | `python3 -I $K/coast.py $S/src $S/out/antarctica` | `antarctica-{110m,50m,10m}.json` | 1 min |
+| Fine heights for the coasts | `python3 $K/fetch_heights.py $S/tiles 7 0 37`, then `8 156 181`, then `6 18 40` | some 5,000 tiles, 440 MB | 3 min |
+| Natural Earth as it comes | a folder `$P` with the committed files' forerunners in `$P/data/natural-earth/` (written by `scripts/fetch-natural-earth.mjs`, or from git before D2000): the steps below refuse files that hold the new coast already | | |
+| The far coasts | `python3 -I $K/shores.py trace $S/tiles $P $S/shore north`, then `… south` | `shore-{north,south}.pkl` | 3 min |
+| Islands Natural Earth lacks | `python3 -I $K/missing.py $S/tiles $P $S/shore` | `missing.json` | 1 min |
+| The islands | `python3 -I $K/isles.py list $P $S/shore`; `python3 $K/fetch_heights.py $S/tiles list $S/shore/isles-tiles.txt`; `python3 -I $K/isles.py check $S/tiles $P $S/shore` | `isles-checked.pkl` | 7 min |
+| The coast put together | `python3 -I $K/compose.py $P $S/shore $S/out/antarctica`, then the three files into the repository | **`data/natural-earth/ne-{110m,50m,10m}.json`** | 20 s |
+| The country Antarctica | `python3 -I $K/country.py . $S/out/antarctica` | **`countries-50m.json`**, **`regions-10m.json`** (its outline only) | 5 s |
 | The heights from afar | `python3 -I $K/far_heights.py $S/work <the grid as int16> $S/work/earth-4096-new.i16` (the grid by Map Studio's `heights.mts`) | the 10 km grid's two ends | 1 min |
 | As the app's files | `node $K/mmt1.mts <in.i16> <w> <h> <step> <out.bin>` | **`earth-4096.bin`** (4096 2048 1), **`pole-n-land.bin`**, **`pole-s-land.bin`** (2800 2800 1), **`pole-n-sea.bin`**, **`pole-s-sea.bin`** (2800 2800 2), **`pole-s-inner.bin`** (2500 2500 1) | 1 min |
 | Summer days | `sh $K/fetch-arctic-days.sh $S/src/modis` | 66 pictures | 6 min |
@@ -44,7 +54,7 @@ Vegetation Map (not for commercial use).
 | Layer 1 with both ends mended | `python3 -I $K/edges_layer1.py $S/l1kit $S/work $S/l1new` | `$S/l1new` | 1 min |
 | The colours | `scripts/build-mapcolour-earth.ts` on it, then `$M/pack_tiles.py`, `$M/to_webp.py` | **`mapcolour/<x>-<y>.webp`** (rows 0 and 3 only change), **`earth-mapcolour-8192.webp`** | 3 min |
 
-**Bold**: shipped in `data/terrain/`. After a change of the far picture raise `EARTH_MAPCOLOUR_KEY` (`src/terrain/cover.ts`).
+**Bold**: shipped, in `data/terrain/` where no folder is named. After a change of the far picture raise `EARTH_MAPCOLOUR_KEY` (`src/terrain/cover.ts`).
 
 ## How the shipped files are laid
 
@@ -57,5 +67,15 @@ Vegetation Map (not for commercial use).
   the ice's share of the land (0 to 255); under them, 1,024 × 2,048 at the left, how bare the ice is (0 snow, about 100 a glacier's bare grey
   ice, 255 blue ice). Both carried on some 12 km over the sea. How they are read and drawn: `src/terrain/ice.ts`.
 - **`earth-ice-4096.webp`**: laid like the far heights: the ice's tone, its share in the alpha.
-- **`antarctica-<scale>.json`**: as `data/natural-earth/ne-<scale>.json` (format `mapmaker-basemap-1`), layers `land` and `coastline`, only south of 60° S:
-  the land with its ice shelves, cut at the 180th meridian and closed along the pole.
+- **`data/natural-earth/ne-<scale>.json`**: Natural Earth's file as before (format `mapmaker-basemap-1`) with other land and coast, and a line `coast`
+  that says so. At all three scales Antarctica is the ADD's, with its ice shelves, cut at the 180th meridian and closed along the pole. At
+  1:10m also: north of 60° N and south of 40° S the coast as the fine heights have it (land: higher than half a metre; water more than 4 km
+  inside Natural Earth's land is a lake or river, not sea); between them 4,031 islands by their true outline (Natural Earth has them 0.2 to 2 km
+  to the side; 1,013 stay as they were: no land there in the heights, or low land that lies under half a metre), and 2,491 real islands of a
+  square kilometre and more that Natural Earth lacks. Where the two coasts meet, the true one goes on to where they next cross. The coastline
+  of the 1:10m file is not written: it is the land's own edge (`edgesOf`, `src/render-engine/basemap.ts`).
+
+## The sketch
+
+`python3 -I $K/sketch.py . <a folder for tiles> $K/views.json <place> <out.png>` draws one of the 65 places of `views.json` from the shipped files,
+with the app's light: the mark the app's own pictures are held against (`PLAN.md`), and the rules of the ice in a few lines.

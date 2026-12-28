@@ -58,6 +58,24 @@ for (const [scale, b] of Object.entries(scales)) {
   });
 }
 
+test("the Earth's edges (D2000): Antarctica has its ice shelves at every scale; islands lie where they are, and none is missing", () => {
+  const SHELVES: Array<[string, number, number]> = [['Ross', -178, -81], ['Ronne', -62, -78], ['Filchner', -40, -79.5], ['Amery', 71, -70], ['Larsen C', -62.5, -67.5], ['the South Pole', 0, -89.9]];
+  for (const [scale, b] of Object.entries(scales)) for (const [name, lon, lat] of SHELVES) assert.ok(geoContains(b.land, [lon, lat]), `${name} is land at ${scale}`);
+  const near = (lon: number, lat: number) => scales['10m'].land.coordinates.filter((_, i) => { const q = scales['10m'].boxes.land[i]; return q[0] <= lon && lon <= q[2] && q[1] <= lat && lat <= q[3]; }).some((p) => geoContains({ type: 'Polygon', coordinates: p }, [lon, lat]));
+  // (Natural Earth has Bouvet 2 km to the side, Macquarie more than one; the Île de l'Est of the Crozet Islands not at all.)
+  for (const [name, lon, lat] of [['Bouvet', 3.355, -54.42], ['Macquarie', 158.86, -54.62], ["the Île de l'Est", 52.2, -46.43], ['Heard', 73.5, -53.1], ['Alexandra Land', 45.5, 80.6], ['Kerguelen', 69.2, -49.4]] as Array<[string, number, number]>) assert.ok(near(lon, lat), `${name} is land`);
+  for (const [name, lon, lat] of [['east of Bouvet', 3.47, -54.42], ['the sea off the Ross shelf', -178, -76], ['the Weddell Sea', -45, -73]] as Array<[string, number, number]>) assert.ok(!near(lon, lat), `${name} is sea`);
+});
+
+test("the Earth's coastline close in is the land's own edge, without the sides where the land is cut into tiles (D2000)", () => {
+  const { land, coastline } = scales['10m'], cut = (a: number[], b: number[]) => (a[0] === b[0] && a[0] % 10 === 0) || (a[1] === b[1] && a[1] % 10 === 0);
+  let edges = 0, cuts = 0, coast = 0;
+  for (const p of land.coordinates) for (const r of p) for (let i = 1; i < r.length; i++) if (cut(r[i - 1], r[i])) cuts++; else edges++;
+  for (const l of coastline.coordinates) { assert.ok(l.length <= 401, `a line of ${l.length} points`); for (let i = 1; i < l.length; i++) { assert.ok(!cut(l[i - 1], l[i])); coast++; } }
+  assert.equal(coast, edges);
+  assert.ok(cuts > 1000, `${cuts} sides of tiles`);
+});
+
 test('basemap: the 1:50m lakes include Lake Victoria; Lake Victoria is not cut out of the land itself', () => {
   const b = scales['50m'];
   assert.ok(geoContains(b.lakes, [33, -1]));

@@ -4,6 +4,9 @@
 //
 //   node scripts/fetch-natural-earth.mjs [--from <folder with the .geojson files>]
 //
+// (D2000) What the app ships has a truer coast than Natural Earth's in the far north and south and round the small islands: after
+// this, put it in again with docs/research/earth-edges/kit/compose.py (its README says how).
+//
 // Format "mapmaker-basemap-1": coordinates are whole multiples of `quantum` degrees, each ring or
 // line stored as a flat list [x0, y0, dx1, dy1, ...] (first point absolute, then differences).
 //   polygons layers: [[ring, ring...], ...]   (first ring outer, the others holes)

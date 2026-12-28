@@ -12,6 +12,7 @@ T = 512; R = 6371.0088; t0 = time.time()
 def say(*a): print(round(time.time() - t0), 's', *a, flush=True)
 def ne(repo):
     d = json.load(open(repo + '/data/natural-earth/ne-10m.json')); q = d['quantum']; out = []
+    if 'coast' in d: sys.exit('data/natural-earth holds the coast put together already (compose.py): run scripts/fetch-natural-earth.mjs first')
     for p in d['layers']['land']['items']: out.append([np.array(r, dtype=np.int64).reshape(-1, 2).cumsum(axis=0) * q for r in p])
     return out
 def px(a, z, x0, y0):                                 # longitude and latitude to the cells of a mosaic of tiles
@@ -48,7 +49,7 @@ def trace(m, seas, z, x0, y0, least, tol=0.7, metres=180, pool=2):
             q = G.Polygon(back(np.asarray(u.exterior.coords), z, x0, y0), [back(np.asarray(h.coords), z, x0, y0) for h in u.interiors]); out.append(q if q.is_valid else q.buffer(0))
     return out
 if __name__ == '__main__' and sys.argv[1] == 'trace':
-    folder, repo, work, zone = sys.argv[2:6]; z, y0, y1 = {'north': (7, 0, 37), 'south': (8, 159, 181)}[zone]; n = 2 ** z; H, W = (y1 - y0 + 1) * T, n * T
+    folder, repo, work, zone = sys.argv[2:6]; z, y0, y1 = {'north': (7, 0, 37), 'south': (8, 156, 181)}[zone]; n = 2 ** z; H, W = (y1 - y0 + 1) * T, n * T
     m = np.zeros((H, W), dtype=np.uint8)
     for y in range(y0, y1 + 1):
         for x in range(n):
@@ -57,7 +58,7 @@ if __name__ == '__main__' and sys.argv[1] == 'trace':
     say('heights read: land', round(float(m.mean()) * 100, 2), '% of the cells')
     P = []
     for p in ne(repo):
-        if p[0][:, 1].max() < (55 if zone == 'north' else -65) or p[0][:, 1].min() > (90 if zone == 'north' else -38): continue
+        if p[0][:, 1].max() < (55 if zone == 'north' else -65) or p[0][:, 1].min() > (90 if zone == 'north' else -35): continue
         P.append((G.Polygon(px(p[0], z, 0, y0), [px(h, z, 0, y0) for h in p[1:]]), 1))
     land = rasterize(P, out_shape=(H, W), dtype='uint8'); say('Natural Earth laid on the same cells')
     # (Water further than 4 km inside Natural Earth's land is a lake or a river, not the sea.)
