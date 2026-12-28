@@ -13,7 +13,7 @@ import { byHand, mainsChanged, partedOf, townsOf, wishNow, type Town } from '../
 import { atMiddle, deleteWay, DIALS, MIDDLE, saveWay, waysOf, type Dials } from '../../domain/flat-town-ways.ts';
 import { inQuarters } from '../../domain/flat-town-city.ts';
 import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutField } from '../../domain/flat-layout.ts';
-import { buildCity, cityBuilding, cityGuess, cityNow, cityState, pauseCity, quarterIs, stopCity, type CityNow } from '../flat-city-tool.ts';
+import { buildCity, cityBuilding, cityGuess, cityNow, cityState, FULL, pauseCity, quarterIs, stopCity, type CityNow } from '../flat-city-tool.ts';
 import { jobFor, progressWords, timeWords, useJobs } from '../jobs.ts';
 import { useTick } from './Jobs.tsx';
 import { anotherOne, buildNow, makePart, changePlan, dropPart, dropTown, namePart, NEW_TOWN, partName, partNow, pickWay, setTownTool, sketchDone, townBuilding, townNow, townStates, townTodo, wish, wishOfPart } from '../flat-town-tool.ts';
@@ -100,7 +100,7 @@ function Parts({ t, part }: { t: Town; part: string }) {
     </div>
   );
 }
-const hectares = (m2: number) => (m2 >= 1e6 ? `${(m2 / 1e6).toFixed(1)} km²` : `${(m2 / 1e4).toFixed(m2 < 1e5 ? 1 : 0)} ha`);
+const hectares = (m2: number) => (m2 >= 1e8 ? `${Math.round(m2 / 1e6).toLocaleString('en')} km²` : m2 >= 1e6 ? `${(m2 / 1e6).toFixed(1)} km²` : `${(m2 / 1e4).toFixed(m2 < 1e5 ? 1 : 0)} ha`);
 
 /** The chosen part: its name, its way, four plain controls, and the ways further in. */
 function Chosen({ t, part }: { t: Town; part: string }) {
@@ -169,7 +169,7 @@ function CityLine({ c }: { c: CityNow }) {
   return <>
     <span className="muted" data-testid="town-sketch" title="In orange on the map: the main roads as Build will lay them. The ground between them is built quarter by quarter">{c.frame!.roads.length ? 'Orange: the main roads. ' : ''}{s.todo.length.toLocaleString('en')} quarter{s.todo.length === 1 ? '' : 's'} to build, {hectares(s.area)}.</span>
     {g && <span className="muted" data-testid="town-guess" title="From a few quarters of each part, built aside">About {about(g.buildings)} buildings, {timeWords(g.seconds)}, the project about {about(g.mb)} MB.</span>}
-    {g && g.fits !== null && <span className="muted town-warning" data-testid="town-too-large">Too large for one project: it could not be opened again. About {about(g.fits)} of these quarters fit; Build stops there and loses nothing.</span>}
+    {g && g.fits !== null && <span className="muted town-warning" data-testid="town-too-large">{g.fits ? `Too large for one project: it could not be opened again. About ${about(g.fits)} of these quarters fit; Build stops there and loses nothing.` : FULL}</span>}
   </>;
 }
 /** Build, or, while it builds, how far it is with Pause and Stop. */
@@ -183,9 +183,9 @@ function CityFoot({ c }: { c: CityNow }) {
     <button className="small" onClick={() => pauseCity(!b.paused)} title={b.paused ? 'Go on building' : 'Hold the building for a while; what is built stays'} data-testid="town-pause">{b.paused ? 'Resume' : 'Pause'}</button>
     <button className="small" onClick={stopCity} disabled={b.stopping} title="End it here: what is built stays, and the rest can be built later" data-testid="town-stop">Stop</button>
   </div>;
-  const n = s?.todo.length ?? 0;
+  const n = s?.todo.length ?? 0, full = !!s && !s.changed && cityGuess(c)?.fits === 0;
   return <div className="maker-foot" data-testid="town-foot">
-    <button className="small primary" onClick={() => void buildNow()} disabled={!!s && !n} data-testid="town-build" title="Lay the main roads and build the quarters between them (Enter), those in the middle of the view first; you can go on working meanwhile. What you changed by hand stays. One Undo takes it back">
+    <button className="small primary" onClick={() => void buildNow()} disabled={(!!s && !n) || full} data-testid="town-build" title="Lay the main roads and build the quarters between them (Enter), those in the middle of the view first; you can go on working meanwhile. What you changed by hand stays. One Undo takes it back">
       {s && !n ? 'All built' : !s || !s.built && !s.changed ? (c.t.laid && c.frame?.roads.length ? 'Build again' : 'Build the city') : s.changed ? `Build ${n.toLocaleString('en')} quarter${n === 1 ? '' : 's'}` : 'Build the rest'} {n > 0 && <kbd>Enter</kbd>}
     </button>
   </div>;

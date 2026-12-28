@@ -93,8 +93,8 @@ export function cityState(c: CityNow): CityState | null {
  * letters at most; 457 million were opened, 539 million could not be (`trials/scale/NOTES.md`).
  */
 export const PROJECT_MOST = 480e6;
-/** Megabytes on the disk for a letter of the project (measured: 175 MB for 118.5 million, the steps of Undo among them). */
-const MB_A_LETTER = 1.48e-6;
+/** Megabytes on the disk for a letter guessed (measured: 150 MB at 1.3 million buildings, 711 MB at 5.9 million, the step of Undo that built them among them). */
+const MB_A_LETTER = 1.75e-6;
 let lettersKept: { world: World; key: string; n: number } | null = null;
 const lettersOf = (r: FlatChunkRow) => r.data.length * 1.04 + r.head.length * 1.25 + 120;
 /** About how long the project's text is now: its flat maps', and some for the rest. */
@@ -108,6 +108,8 @@ export function projectLetters(w: World): number {
   lettersKept = { world: w, key, n };
   return n;
 }
+/** Said where nothing more fits. */
+export const FULL = 'This project is full: with more, it could not be opened again.';
 export interface CityGuess { buildings: number; seconds: number; /** The project then, megabytes. */ mb: number; /** Not all of it fits in one project: about so many of its quarters do. */ fits: number | null }
 /** What a square metre of a way comes to, from a few of its quarters built aside (by what the way is). */
 const sizes = new Map<string, { buildings: number; letters: number; ms: number } | null>();
@@ -174,6 +176,9 @@ export async function buildCity(t: Town, o: { all?: boolean; part?: string; quar
   let frame = c.frame, ask = c.ask;
   if (o.all) { ask = askOf(w, space, t, true); frame = await help<CityFrame>('roads', ask); if (store.world !== w || build) return; }
   if (!frame.quarters.length) { tell(frame.note || 'Nothing would be built there: it is under water, or too small.'); return; }
+  // (A full project takes no new ground; what stands may be built another way.)
+  const stands = keptDone(w, space, t.id).done;
+  if (projectLetters(w) > PROJECT_MOST && (o.all ? !Object.keys(stands).length : frame.quarters.some((q) => (o.quarter ? q.id === o.quarter : !o.part || q.part === o.part) && !stands[q.id]))) { tell(FULL); return; }
   const fixed = fixedLayers(), run = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, grows: GrowingStep = o.grows ?? { seq: null };
   const mine = (q: Quarter) => (o.quarter ? q.id === o.quarter : o.part ? q.part === o.part : true), some = o.quarter || o.part ? frame.quarters.filter(mine).map((q) => q.id) : [];
   const begun = store.execute((x) => ({ ...beginCity(x, space, t.id, ask, frame, { run, anew: o.all, again: o.quarter && o.again ? some : [], redo: some, ok: (th) => !fixed.has(th.layer), onto: (things: NewThing[]) => ontoHere(x, things) }), grows }));
@@ -273,7 +278,7 @@ function finish(b: Build, how: 'done' | 'stopped' | 'undone' | 'gone'): void {
   const what = `${l.buildings.toLocaleString('en')} building${l.buildings === 1 ? '' : 's'}, ${km(l.metres)} of street${steep.length ? `. The land is too steep for some of it: ${steep.join(', ')}` : ''}${b.failed ? `. ${b.failed} quarter${b.failed === 1 ? '' : 's'} could not be built` : ''}.`;
   if (how === 'gone') b.job.gone();
   else if (how === 'undone') b.job.stopped(`The build of ${b.name} was taken back.`);
-  else if (b.full) b.job.done(`${b.name} stopped at ${l.built.toLocaleString('en')} of ${l.all.toLocaleString('en')} quarters: with more, the project would be too large to open again. What is built stays.`);
+  else if (b.full && l.built < l.all) b.job.done(`${b.name} stopped at ${l.built.toLocaleString('en')} of ${l.all.toLocaleString('en')} quarters: with more, the project would be too large to open again. What is built stays.`);
   else if (how === 'stopped') b.job.stopped(`${b.name}: ${l.built.toLocaleString('en')} of ${l.all.toLocaleString('en')} quarters are built. "Build the rest" goes on with the others.`);
   else b.job.done(`Built ${b.name}: ${what} Ordinary streets and buildings now, yours to change; one Undo takes it back.`);
   store.notify();
