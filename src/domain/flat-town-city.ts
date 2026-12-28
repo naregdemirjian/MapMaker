@@ -444,7 +444,7 @@ function overGround(ask: CityAsk, wet: (x: number, y: number) => boolean): (line
     for (let i = 0; i < n; i++) { h[i] = heightAt(hs, pts[2 * i], pts[2 * i + 1]); w[i] = wet(pts[2 * i], pts[2 * i + 1]) ? 1 : 0; }
     const m = Math.max(1, Math.round(50 / st));
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - m), b = Math.min(n - 1, i + m), L = Math.hypot(pts[2 * b] - pts[2 * a], pts[2 * b + 1] - pts[2 * a + 1]) || 1; if (!w[a] && !w[b] && Math.abs(h[b] - h[a]) / L > 1.35 * STEEP) bad[i] = 1; }
-    for (let i = 0; i < n; i++) if (w[i]) { let j = i; while (j < n && w[j]) j++; if ((j - i) * st > 700) bad.fill(1, i, j); i = j; }
+    for (let i = 0; i < n; i++) if (w[i]) { let j = i; while (j < n && w[j]) j++; if ((j - i) * st > 420) bad.fill(1, i, j); i = j; }
     if (!bad.includes(1)) return line;
     // (Steep places closer than 300 m are one; from 200 m before to 200 m after, no longer than 3 km a piece.)
     const gap = Math.round(300 / st), pad = Math.round(200 / st), most = Math.max(4, Math.round(3000 / st)), res: number[] = [];

@@ -46,7 +46,12 @@ export function quartersToDo(world: World, spaceId: string, town: string, frame:
   const k = keptDone(world, spaceId, town);
   return frame.quarters.filter((q) => k.done[q.id] !== keyOf(q, k.rolls));
 }
-const thin = (g: readonly number[]) => simplify([...g, g[0], g[1]], 6).slice(0, -2).map(Math.round);
+/** A quarter's outline for looking at from far (cut at its farthest point: a closed line has no ends to hold on to). */
+function thin(g: readonly number[]): number[] {
+  let f = 0, d = 0;
+  for (let i = 2; i < g.length; i += 2) { const q = Math.hypot(g[i] - g[0], g[i + 1] - g[1]); if (q > d) { d = q; f = i; } }
+  return [...simplify(g.slice(0, f + 2), 10).slice(0, -2), ...simplify([...g.slice(f), g[0], g[1]], 10).slice(0, -2)].map(Math.round);
+}
 // (A street's end goes a little past the quarter's edge, on to the middle of the main road.)
 const PAD = 30;
 /** The squares a box touches. */
