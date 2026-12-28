@@ -48,7 +48,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   2 km² are shown in 0.1 s and kept in 0.5 s. **Faults seen, not mended**: the list at the end of D8030 to
   D8032 (much of a net over its kind's steepness on hills, said not avoided; rings broken on steep ground; two
   parts side by side in open land do not meet; no wall, gates or square on the land; no villages).
-  **Next** (step T2): the Town tool's own panel, a door to rebuild one quarter.
+  **Step T2 (the Town tool), under way on 28 December** (D8033 to D8049). Built and tested, not in the app yet: a
+  town kept with its map as a plan (painted, divided into named parts that share their borders), words that call
+  a way of building, four plain controls, the town's own streets (on the seams, and to its middle), all of it built
+  in one step or one part alone with everything outside it untouched (`src/domain/flat-town-ways.ts`,
+  `flat-town-parts.ts`, `flat-town-plan.ts`; `test/flat-town-plan.test.ts`). **Next**: the tool itself (the brush,
+  the pen, the panel, the sketch), then the trial by a script of the user's actions, pictures, records.
 
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
