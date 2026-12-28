@@ -147,7 +147,21 @@ async function gently<T>(steps: Generator<void, T>, slice = 5): Promise<T> {
 function* readySteps(b: BasemapScale): Generator<void, void> {
   const r = ringsOf(b);
   yield;
-  for (const list of [r.land, r.lakes, r.coastline, r.borders]) for (const ring of list) { rankRing(ring); yield; }
+  for (const list of [r.land, r.lakes]) for (const ring of list) { rankPiece(ring); yield; }
+  for (const list of [r.coastline, r.borders]) for (const ring of list) { rankRing(ring); yield; }
+}
+
+/**
+ * (D2002) Ranks the points of a piece of land or lake (rankRing), those on the sides it was cut along never to be left
+ * out: two pieces that meet keep the same side. Before, where one had lost the corner at the shore that the other still
+ * had, a hair of sea showed between them: thin straight lines on Antarctica's ice.
+ */
+export function rankPiece(r: Ring): void {
+  if (r.imp) return;
+  const imp = rankRing(r), n = r.lon.length;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    if ((r.lon[i] === r.lon[j] && onTileLine(r.lon[i])) || (r.lat[i] === r.lat[j] && onTileLine(r.lat[i]))) imp[i] = imp[j] = Infinity;
+  }
 }
 
 /** A dataset's record as kept in data/datasets.json (source, version, licence and credit line). */
@@ -659,7 +673,7 @@ export class BasemapPainter {
     let paths = sheet.cache.get(key) as Paths | undefined;
     const rings = ringsOf(b);
     if (!paths) {
-      const fill = (list: Ring[]) => { const p = sheet.blocks(); for (const r of list) { if (sheet.copies(r.box).length) { rankRing(r); sheet.ring(p, r); } } return p; };
+      const fill = (list: Ring[]) => { const p = sheet.blocks(); for (const r of list) { if (sheet.copies(r.box).length) { rankPiece(r); sheet.ring(p, r); } } return p; };
       sheet.touched = false;
       const shownLakes = this.lakesOf(rings);
       const land = fill(rings.land), lakes = fill(shownLakes);

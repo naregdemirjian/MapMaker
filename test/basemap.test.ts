@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { geoArea, geoContains } from 'd3-geo';
-import { decodeBasemap, visibleBounds, boxIntersects, lakeSizes, lakeCount, ringAreaKm2, type BasemapFile, type BasemapScale } from '../src/render-engine/basemap.ts';
+import { decodeBasemap, visibleBounds, boxIntersects, lakeSizes, lakeCount, ringAreaKm2, rankPiece, type BasemapFile, type BasemapScale } from '../src/render-engine/basemap.ts';
+import { makeRing } from '../src/render-engine/plane.ts';
 import { makeView, lonLatToScreen, type ProjectionName } from '../src/render-engine/camera.ts';
 import { rng } from './helpers.ts';
 import { basemapSourceOf, shown, minLakeKm2, worldSettings } from '../src/world-model/world-settings.ts';
@@ -74,6 +75,23 @@ test("the Earth's coastline close in is the land's own edge, without the sides w
   for (const l of coastline.coordinates) { assert.ok(l.length <= 401, `a line of ${l.length} points`); for (let i = 1; i < l.length; i++) { assert.ok(!cut(l[i - 1], l[i])); coast++; } }
   assert.equal(coast, edges);
   assert.ok(cuts > 1000, `${cuts} sides of tiles`);
+});
+
+test('the pieces the land is cut into share their sides whole at every zoom: no hair of sea between them (D2002)', () => {
+  for (const s of Object.values(scales)) {
+    let sides = 0;
+    for (const poly of [...s.land.coordinates, ...s.lakes.coordinates]) for (const ring of poly) {
+      const n = ring.length - 1, r = makeRing(Float64Array.from({ length: n }, (_, i) => ring[i][0]), Float64Array.from({ length: n }, (_, i) => ring[i][1]), true, false);
+      rankPiece(r);
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        if (!((r.lon[i] === r.lon[j] && r.lon[i] % 10 === 0) || (r.lat[i] === r.lat[j] && r.lat[i] % 10 === 0))) continue;
+        sides++;
+        assert.ok(r.imp![i] === Infinity && r.imp![j] === Infinity, `${s.scale}: a side at ${r.lon[i]}, ${r.lat[i]} may lose a corner`);
+      }
+    }
+    assert.ok(sides >= 3, `${s.scale}: ${sides} sides`);
+  }
 });
 
 test('basemap: the 1:50m lakes include Lake Victoria; Lake Victoria is not cut out of the land itself', () => {
