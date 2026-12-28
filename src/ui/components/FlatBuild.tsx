@@ -45,6 +45,7 @@ import { InlineDialog } from '../shell/DialogFrame.tsx';
 import { enterRepeat, deleteFlat, pasteCopied, takeStep, STEP_KEYS, groundSeen, lastForm, shapeLast, keepShaped } from '../flat-tool.ts';
 import { PropGroup } from '../shell/Group.tsx';
 import { NumberField } from '../inputs.tsx';
+import { FlatSize } from './FlatSize.tsx';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
@@ -797,15 +798,6 @@ export function FlatMapProperties() {
   const { f, spaceId } = here;
   const u = f.unit;
   const things = { length: thingCount(s.world!, spaceId) };
-  // (flatcity-91) The size in the map's own unit, written beside the boxes, in km or miles once that large; the
-  // boxes stop at the largest the map can be (its hidden sphere, D44), so a refused number never stays in them.
-  const big = Math.max(f.width, f.height);
-  const shown = u.id === 'm' && big >= 1000 ? { metres: 1000, short: 'km' } : u.id === 'ft' && big >= 1609.344 ? { metres: 1609.344, short: 'mi' } : { metres: u.metres, short: u.short };
-  const sp = s.world!.get('map_space', spaceId);
-  const most = Math.floor((2 * Math.tan(5 * Math.PI / 180) * (sp?.radius_m ?? 0)) / shown.metres * 100) / 100;
-  const size = (key: 'width' | 'height', label: string) => (
-    <label>{label}<span className="with-unit"><NumberField min={0.01} max={most > 0 ? most : undefined} value={Math.round(f[key] / shown.metres * 100) / 100} onCommit={(n) => { const v = n * shown.metres; if (v > 0) s.execute((w) => setFlat(w, spaceId, { [key]: v }, key === 'width' ? 'Change the width' : 'Change the height')); }} testId={`flat-${key}`} title={most > 0 ? `At most ${most.toLocaleString('en')} ${shown.short}` : undefined} /> {shown.short}</span></label>
-  );
   return (
     <div className="flat-map-props" data-testid="flat-map-props">
       <LookChooser spaceId={spaceId} />
@@ -814,10 +806,7 @@ export function FlatMapProperties() {
         <option value="own">{u.id === 'own' ? `${u.name} (${formatLength(u.metres, UNITS[0])})` : 'A unit of my own…'}</option>
       </select></label>
       {own && <OwnUnit value={own} onChange={setOwn} onDone={(unit) => { setOwn(null); if (unit) s.execute((w) => setFlat(w, spaceId, { unit }, `Measure in ${unit.name}`)); }} />}
-      <div className="two">
-        {size('width', 'Width')}
-        {size('height', 'Height')}
-      </div>
+      <FlatSize f={f} spaceId={spaceId} />
       <div className="muted" data-testid="flat-map-info">{f.ground ? `Ground detail: ${f.ground.cell} m · ` : ''}<span className="nowrap">{things.length ? `${things.length.toLocaleString('en')} ${things.length === 1 ? 'thing' : 'things'}` : 'nothing drawn yet'}</span></div>
     </div>
   );

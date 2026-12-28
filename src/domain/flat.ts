@@ -357,8 +357,11 @@ export function flatSizeText(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'nam
   if (!f) return '';
   const st = worldSettings(space as MapSpaceRow) as { flat?: unknown };
   if (!st.flat) return `${formatLength(f.width, f.unit)} wide`;
-  const a = formatLength(f.width, f.unit), b = formatLength(f.height, f.unit);
-  // (One unit said once: "6 × 3 km".)
+  return sizeWords(f.width, f.height, f.unit);
+}
+/** A width and a height in words, one unit said once: "6 × 3 km". */
+export function sizeWords(width: number, height: number, unit: FlatUnit): string {
+  const a = formatLength(width, unit), b = formatLength(height, unit);
   const ua = a.replace(/^[\d.,]+ /, ''), ub = b.replace(/^[\d.,]+ /, '');
   return ua === ub ? `${a.split(' ')[0]} × ${b}` : `${a} × ${b}`;
 }
@@ -439,7 +442,6 @@ function makeSpace(tx: Tx, name: string, radiusKm: number, widthKm: number): str
   return spaceId;
 }
 
-/** Change a flat map's settings (size, unit, look, layers, ground, sheet): one undo step. */
 function cleanSeas(list: unknown[]): Array<{ year: number; sea: number }> {
   const by = new Map<number, number>();
   for (const e of list as Array<{ year?: unknown; sea?: unknown }>) if (e && Number.isFinite(Number(e.year)) && Number.isFinite(Number(e.sea))) by.set(Math.round(Number(e.year)), Math.max(-11000, Math.min(9000, Number(e.sea))));
@@ -481,17 +483,11 @@ export function seaYearMoved(world: World, spaceId: string, from: number, to: nu
   const seas = cleanSeas([...(now.ground.seas ?? []).filter((e) => e.year !== from && e.year !== y), { year: y, sea: had.sea }]);
   return setFlat(world, spaceId, { ground: { seas } }, `The sea's level of ${from} moved to ${y}`);
 }
-export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatSettings, 'ground' | 'sheet' | 'marks'>> & { marks?: Partial<FlatMarks>; ground?: Partial<FlatGround> | null; sheet?: Partial<FlatSheet> }, label = 'Change the flat map'): CommandResult<void> {
+/** Change a flat map's settings (unit, look, layers, ground, sheet): one undo step. Its size: `resizeFlat` (flat-size.ts). */
+export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatSettings, 'ground' | 'sheet' | 'marks' | 'width' | 'height' | 'at' | 'dense'>> & { marks?: Partial<FlatMarks>; ground?: Partial<FlatGround> | null; sheet?: Partial<FlatSheet> }, label = 'Change the flat map'): CommandResult<void> {
   const sp = world.get('map_space', spaceId);
   const now = flatOf(sp);
   if (!sp || !now) throw new Error('That is not a flat map.');
-  if (patch.width !== undefined || patch.height !== undefined) {
-    const w = patch.width ?? now.width, h = patch.height ?? now.height;
-    if (!(w > 0 && h > 0)) throw new Error('A flat map needs a width and a height.');
-    // (The hidden sphere stays as it is: the rectangle may grow up to its square, D44's 5° either side.)
-    const side = 2 * Math.tan(5 * RAD) * (sp.radius_m ?? 0);
-    if (Math.max(w, h) > side * 1.0001) throw new Error(`This map can be at most ${Math.round(side).toLocaleString('en')} m across.`);
-  }
   // A map newly set to a look takes the drawn parts that look carries (D631); one already in it keeps its own.
   const marks = patch.marks ? { ...now.marks, ...patch.marks } : patch.look && patch.look !== now.look ? { ...NO_MARKS, ...(LOOK_MARKS[patch.look] ?? {}), grain: now.marks.grain } : now.marks;
   const ground = patch.ground === null ? null : patch.ground ? { ...(now.ground ?? { ...DEFAULT_GROUND, cell: groundCellFor(now.width, now.height) }), ...patch.ground } : now.ground;

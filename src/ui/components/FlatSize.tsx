@@ -1,0 +1,49 @@
+// (D8064) A flat map's size, in Properties, This map: its width and height as numbers, which side of the map stays put
+// when one is typed, and "Change the size", which puts handles on the map's frame (flat-size-tool.ts).
+import { useRef, useState } from 'react';
+import { useStore } from '../store.ts';
+import { flatOf, type FlatSettings } from '../../domain/flat.ts';
+import { MOST_ACROSS, frameSized } from '../../domain/flat-size.ts';
+import { NumberField } from '../inputs.tsx';
+import { setSize, sizeAsk, sizing, startSizing, stopSizing } from '../flat-size-tool.ts';
+
+const SIDES = { '-1,1': 'the top left corner', '0,1': 'the top', '1,1': 'the top right corner', '-1,0': 'the left side', '0,0': 'the middle', '1,0': 'the right side', '-1,-1': 'the bottom left corner', '0,-1': 'the bottom', '1,-1': 'the bottom right corner' } as Record<string, string>;
+
+export function FlatSize({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
+  const s = useStore();
+  const [asked, setAsked] = useState<{ width: number; height: number } | null>(null), [, drawn] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const on = sizing(), u = f.unit, big = Math.max(f.width, f.height);
+  // (flatcity-91) The size in the map's own unit, written beside the boxes, in km or miles once that large.
+  const shown = u.id === 'm' && big >= 1000 ? { metres: 1000, short: 'km' } : u.id === 'ft' && big >= 1609.344 ? { metres: 1609.344, short: 'mi' } : { metres: u.metres, short: u.short };
+  const most = Math.floor(MOST_ACROSS / shown.metres);
+  // (A number dragged or stepped asks many times a second: the map is made that size once it rests.)
+  const ask = (key: 'width' | 'height', metres: number) => {
+    const size = { width: f.width, height: f.height, ...asked, [key]: metres };
+    setAsked(size);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      setAsked(null);
+      const now = s.spaceId === spaceId ? flatOf(s.world?.get('map_space', spaceId)) : null;
+      if (now) setSize(frameSized(now, size.width, size.height, sizeAsk.keep));
+    }, 250);
+  };
+  const size = (key: 'width' | 'height', label: string) => (
+    <label>{label}<span className="with-unit"><NumberField min={0.01} max={most} value={Math.round((asked ?? f)[key] / shown.metres * 100) / 100} onCommit={(n) => { if (n > 0) ask(key, n * shown.metres); }} testId={`flat-${key}`} title={`At most ${most.toLocaleString('en')} ${shown.short}. What lies on the map stays where it is`} /> {shown.short}</span></label>
+  );
+  return (
+    <>
+      <div className="flat-size">
+        {size('width', 'Width')}
+        {size('height', 'Height')}
+        <span className="flat-keep" role="radiogroup" aria-label="What stays put when a size is typed" data-testid="flat-keep">
+          {([1, 0, -1] as const).flatMap((y) => ([-1, 0, 1] as const).map((x) => {
+            const now = sizeAsk.keep[0] === x && sizeAsk.keep[1] === y, name = SIDES[`${x},${y}`];
+            return <button key={`${x},${y}`} type="button" role="radio" aria-checked={now} aria-label={name} className={now ? 'on' : ''} title={`When a size is typed, ${name} stays where it is`} onClick={() => { sizeAsk.keep = [x, y]; drawn((n) => n + 1); }} data-testid={`flat-keep-${x}-${y}`} />;
+          }))}
+        </span>
+      </div>
+      <button className={`small ${on ? 'on' : ''}`} onClick={() => (on ? stopSizing() : startSizing())} title={on ? 'Take the handles off the map (Esc)' : 'Handles at the sides and corners of the map: drag one to make the map larger or smaller there'} data-testid="flat-size-on-map">{on ? 'Done' : 'Change the size'}</button>
+    </>
+  );
+}

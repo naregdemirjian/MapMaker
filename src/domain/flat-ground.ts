@@ -189,6 +189,12 @@ function put(tx: Tx, space: string, i: number, j: number, d: Float32Array): void
   const id = tileId(space, i, j), row: FlatTileRow = { id, space_id: space, i, j, data: toB64(d) };
   if (tx.world.get('flat_tile', id)) tx.update('flat_tile', row); else tx.insert('flat_tile', row);
 }
+/** (D8064) A kept tile's heights, of the map's own ground (`space` the map's id) or another keeping of it (`fineSpace`); null: none is kept. */
+export function tileOf(world: World, space: string, i: number, j: number): Float32Array | null { const t = world.get('flat_tile', tileId(space, i, j)); return t ? fromB64(t.data) : null; }
+/** (D8064) A tile kept as it is given, within a step. */
+export const keepTile = put;
+/** (D8064) The spaces a map's ground of years is kept in (D426), the earliest first. */
+export const yearSpaces = (world: World, spaceId: string): Array<{ year: number; space: string }> => (datedOf(world, spaceId)?.years ?? []).map((year) => ({ year, space: yearSpace(spaceId, year) }));
 /**
  * Write changed heights back as tiles: every tile holding a cell of `box` (cells [c0, r0, c1, r1], inclusive) is
  * saved from `h` (rows recorded in the transaction: one undo step). `hs` are the heights the change was made on.

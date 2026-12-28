@@ -39,6 +39,7 @@ import { setFlat, type Guide } from '../domain/flat.ts';
 import { snapToGuides, symmetryOf, opPoints, bearingOf } from '../domain/flat-guides.ts';
 import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engine/assets.ts';
 import { uiFont } from './ui-font.ts';
+import { drawSizing, sizeCursor, sizeDown, sizeEscape, sizeMove, sizeUp, sizing } from './flat-size-tool.ts';
 import { drawTown, townDown, townEnter, townEscape, townMove, townOutline, townUp } from './flat-town-tool.ts';
 
 type Pt = [number, number];
@@ -441,6 +442,8 @@ function selectDown(view: View, p: Pt, q: Pt, mpp: number, e: { altKey: boolean;
 export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean; shiftKey: boolean; ctrlKey?: boolean; metaKey?: boolean }): boolean {
   const here = flatHere();
   if (!here || e.button !== 0 || store.pageNow() !== 'map') return false;
+  // (D8064) The map's frame has its handles: a side or corner of it is taken; anywhere else the map is moved.
+  if (sizing()) return sizeDown(view, p);
   let q = toPlan(view, p);
   if (!q) return false;
   const mpp = metresPerPx(view);
@@ -614,6 +617,7 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
 export function flatHoverCursor(view: View, p: Pt): string | null {
   const q = toPlan(view, p);
   if (!q || !flatHere()) return null;
+  if (sizing()) return sizeCursor(view, p);
   const mpp = metresPerPx(view);
   if (store.flatMany.length) { const hit = flatThingAt(view, p); return hit && many().set.has(hit) ? 'move' : null; }
   const t = chosen();
@@ -626,6 +630,7 @@ export function flatHoverCursor(view: View, p: Pt): string | null {
 
 export function flatMove(view: View, p: Pt): boolean {
   if (!flatHere()) return false;
+  if (sizing() && sizeMove(view, p)) return true;
   const raw = toPlan(view, p);
   const q = raw && (store.tool === 'build' || drag.kind === 'point') ? guided(raw, view) : raw;
   cursor = q;
@@ -672,6 +677,7 @@ export function flatMove(view: View, p: Pt): boolean {
 }
 
 export function flatUp(view: View, p: Pt): boolean {
+  if (sizeUp()) return true;
   const d = drag;
   drag = { kind: 'none' };
   if (d.kind === 'none' || !flatHere()) { free = false; return false; }
@@ -889,6 +895,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   // points and nothing else, so a press too many does not delete the road just drawn. Delete deletes in every tool.
   const del = e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select');
   if (store.flatLineup && e.key === 'Escape') { store.set({ flatLineup: null }); redraw(); return true; }
+  if (e.key === 'Escape' && sizing()) return sizeEscape();
   // (citybuild-21) Esc during a drag of Select puts the thing back where it was: the drag is dropped, nothing moves.
   if (e.key === 'Escape' && (drag.kind === 'move' || drag.kind === 'move-many' || drag.kind === 'point' || drag.kind === 'turn' || drag.kind === 'size' || drag.kind === 'along')) { drag = { kind: 'none' }; redraw(); return true; }
   if ((e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey && (store.tool === 'build' || store.tool === 'select') && !store.flatDraft.length) return pickUp();
@@ -2521,6 +2528,8 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       label(`Esc lets go · Delete · arrows nudge · Ctrl+C, Ctrl+V${one && one.geom.length > 2 ? ' · Alt+click a corner takes it away' : ''}`, bx[0], barBelow ? bx[1] - 46 : bx[3] + 22, true);
     }
   }
+  // (D8064) The map's frame with its handles.
+  if (sizing()) drawSizing(ctx, view);
   // (flatcity-93) The message about a click, by the place clicked.
   if (note && note.until > Date.now()) { const sc = toScreen(view, note.at[0], note.at[1]); label(note.text, sc[0] + 14, sc[1] - 16); }
   ctx.restore();
