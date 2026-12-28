@@ -8,6 +8,7 @@ import type { FlatThingRow, MapSpaceRow } from '../world-model/schema.ts';
 import { worldSettings, type MapLink } from '../world-model/world-settings.ts';
 import { linkProblem } from './links.ts';
 import { flatRadiusKm } from '../render-engine/camera.ts';
+import { TOWN_VERSION, type TownLook } from './flat-town-look.ts';
 import { cleanGuide, symmetryOf, expandSymmetry, siblingsOf, followed, type Sibling } from './flat-guides.ts';
 import { addPacked, changePacked, removePackedWhere, packedById, isPackedId, chunksOf, chunksIn, chunkThings, headOf, chunkYears } from './flat-chunks.ts';
 
@@ -218,6 +219,8 @@ export interface FlatSettings {
   own: string;
   /** The close-up (D416): the version of its routine this map shows near in (0: none; kept maps had none). */
   close: number;
+  /** (D8050) The version of the town drawing this map shows (flat-town-look.ts; 0: as before it, which is what kept maps have), and its look. */
+  town: number; townLook: TownLook;
   /** Heights seen (D419): buildings coloured by how high they stand, with their shadows at an hour of the day (5 to 19). */
   heights: boolean; hour: number;
   /** (D8003) The view: Flat (no heights), Light terrain (pale, gentle relief) or Terrain (heights in colour and light). */
@@ -291,7 +294,7 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
   const levels: FlatLevel[] = Array.isArray(f.levels) ? f.levels.filter((l) => l && typeof l.id === 'string' && l.id !== GROUND_LEVEL).map((l) => ({ id: l.id, name: String(l.name ?? '').slice(0, 80) || 'Level', z: num(l.z, 0, -1e6, 1e6) })) : [];
   return {
     width, height, unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
-    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, marks: marksOf(f.marks), view: f.view === 'flat' || f.view === 'light' ? f.view : 'terrain', heights: f.heights === true, hour: num(f.hour, 13, 5, 19), tilt: f.tilt === true, step: isStep(f.step) ? f.step : 'ground',
+    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, marks: marksOf(f.marks), view: f.view === 'flat' || f.view === 'light' ? f.view : 'terrain', heights: f.heights === true, hour: num(f.hour, 13, 5, 19), tilt: f.tilt === true, town: Number.isInteger(f.town) && (f.town as number) > 0 ? Math.min(99, f.town as number) : 0, townLook: f.townLook === 'plan' ? 'plan' : 'roofs', step: isStep(f.step) ? f.step : 'ground',
     levels, front: levels.some((l) => l.id === f.front) ? String(f.front) : GROUND_LEVEL, others: f.others === 'full' || f.others === 'hidden' ? f.others : 'faint',
     guides, guidesShown: f.guidesShown !== false, snap: f.snap !== false, symmetry: symGuide && (symGuide.kind === 'line' || symGuide.kind === 'ways') ? { guide: sy!.guide, run: sy!.run } : null,
     sheet: { on: !!sh.on, title: typeof sh.title === 'string' ? sh.title.slice(0, 200) : '', subtitle: typeof sh.subtitle === 'string' ? sh.subtitle.slice(0, 300) : '', frame: sh.frame !== false, legend: sh.legend !== false, scale: sh.scale !== false, north: sh.north !== false, grid: !!sh.grid, index: !!sh.index, locator: !!sh.locator },
@@ -363,7 +366,7 @@ export function createFlatPlan(world: World, o: { name: string; width: number; h
   return run(world, `Create flat map "${o.name}"`, (tx) => {
     const id = makeSpace(tx, o.name, radiusKm, longer);
     const sp = tx.world.get('map_space', id)!;
-    const flat: Partial<FlatSettings> = { width: o.width, height: o.height, unit: o.unit ?? UNITS[0], look: 'topographic', close: CLOSE_VERSION, step: 'ground', ground: o.ground === false ? null : { ...DEFAULT_GROUND, cell: groundCellFor(o.width, o.height) } };
+    const flat: Partial<FlatSettings> = { width: o.width, height: o.height, unit: o.unit ?? UNITS[0], look: 'topographic', close: CLOSE_VERSION, town: TOWN_VERSION, step: 'ground', ground: o.ground === false ? null : { ...DEFAULT_GROUND, cell: groundCellFor(o.width, o.height) } };
     tx.update('map_space', { ...sp, ...(o.link ? { parent_space_id: o.link.on } : {}), settings: JSON.stringify({ ...worldSettings(sp), flat, ...(o.link ? { link: o.link.link } : {}) }) });
     return id;
   });
@@ -441,10 +444,10 @@ export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatS
 }
 
 /**
- * How a flat map is seen (D498): its close-up, heights (and their hour) or tilt set, and nothing else of its settings
+ * How a flat map is seen (D498): its close-up, heights (and their hour), tilt or the look of its towns set, and nothing else of its settings
  * touched or tidied, so that the change is of the view alone: kept with the map, no step of Undo (view-fields.ts).
  */
-export function setFlatView(world: World, spaceId: string, patch: Partial<Pick<FlatSettings, 'close' | 'heights' | 'hour' | 'tilt' | 'view'>>, label = 'Change how the map is seen'): CommandResult<void> {
+export function setFlatView(world: World, spaceId: string, patch: Partial<Pick<FlatSettings, 'close' | 'heights' | 'hour' | 'tilt' | 'view' | 'town' | 'townLook'>>, label = 'Change how the map is seen'): CommandResult<void> {
   const sp = world.get('map_space', spaceId);
   if (!sp || !flatOf(sp)) throw new Error('That is not a flat map.');
   const st = worldSettings(sp) as { flat?: object };

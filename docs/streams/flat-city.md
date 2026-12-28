@@ -48,7 +48,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   browser and the pictures in `docs/research/flat-maps/land-and-towns/trials/T1/`, `npm test` whole, the
   build, `e2e/city-maps.e2e.ts`, decision entries D8030 on, the join.
 
-- **Look and land track**: step T3 (the look) started on 28 December; nothing built yet.
+- **Look and land track**: step T3 (the look), under way on 28 December. **In**: new maps draw their towns by size on
+  screen (lit roofs, shadows by height, footprints, how built from far); a kept map has `flat.town` 0 and draws as
+  before (ten pictures compared, none differs). Code: `src/domain/flat-town-look.ts` and `flat-built.ts` (pure),
+  `src/render-engine/flat-town-draw.ts` (drawing), `test/flat-town-look.test.ts`; the judging towns:
+  `docs/research/flat-maps/land-and-towns/kit/towns.mjs`. **Still to do**: the chooser in the View menu, the two mends
+  (sliver, bar), speed on the city of 2.3 million, records, the join.
 
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
