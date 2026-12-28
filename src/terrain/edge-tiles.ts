@@ -375,23 +375,26 @@ export const CLOSE_CELL = 155;
 const SHOAL = [ss(1, 0.5, 3), ss(2, 0.5, 3)];
 /**
  * Close in, of the water known as such the cell beside land has a tenth of its depth and the next two thirds, in place
- * (the shore lies at 0 m), else every shore by deep water has a dark rim. (Wider gave every island a halo.)
+ * (the shore lies at 0 m), else every shore by deep water has a dark rim. (Wider gave every island a halo.) The rows
+ * `from`..`to` − 1, each once (what is land is left as it is, so a part at a time gives the same).
  */
-export function shoal(data: Int16Array, width: number, height: number): void {
+export function shoal(data: Int16Array, width: number, height: number, from = 0, to = height): void {
+  from = Math.max(0, from); to = Math.min(height, to);
+  if (to <= from) return;
   // (How near the nearest land is, across corners too: 1, 2, or farther; looked for around the land's own cells.)
-  const near = new Uint8Array(width * height);
+  const near = new Uint8Array(width * (to - from)), o0 = from * width;
   let any = false;
-  for (let j = 0, o = 0; j < height; j++) for (let i = 0; i < width; i++, o++) {
+  for (let j = Math.max(0, from - 2); j < Math.min(height, to + 2); j++) for (let i = 0, o = j * width; i < width; i++, o++) {
     if (data[o] < 1) continue;
     // (Land with land all round it has no shore.)
     if (i > 0 && j > 0 && i < width - 1 && j < height - 1 && data[o - 1] >= 1 && data[o + 1] >= 1 && data[o - width] >= 1 && data[o + width] >= 1 && data[o - width - 1] >= 1 && data[o - width + 1] >= 1 && data[o + width - 1] >= 1 && data[o + width + 1] >= 1) continue;
     any = true;
-    const x0 = Math.max(0, i - 2), x1 = Math.min(width - 1, i + 2), y0 = Math.max(0, j - 2), y1 = Math.min(height - 1, j + 2);
+    const x0 = Math.max(0, i - 2), x1 = Math.min(width - 1, i + 2), y0 = Math.max(from, j - 2), y1 = Math.min(to - 1, j + 2);
     for (let q = y0; q <= y1; q++) for (let p = x0, r = q * width + x0; p <= x1; p++, r++) {
       if (data[r] >= 1) continue;
-      if (Math.abs(q - j) <= 1 && Math.abs(p - i) <= 1) near[r] = 1; else if (near[r] === 0) near[r] = 2;
+      if (Math.abs(q - j) <= 1 && Math.abs(p - i) <= 1) near[r - o0] = 1; else if (near[r - o0] === 0) near[r - o0] = 2;
     }
   }
   if (!any) return;
-  for (let o = 0; o < near.length; o++) { const v = near[o], h = data[o]; if (v && h < 0 && h !== MISSING && (h & 1) === 1) data[o] = Math.min(-1, whole(h * SHOAL[v - 1])) | 1; }
+  for (let k = 0; k < near.length; k++) { const v = near[k], h = data[o0 + k]; if (v && h < 0 && h !== MISSING && (h & 1) === 1) data[o0 + k] = Math.min(-1, whole(h * SHOAL[v - 1])) | 1; }
 }

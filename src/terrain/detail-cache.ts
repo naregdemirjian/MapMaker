@@ -129,7 +129,7 @@ export const within = (p: Bounds, q: Bounds, r: Bounds) => {
 /** A view with a fifth more on every side: a new grid is started before the last one's edge comes into the view (D355). */
 const roomy = (v: Bounds): Bounds => {
   const dx = (v.east - v.west) * 0.2, dy = (v.north - v.south) * 0.2;
-  return { west: v.west - dx, east: v.east + dx, south: Math.max(-85, v.south - dy), north: Math.min(85, v.north + dy) };
+  return { west: v.west - dx, east: v.east + dx, south: Math.max(-90, v.south - dy), north: Math.min(90, v.north + dy) };
 };
 
 /** The working view's grid being made (its key and what it is wanted for), and where nothing could be had (when). */
@@ -240,7 +240,8 @@ export function detailLoading(): { done: number; total: number } | null {
 /** The grid of finer heights for a view, once its tiles are in (for exports; a kept one as fine is used; null when none can be had). */
 export async function detailNow(view: Bounds, need: DetailNeed, base: Base, maxCells = 8192): Promise<DetailGrid | null> {
   const best = finest(view, base.key);
-  if (best && fineFor(best.grid, need, maxCells) && !best.holes) return best.grid;
+  // (One with a tile missing as well, for the minute in which none is asked for again: a film offline is not made anew at every frame, D2001.)
+  if (best && fineFor(best.grid, need, maxCells) && !(best.holes && Date.now() - best.at > RETRY_MS)) return best.grid;
   const key = keyOf(need, maxCells, base);
   if (Date.now() - (nothing.get(key) ?? -Infinity) < RETRY_MS) return null;
   const g = await maker().make(need, base, maxCells, false, always(), -1e4, [(view.west + view.east) / 2, (view.south + view.north) / 2], true);

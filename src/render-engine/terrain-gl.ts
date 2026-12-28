@@ -509,19 +509,21 @@ void main() {
   if (u_useMask == 1) {
     bool onLand = texelFetch(u_mask, ivec2(dev), 0).a > 0.5;
     float byLine = onLand ? max(e, 0.5) : min(e, -0.5);
-    // Close in on the finer heights (D176): the heights draw the coast (the tiles have water at 0 m and land
-    // from 1 m); below the sea, land only where the coastline has land. The coast runs midway between the
+    // Close in on the finer heights (D176): the heights draw the coast (land is 1 m or more). Below the sea a height
+    // says itself what it is (D2001, edge-tiles.ts): an odd number is water for certain; an even one is water or low
+    // land, and there land only where the coastline has land (none lies 500 m down). The coast runs midway between the
     // cells of water and of land (each cell taken as land or water, laid between them as the heights are): a
     // smooth line, not the outline of the cells of water.
     if (u_closeCoast == 1 && inD) {
-      byLine = onLand && e < -0.75 ? max(e, 0.5) : e - 0.5;
       vec2 tc = su * u_detailTex - 0.5, fr = fract(tc);
       ivec2 i0 = ivec2(floor(tc)), top = ivec2(u_detailTex) - 1;
       float w00 = texelFetch(u_detail, clamp(i0, ivec2(0), top), 0).r, w10 = texelFetch(u_detail, clamp(i0 + ivec2(1, 0), ivec2(0), top), 0).r;
       float w01 = texelFetch(u_detail, clamp(i0 + ivec2(0, 1), ivec2(0), top), 0).r, w11 = texelFetch(u_detail, clamp(i0 + ivec2(1, 1), ivec2(0), top), 0).r;
       vec4 L = vec4(w00, w10, w01, w11);
-      L = mix(sign(L - 0.5), vec4(1.0), onLand ? vec4(lessThan(L, vec4(-0.75))) : vec4(0.0));
+      vec4 unsure = vec4(lessThan(L, vec4(-0.75))) * vec4(greaterThan(L, vec4(-500.0))) * vec4(lessThan(mod(floor(vec4(0.5) - L), 2.0), vec4(0.5)));
+      L = mix(sign(L - 0.5), vec4(1.0), onLand ? unsure : vec4(0.0));
       float land = mix(mix(L.x, L.y, fr.x), mix(L.z, L.w, fr.x), fr.y);
+      byLine = onLand && e < -0.75 && land > 0.0 ? max(e, 0.5) : e - 0.5;
       // (How fast that changes from pixel to pixel: the coast smoothed over about a pixel.)
       vec2 dL = vec2(mix(L.y - L.x, L.w - L.z, fr.y), mix(L.z - L.x, L.w - L.y, fr.x)) * u_detailTex;
       float perPx = abs(dot(dL, sgx)) + abs(dot(dL, sgy));

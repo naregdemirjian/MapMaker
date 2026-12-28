@@ -56,6 +56,7 @@ import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageK
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
+import { CLOSE_CELL } from '../terrain/edge-tiles.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
 import { FieldPictures, edgePhases, waysKey, type DressGroup, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
 import { dressSums } from './disaster-dress.ts';
@@ -179,7 +180,7 @@ export const CLOSE_COAST_ZOOM = 10;
  * the coast (a city's harbour, a strait a few hundred metres across), the coastline only saying where land lies below
  * the sea.
  */
-export const closeCoastOf = (terrain: TerrainShown | null, basemap: unknown, seaLevel: number) => !!terrain && !!basemap && seaLevel === 0 && !terrain.override && !!terrain.detail?.whole && terrain.detail.z >= CLOSE_COAST_ZOOM;
+export const closeCoastOf = (terrain: TerrainShown | null, basemap: unknown, seaLevel: number) => !!terrain && !!basemap && seaLevel === 0 && !terrain.override && !!terrain.detail?.whole && (terrain.detail.z >= CLOSE_COAST_ZOOM || terrain.detail.dLat * 111195 <= CLOSE_CELL); // (D2001: or cells as fine as those, which coarser zooms have far north and south)
 /** Whether territories' pictures depend on the finer grid close in (D101): relief over them, or their coast of the moment. */
 const reliefKeyNeedsDetail = (look: TerrainLook | null, fills: boolean, terrainLand: boolean) => (!!look?.overTerritories && fills) || terrainLand;
 /** Rivers in a blue that suits the terrain's palette (D99). */
