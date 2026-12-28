@@ -758,6 +758,9 @@ void main() {
     }
     float landToday = closeA >= 0.0 ? closeA : clamp(h / max(perPixel, 1e-3) + 0.5, 0.0, 1.0);
     float w = ph.a * clamp((1.0 - over) * (1.0 - abs(landA - landToday)), 0.0, 1.0);
+    // (D2001) South of 60 degrees nothing is photographed: a white mask with the ice shelves as sea. There the land keeps
+    // its colours above, and what is white beyond the coast is sea.
+    if (lat < -1.0472) { w *= u_mode == 2 ? 1.0 - landA : float(1 - u_mode); ph.rgb = min(ph.rgb, vec3(0.11, 0.18, 0.31)); }
     col = mix(col, ph.rgb, w);
     // (A photograph has its own light and shadow: the relief over it is gentler, and none close in.)
     shade *= mix(1.0, 0.5 * smoothstep(60.0, 2500.0, mpp), w);
