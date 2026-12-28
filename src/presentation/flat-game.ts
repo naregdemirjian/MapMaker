@@ -3,7 +3,7 @@
 // the same as raw numbers), and a mask for each kind of land. Godot and Unity read Tiled maps through their
 // importers; Unreal and Unity make terrains of the heights. Everything here is plain data (drawn by `flat-send.ts`).
 import type { World } from '../world-model/world.ts';
-import { flatOf, flatIn, seaIn, eachThing, shownThing, standsIn, unitOf, type FlatSettings, type Thing } from '../domain/flat.ts';
+import { flatOf, flatIn, frameOf, seaIn, eachThing, shownThing, standsIn, unitOf, type FlatSettings, type Thing } from '../domain/flat.ts';
 import { useKinds, coverOf, roadClass } from '../domain/flat-kinds.ts';
 import { heightsOf, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { riverOutline } from '../domain/flat-things.ts';
@@ -33,13 +33,18 @@ export interface GameHeights {
  * The heights as a picture: `size` 0 gives the ground's own cells, one pixel each (exact); a size N gives N × N
  * pixels whose corners lie on the map's corners (as a terrain's vertices), read from the ground between its cells.
  */
-export function gameHeights(hs: Heights, f: Pick<FlatSettings, 'width' | 'height'>, size: number): GameHeights {
+export function gameHeights(hs: Heights, f: Pick<FlatSettings, 'width' | 'height' | 'at'>, size: number): GameHeights {
   let w: number, h: number, at: (c: number, r: number) => number, spacing: [number, number];
-  if (!size) { w = hs.cols; h = hs.rows; at = (c, r) => hs.h[r * hs.cols + c]; spacing = [hs.cell, hs.cell]; }
+  if (!size) {
+    // (D8064: where the map's size was changed its ground is read a little beyond the frame: here the frame's own cells.)
+    const [fw, , , fn] = frameOf(f), own = hs.c0 !== undefined, c0 = own ? Math.max(0, Math.round((fw - hs.x0) / hs.cell)) : 0, r0 = own ? Math.max(0, Math.round((hs.y0 - fn) / hs.cell)) : 0;
+    w = own ? Math.min(hs.cols - c0, Math.ceil(f.width / hs.cell - 1e-6)) : hs.cols; h = own ? Math.min(hs.rows - r0, Math.ceil(f.height / hs.cell - 1e-6)) : hs.rows;
+    at = (c, r) => hs.h[(r + r0) * hs.cols + c + c0]; spacing = [hs.cell, hs.cell];
+  }
   else {
     w = h = size;
-    const sx = f.width / (size - 1), sy = f.height / (size - 1);
-    at = (c, r) => heightAt(hs, -f.width / 2 + c * sx, f.height / 2 - r * sy);
+    const sx = f.width / (size - 1), sy = f.height / (size - 1), [w0, , , n0] = frameOf(f);
+    at = (c, r) => heightAt(hs, w0 + c * sx, n0 - r * sy);
     spacing = [sx, sy];
   }
   const m = new Float32Array(w * h);
@@ -96,7 +101,7 @@ export const gameFile = (s: string) => s.replace(/[^\w\- ]+/g, ' ').replace(/\s+
 
 /** The things on the map as Tiled object layers, a layer for each kind (as the GeoPackage has them), in pixels of a picture `w` wide. */
 export function gameObjects(world: World, spaceId: string, year: number | null, w: number): { layers: Array<TiledLayer & { kind: 'objects' }>; things: number } {
-  const f = flatOf(world.get('map_space', spaceId))!, k = w / f.width;
+  const f = flatOf(world.get('map_space', spaceId))!, k = w / f.width, [fw, , , fn] = frameOf(f);
   let gl: GpkgLayer[] = [];
   try { gl = flatLayers(world, spaceId, year).layers; }
   catch (e) { if (/too many|more than/i.test((e as Error).message)) throw new Error('This map has too many things for one game map. Hide the layers a game does not need and send again.'); }
@@ -107,7 +112,7 @@ export function gameObjects(world: World, spaceId: string, year: number | null, 
     const typeOf = l.name.includes(': ') ? l.name.slice(l.name.indexOf(': ') + 2).replace(/s$/, '') : l.name.replace(/s$/, '');
     const objects: TiledObject[] = l.rows.map((r) => {
       const pts: number[] = [];
-      for (let i = 0; i + 1 < r.geom.length; i += 2) pts.push((r.geom[i] + f.width / 2) * k, (f.height / 2 - r.geom[i + 1]) * k);
+      for (let i = 0; i + 1 < r.geom.length; i += 2) pts.push((r.geom[i] - fw) * k, (fn - r.geom[i + 1]) * k);
       const props: TiledProperty[] = [];
       l.columns.forEach((c, i) => {
         const v = r.values[i];

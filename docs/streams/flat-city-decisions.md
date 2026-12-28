@@ -664,3 +664,57 @@ of the brush.
 - The sketch shows streets only: another roll of a plain grid looks alike in it until it is built.
 - The outline is some 3 % smaller than the brush went. The window stands still while a very large city is built (step T6).
 - Words are English only. Not built: walls, gates, quays, squares and landmarks, villages, main-road layouts (T6).
+
+## D8064 to D8069: a flat map of any size, step L2 (28 December 2026)
+
+**Why.** The user: "The region maps and the city maps aren't 2 different map types … the user can make the map as large
+as he wants to, and able to extend it further or shrink it further after". The brief: `briefs/L2-any-size.md`. Pictures
+from the app: `trials/L2/`, made and compared by program with `kit/l2.mjs` (both under
+`docs/research/flat-maps/land-and-towns/`).
+
+- **D8064, a change of size moves the frame, nothing else** (`flat-size.ts`). Before, the ground slid under the things.
+  Where the frame lies is one new value of a map's settings (`at`), the corner its ground is counted from another
+  (`ground.origin`); both only on a map whose size was changed, so every other map reads as it did. Ground, sheet,
+  exports, guides, fills, links' places and the drawing's kept pictures ask one helper (`frameOf`, `groundGrid`).
+  "Change the size" in Properties, This map, puts handles on the frame: any side or corner, the size said while it is
+  dragged. The two numbers stay, with the part that stays put beside them; two typed one after the other are one change;
+  after Enter Ctrl+Z is the map's. One Undo each. The Town tool's plan is kept in plan metres and needed nothing.
+- **D8065, past the first size**: the hidden globe grows in the same step and never shrinks; what is kept in degrees
+  (districts, borders, names, cameras of views and shots) is carried so that it stands on the same spot.
+- **D8066, larger cells, the old ground kept fine** (`flat-grown.ts`). Past 2.5 million cells the cells become 2, 4,
+  8 … times larger; the ground made before stays as finer layers over them, a band round it is made as finely and
+  evens out. The heights under all things stay within a thousandth of a millimetre at any size, and what works on cells
+  (towns, waters, summits, 3D models, saved starts) finds the old ground as fine as it was (`fineWindow`). **In the
+  town builder's files** this is one line and an import each: `townAsk` in `flat-town-map.ts`, `windowOf` in
+  `flat-town-city.ts` (the latter joins with step T6). The hill shading near goes by what is seen, so the ground round
+  a town looks as before its map became a region.
+- **D8067, a smaller frame deletes nothing**: "471 things and some land lie outside", back when it grows. Trim takes
+  them out, one Undo; locked things stay.
+- **D8068, new ground** (`flat-more-land.ts`): "More of the same land" or "Sea". A new map remembers how its land was
+  made (`ground.maker`), and the same rule asked beyond the edge gives the land it would have had; what was changed by
+  hand at the edge dies away over an eighth of the map. A map without the record (all made before today, pictures' heights)
+  goes on with pieces of its own land, turned and mirrored, each chosen to suit its place.
+  *Two tries at these*: the first had a dark line at the join, ridges on the sea floor round an island, a valley that
+  stopped and a box-shaped shore under Sea; the second mended all four but for a faint rim on that sea floor: kept.
+- **D8069, one "Flat map" in the gallery**: Village, Town, City and Region are sizes beside its card, each may start
+  with land, every maker is offered at every size. An empty map up to 50 km opens on Layout as a city did, others on Ground.
+
+**Measured.** *Kept maps*: five made in the version before, three zooms each: not one point differs. *A town of 950 things
+and a house on a hilltop*, 6 × 4 km: right side dragged, corner dragged in, grown left, top, bottom, right, smaller, 25 ×
+18, 60 × 40, brought back: everything the same, the ground under it within 0.000001 m, one Undo each, Redo the same. *Grown one side
+after the other* the land is the one grown at once, within 1 m. *On the grown map*: a remembered fill made row houses, a brush over the old
+edge (even, no step), a guide, the sheet, a layered drawing and picture, a linked map's place. A city built in quarters
+stays "All built". *Time*, 6 × 4 km to 9 × 6: 4 s, to 15 × 10: 5.4, to 60 × 40: 6.8 ("Making the new land…"
+stands on the map; the app is still for 3 to 5 of them); Undo under 1 s. 500 × 350 to 900 × 630 km: the app is still for 3 s.
+
+**Faults seen, not mended.**
+- Rivers and lakes cut by the old edge are not carried on; the user draws them on.
+- Grown tenfold, a small map is an even carpet of its own small hills from afar, and its old ground is finer in the
+  grain than the new at the middle zooms (no line between them). Shaping the new land is for step L3's tools.
+- Without the record: a faint rim on the sea floor round an island, bits of land off a coast, and from near forms that
+  mirror those just inside the edge. With Sea the strip beyond the edge is the old land mirrored, sinking.
+- On a map grown past its cells the river and lake tools work on the larger cells; ground of years is kept on them too.
+- Plan mode's notes on a map do not move with it when the hidden globe grows. A saved start does not carry the paint of
+  density. A map's copy does not carry that paint or kept finds (so before this step).
+- An empty small map opens on Layout, not on the new Town tool: for the towns track to choose.
+- The long browser suite `workflows` was not run; its one line about the gallery's cards was changed to the new cards.

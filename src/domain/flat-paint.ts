@@ -3,7 +3,7 @@
 // of those the recipe would build are built. It is the map's own (one row beside the ground's tiles), not a thing.
 import { World, Tx } from '../world-model/world.ts';
 import type { RowDiff } from '../world-model/schema.ts';
-import { flatOf } from './flat.ts';
+import { flatOf, frameOf, type FlatSettings } from './flat.ts';
 
 /** The painted number of a flat map: `cols` × `rows` cells of `cell` metres, row 0 along the top (north) edge. */
 export interface Paint {
@@ -37,21 +37,54 @@ function run<T>(world: World, label: string, fn: (tx: Tx) => T): { label: string
   try { const result = fn(tx); return { label, diffs: tx.finish(), result }; } catch (e) { tx.rollback(); throw e; }
 }
 
+/** The grid of a map's painted number: by the map's size, or as it was before the size was changed, reaching over the new frame (D8064). */
+function paintGrid(f: Pick<FlatSettings, 'width' | 'height' | 'at' | 'dense'>): Pick<Paint, 'cols' | 'rows' | 'cell' | 'x0' | 'y0'> {
+  if (f.dense) { const [x0, y0, cell, cols, rows] = f.dense; return { cols, rows, cell, x0, y0 }; }
+  const cell = Math.max(f.width, f.height) / PAINT_CELLS, [w, , , n] = frameOf(f);
+  return { cols: Math.max(1, Math.ceil(f.width / cell - 1e-9)), rows: Math.max(1, Math.ceil(f.height / cell - 1e-9)), cell, x0: w, y0: n };
+}
+/**
+ * (D8064) The paint kept through a change of the map's size (within a step): on its own cells, where it lies, the grid
+ * only made larger where the new frame reaches beyond it. Gives what the settings say of it (undefined: nothing is
+ * painted). Past 512 cells a side the cells are taken together by twos: it is a broad stroke's number.
+ */
+export function paintKept(tx: Tx, spaceId: string, was: FlatSettings, now: Pick<FlatSettings, 'width' | 'height' | 'at'>): FlatSettings['dense'] {
+  const row = tx.world.get('flat_tile', rowId(spaceId)), g = paintGrid(was);
+  if (!row || row.i !== g.cols || row.j !== g.rows) return undefined;
+  let v = fromB64(row.data), { cols, rows, cell, x0, y0 } = g;
+  if (v.length !== cols * rows) return undefined;
+  const [w, s, e, n] = frameOf(now), lay = (left: number, up: number, right: number, down: number) => {
+    const C = cols + left + right, R = rows + up + down, o = new Uint8Array(C * R).fill(100);
+    for (let r = 0; r < rows; r++) o.set(v.subarray(r * cols, (r + 1) * cols), (r + up) * C + left);
+    v = o; cols = C; rows = R; x0 -= left * cell; y0 += up * cell;
+  };
+  const beyond = (d: number) => Math.max(0, Math.ceil(d / cell - 1e-6));
+  while (Math.max(cols + beyond(x0 - w) + beyond(e - x0 - cols * cell), rows + beyond(n - y0) + beyond(y0 - rows * cell - s)) > 512) {
+    lay(0, 0, cols % 2, rows % 2);
+    const C = cols / 2, R = rows / 2, o = new Uint8Array(C * R);
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) o[r * C + c] = Math.round((v[2 * r * cols + 2 * c] + v[2 * r * cols + 2 * c + 1] + v[(2 * r + 1) * cols + 2 * c] + v[(2 * r + 1) * cols + 2 * c + 1]) / 4);
+    v = o; cols = C; rows = R; cell *= 2;
+  }
+  lay(beyond(x0 - w), beyond(n - y0), beyond(e - x0 - cols * cell), beyond(y0 - rows * cell - s));
+  if (cols !== row.i || rows !== row.j || cell !== g.cell) tx.update('flat_tile', { ...row, i: cols, j: rows, data: toB64(v) });
+  return [x0, y0, cell, cols, rows];
+}
+
 const cache = new WeakMap<World, Map<string, Paint>>();
 /** A flat map's painted number (null: not a flat map); 100 everywhere until something is painted. */
 export function paintOf(world: World, spaceId: string): Paint | null {
   const f = flatOf(world.get('map_space', spaceId));
   if (!f) return null;
-  const cell = Math.max(f.width, f.height) / PAINT_CELLS, cols = Math.max(1, Math.ceil(f.width / cell - 1e-9)), rows = Math.max(1, Math.ceil(f.height / cell - 1e-9));
-  const key = `${spaceId}|${world.tableRevision('flat_tile')}|${cols}x${rows}|${cell}`;
+  const { cols, rows, cell, x0, y0 } = paintGrid(f);
+  const key = `${spaceId}|${world.tableRevision('flat_tile')}|${cols}x${rows}|${cell}|${x0},${y0}`;
   let m = cache.get(world);
   if (!m) cache.set(world, (m = new Map()));
   const kept = m.get(spaceId);
   if (kept && kept.key === key) return kept;
   const v = new Uint8Array(cols * rows).fill(100), row = world.get('flat_tile', rowId(spaceId));
-  // (A map whose size was changed since keeps its paint only if the grid is the same.)
+  // (D8064: a map whose size was changed since keeps its paint: `dense` says where its grid lies.)
   if (row && row.i === cols && row.j === rows) { const d = fromB64(row.data); if (d.length === v.length) v.set(d); }
-  const p: Paint = { cols, rows, cell, x0: -f.width / 2, y0: f.height / 2, v, any: v.some((x) => x < 100), key };
+  const p: Paint = { cols, rows, cell, x0, y0, v, any: v.some((x) => x < 100), key };
   m.set(spaceId, p);
   return p;
 }

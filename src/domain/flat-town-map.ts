@@ -5,6 +5,7 @@
 import type { World } from '../world-model/world.ts';
 import { flatOf, seaNow, thingsIn, type Thing } from './flat.ts';
 import { heightsOf } from './flat-ground.ts';
+import { fineWindow } from './flat-grown.ts';
 import { roadClass, smoothRoad, riverOutline, bboxOf } from './flat-things.ts';
 import { paintOf } from './flat-paint.ts';
 import { joinEnds, type FillMade, type Recipe } from './flat-fill.ts';
@@ -21,7 +22,7 @@ export function townAsk(world: World, spaceId: string, outline: readonly number[
   for (let i = 0; i + 1 < outline.length; i += 2) { box[0] = Math.min(box[0], outline[i]); box[1] = Math.min(box[1], outline[i + 1]); box[2] = Math.max(box[2], outline[i]); box[3] = Math.max(box[3], outline[i + 1]); }
   const pad = 400, wide: [number, number, number, number] = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
   // The ground: the cells of the map under the part and a little round it, copied.
-  const hs = f.ground ? heightsOf(world, spaceId) : null;
+  const all = f.ground ? heightsOf(world, spaceId) : null, hs = all && fineWindow(all, wide);
   const ground: TownGround = { x0: 0, y0: 0, cell: 1, cols: 0, rows: 0, h: null, sea: f.ground ? seaNow(f.ground) : 0, waters: [] };
   if (hs) {
     const c0 = Math.max(0, Math.floor((wide[0] - hs.x0) / hs.cell) - 1), c1 = Math.min(hs.cols - 1, Math.ceil((wide[2] - hs.x0) / hs.cell) + 1), r0 = Math.max(0, Math.floor((hs.y0 - wide[3]) / hs.cell) - 1), r1 = Math.min(hs.rows - 1, Math.ceil((hs.y0 - wide[1]) / hs.cell) + 1);

@@ -7,7 +7,7 @@ import type { World } from '../world-model/world.ts';
 import type { CommandResult } from './commands.ts';
 import { calendarOfSpace } from '../world-model/world-settings.ts';
 import { heightAt as flatHeightAt, heightsOf, type Heights } from './flat-ground.ts';
-import { planOf, lonLatOfPlan, flatOf, radiusOf, seaIn, standsIn, eachThing, thingsOf } from './flat.ts';
+import { planOf, lonLatOfPlan, flatOf, frameOf, radiusOf, seaIn, standsIn, eachThing, thingsOf } from './flat.ts';
 import { pointInRing } from './flat-things.ts';
 import { goneFrom } from './flat-years.ts';
 import { distanceBearing, sourceValue, sizeAt, strengthAt } from './fields.ts';
@@ -26,17 +26,19 @@ export interface FlatFieldGround {
  * A flat map's ground for the fields: its heights less its sea (none: even land a metre up), its lakes as water (a fire
  * stops there), nothing off the map.
  */
-export function flatFieldGround(key: string, radiusM: number, width: number, height: number, hs: Heights | null, sea: number, lakes: number[][] = []): FlatFieldGround {
-  const hw = width / 2, hh = height / 2;
+export function flatFieldGround(key: string, radiusM: number, width: number, height: number, hs: Heights | null, sea: number, lakes: number[][] = [], middle?: [number, number]): FlatFieldGround {
+  const [fw, fs, fe, fn] = frameOf({ width, height, at: middle });
   const boxes = lakes.map((g) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i + 1 < g.length; i += 2) { x0 = Math.min(x0, g[i]); x1 = Math.max(x1, g[i]); y0 = Math.min(y0, g[i + 1]); y1 = Math.max(y1, g[i + 1]); } return [x0, y0, x1, y1]; });
   const at = (lon: number, lat: number) => {
     const [x, y] = planOf(lon, lat, radiusM);
-    if (!(Math.abs(x) <= hw && Math.abs(y) <= hh)) return NaN;
+    if (!(x >= fw && x <= fe && y >= fs && y <= fn)) return NaN;
     for (let i = 0; i < lakes.length; i++) { const b = boxes[i]; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && pointInRing(lakes[i], x, y)) return -1; }
     return hs ? flatHeightAt(hs, x, y) - sea : 1;
   };
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
-  for (const [x, y] of [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh], [0, hh], [0, -hh]]) { const [lon, lat] = lonLatOfPlan(x, y, radiusM); w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat); }
+  // (The middles of the upper and lower edge too: and the plan's own middle line where the frame spans it, whose edge reaches the farthest north and south.)
+  const mid = Math.max(fw, Math.min(fe, 0));
+  for (const [x, y] of [[fw, fs], [fe, fs], [fe, fn], [fw, fn], [mid, fn], [mid, fs]]) { const [lon, lat] = lonLatOfPlan(x, y, radiusM); w = Math.min(w, lon); e = Math.max(e, lon); s = Math.min(s, lat); n = Math.max(n, lat); }
   return { key, radiusM, heights: hs, sea, at, box: [w, s, e, n] };
 }
 
@@ -44,7 +46,7 @@ export function flatFieldGround(key: string, radiusM: number, width: number, hei
 export function groundOfFlat(world: World, spaceId: string, year: number | null): FlatFieldGround {
   const sp = world.get('map_space', spaceId), f = flatOf(sp), hs = heightsOf(world, spaceId, year);
   const lakes = thingsOf(world, spaceId).filter((t) => t.kind === 'lake' && t.geom.length >= 6 && standsIn(t, year)).map((t) => t.geom);
-  return flatFieldGround(`${spaceId}|${hs?.key ?? 'even'}|${year}`, radiusOf(sp), f?.width ?? 1, f?.height ?? 1, hs, f?.ground ? seaIn(f.ground, year) : 0, lakes);
+  return flatFieldGround(`${spaceId}|${hs?.key ?? 'even'}|${year}`, radiusOf(sp), f?.width ?? 1, f?.height ?? 1, hs, f?.ground ? seaIn(f.ground, year) : 0, lakes, f?.at);
 }
 
 /** Destruction at least this much (of 100) counts as ruined: heavy damage. */

@@ -4,14 +4,14 @@ import { store } from './store.ts';
 import { makeView, metresPerPixel, type Camera } from '../render-engine/camera.ts';
 import { linkOf, mapSort } from '../domain/links.ts';
 import { lonLatOfPlan, planOf, radiusOf } from '../domain/flat.ts';
-import { placeOf, placeMap, atFor, type Placed } from '../domain/map-place.ts';
+import { placeOf, placeMap, atFor, toWider, turnedAbout, type Placed } from '../domain/map-place.ts';
 
 /** Where a linked flat map sits now (as the map is drawn at the date viewed). */
 export const placeNow = (closerId: string): Placed | null => (store.world ? placeOf(store.world, store.world.get('map_space', closerId), store.engine, store.time) : null);
 
 /** A camera on the wider map with the flat map's middle in the middle, the frame about a third of the view across. */
 function cameraOnPlace(p: Placed, cam: Camera): Camera {
-  const [lon, lat] = p.flatOn ? lonLatOfPlan(p.c[0], p.c[1], p.R) : p.c;
+  const c = p.at ? toWider(p, p.at[0], p.at[1]) : p.c, [lon, lat] = p.flatOn ? lonLatOfPlan(c[0], c[1], p.R) : c;
   const [W, H] = store.mapSize, at0 = { ...cam, lon, lat, zoom: 0, rotation: cam.rotation ?? 0 };
   const mpp0 = metresPerPixel(makeView(at0, W, H), p.R / 1000), want = (3 * Math.max(p.w, p.h)) / Math.max(100, Math.min(W, H));
   const zoom = Number.isFinite(mpp0) && mpp0 > 0 ? Math.log2(mpp0 / want) : cam.zoom;
@@ -46,5 +46,5 @@ export function placeAtViewOf(closerId: string): void {
 export function turnPlaceTo(closerId: string, turn: number): void {
   const p = placeNow(closerId), sp = store.world?.get('map_space', closerId);
   if (!p || !sp || !Number.isFinite(turn)) return;
-  store.execute((wd) => placeMap(wd, closerId, atFor({ ...p, turn }), `Turn "${sp.name}" to ${Math.round(turn)}°`));
+  store.execute((wd) => placeMap(wd, closerId, atFor(turnedAbout(p, turn)), `Turn "${sp.name}" to ${Math.round(turn)}°`));
 }

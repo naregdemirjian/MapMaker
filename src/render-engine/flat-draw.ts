@@ -8,13 +8,13 @@ import { linkOf } from '../domain/links.ts';
 import type { World } from '../world-model/world.ts';
 import { cornerReach, type View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
-import { FLAT_TILE, flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { FLAT_TILE, flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, frameOf, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId, builtOf, builtFrom, mainsOf, mainsFrom, wholeIn, type ChunkFar } from '../domain/flat-chunks.ts';
 import { BUILT_CELL } from '../domain/flat-built.ts';
 import type { TownLook } from '../domain/flat-town-look.ts';
 import { TownPainter, townStyle, builtField, layField, drawBuilt, drawSpecks, mix as mixTown, TOWN_FAR, TOWN_FAR_GREAT } from './flat-town-draw.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
-import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, strokeKept, type Heights } from '../domain/flat-ground.ts';
+import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, strokeKept, type Heights, type FineLayer } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
 import { surfaceField, surfaceAt, gridLines, type SurfaceField } from '../domain/flat-surface.ts';
@@ -204,7 +204,13 @@ interface FineLine { level: number; path: Path2D; index: boolean }
 /** A part of the ground for the screen's pixels: `L` its fineness (2^(L/2) pixels a cell), `I`, `J` its place from the map's north-west corner. */
 interface FineTile { L: number; I: number; J: number; canvas: HTMLCanvasElement | OffscreenCanvas | null; made: boolean; /** Pixels of it to draw again. */ dirty: CellBox | null; nodes: Float32Array | null; nodesOld: boolean; lines: Map<number, FineLine[]>; used: number }
 /** The near pictures of one map's ground in one look, kept while the look stays: where the heights change they are drawn again in part. */
-interface FineSet { rest: string; gp: GroundPicture; h: Float32Array; /** (D8017) The finer heights it was drawn from. */ finer: Map<string, Float32Array> | null; liveN: number; wasLive: boolean; interval: number; sea: number; tiles: Map<string, FineTile>; wanted: Set<string>; /** Those just outside the view: made when the view rests. */ ring: Set<string>; drawn: number; timer: ReturnType<typeof setTimeout> | null; L: number; before: number; clock: number; work: ((t: FineTile) => void) | null; told: number }
+interface FineSet { rest: string; gp: GroundPicture; h: Float32Array; /** (D8017, D8066) The finer heights it was drawn from. */ finer: readonly FineLayer[]; liveN: number; wasLive: boolean; interval: number; sea: number; tiles: Map<string, FineTile>; wanted: Set<string>; /** Those just outside the view: made when the view rests. */ ring: Set<string>; drawn: number; timer: ReturnType<typeof setTimeout> | null; L: number; before: number; clock: number; work: ((t: FineTile) => void) | null; told: number }
+/** (D8064) The map's frame on the screen: its left, top, right and bottom edges, pixels. */
+const frameEdges = (f: FlatSettings, x: PlanXform): [number, number, number, number] => { const [w, s, e, n] = frameOf(f); return [x.e + w * x.a, x.f - n * x.a, x.e + e * x.a, x.f - s * x.a]; };
+/** (D8064) The same as a rectangle: left, top, width, height. */
+const frameRect = (f: FlatSettings, x: PlanXform): [number, number, number, number] => { const [w, s, e, n] = frameOf(f); return [x.e + w * x.a, x.f - n * x.a, (e - w) * x.a, (n - s) * x.a]; };
+/** The finer heights of a ground, coarser first (D8017, D8066). */
+const finerOf = (hs: Heights): FineLayer[] => [...(hs.kept ?? []), ...(hs.fine ? [hs.fine] : [])];
 const boxJoin = (a: CellBox | null, b: CellBox | null): CellBox | null => (!a || a[0] > a[2] || a[1] > a[3] ? b : !b || b[0] > b[2] || b[1] > b[3] ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
 /** The cells in which two grounds of the same size differ (null: none). */
 function differing(a: Float32Array, b: Float32Array, cols: number): CellBox | null {
@@ -224,7 +230,7 @@ function differing(a: Float32Array, b: Float32Array, cols: number): CellBox | nu
 }
 
 /** What the painter keeps between frames, per map. */
-interface GroundPicture { /** (D8013) A part of it drawn again (a stroke under way). */ repaint?: (box: [number, number, number, number]) => void; liveN?: number; /** (D8015) A part of it for the screen's pixels, seen from near. */ fine?: (dd: Uint8ClampedArray, n: number, X0: number, Y0: number, res: number, sub?: [number, number, number, number] | null) => void; /** The key without the heights': the same look on other heights. */ rest: string; /** How far a changed height changes the picture round it, cells. */ reach: number; /** What it was painted from, kept to hand it on to the next heights in the same look. */ h?: Float32Array; live?: boolean; img?: ImageData; sky?: Float32Array | null; off?: Float32Array | null; key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
+interface GroundPicture { /** (D8013) A part of it drawn again (a stroke under way). */ repaint?: (box: [number, number, number, number]) => void; liveN?: number; /** (D8015) A part of it for the screen's pixels, seen from near. */ fine?: (dd: Uint8ClampedArray, n: number, X0: number, Y0: number, res: number, sub?: [number, number, number, number] | null, /** (D8066) Metres to a pixel of the view it is for: what a grown map's shading goes by. */ seen?: number) => void; /** The key without the heights': the same look on other heights. */ rest: string; /** How far a changed height changes the picture round it, cells. */ reach: number; /** What it was painted from, kept to hand it on to the next heights in the same look. */ h?: Float32Array; live?: boolean; img?: ImageData; sky?: Float32Array | null; off?: Float32Array | null; key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
 
 /** The content of a flat map that its pictures depend on (kept pictures are drawn again when it changes). */
 export function flatContentKey(world: World, spaceId: string): string {
@@ -727,7 +733,7 @@ export class FlatPainter {
     const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), whole = viewBox(x, view, 40), boxes = drawnBoxes(c, x, view, 40);
     // (The ground is one picture and its lines: drawn for all that is being drawn, at once.)
     const vb: BBox = boxes.reduce<BBox>((u, b) => [Math.min(u[0], b.vb[0]), Math.min(u[1], b.vb[1]), Math.max(u[2], b.vb[2]), Math.max(u[3], b.vb[3])], boxes[0].cut ? boxes[0].vb : whole);
-    const W = f.width / 2, H = f.height / 2;
+    const paper = frameRect(f, x);
     c.save();
     if (passes.has('flat-ground')) {
       if (background && f.look !== 'plain' && !this.only) {
@@ -736,14 +742,14 @@ export class FlatPainter {
         c.fillStyle = this.mediaChannel === 'export' ? (f.sheet.on ? sheetPaper(pal) : pal.paper) : pal.desk;
         c.fillRect(-view.width, -view.height, view.width * 3, view.height * 3);
         c.fillStyle = pal.paper;
-        c.fillRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a);
+        c.fillRect(...paper);
       }
-      if (this.only?.part === 'paper') { c.fillStyle = pal.paper; c.fillRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); }
+      if (this.only?.part === 'paper') { c.fillStyle = pal.paper; c.fillRect(...paper); }
       if (!this.only || (this.only.part && ['colours', 'shading', 'contours', 'heights'].includes(this.only.part))) this.drawGround(c, view, world, spaceId, f, pal, x, vb);
       if (f.marks.grid && !this.only) this.drawGrid(c, f, pal, x, view);
     }
     // (Everything on the map is cut at its edge.)
-    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    c.beginPath(); c.rect(...paper); c.clip();
     eachBox(c, boxes, (vb) => {
       const scene = this.scene(world, spaceId, f, x, vb, boxes[0].cut ? whole : vb);
       if (scene.far && (passes.has('flat-water') || passes.has('flat-land'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'under', passes);
@@ -762,7 +768,7 @@ export class FlatPainter {
    */
   private groundPicture(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, hs: Heights, part: 'both' | 'colours' | 'shading' = 'both'): GroundPicture {
     const g = f.ground!;
-    const rest = `${lookKey(world, f)}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}|${f.view}|${f.width * f.height}`, key = `${hs.key}|${rest}`;
+    const rest = `${lookKey(world, f)}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}|${f.view}|${heightScale(f)}`, key = `${hs.key}|${rest}`;
     const slot = part === 'both' ? spaceId : `${spaceId}|${part}`;
     let gp = this.ground.get(slot);
     if (gp && gp.key === key) {
@@ -778,7 +784,7 @@ export class FlatPainter {
     if (back) { this.groundKept.delete(key); this.ground.set(slot, back); return back; }
     // (Contours and tops depend on the heights alone: kept when only the colours change.)
     const same = gp && (gp.key.startsWith(`${hs.key}|`) || (!!hs.live && gp.key.startsWith(`${hs.key.replace(/\|live$/, '')}|`)));
-    gp = { key, rest: `${rest}|${hs.cols}x${hs.rows}|${hs.cell}`, reach: 2, h: hs.h, live: !!hs.live, canvas: null, contours: same ? gp!.contours : new Map(), spots: same ? gp!.spots : null };
+    gp = { key, rest: `${rest}|${hs.cols}x${hs.rows}|${hs.cell}|${hs.x0},${hs.y0}`, reach: 2, h: hs.h, live: !!hs.live, canvas: null, contours: same ? gp!.contours : new Map(), spots: same ? gp!.spots : null };
     this.ground.set(slot, gp);
     if (!g.colours && (!g.shading || f.view === 'flat') && hs.min >= g.sea && part === 'both') return gp;
     const { cols, rows } = hs;
@@ -816,7 +822,10 @@ export class FlatPainter {
     const az = (g.light * Math.PI) / 180, lz = Math.SQRT1_2, lx = Math.sin(az) * lz * 0.88, ly = Math.cos(az) * lz * 0.88;
     // (D8014) No less than 1.5 times (it was 4: on cells of 5 m, where slopes are steep as they are, a start of 60 m of
     // relief was crumpled badlands with near-black shade).
-    const ex = Math.max(1.5, Math.min(16, 0.6 * Math.sqrt(hs.cell)));
+    // (D8066) On a map grown past its cells, seen from near: as for cells no wider than what is seen, down to the finest
+    // kept. So the ground round a town looks as it did before its map became a region, and the region's own as a region's.
+    const steep = (cell: number) => Math.max(1.5, Math.min(16, 0.6 * Math.sqrt(cell))), exFar = steep(hs.cell), finest = hs.kept?.length ? hs.cell / hs.kept[hs.kept.length - 1].f : hs.cell;
+    let ex = exFar;
     const shadeOn = (g.shading || part === 'shading') && (view !== 'flat');
     const strength = Math.min(1.4, pal.shade / 0.55) * (view === 'light' ? 0.45 : 1);
     const H = hs.h, n = cols * rows;
@@ -829,7 +838,7 @@ export class FlatPainter {
       for (let r = 0; r < rows; r++) { let sum = 0; const o = r * cols; for (let q = -R; q <= R; q++) sum += H[o + Math.max(0, Math.min(cols - 1, q))]; for (let q = 0; q < cols; q++) { tmp[o + q] = sum; sum += H[o + Math.min(cols - 1, q + R + 1)] - H[o + Math.max(0, q - R)]; } }
       for (let q = 0; q < cols; q++) { let sum = 0; for (let r = -R; r <= R; r++) sum += tmp[Math.max(0, Math.min(rows - 1, r)) * cols + q]; for (let r = 0; r < rows; r++) { sky[r * cols + q] = sum / ((2 * R + 1) * (2 * R + 1)); sum += tmp[Math.min(rows - 1, r + R + 1) * cols + q] - tmp[Math.max(0, r - R) * cols + q]; } }
     }
-    const skyScale = (7 * hs.cell * 0.6) / ex + 1;
+    const skyScale = (7 * hs.cell * 0.6) / exFar + 1;
     if (sky) gp.reach = 9;
     const seaDeep = top / 4;
     // (D8004) The sea lighter at the shore, fading out over some six cells.
@@ -883,7 +892,7 @@ export class FlatPainter {
     // (`flat-surface.ts`): `n` pixels a side into `dd`, the first's corner at plan (`X0`, `Y0`), each `res` metres; `sub`: only
     // these pixels of it. Outside the map nothing.
     const xE = hs.x0 + cols * hs.cell, yS = hs.y0 - rows * hs.cell;
-    gp.fine = (dd, n, X0, Y0, res, sub) => {
+    gp.fine = (dd, n, X0, Y0, res, sub, seen = hs.cell) => {
       const pa = sub ? sub[0] : 0, qa = sub ? sub[1] : 0, w = (sub ? sub[2] : n - 1) - pa + 1, h = (sub ? sub[3] : n - 1) - qa + 1;
       if (w <= 0 || h <= 0) return;
       if (!fineField || fineField.v.length < w * h) fineField = { v: new Float32Array(w * h), sx: new Float32Array(w * h), sy: new Float32Array(w * h) };
@@ -893,6 +902,7 @@ export class FlatPainter {
       // (The pixels whose middles lie on the map.)
       const ia = Math.max(0, Math.ceil((hs.x0 - fx0) / res)), ib = Math.min(w - 1, Math.floor((xE - fx0) / res)), ja = Math.max(0, Math.ceil((fy0 - hs.y0) / res)), jb = Math.min(h - 1, Math.floor((fy0 - yS) / res));
       const wantSky = !!sky && shadeOn, cellPx = res / hs.cell, cx0 = (fx0 - hs.x0) / hs.cell - 0.5;
+      ex = steep(Math.max(finest, Math.min(hs.cell, seen)));
       for (let j = 0; j < h; j++) {
         const o0 = ((qa + j) * n + pa) * 4;
         if (j < ja || j > jb) { for (let i = 0; i < w; i++) dd[o0 + i * 4 + 3] = 0; continue; }
@@ -910,6 +920,7 @@ export class FlatPainter {
           pix(dd, o0 + i * 4, v, SX[k], SY[k], skyV, offV);
         }
       }
+      ex = exFar;
     };
     if (handed) {
       if (again) {
@@ -1001,25 +1012,25 @@ export class FlatPainter {
 
   /** (D631) The drawing grid: fine lines at round lengths, every fifth stronger, over the map's rectangle. */
   private drawGrid(c: CanvasRenderingContext2D, f: FlatSettings, pal: FlatPalette, x: PlanXform, view: View): void {
-    const W = f.width / 2, H = f.height / 2, step = gridStep(1 / x.a, 56, f.unit);
+    const [gw, gs, ge, gn] = frameOf(f), [L, T, Rr, B] = frameEdges(f, x), step = gridStep(1 / x.a, 56, f.unit);
     c.save();
-    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    c.beginPath(); c.rect(...frameRect(f, x)); c.clip();
     c.strokeStyle = pal.frame; c.lineCap = 'butt';
     const r = view.rotation ? cornerReach(view) : 0, cx = r ? view.cx : view.width / 2, cy = r ? view.cy : view.height / 2, hw = r || cx, hh = r || cy;
     const x0 = (cx - hw - x.e) / x.a, x1 = (cx + hw - x.e) / x.a, y0 = (x.f - (cy + hh)) / x.a, y1 = (x.f - (cy - hh)) / x.a;
-    const lines = (lo: number, hi: number, lim: number, vertical: boolean) => {
-      const a = Math.max(lo, -lim), b = Math.min(hi, lim), n0 = Math.ceil(a / step - 1e-9), n1 = Math.floor(b / step + 1e-9);
+    const lines = (lo: number, hi: number, from: number, to: number, vertical: boolean) => {
+      const a = Math.max(lo, from), b = Math.min(hi, to), n0 = Math.ceil(a / step - 1e-9), n1 = Math.floor(b / step + 1e-9);
       if (n1 - n0 > 600) return;
       for (const major of [false, true]) {
         const p = new Path2D();
         for (let n = n0; n <= n1; n++) {
           if ((n % 5 === 0) !== major) continue;
-          if (vertical) { const px = x.e + n * step * x.a; p.moveTo(px, x.f - H * x.a); p.lineTo(px, x.f + H * x.a); } else { const py = x.f - n * step * x.a; p.moveTo(x.e - W * x.a, py); p.lineTo(x.e + W * x.a, py); }
+          if (vertical) { const px = x.e + n * step * x.a; p.moveTo(px, T); p.lineTo(px, B); } else { const py = x.f - n * step * x.a; p.moveTo(L, py); p.lineTo(Rr, py); }
         }
         c.globalAlpha = major ? 0.34 : 0.16; c.lineWidth = major ? 1 : 0.6; c.stroke(p);
       }
     };
-    lines(x0, x1, W, true); lines(y0, y1, H, false);
+    lines(x0, x1, gw, ge, true); lines(y0, y1, gs, gn, false);
     c.restore();
   }
 
@@ -1069,7 +1080,7 @@ export class FlatPainter {
     const Ls = Math.max(3, Math.ceil(2 * Math.log2(ppc) - 1e-6)), L = Ls <= 4 ? Ls : Math.max(4, Ls - 2);
     if (!fs || fs.rest !== gp.rest) {
       if (fs?.timer) clearTimeout(fs.timer);
-      fs = { rest: gp.rest, gp, h: hs.h, finer: hs.fine?.tiles ?? null, liveN: -1, wasLive: !!hs.live, interval: 0, sea: 0, tiles: new Map(), wanted: new Set(), ring: new Set(), drawn: 0, timer: null, L, before: L, clock: 0, work: null, told: 0 };
+      fs = { rest: gp.rest, gp, h: hs.h, finer: finerOf(hs), liveN: -1, wasLive: !!hs.live, interval: 0, sea: 0, tiles: new Map(), wanted: new Set(), ring: new Set(), drawn: 0, timer: null, L, before: L, clock: 0, work: null, told: 0 };
       this.fineSets.set(slot, fs);
     } else if (fs.gp !== gp) {
       // Other heights in the same look (a stroke begun or kept, Undo, another year): only where they differ, and where
@@ -1078,17 +1089,20 @@ export class FlatPainter {
       if (d && (d[2] - d[0] + 1) * (d[3] - d[1] + 1) > 0.6 * hs.cols * hs.rows) fs.tiles.clear();
       else { const kept = strokeKept(); this.fineDirty(fs, hs, d, hs.live ? 2 : gp.reach); if (fs.wasLive && !hs.live && kept && kept.h === fs.h) this.fineDirty(fs, hs, kept.box, gp.reach); }
       // (D8017) And where the finer heights differ: within each of their tiles, the part that changed.
-      const fa = fs.finer, fb = hs.fine?.tiles ?? null;
-      if (fa !== fb && fs.tiles.size) {
-        const F = hs.fine?.f ?? 8, T = FLAT_TILE, none = new Float32Array(T * T);
+      const la = fs.finer, lb = finerOf(hs);
+      if (fs.tiles.size) for (const F of new Set([...la, ...lb].map((l) => l.f))) {
+        const fa = la.find((l) => l.f === F)?.tiles, fb = lb.find((l) => l.f === F)?.tiles;
+        if (fa === fb) continue;
+        // (Their tiles are counted from the lattice's corner, the cells here from the frame's.)
+        const T = FLAT_TILE, none = new Float32Array(T * T), oc = hs.c0 ?? 0, or = hs.r0 ?? 0;
         for (const k of new Set([...(fa?.keys() ?? []), ...(fb?.keys() ?? [])])) {
           const a = fa?.get(k) ?? none, b = fb?.get(k) ?? none, df = differing(a, b, T);
           if (!df) continue;
           const [i, j] = k.split(':').map(Number);
-          this.fineDirty(fs, hs, [(i * T + df[0]) / F, (j * T + df[1]) / F, (i * T + df[2] + 1) / F - 1, (j * T + df[3] + 1) / F - 1], 0.5);
+          this.fineDirty(fs, hs, [(i * T + df[0]) / F - oc, (j * T + df[1]) / F - or, (i * T + df[2] + 1) / F - 1 - oc, (j * T + df[3] + 1) / F - 1 - or], 0.5);
         }
       }
-      fs.gp = gp; fs.h = hs.h; fs.finer = fb; fs.wasLive = !!hs.live; fs.liveN = -1;
+      fs.gp = gp; fs.h = hs.h; fs.finer = lb; fs.wasLive = !!hs.live; fs.liveN = -1;
     }
     if (hs.live && fs.liveN !== hs.live.n) {
       this.fineDirty(fs, hs, fs.liveN === hs.live.n - 1 ? hs.live.box : hs.live.all, 2);
@@ -1102,7 +1116,8 @@ export class FlatPainter {
         const cc = t.canvas.getContext('2d') as CanvasRenderingContext2D | null;
         if (cc) {
           const im = (this.fineScratch ??= cc.createImageData(FINE, FINE)), sub = t.made ? t.dirty : null;
-          gp.fine(im.data, FINE, X0, Y0, res, sub);
+          // (Metres to a pixel of the view this fineness is for; a picture made of the map is shaded as its view is.)
+          gp.fine(im.data, FINE, X0, Y0, res, sub, cell / 2 ** (Math.max(0, t.L - Math.round(2 * Math.log2(dev))) / 2));
           if (sub) cc.putImageData(im, 0, 0, sub[0], sub[1], sub[2] - sub[0] + 1, sub[3] - sub[1] + 1); else cc.putImageData(im, 0, 0);
         }
       }
@@ -1231,7 +1246,11 @@ export class FlatPainter {
     if (!g) return;
     const hs = heightsOf(world, spaceId);
     if (!hs) return;
-    const part = this.only?.part;
+    // (D8064) Where the size was changed the frame need not end where a cell does: cut there.
+    if (g.origin) { c.save(); c.beginPath(); c.rect(...frameRect(f, x)); c.clip(); try { this.drawGroundIn(c, view, world, spaceId, f, pal, x, vb, hs); } finally { c.restore(); } } else this.drawGroundIn(c, view, world, spaceId, f, pal, x, vb, hs);
+  }
+  private drawGroundIn(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox, hs: Heights): void {
+    const g = f.ground!, part = this.only?.part;
     const gp = this.groundPicture(world, spaceId, f, pal, hs, part === 'colours' || part === 'shading' ? part : 'both');
     // (D8015) Seen from near: pictures for the screen's pixels over it, and the height lines from the same surface.
     const slot = part === 'colours' || part === 'shading' ? `${spaceId}|${part}` : spaceId;
@@ -1595,7 +1614,6 @@ export class FlatPainter {
     if (!sp || !f) return;
     const t0 = performance.now();
     const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), whole = viewBox(x, view, SHAPES_PAD), boxes = drawnBoxes(c, x, view, SHAPES_PAD);
-    const W = f.width / 2, H = f.height / 2;
     this.close = this.only ? 0 : f.close;
     this.heights = !this.only && f.heights;
     this.glow = !this.only && f.marks.glow;
@@ -1613,7 +1631,7 @@ export class FlatPainter {
       this.towns.begin(this.highsRev, townStyle(pal, f.townLook));
     }
     c.save();
-    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    c.beginPath(); c.rect(...frameRect(f, x)); c.clip();
     eachBox(c, boxes, (vb) => {
       const scene = this.scene(world, spaceId, f, x, vb, boxes[0].cut ? whole : vb, this.town > 0);
       if (scene.far && (passes.has('flat-roads') || passes.has('flat-buildings'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'over', passes);
@@ -1642,16 +1660,16 @@ export class FlatPainter {
       for (const r of squares) for (const t of chunkThings(r)) if (t.name && (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.seen(f, t)) all.push(t);
       things = [...all, ...things];
     }
-    const W = f.width / 2, H = f.height / 2;
+    const edge = frameRect(f, x);
     c.save();
-    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    c.beginPath(); c.rect(...edge); c.clip();
     // (Names of the level in front only, where the others are faint: a faint name is only in the way.)
     if (passes.has('flat-names') && (!this.only || this.only.layer || this.only.part === 'along')) this.drawNames(c, view, world, spaceId, f.levels.length ? things.filter((t) => this.inFront(f, t)) : things, pal, x, vb);
     c.restore();
     if (passes.has('flat-sheet') && f.sheet.on) { if (this.drawsPart('sheet')) this.drawSheet(c, view, world, spaceId, f, chunksOf(world, spaceId).length ? [...things, ...sortsAsThings(world, spaceId, f)] : things, pal, x); }
     else if (passes.has('flat-ground') && f.look !== 'plain' && this.drawsPart('sheet')) {
       // The map's edge.
-      c.save(); c.strokeStyle = pal.frame; c.lineWidth = 1.2; c.strokeRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.restore();
+      c.save(); c.strokeStyle = pal.frame; c.lineWidth = 1.2; c.strokeRect(...edge); c.restore();
     }
     if (!this.only && passes.has('flat-ground') && this.drawsPart('sheet')) { if (f.marks.measures) this.drawMeasures(c, view, f, pal, x); if (f.marks.rose) this.drawRose(c, view, f, pal, x); }
     // Pictures on the screen: over everything, the sheet too, and not cut at the map's edge (D386).
@@ -1661,7 +1679,7 @@ export class FlatPainter {
 
   /** (D631) The map's width and height as measuring lines just inside its edges, with ticks at the grid's lengths and the length said. */
   private drawMeasures(c: CanvasRenderingContext2D, view: View, f: FlatSettings, pal: FlatPalette, x: PlanXform): void {
-    const W = f.width / 2, H = f.height / 2, L = x.e - W * x.a, Rr = x.e + W * x.a, T = x.f - H * x.a, B = x.f + H * x.a, off = 14;
+    const [L, T, Rr, B] = frameEdges(f, x), off = 14;
     if (Rr - L < 60 || B - T < 60 || Rr < 0 || L > view.width || B < 0 || T > view.height) return;
     c.save();
     c.beginPath(); c.rect(L, T, Rr - L, B - T); c.clip();
@@ -1684,7 +1702,7 @@ export class FlatPainter {
 
   /** (D631) A compass rose in the map's upper left (kept in view when the map is zoomed in), north up: eight points, a ring, an N. */
   private drawRose(c: CanvasRenderingContext2D, view: View, f: FlatSettings, pal: FlatPalette, x: PlanXform): void {
-    const W = f.width / 2, H = f.height / 2, L = x.e - W * x.a, Rr = x.e + W * x.a, T = x.f - H * x.a, B = x.f + H * x.a;
+    const [L, T, Rr, B] = frameEdges(f, x);
     if (Rr < 0 || L > view.width || B < 0 || T > view.height) return;
     const size = Math.max(26, Math.min(64, Math.min(Rr - L, B - T) * 0.09)), pad = size * 0.5 + 22;
     const cx = Math.min(Math.max(L, 0) + pad + size * 0.3, Rr - pad), cy = Math.min(Math.max(T, 0) + size * 1.5 + 14, B - pad);
@@ -2170,9 +2188,9 @@ export class FlatPainter {
   }
 
   private drawSheet(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, things: readonly Thing[], pal: FlatPalette, x: PlanXform): void {
-    const sh = f.sheet, W = f.width / 2, H = f.height / 2, long = Math.max(f.width, f.height);
+    const sh = f.sheet, [gw, gs, ge, gn] = frameOf(f), long = Math.max(f.width, f.height);
     const m = long * SHEET_MARGIN * x.a; // the margin, px
-    const L = x.e - W * x.a, T = x.f - H * x.a, Rr = x.e + W * x.a, B = x.f + H * x.a;
+    const [L, T, Rr, B] = frameEdges(f, x);
     c.save();
     // The margin of paper round the map (sheetBox), the neat line and the outer frame; the title above the map, the
     // scale bar and the legend below it, inside the frame (D386).
@@ -2191,9 +2209,9 @@ export class FlatPainter {
       c.strokeStyle = 'rgba(60,60,60,0.35)'; c.lineWidth = 0.8; c.fillStyle = ink;
       c.font = `${Math.max(8, m * 0.16)}px "Inter", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       let k = 0;
-      for (let gx = -W; gx < W - 1e-6; gx += step, k++) { const px = x.e + gx * x.a; if (k) { c.beginPath(); c.moveTo(px, T); c.lineTo(px, B); c.stroke(); } c.fillText(colLetter(k), px + (step * x.a) / 2, T - m * 0.25); }
+      for (let gx = gw; gx < ge - 1e-6; gx += step, k++) { const px = x.e + gx * x.a; if (k) { c.beginPath(); c.moveTo(px, T); c.lineTo(px, B); c.stroke(); } c.fillText(colLetter(k), px + (step * x.a) / 2, T - m * 0.25); }
       k = 0;
-      for (let gy = H; gy > -H + 1e-6; gy -= step, k++) { const py = x.f - gy * x.a; if (k) { c.beginPath(); c.moveTo(L, py); c.lineTo(Rr, py); c.stroke(); } c.fillText(String(k + 1), L - m * 0.25, py + (step * x.a) / 2); }
+      for (let gy = gn; gy > gs + 1e-6; gy -= step, k++) { const py = x.f - gy * x.a; if (k) { c.beginPath(); c.moveTo(L, py); c.lineTo(Rr, py); c.stroke(); } c.fillText(String(k + 1), L - m * 0.25, py + (step * x.a) / 2); }
     }
     // The title above the map, and the line under it.
     const title = sh.title || (world.get('map_space', spaceId)?.name ?? '');

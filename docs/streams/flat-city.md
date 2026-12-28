@@ -79,17 +79,22 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   are fitted in the same step; every ground brush opens at a size that fits the view; under More the plain cut as
   before. Code: `src/domain/flat-fit.ts`, `flat-noise.ts`, `flat-reform.ts` (pure), the strokes in `flat-ground.ts`,
   the panel in `FlatBuild.tsx`; tests `test/flat-fit.test.ts`; pictures before and after `trials/L1/`, made by
-  `kit/l1*.mjs`. **Faults seen, not mended**: the list at the end of D8058 to D8063. **Next** (the plan's order,
-  `BUILD-PLAN.md`): L2, the map's size; L3, Range, Hills, Valley, Plain, the lake brush and the river.
-
+  `kit/l1*.mjs`. **Faults seen, not mended**: the list at the end of D8058 to D8063.
+  **Step L2 (a map of any size) built on 28 December** (D8064 to D8069; next free D8070). **In the app**: "Change the
+  size" in Properties, This map: handles on the frame, any side or corner, one Undo; nothing on the map moves; past the
+  first size too; grown ten times the old ground stays as fine as it was; a smaller frame deletes nothing ("N things
+  and some land lie outside", Trim); new ground is More of the same land or Sea; one "Flat map" in the gallery with its
+  sizes beside it. Code: `src/domain/flat-size.ts`, `flat-grown.ts`, `flat-more-land.ts` (pure),
+  `src/ui/flat-size-tool.ts`, `src/ui/components/FlatSize.tsx`; tests `test/flat-size.test.ts`,
+  `test/flat-more-land.test.ts`; pictures `trials/L2/`, made by `kit/l2.mjs`. **Faults seen, not mended**: the list at
+  the end of D8064 to D8069. **Next in the plan's order**: L3, Range, Hills, Valley, Plain, the lake brush and the river.
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
   warning and cannot be opened again** (the project is read as one text; the edge is about 10.9 million plain
   houses).
 - **Faults found on 28 December, not mended** (each belongs to a step of the plan; sooner if the user says):
-  changing a map's size slides the ground under the things and cannot pass the first longer side; a project of
-  about 11 million buildings cannot be reopened; the downhill river runs straight
-  diagonals through lakes and off the map.
+  a project of about 11 million buildings cannot be reopened; the downhill river runs straight diagonals through
+  lakes and off the map.
 - Open besides: textures of woods, rock and water; valleys carved by water in a built range; city maps' own
   overhaul; the four other colour themes and city maps not yet looked at with the new drawing. The user has not
   yet seen the result in their own app.
