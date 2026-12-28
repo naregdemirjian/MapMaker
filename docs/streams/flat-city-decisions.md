@@ -748,6 +748,11 @@ almost makes it look like it was originally [there]". The brief: `briefs/L3-more
   locked is left. Painted on, a lake grows and stays that lake; where the new land is lower, its water and the land about
   its old shore go down with it. Where the water would only run into the sea, nothing is made and the software says so.
   Ground, lake and rivers are one Undo. Its last stroke is not formed again by the numbers ("Another one" is off).
+- **D8075, "Carry it on"** (`flat-carry.ts`), a button in a river's or a lake's own panel, only where there is something to
+  carry on once the map has grown. *A river* that ends on the land finds its way on from there: one line, its old part
+  exactly as it was and as wide; never back over its own course, nor into water that feeds it. *A lake* whose shore runs
+  dead straight where the edge was gets an end in the land beyond by a stroke of the Lake brush along that line: it stays
+  that lake and its water stands as high as it did; land beyond that lies lower rises a little round it.
 
 ## D8038 to D8043: whole modern cities, step T6 (28 December 2026)
 

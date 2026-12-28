@@ -67,12 +67,16 @@ export function lakeOn(fit: Fit, box: CellBox, anew = true): CellBox {
   // The middle of the stroke, and the lakes it lies on.
   const core: number[] = [];
   lk.joined.clear();
-  for (let r = box[1]; r <= box[3]; r++) for (let c = box[0], i = r * cols + c; c <= box[2]; c++, i++) if (near[i] > out - 0.6 && (H[i] >= sea || old?.[i])) { if (near[i] > out - 0.3) core.push(i); if (old?.[i]) lk.joined.add(old[i]); }
+  for (let r = box[1]; r <= box[3]; r++) for (let c = box[0], i = r * cols + c; c <= box[2]; c++, i++) if (near[i] > out - 0.6 && (o.hold || H[i] >= sea || old?.[i])) { if (near[i] > out - 0.3 || old?.[i]) core.push(i); if (old?.[i]) lk.joined.add(old[i]); }
   if (!lk.joined.size) lk.about = null; else if (lk.about?.of !== lk.joined.size) lk.about = aboutOld(fit, lk.joined);
   const ab = lk.about, was = ab ? Math.min(...[...lk.joined].map((k) => g.oldLevel![k - 1])) : Infinity;
   if (ab) box = fit.box = [Math.min(box[0], ab.box[0]), Math.min(box[1], ab.box[1]), Math.max(box[2], ab.box[2]), Math.max(box[3], ab.box[3])];
   const [c0, r0, c1, r1] = box, top = overBox(lk.top, lk.top.top, box);
-  const mine = (i: number): boolean => !!old && old[i] > 0 && lk.joined.has(old[i]), away = (i: number): boolean => near[i] === 0 ? !mine(i) : (H[i] < sea && !mine(i)) || (!!old && old[i] > 0 && !mine(i));
+  const mine = (i: number): boolean => !!old && old[i] > 0 && lk.joined.has(old[i]);
+  /** How far a cell is from the lakes taken in, cells. */
+  const off0 = (i: number): number => { if (!ab) return Infinity; const c = i % cols, r = (i - c) / cols, b = ab.box; return c < b[0] || c > b[2] || r < b[1] || r > b[3] ? Infinity : ab.d[(r - b[1]) * (b[2] - b[0] + 1) + c - b[0]]; };
+  // (Out of the stroke's reach is away; beside a lake taken in only some way up from its shore, where the land has risen.)
+  const away = (i: number): boolean => (H[i] < sea && !(o.hold && near[i] > 0)) || (!!old && old[i] > 0) ? !mine(i) : near[i] === 0 && off0(i) > 0.5 * fit.R;
   const none = (): CellBox => { for (let r = r0; r <= r1; r++) h.set(H.subarray(r * cols + c0, r * cols + c1 + 1), r * cols + c0); lk.level = null; lk.ring = null; return box; };
   if (!core.length) return none();
 
@@ -88,9 +92,11 @@ export function lakeOn(fit: Fit, box: CellBox, anew = true): CellBox {
       if (near[i] > 0) {
         const e = out - near[i], up = Math.max(0, top[k] - lift), u = (up / most) ** 4, down = up / Math.sqrt(Math.sqrt(1 + u)) + over;
         v -= down * (1 - S((e - 0.3) / (1.25 * Math.min(1.5, Math.sqrt(Math.max(1, down * steep))))));
-        if (v < 0) { v = -bed * (1 - Math.exp(v / bed)); if (z < 0) v = Math.min(v, z); }
+        if (v < 0) { v = -bed * (1 - Math.exp(v / bed)); if (z < 0 && !o.hold) v = Math.min(v, z); }
       }
       if (own) v = Math.min(v, -0.05 * bed);
+      // (Held, D8075: land that lies lower than the water rises a little over it round the new end; its own hollows stay, a quarter as deep.)
+      else if (o.hold && near[i] > 0 && v < 0.3 * bed) { const e = out - near[i], u = (0.3 * bed - v) / (0.6 * bed); v += (0.3 * bed - (0.15 * bed * u) / (1 + u) - v) * S((e - 0.75) / 0.4) * (1 - S((e - 1.35) / (out - 1.35))); }
       // (A lake taken in that stood higher: its shore goes down with it, and the land about it as much less as it lies farther off.)
       else if (last && drop && v > 0 && c >= ab!.box[0] && c <= ab!.box[2] && r >= ab!.box[1] && r <= ab!.box[3]) v -= Math.min(v, drop) * (1 - S(ab!.d[(r - ab!.box[1]) * (ab!.box[2] - ab!.box[0] + 1) + c - ab!.box[0]] / (ABOUT * fit.R)));
       h[i] = v === H[i] - L ? H[i] : L + v;
@@ -120,7 +126,7 @@ export function lakeOn(fit: Fit, box: CellBox, anew = true): CellBox {
     }
   };
   let L = Infinity;
-  if (!anew && lk.level !== null) L = lk.level; else for (const i of core) L = Math.min(L, H[i]);
+  if (!anew && lk.level !== null) L = lk.level; else if (!o.hold || !ab) for (const i of core) if (!mine(i)) L = Math.min(L, H[i]);
   L = Math.max(sea + 0.01, Math.min(L, was));
   for (let k = 0, off = Infinity; k < (anew ? 10 : 4) && Math.abs(off) > 0.01 * deep; k++) {
     sinkTo(L);

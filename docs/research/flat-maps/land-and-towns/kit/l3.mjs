@@ -2,7 +2,7 @@
 // the map). Any build of the app can be photographed, so that "before" and "after" are the same strokes.
 //   node l3.mjs <app folder (holds dist/)> <projects folder> <port> <out folder> <map> <what> [name before each picture]
 // Map: `region` (500 × 350 km), `coast` (the same size by the sea), `town` (6 × 4 km), `grown` (6 × 4 km grown to 60 × 40).
-// What: `rivers`; or strokes, one after another with commas, each with a picture: `range`, `hills`, `valley`, `plain`, `lake`.
+// What: `rivers`; `carry` ("Carry it on" on a map made wider); or strokes, one after another with commas, each with a picture: `range`, `hills`, `valley`, `plain`, `lake`.
 import { launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
@@ -45,6 +45,12 @@ const letGo = async (name, act) => {
   await act(); await page.waitForFunction(() => window.__up !== null, null, { timeout: 20000 }).catch(() => {});
   log.times[name] = Math.round(await page.evaluate(() => window.__up ?? -1)); await saved(); await wait(page, 500);
 };
+/** The longest the app shows no new picture in the second and a half after a click, milliseconds. */
+const still = async (act) => {
+  await page.evaluate(() => { const w = window; w.__gap = 0; w.__on = true; let last = performance.now(); const f = () => { const t = performance.now(); w.__gap = Math.max(w.__gap, t - last); last = t; if (w.__on) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  await act(); await wait(page, 1500);
+  const t = Math.round(await page.evaluate(() => { window.__on = false; return window.__gap; })); await saved(); await wait(page, 300); return t;
+};
 async function newMap(size, name, w, h, ground) {
   await id(`new-map-${size}`).waitFor({ timeout: 60000 }); await id(`new-map-${size}`).check(); await wait(page, 150);
   await id('new-map-name').fill(name); await id('new-map-width').fill(String(w)); await id('new-map-height').fill(String(h)); await id('flat-start-landscape').click();
@@ -64,10 +70,26 @@ try {
   if (kind === 'grown') { await id('flat-width').click(); await page.keyboard.press('Control+a'); await page.keyboard.type('60'); await page.keyboard.press('Enter'); await wait(page, 3000); await id('flat-height').click(); await page.keyboard.press('Control+a'); await page.keyboard.type('40'); await page.keyboard.press('Enter'); await wait(page, 3500); [w, h] = [60, 40]; }
   const U = w * 500, home = () => see(0, 0, (w * 1000) / 1130), near = (x, y, k = 3) => see(x * U, y * U, (w * 1000) / 1130 / k);
   await home(); await wait(page, 800);
-  if (what === 'rivers') {
+  if (what === 'carry') {
+    // A lake against the right edge and rivers that leave by it; the map made half as wide again; each carried on by its button.
+    await step('ground'); await id('ground-mode-brush').click(); await id('ground-brush').selectOption('lake'); await wait(page, 200); await type('ground-size', Math.round(0.075 * U));
+    await paint('lake at the edge', [[0.88, 0.2], [0.94, 0.22], [0.995, 0.2]].map(([x, y]) => [x * U, y * U]), 8);
+    await step('water'); await tool({ water: { mode: 'river', follow: 'downhill', source: kind === 'town' ? 2 : 120, mouth: kind === 'town' ? 12 : 900 } }); await wait(page, 200);
+    for (const [x, y] of [[0.86, -0.3], [0.9, -0.5], [0.9, 0.52], [0.8, -0.1]]) { const p = await pageAt(x * U, y * U); await page.mouse.click(...p); await wait(page, 900); }
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+    await page.evaluate(() => { const s = window.__mapmaker.store; s.set({ selection: null }); }); await id('flat-width').click(); await page.keyboard.press('Control+a'); await page.keyboard.type(String(w * 1.5)); await page.keyboard.press('Enter'); await wait(page, 4000); await saved();
+    const middle = 0; const look = async (n) => { await see(middle, 0, (w * 1500) / 1130); await shot(`carry-${n}-whole`); await see(U * 0.5, 0, (w * 1500) / 1130 / 2.4); await shot(`carry-${n}-close`); };
+    await look('1-grown');
+    log.open = [];
+    const all = await page.evaluate(() => { const s = window.__mapmaker.store; return s.world.rows('flat_thing').filter((t) => t.kind === 'lake' || t.kind === 'river').map((t) => [t.id, t.kind]); });
+    for (const [i, k] of all) { await page.evaluate((i) => { window.__mapmaker.store.set({ selection: { kind: 'flat', id: i } }); }, i); await wait(page, 400); const b = id('flat-carry-on'); if (!(await b.count())) { log.open.push(`${k}: no button`); continue; } if (k === 'lake') await page.screenshot({ path: join(out, `${kind}-carry-the-button-${tag}.png`) }); const ms = await still(() => b.click()); log.open.push(`${k}: carried on, ${ms} ms still, button after: ${await b.count()}`); }
+    await look('2-now');
+  } else if (what === 'rivers') {
     await step('water'); await tool({ water: { mode: 'river', follow: 'downhill', source: kind === 'town' ? 2 : kind === 'grown' ? 8 : 120, mouth: kind === 'town' ? 12 : kind === 'grown' ? 60 : 900 } });
-    await shot('rivers-0');
-    for (const [k, [x, y]] of [[-0.55, 0.42], [0.35, 0.3], [0.62, -0.38], [-0.2, -0.28], [-0.72, -0.1], [0.1, 0.05], [0.78, 0.2], [-0.35, 0.12]].entries()) { const p = await pageAt(x * U, y * U); await letGo(`river ${k + 1}`, () => page.mouse.click(...p)); }
+    // (Escape, pressed for the picture, puts the tool away.)
+    await shot('rivers-0'); await step('water'); await wait(page, 200);
+    for (const [k, [x, y]] of [[-0.55, 0.42], [0.35, 0.3], [0.62, -0.38], [-0.2, -0.28], [-0.72, -0.1], [0.1, 0.05], [0.78, 0.2], [-0.35, 0.12]].entries()) { const p = await pageAt(x * U, y * U); log.times[`river ${k + 1}`] = await still(() => page.mouse.click(...p)); }
+    log.rivers = await page.evaluate(() => { const s = window.__mapmaker.store; return s.world.rows('flat_thing').filter((t) => t.kind === 'river').length; });
     await page.keyboard.press('v'); await shot('rivers-1-whole');
     for (const [k, [x, y]] of [[-0.45, 0.25], [0.45, 0.1]].entries()) { await near(x, y, 3.2); await shot(`rivers-${k + 2}-close`); }
   } else {

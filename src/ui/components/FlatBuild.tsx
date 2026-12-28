@@ -10,7 +10,8 @@ import { linkOf } from '../../domain/links.ts';
 import { Api } from '../api.ts';
 import { indexOfMap, indexCsv } from '../../domain/flat-index.ts';
 import { openEditIn, EDITABLE } from '../linked.ts';
-import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
+import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId, type Thing } from '../../domain/flat.ts';
+import { openEnd } from '../../domain/flat-carry.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, contourIntervalOf, hasGroundTiles, groundYears, groundYearGone, waterMisfits, fitGroundToWater, FIT_ROUGH } from '../../domain/flat-ground.ts';
 import { FIT_BRUSHES, FIT_ONLY, roughMetres } from '../../domain/flat-fit.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
@@ -42,7 +43,7 @@ import { TownOptions } from './FlatTown.tsx';
 import { GuideOptions, SymmetryNote } from './FlatGuides.tsx';
 import { FlatLibraryDialog } from './FlatLibrary.tsx';
 import { InlineDialog } from '../shell/DialogFrame.tsx';
-import { enterRepeat, deleteFlat, pasteCopied, takeStep, STEP_KEYS, groundSeen, lastForm, shapeLast, keepShaped } from '../flat-tool.ts';
+import { enterRepeat, deleteFlat, pasteCopied, takeStep, STEP_KEYS, groundSeen, lastForm, shapeLast, keepShaped, carryWaterOn } from '../flat-tool.ts';
 import { PropGroup } from '../shell/Group.tsx';
 import { NumberField } from '../inputs.tsx';
 import { FlatSize } from './FlatSize.tsx';
@@ -861,6 +862,7 @@ export function FlatThingProperties({ id }: { id: string }) {
         <label>At its source ({fu.short})<LenField min={0.5} def={2} value={Number(t.props.source ?? 2)} onCommit={(n) => up({ source: num(String(n), 0.5, 20000, 2) }, 'Change the river')} /></label>
         <label>At its mouth ({fu.short})<LenField min={0.5} def={12} value={Number(t.props.mouth ?? 12)} onCommit={(n) => up({ mouth: num(String(n), 0.5, 20000, 12) }, 'Change the river')} testId="flat-river-mouth" /></label>
       </div>}
+      {(t.kind === 'river' || t.kind === 'lake') && t.props.locked !== true && <CarryOn t={t} />}
       {t.kind === 'area' && <>
         <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')} data-testid="flat-area-cover">{kindOptions(s.world!, 'area', t.props.cover)}</select></label>
         <label>Spacing ({fu.short}){'\u00a0'}<Help text="How far apart its trees or pattern marks are." /><LenField min={1} def={coverOf(t.props.cover).spacing} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onCommit={(n) => up({ spacing: num(String(n), 1, 10000, 10) }, 'Change the spacing')} /></label>
@@ -963,6 +965,13 @@ export function FlatThingLooks({ id }: { id: string }) {
       <button className="small" onClick={() => s.set({ dialog: 'flat-look' })} data-testid="flat-looks-map-look">The map's look…</button>
     </div>
   );
+}
+
+/** (D8075) Only where a river ends on the land, or an old edge of the map cut a lake: one click, and it goes on. */
+function CarryOn({ t }: { t: Thing }) {
+  const s = useStore();
+  if (!openEnd(s.world!, s.spaceId, t)) return null;
+  return <button className="small" onClick={() => carryWaterOn(t.id)} title={t.kind === 'river' ? 'It ends on the land. Let it run on downhill to the sea, a lake, a river or the map\'s edge' : 'An old edge of the map cut it. Give it an end in the land beyond'} data-testid="flat-carry-on">Carry it on</button>;
 }
 
 /** (D646) A picture kept in the library under a name (its size on the ground with it). */
