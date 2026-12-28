@@ -173,6 +173,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
     coasts again (D621's), on screen and in exports: `applyStamps` in `sculpt.ts` leaves the mark `evenCells` out of its copy,
     one line. The globe does not draw a planet in its moon's sky (the Globe's). In Properties, "This map", a lone "·" begins
     the line before "Link this map to another…" where "Not linked" wraps (the General interface's).
+- 28 December 2026: **city lights at night on the globe, for invented planets: done (D4032 to D4035).** The user's own cities
+  shine by themselves; around them as many towns as wanted; a brush of people; lights one by one; rubbing out; brightness,
+  colour, and how far the land is seen by night. The button "City lights" is over the globe of a planet of one's own (also: Map
+  menu, Find, "Night side" in "Go to"). Nothing of it shows on the flat map. Pictures: `docs/research/map-studio/city-lights/`.
+  - The globe now also shows land the user has sculpted and biomes painted by hand (D4035); before, neither.
+  - **Not known**: its speed on a real graphics card (by count small beside the globe's own drawing).
+  - **Not built, for the user to ask for**: the same tool on maps of the real Earth (the lights of an invented history there);
+    a whole country lit at a click.
 
 ## What the user asked for
 
@@ -194,6 +202,14 @@ In the user's words, added to as they give the tasks.
 - 22 December 2026, on round two's pictures: "Only problem I have right now is that the highest mountain ranges don't
   seem like they have the snow that they should have. Other than that, it looks all good. Continue with the next
   steps and keep continuing until you are done."
+- 28 December 2026: "For fantasy maps and stuff there should be city lights during night time on globe view. Meaning we will
+  have to have a way to define where those city lights will be somehow. And it will be way to hard to manually pinpoint but also
+  very bad to just procedurally generate city lights all over the place because there will have to be cities the user has made
+  and stuff. Maybe a brush that allows us to show population/economic stuff. Or literally just a brush and settings somehow,
+  multiple ways to do it maybe [...] this shouldn't actually really show in the actual map of it, it only starts to show in
+  globe view. So you need to work on it with globe view aswell. Make sure it looks absolutely beautiful. [...] this is very much
+  just a very small feature, and it shouldn't be prioritised in terms of when the user is making their maps. But it is infact
+  something that the user can easily access if they didn't even know they can add city lights to their map."
 
 So the area is the Map Studio and the making of a map's ground itself: heights, sculpting, rivers, seas, the planet
 maker, whatever map it is for. **The terrain view comes first; the satellite view is not worked on** (the user, 22
@@ -210,7 +226,9 @@ December).
 
 New files of the area are yours too: name them so that it shows. So far: `docs/research/map-studio/`. Planned
 (D4000): `src/terrain/mapcolour*.ts`, `scripts/build-mapcolour-earth.ts`, `test/mapcolour*`,
-`data/terrain/earth-mapcolour-*`.
+`data/terrain/earth-mapcolour-*`. The city lights (D4032 to D4034): `src/domain/city-lights.ts`, `src/terrain/settle.ts`,
+`settle-worker.ts`, `src/ui/globe-lights.ts`, `src/ui/components/GlobeLights.tsx`, `src/globe3d/towns.ts`,
+`test/city-lights.test.ts`, `e2e/city-lights.e2e.ts` (in the Globe's files a few lines, marked D4033 to D4035).
 
 ## Neighbours
 

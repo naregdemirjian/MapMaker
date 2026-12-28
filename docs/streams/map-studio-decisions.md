@@ -3,6 +3,102 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4035. The globe shows a planet's land as the user shaped it (28 December 2026)
+
+**Why.** Met while building the lights, then proved in the app: an island sculpted into the sea was on the flat map and in
+the terrain view, and not on the globe as photographed: it drew the planet as it was made, without the user's sculpting and
+painted biomes. A city on such an island would have shone on black sea.
+
+**What** (`groundOf`, `globe-planet.ts`, the Globe area's file; the user's word to work on the lights "with globe view aswell"
+is the leave). The globe takes the ground by the same step as the map: sculpted at the date viewed, with the biomes painted on
+it. The clouds stay those of the planet as made, so that a stroke of the brush does not change the weather. The towns of the
+lights stand on that land too, and people live by the rivers the user drew.
+
+**Seen**: `docs/research/map-studio/city-lights/7-sculpted.jpg`. A planet never sculpted is as it was, to its key.
+
+**Also mended on the way**: the Cast's "Cities and others" went on dimming the cities by the map open before when another map was
+opened at the same date (`Lists.tsx`, shared, one word: the list's own mark now names the map).
+
+**Tested**: a step of `e2e/city-lights.e2e.ts` (sculpted: the globe is made anew; Undo: as it was).
+
+### D4034. City lights: the tool, on the globe (28 December 2026)
+
+**Why.** The user (28 December): "there should be city lights during night time on globe view [...] it will be way to hard to
+manually pinpoint but also very bad to just procedurally generate city lights all over the place because there will have to be
+cities the user has made [...] Maybe a brush that allows us to show population/economic stuff [...] So think of some ways". And:
+"this is very much just a very small feature [...] But it is infact something that the user can easily access if they didn't
+even know they can add city lights to their map."
+
+**The ways weighed.** One thing is kept, where people live and how many; each way says it differently:
+
+| Way | For whom | Built |
+|---|---|---|
+| The user's own cities shine by themselves, as bright as they are large, at the date shown | everyone: nothing to do | yes, on from the start |
+| "Towns around" them, none to very many | who has a few cities and wants the land between them lived in | yes, a slider |
+| A brush of people: a few villages to city by city | a whole land in a few strokes | yes |
+| One by one: a light at a click, with its size | who wants each by hand | yes |
+| Rub out: it stays dark there | an empty land, a mistake | yes |
+| A whole country at a click; "economy" beside people | the brush does the first in a stroke; the second is a second thing to paint for the same lights | no |
+
+What each does to the same land: `docs/research/map-studio/city-lights/1-the-ways.jpg`; the tool: `2-the-tool.jpg`.
+
+**What.** On the globe of a planet of the user's own that has ground, a button **City lights** beside "Globe look…"; also in the
+Map menu, in Find, and "Night side" in "Go to". It opens a sheet (`GlobeLights.tsx`) and turns the globe to night: a look under a
+lamp gives way to Photo for the while; with no light before the camera the planet is turned to the greatest; the land is faintly
+seen while a tool is in hand. Closed again, hour and look are as before if nothing was changed. From the whole solar system it
+flies to the planet first. No tool is in hand at first, so a drag turns the globe; with one, the left button is the tool's
+(right-drag turns, the wheel comes closer, Esc puts it down, [ and ] change its size). A stroke is seen as it is made, and is one
+step of Undo, as is a slider or the colour once let go. **On the flat map nothing shows and nothing is drawn anew.** Settings:
+towns around, brightness, colour, and "Land at night" (dark to a full moon's).
+
+**Not on**: maps of the real Earth (its night is NASA's photograph), gas giants.
+
+**Kept planets**: one with cities on it shows their lights from now on; its map is as it was. One without any is as before.
+
+**Tested**: `e2e/city-lights.e2e.ts` (five steps); by hand in an own solar system, on a bare moon, a gas giant, a simulated planet,
+and an Earth map after a planet with green lights (its own warm lights, no green dot).
+
+### D4033. City lights: how they are drawn (28 December 2026)
+
+**Why.** "Make sure it looks absolutely beautiful." The Earth's lights come from a photograph, 5 km to a dot, soft close in. An
+invented planet has none, and a picture made of its lights would be as soft.
+
+**What** (`src/globe3d/towns.ts`). Each town is drawn by itself: from afar a point of light, close by its streets, main roads and
+suburbs, a white heart and amber edges; between towns the roads that join them. How brightly each shines follows from a picture
+of how many people live round it, which the card reads for each town: while the user paints only that picture changes, and
+every town follows at once. They are drawn before the scene, into the picture of the stars, which the scene reads for the ground
+where it reads it for the sky: its programs need no picture more (16 at most, D437). Clouds dim them, the dusk's band takes them
+in slowly, and they are seen aslant at the rim, as the Earth's are. The land is faintly seen round them, blue as by moonlight.
+
+**Measured.** Direct3D's own compiler takes every program: the towns' 766 steps, the planet's scene 2,939 (2,904 before). **Not
+measured: the speed on a real graphics card** (the test browser draws by software). By count the lights are small beside the
+scene; if they should cost too much, the tiles where nobody lives can be left out.
+
+**Weighed, not built**: one picture of all the lights laid on the globe, as the Earth's (soft close in, and made anew at every
+stroke). **Tried and mended**: a single stroke looked like a caterpillar with a sharp edge (people now thin out well past the
+brush's ring, and fewer places shine where few live); a light set by hand was hardly seen from far out (it is never less than a dot).
+
+**Seen** at 1,916 × 1,118, `docs/research/map-studio/city-lights/`: whole, a region, near (`3-` to `5-`), and beside NASA's Earth at
+night from the same heights, aslant and at dusk (`6-beside-the-earth.jpg`).
+
+### D4032. City lights: where people live (28 December 2026)
+
+**Why.** Lights strewn by lot look strewn. On the Earth they show where people live: coasts, river mouths, rivers, plains; few high
+up, hardly any in deserts, none on ice.
+
+**What.** Kept with the map: whether its cities shine, how many towns stand around them, the brush's strokes with how many people
+each says, single lights, the colour, the land's faint light (`src/domain/city-lights.ts`; in the map's settings beside its look
+on the globe; no new file format). Which spots of the land shine is worked out from the land and not
+kept (`src/terrain/settle.ts`): places for towns every 320, 160, 80, 40 and 20 km, each moved to the best ground near it, each with
+its share of the people round it, and the roads between them. The same land gives the same towns always; more people painted, and
+towns grow and villages appear at those places.
+
+**Measured.** An Earth-sized land: 513,000 places and 161,500 roads in 2.6 s, off the page, once for a planet. The brush says
+people in the Earth's own range (Europe's plains to a great city's).
+
+**Tested**: `test/city-lights.test.ts` (kept, one step each, no map drawn anew; painted, rubbed out; the same towns for the same
+land, none on water or ice, more by coasts and rivers).
+
 ### D4031. The small pictures of planets and of the Earth's past come (25 December 2026)
 
 **Why.** Tried in the app, in a project with a map of the Earth long ago and two simulated planets, each opened: 75 seconds
