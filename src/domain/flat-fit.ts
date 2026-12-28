@@ -6,7 +6,8 @@
 //  - LAND, "the land rises here": hills are added before the shore is found, so capes lie on ridges and coves at
 //    valleys, and the new land meets the old by a smooth maximum.
 // Everything is worked out a cell at a time from the ground as it was and the way of the stroke, so a stroke can be
-// fitted piece by piece while it is drawn, and formed again from the same start with other numbers.
+// fitted piece by piece while it is drawn (`fitTo`), and formed again from the same start with other numbers (`refit`).
+// When it ends, hollows the sea does not reach are filled (`endFit`).
 // Plain functions on arrays: nothing here knows the project. The trial it comes from: `trials/coast/NOTES.md`.
 import { NoiseField } from './flat-noise.ts';
 import { coarseField } from './flat-surface.ts';
@@ -21,10 +22,15 @@ export interface FitAsk { brush: 'sea' | 'land'; radius: number; height: number;
  */
 export interface FitGround { cols: number; rows: number; cell: number; h: Float32Array; sea: number; at: [number, number, number]; long: number }
 
+const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** How far from the stroke's line each kind reaches, in brushes, before the wander. */
 const OUT = { sea: 3.5, land: 2.2 };
 /** How far the shape wanders at the most, in brushes, at a roughness of 1. */
 const WANDER = 1.5;
+/** How far a stroke can change the ground at the most, in brushes, at any roughness. */
+export const fitReach = (brush: 'sea' | 'land'): number => OUT[brush] + WANDER;
+/** How far the shore wanders for a roughness (0 to 1) and a brush's half width, metres: a middle figure, to show beside the slider. */
+export const roughMetres = (rough: number, radius: number): number => 0.7 * clamp(rough) * radius;
 
 export interface Fit {
   g: FitGround; o: FitAsk;
@@ -43,7 +49,6 @@ export interface Fit {
 }
 interface Broad { step: number; cols: number; rows: number; top: Float32Array; mean: Float32Array }
 
-const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const S = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
 const join = (a: CellBox | null, b: CellBox | null): CellBox | null => (!a ? b : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
 
@@ -60,6 +65,82 @@ export function fitTo(fit: Fit, q: [number, number]): CellBox | null {
   if (box) shape(fit, box);
   fit.box = join(fit.box, box);
   return box;
+}
+
+/**
+ * The stroke ended: water that the fitting left in hollows is made land, just over the sea. A Sea stroke: all that
+ * joins neither the sea there was nor the middle of the stroke. A Land stroke: only small ones (a lagoon ringed with
+ * land on purpose stays). Gives the cells changed.
+ */
+export function endFit(fit: Fit): CellBox | null {
+  const b = fit.box;
+  if (!b) return null;
+  const { g, o, R, near, h } = fit, w = b[2] - b[0] + 1, n = b[3] - b[1] + 1, sea = g.sea, isSea = o.brush === 'sea', few = 0.6 * R * R, over = Math.max(0.02, 0.002 * o.height);
+  // 1: water not reached yet; 2: joined to open water (at the box's edge it goes on outside).
+  const kind = new Uint8Array(w * n), q = new Int32Array(w * n);
+  let t = 0, box: CellBox | null = null;
+  for (let r = 0, k = 0; r < n; r++) for (let c = 0, i = (b[1] + r) * g.cols + b[0]; c < w; c++, i++, k++) {
+    if (h[i] >= sea) continue;
+    const open = r === 0 || c === 0 || r === n - 1 || c === w - 1 || (isSea && (g.h[i] < sea || near[i] > OUT.sea - 0.5));
+    kind[k] = open ? 2 : 1;
+    if (open) q[t++] = k;
+  }
+  const spread = (from: number, to: number): number => {
+    for (let k = from; k < to; k++) {
+      const i = q[k], c = i % w;
+      if (c > 0 && kind[i - 1] === 1) { kind[i - 1] = 2; q[to++] = i - 1; }
+      if (c < w - 1 && kind[i + 1] === 1) { kind[i + 1] = 2; q[to++] = i + 1; }
+      if (i >= w && kind[i - w] === 1) { kind[i - w] = 2; q[to++] = i - w; }
+      if (i < w * (n - 1) && kind[i + w] === 1) { kind[i + w] = 2; q[to++] = i + w; }
+    }
+    return to;
+  };
+  spread(0, t);
+  for (let k = 0; k < kind.length; k++) {
+    if (kind[k] !== 1) continue;
+    kind[k] = 2; q[0] = k;
+    const many = spread(0, 1), at = (j: number) => (b[1] + ((j / w) | 0)) * g.cols + b[0] + (j % w);
+    if (!isSea) { let mine = false; for (let j = 0; j < many && !mine; j++) mine = near[at(q[j])] > OUT.land - 1.4; if (many > few || !mine) continue; }
+    for (let j = 0; j < many; j++) { const i = at(q[j]), c = i % g.cols, r = (i - c) / g.cols; h[i] = sea + over + 0.15 * (sea - h[i]); box = join(box, [c, r, c, r]); }
+  }
+  return box;
+}
+
+/**
+ * The same stroke formed again from the ground it began on, with another height, roughness or lot, in the same `h`.
+ * Gives the cells that can differ: where it was and where it is.
+ */
+export function refit(fit: Fit, to: Partial<Pick<FitAsk, 'height' | 'rough' | 'seed'>>): CellBox | null {
+  const { g, h } = fit, was = fit.box, o = { ...fit.o, ...to }, lot = o.seed !== fit.o.seed, way = lot || o.rough !== fit.o.rough;
+  if (was) for (let r = was[1]; r <= was[3]; r++) { const i = r * g.cols; h.set(g.h.subarray(i + was[0], i + was[2] + 1), i + was[0]); if (way) fit.near.fill(0, i + was[0], i + was[2] + 1); }
+  if (lot) { fit.wx.fill(0); fit.wy.fill(0); fit.hill?.fill(0); }
+  fit.o = o;
+  if (way) {
+    // (A long stroke's way with the places left out that hardly bend it.)
+    const line = fit.pts.length > 60 ? thin(fit.pts, 0.03 * fit.R) : fit.pts;
+    fit.box = null;
+    for (let k = 0; k < line.length; k++) fit.box = join(fit.box, reach(fit, line[Math.max(0, k - 1)], line[k]));
+  }
+  if (fit.box) shape(fit, fit.box);
+  endFit(fit);
+  return join(was, fit.box);
+}
+/** A line's places that carry its shape, to within `tol`. */
+function thin(p: Array<[number, number]>, tol: number): Array<[number, number]> {
+  const keep = new Uint8Array(p.length), todo: Array<[number, number]> = [[0, p.length - 1]];
+  keep[0] = keep[p.length - 1] = 1;
+  while (todo.length) {
+    const [a, b] = todo.pop()!, [ax, ay] = p[a], dx = p[b][0] - ax, dy = p[b][1] - ay, L2 = dx * dx + dy * dy;
+    let far = -1, most = tol * tol;
+    for (let i = a + 1; i < b; i++) { const t = L2 > 0 ? clamp(((p[i][0] - ax) * dx + (p[i][1] - ay) * dy) / L2) : 0, ex = p[i][0] - ax - dx * t, ey = p[i][1] - ay - dy * t, d = ex * ex + ey * ey; if (d > most) { most = d; far = i; } }
+    if (far > 0) { keep[far] = 1; todo.push([a, far], [far, b]); }
+  }
+  return p.filter((_, i) => keep[i]);
+}
+/** How far the ground at a cell is the stroke's own, 0 to 1: what was worked there finer goes by as much. */
+export function fitHold(fit: Fit, i: number): number {
+  const v = fit.near[i];
+  return v === 0 ? 0 : fit.o.brush === 'sea' ? 1 - S((OUT.sea - v - 0.3) / 1.6) : 1 - S((OUT.land - v - 0.8) / 1);
 }
 
 /** The cells a piece of the stroke comes nearer to than any before it. */
@@ -80,8 +161,10 @@ function reach(fit: Fit, a: [number, number], b: [number, number]): CellBox | nu
       let u = wx[i], v = wy[i];
       if (u === 0) {
         const x = m0 + (c + 0.5) * unit - 0.5, y = m1 + (r + 0.5) * unit - 0.5;
-        u = wx[i] = 2 + (2 * x1.at(x, y) - 1 + 0.5 * (2 * x2.at(x, y) - 1)) / 1.5;
-        v = wy[i] = 2 + (2 * y1.at(x, y) - 1 + 0.5 * (2 * y2.at(x, y) - 1)) / 1.5;
+        wx[i] = 2 + (2 * x1.at(x, y) - 1 + 0.5 * (2 * x2.at(x, y) - 1)) / 1.5;
+        wy[i] = 2 + (2 * y1.at(x, y) - 1 + 0.5 * (2 * y2.at(x, y) - 1)) / 1.5;
+        // (Read back as they are kept, so that the first piece to ask and a later one have the same to the last bit.)
+        u = wx[i]; v = wy[i];
       }
       const px = c + (u - 2) * amp, py = r + (v - 2) * amp;
       t = ((px - a[0]) * dx + (py - a[1]) * dy) * inv; t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -143,13 +226,17 @@ function blur(a: Float32Array, cols: number, rows: number, d: number): void {
 }
 function sink(fit: Fit, box: CellBox): void {
   const { g, o, near, h, broad } = fit, H = g.h, sea = g.sea, w = box[2] - box[0] + 1, n = box[3] - box[1] + 1, st = broad!.step, deep = Math.max(0.5, o.height), over = 0.35 * deep;
+  // How steep a metre of sinking over one brush looks: slopes are drawn steeper on larger maps by the root of the cell (`groundPicture`).
+  const steep = (0.6 * Math.sqrt(g.cell / g.at[2])) / (0.66 * fit.R * g.cell);
   const top = new Float32Array(w * n), mean = new Float32Array(w * n), from = { cols: broad!.cols, rows: broad!.rows, cell: st, x0: 0, y0: 0 };
   coarseField({ ...from, h: broad!.top }, box[0] + 0.5, -(box[1] + 0.5), 1, w, n, { v: top, sx: null, sy: null });
   coarseField({ ...from, h: broad!.mean }, box[0] + 0.5, -(box[1] + 0.5), 1, w, n, { v: mean, sx: null, sy: null });
   for (let r = box[1], k = 0; r <= box[3]; r++) for (let c = box[0], i = r * g.cols + c; c <= box[2]; c++, i++, k++) {
     if (near[i] === 0) continue;
-    const e = OUT.sea - near[i], was = H[i] - sea, wide = ARMS * mean[k];
-    let v = was - Math.max(0, top[k] + over - wide) * (1 - S((e - 0.3) / 1.6)) - wide * (1 - S((e - 1.2) / 2.3));
+    const e = OUT.sea - near[i], was = H[i] - sea, wide = ARMS * mean[k], down = Math.max(0, top[k] + over - wide);
+    // (High land for so small a brush: it sinks over a wider band, up to twice as wide, so no even wall runs along the water.)
+    const far = 1.6 * Math.min(2, Math.sqrt(Math.max(1, down * steep)));
+    let v = was - down * (1 - S((e - 0.3) / far)) - wide * (1 - S((e - 1.2) / 2.3));
     // Under water the depth runs flat far down (as steep as the land at the shore: no wall, no ditch); old sea never gets shallower.
     if (v < 0) { v = -deep * (1 - Math.exp(v / deep)); if (was < 0) v = Math.min(v, was); }
     h[i] = sea + v;
@@ -193,7 +280,7 @@ function rise(fit: Fit, box: CellBox): void {
     // How far inland a place lies, in brushes: hills push the shore out, valleys pull it in.
     const s = 1 + push * (2 * f - 1) * 1.6 - e;
     // From the shore the land rises gently, then to its hills; under water it falls ever faster.
-    const z = s > 0 ? high * (0.9 * S(s / 1.2) + 0.1 * Math.min(1, s / 1.2)) * (0.4 + 0.9 * f) : -high * (0.08 * -s + 0.9 * s * s);
+    const z = s > 0 ? high * (0.9 * S(s / 1.2) + 0.1 * Math.min(1, s / 1.2)) * (0.15 + 1.35 * f) : -high * (0.08 * -s + 0.9 * s * s);
     // On old land the new hills give way as it rises, so that they run out on its plain.
     const old = a > 0 ? 1 - S(a / (0.6 * high)) : 1, t = z > 0 ? z * old : z;
     const both = 0.5 * (a + t + Math.sqrt((a - t) * (a - t) + fillet * fillet));
