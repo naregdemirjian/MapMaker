@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { decodeTerrain, type ElevationGrid } from '../src/terrain/grid.ts';
 import { BLOCKS_X, BLOCKS_Y, NO_MENDS, readSeaMends, type SeaMends } from '../src/terrain/sea-mends.ts';
-import { beyondRow, between, coarseMarks, coarseOf, composeTile, filesOf, landBy, markShores, MISSING, shoal, southCoast, trueLand, usesOld, type EdgeData, type Heights, type SouthCoast, type TileParts } from '../src/terrain/edge-tiles.ts';
+import { beyondRow, between, blocksOf, coarseMarks, coarseOf, composeTile, filesOf, landBy, markShores, MISSING, shoal, southCoast, trueLand, usesOld, type EdgeData, type Heights, type SouthCoast, type TileParts } from '../src/terrain/edge-tiles.ts';
 import { tileXY } from '../src/terrain/detail.ts';
 
 const N = 256, even = (h: number) => (h & 1) === 0;
@@ -161,6 +161,31 @@ test('for the light the texture\'s heights say how near a shore is, in what they
   const held = Float32Array.from([12, -30, -30.25, -30.4, -700.25, -700.6, -1500.3]);
   coarseMarks(held);
   assert.deepEqual([...held], [12, -30, -30.25, -30.5, -700.5, -701, -1501], 'as half floats hold them, never the next depth');
+});
+
+test('a finished grid is looked through by blocks, and every shore is found wherever it lies in them', () => {
+  // (Against the rules said cell by cell: a coast across many blocks, specks of land on their corners and edges, low land.)
+  const W = 150, H = 110, d = new Int16Array(W * H).fill(-1001), at = (i: number, j: number) => j * W + i;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (i + 14 * Math.sin(j / 17) < 22) d[at(i, j)] = 300;
+  for (const [i, j] of [[63, 31], [64, 64], [96, 33], [95, 95], [149, 0], [149, 109], [120, 50]]) d[at(i, j)] = 5;
+  for (let i = 78; i < 90; i++) d[at(i, 63)] = -40;
+  const land = (i: number, j: number) => i >= 0 && j >= 0 && i < W && j < H && d[at(i, j)] >= 1, reach = new Float64Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (land(i, j)) { let n = 0; for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if (land(i + x, j + y)) n++; reach[at(i, j)] = Math.round(5 * (7 + 5 * Math.min(1, n / 42.25))); }
+  const whole = d.slice(), parts = d.slice(), blocks = blocksOf(parts, W, H), level = Float32Array.from(d);
+  shoal(whole, W, H);
+  for (let j = 0; j < H; j += 16) shoal(parts, W, H, j, j + 16, blocks);
+  markShores(level, d, W, H);
+  assert.deepEqual(parts, whole, 'a part at a time');
+  let by = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    let near = 3, left = 0;
+    for (let y = -13; y <= 13; y++) for (let x = -13; x <= 13; x++) if (land(i + x, j + y)) { const far = Math.max(Math.abs(x), Math.abs(y)); near = Math.min(near, far); left = Math.max(left, reach[at(i + x, j + y)] - 5 * far - 2 * Math.min(Math.abs(x), Math.abs(y))); }
+    const h = d[at(i, j)], sea = h === -1001;
+    assert.equal(whole[at(i, j)], sea ? [h, -103, -649, h][near] : h, `the depth at ${i}, ${j}`);
+    assert.ok(Math.abs(level[at(i, j)] - h - (sea ? 0.75 * Math.min(1, left / 25) : 0)) < 1e-3, `the mark at ${i}, ${j}`);
+    if (sea && left > 0) by++;
+  }
+  assert.ok(by > 1500 && by < 6000, `${by} cells by a shore`);
 });
 
 test('beyond the tiles\' last row: the sea floor in the north, the ice in the south; not had without the files', () => {
