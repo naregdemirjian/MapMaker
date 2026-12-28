@@ -8,6 +8,7 @@ import { cellsJob, type Deep6, deepIn, emptyJob, emptyOf, type Eye6, eyeValues, 
 import { COUNT_YOUNG_FS, LAY_FS, SHARES, WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { AGED_STARS, BIN, drawnShare, FROM_AFAR, OLD_STARS, strayedShare, youngShare } from './galaxy6-photo-stars.ts';
 import { RADIUS } from './galaxy6-settings.ts';
+import { follows } from './galaxy6-view-eye.ts';
 
 type Values = Record<string, Value>;
 /** So many stars to a row of a list's pictures; the most of one list, with a graphics card and without one. */
@@ -90,11 +91,29 @@ export class List6 {
 /**
  * (D3033) The light of the stars too faint for a frame to draw one by one, as the picture at rest of one camera has it: the same stars in the same places, but without the dust, in two parts, before the dust's layer and
  * behind it (galaxy6-live-glsl.ts, FAINT_FIELD_VS). A moving view reads it where the disc lies under each of its pixels: moved or nearer the galaxy has every star as at rest, and as it turns the faintest go with the disc
- * under them. `from`: they begin where those drawn one by one end; `mean`: what the haze has of them.
+ * under them. `from`: they begin where those drawn one by one end; `lit`: by which dials; `mean`: what the haze has of them.
  */
-export interface Faint6 { eye: Eye6; key: string; from: Goes6; pic: Pic; mean: Pic }
-/** How flat a view may be for it (how much a step along the view goes down); how far a star's height may set it off (units); how much more than the view it has, on each side; its most pixels. */
-const FAINT = { least: 0.14, drift: 1.2, wider: 1.06, most: 6.5e6 } as const;
+export interface Faint6 { eye: Eye6; key: string; lit: string; from: Goes6; pic: Pic; mean: Pic }
+/**
+ * How flat a view may be for it (how much a step along the view goes down); how far a star's height may set it off (units); how much wider and higher than the view it is, and its most pixels. While a view moves they are
+ * laid anew, a part in each frame, as soon as another's would show: how high most of them stand (units), and by how many pixels that may set them off; how many times as large or as small (powers of two); how near its
+ * edge the view may come (shares of it). So long a new picture of them takes to pass into the last (ms).
+ */
+const FAINT = { least: 0.14, drift: 1.2, wider: 1.2, most: 6.5e6, stand: 0.15, off: 1, grown: 0.12, edge: 0.03, passes: 160 } as const;
+/** From 0 at a to 1 at b, softly. */
+export const soft = (a: number, b: number, x: number): number => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+/** How much of the faint stars' picture another view has: magnified far they would be large and dull, made small there are more to a pixel than one sees; one from much flatter would show them drawn out into strokes. */
+export const faintly = (e: Eye6, of: Eye6): number => { const by = perPixel(e) / perPixel(of), steep = Math.abs(e.forward[2] / of.forward[2]); return (by < 1 ? soft(0.16, 0.45, by) : (1 - soft(2, 4, by)) / by) * (steep > 1 ? 1 - soft(1.4, 2.4, steep) : Math.sqrt(steep)) * soft(0.12, 0.17, Math.abs(e.forward[2])); };
+/** Whether the faint stars laid for another view are a view's as well as its own would be. */
+export function asWell(e: Eye6, of: Eye6): boolean {
+  const lean = (v: Eye6, i: 0 | 1): number => v.forward[i] / v.forward[2], m = follows(e, of); if (!m || Math.abs(Math.log2(perPixel(e) / perPixel(of))) > FAINT.grown || FAINT.stand * Math.hypot(lean(e, 0) - lean(of, 0), lean(e, 1) - lean(of, 1)) > FAINT.off * perPixel(e)) return false;
+  // (nine by nine places of the view, those on the disc)
+  for (let k = 0; k < 81; k++) {
+    const x = ((k % 9) / 8) * e.width, y = (Math.floor(k / 9) / 8) * e.height, d = [0, 1, 2].map((i) => e.focal * e.forward[i] + (x - e.width / 2) * e.right[i] + (y - e.height / 2) * e.up[i]), o = [0, 1, 2].map((i) => e.target[i] - e.distance * e.forward[i]), t = -o[2] / d[2];
+    if (Math.hypot(o[0] + t * d[0], o[1] + t * d[1]) > RADIUS) continue; const n = m[2] * x + m[5] * y + m[8]; if ([0, 1].some((i) => Math.abs((m[i] * x + m[3 + i] * y + m[6 + i]) / n - 0.5) > 0.5 - FAINT.edge)) return false;
+  }
+  return true;
+}
 /** The camera it is laid for: a view's, a little wider, so that it is as wide as long on the disc, but no more than all of the galaxy. */
 export function widerEye(e: Eye6): Eye6 {
   const down = Math.abs(e.forward[2]), all = (2.16 * (RADIUS + Math.hypot(e.target[0], e.target[1]))) / perPixel(e), up = (v: number): number => 8 * Math.ceil(v / 8), width = up(Math.min(FAINT.wider * e.width, all)), height = up(Math.min(Math.max(FAINT.wider * e.height, width * down), all * down + 3 / perPixel(e), FAINT.most / width));
@@ -182,19 +201,25 @@ export class Lists6 {
     return this.begin(h, [e.target[0], e.target[1], far], d);
   }
   private begin(h: Held6, over: V3, deep: Deep6): Going6 {
-    const made = new List6(this.card, over, deep, h.facts.thrown), on = this.on = { made, list: (this.stars ??= new Listing6(this.card, h)).lay(h, made, () => this.now!, this.most), at: { n: 0 } }; return on;
+    this.letDims(); const made = new List6(this.card, over, deep, h.facts.thrown), on = this.on = { made, list: (this.stars ??= new Listing6(this.card, h)).lay(h, made, () => this.now!, this.most), at: { n: 0 } }; return on;
   }
-  private dim: Faint6 | null = null; private dims: (Going6 & { made: Faint6 }) | null = null;
-  private static named = (e: Eye6, look: Look6, goes: Goes6): string => [eyeAs(e), look.stars, look.core, look.young, goes.old.toFixed(2), goes.young.toFixed(2)].join();
-  /** The faint stars a moving view reads: those of the last view at rest. */
+  /** The faint stars laid last, those before them (while the one picture passes into the other: how far it has), those being laid. */
+  private dim: Faint6 | null = null; private past: Faint6 | null = null; private passed = 1; private dims: (Going6 & { made: Faint6 }) | null = null;
+  /** The faint stars a moving view reads. */
   get faint(): Faint6 | null { return this.dim; }
-  /** The work on the faint stars of a view at rest, whose frames draw the brighter ones down to there; null: they are laid (or it lies too flat for them). */
-  nextFaint(h: Held6, e: Eye6, look: Look6, goes: Goes6): Going6 | null {
-    const { card } = this, key = Lists6.named(e, look, goes), o = this.dims; if (o && o.made.key !== key) this.letDims(); else if (o && !o.list.length) { this.letDim(); this.dim = o.made; this.dims = null; }
-    if (this.dims) return this.dims; const d = deepIn(h, e); if (this.dim?.key === key || !this.stars || e.chart || Math.abs(e.forward[2]) < FAINT.least || (goes.old >= d.old && goes.young >= d.young)) return null;
-    const eye = widerEye(e), pic = (w: number, q: number): Pic => card.pic(w, q, card.gl.RGBA16F, true), made: Faint6 = { eye, key, from: goes, pic: pic(eye.width, eye.height), mean: pic(eye.width / 8, eye.height / 8) }; this.dims = { made, list: this.stars.faint(h, made, look, d), at: { n: 0 } }; return this.dims;
+  /** ... and how much of each picture of them (`dt`: how long after the last frame, ms). */
+  faints(dt: number): ReadonlyArray<readonly [Faint6, number]> {
+    const { dim, past } = this; if (!dim) return []; this.passed = Math.min(this.passed + dt / FAINT.passes, 1); if (past && this.passed >= 1) this.letPast(); return this.past ? [[this.past, 1 - this.passed], [dim, this.passed]] : [[dim, 1]];
   }
-  private letDim(): void { if (this.dim) this.card.free(this.dim.pic, this.dim.mean); this.dim = null; }
+  /** The work on the faint stars of a view at rest, whose frames draw the brighter ones down to there; null: they are laid (or it lies too flat for them). `runs`: of one that moves: those of a moment ago do while they are as good. */
+  nextFaint(h: Held6, e: Eye6, look: Look6, goes: Goes6, runs = false): Going6 | null {
+    const { card } = this, lit = [look.stars, look.core, look.young].join(), key = [eyeAs(e), lit, goes.old.toFixed(2), goes.young.toFixed(2)].join(), o = this.dims, on = this.dim;
+    if (o && !o.list.length) { this.letPast(); this.past = on; this.dim = o.made; this.passed = 0; this.dims = null; } else if (o && (runs ? o.made.lit !== lit || faintly(e, o.made.eye) < 0.5 : o.made.key !== key)) this.letDims(); if (this.dims) return this.dims;
+    const d = deepIn(h, e), { dim } = this; if (dim && (runs ? dim.lit === lit && goes.old > dim.from.old - 0.1 && asWell(e, dim.eye) : dim.key === key)) return null; if (!this.stars || e.chart || Math.abs(e.forward[2]) < FAINT.least || (goes.old >= d.old && goes.young >= d.young)) return null;
+    const eye = widerEye(e), pic = (w: number, q: number): Pic => card.pic(w, q, card.gl.RGBA16F, true), made: Faint6 = { eye, key, lit, from: goes, pic: pic(eye.width, eye.height), mean: pic(eye.width / 8, eye.height / 8) }; this.dims = { made, list: this.stars.faint(h, made, look, d), at: { n: 0 } }; return this.dims;
+  }
+  private letPast(): void { if (this.past) this.card.free(this.past.pic, this.past.mean); this.past = null; }
+  private letDim(): void { this.letPast(); if (this.dim) this.card.free(this.dim.pic, this.dim.mean); this.dim = null; }
   private letDims(): void { const o = this.dims; if (o) this.card.free(o.made.pic, o.made.mean); this.dims = null; }
   /** A view's stars from this list, down to there, laid over a picture. */
   draw(l: List6, h: Held6, e: Eye6, look: Look6, deep: Goes6, dust: Dust6, into: Pic): PhotoJob[] { return l.draw(this.stars!.drawn(h, e, look), look, deep, dust, into); }

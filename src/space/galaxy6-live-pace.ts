@@ -12,8 +12,8 @@ export interface Pace6 { scale: number; above: By6; side: By6; long: readonly [n
  * From the finest on. The size is saved on last: it is what the eye misses. The faintest stars go first, whose light the haze has then; the rays bring only what is smooth (from above) and may stand apart (measured, docs/research/galaxy-look/b9).
  */
 export const PACES: readonly Pace6[] = [
-  { scale: 1, above: [4, 4], side: [3, 2], long: [1, 1], stars: 2e6 }, { scale: 1, above: [4, 4], side: [4, 2], long: [1, 1], stars: 1.4e6 }, { scale: 1, above: [4, 4], side: [4, 2], long: [1.4, 1.5], stars: 9e5 }, { scale: 1, above: [6, 6], side: [6, 3], long: [1.4, 1.5], stars: 6e5 },
-  { scale: 1, above: [6, 6], side: [6, 3], long: [1.4, 2], stars: 3.5e5 }, { scale: 1, above: [8, 8], side: [8, 4], long: [1.4, 2], stars: 2e5 }, { scale: 0.8, above: [6, 6], side: [8, 4], long: [1.4, 2], stars: 2e5 }, { scale: 0.62, above: [6, 6], side: [6, 3], long: [1.4, 2], stars: 2e5 }, { scale: 0.45, above: [4, 4], side: [4, 2], long: [1.4, 2], stars: 2e5 },
+  { scale: 1, above: [4, 4], side: [4, 1], long: [1, 1], stars: 2e6 }, { scale: 1, above: [4, 4], side: [6, 1], long: [1, 1], stars: 1.4e6 }, { scale: 1, above: [4, 4], side: [8, 1], long: [1.4, 1], stars: 9e5 }, { scale: 1, above: [6, 6], side: [12, 1], long: [1.4, 1], stars: 6e5 },
+  { scale: 1, above: [6, 6], side: [12, 1], long: [1.4, 1.5], stars: 3.5e5 }, { scale: 1, above: [8, 8], side: [16, 1], long: [1.4, 1.5], stars: 2e5 }, { scale: 0.8, above: [6, 6], side: [16, 1], long: [1.4, 1.5], stars: 2e5 }, { scale: 0.62, above: [6, 6], side: [12, 1], long: [1.4, 1.5], stars: 2e5 }, { scale: 0.45, above: [4, 4], side: [8, 1], long: [1.4, 1.5], stars: 2e5 },
 ];
 /** What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; from what each part takes there, docs/research/galaxy-look/b9): a ray that steps as long as at rest; a star; a pixel of all the rest; what every frame costs. Seen from above, and from the side. */
 const RAY = [2.2e-5, 4.6e-5] as const, STAR = 7.5e-6, PIXEL = [1.9e-6, 1.4e-6] as const, ANYWAY = [4, 6] as const;

@@ -1,39 +1,34 @@
-// (D3033) The page of cost.ts: what each program of a moving view, and some ways it might be made, cost a graphics card.
+// (D3033) The page of cost.ts: what each part of a moving view's frame costs a graphics card, and what is made beside the frames.
 import './moving-page.ts';
-import { FACE_FS, FLAT_FS, LOW_FS, BETWEEN_FS, SMOOTH_FS } from '../../../../src/space/galaxy6-live-light.ts';
-import { STARS_FS, STARS_VS } from '../../../../src/space/galaxy6-live-glsl.ts';
-import { fewOf } from '../../../../src/space/galaxy6-live.ts';
-import { Swift6 } from '../../../../src/space/galaxy6-live-tone.ts';
-import { threadValues } from '../../../../src/space/galaxy6-lifted.ts';
-import { deepIn, emptyOf, eyeValues, intoBoth, leftOf, perPixel, raysJob, raysParts, showsLifted, spaceValues, withParts } from '../../../../src/space/galaxy6-photo.ts';
-import { PHOTO_HEAD, WHOLE_VS } from '../../../../src/space/galaxy6-photo-glsl.ts';
-import { exposureAt } from '../../../../src/space/galaxy6-view-eye.ts';
+import { Live6 } from '../../../../src/space/galaxy6-live.ts';
+import { PACES, type Pace6 } from '../../../../src/space/galaxy6-live-pace.ts';
 
 const w = window as any, mid = (t: number[]): number => [...t].sort((a, b) => a - b)[t.length >> 1];
-/** ms each, for the camera last seen at rest. */
-w.costs = async (times: number, lows = false): Promise<Record<string, number>> => {
-  const v = w.VIEW(), { card } = v, r = v.galaxy.now, wish = v.wish, e = wish.eye, gl = card.gl as WebGL2RenderingContext, h = r.heldFor(e, perPixel(e), r.h), out: Record<string, number> = {}, lifted = showsLifted(e) && h.lifted ? 'moving' : null, left = leftOf(deepIn(h, e), wish.look.stars, h.facts.thrown), pic = (a: number, b: number, f: number = gl.RGBA16F): any => card.pic(a, b, f, true);
-  const full = (fs: string, values: any, ...into: any[]) => ({ ready: () => card.ahead(WHOLE_VS, fs), draw: (): void => { const p = card.program(WHOLE_VS, fs); if (into.length > 1) intoBoth(card, into[0], ...into.slice(1)); else card.into(into[0]); card.use(p, values); gl.bindVertexArray(emptyOf(card)); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLES, 0, 3); } });
-  const idle: number[] = []; for (let i = 0; i < 30; i++) { w.AWAY(true); const t = w.REAL(); for (let k = 0; k < times; k++) w.AWAY(false); w.AWAY(true); idle.push(w.REAL() - t); }
-  const cost = async (name: string, ...jobs: any[]): Promise<void> => { for (const j of jobs) while (j.ready && !j.ready()) await new Promise((q) => setTimeout(q, 3)); const all: number[] = []; for (let i = 0; i < 6; i++) { w.AWAY(true); const t = w.REAL(); for (let k = 0; k < times; k++) for (const j of jobs) { j.draw(0, j.units ?? 1); w.AWAY(false); } w.AWAY(true); all.push((w.REAL() - t - mid(idle)) / times); await new Promise((q) => setTimeout(q, 0)); } out[name] = +mid(all).toFixed(2); };
-  let vals: any = null; { const use = card.use; card.use = function (this: any, p: any, x: any) { if (x.u_haze) vals = x; return use.call(this, p, x); }; const e2 = fewOf(e, [64, 64], [32, 32]), four = [0, 1, 2, 3].map(() => pic(e2.width, e2.height)); try { const j = raysJob(card, h, e2, wish.look, left, { light: four[0], through: four[1], deep: four[2], before: four[3] }, { shift: 0.5, lifted, wide: perPixel(e) }); while (j.ready && !j.ready()) await new Promise((q) => setTimeout(q, 3)); j.draw(0, j.units); } finally { delete card.use; } card.free(...four); }
-  const P = raysParts(h, false, null), all = pic(e.width, e.height), t = pic(e.width, e.height, gl.RGBA8), set = exposureAt(r.meter, e);
-  const N = 512, flat = pic(N, N); await cost('flat 512', full(withParts(FLAT_FS, P), { ...spaceValues(h, e, wish.look), u_cells: N }, flat));
-  const few = (by: [number, number]): any => { const at = [by[0] >> 1, by[1] >> 1] as [number, number], e2 = fewOf(e, by, at); return { e2, few: [at[0] + 0.5, at[1] + 0.5, ...by], pics: [0, 1, 2].map(() => pic(e2.width, e2.height)) }; };
-  if (!lows) for (const [by, long] of [[[4, 4], 1], [[4, 4], 1.4], [[6, 6], 1.4]] as Array<[[number, number], number]>) {
-    const f = few(by), [a, b, c] = f.pics; await cost(`smooth ${by} long ${long}`, full(withParts(SMOOTH_FS, P), { ...vals, ...eyeValues(f.e2), u_picture: [f.e2.width, f.e2.height], u_long: long, u_shift: 0.5 }, a, b, c));
-    if (by[0] === 4 && long === 1) for (const [fine, broad] of [[1, 3], [3, 5]] as Array<[1 | 3, 3 | 5]>) await cost(`face ${fine} ${broad}`, full(withParts(FACE_FS(fine, broad), P), { ...vals, ...eyeValues(e), u_m0: a, u_m1: b, u_m2: c, u_few: f.few }, all, t));
-    card.free(a, b, c);
-  } else for (const [by, long, threads] of [[[4, 2], 1, 1], [[4, 2], 1.5, 1], [[4, 2], 2, 1], [[4, 2], 1.5, 0], [[3, 2], 1.5, 1], [[6, 3], 1.5, 1], [[8, 4], 1.5, 1]] as Array<[[number, number], number, number]>) {
-    const f = few(by), [a, b, c] = f.pics, px = perPixel(e); await cost(`low ${by} long ${long}${threads ? '' : ' no raised gas'}`, full(withParts(LOW_FS(true), threads ? raysParts(h, true, lifted as any) : P), { ...vals, ...eyeValues(f.e2), u_picture: [f.e2.width, f.e2.height], u_long: long, u_shift: 0.5, u_flat: flat, u_least: 2 * px, ...(h.lifted ? threadValues(h.lifted, 2 * px) : {}) }, a, b, c));
-    if (by[0] === 4 && long === 1) await cost('between', full(BETWEEN_FS, { u_light: a, u_few: f.few }, all)); card.free(a, b, c);
+/** Which program that is, by what is in its text. */
+const MARKS: ReadonlyArray<readonly [string, string]> = [['u_cells; out vec4 o;', 'flat'], ['o_before;', 'low'], ['o_first;', 'smooth'], ['u_less, u_m0', 'more'], ['uniform float u_much;\nuniform vec2 u_middle', 'less'], ['u_faint, u_mean', 'faint'], ['u_gain', 'sky'], ['layout(location = 1) out vec4 o_through; uniform sampler2D u_m0', 'face']];
+const named = (vs: string, fs: string): string => MARKS.find(([m]) => fs.includes(m))?.[1] ?? (vs.includes('u_shine') ? 'stars' : 'tone');
+/** ms each, for the camera last seen at rest, at these paces: each part by itself (drawn `times` over), whole frames one after another; how long the page is busy with handing one over. */
+w.costs = async (times: number, paces: Array<number | (Partial<Pace6> & { at: number })>): Promise<string[]> => {
+  const v = w.VIEW(), { card } = v, r = v.galaxy.now, wish = v.wish, gl = card.gl as WebGL2RenderingContext, out: string[] = [], idle: number[] = [];
+  for (let i = 0; i < 30; i++) { w.AWAY(true); const t = w.REAL(); for (let k = 0; k < times; k++) w.AWAY(false); w.AWAY(true); idle.push(w.REAL() - t); }
+  for (const at of paces) {
+    const pace: Pace6 = typeof at === 'number' ? PACES[at] : { ...PACES[at.at], ...at }, k = pace.scale, e0 = wish.eye, e = k === 1 ? e0 : { ...e0, width: Math.ceil(e0.width * k), height: Math.ceil(e0.height * k), focal: e0.focal * k }, live = new Live6(card), pic = card.pic(e.width, e.height, gl.RGBA8, true);
+    const frame = (): any[] => live.frame(r, { eye: e, look: wish.look, dials: wish.dials, sky: 1 }, pace, 16, pic, false); for (let i = 0; i < 4; i++) { for (const j of frame()) j.draw(0, j.units); w.AWAY(true); await new Promise((q) => setTimeout(q, 0)); }
+    const sums = new Map<string, number>(), program = card.program; let tones = 0;
+    for (const j of frame()) {
+      let name = ''; card.program = function (this: any, vs: string, fs: string) { name = named(vs, fs); return program.call(this, vs, fs); }; const all: number[] = [];
+      try { for (let i = 0; i < 5; i++) { w.AWAY(true); const t = w.REAL(); for (let q = 0; q < times; q++) { j.draw(0, j.units); w.AWAY(false); } w.AWAY(true); all.push((w.REAL() - t - mid(idle)) / times); } } finally { delete card.program; }
+      if (name === 'tone') name = `tone${++tones}`; sums.set(name, (sums.get(name) ?? 0) + mid(all)); await new Promise((q) => setTimeout(q, 0));
+    }
+    const whole: number[] = [], page: number[] = []; for (let i = 0; i < 5; i++) { w.AWAY(true); const t = w.REAL(); let busy = 0; for (let q = 0; q < 10; q++) { const a = w.REAL(); for (const j of frame()) j.draw(0, j.units); gl.flush(); busy += w.REAL() - a; } w.AWAY(true); whole.push((w.REAL() - t) / 10); page.push(busy / 10); await new Promise((q) => setTimeout(q, 0)); }
+    out.push(`${typeof at === 'number' ? `pace ${at}` : JSON.stringify(at)}: whole ${mid(whole).toFixed(1)} (page ${mid(page).toFixed(1)}), parts ${[...sums.values()].reduce((a, b) => a + b, 0).toFixed(1)}: ${[...sums].map(([n, ms]) => `${n} ${ms.toFixed(2)}`).join(' · ')}`); live.free(); card.free(pic);
   }
-  // the stars, as drawn today, and what of that is what
-  const l = r.lists?.of(e); if (l) for (const most of [5e5, 1e6]) {
-    const goes = l.within(most), shown = l.shown(goes); let n = 0; for (const c of shown) n += c.n; const kinds: Record<string, [string, string]> = { stars: [STARS_VS, STARS_FS], 'one pixel': [STARS_VS.replace('gl_PointSize = 4.0;', 'gl_PointSize = 1.0;'), STARS_FS], 'none drawn': [STARS_VS.replace('gl_Position = vec4((i + 1.0) / u_half - 1.0, 0.0, 1.0);', 'gl_Position = vec4(2.0, 2.0, 2.0, 1.0);'), STARS_FS] };
-    for (const [k, [vs, fs]] of Object.entries(kinds)) { if (most > 5e5 && k !== 'stars') continue; await cost(`${k} ${Math.round(n / 1000)}k`, ...shown.map((c: any) => { const j = l.draw(r.lists.stars.drawn(h, e, wish.look), wish.look, goes, all).find((x: any) => x.units === c.n) as any; return { units: c.n, ready: () => card.ahead(vs, fs), draw: (a: number, m: number) => { const own = card.program; card.program = function (this: any) { return own.call(this, vs, fs); }; try { j.draw(a, m); } finally { delete card.program; } } }; })); }
-  }
-  { const s = new Swift6(card, e.width, e.height), jobs = s.develop(all, wish.dials, h.facts, set, 1, t); for (let i = 0; i < jobs.length; i++) await cost(`developing ${i + 1}`, jobs[i]); s.free(); }
-  const SAME = `${PHOTO_HEAD}uniform sampler2D u_from; out vec4 o; void main() { o = texelFetch(u_from, ivec2(gl_FragCoord.xy), 0); }`; await cost('copied, 8 bytes', full(SAME, { u_from: all }, pic(e.width, e.height))); await cost('copied, 4 bytes', full(SAME, { u_from: t }, pic(e.width, e.height, gl.RGBA8)));
-  card.free(all, t, flat); return out;
+  return out;
+};
+/** What is made beside a moving view: the faintest stars of a view like this one, and one finer piece of gas (ms in all, and the longest part of it, each job given whole). */
+w.beside = async (): Promise<string[]> => {
+  const v = w.VIEW(), r = v.galaxy.now, { eye, look } = v.wish, out: string[] = [], run = async (what: string, next: () => any): Promise<void> => { const g = next(); if (!g) { out.push(`${what}: none`); return; } let all = 0, most = 0, n = 0; while (g.list.length) { const j = g.list[0]; if (j.units > 0) { w.AWAY(true); const t = w.REAL(); j.draw(0, j.units); w.AWAY(true); const ms = w.REAL() - t; all += ms; most = Math.max(most, ms); n++; } g.list.shift(); } out.push(`${what}: ${all.toFixed(1)} ms in ${n}, at most ${most.toFixed(1)}`); };
+  const turned = { ...eye, target: [eye.target[0] + 0.5, eye.target[1], eye.target[2]] }, h = r.heldFor(turned, 0.01, r.h), l = r.lists.of(eye), to = l.within(9e5);
+  await run('the faint stars', () => r.lists.nextFaint(h, turned, look, to, true)); await run('and again', () => r.lists.nextFaint(h, { ...turned, target: [eye.target[0] - 2, eye.target[1], eye.target[2]] }, look, to, true));
+  for (let i = 0; i < 3; i++) await run('a finer piece', () => r.nearer({ ...eye, target: [eye.target[0] + 6, eye.target[1] + 2, eye.target[2]] })); return out;
 };
