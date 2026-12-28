@@ -16,6 +16,7 @@ import { SkyField } from './sky-field.ts';
 import { FILM_EXPOSURE, besideStar, type Film } from './light.ts';
 import { duskOf } from './suns.ts';
 import { BLOCK_BYTES, WORN_BALLS, bodiesBlock, type Bodies } from './bodies-frame.ts';
+import { TownLights, TownPass } from './towns.ts';
 
 export type Vec3 = [number, number, number];
 export type Vec4 = [number, number, number, number];
@@ -34,7 +35,8 @@ export interface Look {
   relief: number; glintRough: number; glint: number; lights: number; cloudGain: number; cloudH: number; cloudShadow: number;
   albedoGain: number; saturation: number; ovMode: number; ovOpacity: number; starGain: number; coronaGain: number;
   fill: number; cloudCover: number; eclSky: number; seed: number; sea: number; ice: number; moist: number; bands: number; glow: number;
-  lightTint: Vec3; oceanTint: Vec4; landTint: Vec4; airglow: Vec3; palette: Vec3[];
+  /** The colour of the night's lights; (Map Studio, D4033) and of the bright middles of an invented planet's towns. */
+  lightTint: Vec3; lightHeart?: Vec3; oceanTint: Vec4; landTint: Vec4; airglow: Vec3; palette: Vec3[];
   /** (D1200: `shadeOnly`: their shadow and light on the world alone, for its own small picture: they are drawn with its ball.) */
   ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean; shadeOnly?: boolean } | null;
   /** (D448) How much of the stars as points shows (1 all): far out they give way to the nearby stars drawn where they are. */
@@ -164,6 +166,8 @@ export interface Frame {
    * is and how high the highest land is (km), and how many times as high as there it stands (1, but where a world of another size wears the Earth).
    */
   high?: { tex: WebGLTexture; cell: number; top: number; tall: number };
+  /** (Map Studio, D4033) The lights of an invented planet's towns, for its night side (none: it has none). */
+  towns?: TownLights;
   /** (D1060) The clouds' picture is an invented planet's weather (how thick, of what kind), not the Earth's photograph. */
   cloudsMade?: true;
   /** (D1061) Close in, the Earth's cloud photograph gets fine shapes too (an invented planet's weather always has them). */
@@ -377,10 +381,11 @@ export class GlobeRenderer {
   /** (D1083) The kind of world whose programs drew the last frame. */
   drawnBy: SceneKind | null = null;
   /** (D1083) Whether the last frame was drawn without its clouds' height (D1135: or the bodies round its world) because the card is still preparing that part. */
-  twinWaits(): boolean { return this.waits(this.twinWanted) || this.waits(this.ballsWanted) || this.shadesWait; }
+  twinWaits(): boolean { return this.waits(this.twinWanted) || this.waits(this.ballsWanted) || this.shadesWait || this.townsWait; }
   /** (D1083) ...and whether the card has it now: the picture is then worth drawing again. (True once.) */
   twinCame(): boolean {
     if (this.shadesWait && this.shadesReady(false)) { this.shadesWait = false; return true; }
+    if (this.townsWait && this.townPass!.ready(this.parallel, false)) { this.townsWait = false; return true; }
     if (this.twinWanted === null || !this.twinReady(this.twinWanted, false)) return false;
     this.twinWanted = null;
     return true;
@@ -726,6 +731,29 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     this.stars = null;
   }
 
+  /** (Map Studio, D4033) Room on the card for a planet's lights. */
+  newTowns(): TownLights { return new TownLights(this.gl); }
+  /**
+   * (Map Studio, D4033) The lights of an invented planet's towns, drawn where it stands in the stars' picture. Their programs are given
+   * to the card the first time a planet has any; it is drawn without them until the card has those (a still waits for them).
+   */
+  private townPass: TownPass | null = null;
+  private townsWait = false;
+  private drawTowns(f: Frame, kind: SceneKind, IW: number, IH: number, still: boolean): boolean {
+    this.townsWait = false;
+    if (!f.towns?.any || !(f.look.lights > 0) || !SCENE_PARTS[kind].includes('TOWNS')) return false;
+    const pass = this.townPass ??= new TownPass(this.gl, this.maxPoint);
+    if (!pass.ready(this.parallel, still || !this.parallel)) { this.townsWait = !pass.broken; return false; }
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.starsInto(f, IW, IH).fb);
+    gl.viewport(0, 0, IW, IH);
+    // (A point's square reaches past the picture's edge: under it the land's shadows are kept.)
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, IW, IH);
+    f.towns.draw(pass, f, IW, IH);
+    gl.disable(gl.SCISSOR_TEST);
+    return true;
+  }
+
   /** The picture the stars are drawn into: the scene's size, and (D1220) for a world whose land throws shadows half as much again under it, for those. */
   private starsInto(f: Frame, IW: number, IH: number): Target {
     const h = IH + (f.high ? Math.ceil(IH / 2) : 0);
@@ -1031,7 +1059,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       ['u_bands', L.bands], ['u_glow', L.glow], ['u_eclSky', L.eclSky],
     ];
     for (const [k, v] of ones) gl.uniform1f(u(k), v);
-    gl.uniform3fv(u('u_lightTint'), L.lightTint); gl.uniform4fv(u('u_oceanTint'), L.oceanTint); gl.uniform4fv(u('u_landTint'), L.landTint);
+    gl.uniform3fv(u('u_lightTint'), L.lightTint); gl.uniform3fv(u('u_lightHeart'), L.lightHeart ?? L.lightTint); gl.uniform4fv(u('u_oceanTint'), L.oceanTint); gl.uniform4fv(u('u_landTint'), L.landTint);
     gl.uniform1i(u('u_ovMode'), L.ovMode);
     for (let i = 0; i < 7; i++) gl.uniform3fv(u(`u_c${i}`), L.palette[i] ?? [0.5, 0.5, 0.5]);
     gl.uniform4fv(u('u_ring'), L.ring ? [L.ring.inner, L.ring.outer, L.ring.opacity, L.ring.shadeOnly ? 2 : 1] : [0, 0, 0, 0]);
@@ -1166,7 +1194,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   }
 
   /** What the scene's pass alone has: the air's picture (null: marched for every pixel), its scale, and the stars as points (null: none). */
-  private compUniforms(C: Program, unitA: number, air: { tex: WebGLTexture; w: number; h: number } | null, stars: WebGLTexture | null, scale: number, airMode: number, points = false, shaded: readonly number[] | null = null) {
+  private compUniforms(C: Program, unitA: number, air: { tex: WebGLTexture; w: number; h: number } | null, stars: WebGLTexture | null, scale: number, airMode: number, points = false, shaded: readonly number[] | null = null, lit = false) {
     const gl = this.gl, unitP = unitA + 1;
     gl.uniform1i(C.u('u_airMode'), airMode);
     gl.uniform1f(C.u('u_airScale'), scale);
@@ -1179,6 +1207,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.activeTexture(gl.TEXTURE0 + unitP); gl.bindTexture(gl.TEXTURE_2D, stars ?? this.blank); gl.uniform1i(C.u('u_starPts'), unitP);
     gl.uniform1f(C.u('u_hasStarPts'), points ? 1 : 0);
     gl.uniform3fv(C.u('u_shades'), shaded ?? [0, 0, 0]);
+    gl.uniform1f(C.u('u_towns'), lit ? 1 : 0);
   }
 
   /** The size the scene is drawn at for a frame and a quality. */
@@ -1219,7 +1248,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     if (f.bodies) this.fillBodies(f.bodies, kind);
     const timed = own ? query : this.beginTiming();
     // ---- the stars, as points of light, for the scene pass to add where it sees the sky
-    const starsDrawn = this.drawStars(f, IW, IH), shaded = this.drawShades(f, kind, IW, IH, still);
+    const starsDrawn = this.drawStars(f, IW, IH), lit = this.drawTowns(f, kind, IW, IH, still), shaded = this.drawShades(f, kind, IW, IH, still);
     gl.bindVertexArray(this.vao);
     const strips = (w: number, h: number) => {
       if (bands > 1) gl.enable(gl.SCISSOR_TEST);
@@ -1248,7 +1277,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const C = scene.comp;
     this.sceneUniforms(C, f, q, IW, IH, scene.slots);
     const unitA = 2 + scene.slots.length, unitP = unitA + 1;
-    this.compUniforms(C, unitA, air, starsDrawn || shaded ? this.starLayer!.tex : null, q.air || 1, airMode, starsDrawn, shaded);
+    this.compUniforms(C, unitA, air, starsDrawn || shaded || lit ? this.starLayer!.tex : null, q.air || 1, airMode, starsDrawn, shaded, lit);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdr!.fb);
     gl.viewport(0, 0, IW, IH);
     strips(IW, IH);
@@ -1487,7 +1516,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     for (const P of [...Object.values(this.progs), ...(this.finalSuns ? [this.finalSuns] : []), ...(this.shades ? [this.shades.P] : []), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])]) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
     [...[...this.airs.values()].flatMap((a) => [a.trans, a.msT]), this.hdr, this.starLayer, this.meterT, ...this.blooms, ...this.spills].forEach((t) => this.freeTarget(t));
     if (this.meterRead) { gl.deleteSync(this.meterRead.sync); gl.deleteBuffer(this.meterRead.buf); this.meterRead = null; }
-    this.dropStars(); this.sky?.dispose();
+    this.dropStars(); this.sky?.dispose(); this.townPass?.dispose();
     for (const { mark } of this.given.splice(0)) gl.deleteSync(mark);
     if (this.points) { gl.deleteVertexArray(this.points.vao); gl.deleteBuffer(this.points.buf); }
     if (this.bodies) gl.deleteBuffer(this.bodies.buf);

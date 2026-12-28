@@ -20,7 +20,8 @@ import { flatToLonLat, pictureSize, holds, inBox, mapNext } from './globe-boxes.
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
-import { inventedNow, openMayGlow, openSpec, openSystem } from './globe-planet.ts';
+import { inventedNow, openMayGlow, openSpec, openSystem, type InventedPictures } from './globe-planet.ts';
+import { lightsBy, refreshLights } from './globe-lights.ts';
 import { realMoons } from './globe-bodies.ts';
 import { askable, drawSkyNames, drawSystemOver, findMeeting, meetingWords, namesFace, skyHand, skyLayer, worldWords, writeNames, type Asked } from './globe-sky.ts';
 import type { Meeting } from '../globe3d/bodies.ts';
@@ -633,7 +634,7 @@ async function start(): Promise<void> {
     void goOver();
     void refreshInvented().then(() => refreshMap());
     // (D447) The invented planet's pictures follow the project: its relief and ground arrive while the studio is open.
-    dateWatch ??= store.subscribeLive(() => { followAim(); followMap(); });
+    dateWatch ??= store.subscribeLive(() => { followAim(); followMap(); lightsFollow(); });
     storeWatch ??= store.subscribe(() => {
       if (host) { wearLooks(); followChoice(); }
       window.clearTimeout(storeTimer);
@@ -785,7 +786,7 @@ async function refreshInvented(): Promise<boolean> {
     if (now.problem) v.setInvented(null);
     return false;
   }
-  if (v.inventedShown() === now.key) { setInvented({ name: now.name, ...v.inventedHas(), problem: null, waiting: null }); return false; }
+  if (v.inventedShown() === now.key) { setInvented({ name: now.name, ...v.inventedHas(), problem: null, waiting: null }); lightTowns(); return false; }
   const job = ++inventedJob;
   setInvented({ name: now.name, problem: null, waiting: 'Laying its pictures on the globe…' });
   await new Promise((r) => setTimeout(r, 30));
@@ -806,6 +807,7 @@ async function refreshInvented(): Promise<boolean> {
   v.expectWeather();
   weatherComing = now.weather().then((w) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) { v.setWeather(w?.spec ?? null, w?.key); setInvented({ clouds: !!w }); } }).catch((e) => { console.error(e); if (view === v) v.setWeather(null); });
   setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, hot: soon !== 'late' && !!soon, problem: null, waiting: null });
+  lightTowns(p);
   return true;
 }
 
@@ -841,7 +843,7 @@ async function refreshWorld(v: GlobeView): Promise<boolean> {
     if (shown && sameGround(shown, key)) { setInvented({ name: now.name, ...has(), problem: null, waiting: null }); return false; }
     if (!shown && !v.of(id, () => v.isSeen())) { const t = performance.now(); if (firstColours?.key !== key) firstColours = { key, at: t }; if (t - firstColours.at < COLOURS_WAIT) { setInvented({ name, problem: null, waiting: say('Its colours are being made…') }); window.clearTimeout(colourTimer); colourTimer = window.setTimeout(() => void refreshInvented(), 250); return false; } }
   }
-  if (shown === key) { setInvented({ name: now.name, ...has(), problem: null, waiting: null }); awaitFaces(); return false; }
+  if (shown === key) { setInvented({ name: now.name, ...has(), problem: null, waiting: null }); lightTowns(); awaitFaces(); return false; }
   const job = ++inventedJob;
   setInvented({ name: now.name, problem: null, waiting: say('Laying its pictures on the globe…') });
   await new Promise((r) => setTimeout(r, 16));
@@ -857,11 +859,25 @@ async function refreshWorld(v: GlobeView): Promise<boolean> {
   heatComing = heat.then((h) => { later(() => { v.setHeat(h); }); told(); });
   weatherComing = weather.then((w) => v.layWeather(id, key, w?.spec ?? null, w?.key).then(told));
   setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, hot: false, problem: null, waiting: null });
+  lightTowns(p);
   await Promise.all([heatComing, weatherComing]);
   await faceMade(v, map, p);
   awaitFaces();
   return true;
 }
+/** (Map Studio, D4033) The lights of the towns of the planet the camera is at, brought up to date with the project: its cities at the date shown, the people painted on it (`made`: its pictures, where just made). */
+function lightTowns(made: InventedPictures | null = null): void {
+  const v = view, sys = systemNow(state.settings.sizes), body = sys && v ? v.at : null, map = sys ? (body === null ? null : wornMap(sys, body)) : store.spaceId;
+  if (!v || !state.ready || state.settings.world !== 'invented' || !map || earthMap(map)) return;
+  const now = inventedNow(map);
+  if (!now.ready) return;
+  const shows = () => view === v && (body === null ? v.inventedShown() : v.has(body) ? v.of(body, () => v.inventedShown()) : '') === now.key;
+  if (shows()) void refreshLights({ map, now, made, has: shows, tell: lightsBy(v, body) }).catch((e) => console.error(e));
+}
+/** ...a moment after the date shown has moved. */
+let lightsTimer = 0;
+function lightsFollow(): void { window.clearTimeout(lightsTimer); if (host && state.settings.world === 'invented') lightsTimer = window.setTimeout(() => lightTowns(), 200); }
+
 /** A quick planet's first colours, and since when they are there (its climate's are on their way, for so long at most, ms). */
 let firstColours: { key: string; at: number } | null = null, colourTimer = 0;
 const COLOURS_WAIT = 6000;

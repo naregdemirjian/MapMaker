@@ -6,6 +6,7 @@ import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import { GlobeRenderer, OWN_PICTURE, OWN_PICTURES, QUICK, SHARP, STILL, sceneOf, type Frame, type Mat3, type OwnDraw, type Quality, type Slot, type Vec4 } from './renderer.ts';
 import type { SceneKind } from './shaders.ts';
+import type { TownLights } from './towns.ts';
 import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera, type FrameOptions, type LightOptions } from './scene.ts';
 import { darkTarget, darkMost, darkMore, groundOpen, easeEye, EYE_HOLDS, NIGHT_SHOWN, LAMP_FILM, GLASS_FILM, GLASS_SHOWN } from './light.ts';
 import { DAY_ROWS, DAY_STEPS, declinationAt, glows, monthsAt, noonK, placePicture, storedHeat, type HeatSpec } from './heat.ts';
@@ -114,10 +115,12 @@ interface Worn {
    * same weather, made when the eye first comes close enough to see it. From afar the clouds are drawn from the first.
    */
   heightOf: number;
+  /** (Map Studio, D4033) The lights of its towns on its night side (null: none were given it). */
+  towns: TownLights | null;
 }
 const bare = (tag = '', body: number | null = null): Worn => ({
   tag, body, used: 0, came: 0, mark: '', invented: null, coming: PENDING, key: '', spec: null, high: null, seen: undefined, heat: null, heatOn: { place: NaN, day: NaN, tables: new Map(), picture: null },
-  weather: null, weatherKey: '', weatherAwaited: false, cloudsOf: -1, cloudsDrawn: 0, cloudsWide: 0, heightOf: -1,
+  weather: null, weatherKey: '', weatherAwaited: false, cloudsOf: -1, cloudsDrawn: 0, cloudsWide: 0, heightOf: -1, towns: null,
 });
 /** (D1169) Nothing: open space's. */
 const OPEN = bare('@');
@@ -973,6 +976,7 @@ private pointer: { id: number; x: number; y: number; how: Drag; still?: boolean;
   private letGo(b: Worn): void {
     if (this.cloudsMaking?.worn === b) this.cloudsStop();
     for (const n of PICTURES) this.renderer.drop(n + b.tag);
+    b.towns?.dispose(); b.towns = null;
   }
   private rename(b: Worn, tag: string): void {
     const t = this.renderer.tex;
@@ -1115,6 +1119,11 @@ private pointer: { id: number; x: number; y: number; how: Drag; still?: boolean;
     this.worn.invented = inventedWorld(p.spec);
     this.worn.spec = p.spec;
     this.worn.key = p.key;
+    this.touch();
+  }
+  /** (Map Studio, D4033) The lights of the planet's towns, to be told of what shines there (`f`); the picture is drawn again. */
+  townLights(f: (lights: TownLights) => void): void {
+    f(this.worn.towns ??= this.renderer.newTowns());
     this.touch();
   }
   /** (D1220) ...its heights with them, for the shadows its land throws at a low star. */
@@ -1784,11 +1793,13 @@ private pointer: { id: number; x: number; y: number; how: Drag; still?: boolean;
         ovMode, ovOpacity: (look === 'night' ? 6 : 0.55) * k, ring, ...tints,
         // (D1060) An invented planet's clouds stand as high as its air is deep (the Earth's: 8 km).
         ...(!earth && this.worn.weather ? { cloudH: Math.max(2, Math.min(24, 0.94 * this.worn.weather.spec.scaleHeightKm)) } : {}),
+        // (Map Studio, D4033) The colours of its towns' lights.
+        ...(this.worn.towns ? { lightTint: this.worn.towns.tint, lightHeart: this.worn.towns.heart } : {}),
         // (D1067) Its deck: an even layer, as closed as it is.
         ...(deck ? { cloudCover: deck.cover, cloudH: deck.cloudH } : {}),
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
-      light: this.lightFor(w, date, far.gain, eyeStops, on), ...(on ? this.amongThem(on) : earth ? {} : { suns: this.sunsAt(w, time) ?? undefined, bodies: this.bodiesFor(w, time) }), starGrain: s.starFace, heat, ...(on?.open ? {} : { high: this.landHigh(w) }), cloudsMade: (!earth && !w.wears) || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && (!earth || this.weatherTrial),
+      light: this.lightFor(w, date, far.gain, eyeStops, on), ...(on ? this.amongThem(on) : earth ? {} : { suns: this.sunsAt(w, time) ?? undefined, bodies: this.bodiesFor(w, time) }), starGrain: s.starFace, heat, ...(on?.open ? {} : { high: this.landHigh(w), ...(this.worn.towns ? { towns: this.worn.towns } : {}) }), cloudsMade: (!earth && !w.wears) || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && (!earth || this.weatherTrial),
     });
   }
 
