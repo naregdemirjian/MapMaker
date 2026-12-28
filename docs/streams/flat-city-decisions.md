@@ -860,6 +860,27 @@ on; those that stand stay as they are. Measured on a city in two parts and on on
 moved, one taken away, one locked, a street changed and one taken away, all so still after ten builds of the quarter, the
 part and the whole city; every thing farther than 75 m from the street taken away is the very same.
 
+**D8046: the blocks beside a change by hand, refitted with one click.** An avenue, a park, a square or a building drawn
+into a built city stood on top of the houses. Now what the user draws, drags or takes away there marks the blocks beside
+it, and "Refit the blocks beside it" (under the thing's outline, and in the Town panel) builds only those again, by
+their part's way: plots and houses, and side streets only where a block has become too large. Never by itself; "Leave
+them" lets go. The blocks come from the net the streets make as they stand, whatever version laid them; each is given to
+the town builder alone, with its quarter's own roll. So a block that did not change comes out as it stood, and is not
+touched at all (to 3.5 cm). Small and great cities alike; the button shows the blocks in orange first.
+
+| Drawn or taken away, in the app (`kit/t5.mjs`, `kit/t5-great.mjs`) | time | blocks | houses gone, new | the very same |
+|---|---|---|---|---|
+| Avenue of 1.6 km, city of 4,900 things | 0.3 s | 37 | 328, 294 | 4,581 |
+| Park of 5 ha | 0.2 s | 1 | 167, 80 | 4,705 |
+| A building of the user's own | 0.1 s | (only room made) | 5, 0 | 4,794 |
+| A street taken away | 0.2 s | 10 | 299, 263 | 4,494 |
+| **Avenue of 4.6 km, city of 1.1 million things** | **1.7 s** | 118 | 1,295, 1,194 | 1,108,636 |
+
+The last takes 8 actions with the drawing; one Undo brings back exactly what stood. Pictures: `trials/T5/`. **Faults
+seen, left**: a new park gets no street along its edge, streets end at it as stubs and the ground round it becomes one
+or two large blocks; a main street under a park stays; now and then a gap between two houses at the avenue's sharp
+corners; a very long line shows a band instead of the blocks. The ground under it is the city's eased ground (D8080).
+
 **D8047: side streets go straight on across a main road.** Each quarter divided its own ground evenly, so its long
 streets met the neighbour's by chance only. Now a main road says where streets may meet it: each stretch from one
 junction to the next is divided evenly by the blocks that go along it (the road carries their two numbers in its mark,

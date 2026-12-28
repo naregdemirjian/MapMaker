@@ -102,9 +102,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   on across a main road** (cities built from now on): where they may meet it is worked out from the road alone; on a grid
   83 of 100 ends go straight on (52 before), between two ways 59 (41); streets of the tangled ways reach the main roads
   again. Code: `placesOn`, `latticeStreets` in `flat-town.ts`, `bayFor` in `flat-town-plan.ts`; test
-  `test/flat-town-straight.test.ts`; count `kit/t5-straight.mts`. **Half done**: the refit not yet timed on the city of
-  1.3 million. **Next in the step**: keep a part, make it yours; the brief's two faults; a small empty map opens on the
-  Town tool. **After it in the plan's order**: T4 (the ground made fit; under way beside this step), T7.
+  `test/flat-town-straight.test.ts`; count `kit/t5-straight.mts`. An avenue of 4.6 km drawn
+  through a city of 1.1 million things: 8 actions, refitted in 1.7 s, all else the very same. Scripts `kit/t5.mjs`,
+  `t5-great.mjs`, `t5-straight.mjs`; pictures `trials/T5/`. **Next in the step**: keep a part, make it yours; the
+  brief's two faults; a small empty map opens on the Town tool. **After it in the plan's order**: T4 (the ground made fit; under way beside this step), T7.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's
