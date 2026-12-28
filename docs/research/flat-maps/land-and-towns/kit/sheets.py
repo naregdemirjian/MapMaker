@@ -176,5 +176,15 @@ def main():
         ], 2, 1180, 890, note='The app\'s own picture of heights worked by a trial program. Judged on one land only.', cap_lines=3)
 
 
+    if want(8):
+        S = lambda n: os.path.join(src, 'scale', n)
+        box = (284 / 1916, 40 / 1118, 1562 / 1916, 1004 / 1118)
+        sheet(os.path.join(out, '8-a-city-of-nine-million.jpg'), 'Measured today: the app as it is, holding 9.3 million buildings on 100 x 100 km', [
+            (S('d-9.3M-whole.png'), 'The whole 100 km.\nThe city is a brown shade under a grid of main roads: the far view needs the drawing by size of step A4.', box),
+            (S('d-9.3M-10km.png'), 'A view 10 km wide.\nRows of houses; 61 frames a second while dragging.', box),
+            (S('d-9.3M-500m.png'), 'A view 500 m wide.\nSingle houses; 61 frames a second.', box),
+        ], 3, 780, 588, note='A test pattern of the app\'s own bench (even rows of plain houses), not a made city. It measures size and speed only. At 11 million the project is saved and cannot be opened again.', cap_lines=4)
+
+
 if __name__ == '__main__':
     main()

@@ -344,3 +344,43 @@ the countryside. Named for `max`: A4 (the town's look) and B2 (the builder's cor
 **The user's decisions** (part 7): the order; the land's small shapes ("way 3" of 22 December, folded in); the first
 ways of building; the first looks; when to start and on which model. Recorded: a whole town from a template, dropped
 on 10 December (D387), is asked for on 28 December; it stays inside D387's tests (shown first, built on the user's word).
+
+## D8022: modern cities, the metropolis and the future added; the whole plan as one paper and a PDF (28 December 2026; nothing built)
+
+**Why.** The user (28 December, on D8021's plan): "how about modern cities and all the likes? And massive cities
+that are as big as the entirety of the tokyo metropolitan area? And of the future? Prove you have planned and
+designed everything by making it into a quick pdf … Just instructions, everything planned out. For everythign I
+said and more."
+
+**What.** `docs/research/flat-maps/land-and-towns/BUILD-PLAN.md` and `BUILD-PLAN.pdf` (28 pages, made by
+`kit/pdf.mjs`): every wish of the two messages against its answer (31 rows); how the user will work; sixteen
+systems; **40 steps in 8 rounds**, each with what to build, what it builds on and its mark; what is proven; seven
+decisions. `DESIGN.md` section 11 for the building sessions. Sheet 8; `trials/scale/`. Nothing in `src/` changed.
+
+**Read first, and kept to**: the user's rulings of 10 to 13 December (D383, D387 to D389): abilities, not ideas; no
+future kit, no catalogue of places, no districts or centres laid out by the app; templates only of common real
+parts. And what C0 to C6 built (six main-road layouts, seven modern fill templates tested beside real places,
+Skyline, levels, guides and symmetry, "like there", own kinds): the new rounds join and extend these.
+
+**Measured: a city of Tokyo's count in the app as it is** (`trials/scale/NOTES.md`; the bench's pattern of plain
+houses on 100 × 100 km, test browser, 4 cores, one run each): 2.3 million buildings 175 MB, reopened in 4.9 s; 5.1
+million 371 MB, 8.6 s; 9.3 million 671 MB, 3.5 GiB for the page, 13.5 s, dragging 54 to 61 frames a second at
+three zooms. **11.0 million is made and saved without a warning and cannot be opened** ("Invalid string length":
+the project is joined into one JSON text, 538.6 million characters against the engine's 536.9). All squares stay
+in memory. Not measured: editing, heights, exports. (Greater Tokyo: 8,550 km² built-up; 10 million buildings is an estimate.)
+
+**The design added.**
+- **Modern (round F)**: the ten real families as ways of the new builder on terrain (sheds and big stores anew,
+  with two size groups: D402's cause); main roads remembered, laid by each kind's slope limit, with how kinds
+  meet; railways with stops; the density paint and Skyline as the town's two paints; large sites as D388
+  templates, measured first; the big city's look.
+- **The metropolis (round G)**: the builder works quarter by quarter (the ground between main roads) from step B2
+  on, joins settled by the road alone, so any order gives the same city; built in the background nearest the view
+  first; squares read by view instead of in the one text; the far view from kept small pictures and, for unbuilt
+  quarters, from the plan. **What is built is stored as built**: no remaking of kept things from a seed (Node and
+  the app already differ on planets).
+- **The future (round H)**: ways from nothing (patterns by numbers, shapes by rule), "like there" for whole ways,
+  parts on levels (a deck is a ground work), very large structures, symmetry in the Town tool. No kit.
+
+**The user's decisions** (part 6): the order after A and B; small shapes; the future without a kit; large sites as
+templates; a whole city proposed from a template (beyond D387, asked on 28 December); the first looks; the start.
