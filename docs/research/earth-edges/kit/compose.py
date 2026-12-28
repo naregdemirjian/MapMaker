@@ -58,6 +58,17 @@ for g in U:                                           # (never over a land that 
     near = [rest[k] for k in tree.query(g, predicate='intersects')]
     isl += polys(g.difference(shapely.union_all(near)) if near else g)
 say('islands as polygons', len(isl), 'points', sum(len(g.exterior.coords) for g in isl))
+# Islands close by a shore, each with its strait, and the small ones the trace of the far north and south was too coarse for (bodies.py: made
+# from this file's own coast without them; so this runs twice).
+if os.path.exists(work + '/bodies.pkl'):
+    bodies = pickle.load(open(work + '/bodies.pkl', 'rb')); far = [p for b in bodies if b['lost'] for p in b['land']]; more = shapely.union_all(np.array([p for b in bodies if not b['lost'] for p in b['land']], dtype=object)); cut = shapely.union_all(np.array([p for b in bodies for p in b['water']], dtype=object)).difference(more)
+    for p in far: land += tiled(p)
+    parts = shapely.STRtree(polys(more) + polys(cut)); hit = lambda g: len(parts.query(g, predicate='intersects')) > 0; changed = [g for g in isl if hit(g)]; isl = [g for g in isl if not hit(g)]; n = len(changed)
+    for k, g in enumerate(L):
+        if k not in drop and hit(g): drop.add(k); changed.append(g)
+    say('islands by a shore', len(bodies) - len(far), 'small ones given back', len(far), '| pieces changed', len(changed) - n, 'and islands', n)
+    new = polys(shapely.union_all(np.array([q for g in changed for q in polys(g.difference(cut))] + polys(more), dtype=object))); rest = [L[k] for k in range(len(L)) if k not in drop]
+    isl += new
 # Where the two coasts meet (60 N, 40 S) they lie up to a kilometre or two apart: cut along the parallel, the coast would run there in
 # straight steps. So the true coast goes on beyond the parallel to the place where the two next cross: whatever only one of them has
 # as land, and lies across the parallel, is taken as the true coast has it. (Its own tiles are then made anew.)

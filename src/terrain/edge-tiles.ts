@@ -186,6 +186,30 @@ function polar(g: ElevationGrid, q: number, sin: number, cos: number): number {
 }
 const farFrom = (lat: number, edge: number): number => Math.tan(((90 - Math.abs(lat)) / 2) * RAD) / edge;
 
+/** The islands Mapterhorn has nothing of (`SeaMends.lands`) on a tile's cells, smoothly: metres, 0 where there is none; null when none lies there. */
+export function landsOver(m: SeaMends, z: number, x: number, y: number): Float32Array | null {
+  const n = 2 ** z;
+  let out: Float32Array | null = null;
+  for (const l of m.lands) {
+    const col = (i: number) => ((x + (i + 0.5) / N) / n) * 86400 - 0.5 - l.x, row = (i: number) => (90 - latOf(y + (i + 0.5) / N, z)) * 240 - 0.5 - l.y;
+    if (col(N - 1) < 1 || col(0) >= l.w - 2 || row(N - 1) < 1 || row(0) >= l.h - 2) continue;
+    out ??= F32(N * N);
+    for (let i = 0; i < N; i++) {
+      const u = col(i), v = row(i);
+      colAt[i] = Math.floor(u) - 1; spline(u - Math.floor(u), wx, 4 * i);
+      rowAt[i] = Math.floor(v) - 1; spline(v - Math.floor(v), wy, 4 * i);
+    }
+    for (let j = 0; j < N; j++) for (let i = 0, r = rowAt[j]; i < N && r >= 0 && r + 3 < l.h; i++) {
+      const c = colAt[i];
+      if (c < 0 || c + 3 >= l.w) continue;
+      let s = 0;
+      for (let q = 0; q < 4; q++) for (let p = 0, at = (r + q) * l.w + c; p < 4; p++) s += l.heights[at + p] * wx[4 * i + p] * wy[4 * j + q];
+      if (s > out[j * N + i]) out[j * N + i] = s;
+    }
+  }
+  return out;
+}
+
 // ---- Antarctica's outline ----
 
 /** The coast south of 60° S (the shipped 1:10m land): its edges on the tiles' own plane (0 to 1 each way). */
@@ -273,7 +297,7 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
   // (Which of the two says where land is: by 60° N Mapterhorn from the first row on, though the heights go over: the old tiles have
   // fjords filled there and a rim of false land along many shores. Beside a tile that keeps the old land, the nearer.)
   const by60 = theirs && lat[0] > 59.2 && !seam && !island;
-  const P = theirs && parts.parent !== 'sea' ? (parts.parent as Heights) : null, p0 = (y & 1) * N * 2 * N + (x & 1) * N;
+  const P = theirs && parts.parent !== 'sea' ? (parts.parent as Heights) : null, p0 = (y & 1) * N * 2 * N + (x & 1) * N, gap = theirs && mends ? landsOver(mends, z, x, y) : null;
   const south = theirs && lat[N - 1] < -60 ? { land: data.southLand, inner: data.southInner, in: data.coast ? landBy(data.coast, z, x, y) : null } : null;
   let wet = false;
   for (let j = 0, o = 0; j < N; j++) {
@@ -284,7 +308,8 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
       let h = gone ? -1 : 0;
       if (!theirs) { if (old >= 0.5 && !gone) h = Math.max(1, whole(old)); else if (old < -0.5 && !gone) low[o] = 1; }
       else {
-        const m = P ? P[p0 + j * 2 * N + i] : 0;
+        let m = P ? P[p0 + j * 2 * N + i] : 0;
+        if (gap && m < 0.5 && gap[o] > 0.5) m = gap[o];
         if (antarctic) {
           // Beyond 60° S land is what the outline says; its height Mapterhorn's, else the pole's file; near the pole the inner one's.
           if (antarctic.in ? antarctic.in[o] : m > 0.5) {

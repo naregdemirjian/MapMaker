@@ -23,7 +23,7 @@ const make = (t: [number, number, number], p: TileParts, d: EdgeData = none) => 
 const every = (a: ArrayLike<number>, f: (h: number, i: number, j: number) => boolean) => { for (let o = 0; o < a.length; o++) if (!f(a[o], o % N, Math.floor(o / N))) return false; return true; };
 /** Mends that are the same everywhere, but for the tiles named. */
 const mends = (depth: number, weight: number, islands: number[] = [], low: number[] = [], inland: number[] = []): SeaMends =>
-  ({ index: new Int32Array(BLOCKS_X * BLOCKS_Y), depth: new Int16Array(100).fill(depth), weight: new Uint8Array(100).fill(weight), islands: new Set(islands), low: new Set(low), inland: new Set(inland) });
+  ({ index: new Int32Array(BLOCKS_X * BLOCKS_Y), depth: new Int16Array(100).fill(depth), weight: new Uint8Array(100).fill(weight), islands: new Set(islands), low: new Set(low), inland: new Set(inland), lands: [] });
 const key8 = (t: [number, number, number]) => (t[2] >> (t[0] - 8)) * 256 + (t[1] >> (t[0] - 8));
 
 test('whose land a tile has: Mapterhorn\'s far north and south, by the date line and on the small islands; the old tiles\' elsewhere', () => {
@@ -90,6 +90,19 @@ test('a small island\'s land is Mapterhorn\'s, and goes over into the old within
   // With the tile to the west an island too, no edge there.
   const two = mends(-50, 0, [key8(isle), key8(isle) - 1]);
   assert.equal(make(isle, parts(flat(100), flat(400, 2 * N)), { ...none, mends: two })[128 * N], 400);
+});
+
+test('an island Mapterhorn has nothing of is there all the same, from its own heights; round it the sea, and nothing where Mapterhorn has land (D2002)', () => {
+  // (A cone of 900 m on cells of a quarter of a minute, 40 by 40 of them, the sea 300 m deep about it.)
+  const S = 40, lon0 = -27.3, lat0 = -56.6, heights = Int16Array.from({ length: S * S }, (_, o) => { const r = Math.hypot((o % S) - 20, (Math.floor(o / S) - 20) * 1.8) / 12; return Math.max(-300, Math.round(900 * (1 - r))); });
+  const m: SeaMends = { ...mends(-50, 0), lands: [{ x: (lon0 + 180) * 240, y: (90 - lat0) * 240, w: S, h: S, heights }] }, peak = at(9, lon0 + 20.5 / 240, lat0 - 20.5 / 240);
+  const out = make(peak, parts(flat(-1500), 'sea'), { ...none, mends: m }), top = out.reduce((a, b) => Math.max(a, b)), land = out.filter((h) => h >= 1).length;
+  assert.ok(top > 780 && top <= 900, `its top ${top} m`);
+  // (12 cells across from its middle, 6.7 down: 251 of its own cells, each 1.52 by 2.76 of the tile's.)
+  assert.ok(land > 980 && land < 1130, `${land} cells of land`);
+  assert.ok(every(out, (h) => h >= 1 || (h < 0 && !even(h))), 'and water for certain round it');
+  assert.ok(every(make(peak, parts(flat(-1500), flat(40, 2 * N)), { ...none, mends: m }), (h) => h === 40), 'where Mapterhorn has land it stands');
+  assert.ok(every(make(at(9, 10, -56.7), parts(flat(-1500), 'sea'), { ...none, mends: m }), (h) => h < 0), 'and nowhere else');
 });
 
 test('the far south\'s land is Mapterhorn\'s too, over into the old at 39.9° S; dry land below the sea stays a question for the coastline there', () => {
@@ -229,9 +242,9 @@ test('three real tiles as the reference has them: the mouths of the Ganges at 90
   const bin = (n: string) => read(`../data/terrain/${n}.bin`);
   const all: EdgeData = { mends: readSeaMends(await bin('sea-mends')), northSea: null, southSea: await bin('pole-s-sea'), southLand: await bin('pole-s-land'), southInner: null, coast: southCoast(JSON.parse(readFileSync(new URL('../data/natural-earth/ne-10m.json', import.meta.url), 'utf8'))) };
   const m = all.mends!;
-  assert.deepEqual([m.depth.length / 100, m.islands.size, m.low.size, m.inland.size], [30790, 754, 526, 350]);
+  assert.deepEqual([m.depth.length / 100, m.islands.size, m.low.size, m.inland.size, m.lands.length], [31036, 778, 526, 350, 1]);
   assert.ok([...m.inland].every((t) => m.low.has(t)));
-  assert.ok(m.depth.every((d) => d < 0 && d > -7000) && m.weight.every((w) => w < 32) && m.index.filter((b) => b >= 0).length === 30790);
+  assert.ok(m.depth.every((d) => d < 0 && d > -7000) && m.weight.every((w) => w < 32) && m.index.filter((b) => b >= 0).length === 31036);
   const places: Array<[string, [number, number, number], Array<[number, number, number]>]> = [
     ['bengal', [9, 384, 223], [[9, 384, 223], [8, 191, 111], [8, 191, 112], [8, 192, 111], [8, 192, 112]]],
     ['south-georgia', [9, 204, 348], [[9, 204, 348], [8, 101, 173], [8, 101, 174], [8, 102, 173], [8, 102, 174]]],

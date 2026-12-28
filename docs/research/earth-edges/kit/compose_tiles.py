@@ -43,7 +43,8 @@ class Mends:                                           # sea-mends.bin: depth an
     def __init__(s):
         m = sketch.grid('sea-mends').reshape(-1, 2000).astype(np.int32); t = m.ravel(); n, r = t[0] + (t[1] << 15), t[3]; k = -(-n // 200)
         cut = lambda q: q.reshape(k, 10, 200, 10).transpose(0, 2, 1, 3).reshape(-1, 10, 10)[:n]; s.depth, s.weight = cut(m[r:r + k * 10]), cut(m[r + k * 10:r + k * 20]); b = t[4:4 + 2 * n].reshape(-1, 2); s.index = np.full((1080, 2160), -1, dtype=np.int32); s.index[b[:, 1], b[:, 0]] = np.arange(n)
-        pairs = lambda a, k: (set(map(tuple, t[a:a + 2 * k].reshape(-1, 2).tolist())), a + 2 * k); s.islands, a = pairs(4 + 2 * n, t[2]); s.low, a = pairs(a + 1, t[a]); s.inland, a = pairs(a + 1, t[a])
+        pairs = lambda a, k: (set(map(tuple, t[a:a + 2 * k].reshape(-1, 2).tolist())), a + 2 * k); s.islands, a = pairs(4 + 2 * n, t[2]); s.low, a = pairs(a + 1, t[a]); s.inland, a = pairs(a + 1, t[a]); s.lands = []; c = t[a]; a += 1
+        for _ in range(c): x, x1, y, y1, w, h = t[a:a + 6]; s.lands.append((x * 240 + x1, y * 240 + y1, t[a + 6:a + 6 + w * h].reshape(h, w).astype(np.float64))); a += 6 + w * h
     def cell(s, j, i): b = s.index[np.clip(j // 10, 0, 1079), (i := i % 21600) // 10]; ok = b >= 0; b = np.maximum(b, 0); w = s.weight[b, j % 10, i % 10] * ok; return s.depth[b, j % 10, i % 10] * ok, (w & 15) / 15.0, w >= 16, ok
     def at(s, lon, lat):                               # smooth (a cubic B-spline over 4 x 4 cells: no crease shows between cells): depth, weight; and whether no land is here (the cell's own)
         u, v = (lon + 180) * 60 - 0.5, (90 - lat) * 60 - 0.5; i, j = np.floor(u).astype(int), np.floor(v).astype(int); B = lambda f: ((1 - f) ** 3 / 6, (3 * f ** 3 - 6 * f ** 2 + 4) / 6, (-3 * f ** 3 + 3 * f ** 2 + 3 * f + 1) / 6, f ** 3 / 6); bx, by = B(u - i), B(v - j); W, Z, K = np.zeros(u.shape), np.zeros(u.shape), np.zeros(u.shape)
@@ -97,6 +98,9 @@ def tile(z, x, y):
     whole = lambda land, h, low: np.where(land, np.maximum(1, np.floor(h + 0.5)), (lambda d: np.where(low, d & ~1, d | 1))(np.minimum(-1, np.floor(s + 0.5)).astype(np.int32))).astype(np.int16)
     if not true_land(z, x, y): return np.where(rims(old_land, low, none), -2, whole(old_land, mine, low)).astype(np.int16) if basin else whole(old_land, mine, low)
     t = mapterhorn(z - 1, x >> 1, y >> 1); m = np.zeros((N, N)) if t is None else t[(y & 1) * N:(y & 1) * N + N, (x & 1) * N:(x & 1) * N + N]
+    for x0, y0, q in mends().lands:                     # an island Mapterhorn has nothing of: GEBCO's heights of it, smooth (a cubic B-spline over 4 x 4 cells)
+        u, v = (np.broadcast_to(lon, (N, N)) + 180) * 240 - 0.5 - x0, (90 - np.broadcast_to(lat, (N, N))) * 240 - 0.5 - y0; ok = (u >= 1) & (v >= 1) & (u < q.shape[1] - 2) & (v < q.shape[0] - 2)
+        if ok.any(): b = np.where(ok, map_coordinates(q, [v, u], order=3, prefilter=False, mode='nearest'), 0); m = np.where((m < 0.5) & (b > 0.5), b, m)
     own = np.ones((N, N))                               # how far Mapterhorn's land stands for the old: 1 everywhere, but
     if la.max() > 59.2: own = own if seam or (z >= 8 and (x >> k, y >> k) in mends().islands) else kn        # over 1.3 degrees at 60 N,
     elif la.min() > -60 and z >= 8:                       # and over 24 cells beside a tile that keeps the old land

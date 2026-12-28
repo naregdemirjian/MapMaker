@@ -21,6 +21,8 @@ repo, w8, out = [a.rstrip('/') for a in sys.argv[1:4]]; LIMIT = float(sys.argv[4
 # Land and sea floor broken along a line one cell wide, the only ones there are (every tile looked through): a wall of 13,824 m by Yemen's coast at 14.985 N, a
 # ditch across north-west Arabia at 29.03 N (tiles of zoom 8: their land is Mapterhorn's too); and cracks of 0 m in the sea (west, south, east, north).
 BROKEN = ((163, 117), (164, 117), (153, 106), (154, 106)); CRACKS = ((50.0, 14.985, 51.02, 14.985), (-129.0, 51.99, -129.0, 52.23), (155.0, 55.03, 155.0, 56.02))
+# An island the fine heights have a hole for (Visokoi, South Sandwich Islands; bodies.py draws its outline): GEBCO's heights of it (west, south, east, north).
+LANDS = ((-27.36, -56.80, -27.04, -56.62),)
 # Flats at sea level far from it, not low enough to be found by the rule: Lake Eyre's, Sarykamysh. (Not the Rann of Kutch: beside it the marsh reaches the sea, and the list ended on a straight line.)
 FLATS = ((225, 148), (226, 148), (225, 149), (226, 149), (227, 149), (225, 150), (227, 150), (172, 94))
 W, H, TOP, n8 = 21600, 7320, 61, 256; t0 = time.time(); eight = np.ones((3, 3), dtype=bool); say = lambda *a: print(*a, round(time.time() - t0), 's', flush=True)
@@ -99,7 +101,10 @@ def main():
         r, c = i // ACROSS * B, i % ACROSS * B; s = np.s_[by[i] * B:by[i] * B + B, bx[i] * B:bx[i] * B + B]; q = zi[s].copy(); e = np.pad(w[s] > 0, 1); read = np.any([e[1 + a:11 + a, 1 + b:11 + b] for a in (-1, 0, 1) for b in (-1, 0, 1)], axis=0)
         for x in range(1, B): q[:, x] = np.where(read[:, x], q[:, x], q[:, x - 1])
         depth[r:r + B, c:c + B] = q; weight[r:r + B, c:c + B] = wi[s]
-    iy, ix = np.nonzero(isle); top = np.concatenate([[k & 0x7fff, k >> 15, len(iy), 0], np.stack([bx, by + (90 - TOP) * 60 // B], axis=1).ravel(), np.stack([ix, iy], axis=1).ravel(), [len(dry)], np.array(dry, dtype=np.int32).ravel(), [len(inland)], np.array(inland, dtype=np.int32).ravel()]).astype(np.int16)
+    lands = []
+    for x0, y0, x1, y1 in LANDS:                       # (its first column from 180 W and row from 90 N, each as whole degrees and what is over; columns, rows; then the heights, the sea round it down to -300 m)
+        c0, c1, r0, r1 = round((x0 + 180) * 240), round((x1 + 180) * 240), round((TOP - y1) * 240), round((TOP - y0) * 240); q = np.maximum(-300, np.asarray(g[r0:r1, c0:c1]).astype(np.int32)); r = r0 + (90 - TOP) * 240; lands += [[c0 // 240, c0 % 240, r // 240, r % 240, c1 - c0, r1 - r0], q.ravel()]
+    iy, ix = np.nonzero(isle); top = np.concatenate([[k & 0x7fff, k >> 15, len(iy), 0], np.stack([bx, by + (90 - TOP) * 60 // B], axis=1).ravel(), np.stack([ix, iy], axis=1).ravel(), [len(dry)], np.array(dry, dtype=np.int32).ravel(), [len(inland)], np.array(inland, dtype=np.int32).ravel(), [len(LANDS)], *lands]).astype(np.int16)
     top = np.concatenate([top, np.zeros(-len(top) % (ACROSS * B), dtype=np.int16)]).reshape(-1, ACROSS * B); top[0, 3] = len(top); m = np.concatenate([top, depth, weight]); m.astype('<i2').tofile(out); say(out, 'blocks', k, 'width', m.shape[1], 'height', m.shape[0])
     np.savez(out + '.npz', w=w, z=zi, none=none, A=A, isle=isle, sea=sea)
 if __name__ == '__main__': main()
