@@ -99,7 +99,7 @@ void main() {
   gl_Position = vec4((a_at.xy + v_p * u_big) / (0.5 * u_size) - 1.0, 0.0, 1.0);
 }`;
 /** The things in the sky, each with the lens's own softness (0.38 of a pixel) in it. */
-const SKY_FS = `#version 300 es
+export const SKY_FS = `#version 300 es
 precision highp float; precision highp int;
 flat in vec4 v_shape, v_light; flat in int v_kind; in vec2 v_p; uniform sampler2D u_through; uniform float u_gain; out vec4 o;
 vec3 galaxy(vec2 p) {

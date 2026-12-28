@@ -7,7 +7,6 @@ import type { Card6, MakeJob, Pic, Value } from './galaxy6-card.ts';
 import { LIFTED, type Lifted6, liftedValues, metJobs, sideValues, threadParts, threadValues, upTo, type Veil6 } from './galaxy6-lifted.ts';
 import type { Bare6, Made6 } from './galaxy6-making.ts';
 import type { Close6 } from './galaxy6-near.ts';
-import { RAYS_DEEP_FS } from './galaxy6-live-glsl.ts';
 import * as GLSL from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
 import { bendMost, type Own6 } from './galaxy6-own.ts';
@@ -187,26 +186,29 @@ export const threaded = (h: Held6): boolean => !!h.lifted && !h.lifted.high;
 export const THREADED = (l: Lifted6): string => `#define THREADS\n${threadParts(l)}`;
 /** The rays' program for a galaxy with tints. */
 const TINTED = '#define TINTED\n';
-/** The rays' program for this galaxy (`deep`: a moving view's), and the parts of it that this galaxy has. */
-export const raysParts = (h: Held6, deep: boolean, lifted?: Veil6 | null): string => parts(h, lifted) + (h.tint ? TINTED : '') + (deep && lifted && threaded(h) ? THREADED(h.lifted!) : '');
-export const raysText = (h: Held6, deep: boolean, lifted?: Veil6 | null): string => withParts(deep ? RAYS_DEEP_FS : GLSL.RAYS_FS, raysParts(h, deep, lifted));
-/** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures; `soft`: through the foundation alone. */
-export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic; /** (D3031) A moving view's: how deep lies what one sees there; from the side, how much dust is before some places of its way. */ deep?: Pic; before?: Pic }, o: { shift?: number; lifted?: Veil6 | null; soft?: boolean; /** (D3031) How wide a ray is (units; not given: as far as the next is off). */ wide?: number } = {}): PhotoJob {
-  const threads = !!out.deep && !!o.lifted && threaded(h), fs = raysText(h, !!out.deep, o.lifted);
-  const gl = card.gl, f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), one = 1 / FULL_LIGHT, [dim, dimIn] = dimOf(f), pink = one * look.gas * f.print.pink * dim, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
-  const values: Values = {
-    ...spaceValues(h, e, look, o.lifted), ...(o.wide ? { u_least: o.wide } : {}), ...(out.deep ? { u_long: o.lifted ? 2 : 1.4 } : {}), ...(threads ? threadValues(h.lifted!, o.wide ?? perPixel(e)) : {}), ...eyeValues(e), u_light: h.light, u_haze: h.haze, ...(h.tint ? { u_tint: h.tint } : {}), u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
+/** The parts of the rays' program that this galaxy has (`threads`: with the raised gas looked up thread by thread, a moving view's); and that program. */
+export const raysParts = (h: Held6, lifted?: Veil6 | null, threads = false): string => parts(h, lifted) + (h.tint ? TINTED : '') + (threads && lifted && threaded(h) ? THREADED(h.lifted!) : '');
+export const raysText = (h: Held6, lifted?: Veil6 | null): string => withParts(GLSL.RAYS_FS, raysParts(h, lifted));
+/** What the rays' program, and those of a moving view made from it, are given. `shift`: another start of every ray; `wide`: how wide a ray is (units; not given: as far as the next is off). */
+export function rayValues(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, o: { shift?: number; lifted?: Veil6 | null; wide?: number } = {}): Values {
+  const f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), one = 1 / FULL_LIGHT, [dim, dimIn] = dimOf(f), pink = one * look.gas * f.print.pink * dim, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
+  return {
+    ...spaceValues(h, e, look, o.lifted), ...(o.wide ? { u_least: o.wide } : {}), ...eyeValues(e), u_light: h.light, u_haze: h.haze, ...(h.tint ? { u_tint: h.tint } : {}), u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
     u_left: row(left.sooner?.old ?? [left.old]), u_less: row(left.sooner?.aged ?? [left.aged]), u_sooner: left.sooner?.law ?? [0, 1, 0],
     u_in: times(old.inner, one * dim), u_out: times(old.outer, one * dim), u_body: times(old.bulge, one * look.core * dimIn), u_heart: times(old.bulge, f.heart[0] * one * look.core * dimIn),
     ...ownValues(card, f.own), ...(f.own ? { u_ballIn: times(BALL.inner, PALER(dimIn), one * look.core * dimIn), u_ballOut: times(BALL.outer, PALER(dimIn), one * look.core * dimIn), u_haloLit: times(BALL.halo, one * look.core * dimIn), u_thick: f.own.side.thick, u_thickLit: REDDER(f.own.side.thick), u_slab: SLAB + bendMost(f.own.side) + 1.5 * (f.own.side.flare - 1) } : {}),
     u_aged: times(MIXED.aged, one * dim), u_young: times(youngLight(poorIn(f.unit)), one * dim * look.young * (left.young ?? 1)), u_thin: times(inSmall(ROSE, f.unit), pink), u_rose: times(inSmall(ROSE, f.unit), pink * f.glow), u_salmon: times(inSmall(SALMON, f.unit), pink * f.glow),
     u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [f.midDeep ?? MID_DEEP, (f.youngDeep ?? YOUNG_DEEP) * (1 + (h.lifted && o.lifted ? 1.3 * edgeOn(e) : 0)), thinDeepOf(f, e), f.knotDeep],          // (D3022, edge on: a thin bright layer of young light before the dust would show as a drawn line)
   };
+}
+/** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures; `soft`: through the foundation alone. */
+export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic }, o: { shift?: number; lifted?: Veil6 | null; soft?: boolean; wide?: number } = {}): PhotoJob {
+  const gl = card.gl, fs = raysText(h, o.lifted), values = rayValues(card, h, e, look, left, o);
   return {
     kind: o.soft ? 'soft' : 'rays', units: e.width * e.height, step: e.width, weight: 1, ready: () => card.ahead(GLSL.WHOLE_VS, fs),
     draw: (from, n) => {
       const p = card.program(GLSL.WHOLE_VS, fs);
-      intoBoth(card, out.light, out.through, ...(out.deep ? [out.deep] : []), ...(out.deep && out.before && o.lifted ? [out.before] : [])); card.use(p, values); gl.bindVertexArray(emptyOf(card));
+      intoBoth(card, out.light, out.through); card.use(p, values); gl.bindVertexArray(emptyOf(card));
       gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from / e.width, e.width, n / e.width); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
     },
   };

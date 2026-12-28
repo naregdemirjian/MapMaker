@@ -6,19 +6,18 @@ import type { Eye6 } from './galaxy6-photo.ts';
 
 /** How many pixels lie from one ray to the next: across, and up and down. */
 export type By6 = readonly [number, number];
-/** How a moving view's frame is made: how large (each way, of the picture at rest); how far its rays stand apart, seen from above and from the side (where all lies close over one another); how many single stars it has at the most. */
-export interface Pace6 { scale: number; above: By6; side: By6; stars: number }
+/** How a moving view's frame is made: how large (each way, of the picture at rest); how far its rays stand apart, seen from above and from the side (where all lies close over one another), and how many times as long as at rest they step; how many single stars it has at the most. */
+export interface Pace6 { scale: number; above: By6; side: By6; long: readonly [number, number]; stars: number }
 /**
- * From the finest on. The size is saved on last: it is what the eye misses (measured, docs/research/galaxy-look/b9: turned for a quarter of a second, a frame is 0.91 like the finished picture of its camera; with a
- * quarter of the rays and a third of the stars 0.88; four fifths as large 0.75, half as large 0.52). From the side what stands side by side lies over one another anyway: the rays may stand wide apart across, not up and down.
+ * From the finest on. The size is saved on last: it is what the eye misses. The faintest stars go first, whose light the haze has then; the rays bring only what is smooth (from above) and may stand apart (measured, docs/research/galaxy-look/b9).
  */
 export const PACES: readonly Pace6[] = [
-  { scale: 1, above: [2, 2], side: [4, 2], stars: 2e6 }, { scale: 1, above: [3, 3], side: [4, 2], stars: 1.4e6 }, { scale: 1, above: [4, 4], side: [8, 2], stars: 9e5 }, { scale: 1, above: [6, 4], side: [8, 2], stars: 6e5 },
-  { scale: 1, above: [6, 6], side: [8, 3], stars: 3.5e5 }, { scale: 1, above: [8, 8], side: [8, 4], stars: 2e5 }, { scale: 0.8, above: [6, 6], side: [8, 3], stars: 2e5 }, { scale: 0.62, above: [6, 6], side: [8, 2], stars: 2e5 }, { scale: 0.45, above: [4, 4], side: [6, 2], stars: 2e5 },
+  { scale: 1, above: [4, 4], side: [3, 2], long: [1, 1], stars: 2e6 }, { scale: 1, above: [4, 4], side: [4, 2], long: [1, 1], stars: 1.4e6 }, { scale: 1, above: [4, 4], side: [4, 2], long: [1.4, 1.5], stars: 9e5 }, { scale: 1, above: [6, 6], side: [6, 3], long: [1.4, 1.5], stars: 6e5 },
+  { scale: 1, above: [6, 6], side: [6, 3], long: [1.4, 2], stars: 3.5e5 }, { scale: 1, above: [8, 8], side: [8, 4], long: [1.4, 2], stars: 2e5 }, { scale: 0.8, above: [6, 6], side: [8, 4], long: [1.4, 2], stars: 2e5 }, { scale: 0.62, above: [6, 6], side: [6, 3], long: [1.4, 2], stars: 2e5 }, { scale: 0.45, above: [4, 4], side: [4, 2], long: [1.4, 2], stars: 2e5 },
 ];
-/** What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; fitted to 72 measurements, docs/research/galaxy-look/b9): a ray; a star; a pixel of all the rest; what every frame costs. Seen from above, and from the side. */
-const RAY = [3e-5, 8e-5] as const, STAR = 4.5e-6, PIXEL = [2.7e-6, 2.5e-6] as const, ANYWAY = [4.5, 7.5] as const;
-export const costOf = (e: Eye6, p: Pace6, stars: number, side: boolean): number => { const n = e.width * e.height * p.scale ** 2, by = side ? p.side : p.above, k = side ? 1 : 0; return ANYWAY[k] + (n / (by[0] * by[1])) * RAY[k] + Math.min(stars, p.stars) * STAR + n * PIXEL[k]; };
+/** What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; from what each part takes there, docs/research/galaxy-look/b9): a ray that steps as long as at rest; a star; a pixel of all the rest; what every frame costs. Seen from above, and from the side. */
+const RAY = [2.2e-5, 4.6e-5] as const, STAR = 7.5e-6, PIXEL = [1.9e-6, 1.4e-6] as const, ANYWAY = [4, 6] as const;
+export const costOf = (e: Eye6, p: Pace6, stars: number, side: boolean): number => { const n = e.width * e.height * p.scale ** 2, by = side ? p.side : p.above, k = side ? 1 : 0; return ANYWAY[k] + ((n / (by[0] * by[1])) * RAY[k]) / Math.sqrt(p.long[k]) + Math.min(stars, p.stars) * STAR + n * PIXEL[k]; };
 
 /** How long the card may take over a frame (ms), of the 16.7 there are: the page's own drawing wants the rest. */
 export const AIM_MS = 10.5;

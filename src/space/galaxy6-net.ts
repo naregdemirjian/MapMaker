@@ -3,15 +3,33 @@
 // space: laid over a net whose knots lie as deep as what one sees there, so that the bulge, the dust before it and the disc
 // move against each other. What lies beyond its edges is told by a small picture of all the galaxy (galaxy6-view.ts, `wide`).
 import type { Card6, Pic } from './galaxy6-card.ts';
-import { type Eye6, type Held6, intoBoth, emptyOf, leftOf, type Look6, middleOf, perPixel, type PhotoJob, raysJob, showsLifted, type V3 } from './galaxy6-photo.ts';
-import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
-import { backTo, fewOf } from './galaxy6-live.ts';
-import { DEEPLY } from './galaxy6-live-glsl.ts';
+import { type Eye6, type Held6, intoBoth, emptyOf, leftOf, type Look6, middleOf, perPixel, type PhotoJob, raysParts, rayValues, showsLifted, threaded, type V3, withParts } from './galaxy6-photo.ts';
+import { RAYS_FS, WHOLE_VS } from './galaxy6-photo-glsl.ts';
+import { threadValues } from './galaxy6-lifted.ts';
+import { fewOf } from './galaxy6-live.ts';
+import { changed } from './galaxy6-live-glsl.ts';
+import { LONGER, THREADED, THREADILY } from './galaxy6-live-light.ts';
 import { NONE } from './galaxy6-live-stars.ts';
 import { RADIUS } from './galaxy6-settings.ts';
 import { follows, placeIn } from './galaxy6-view-eye.ts';
 
 const HEAD = '#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\n';
+/** The rays, which tell besides how deep it lies what the eye follows (the dust that dims, the clouds and young stars that shine): how much of it is on a ray's way, that by its depth, and by the square of its depth (from what the camera looks at on, the way it looks). */
+const RAYS_DEEP_FS = changed(RAYS_FS, ['layout(location = 1) out vec4 o_through;', 'layout(location = 1) out vec4 o_through; layout(location = 2) out vec4 o_deep; uniform float u_long;'], ['o_light = vec4(0.0); o_through = vec4(1.0);', 'o_light = vec4(0.0); o_through = vec4(1.0); o_deep = vec4(0.0); vec3 deep = vec3(0.0);'],
+  ['    T = k0; t += ds; p = q;', '    float seen = 0.5 * (T.g - k0.g) * (l.x + l.y) * u_in.g + dot(W * (pink * u_rose + hz.x * u.z * u_young + hz.y * u.w * u_thin + 0.02 * j), vec3(1.0 / 3.0)), lies = (t + 0.5 * ds) * u_focal / far; deep += max(seen, 0.0) * vec3(1.0, lies, lies * lies); T = k0; t += ds; p = q;'],
+  ['o_through = vec4(T, 1.0);', 'o_through = vec4(T, 1.0); o_deep = vec4(deep, tau);'], THREADED, LONGER, THREADILY);
+/**
+ * How deep what the eye follows lies, for each ray (of the cell `c`, through the place `x`, the middle of its pixels): the mean
+ * over those about it, by how much of it each has met, so that all that lies together moves together; where there is nothing of it,
+ * the galaxy's plane. And how far from that it is spread; and how much there is of it.
+ */
+const DEEPLY = `uniform vec3 u_right, u_up, u_forward, u_target;
+vec3 deeply(ivec2 c, vec2 x) {
+  ivec2 n = textureSize(u_deep, 0) - 1; vec3 a = vec3(0.0); for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) a += exp(-0.4 * float(i * i + j * j)) * texelFetch(u_deep, clamp(c + ivec2(i, j), ivec2(0), n), 0).xyz;
+  vec2 p = (x - u_middle) / u_focal; vec3 d = p.x * u_right + p.y * u_up; float z = d.z + u_forward.z, q = clamp(abs(z) > 1e-6 ? -(u_target.z + u_distance * d.z) / z : 0.0, -22.0, 22.0);
+  a += 1e-4 * vec3(1.0, q, q * q); a.yz /= a.x; return vec3(a.y, sqrt(max(a.z - a.y * a.y, 0.0)), a.x);
+}
+`;
 /**
  * How deep what one sees at each knot lies, those about it asked too. A ray meets the near face of the disc's dust, but the arms, clouds and stars one follows lie in its plane: so near it (u_plane.x: units), they are taken to lie in
  * it; but for a view along the plane, which tells no place in it (between u_plane.y and u_plane.z: how much a step along the view goes up or down). And how much there is of it: 0, the empty sky.
@@ -42,6 +60,11 @@ const ACROSS = 60, LEAST = 8, EDGE = 28;
 export const NET = { plane: [0.35, 0.03, 0.12], most: 8, sky: 0.1 };
 /** Between these angles from where it was taken (degrees) a picture from near the disc's edge (`side`: the plane goes down or up so little a step) turns into a sheet that faces the eye: its depths tell of what it saw, not of what lay behind that. */
 const FLATTENS = [16, 45] as const, SIDE = 0.12;
+/** From one camera to another, as the programs take it. */
+export function backTo(now: Eye6, was: Eye6): Record<string, number | readonly number[]> {
+  const a = [was.right, was.up, was.forward], off = now.target.map((v, i) => v - was.target[i]) as unknown as V3;
+  return { u_middle: middleOf(now), u_focal: now.focal, u_distance: now.distance, u_wasMiddle: middleOf(was), u_wasSize: [was.width, was.height], u_wasFocal: was.focal, u_wasDistance: was.distance, u_turn: [now.right, now.up, now.forward].flatMap((v) => a.map((r) => dot(r, v))), u_moved: a.map((r) => dot(r, off)) };
+}
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], smooth = (a: number, b: number, x: number): number => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 /** How far apart two cameras look (degrees). */
 export const between6 = (a: Eye6, b: Eye6): number => (Math.acos(Math.min(Math.max(dot(a.forward, b.forward), -1), 1)) * 180) / Math.PI;
@@ -84,7 +107,8 @@ export class Nets6 {
     const { card } = this, { gl } = card, by = Math.max(LEAST, Math.round(e.width / ACROSS)), few = fewOf(e, [by, by], [(by - 1) / 2, (by - 1) / 2]), { width: w, height: n } = few; let f = this.few;
     if (f?.light.w !== w || f.light.h !== n) { this.letFew(); f = this.few = { light: card.pic(w, n, gl.RGBA16F, true), through: card.pic(w, n, gl.RGBA8, true), met: card.pic(w, n, gl.RGBA16F, true) }; }
     const { light, through, met } = f!, left = leftOf({ old: NONE, aged: NONE, young: h.faintest }, 0, h.facts.thrown);
-    return [raysJob(card, h, few, look, left, { light, through, deep: met }, { lifted: showsLifted(e) && h.lifted ? 'moving' : null, soft, wide: 0.25 * perPixel(few) }), {
+    const lifted = showsLifted(e) && h.lifted ? 'moving' as const : null, wide = 0.25 * perPixel(few), fs = withParts(RAYS_DEEP_FS, raysParts(h, lifted, true)), values = { ...rayValues(card, h, few, look, left, { lifted, wide }), u_long: lifted ? 2 : 1.4, ...(lifted && threaded(h) ? threadValues(h.lifted!, wide) : {}) };
+    return [{ kind: soft ? 'soft' : 'rays', units: w * n, step: w * n, weight: 1, ready: () => card.ahead(WHOLE_VS, fs), draw: () => { const p = card.program(WHOLE_VS, fs); intoBoth(card, light, through, met); card.use(p, values); gl.bindVertexArray(emptyOf(card)); gl.drawArrays(gl.TRIANGLES, 0, 3); } }, {
       kind: 'tone', units: w * n, step: w * n, weight: 10, ready: () => card.ahead(WHOLE_VS, KNOT_FS),
       draw: () => {
         const p = card.program(WHOLE_VS, KNOT_FS), pic = card.pic(w, n, gl.RGBA16F, false); card.free(this.all.get(key)?.pic); this.all.set(key, { pic, eye: e, by });

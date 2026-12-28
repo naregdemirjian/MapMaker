@@ -4,11 +4,9 @@
 // behind it; and the dust, from above, is looked up for every pixel where its ray goes through that layer. From the side,
 // where a ray lies long in the layer, it goes step by step, and the finer pieces are read from one flat map.
 import { THREADS } from './galaxy6-lifted.ts';
+import { changed, KNOTS } from './galaxy6-live-glsl.ts';
 import { WISPS } from './galaxy6-wisps.ts';
 import { PHOTO_HEAD, RAYS_FS, SPACE } from './galaxy6-photo-glsl.ts';
-
-/** A program with some places of its text changed. Each stands in it once: or the program is not the one these were written for. */
-export const changed = (src: string, ...by: Array<readonly [string, string]>): string => by.reduce((s, [a, b]) => { const i = s.indexOf(a); if (i < 0 || s.indexOf(a, i + 1) >= 0) throw new Error(`galaxy, moving view: not once in its program: ${a.slice(0, 70)}`); return s.slice(0, i) + b + s.slice(i + a.length); }, src);
 
 /** Steps so many times as long as a picture's at rest. */
 export const LONGER: readonly [string, string] = ['return min(min(n / (abs(dz) + 0.05), 2.0), 0.1 + 6.0 * max(abs(e) - 0.25, 0.0));', 'return min(min(u_long * n / (abs(dz) + 0.05), 2.0), u_long * 0.1 + 6.0 * max(abs(e) - 0.25, 0.0));'];
@@ -65,7 +63,7 @@ vec3 seen(vec3 m0, vec3 m1, vec3 m2, vec3 x) { vec3 jm = 6.0 * (m1 - m2), jb = 3
  * From above, every pixel: where its ray goes through the dust's layer, how much dust and glow it meets there (FINE: so many looks at the finer pieces along its way through them, BROAD: at the broad part's
  * wisps, at so many heights in the layer); and what the few rays saw of the smooth light, through that. u_few: the place of the first of them, how far apart they are.
  */
-export const FACE_FS = (fine: 1 | 3, broad: 3 | 5): string => `${PHOTO_HEAD}
+export const FACE_FS = (fine: 1 | 2 | 3, broad: 3 | 5, spread = 0.35): string => `${PHOTO_HEAD}
 layout(location = 0) out vec4 o; layout(location = 1) out vec4 o_through;
 uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target, u_dust, u_rose, u_salmon; uniform float u_focal, u_scale; uniform sampler2D u_m0, u_m1, u_m2; uniform vec4 u_few;
 #define GLOWS
@@ -97,7 +95,8 @@ void main() {
   { float up = d.z < 0.0 ? -1.0 : 1.0;
     ${broad === 3 ? 'for (int i = -1; i < 2; i++) { float u = float(i); vec2 q = p + b.z * u * way; all += wispAt(q, up * u); } all *= b.xw / 3.0;' : 'for (int i = -2; i < 3; i++) { float u = i == 0 ? 0.0 : i * i == 1 ? 0.5244 * float(i) : 0.65 * float(i); vec2 q = p + b.z * u * way; all += textureLod(u_wide, onMap(q), 0.0).xw * wispAt(q, up * u); } all *= 0.2;'} }
 #endif
-  { vec2 f = stands(p), q = s.xy + (f.x - s.z) * z * d.xy; ${fine === 1 ? 'all += finest(q);' : 'way *= 1.1 * f.y; all += (finest(q - way) + finest(q) + finest(q + way)) / 3.0;'} }
+  // (its looks lie as far apart as the ray is long in the threads' layer, and no less than one pixel reaches along the disc)
+  { vec2 f = stands(p), q = s.xy + (f.x - s.z) * z * d.xy; ${fine === 1 ? 'all += finest(q);' : `way *= length(vec2(${fine === 2 ? '0.8' : '1.1'} * f.y, ${fine === 2 ? spread.toFixed(3) : (1.2 * spread).toFixed(3)} * u_least)); all += ${fine === 2 ? '0.5 * (finest(q - way) + finest(q + way))' : '(finest(q - way) + finest(q) + finest(q + way)) / 3.0'};`} }
   float g = max(all.y, 0.0), dense = 0.395 * g / max(b.z, 1e-3); vec3 x = max(all.x * one, 0.0) * u_dust;
   o.rgb = seen(m0, textureLod(u_m1, k, 0.0).rgb, textureLod(u_m2, k, 0.0).rgb, x) + g * one * mix(u_rose, u_salmon, dense / (dense + 25.0)) * parts_(x); o_through = vec4(exp(-x), 1.0);
 }`;
@@ -112,21 +111,12 @@ void main() {
 }`;
 
 /** (THREADS: the raised gas is looked up thread by thread along each step, galaxy6-lifted.ts.) */
-const SHEET = 'struct Sheet { float c, z, s, c2, z2, s2;', THREADED: readonly [string, string] = [SHEET, `#ifdef THREADS\n${THREADS}#endif\n${SHEET}`];
-/**
- * Seen from the side: four places on a ray's way through the disc (o: where it passes what the camera looks at; d: which way it goes), close together where it goes through the layer the dust lies in;
- * and where it comes in and goes out. How much dust a ray has met by each of them is all a star needs to know of what lies before it.
- */
-export const KNOTS = `
-vec4 knots(vec3 o, vec3 d, out vec2 ends) {
-  float a = max(dot(d.xy, d.xy), 1e-3), c = -dot(o.xy, d.xy) / a; vec2 p = o.xy + c * d.xy; ends = c + sqrt(max(361.0 - dot(p, p), 1.0) / a) * vec2(-1.0, 1.0);
-  float z = (d.z < 0.0 ? -1.0 : 1.0) * max(abs(d.z), 1e-4); vec2 q = (vec2(-2.5, 2.5) - o.z) / z; q = vec2(min(q.x, q.y), max(q.x, q.y)); ends.x = max(ends.x, min(q.x, ends.y - 1.0)); ends.y = min(ends.y, max(q.y, ends.x + 1.0));
-  float w = min(0.3 / abs(z), 0.25 * (ends.y - ends.x)); return clamp(-o.z / z, ends.x + 1.2 * w, ends.y - 1.2 * w) + w * vec4(-1.2, -0.4, 0.4, 1.2);
-}
-`;
+const SHEET = 'struct Sheet { float c, z, s, c2, z2, s2;';
+export const THREADED: readonly [string, string] = [SHEET, `#ifdef THREADS\n${THREADS}#endif\n${SHEET}`];
+export const THREADILY: readonly [string, string] = ['rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));', '\n#ifdef THREADS\n    rho += threads(p, q - p, ds, t, over, A, B, fract(lot + 0.618034 * float(n)));\n#else\n    rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));\n#endif\n'];
 /** From the side: a ray's light (its last number: all the dust on its way), what is left of the light behind it all, and how much dust it had met by four places (KNOTS). It goes as a picture's at rest does, but begins with every ray and in every frame alike, and reads the finer pieces from the flat map. */
 export const LOW_FS = (flat: boolean): string => changed(RAYS_FS, ['layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;', `layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through; layout(location = 2) out vec4 o_before; uniform float u_long;\n${KNOTS}`],
   ['o_light = vec4(0.0); o_through = vec4(1.0);', 'o_light = vec4(0.0); o_through = vec4(1.0); vec4 before = vec4(0.0); o_before = before;'], ['  for (int n = 0; n < MOST; n++) {', '  vec2 ends; vec4 four = knots(o, d, ends);\n  for (int n = 0; n < MOST; n++) {'],
   ['    T = k0; t += ds; p = q;', '    before += rho * clamp(four - t, 0.0, ds); T = k0; t += ds; p = q;'], ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0)));', '  Y += max(P, 0.0); o_before = before; o_light = vec4(L + Y, tau);'],
-  THREADED, LONGER, ['rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));', '\n#ifdef THREADS\n    rho += threads(p, q - p, ds, t, over, A, B, fract(lot + 0.618034 * float(n)));\n#else\n    rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));\n#endif\n'],
+  THREADED, LONGER, THREADILY,
   ['  float lot = fract(float(h & 0xffffu) / 65536.0 + u_shift);', '  const float lot = 0.5;'], ...(flat ? FLATLY : []));
