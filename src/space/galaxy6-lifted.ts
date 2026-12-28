@@ -22,7 +22,7 @@ import { EXT, type Make6, RADIUS } from './galaxy6-settings.ts';
  */
 export const LIFTED = { n: 320, high: 96, side: 5.12, deep: 1.536, most: 24, top: 2.4, levels: 5 } as const;
 /** What a view's rays meet: in so many shares of their way, for so many of them at most (a larger picture's are looked up between them). `out`: how far from the galaxy's middle it is asked for; `up`: how high (the top, and the plane's warp). */
-const MET = { shares: 16, most: 1.05e6, out: 18, up: LIFTED.top + 0.25 } as const;
+export const MET = { shares: 16, most: 1.05e6, out: 18, up: LIFTED.top + 0.25 } as const;
 /** How high the fringe is for the galaxy's own number (`high`), least and most; how many places throw gas up in a galaxy whose unit is a kiloparsec, at least; how wide (units, for a `wide` of 1), how high (for `high`), how unevenly, at most; how much gas over the median place's usual column. */
 const PLACES = { low: [0.25, 1.4], many: 90, least: 16, size: 0.42, high: 2, uneven: 0.45, most: 5, much: 1.15 } as const;
 /**

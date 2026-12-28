@@ -12,16 +12,16 @@ export type By6 = readonly [number, number];
  * that go through the dust itself (`through`; null: no such ones), as they do from the side (`side`), and the smooth light's before them (`lit`); how many times as long as at rest these step, through the light and through
  * the dust; how many single stars it has at the most.
  */
-export interface Pace6 { scale: number; above: By6; through: By6 | null; side: By6; lit: By6; long: readonly [number, number]; stars: number }
+export interface Pace6 { scale: number; above: By6; through: By6 | null; side: By6; lit: readonly [By6, By6]; long: readonly [number, number]; raised: By6; look: number; stars: number }
 /**
  * From the finest on: at the first a frame is made as the picture at rest is, ray by ray. The size is saved on last: it is what the eye misses. The faintest stars go first, whose light their own picture has then (measured,
  * docs/research/galaxy-look/b9).
  */
 export const PACES: readonly Pace6[] = [
-  { scale: 1, above: [2, 2], through: [1, 1], side: [1, 1], lit: [4, 2], long: [1, 1], stars: 2e6 }, { scale: 1, above: [2, 2], through: [2, 1], side: [2, 1], lit: [4, 2], long: [1, 1], stars: 1.4e6 },
-  { scale: 1, above: [4, 2], through: null, side: [2, 1], lit: [8, 2], long: [1, 1], stars: 9e5 }, { scale: 1, above: [4, 4], through: null, side: [3, 1], lit: [8, 2], long: [1.4, 1], stars: 6e5 },
-  { scale: 1, above: [6, 6], through: null, side: [4, 1], lit: [8, 4], long: [1.4, 1], stars: 3.5e5 }, { scale: 1, above: [8, 8], through: null, side: [8, 1], lit: [8, 8], long: [1.4, 1.5], stars: 2e5 },
-  { scale: 0.8, above: [6, 6], through: null, side: [8, 1], lit: [8, 8], long: [1.4, 1.5], stars: 2e5 }, { scale: 0.62, above: [6, 6], through: null, side: [8, 1], lit: [8, 8], long: [1.4, 1.5], stars: 2e5 }, { scale: 0.45, above: [4, 4], through: null, side: [6, 1], lit: [8, 4], long: [1.4, 1.5], stars: 2e5 },
+  { scale: 1, above: [2, 2], through: [1, 1], side: [1, 1], lit: [[16, 16], [8, 2]], long: [2, 1], raised: [2, 2], look: 0.12, stars: 2e6 }, { scale: 1, above: [2, 2], through: [2, 1], side: [2, 1], lit: [[16, 16], [8, 2]], long: [2, 1], raised: [2, 2], look: 0.12, stars: 1.4e6 },
+  { scale: 1, above: [4, 2], through: null, side: [2, 1], lit: [[16, 16], [8, 2]], long: [2, 1], raised: [2, 2], look: 0.16, stars: 9e5 }, { scale: 1, above: [4, 4], through: null, side: [3, 1], lit: [[16, 16], [8, 2]], long: [2, 1], raised: [3, 3], look: 0.16, stars: 6e5 },
+  { scale: 1, above: [6, 6], through: null, side: [4, 1], lit: [[16, 16], [8, 4]], long: [2, 1], raised: [4, 4], look: 0.2, stars: 3.5e5 }, { scale: 1, above: [8, 8], through: null, side: [8, 1], lit: [[16, 16], [8, 8]], long: [2, 1.5], raised: [4, 4], look: 0.25, stars: 2e5 },
+  { scale: 0.8, above: [6, 6], through: null, side: [8, 1], lit: [[16, 16], [8, 8]], long: [2, 1.5], raised: [4, 4], look: 0.25, stars: 2e5 }, { scale: 0.62, above: [6, 6], through: null, side: [8, 1], lit: [[16, 16], [8, 8]], long: [2, 1.5], raised: [4, 4], look: 0.25, stars: 2e5 }, { scale: 0.45, above: [4, 4], through: null, side: [6, 1], lit: [[16, 16], [8, 4]], long: [2, 1.5], raised: [4, 4], look: 0.25, stars: 2e5 },
 ];
 /** What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; from what each part takes there, docs/research/galaxy-look/b9): a ray that steps as long as at rest; a star; a pixel of all the rest; what every frame costs. Seen from above, and from the side. */
 const RAY = [2.2e-5, 4.6e-5] as const, STAR = 7.5e-6, PIXEL = [1.9e-6, 1.4e-6] as const, ANYWAY = [4, 6] as const;

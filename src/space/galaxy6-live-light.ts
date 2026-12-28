@@ -3,7 +3,7 @@
 // about it is smooth. So the light is gathered by few rays, apart by how much of it lies before the dust's layer, within and
 // behind it; and the dust, from above, is looked up for every pixel where its ray goes through that layer. From the side,
 // where a ray lies long in the layer, it goes step by step, and the finer pieces are read from one flat map.
-import { THREADS, WITHIN } from './galaxy6-lifted.ts';
+import { MET, THREADS, WITHIN } from './galaxy6-lifted.ts';
 import { changed, KNOTS, NOUGHT } from './galaxy6-live-glsl.ts';
 import { WISPS } from './galaxy6-wisps.ts';
 import { PHOTO_HEAD, RAYS_FS, SHARES, SOONER, SPACE } from './galaxy6-photo-glsl.ts';
@@ -224,6 +224,34 @@ void main() {
 const SHEET = 'struct Sheet { float c, z, s, c2, z2, s2;';
 export const THREADED: readonly [string, string] = [SHEET, `#ifdef THREADS\n${THREADS}#endif\n${SHEET}`];
 export const THREADILY: readonly [string, string] = ['rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));', '\n#ifdef THREADS\n    rho += threads(p, q - p, ds, t, over, A, B, fract(lot + 0.618034 * float(n)));\n#else\n    rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));\n#endif\n'];
+/**
+ * The raised gas, seen from the side (galaxy6-lifted.ts): how much of it a ray meets in each of sixteen shares of its way (four pictures of four), as a picture at rest has it, added up by fewer rays than go through the
+ * dust; its looks lie close together near the plane, where the most of it is (u_look: how close, units).
+ */
+const THERE = THREADS.slice(THREADS.indexOf('vec2 c = heldAt('), THREADS.indexOf('    if (c.x + c.y < 2e-4) continue;')), LOOKED = THREADS.slice(THREADS.indexOf('#ifdef LAIN\n    sum += dot(c, '), THREADS.indexOf('  }\n  return u_shown.x')).replaceAll('sum += ', 'much = ');
+export const RAISED_FS = `${PHOTO_HEAD}
+layout(location = 0) out vec4 o_a; layout(location = 1) out vec4 o_b; layout(location = 2) out vec4 o_c; layout(location = 3) out vec4 o_d;
+uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target, u_shown; uniform float u_focal, u_scale, u_look; uniform sampler3D u_lifted; uniform sampler2D u_over;
+${NOUGHT}${WITHIN}${THREADS.slice(0, THREADS.indexOf('float threads('))}void main() {
+  o_a = o_b = o_c = o_d = vec4(0.0); vec2 px = gl_FragCoord.xy - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = normalize(u_forward * u_focal + v), o = u_target + v * u_scale; vec2 w = within(o, d); if (w.y <= w.x) return;
+  float l = (w.y - w.x) / ${MET.shares}.0, t = w.x, z = o.z + t * d.z - plane(o.xy + t * d.xy); const vec4 one = vec4(0.0, 1.0, 2.0, 3.0); mat4 sum = mat4(0.0);
+  for (int n = 0; n < 200; n++) {
+    float dt = min(clamp(0.3 * abs(z) / (abs(d.z) + 0.05), u_look, 8.0 * u_look), w.y - t); vec3 s = o + (t + 0.5 * dt) * d; z = s.z - plane(s.xy); ${THERE}    if (c.x + c.y > 2e-4) {
+      float much;
+${LOOKED}      vec4 a = vec4((t - w.x) / l), b = a + dt / l; for (int i = 0; i < 4; i++) { vec4 k = one + 4.0 * float(i); sum[i] += much * (clamp(b - k, 0.0, 1.0) - clamp(a - k, 0.0, 1.0)); }
+    }
+    t += dt; if (t >= w.y - 1e-4) break;
+  }
+  sum *= u_shown.x; if (nought(sum[0] + sum[1]) || nought(sum[2] + sum[3])) return; o_a = sum[0]; o_b = sum[1]; o_c = sum[2]; o_d = sum[3];
+}`;
+/** How a ray through the dust reads it: at once at its beginning (u_raisedAt: where among those rays it lies); so much of it is about as far on its way as t. */
+const RAISED = `
+#ifdef THREADS
+uniform sampler2D u_raisedA, u_raisedB, u_raisedC, u_raisedD; uniform vec4 u_raisedAt; mat4 g_raised;
+void raise(vec2 at) { vec2 k = at * u_raisedAt.xy + u_raisedAt.zw; g_raised = mat4(textureLod(u_raisedA, k, 0.0), textureLod(u_raisedB, k, 0.0), textureLod(u_raisedC, k, 0.0), textureLod(u_raisedD, k, 0.0)); }
+float raised(float t, vec2 w) { if (t < w.x || t > w.y) return 0.0; float x = clamp((t - w.x) / (w.y - w.x) * ${MET.shares}.0 - 0.5, 0.0, ${MET.shares - 1}.0); int i = min(int(x), ${MET.shares - 2}), j = i + 1; return mix(g_raised[i >> 2][i & 3], g_raised[j >> 2][j & 3], x - float(i)); }
+#endif
+`;
 /** The part of a program's text from here on up to there. */
 const cut = (src: string, from: string, to: string): string => { const i = src.indexOf(from), j = src.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`galaxy, moving view: not in its program: ${from.slice(0, 70)}`); return src.slice(i, j); };
 /** The smooth light alone, as if there were no dust, but for the heart's: how much of it a ray has met by each of the seven places, and in all (eight pictures one on another). */
@@ -240,7 +268,7 @@ export const VEIL_FS = (flat: boolean): string => changed(`${PHOTO_HEAD}
 layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through; layout(location = 2) out vec4 o_before;
 uniform vec2 u_middle, u_picture; uniform vec3 u_right, u_up, u_forward, u_target, u_dust, u_heart, u_rose, u_salmon; uniform float u_focal, u_scale, u_long, u_pixel; uniform vec4 u_old, u_deep, u_lay; uniform mediump sampler2DArray u_lit;
 #define GLOWS
-${SPACE}${cut(RAYS_FS, '#ifdef TINTED\n// (D3023)', '// the mean of the stars\' law of height')}${NOUGHT}${KNOTS}${PLACES}${THINLY('')}
+${SPACE}${cut(RAYS_FS, '#ifdef TINTED\n// (D3023)', '// the mean of the stars\' law of height')}${NOUGHT}${KNOTS}${PLACES}${THINLY('')}${RAISED}
 #ifdef OWN
 uniform float u_slab;
 #endif
@@ -273,12 +301,23 @@ void main() {
   const float lot = 0.5; vec3 T = vec3(1.0), P = vec3(0.0), p = o + t * d; float tau = 0.0, w = plane(p.xy); vec4 before = vec4(0.0); vec2 ends; vec4 four = knots(o, d, ends); Sheet a = sheet(p.xy, p.z); float e = p.z - a.z, e2 = p.z - a.z2;
 #ifdef LIFTED
   vec2 over = within(o, d);
+#ifdef THREADS
+  raise(gl_FragCoord.xy);
+#endif
 #endif
 #ifdef CLOSE
   vec2 al = along(d.z);
 #endif
   for (int n = 0; n < 160; n++) {
     float ds = min(min(stride(a, e, e2, d.z), 0.25 * length(vec3(p.xy, p.z / 0.75)) + 0.03), t1 - t + 1e-3);
+    // (a steep ray goes straight to the dust's layer, and no farther than through it)
+    if (abs(d.z) > 0.25) {
+      float gap = abs(e) - 3.2 * a.s, to = e * d.z;
+#ifdef CLOSE
+      gap = min(gap, abs(e2) - 3.2 * a.s2); if (e * e2 < 0.0) to = 0.0;
+#endif
+      if (gap > 0.0) { if (to > 0.0) break; if (to < 0.0) ds = min(max(ds, 0.9 * gap / abs(d.z)), t1 - t + 1e-3); }
+    }
 #if defined(OWN) && defined(LIFTED)
     if (t < over.y && t + ds > over.x) ds = min(ds, 0.5);
 #endif
@@ -288,7 +327,7 @@ void main() {
 #else
     const float fl = 1.0;
 #endif
-${changed(cut(RAYS_FS, '    float s = 0.5 * (a.s + g.s); vec4 u = bell(', '    tau += rho * ds;'), ['vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, fl * u_deep.xyz));', 'vec4 u = vec4(bell(e, f, s));'], [THREADILY[0], `float bare = rho;${THREADILY[1]}if (nought(vec4(rho))) rho = bare;`])}
+${changed(cut(RAYS_FS, '    float s = 0.5 * (a.s + g.s); vec4 u = bell(', '    tau += rho * ds;'), ['vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, fl * u_deep.xyz));', 'vec4 u = vec4(bell(e, f, s));'], [THREADILY[0], '\n#ifdef THREADS\n    rho += raised(t + 0.5 * ds, over);\n#else\n    rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));\n#endif\n'])}
     tau += rho * ds; before += rho * clamp(four - t, 0.0, ds); vec3 k0 = exp(-max(tau, 0.0) * u_dust), W = 0.5 * (T + k0); t += ds; vec4 r = clamp((t - k1) * n1, 0.0, 1.0); vec2 r_ = clamp((t - k2.xy) * n2, 0.0, 1.0); L += grey(W) * (D1 * (r - r1) + D2 * (r_ - r2)); r1 = r; r2 = r_;
     if (heart) { vec4 x = 0.5 * area((t - te) * en); L.rgb += W * dot(eh, x - x1) * u_heart; x1 = x; }
 #ifdef TINTED
@@ -299,4 +338,4 @@ ${changed(cut(RAYS_FS, '    float s = 0.5 * (a.s + g.s); vec4 u = bell(', '    t
   }
   L += grey(T) * (all - c6 + D1 * (1.0 - r1) + D2 * (1.0 - r2)); if (heart) L.rgb += T * dot(eh, 0.5 - x1) * u_heart; L += grey(max(P, 0.0));
   if (nought(L) || nought(vec4(T, tau)) || nought(before)) return; o_light = L; o_through = vec4(T, tau); o_before = before;
-}`, THREADED, LONGER, ...(flat ? FLATLY : []));
+}`, LONGER, ...(flat ? FLATLY : []));
