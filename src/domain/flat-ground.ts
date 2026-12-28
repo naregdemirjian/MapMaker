@@ -4,7 +4,7 @@
 // downhill, lakes that fill to a level.
 import { World, Tx } from '../world-model/world.ts';
 import type { FlatTileRow, RowDiff } from '../world-model/schema.ts';
-import { FLAT_TILE, flatOf, groundGrid, yearShown, type CellRect, type FlatGround, type FlatSettings, type GroundGrid } from './flat.ts';
+import { FLAT_TILE, flatOf, groundGrid, seaNow, yearShown, type CellRect, type FlatGround, type FlatSettings, type GroundGrid } from './flat.ts';
 import { worldSettings } from '../world-model/world-settings.ts';
 import { coarseField, surfaceField } from './flat-surface.ts';
 import { keptHeightAt } from './flat-grown.ts';
@@ -959,62 +959,8 @@ export function spotHeights(hs: Heights, reach: number, most = 60): Array<{ x: n
 
 // ------------------------------------------------------------------------------------------------ water on the ground
 
-/**
- * The way water runs from a place to the sea or the map's edge (plan metres). The whole ground is flooded inwards from
- * the edge and the sea, the lowest first (a priority flood): each cell learns the neighbour the water reached it
- * from, which is its lowest way out, so water runs straight downhill, fills a hollow to its lowest rim and spills
- * over it, and crosses a flat by the shortest way. The way is then followed from the place. Smoothed and thinned.
- */
-export function downhill(hs: Heights, x: number, y: number, sea: number): number[] {
-  const n = hs.cols, rows = hs.rows, N = n * rows;
-  let c = Math.round(cellX(hs, x)), r = Math.round(cellY(hs, y));
-  c = Math.max(0, Math.min(n - 1, c)); r = Math.max(0, Math.min(rows - 1, r));
-  const start = r * n + c;
-  if (hs.h[start] < sea) return [];
-  const next = new Int32Array(N).fill(-1), seen = new Uint8Array(N);
-  // A binary heap of cells by water level, the first come first where levels are equal (across a flat the way is short).
-  let size = 0, seq = 0;
-  let heapI = new Int32Array(4096), heapK = new Float64Array(4096), heapS = new Float64Array(4096);
-  const less = (a: number, b: number) => heapK[a] < heapK[b] || (heapK[a] === heapK[b] && heapS[a] < heapS[b]);
-  const swap = (a: number, b: number) => { const i = heapI[a], k = heapK[a], q = heapS[a]; heapI[a] = heapI[b]; heapK[a] = heapK[b]; heapS[a] = heapS[b]; heapI[b] = i; heapK[b] = k; heapS[b] = q; };
-  const push = (i: number, k: number) => {
-    if (size === heapI.length) { const L = heapI.length * 2, a = new Int32Array(L), b = new Float64Array(L), q = new Float64Array(L); a.set(heapI); b.set(heapK); q.set(heapS); heapI = a; heapK = b; heapS = q; }
-    let j = size++; heapI[j] = i; heapK[j] = k; heapS[j] = seq++;
-    while (j > 0) { const p = (j - 1) >> 1; if (!less(j, p)) break; swap(j, p); j = p; }
-  };
-  const pop = () => {
-    const top = heapI[0], k = heapK[0];
-    size--;
-    if (size > 0) { heapI[0] = heapI[size]; heapK[0] = heapK[size]; heapS[0] = heapS[size]; let j = 0; for (;;) { const a = 2 * j + 1, b = a + 1; let m = j; if (a < size && less(a, m)) m = a; if (b < size && less(b, m)) m = b; if (m === j) break; swap(j, m); j = m; } }
-    return [top, k] as const;
-  };
-  // The outlets: the sea and the map's edge.
-  for (let i = 0; i < N; i++) {
-    const ci = i % n, ri = (i - ci) / n;
-    if (hs.h[i] < sea || ci === 0 || ri === 0 || ci === n - 1 || ri === rows - 1) { seen[i] = 1; push(i, hs.h[i]); }
-  }
-  while (size > 0 && !seen[start]) {
-    const [i, level] = pop();
-    const ci = i % n, ri = (i - ci) / n;
-    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-      if (!dr && !dc) continue;
-      const cc = ci + dc, rr = ri + dr;
-      if (cc < 0 || rr < 0 || cc >= n || rr >= rows) continue;
-      const j = rr * n + cc;
-      if (seen[j]) continue;
-      seen[j] = 1; next[j] = i;
-      push(j, Math.max(level, hs.h[j]));
-    }
-  }
-  const path: number[] = [];
-  for (let i = start, k = 0; i >= 0 && k < N; i = next[i], k++) {
-    const ci = i % n;
-    path.push(planX(hs, ci), planY(hs, (i - ci) / n));
-    if (i !== start && hs.h[i] < sea) break;
-  }
-  if (path.length < 4) return [];
-  return simplify(smoothLine(path, 4), hs.cell * 0.5);
-}
+/** (D8070) The way water runs from a place, and rivers that end in the map's waters: `flat-river.ts`. */
+export { downhill } from './flat-river.ts';
 
 /** A line smoothed by averaging each point with its neighbours (`passes` times; ends kept). */
 export function smoothLine(p: number[], passes: number): number[] {
@@ -1243,7 +1189,8 @@ function bedInto(hs: Heights, h: Float32Array, t: Water, sea: number, tol: numbe
   }
   return b < 0 ? null : [a, d0, b, d1];
 }
-const waterTol = (f: Pick<FlatSettings, 'width' | 'height' | 'ground'>) => Math.max(1, heightScale(f) / 150);
+/** How far a lake or river may miss the ground before it is said, metres of height: a 150th of the heights the map's colours run to, 1 m at least. */
+export const waterTol = (f: Pick<FlatSettings, 'width' | 'height' | 'ground'>) => Math.max(1, heightScale(f) / 150);
 /**
  * (D8060) After a stroke that changed the cells of `box` (`was`: the ground before it, `h`: after it): the lakes and
  * rivers it touched that no longer fit the ground, or fit it worse than before, have the ground fitted to them in `h`.
@@ -1268,6 +1215,19 @@ function waterBeds(f: FlatSettings, was: Heights, h: Float32Array, box: CellBox,
     }
   }
   return out;
+}
+/**
+ * (D8071) The ground for a river that has just found its way: where it would have to climb out of a hollow by more than it
+ * may, its bed is cut through the rise, as for a river under a stroke. `cut`: the valley already cut along it. Null:
+ * nothing of the ground changes.
+ */
+export function riverBed(world: World, spaceId: string, t: Water, cut: { h: Float32Array; box: CellBox; hs: Heights } | null = null): { h: Float32Array; box: CellBox; hs: Heights } | null {
+  const hs = cut?.hs ?? heightsOf(world, spaceId), f = flatOf(world.get('map_space', spaceId));
+  if (!hs || !f?.ground) return cut;
+  const tol = waterTol(f), sea = seaNow(f.ground), h = cut?.h ?? new Float32Array(hs.h);
+  let box = cut?.box ?? null, now: Heights = { ...hs, h: new Float32Array(h) };
+  for (let pass = 0; pass < 3 && misfitOf(now, t, sea).by > tol; pass++) { const b = bedInto(now, h, t, sea, tol); if (!b) break; box = over(box, b); now = { ...hs, h: new Float32Array(h) }; }
+  return box ? { h, box, hs } : null;
 }
 /**
  * (D8011) The lakes and rivers the ground does not fit: a lake with ground inside it standing above its water (it
