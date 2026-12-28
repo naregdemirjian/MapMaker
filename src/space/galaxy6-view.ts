@@ -518,7 +518,15 @@ export class View6 {
     const own = `now ${this.kindOf(r, eye).kind}`, first = asks ? (this.known.has(own) ? [] : [small()]) : left;
     if (first.length) { for (const e of first) for (const k of [0, 2]) draw(e, { ...PACES[k], stars: 2e5 }); if (asks) this.known.add(own); else for (const e of left) this.known.add(this.kindOf(r, e).kind); }
     // (timed is only a card that is known to have done all it had: Way6.sent; one known to be quick from its first frame on: it wakes with that)
-    else if (idle) { const at = pacer.trial(this.counted(r, eye), whole), way = (this.way ??= new Way6(gl, pacer)), e = eyeAt(eye, PACES[at].scale), from = performance.now(); if (pacer.known) { draw(e, PACES[at]); way.beside(); } draw(e, PACES[at]); draw(e, PACES[at]); way.sent(-2 * this.counted(r, eye)(at), from, whole); this.leave(); return again(); }
+    // (and those timed are given to it once that one is done: beside it they seemed three times as quick as they are where the page heard late that it was done, GitHub's Mac at two pixels to a point)
+    else if (idle) {
+      const at = pacer.trial(this.counted(r, eye), whole), way = (this.way ??= new Way6(gl, pacer)), e = eyeAt(eye, PACES[at].scale);
+      const timed = (): void => {
+        if (way.many() > 0) { this.trying = setTimeout(timed, 2); return; } if (this.galaxy !== g || g.now !== r || !this.still || this.job || g.lent || gl.isContextLost()) return again();
+        const from = performance.now(); draw(e, PACES[at]); draw(e, PACES[at]); way.sent(-2 * this.counted(r, eye)(at), from, whole); this.leave(); again();
+      };
+      if (pacer.known) { draw(e, PACES[at]); way.beside(); this.leave(); } return timed();
+    }
     this.laidOut = mark6(gl); gl.flush(); this.leave(); return again(first.length ? READY_MS : EARLY_MS);
   }
   private known = new Set<string>(); private trying: ReturnType<typeof setTimeout> | undefined; private laidOut: WebGLSync | null = null;

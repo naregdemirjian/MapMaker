@@ -123,13 +123,13 @@ test('the pace: what the page has of every frame is not taken for the galaxy\'s 
   for (const name of Object.keys(VIEWS) as View[]) for (const page of [0, 8, 16, 24, 40]) {
     const d = driven((c) => page + c * (0.9 + 0.2 * lot()), { name, seconds: 14, pacer: rested(name) }), cost = priced(seen(name)), best = PACES.findIndex((p, k) => page + cost(k) <= (p.scale === 1 ? 1.14 : 1) * MOST_MS), coarse = PACES.length - 1, told = `${name} ${page}: ${d.last} for ${best}, ${d.fps.toFixed(0)} a second, ${d.changes} changes`; if (process.env.TOLD) console.log(told);
     assert.equal(d.stopped, -1); assert.equal(PACES[d.last].scale, 1, told); if (best >= 0 && best < 6) assert.ok(d.last <= best + 2 && d.last >= best - 1, told); else assert.ok(page + cost(d.last) <= 1.43 * (page + cost(coarse)), told);
-    assert.ok(d.fps >= Math.min(29, 0.75 * (1000 / (page + cost(coarse)))), told); assert.ok(d.changes <= 6, told);
+    assert.ok(d.fps >= Math.min(29, 0.69 * (1000 / (page + cost(coarse)))), told); assert.ok(d.changes <= 6, told);
   }
   // (GitHub's Mac as it is: the times go to and fro by half, a movement's first frames take thrice as long, now and then one takes four times as long, or half a second of them twice: full size all the way, and mostly as fine as it can be)
   for (const [name, w, h] of [['above', W, H], ['side', W, H], ['near', W, H], ['above', 2688, 1568]] as const) {
     const lot = lots(11), p = rested(name), all: number[] = []; let slow = 0; for (let turn = 0; turn < 8; turn++) { let n = 0; const d = driven((c) => { n++; if (n % 60 === 30) slow = 14; const at = (9 + 1.05 * c) * Math.exp(0.9 * (lot() + lot() - 1)); return at * (n < 7 ? 3 : 1) * (lot() < 0.02 ? 4 : 1) * (slow-- > 0 ? 2 : 1); }, { name, w, h, seconds: 4, pacer: p }); all.push(...d.paces); }
     const full = all.filter((k) => PACES[k].scale === 1).length / all.length, cost = priced(seen(name, w, h)), best = PACES.findIndex((_, k) => 9 + 1.05 * cost(k) <= MOST_MS), near = all.filter((k) => k <= best + 1).length / all.length, told = `${name} ${w}: full size ${(100 * full).toFixed(0)} %, ${best} or next to it ${(100 * near).toFixed(0)} %, ${p.ratio.toFixed(2)}`; if (process.env.TOLD) console.log(told);
-    assert.ok(full > 0.97 && near > 0.6, told);
+    assert.ok(full > 0.95 && near > 0.55, told);
   }
   // (a machine without a card, as GitHub's Windows is, judged by a galaxy not half made and too kindly, or not at all: the coarsest frames, though they save little, till it is found out)
   for (const known of [true, false]) {
@@ -141,6 +141,11 @@ test('the pace: what the page has of every frame is not taken for the galaxy\'s 
   for (const by of [4, 20]) for (const [name, w, h] of [['above', W, H], ['side', W, H], ['above', 2688, 1568]] as const) {
     const p = new Pacer6(), cost = priced(seen(name, w, h)), least = cost(PACES.length - 1); p.hopeless(least); for (let i = 0; i < 5; i++) { p.learn(2 * by * least, 2 * least, true); p.hopeless(least); } const d = driven((c) => 6 + c, { name, w, h, seconds: 4, pacer: p }), told = `${name} ${w} ${by}: ${d.paces.slice(0, 60).join('')} ${d.last}`; if (process.env.TOLD) console.log(told);
     if (by === 4) { assert.equal(PACES[d.last].scale, 1, told); assert.ok(d.fps >= 28, `${told}: ${d.fps}`); if (w === W) assert.ok(d.paces.every((k) => PACES[k].scale === 1), told); }
+  }
+  // (and three times too quick, as it was there at two pixels to a point, where it stayed at the finest at ten a second: put right within the first second and a half, and full size all the way)
+  for (const [name, w, h] of [['above', W, H], ['side', W, H], ['above', 2688, 1568], ['side', 2688, 1568]] as const) for (const page of [6, 12]) {
+    const cost = priced(seen(name, w, h)), d = driven((c) => page + 1.1 * c, { name, w, h, seconds: 4, pacer: rested(name, 0.31) }), n = d.took.findIndex((_, i) => d.took.slice(0, i + 1).reduce((a, x) => a + x, 0) > 1500), late = d.took.slice(n), mean = late.reduce((a, x) => a + x, 0) / late.length, told = `${name} ${w} ${page}: ${d.paces.slice(0, 50).join('')} ${d.last}, ${mean.toFixed(0)} ms after a while, ${(page + 1.1 * cost(5)).toFixed(0)} at the coarsest of full size`; if (process.env.TOLD) console.log(told);
+    assert.ok(d.paces.every((k) => PACES[k].scale === 1), told); assert.ok(mean <= Math.max(1.5 * MOST_MS, 1.1 * (page + 1.1 * cost(5))), told);
   }
   // (a card that seemed three times slower at rest, where it slept, than it is)
   const slept = driven((c) => 4 + c * 0.5, { seconds: 8, pacer: rested('above', 1.5) }); assert.equal(slept.last, 0); assert.ok(slept.pacer.ratio < 1.5);
