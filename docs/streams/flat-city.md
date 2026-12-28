@@ -42,6 +42,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   taught steps T4 to T6 is the list in D8025: **put it in those steps' briefs.**
 - **28 December 2026, 14:23 UTC**: L1 judged from its pictures and accepted; **step L2 (a map of any size) started in
   its own session** (brief `briefs/L2-any-size.md`); T2 (the Town tool) still under way in its own.
+- **28 December 2026, 14:50 UTC**: T2 (the Town tool) judged from its pictures and accepted; **step T6 (big cities)
+  started in its own session** (brief `briefs/T6-big-cities.md`, with D8025's list in it).
 
 - **Towns track**: step T1 (the builder) built on 28 December (D8030 to D8032). **In the app**: Fill's panel
   has "On the land": the area is built by the town builder on the real ground (main streets found over the
