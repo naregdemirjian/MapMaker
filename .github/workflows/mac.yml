@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # (D3031) How the new galaxies move, on the Mac's own graphics (Metal), and how they did before that step: a quarter of an hour.
+  # (D3031, D3033) How the new galaxies move, on the Mac's own graphics (Metal), with one pixel and with two to a point: a quarter of an hour.
   galaxy:
     if: github.event_name == 'workflow_dispatch' && inputs.check == 'galaxy'
     runs-on: macos-latest
@@ -52,13 +52,14 @@ jobs:
           B9_ANGLE: metal
           B9_DPR: 2
           B9_KEEP: 40
-      - name: Where the page stands still as it moves
+      - name: Whether every number of a moving view is one, and where not, why
         if: ${{ !cancelled() }}
-        timeout-minutes: 4
-        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-why above,low,side,close
+        timeout-minutes: 8
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/moving.ts e2e/output/b9-holes new,new2,milkyway low,side whole 1916x1118
         env:
           B9_ANGLE: metal
-          B9_PROFILE: 1
+          B9_QUICK: -3
+          B9_HOLES: 60
       - name: Keep the times and the pictures
         if: always()
         uses: actions/upload-artifact@v4
