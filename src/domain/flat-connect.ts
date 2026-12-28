@@ -19,6 +19,8 @@ export interface ConnectAsk {
   width?: number;
   /** Which way: 0 the cheapest, 1 the next that keeps away from it, and so on. */
   alt: number;
+  /** (D8038) How finely the ground is read: so many cells in all (absent: 50,000); a city's many short stretches need few. */
+  cells?: number;
 }
 /** What of the map the way is found over. */
 export interface ConnectGround { hs: Heights | null; wet(x: number, y: number): boolean; built(x: number, y: number): boolean; bounds: BBox }
@@ -50,7 +52,7 @@ export function connectWay(g: ConnectGround, points: readonly number[], ask: Con
   if (n < 2) return null;
   const box = connectBox(points, g.bounds), W = box[2] - box[0], H = box[3] - box[1];
   if (!(W > 0) || !(H > 0)) return null;
-  const cell = Math.max(2, Math.sqrt((W * H) / 50000)), cols = Math.max(2, Math.ceil(W / cell) + 1), rows = Math.max(2, Math.ceil(H / cell) + 1), N = cols * rows;
+  const cell = Math.max(2, Math.sqrt((W * H) / (ask.cells ?? 50000))), cols = Math.max(2, Math.ceil(W / cell) + 1), rows = Math.max(2, Math.ceil(H / cell) + 1), N = cols * rows;
   const cx = (c: number) => box[0] + c * cell, cy = (r: number) => box[1] + r * cell;
   const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1], DD = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
   const hs = g.hs, hgt = new Float32Array(N), base = new Float32Array(N), wetc = new Uint8Array(N);
