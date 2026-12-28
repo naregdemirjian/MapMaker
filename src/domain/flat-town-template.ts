@@ -28,10 +28,10 @@ export interface TownTemplate {
 }
 /** The app's own: common real kinds, as starting points (D387, D388); the modern ones first (the user, 28 December). */
 export const TEMPLATES: ReadonlyArray<TownTemplate & { id: TemplateId }> = [
-  { id: 'round', name: 'City round a centre', hint: 'Towers, then blocks round courtyards, row houses, gardens', usual: 24000, least: 3000, most: 100000 },
-  { id: 'port', name: 'Port city', hint: 'A harbour on the nearest water, the centre behind it', usual: 20000, least: 3000, most: 100000 },
-  { id: 'grid', name: 'City on a grid', hint: 'Straight main roads both ways, towers in the middle', usual: 24000, least: 3000, most: 100000 },
-  { id: 'centres', name: 'City of several centres', hint: 'One great centre, four to six small ones, motorways between', usual: 40000, least: 25000, most: 120000 },
+  { id: 'round', name: 'City round a centre', hint: 'Towers, courtyard blocks, row houses, gardens', usual: 24000, least: 3000, most: 100000 },
+  { id: 'port', name: 'Port city', hint: 'A harbour on the nearest water, the centre behind', usual: 20000, least: 3000, most: 100000 },
+  { id: 'grid', name: 'City on a grid', hint: 'Straight main roads, towers in the middle', usual: 24000, least: 3000, most: 100000 },
+  { id: 'centres', name: 'City of several centres', hint: 'One great, four to six small, motorways between', usual: 40000, least: 25000, most: 120000 },
   { id: 'river', name: 'City along a river', hint: 'Long, on both banks of the nearest river', usual: 20000, least: 3000, most: 100000 },
   { id: 'village', name: 'Village', hint: 'Small houses on lanes, gardens round them', usual: 700, least: 250, most: 3000, old: true },
   { id: 'port-town', name: 'Port town', hint: 'An old town at the water\'s edge', usual: 1800, least: 600, most: 8000, old: true },
@@ -426,7 +426,7 @@ function ways(id: TemplateId, list: District[], rnd: Rnd, across: number, cores:
   // (How far each reaches is moved by the roll, by the side, and a little by each district's own lot.)
   const k1 = 0.33 + 0.08 * rnd(), k2 = 0.6 + 0.1 * rnd(), side = (d: District, w: (th: number) => number, by: number, lot = 0.1) => by * w(d.th) + lot * (d.lot - 0.5);
   if (id === 'village' || id === 'port-town' || id === 'hill-town') {
-    const in1 = id === 'village' ? 0.3 : id === 'hill-town' ? 0.5 : 0.42;
+    const in1 = id === 'village' ? 0.52 : id === 'hill-town' ? 0.5 : 0.42;
     for (const d of list) {
       const u = d.u;
       if (id === 'village') d.kind = d === first || u < in1 + side(d, A, 0.12) ? 'lanes' : 'rest';
@@ -477,7 +477,8 @@ function roads(id: TemplateId, long: number, rnd: Rnd, L: Lay, cx: number, cy: n
     for (let i = 0; i < L.N; i++) if (city[i]) far.push(shore[i]);
     far.sort((a, b) => a - b);
     const deep = far[Math.floor(0.9 * far.length)] ?? 0;
-    if (deep < 1e8) { const apart = near(Math.max(n.apart, deep / 9), 0.1); return { id: 'shore', numbers: { ...n, apart, follow: Math.max(3, Math.min(10, Math.round(deep / apart))), wideAt: whole(2, 3), cross: near(n.cross, 0.15) } }; }
+    // (All of them main roads, farther apart: with one wide one alone the borders of the centre and the harbour, wide too, were what was seen from afar.)
+    if (deep < 1e8) { const apart = near(Math.max(1.7 * n.apart, deep / 7), 0.1); return { id: 'shore', numbers: { ...n, apart, follow: Math.max(2, Math.min(8, Math.round(deep / apart))), wideAt: 0, cross: near(1.25 * apart, 0.15) } }; }
   }
   if (rnd() < 0.65 && id === 'round') { const n = layoutForCity('rings', long); return { id: 'rings', numbers: { ...n, spokes: whole(6, 10), apart: near(n.apart, 0.12), turn: turn(180), bends: 10 * whole(3, 8) } }; }
   const n = layoutForCity('grown', long);
