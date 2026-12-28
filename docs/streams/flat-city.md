@@ -33,13 +33,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   steps is the store for later). **The user's priorities: modern and future cities first, old towns second, land
   third.** Good enough is the mark; nothing put back from "Left for later". **Two sessions side by side**, each
   step a fresh session with a brief in `docs/research/flat-maps/land-and-towns/briefs/`: the towns track (T1, T2,
-  T6, T5, T4, T7; decisions D8030 to D8049) and the look and land track (T3, L1, L2, L3; D8050 to D8069). The
+  T6, T5, T4, T7; decisions D8030 to D8049, then D8080 to D8119) and the look and land track (T3, L1, L2, L3; D8050 to D8079). The
   user allowed the most able model for the hardest step (T1) on 28 December; it runs at `xhigh`, not the `max`
   named before, because usage is short and the mark is "good enough". The other track runs on the second model.
   **If usage ends, carry on from the two bullets below.**
 - **28 December 2026, D8025: six example cities made and sent** (`trials/examples/`, scripts in `kit/examples/`):
   what a hand draws, what the builder makes, the moves counted, and four real edits of a built city. What they
   taught steps T4 to T6 is the list in D8025: **put it in those steps' briefs.**
+- **28 December 2026, 14:23 UTC**: L1 judged from its pictures and accepted; **step L2 (a map of any size) started in
+  its own session** (brief `briefs/L2-any-size.md`); T2 (the Town tool) still under way in its own.
 
 - **Towns track**: step T1 (the builder) built on 28 December (D8030 to D8032). **In the app**: Fill's panel
   has "On the land": the area is built by the town builder on the real ground (main streets found over the
