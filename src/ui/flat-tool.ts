@@ -750,10 +750,7 @@ export function flatUp(view: View, p: Pt): boolean {
     const st = liveStroke;
     liveStroke = null;
     showStroke(store.world!, store.spaceId, null);
-    if (st) {
-      store.execute((w) => { const r = commitStroke(w, store.spaceId, st, st.fit ? watersHere(w) : []); lastStroke = keepLive(store.spaceId, st, r.diffs); return r; });
-      store.notify();
-    }
+    if (st) store.execute((w) => { const r = commitStroke(w, store.spaceId, st, st.fit ? watersHere(w) : []); lastStroke = keepLive(store.spaceId, st, r.diffs); return r; });
   } else if (d.kind === 'box') {
     const a = d.from, b = q;
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) {
@@ -983,10 +980,13 @@ const watersHere = (w: World) => thingsOf(w, store.spaceId).filter((t) => t.kind
 
 /** (D8061) The last fitted stroke of Land or Sea: the panel's numbers form it again until the next stroke or another tool. */
 let lastStroke: KeptStroke | null = null;
-/** The numbers of the last stroke as it stands on the map (null: none can be formed again). */
+/** The numbers of the last stroke as it stands on the map (null: none can be formed again; one out of view is left alone). */
 export function lastForm(): FormAsk | null {
   const k = lastStroke, g = store.flatTool.ground;
-  return k && store.world && k.spaceId === store.spaceId && store.tool === 'build' && store.flatTool.step === 'ground' && g.mode === 'brush' && g.brush === k.st.o.brush && g.fit !== false ? standing(store.world, k) : null;
+  if (!k || !store.world || k.spaceId !== store.spaceId || store.tool !== 'build' || store.flatTool.step !== 'ground' || g.mode !== 'brush' || g.brush !== k.st.o.brush || g.fit === false) return null;
+  const { hs, box: b } = k.st, v = seen?.box;
+  if (v && b && (hs.x0 + b[0] * hs.cell > v[2] || hs.x0 + (b[2] + 1) * hs.cell < v[0] || hs.y0 - b[1] * hs.cell < v[1] || hs.y0 - (b[3] + 1) * hs.cell > v[3])) return null;
+  return standing(store.world, k);
 }
 /** The form being shown while a number is changed (nothing of it kept yet), and what is asked of it for the next frame. */
 let shaping: { k: KeptStroke; to: Partial<FormAsk> | null; frame: number } | null = null;
@@ -1014,10 +1014,10 @@ export function keepShaped(): void {
   store.execute((w) => keepForm(w, k, watersHere(w)));
   redraw();
 }
-/** (D8063) What the view shows, for the size of the ground's brush; the panel is told when that size steps. */
+/** (D8063) What the view shows, for the size of the ground's brush; the panel is told when that size steps, or the last stroke goes out of view. */
 let seen: Seen | null = null, brushShown = '';
 export const groundSeen = (): Seen | null => seen;
-const seenIn = (view: View): Seen => { const mpp = metresPerPx(view); return { w: view.width * mpp, h: view.height * mpp, mpp }; };
+const seenIn = (view: View): Seen => { const mpp = metresPerPx(view); return { w: view.width * mpp, h: view.height * mpp, mpp, box: nearOf(view)?.box }; };
 /** (D8006) The draft being finished was drawn free hand (already rounded). */
 let freeHand = false;
 /** A line thinned to the points that carry its shape (Douglas and Peucker's way; `tol` metres). */
@@ -2098,7 +2098,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   }
   // The ground brush.
   if (store.tool === 'build' && store.flatTool.step === 'ground' && store.flatTool.ground.mode === 'brush') {
-    const b = groundBrushNow(store.flatTool.ground, here.f, seen), size = `${b.radius}:${b.strength}`;
+    const b = groundBrushNow(store.flatTool.ground, here.f, seen), size = `${b.radius}:${b.strength}:${lastForm() ? 1 : 0}`;
     if (size !== brushShown) { brushShown = size; setTimeout(() => store.notify(), 0); }
     if (cursor) {
       const s = toScreen(view, cursor[0], cursor[1]), r = (liveStroke?.o.radius ?? b.radius) / mpp;
