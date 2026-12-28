@@ -162,7 +162,7 @@ export function levelsOf(g: FitGround, R: number, brush: 'valley' | 'plain'): Le
   return { step, cols, rows, mean, off };
 }
 /** A coarse grid's numbers at each cell of a box. */
-function overBox(l: Levels, a: Float32Array, box: CellBox): Float32Array {
+export function overBox(l: Pick<Levels, 'step' | 'cols' | 'rows'>, a: Float32Array, box: CellBox): Float32Array {
   const w = box[2] - box[0] + 1, n = box[3] - box[1] + 1, v = new Float32Array(w * n);
   coarseField({ cols: l.cols, rows: l.rows, cell: l.step, x0: 0, y0: 0, h: a }, box[0] + 0.5, -(box[1] + 0.5), 1, w, n, { v, sx: null, sy: null });
   return v;

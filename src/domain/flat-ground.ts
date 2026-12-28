@@ -4,7 +4,7 @@
 // downhill, lakes that fill to a level.
 import { World, Tx } from '../world-model/world.ts';
 import type { FlatTileRow, RowDiff } from '../world-model/schema.ts';
-import { FLAT_TILE, flatOf, groundGrid, seaNow, yearShown, type CellRect, type FlatGround, type FlatSettings, type GroundGrid } from './flat.ts';
+import { FLAT_TILE, flatOf, groundGrid, seaNow, thingsOf, yearShown, type CellRect, type FlatGround, type FlatSettings, type GroundGrid } from './flat.ts';
 import { worldSettings } from '../world-model/world-settings.ts';
 import { coarseField, surfaceField } from './flat-surface.ts';
 import { keptHeightAt } from './flat-grown.ts';
@@ -330,11 +330,12 @@ export function heightAt(hs: Heights, x: number, y: number): number {
 
 // ------------------------------------------------------------------------------------------------ sculpting
 
-export type GroundBrush = 'land' | 'sea' | 'ridge' | 'hills' | 'valley' | 'plain' | 'raise' | 'lower' | 'smooth' | 'flatten' | 'roughen' | 'terrace';
+export type GroundBrush = 'land' | 'sea' | 'lake' | 'ridge' | 'hills' | 'valley' | 'plain' | 'raise' | 'lower' | 'smooth' | 'flatten' | 'roughen' | 'terrace';
 export const GROUND_BRUSHES: Array<{ id: GroundBrush; name: string; hint: string }> = [
   // (D8007, D8008) Brushes that build land along the stroke.
   { id: 'land', name: 'Land', hint: 'Paint land: it rises from the sea along your stroke, with hills and a shore that fit the land around' },
   { id: 'sea', name: 'Sea', hint: 'Paint sea: it comes in along your stroke, over the low land first, and the shore follows the land around' },
+  { id: 'lake', name: 'Lake', hint: 'Paint a lake: the land sinks under your stroke, the shore follows the land, and a river runs out of it' },
   { id: 'ridge', name: 'Mountain range', hint: 'Draw its line: a range rises along it, its crest as high as Height, its spurs running out into the land around' },
   { id: 'hills', name: 'Hills', hint: 'Paint hills: they rise along your stroke and run out into the land around' },
   { id: 'valley', name: 'Valley', hint: 'Draw its line: a valley is cut along it, its floor falling to the lower end, its sides the land beside it' },
@@ -349,7 +350,7 @@ export const GROUND_BRUSHES: Array<{ id: GroundBrush; name: string; hint: string
 
 /** A smooth fall-off from the middle of a brush (1) to its edge (0). */
 const fall = (d: number) => (d >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d));
-export type StrokeAsk = { brush: GroundBrush; radius: number; strength: number; interval?: number; seed?: number; from?: number | null; rough?: number; detail?: number; /** (D8058, D8072) The brushes of `FIT_BRUSHES`: fitted to the land around (`flat-fit.ts`); left out: the plain cut along the brush's edge, as before. */ fit?: boolean };
+export type StrokeAsk = { brush: GroundBrush; radius: number; strength: number; interval?: number; seed?: number; from?: number | null; rough?: number; detail?: number; /** (D8074) Lake: the lakes there are. */ lakes?: ReadonlyArray<{ id: string; geom: number[] }>; /** (D8058, D8072) The brushes of `FIT_BRUSHES`: fitted to the land around (`flat-fit.ts`); left out: the plain cut along the brush's edge, as before. */ fit?: boolean };
 /** (D8058) The roughness a fitted stroke has when none is set. */
 export const FIT_ROUGH = 0.5;
 /**
@@ -402,7 +403,7 @@ export function beginStroke(world: World, spaceId: string, o: StrokeAsk, near?: 
   // (D8058) A stroke that fits the land around: the same land on the map's cells and on finer ones (`at`: the window's place).
   const ready = (g: Heights, at: [number, number, number], fine?: GroundStroke['fine']): GroundStroke => {
     const h = new Float32Array(g.h), n = kind ? 0 : h.length;
-    const fit = kind ? beginFit({ cols: g.cols, rows: g.rows, cell: g.cell, h: g.h, sea, at, long }, { brush: kind, radius: o.radius, height: o.strength, rough: Math.max(0, Math.min(1, o.rough ?? FIT_ROUGH)), seed: o.seed ?? 7 }, h) : undefined;
+    const fit = kind ? beginFit({ cols: g.cols, rows: g.rows, cell: g.cell, h: g.h, sea, at, long, ...(kind === 'lake' && o.lakes?.length ? { old: lakesIn(g, o.lakes), oldLevel: o.lakes.map((l) => lakeLevel(g, l.geom)) } : {}) }, { brush: kind, radius: o.radius, height: o.strength, rough: Math.max(0, Math.min(1, o.rough ?? FIT_ROUGH)), seed: o.seed ?? 7 }, h) : undefined;
     return { hs: g, h, W: new Float32Array(n), D: new Float32Array(n).fill(1e9), o, last: null, first: null, moved: false, box: null, flatTo: 0, sea, n: 0, ...(fine ? { fine } : {}), ...(fit ? { fit } : {}) };
   };
   const C0 = hs.c0 ?? 0, R0 = hs.r0 ?? 0;
@@ -432,6 +433,12 @@ export function beginStroke(world: World, spaceId: string, o: StrokeAsk, near?: 
     }
   }
   return ready(hs, [C0, R0, 1]);
+}
+/** The lakes on a ground's cells: each cell's, counted from 1. */
+function lakesIn(g: Heights, lakes: ReadonlyArray<{ geom: number[] }>): Uint16Array {
+  const out = new Uint16Array(g.cols * g.rows);
+  lakes.forEach((l, k) => { if (l.geom.length >= 6) eachInRing(g, l.geom, true, (c, r) => { out[r * g.cols + c] = k + 1; }); });
+  return out;
 }
 /** A brush under this many cells in radius, seen from near (a cell this many pixels wide and more), makes a fine stroke (D8017). */
 export const FINE_BRUSH = 4, FINE_NEAR = 6;
@@ -547,7 +554,7 @@ export function writeStroke(tx: Tx, spaceId: string, st: GroundStroke, waters: r
   // (D8017) Where a wide brush levels, smooths or paints land or sea, the finer heights under it go with the old shape.
   if ((o.from ?? null) === null && fades(o.brush)) fadeFine(tx, spaceId, st, st.hs, 1, 0, 0);
 }
-const fades = (b: GroundBrush): boolean => b === 'land' || b === 'sea' || b === 'valley' || b === 'plain' || b === 'flatten' || b === 'smooth' || b === 'terrace';
+const fades = (b: GroundBrush): boolean => b === 'land' || b === 'sea' || b === 'lake' || b === 'valley' || b === 'plain' || b === 'flatten' || b === 'smooth' || b === 'terrace';
 function putFine(tx: Tx, spaceId: string, f: number, i: number, j: number, d: Float32Array): void {
   const sid = fineSpace(spaceId, f);
   if (d.some((v) => v !== 0)) put(tx, sid, i, j, d);
@@ -1119,14 +1126,18 @@ export function carveAlong(world: World, spaceId: string, line: number[], depth:
 const misfitCache = new WeakMap<World, { key: string; spaceId: string; out: Misfit[] }>();
 /** A lake or river the ground no longer fits: where, and by how many metres. */
 export interface Misfit { id: string; kind: 'lake' | 'river'; at: [number, number]; by: number }
-export type Water = { id: string; kind: string; geom: number[]; props: Record<string, unknown> };
+export type Water = { id: string; kind: string; geom: number[]; props: Record<string, unknown>; /** (D8074) A river: the height of the water it runs into: its bed goes no lower. */ least?: number };
 const ringHas = (g: number[], x: number, y: number): boolean => {
   let inside = false;
   for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) if ((g[i + 1] > y) !== (g[j + 1] > y) && x < ((g[j] - g[i]) * (y - g[i + 1])) / (g[j + 1] - g[i + 1]) + g[i]) inside = !inside;
   return inside;
 };
-/** A lake's water level: the lowest ground along its shore. */
-function lakeLevel(hs: Heights, g: number[]): number { let lo = Infinity; for (let i = 0; i < g.length; i += 2) lo = Math.min(lo, heightAt(hs, g[i], g[i + 1])); return lo; }
+/** A lake's water level: the lowest ground along its shore (D8074: where the map's edge cuts it, that is no shore). */
+export function lakeLevel(hs: Heights, g: readonly number[]): number {
+  let lo = Infinity, all = Infinity;
+  for (let i = 0; i < g.length; i += 2) { const z = heightAt(hs, g[i], g[i + 1]), c = cellX(hs, g[i]), r = cellY(hs, g[i + 1]); if (z < all) all = z; if (z < lo && c >= 0 && r >= 0 && c <= hs.cols - 1 && r <= hs.rows - 1) lo = z; }
+  return lo < Infinity ? lo : all;
+}
 /** The cells of a ring's box, at most some 60 each way when only looked at (`all`: every cell). */
 function eachInRing(hs: Heights, g: number[], all: boolean, f: (c: number, r: number) => void): void {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -1179,7 +1190,7 @@ function bedInto(hs: Heights, h: Float32Array, t: Water, sea: number, tol: numbe
     const st = riverSteps(hs, t.geom, sea), rc = Math.max(2, (Number(t.props.mouth ?? 12) * 2) / hs.cell);
     let floor = Infinity;
     for (let i = 0; i < st.length; i += 2) {
-      floor = Math.min(floor, heightAt(hs, st[i], st[i + 1]));
+      floor = Math.max(t.least ?? -Infinity, Math.min(floor, heightAt(hs, st[i], st[i + 1])));
       const cx = cellX(hs, st[i]), cy = cellY(hs, st[i + 1]);
       for (let r = Math.max(0, Math.floor(cy - rc)); r <= Math.min(hs.rows - 1, Math.ceil(cy + rc)); r++) for (let c = Math.max(0, Math.floor(cx - rc)); c <= Math.min(n - 1, Math.ceil(cx + rc)); c++) {
         const d = Math.hypot(c - cx, r - cy) / rc;
@@ -1218,6 +1229,24 @@ function waterBeds(f: FlatSettings, was: Heights, h: Float32Array, box: CellBox,
   }
   return out;
 }
+/** (D8074) The hollows on a river's way that lie lower than the lake it runs into, filled up to its water as rivers fill them (all but level; nothing where one is open to the sea). Gives the cells changed. */
+function fillHollows(hs: Heights, h: Float32Array, t: Water, lake: number[], sea: number, tol: number): CellBox | null {
+  const n = hs.cols, least = t.least!, st = riverSteps(hs, t.geom, sea), seen = new Uint8Array(h.length), stack: number[] = [], all: number[] = [];
+  eachInRing(hs, lake, true, (c, r) => { seen[r * n + c] = 1; });
+  for (let i = 0; i < st.length; i += 2) {
+    const c = Math.max(0, Math.min(n - 1, Math.round(cellX(hs, st[i])))), r = Math.max(0, Math.min(hs.rows - 1, Math.round(cellY(hs, st[i + 1])))), k = r * n + c;
+    if (!seen[k] && h[k] < least) { seen[k] = 1; stack.push(k); }
+  }
+  let box: CellBox | null = null;
+  while (stack.length) {
+    const i = stack.pop()!, c = i % n, r = (i - c) / n;
+    if (h[i] < sea || all.length > 0.1 * h.length) return null;
+    all.push(i); box = over(box, [c, r, c, r]);
+    for (const j of [c > 0 ? i - 1 : -1, c < n - 1 ? i + 1 : -1, i - n, i + n]) if (j >= 0 && j < h.length && !seen[j] && h[j] < least) { seen[j] = 1; stack.push(j); }
+  }
+  for (const i of all) h[i] = least - Math.min(0.4 * tol, 0.1 * (least - h[i]));
+  return box;
+}
 /**
  * (D8071) The ground for a river that has just found its way: where it would have to climb out of a hollow by more than it
  * may, its bed is cut through the rise, as for a river under a stroke. `cut`: the valley already cut along it. Null:
@@ -1228,6 +1257,15 @@ export function riverBed(world: World, spaceId: string, t: Water, cut: { h: Floa
   if (!hs || !f?.ground) return cut;
   const tol = waterTol(f), sea = seaNow(f.ground), h = cut?.h ?? new Float32Array(hs.h);
   let box = cut?.box ?? null, now: Heights = { ...hs, h: new Float32Array(h) };
+  // (Into a lake it runs down to the water, not to the lake's bed, which would open its shore.)
+  if (t.kind === 'river') {
+    const ex = t.geom[t.geom.length - 2], ey = t.geom[t.geom.length - 1], lake = thingsOf(world, spaceId).find((l) => l.kind === 'lake' && l.geom.length >= 6 && ringHas(l.geom, ex, ey));
+    if (lake) {
+      t = { ...t, least: lakeLevel(hs, lake.geom) };
+      const filled = misfitOf(now, t, sea).by > tol ? fillHollows(now, h, t, lake.geom, sea, tol) : null;
+      if (filled) { box = over(box, filled); now = { ...hs, h: new Float32Array(h) }; }
+    }
+  }
   for (let pass = 0; pass < 3 && misfitOf(now, t, sea).by > tol; pass++) { const b = bedInto(now, h, t, sea, tol); if (!b) break; box = over(box, b); now = { ...hs, h: new Float32Array(h) }; }
   return box ? { h, box, hs } : null;
 }

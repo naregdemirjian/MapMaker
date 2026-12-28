@@ -20,7 +20,7 @@ export interface KeptStroke {
 }
 const askOf = (st: GroundStroke): FormAsk => { const { height, rough, seed } = st.fit!.o; return { height, rough, seed }; };
 /** What a stroke of each brush made, for the step's name. */
-const FORMED: Record<FitBrush, string> = { land: 'painted land', sea: 'painted sea', ridge: 'mountain range', hills: 'hills', valley: 'valley', plain: 'plain' };
+const FORMED: Record<FitBrush, string> = { land: 'painted land', sea: 'painted sea', ridge: 'mountain range', hills: 'hills', valley: 'valley', plain: 'plain', lake: 'lake' };
 /** How many forms are told apart after Undo (their rows are kept in memory). */
 const FORMS = 24;
 

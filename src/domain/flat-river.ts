@@ -11,7 +11,7 @@
 // found again there on the finest.
 // Plain functions: `riverGround` alone reads the project.
 import type { World } from '../world-model/world.ts';
-import { cellX, cellY, heightAt, heightsOf, waterTol, type Heights } from './flat-ground.ts';
+import { cellX, cellY, heightAt, heightsOf, lakeLevel, waterTol, type Heights } from './flat-ground.ts';
 import { surfaceField } from './flat-surface.ts';
 import { FLAT_TILE, flatIn, flatOf, frameOf, thingsOf, yearShown } from './flat.ts';
 import { chaikin } from './flat-things.ts';
@@ -42,13 +42,13 @@ const LAND = 0, SEA = 1, LAKE = 2, RIVER = 3, EDGE = 4, WALL = 5, EXIT = 6;
 type Grid = Pick<Heights, 'cols' | 'rows' | 'cell' | 'x0' | 'y0' | 'h'>;
 interface Cells { g: Grid; what: Uint8Array; who: Int32Array }
 
-const inRing = (g: readonly number[], x: number, y: number): boolean => {
+export const inRing = (g: readonly number[], x: number, y: number): boolean => {
   let inside = false;
   for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) if ((g[i + 1] > y) !== (g[j + 1] > y) && x < ((g[j] - g[i]) * (y - g[i + 1])) / (g[j + 1] - g[i + 1]) + g[i]) inside = !inside;
   return inside;
 };
 /** The place of a line (a ring with `closed`) nearest to a place. */
-function nearest(g: readonly number[], x: number, y: number, closed = false): { x: number; y: number; d: number } {
+export function nearest(g: readonly number[], x: number, y: number, closed = false): { x: number; y: number; d: number } {
   let best = { x: g[0], y: g[1], d: Infinity };
   const n = g.length / 2;
   for (let i = 0; i < (closed ? n : n - 1); i++) {
@@ -96,7 +96,7 @@ function cellsOf(r: RiverGround, g: Grid, rivers: ReadonlyArray<number[]>): Cell
 }
 
 /** The lowest first: cells by the height the water stands at. */
-class Heap {
+export class Heap {
   private i = new Int32Array(8192); private k = new Float64Array(8192); size = 0;
   push(i: number, k: number): void {
     if (this.size === this.i.length) { const a = new Int32Array(this.size * 2), b = new Float64Array(this.size * 2); a.set(this.i); b.set(this.k); this.i = a; this.k = b; }
@@ -163,7 +163,7 @@ function wayOut(r: RiverGround, q: Cells, starts: Uint8Array, seed: number): Int
     if (t === SEA) { source(i, r.sea - r.tol); continue; }
     const k = q.who[i];
     let level = lakeLevels.get(k);
-    if (level === undefined) { level = Infinity; const L = r.lakes[k].geom; for (let j = 0; j < L.length; j += 2) level = Math.min(level, heightAt(r.hs, L[j], L[j + 1])); lakeLevels.set(k, level); }
+    if (level === undefined) { level = lakeLevel(r.hs, r.lakes[k].geom); lakeLevels.set(k, level); }
     source(i, level);
   }
   let start = -1;

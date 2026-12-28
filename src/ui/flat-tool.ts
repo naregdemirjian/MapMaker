@@ -29,6 +29,7 @@ import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
 import { riverGround, riverWay } from '../domain/flat-river.ts';
 import { layoutNumbersFor, rememberStep, groundBrushNow, groundFits, type Seen } from './flat-tool-state.ts';
+import { keepLake, lakeShore } from '../domain/flat-lake.ts';
 import { keepLive, keepForm, reshape, standing, type KeptStroke, type FormAsk } from '../domain/flat-reform.ts';
 import type { BuildStep } from '../domain/flat.ts';
 import { thingsInBox, thingsByIds, transformThings, transformed, type Xf, copyThings, boxOfThings, stampById, stampThings, placeStamp, stampOf, type Stamp } from '../domain/flat-stamps.ts';
@@ -467,7 +468,7 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
         // (D8013) The stroke is applied as it is drawn, like paint; kept as one step when the button is let go.
         // (D8061) Its numbers are the ones the panel shows, and the stroke before is settled.
         const g = tool.ground, gb = groundBrushNow(g, here.f, seenIn(view)), fit = groundFits(g), form = lastForm();
-        liveStroke = beginStroke(store.world!, store.spaceId, { brush: g.brush, radius: gb.radius, strength: gb.own && form ? form.height : gb.strength, rough: form?.rough ?? g.rough ?? (fit ? FIT_ROUGH : undefined), detail: g.detail, interval: here.f.ground?.interval || undefined, seed: form?.seed ?? g.seed, from: workYear(), fit }, nearOf(view));
+        liveStroke = beginStroke(store.world!, store.spaceId, { brush: g.brush, radius: gb.radius, strength: gb.own && form ? form.height : gb.strength, rough: form?.rough ?? g.rough ?? (fit ? FIT_ROUGH : undefined), detail: g.detail, interval: here.f.ground?.interval || undefined, seed: form?.seed ?? g.seed, from: workYear(), fit, ...(g.brush === 'lake' ? { lakes: watersHere(store.world!).filter((t) => t.kind === 'lake' && t.props.locked !== true) } : {}) }, nearOf(view));
         lastStroke = null;
         if (liveStroke) showStroke(store.world!, store.spaceId, liveStroke, strokeTo(liveStroke, q));
         drag = { kind: 'stroke', points: [q] }; redraw();
@@ -765,7 +766,10 @@ export function flatUp(view: View, p: Pt): boolean {
     const st = liveStroke;
     liveStroke = null;
     showStroke(store.world!, store.spaceId, null);
-    if (st) store.execute((w) => { const r = commitStroke(w, store.spaceId, st, st.fit ? watersHere(w) : []); lastStroke = keepLive(store.spaceId, st, r.diffs); return r; });
+    if (st?.o.brush === 'lake') {
+      // (D8074) The lake, its ground and its river: one step.
+      if (store.execute((w) => keepLake(w, store.spaceId, st, { waters: watersHere(w), widths: riverWidths(), onto: (things) => onLevel(w, things) })) === null) tell('No lake here: its water would run into the sea. Paint farther from the shore, or use Sea.', 'info');
+    } else if (st) store.execute((w) => { const r = commitStroke(w, store.spaceId, st, st.fit ? watersHere(w) : []); lastStroke = keepLive(store.spaceId, st, r.diffs); return r; });
   } else if (d.kind === 'box') {
     const a = d.from, b = q;
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) {
@@ -2122,6 +2126,14 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   }
   // The ground brush.
   if (store.tool === 'build' && store.flatTool.step === 'ground' && store.flatTool.ground.mode === 'brush') {
+    // (D8074) A lake being painted: its water.
+    const shore = liveStroke && lakeShore(liveStroke);
+    if (shore) {
+      const pal = paletteOf(store.world, here.f);
+      ctx.beginPath();
+      for (let i = 0; i < shore.length; i += 2) { const sc = toScreen(view, shore[i], shore[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+      ctx.closePath(); ctx.fillStyle = pal.water; ctx.fill(); ctx.strokeStyle = pal.bank; ctx.lineWidth = 1.1; ctx.stroke();
+    }
     const b = groundBrushNow(store.flatTool.ground, here.f, seen), size = `${b.radius}:${b.strength}:${lastForm() ? 1 : 0}`;
     if (size !== brushShown) { brushShown = size; setTimeout(() => store.notify(), 0); }
     if (cursor) {

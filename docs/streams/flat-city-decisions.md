@@ -741,6 +741,13 @@ almost makes it look like it was originally [there]". The brief: `briefs/L3-more
   never rises towards the lower end, lies under the lowest ground it crosses, and the deeper under the land the higher that
   stands over the end; the sides are the land beside it drawn down to the floor, with ravines; nothing is raised. *Plain*:
   the relief about the land's broad level is made as small as asked; that level stays, the sea and the shore too.
+- **D8074, Lake**, a brush beside Sea (`flat-lake.ts`). The land sinks under the stroke to a level of the lake's own, a
+  little under the lowest place of its rim, found from the sunk ground itself: so the shore is a height line of the land,
+  and the water stands nowhere over the land beside it. A river runs out of it as D8070 finds it, unless one does. A
+  river that lay there ends at the shore and runs on from it, both parts with its name, width and layer; one that is
+  locked is left. Painted on, a lake grows and stays that lake; where the new land is lower, its water and the land about
+  its old shore go down with it. Where the water would only run into the sea, nothing is made and the software says so.
+  Ground, lake and rivers are one Undo. Its last stroke is not formed again by the numbers ("Another one" is off).
 
 ## D8038 to D8043: whole modern cities, step T6 (28 December 2026)
 

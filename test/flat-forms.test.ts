@@ -94,7 +94,7 @@ test('one Undo each; the last stroke is formed again with other numbers; the pla
     const r = commitStroke(w, id, st), k = keepLive(id, st, r.diffs)!, first = rows();
     assert.ok(k && standing(w, k)); assert.notEqual(first, before);
     reshape(k, { height: 40 }); const again = keepForm(w, k);
-    assert.match(again.label, { ridge: /mountain range/, hills: /hills/, valley: /valley/, plain: /plain/, sea: /sea/, land: /land/ }[brush]);
+    assert.match(again.label, { ridge: /mountain range/, hills: /hills/, valley: /valley/, plain: /plain/, sea: /sea/, land: /land/, lake: /lake/ }[brush]);
     assert.notEqual(rows(), first); assert.equal(standing(w, k)!.height, 40);
     w.applyDiffs(invertDiffs(again.diffs)); assert.equal(rows(), first, 'the form before'); assert.equal(standing(w, k)!.height, 80);
     w.applyDiffs(invertDiffs(r.diffs)); assert.equal(rows(), before, 'the ground before'); assert.equal(standing(w, k), null);

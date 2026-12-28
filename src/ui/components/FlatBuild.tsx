@@ -481,6 +481,7 @@ function WaterFit({ spaceId }: { spaceId: string }) {
  */
 const FIT_HEIGHT: Partial<Record<FlatToolState['ground']['brush'], [string, string]>> = {
   sea: ['Depth', 'How deep the sea is along your stroke'], land: ['Height', 'How high the hills are'], ridge: ['Height', 'How high the crest stands over the land that was there'], hills: ['Height', 'How high the hills stand over the land that was there'],
+  lake: ['Depth', 'How deep the lake is'],
   valley: ['Depth', 'How deep the valley lies under the land beside it, where that is high'], plain: ['Relief left', 'How high the hills left on the plain are'],
 };
 function FitNumbers({ f, gb, set }: { f: FlatSettings; gb: ReturnType<typeof groundBrushNow>; set: (patch: Partial<FlatToolState['ground']>) => void }) {

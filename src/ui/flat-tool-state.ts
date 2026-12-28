@@ -125,7 +125,7 @@ export function homeStep(step: BuildStep): BuildStep {
 }
 
 /** (D8072) How high the fitted brushes open, beside what a stroke of Raise adds on a map of the size; those not named here open as Land and Sea do. */
-const OWN_HEIGHT: Partial<Record<GroundBrush, number>> = { ridge: 4, hills: 1.6, valley: 1.5, plain: 0.2 };
+const OWN_HEIGHT: Partial<Record<GroundBrush, number>> = { ridge: 4, hills: 1.6, valley: 1.5, plain: 0.2, lake: 0.5 };
 /** Whether the ground's brush fits what it makes to the land around. */
 export const groundFits = (g: Pick<FlatToolState['ground'], 'brush' | 'fit'>): boolean => FIT_BRUSHES.includes(g.brush) && (g.fit !== false || FIT_ONLY.includes(g.brush));
 /** Whose own height a number typed now is (`strengthOf`). */
