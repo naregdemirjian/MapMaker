@@ -5,7 +5,14 @@ import { invertDiffs } from '../src/world-model/schema.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import { NEG_INF } from '../src/core-time/index.ts';
 import { flatOf, frameOf, createFlatPlan, addThings, thingsOf, thingCount, planOf, lonLatOfPlan, radiusOf, type FlatSettings } from '../src/domain/flat.ts';
-import { heightsOf, heightAt, sculptGround } from '../src/domain/flat-ground.ts';
+import { heightsOf, heightAt, sculptGround, spotHeights, waterMisfits } from '../src/domain/flat-ground.ts';
+import { fineWindow } from '../src/domain/flat-grown.ts';
+import { createFlatStart } from '../src/domain/flat-starts.ts';
+import { startOf, startFrom, createFromStart } from '../src/domain/flat-pack.ts';
+import { flatGltf } from '../src/domain/flat-3d.ts';
+import { townTried } from '../src/domain/flat-town-map.ts';
+import { townDefaults } from '../src/domain/flat-town.ts';
+import { fillTemplate } from '../src/domain/flat-fill.ts';
 import { resizeFlat, frameSized, withRect, carriedCamera, outsideOf, outsideWords, trimFlat, type Frame } from '../src/domain/flat-size.ts';
 import { surfaceField } from '../src/domain/flat-surface.ts';
 import * as cmd from '../src/domain/commands.ts';
@@ -164,4 +171,35 @@ test('what lies outside a smaller frame is told, and Trim takes it out in one st
   assert.equal(heightAt(heightsOf(w, id)!, 2900, -1400), f(w, id).ground!.base, 'the hill that lay outside is gone');
   w.applyDiffs(invertDiffs(grown.diffs)); w.applyDiffs(invertDiffs(r.diffs));
   assert.ok(kept(w) === had && thingCount(w, id) === before, 'one Undo brings all of it back');
+});
+
+test('a map grown past its cells works as before: its waters fit, a town is built the same, a start saved from it and its 3D model are the same map', () => {
+  const w = new World(); cmd.seedProject(w, 'Flat');
+  const id = createFlatStart(w, { name: 'Open', width: 5000, height: 4000 }, 'open', 11).result, now = () => f(w, id);
+  const lake = thingsOf(w, id).find((t) => t.kind === 'river')!, waters = () => thingsOf(w, id).filter((t) => t.kind === 'river' || t.kind === 'lake').map((t) => ({ id: t.id, kind: t.kind, geom: t.geom, name: t.name, props: t.props }));
+  assert.ok(lake);
+  const part = [-600, 700, 300, 700, 300, 1400, -600, 1400], build = () => JSON.stringify((() => { const m = townTried(w, id, part, fillTemplate('courts').recipe, townDefaults('courts'), 3); return [m.streets, m.buildings]; })());
+  const misfits = waterMisfits(w, id, waters() as never).map((m) => m.id).sort(), town = build();
+  assert.ok(town.length > 20000);
+  resizeFlat(w, id, [-2500, -30000, 57500, 2000], { land: 'same' });
+  assert.ok(now().ground!.finer, 'its cells are larger now');
+  assert.deepEqual(waterMisfits(w, id, waters() as never).map((m) => m.id).sort(), misfits, 'the waters fit as they did');
+  assert.ok(build() === town, 'the same town on the same ground');
+  const hs = heightsOf(w, id)!;
+  const tops = spotHeights(hs, 60);
+  assert.ok(tops.length > 0);
+  for (const p of tops) assert.ok(Math.abs(heightAt(hs, p.x, p.y) - p.h) < 1e-6);
+  // Saved as a start and made again: to one side of where it began, past the first size.
+  const start = startFrom(JSON.parse(JSON.stringify(startOf(w, id))))!, id2 = createFromStart(w, { name: 'Again' }, start).result, hs2 = heightsOf(w, id2)!;
+  assert.deepEqual(frameOf(f(w, id2)), frameOf(now()));
+  assert.deepEqual(f(w, id2).ground, now().ground);
+  assert.ok(Math.max(...frameOf(now()).map(Math.abs)) <= radiusOf(w.get('map_space', id2)) * Math.tan(5 * Math.PI / 180) * 1.001, 'the hidden globe reaches as far');
+  for (let k = 0; k < 200; k++) { const x = -2400 + (k * 971) % 59000, y = 1900 - (k * 613) % 31000; assert.equal(heightAt(hs2, x, y), heightAt(hs, x, y)); }
+  // The model's ground: in the frame, and for a part of the old land as fine as it was.
+  const box: [number, number, number, number] = [-600, 700, 300, 1400], glb = flatGltf(w, id, null, box);
+  assert.ok(glb);
+  const win = fineWindow(hs, box);
+  assert.ok(win.cell < hs.cell && win.cols * win.cell > 900);
+  for (let k = 0; k < 100; k++) { const x = -550 + (k * 97) % 800, y = 750 + (k * 61) % 600; assert.ok(Math.abs(heightAt(win, x, y) - heightAt(hs, x, y)) < 1e-3); }
+  assert.equal(fineWindow(hs, [40000, -20000, 41000, -19000]), hs, 'far from the old land: the ground itself');
 });

@@ -6,6 +6,7 @@
 import type { World } from '../world-model/world.ts';
 import { flatOf, frameOf, flatIn, eachThingIn, shownThing, standsIn, type Thing } from './flat.ts';
 import { heightsOf, heightAt, planX, planY, type Heights } from './flat-ground.ts';
+import { fineWindow } from './flat-grown.ts';
 import { useKinds, roadClass, coverOf, buildingClass, heightOf, levelOf } from './flat-kinds.ts';
 import { riverOutline, densify } from './flat-things.ts';
 
@@ -180,12 +181,14 @@ export function flatGltf(world: World, spaceId: string, year: number | null, box
   });
   // The ground, from its heights (thinned to at most GROUND_MOST along the longer side), and the sea over it.
   if (hs && f.ground) {
+    // (D8066) A part: at the finest cells its ground is kept at. A map whose size was changed: the ground in its frame.
+    const part = box ?? (f.ground.origin ? frameOf(f) : null), hg = part ? fineWindow(hs, part) : hs;
     // (Of a part of the map: the ground under it, a cell more each way.)
-    let c0 = 0, c1 = hs.cols - 1, r0 = 0, r1 = hs.rows - 1;
-    if (box) {
+    let c0 = 0, c1 = hg.cols - 1, r0 = 0, r1 = hg.rows - 1;
+    if (part) {
       const xs: number[] = [], ys: number[] = [];
-      for (let c = 0; c < hs.cols; c++) { const x = planX(hs, c); if (x >= box[0] - hs.cell && x <= box[2] + hs.cell) xs.push(c); }
-      for (let r = 0; r < hs.rows; r++) { const y = planY(hs, r); if (y >= box[1] - hs.cell && y <= box[3] + hs.cell) ys.push(r); }
+      for (let c = 0; c < hg.cols; c++) { const x = planX(hg, c); if (x >= part[0] - hg.cell && x <= part[2] + hg.cell) xs.push(c); }
+      for (let r = 0; r < hg.rows; r++) { const y = planY(hg, r); if (y >= part[1] - hg.cell && y <= part[3] + hg.cell) ys.push(r); }
       if (xs.length >= 2 && ys.length >= 2) { c0 = xs[0]; c1 = xs[xs.length - 1]; r0 = ys[0]; r1 = ys[ys.length - 1]; }
     }
     const step = Math.max(1, Math.ceil(Math.max(c1 - c0 + 1, r1 - r0 + 1) / GROUND_MOST));
@@ -194,11 +197,11 @@ export function flatGltf(world: World, spaceId: string, year: number | null, box
     if (cs[cs.length - 1] !== c1) cs.push(c1);
     for (let r = r0; r <= r1; r += step) rs.push(r);
     if (rs[rs.length - 1] !== r1) rs.push(r1);
-    const m = mesh('Ground', '#d8d2b6'), at = m.pos.length / 3, W = cs.length, d = hs.cell * step;
+    const m = mesh('Ground', '#d8d2b6'), at = m.pos.length / 3, W = cs.length, d = hg.cell * step;
     for (const r of rs) for (const c of cs) {
-      const x = planX(hs, c), y = planY(hs, r);
-      const gx = (heightAt(hs, x + d, y) - heightAt(hs, x - d, y)) / (2 * d), gy = (heightAt(hs, x, y + d) - heightAt(hs, x, y - d)) / (2 * d), L = Math.hypot(gx, gy, 1);
-      m.v(x, heightAt(hs, x, y), y, -gx / L, 1 / L, -gy / L);
+      const x = planX(hg, c), y = planY(hg, r);
+      const gx = (heightAt(hg, x + d, y) - heightAt(hg, x - d, y)) / (2 * d), gy = (heightAt(hg, x, y + d) - heightAt(hg, x, y - d)) / (2 * d), L = Math.hypot(gx, gy, 1);
+      m.v(x, heightAt(hg, x, y), y, -gx / L, 1 / L, -gy / L);
     }
     // (Rows run from north to south, columns from west to east.)
     for (let j = 0; j + 1 < rs.length; j++) for (let i = 0; i + 1 < W; i++) { const p = at + j * W + i; m.tri(p, p + W, p + W + 1); m.tri(p, p + W + 1, p + 1); }

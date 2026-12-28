@@ -930,6 +930,11 @@ export function spotHeights(hs: Heights, reach: number, most = 60): Array<{ x: n
     if (mine) kept.push(p);
     if (kept.length >= most) break;
   }
+  // (D8066) Where the ground is kept finer than its cells: the top itself, as it was marked before the map grew.
+  if (hs.kept) for (const p of kept) {
+    const st = finestCell(hs), x = p.x, y = p.y, m = Math.round(hs.cell / st);
+    for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) { const u = x - hs.cell / 2 + (a + 0.5) * st, v = y - hs.cell / 2 + (b + 0.5) * st, h = heightAt(hs, u, v); if (h > p.h || (!a && !b)) { p.x = u; p.y = v; p.h = h; } }
+  }
   return kept;
 }
 
@@ -1163,12 +1168,14 @@ function eachInRing(hs: Heights, g: number[], all: boolean, f: (c: number, r: nu
   const st = all ? 1 : Math.max(1, Math.ceil(Math.max(cb - ca, rb - ra) / 60));
   for (let r = ra; r <= rb; r += st) for (let c = ca; c <= cb; c += st) if (ringHas(g, planX(hs, c), planY(hs, r))) f(c, r);
 }
+/** (D8066) The size of the finest cells the ground is kept at, metres. */
+const finestCell = (hs: Heights): number => hs.cell / (hs.kept ? hs.kept[hs.kept.length - 1].f : 1);
 /** A river's line in steps of a cell, to the sea. */
 function riverSteps(hs: Heights, g: number[], sea: number): number[] {
   const out: number[] = [];
   let land = false;
   for (let i = 0; i + 2 < g.length; i += 2) {
-    const n = Math.max(1, Math.ceil(Math.hypot(g[i + 2] - g[i], g[i + 3] - g[i + 1]) / hs.cell));
+    const n = Math.max(1, Math.ceil(Math.hypot(g[i + 2] - g[i], g[i + 3] - g[i + 1]) / finestCell(hs)));
     for (let k = i ? 1 : 0; k <= n; k++) { const x = g[i] + ((g[i + 2] - g[i]) * k) / n, y = g[i + 1] + ((g[i + 3] - g[i + 1]) * k) / n, wet = heightAt(hs, x, y) < sea; if (wet && land) return out; if (!wet) land = true; out.push(x, y); }
   }
   return out;
@@ -1178,7 +1185,14 @@ function misfitOf(hs: Heights, t: Water, sea: number): { at: [number, number]; b
   let worst = 0, at: [number, number] = [t.geom[0], t.geom[1]];
   if (t.kind === 'lake' && t.geom.length >= 6) {
     const level = lakeLevel(hs, t.geom);
-    eachInRing(hs, t.geom, false, (c, r) => { const d = hs.h[r * hs.cols + c] - level; if (d > worst) { worst = d; at = [planX(hs, c), planY(hs, r)]; } });
+    if (hs.kept) {
+      // (D8066) The cells are larger than the shore's: the ground is read at places inside it.
+      const g = t.geom;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let i = 0; i < g.length; i += 2) { x0 = Math.min(x0, g[i]); x1 = Math.max(x1, g[i]); y0 = Math.min(y0, g[i + 1]); y1 = Math.max(y1, g[i + 1]); }
+      const st = Math.max(finestCell(hs), Math.max(x1 - x0, y1 - y0) / 60);
+      for (let y = y1 - st / 2; y > y0; y -= st) for (let x = x0 + st / 2; x < x1; x += st) if (ringHas(g, x, y)) { const d = heightAt(hs, x, y) - level; if (d > worst) { worst = d; at = [x, y]; } }
+    } else eachInRing(hs, t.geom, false, (c, r) => { const d = hs.h[r * hs.cols + c] - level; if (d > worst) { worst = d; at = [planX(hs, c), planY(hs, r)]; } });
   } else if (t.kind === 'river' && t.geom.length >= 4) {
     const st = riverSteps(hs, t.geom, sea);
     let low = Infinity;

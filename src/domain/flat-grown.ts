@@ -70,6 +70,28 @@ function blockOf(hs: Heights, i: number, j: number): Float32Array | null {
   }
   return h;
 }
+/**
+ * A piece of the ground at the finest cells it is kept at, as heights of its own: for what works on cells (a town built,
+ * a model of a part), so that it finds the ground it found before the map grew. The ground itself where nothing finer
+ * is kept; no more than `most` cells.
+ */
+export function fineWindow(hs: Heights, box: readonly [number, number, number, number], most = 4_000_000): Heights {
+  if (!hs.kept) return hs;
+  const T = FLAT_TILE, inside = (f: number) => { const c = hs.cell / f; return { f, c0: Math.max(0, Math.floor((box[0] - hs.x0) / c) - 1), r0: Math.max(0, Math.floor((hs.y0 - box[3]) / c) - 1), c1: Math.min(hs.cols * f - 1, Math.ceil((box[2] - hs.x0) / c) + 1), r1: Math.min(hs.rows * f - 1, Math.ceil((hs.y0 - box[1]) / c) + 1) }; };
+  for (const l of [...hs.kept].reverse()) {
+    const w = inside(l.f), cols = w.c1 - w.c0 + 1, rows = w.r1 - w.r0 + 1, C = (hs.c0 ?? 0) * l.f, R = (hs.r0 ?? 0) * l.f;
+    if (cols < 2 || rows < 2) return hs;
+    if (cols * rows > most) continue;
+    let any = false;
+    for (let j = Math.floor((w.r0 + R) / T); j <= Math.floor((w.r1 + R) / T) && !any; j++) for (let i = Math.floor((w.c0 + C) / T); i <= Math.floor((w.c1 + C) / T); i++) if (l.tiles.has(`${i}:${j}`)) { any = true; break; }
+    if (!any) return hs;
+    const cell = hs.cell / l.f, x0 = hs.x0 + w.c0 * cell, y0 = hs.y0 - w.r0 * cell, h = new Float32Array(cols * rows);
+    let min = Infinity, max = -Infinity;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const v = keptHeightAt(hs, x0 + (c + 0.5) * cell, y0 - (r + 0.5) * cell); h[r * cols + c] = v; if (v < min) min = v; if (v > max) max = v; }
+    return { cols, rows, cell, x0, y0, h, min, max, year: hs.year, key: `${hs.key}|${l.f}:${w.c0},${w.r0},${cols}x${rows}` };
+  }
+  return hs;
+}
 
 // ------------------------------------------------------------------------------------------------ growing
 
