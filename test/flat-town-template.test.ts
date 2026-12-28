@@ -5,10 +5,11 @@ import { World } from '../src/world-model/world.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
 import { seedProject } from '../src/domain/commands.ts';
 import { createFlatPlan } from '../src/domain/flat.ts';
-import { heightAt, recipeHeights, type GroundRecipe, type Heights } from '../src/domain/flat-ground.ts';
+import { applyRecipe, heightAt, recipeHeights, type GroundRecipe, type Heights } from '../src/domain/flat-ground.ts';
 import { inRings, partTown, REST, ringsBox } from '../src/domain/flat-town-parts.ts';
 import { propose, proposeTown, templateById, templateLand, TEMPLATES, usualAcross, type Proposal, type TemplateLand } from '../src/domain/flat-town-template.ts';
-import { townsOf } from '../src/domain/flat-town-plan.ts';
+import { partedOf, townsOf } from '../src/domain/flat-town-plan.ts';
+import { cityAsk, inQuarters, layCity } from '../src/domain/flat-town-city.ts';
 import { wayById, wayCalled } from '../src/domain/flat-town-ways.ts';
 
 /** A piece of land so wide, with no map: hills, a coast, an island. */
@@ -86,4 +87,25 @@ test('a proposal is a plan like any other: one step, one Undo; another one takes
   assert.equal(JSON.stringify(townsOf(w, space)[0]), was);
   const beside = proposeTown(w, space, made(propose(templateLand(w, space)!, t, [4500, 3000], 3000, 1)));
   assert.equal(townsOf(w, space).find((x) => x.id === beside.result)!.name, 'City 2');
+});
+
+test('in a small city no part is lost between the main roads: each has quarters of its own, or the city is built as a town is', () => {
+  let town = 0, city = 0;
+  for (const [template, recipe, rolls] of [['port', 'coast-east', 3], ['round', 'hills', 3]] as const) {
+    const w = new World(); seedProject(w, 'T7');
+    const space = createFlatPlan(w, { name: template, width: 14000, height: 10500, ground: true }).result; applyRecipe(w, space, recipe, 7, 140);
+    let id: string | undefined;
+    for (let roll = 1; roll <= rolls; roll++) {
+      id = proposeTown(w, space, made(propose(templateLand(w, space, id)!, templateById(template)!, [0, 0], 6500, roll)), id).result;
+      const t = townsOf(w, space).find((x) => x.id === id)!;
+      if (!inQuarters(t)) { town++; assert.equal(t.layout, undefined); continue; }
+      city++;
+      const parted = partedOf(t), quarters = layCity(cityAsk(w, space, t, { laid: null })).quarters;
+      for (const p of t.parts) {
+        const area = parted.parts.get(p.id)!.area, own = quarters.reduce((s, q) => s + (q.part === p.id ? q.area : 0), 0);
+        assert.ok(own > 0.2 * area, `${template}, roll ${roll}: "${p.name}" (${Math.round(area)} m²) has ${Math.round(own)} m² of quarters`);
+      }
+    }
+  }
+  assert.ok(town > 0 && city > 0, `both ways are met: ${town} as a town, ${city} by main roads`);
 });

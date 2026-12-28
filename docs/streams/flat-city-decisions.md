@@ -1029,7 +1029,7 @@ Build. The land made anew lets the layers go until the city is built again, and 
 layer leaves its difference in the land when the city is taken out. One layer for all years. The quarters' own main streets
 still wiggle where the map's cells are 50 m.
 
-## D8086 to D8089: a whole city from a template, step T7 (28 December 2026)
+## D8086 to D8090: a whole city from a template, step T7 (28 December 2026)
 
 The user: "a lot of different highly editable templates, or procedurally generated stuff that we can customise ... the
 priority is modern and future cities." Until now a city began with painting it.
@@ -1061,6 +1061,15 @@ one colour (old map, blueprint, film, plain) and "Plan" get no tones. Kept maps:
 point differs from the build before. Cost: 0.03 to 0.3 s once for a city, some 5 ms a view. `flat-town-tone.ts`, its test;
 `flat-draw.ts`, `flat-town-draw.ts`, `flat-town-far.ts`, `flat-town-look.ts`. `trials/T7/tones-before-and-after.jpg`.
 
+**D8090: in a small city no part is lost.** The main roads of a layout stand 600 m to 1 km apart. A part smaller than
+the ground between two of them got no quarter of its own: it was built as its neighbour, and the list called it built
+(3 of 340 parts in 36 cities of 6 km, 5 small centres of 162 parts, once the Downtown of a city 14 km wide; of a kept
+port at half its size the docks in 4 of 18). Such a city, up to the 200 km² the town's code builds at once, now gets
+its main streets as a town does, found over the land, and each part is built on its very own ground. Counted again in
+156 cities of 5 to 28 km: none lost; 34 are built that way. It costs a proposal 0.3 to 0.8 s; 14 km wide is built in 7
+s (241,195 buildings), 6.5 km in 2 s. `eachStands` in `flat-town-template.ts`, its test.
+`trials/T7/small-city-built.jpg`, `small-city-close.jpg` (14 km), `small-port-built.jpg`.
+
 | In the app, 1,916 x 1,118 (`kit/t7.mjs`) | Wide | Actions | Proposed in | Built in | Buildings |
 |---|---|---|---|---|---|
 | **City of several centres**, a coast | 40 km | **5** | 2.2 s | **54 s** | 2,222,000 |
@@ -1085,9 +1094,6 @@ hand asked first in `townDown`, `townMove`, `townUp`, `townEscape`, `drawTown`; 
 largest is written); `FlatTown.tsx` (the third button, the list, the proposal's line, a line in the menu); `styles.css`.
 
 **Faults seen, left.** Main roads run round a centre and a harbour by the town's own rule: loops from afar, with gaps
-where another road runs close, and on a grid a stray short piece. In small cities (4 to 8 km) a part smaller than the
-ground between two main roads may get no quarter of its own: it is built as its neighbour and the list calls it built
-(3 of 340 parts in 36 cities of 6 km, 5 small centres of 162 parts; of a kept port at half its size the docks in 4 of
-18, once the Downtown). A template of a city on a river is not turned to the new river. A city near the map's edge is
-cut straight by it. The centre's mark lies over "Downtown". Several centres make 17 to 24 parts, a long list. A project
-holds some 7.5 million buildings. Templates stay in their project.
+where another road runs close, and on a grid a stray short piece. A template of a city on a river is not turned to the
+new river. A city near the map's edge is cut straight by it. The centre's mark lies over "Downtown". Several centres
+make 17 to 24 parts, a long list. A project holds some 7.5 million buildings. Templates stay in their project.
