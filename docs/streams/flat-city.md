@@ -47,7 +47,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   check and the whole of `npm test` on what was joined (c8c3c557): 2,982 of 2,982.
 - **28 December 2026, 16:43 UTC**: L2 (a map of any size) judged from its pictures and accepted; **step L3 (more land
   and water), the last of the look and land track, started in its own session** (brief `briefs/L3-more-land-and-water.md`).
-  For the towns track, from L2: an empty small map opens on Layout, not on the Town tool (to settle in T5 or T7).
+  An empty map up to 50 km opens on the Town tool since T5 (D8049).
 - **28 December 2026, 17:57 UTC**: T6 (big cities) judged from its pictures and accepted; **step T5 (changing a built
   city) started in its own session** (brief `briefs/T5-changing-a-built-city.md`, decisions D8045 to D8049). After L3:
   T4 (the ground made fit), beside T5 (decisions from D8080).
@@ -58,6 +58,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - **28 December 2026, 20:09 UTC**: T4 (the ground under a city) judged from its pictures and accepted. **Step T7 (a whole
   city from a template), the plan's last, started in its own session** beside T5 (brief
   `briefs/T7-a-city-from-a-template.md`, decisions D8086 to D8090).
+- **28 December 2026, 22:07 UTC: all ten steps of the one-week plan are built, judged and joined** (36f7e6ce is also the
+  joined copy). T5 and T7 judged from their pictures and tried in the app by the main session: a city of several centres
+  on a south coast 42 km across, 5 actions, 58 s, 1.69 million buildings; a city 10 km across, a port of 7 km, a village. The
+  whole suite on T5 and T7 together: 3,071 of 3,071 (before D8090, which T7 checked itself).
+- **After the plan, what a user will notice first** (none begun; the user decides): no trees, fields or countryside round
+  a city; no quays, rail yards, works or airfields in a harbour or a city; the village template looks like a small
+  planned town; a park drawn into a city gets no street along its edge; loops of main roads with gaps round small
+  centres; a new range is much sharper than old hills beside it. The rest: `BUILD-PLAN.md`, "Left for later". Next free
+  numbers: main session D8026; towns D8085, then D8091; look and land D8076.
 - **On Windows 15 of 3,030 tests fail** (a build started by mistake on 06ed8626, 28 December): files still held open when a
   test tidies up, line ends, and two tests of ours that start a shell script (`flat-linked.test.ts`). No fault of the app
   was seen in them, but the installer is not made while they fail. To mend before the next Windows version.
@@ -113,7 +122,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `kit/t5.mjs` (each change by the user's own actions), `t5-great.mjs`, `t5-straight.mts`, `t5-hooks.mts`,
   `t5-larger.mts`; pictures `trials/T5/`. **Faults seen, not mended**: under "Left" in D8045 to D8049 (no street along a
   new park's edge; T-ends between two ways; small stubs of main roads at the outline).
-- **Templates of cities (T7)** (28 December, D8086 to D8089), built. **In the app**: "From a template" in the Town
+- **Templates of cities (T7)** (28 December, D8086 to D8090), built. **In the app**: "From a template" in the Town
   tool, beside Brush and Pen while no city is in hand: eight templates (modern: round a centre, port, grid, several
   centres, along a river; old: village, port town, hill town). Click a place, or drag from its middle: a whole city is
   proposed there on the user's land, as a plan like any other (named parts, ways, main roads, a centre); its width can be
@@ -124,7 +133,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   (the hand), `src/ui/components/FlatTownTemplate.tsx` (the panel); tests `flat-town-template.test.ts`,
   `flat-town-own.test.ts`; scripts `kit/t7-node.mts` (many plans on one sheet), `kit/t7.mjs` (in the app). Checked in
   the app, pictures `trials/T7/`. **From afar each part has the quiet tone of its way of building** (D8089, new maps only:
-  version 2 of the town drawing; `src/domain/flat-town-tone.ts`). **Faults seen, not mended**: the list at the end of D8086 to D8089.
+  version 2 of the town drawing; `src/domain/flat-town-tone.ts`). **Faults seen, not mended**: the list at the end of D8086 to D8090.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's

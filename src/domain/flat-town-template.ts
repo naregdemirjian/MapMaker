@@ -10,9 +10,9 @@ import { flatOf, frameOf, thingsOf } from './flat.ts';
 import { heightAt, type Heights } from './flat-ground.ts';
 import { noise } from './flat-noise.ts';
 import { layoutGround, type LayoutId, type LayoutNumbers } from './flat-layout.ts';
-import { layoutForCity } from './flat-town-city.ts';
+import { cityAsk, layCity, layoutForCity, TOWN_AT_ONCE } from './flat-town-city.ts';
 import { ringsArea, traced, type Rings } from './flat-town-parts.ts';
-import { changeTown, hashNumber, newTown, townsOf, type CityLayout, type Town, type TownPart, type TownWish } from './flat-town-plan.ts';
+import { changeTown, hashNumber, newTown, partedOf, townsOf, type CityLayout, type Town, type TownPart, type TownWish } from './flat-town-plan.ts';
 import { APP_WAYS, MIDDLE } from './flat-town-ways.ts';
 
 type Pt = readonly [number, number];
@@ -509,6 +509,21 @@ function called(parts: ReadonlyArray<{ kind: Kind; x: number; y: number; /** How
 // ------------------------------------------------------------------------------------------------ on the map
 
 /**
+ * A small city's parts can be finer than the ground between its main roads, and a part with no quarter of its own would
+ * be built as its neighbour. Such a city gets its main streets the way a town does, found over the land, and each part is
+ * built on its very own ground.
+ */
+function eachStands(world: World, spaceId: string, t: Town): Town {
+  const all = ringsArea(t.rings), apart = t.layout?.numbers.apart ?? 0;
+  if (t.mains !== 'layout' || !t.layout || all > TOWN_AT_ONCE) return t;
+  const parted = partedOf(t), size = (p: TownPart) => parted.parts.get(p.id)?.area ?? 0, small = t.parts.filter((p) => size(p) >= 400 && size(p) < 1.6 * apart * apart), got = new Map<string, number>();
+  if (!small.length) return t;
+  for (const q of layCity(cityAsk(world, spaceId, t, { laid: null })).quarters) got.set(q.part, (got.get(q.part) ?? 0) + q.area);
+  if (small.every((p) => (got.get(p.id) ?? 0) >= 0.25 * size(p))) return t;
+  const { layout, ...rest } = t;
+  return { ...rest, mains: layout.id === 'grid' ? 'grid' : 'middle', every: Math.max(400, Math.min(900, Math.round(Math.sqrt(all) / 80) * 10)) };
+}
+/**
  * A proposal put on the map as a city's plan: one step, nothing built. `instead`: the city whose plan it takes the
  * place of (another roll, another size).
  */
@@ -519,7 +534,7 @@ export function proposeTown(world: World, spaceId: string, p: Proposal, instead 
   const planned = (t: Town): Town => {
     const { layout: _l, laid: _a, laidAs: _s, quarters: _q, ...rest } = t as Town & { quarters?: unknown };
     void _l; void _a; void _s; void _q;
-    return { ...rest, name, rings: p.rings, rest: p.rest, parts: p.parts, centre: p.centre, clear: p.clear, mains: p.mains, ...(p.layout ? { layout: p.layout } : {}), every: p.every, edge: p.edge };
+    return eachStands(world, spaceId, { ...rest, name, rings: p.rings, rest: p.rest, parts: p.parts, centre: p.centre, clear: p.clear, mains: p.mains, ...(p.layout ? { layout: p.layout } : {}), every: p.every, edge: p.edge });
   };
   if (instead) { const r = changeTown(world, spaceId, instead, planned, label || `Another ${name}`); return { ...r, result: instead }; }
   const made = newTown(world, spaceId, p.rings), more = changeTown(world, spaceId, made.result, planned, label || `Propose ${name}`);
