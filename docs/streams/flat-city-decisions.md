@@ -729,10 +729,12 @@ meanwhile, and all main streets led to one centre. The brief: `briefs/T6-big-cit
 - **D8038, main roads by a layout** (`flat-town-city.ts`). "Main roads" in the Town tool: the four choices there were, and
   Layout's six with their own numbers (the most telling first, the rest under More; a city longer than 16 km starts with
   more rings and old roads, so that they reach its edge); "Other main roads" is another roll.
-  Every line is carried over the real ground: where it would climb steeply or lie along a river, the cheapest way round;
-  bridges go straight from bank to bank, never two on one spot; a road follows wide water, and the others end on it; a
-  street runs where two parts meet; what is left larger than 9 km² gets main roads of its own; every ring of roads is
-  tied to the rest. The plan remembers what was laid: one dragged or taken away by hand stays so, and only another layout,
+  Every line is carried over the real ground: where it would climb steeply, the cheapest way round; none lies along in the
+  water; bridges go straight from bank to bank, never two on one spot; a road follows wide water, and the others end on it;
+  a street runs where two parts meet; what is left larger than 9 km² gets main roads of its own; every ring of roads is
+  tied to the rest. **From afar the layout is what is seen**: its wide roads in the main roads' yellow where it has them
+  every so often (mesh, grid, along the shore), else all of its roads (rings, old roads, sectors); what the tool adds, and
+  a quarter's own streets, are plain roads. The plan remembers what was laid: one dragged or taken away by hand stays so, and only another layout,
   number or roll lays them again (the tool's own are taken up, the user's stay).
 - **D8039, quarters.** The ground between main roads is a quarter, with its own seed from the city's roll and its place, and
   a key of all it is built from (its outline, its roads, its part's way). So the order never matters, what still has to be
@@ -753,30 +755,33 @@ meanwhile, and all main streets led to one centre. The brief: `briefs/T6-big-cit
 
 | | 42 km across | 88 km across |
 |---|---|---|
-| The city | 929 km², 888 quarters, eight named parts | 4,053 km², 3,374 quarters, eight named parts |
+| The city | 929 km², 747 quarters, eight named parts | 4,053 km², 3,374 quarters, eight named parts |
 | The user's actions | 23 | 23 |
 | Main roads sketched | 5 s | 4 s |
 | Said before Build | 1,300,000 buildings, a minute, 170 MB | 5,900,000, 6 min, 560 MB (660 as it is said now) |
-| Built | **1,299,609 buildings, 65 s**, 150 MB | **5,861,243 buildings, 6 min 16 s**, 711 MB |
-| A frame while it builds: mean, slowest | 32 ms, 510 ms | 60 ms, 1,051 ms |
+| Built | **1,299,294 buildings, 61 s**, 152 MB | **5,861,243 buildings, 6 min 16 s**, 711 MB |
+| A frame while it builds: mean, slowest | 31 ms, 505 ms | 60 ms, 1,051 ms |
 
-The first quarters stand after 1 s. One Undo: 1.4 s. The large project opened again in 5 s. Compared thing by thing: the
+(The 88 km were run once, before the last mends of the roads.) The other five layouts at 42 km: 51 to 69 s, "Along the
+shore" 126 s. The first quarters stand after 1 s. One Undo: 1.4 s. The large project opened again in 5 s. Compared thing by thing: the
 same city in another order **the same**; one quarter again and one part another way, all else **identical**; another
 layout on the built city: a house of the user's own stays, nothing of the city before is left. Held, stopped, closed half
 way, taken back in the middle, changed while it builds: all as it should be (`kit/t6-stops.mjs`). A main road dragged and
 one deleted stay so after Build (`kit/t6-hand.mjs`). Small cities: the same as before this step (`kit/t6-same.mts`).
 
-**Mended after looking**: a street round a part that ran out over the sea and lengthwise in the river; bridges that bent in
-mid-stream or met in a V; the tint that did not show, and with it old buildings that would have stayed after another layout.
+**Mended after looking**: the chosen layout drowned from afar in the quarters' own streets, laid in the same yellow (rings
+were not to be made out); streets and ring roads that ran out over the sea or lengthwise in the river; bridges that bent
+or ended in mid-stream, or met in a V; the tint that did not show, and with it old buildings that would have stayed after another layout.
 
 **Faults seen, not mended.**
 - Streets of two quarters seldom go straight on across the main road between them: each quarter is built by itself.
-- On hills 5,752 of the 16,144 km of street are steeper than such streets like, the steepest 28 %, and 462 km are left out:
+- On hills 5,753 of the 16,162 km of street are steeper than such streets like, the steepest 28 %, and 465 km are left out:
   said, not avoided (step T4). There main roads turn sharply here and there, and wide rings are a little angular.
-- Small hooks where a street on the line between two parts gives way to a main road; a bridge may still cross at a slant.
+- Small hooks and stubs where a road on the line between two parts gives way to another; a bridge may still cross at a slant.
 - "Along the shore" follows the shore for some 5 km inland, then it is an ordinary net; with many more roads it gets untidy.
   The green wedges of "Sectors" are laid by the Layout tool alone.
 - While a great city is built, single frames take half a second, at 88 km one second, in a browser without a graphics card.
+  The time goes with the number of quarters put on the map one after another, more than with the houses.
 - One project holds, by reckoning, some 7.5 million buildings of this mix, a little over 5,000 km²; greater Tokyo (8,500
   km², 10 million) needs the store that `BUILD-PLAN.md` keeps for later. The step of Undo doubles the file. Redo of the 88 km city was not tried.
 - Closed half way, a quarter of which only some squares were kept shows its tint and some houses until it is built. A way

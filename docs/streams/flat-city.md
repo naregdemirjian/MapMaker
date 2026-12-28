@@ -76,7 +76,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   while the map stays in use (Pause, Stop, "Build the rest"); the whole build is one Undo; the hand "Quarter" builds one
   again alone; what is to come shows from afar as a tint; before a large build it says about how many buildings, how long,
   how large the project; it stops short of a project too large to open. A city 42 km across, 1.3 million buildings: 23
-  actions, 65 s to build; 88 km across, 5.9 million: 6 min, opened again in 5 s. Code: `src/domain/flat-town-city.ts`
+  actions, a minute to build; 88 km across, 5.9 million: 6 min, opened again in 5 s. Code: `src/domain/flat-town-city.ts`
   (roads and quarters), `flat-town-job.ts` (one quarter), `flat-town-line.ts` (the line, what is remembered),
   `flat-town-far.ts` (the tint), `flat-town-worker.ts` (the side thread, built to `dist/ui/town-worker.js`),
   `src/ui/flat-city-tool.ts`, the panel in `FlatTown.tsx`; the step of Undo that grows in `store.ts` and `db.ts` (D8041);
