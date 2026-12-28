@@ -4,11 +4,12 @@
 // the map before Keep; what is made is ordinary things.
 import { newId, type World } from '../world-model/world.ts';
 import { run, type CommandResult } from './commands.ts';
-import { thingsIn, removeThings, type NewThing, type Thing } from './flat.ts';
+import { thingsIn, removeThings, addThings, type NewThing, type Thing } from './flat.ts';
 import { addMany } from './flat-stamps.ts';
 import { ringsOverlap, pointInRing, ringArea, smoothRoad } from './flat-things.ts';
 import { walledFill } from './flat-walled.ts';
 import { simplify } from './flat-ground.ts';
+import { townNumbersFrom, type TownNumbers } from './flat-town.ts';
 
 /** How the buildings stand: wall to wall in rows; each on its lot; round a court; (more with the later templates). */
 export type Stand = 'row' | 'lot' | 'court' | 'free';
@@ -77,7 +78,7 @@ export const FILL_TEMPLATES: Array<{ id: string; name: string; hint: string; fam
 export const fillTemplate = (id: string) => FILL_TEMPLATES.find((t) => t.id === id) ?? FILL_TEMPLATES[0];
 
 /** What a fill made (before Keep): streets, buildings, the blocks between the streets, and what it comes to. */
-export interface FillMade { streets: NewThing[]; buildings: NewThing[]; /** A wall's lines, a square's area, where the gates are (x, y, …): D410. */ walls?: NewThing[]; areas?: NewThing[]; gates?: number[]; blocks: number[][]; area: number; covered: number; usual: number; /** More buildings than one fill makes: the first so many. */ cut: boolean }
+export interface FillMade { streets: NewThing[]; buildings: NewThing[]; /** A wall's lines, a square's area, where the gates are (x, y, …): D410. */ walls?: NewThing[]; areas?: NewThing[]; gates?: number[]; blocks: number[][]; area: number; covered: number; usual: number; /** More buildings than one fill makes: the first so many. */ cut: boolean; /** (D8031) Built on the land by the town builder: what it came to, in words. */ said?: string }
 /** The most buildings one fill makes. */
 export const FILL_MOST = 200_000;
 
@@ -476,9 +477,12 @@ export function fillOnMap(world: World, spaceId: string, made: FillMade, name: s
   if (!remember) return addMany(world, spaceId, onto ? onto(things) : things, `Fill with ${name}`);
   // Remembered (D407): its things carry its id, and how it was made is kept beside the map.
   const id = newId('fl'), n = fillsOf(world, spaceId).reduce((m, f) => Math.max(m, f.n), 0) + 1;
-  things = things.map((t) => ({ ...t, props: { ...t.props, fill: id } }));
-  const add = addMany(world, spaceId, onto ? onto(things) : things, `Fill with ${name}`);
-  const rec = run(world, add.label, (tx) => { tx.insert('flat_tile', { id: fillRow(spaceId, id), space_id: fillsSpace(spaceId), i: n, j: 0, data: JSON.stringify({ name, template: remember.template, outline: remember.outline.map(r2), inset: remember.inset, recipe: remember.recipe, seed: remember.seed }) }); });
+  // (The same settings stay the same object: things kept by the square kilometre write them once.)
+  const marked = new Map<unknown, Record<string, unknown>>();
+  things = things.map((t) => { let p = marked.get(t.props); if (!p) marked.set(t.props, (p = { ...t.props, fill: id })); return { ...t, props: p }; });
+  // (D8031) A part built on the land is kept by the square kilometre whatever its size, as the town builder's later steps expect.
+  const add = remember.town ? addThings(world, spaceId, onto ? onto(things) : things, `Fill with ${name}`, { packed: true }) : addMany(world, spaceId, onto ? onto(things) : things, `Fill with ${name}`);
+  const rec = run(world, add.label, (tx) => { tx.insert('flat_tile', { id: fillRow(spaceId, id), space_id: fillsSpace(spaceId), i: n, j: 0, data: JSON.stringify({ name, template: remember.template, outline: remember.outline.map(r2), inset: remember.inset, recipe: remember.recipe, seed: remember.seed, ...(remember.town ? { town: remember.town } : {}) }) }); });
   return { label: add.label, diffs: [...add.diffs, ...rec.diffs], result: add.result };
 }
 
@@ -489,7 +493,7 @@ export function fillOnMap(world: World, spaceId: string, made: FillMade, name: s
  * thing is changed by hand: then it is the user's own. So a fill can be changed long afterwards, round what was
  * locked or changed. (Kept in one row each beside the ground's tiles, under the map's id and `#fill`: the map's own.)
  */
-export interface Filled { id: string; name: string; template: string; outline: number[]; inset: number; recipe: Recipe; seed: number; /** Its number among the map's fills: later ones are found first. */ n: number }
+export interface Filled { id: string; name: string; template: string; outline: number[]; inset: number; recipe: Recipe; seed: number; /** Its number among the map's fills: later ones are found first. */ n: number; /** (D8031) A part built on the land by the town builder: the builder's version and its numbers. A fill without it was made by Fill's own engine and is changed by that. */ town?: { v: number; numbers: TownNumbers } }
 const fillsSpace = (spaceId: string) => `${spaceId}#fill`;
 const fillRow = (spaceId: string, id: string) => `${spaceId}#fill#${id}`;
 let fillsKept: { world: World; rev: number; by: Map<string, Filled[]> } | null = null;
@@ -504,7 +508,8 @@ export function fillsOf(world: World, spaceId: string): readonly Filled[] {
         const j = JSON.parse(row.data) as Partial<Filled>, recipe = recipeFrom(j.recipe);
         if (!recipe || !Array.isArray(j.outline) || j.outline.length < 6 || j.outline.some((v) => typeof v !== 'number' || !Number.isFinite(v))) continue;
         const space = row.space_id.slice(0, -5), list = by.get(space) ?? [];
-        list.push({ id: row.id.slice(row.id.lastIndexOf('#') + 1), name: String(j.name ?? 'a recipe'), template: String(j.template ?? ''), outline: j.outline, inset: Number(j.inset) || 0, recipe, seed: Number(j.seed) || 1, n: row.i });
+        const town = j.town && typeof j.town === 'object' ? { v: Number((j.town as { v?: unknown }).v) || 1, numbers: townNumbersFrom((j.town as { numbers?: unknown }).numbers, String(j.template ?? '')) } : null;
+        list.push({ id: row.id.slice(row.id.lastIndexOf('#') + 1), name: String(j.name ?? 'a recipe'), template: String(j.template ?? ''), outline: j.outline, inset: Number(j.inset) || 0, recipe, seed: Number(j.seed) || 1, n: row.i, ...(town ? { town } : {}) });
         by.set(space, list);
       } catch { /* (a row that cannot be read is no fill) */ }
     }

@@ -38,13 +38,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   named before, because usage is short and the mark is "good enough". The other track runs on the second model.
   **If usage ends, carry on from the two bullets below.**
 
-- **Towns track**: step T1 (the builder), 28 December, under way (D8030). **Works** (Node, not yet in the app):
-  `src/domain/flat-net.ts` (`netOf`: junctions, stretches, blocks from lines) and `src/domain/flat-town.ts`
-  (`buildTown`: main streets by cheapest ways, quarters each from its own seed, five patterns (grid, rings and
-  spokes, closes, tangled, along the slope), buildings along the blocks' true sides by Fill's nine recipes;
-  2 km² in under 0.1 s). **Half done**: tests for the builder; a few houses overlap at sharp bends. **Next**:
-  the door in the app (Fill's "on the land" with a street preview), remembered as a part, pictures in
-  `docs/research/flat-maps/land-and-towns/trials/T1/`, the checks, decision entries D8030 on.
+- **Towns track**: step T1 (the builder), 28 December, under way (D8030, D8031). **Works**, with tests
+  (`test/flat-net.test.ts`, `test/flat-town.test.ts`): `src/domain/flat-net.ts` (`netOf`: junctions, stretches,
+  blocks from lines), `src/domain/flat-town.ts` (`buildTown`: main streets by cheapest ways, quarters each from
+  its own seed, five patterns (grid, rings and spokes, closes, tangled, along the slope), buildings along the
+  blocks' true sides by Fill's nine recipes; 2 km² in under 0.1 s in Node), `src/domain/flat-town-map.ts` (reads
+  the map for the builder), and the door: Fill's "On the land" switch (`FlatFill.tsx`, `flat-tool.ts`), kept as
+  a remembered fill with the builder's numbers, its things packed. **Not yet done**: the look in the test
+  browser and the pictures in `docs/research/flat-maps/land-and-towns/trials/T1/`, `npm test` whole, the
+  build, `e2e/city-maps.e2e.ts`, decision entries D8030 on, the join.
 
 - **Look and land track**: step T3 (the look), under way on 28 December. **In**: new maps draw their towns by size on
   screen (lit roofs, shadows by height, footprints, how built from far); a kept map has `flat.town` 0 and draws as

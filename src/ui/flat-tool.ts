@@ -21,6 +21,8 @@ import { toggleGate, ringDistance, insetRing } from '../domain/flat-walled.ts';
 import { stripAlong, stripOnMap, stripRoom, drySide, toShore, STRIP_TEMPLATES, type StripMade } from '../domain/flat-strip.ts';
 import { SITE_TEMPLATES, siteIn, siteOnMap, type SiteMade } from '../domain/flat-site.ts';
 import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, fillsOf, fillAt, fillThings, takeOutFill, changeFillOnMap, fillGoes, type FillMade, type Recipe, type Filled } from '../domain/flat-fill.ts';
+import { townTried, TOWN_PREVIEW_ALL } from '../domain/flat-town-map.ts';
+import { townDefaults, TOWN_VERSION, type TownNumbers } from '../domain/flat-town.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { squaredBox } from '../domain/flat-town-look.ts';
 import { Tx } from '../world-model/world.ts';
@@ -1221,19 +1223,19 @@ export function fillLike(outline: number[]): void {
   redraw();
 }
 /** The recipe on the map: the one in the panel, or, while a template in the list is pointed at, that one's (D403). */
-export function fillShown(): { recipe: Recipe; seed: number; peek: boolean } {
+export function fillShown(): { recipe: Recipe; seed: number; peek: boolean; /** (D8031) Built on the land: the town builder's numbers (null: Fill's own engine). */ town: TownNumbers | null } {
   const t = store.flatTool.fill, peek = store.flatFillPeek && fillPlace() ? templateOf(store.world, store.flatFillPeek) : null;
-  return peek ? { recipe: peek.recipe, seed: 1, peek: true } : { recipe: t.recipe, seed: t.seed, peek: false };
+  return peek ? { recipe: peek.recipe, seed: 1, peek: true, town: t.land ? townDefaults(peek.id) : null } : { recipe: t.recipe, seed: t.seed, peek: false, town: t.land ? t.town : null };
 }
 let filled: { key: string; made: FillMade; /** Where an earlier fill is being changed: the buildings and lines in the area that stay. */ stays: Thing[] } | null = null;
 /** What the recipe would make in the area: kept until something changes. Streets stop at water and at buildings; buildings keep off water, lines and buildings. */
-export function fillTried(): FillMade | null {
+export function fillTried(forKeep = false): FillMade | null {
   const here = flatHere(), w = store.world, place = fillPlace();
   if (!here || !w || !place) return null;
   const t = fillShown(), hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
   const paint = paintOf(w, store.spaceId);
-  const key = JSON.stringify([t.recipe, t.seed, place, workYear(), paint?.any ? paint.key : '', w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
-  if (filled?.key !== key) {
+  const key = JSON.stringify([t.recipe, t.seed, t.town, place, workYear(), paint?.any ? paint.key : '', w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
+  if (filled?.key !== key || (forKeep && filled.made.said?.endsWith('Keep.'))) {
     const g = place.outline, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < g.length; i += 2) { box[0] = Math.min(box[0], g[i]); box[1] = Math.min(box[1], g[i + 1]); box[2] = Math.max(box[2], g[i]); box[3] = Math.max(box[3], g[i + 1]); }
     // (A remembered fill being changed, D407: what would go with it counts as not there.)
@@ -1244,7 +1246,9 @@ export function fillTried(): FillMade | null {
       : going ? (th: Thing) => going.has(th.id) || (typeof th.props.gone === 'number' && th.props.gone <= year!) : undefined;
     const all = repeatGround(w, store.spaceId, box, { water: true, built: true, not }), solid = repeatGround(w, store.spaceId, box, { water: true, built: true, lines: false, not });
     const half = Number(roadClass(t.recipe.street).width) / 2;
-    const made = fillArea(g, t.recipe, t.seed, {
+    // (D8031) On the land: the town builder reads the ground and the streets that are there. A large part shows
+    // its streets alone until Keep.
+    const made = t.town ? townTried(w, store.spaceId, g, t.recipe, t.town, t.seed, { inset: place.inset, not, shown: (th) => shownThing(here.f, th), stage: forKeep || (box[2] - box[0]) * (box[3] - box[1]) <= TOWN_PREVIEW_ALL ? 'all' : 'streets' }) : fillArea(g, t.recipe, t.seed, {
       inset: place.inset,
       streetFree: (x, y) => !solid.water(x, y) && !solid.built(x, y, half + 1),
       keepBuilding: (ring) => {
@@ -1259,7 +1263,7 @@ export function fillTried(): FillMade | null {
         return !all.water(mx, my) && !all.built(mx, my, 1) && builtAt(paint, mx, my, t.seed);
       },
     });
-    made.streets = joinEnds(w, store.spaceId, made.streets, place.inset ? place.inset + 10 : 20, not);
+    if (!t.town) made.streets = joinEnds(w, store.spaceId, made.streets, place.inset ? place.inset + 10 : 20, not);
     // (Of what stays, what lies under the veil: a corner of a building, a point of a line or the middle of one of its parts, inside the area.)
     const under = (th: Thing) => { const q = th.geom; for (let i = 0; i < q.length; i += 2) { if (pointInRing(g, q[i], q[i + 1])) return true; if (th.kind === 'road' && i + 3 < q.length && pointInRing(g, (q[i] + q[i + 2]) / 2, (q[i + 1] + q[i + 3]) / 2)) return true; } return false; };
     filled = { key, made, stays: not ? thingsIn(w, store.spaceId, box).filter((th) => (th.kind === 'building' || th.kind === 'road') && !not(th) && shownThing(here.f, th) && under(th)).slice(0, 4000) : [] };
@@ -1523,7 +1527,7 @@ export function changeOldFill(): void {
   const o = fillOld();
   if (!o) return;
   const f = o.fill;
-  store.set({ flatFillOld: null, flatFillPeek: null, flatFill: { space: store.spaceId, outline: f.outline.slice(), inset: f.inset, again: f.id }, flatTool: { ...store.flatTool, fill: { ...store.flatTool.fill, template: f.template, recipe: { ...f.recipe }, seed: f.seed, paint: false } } });
+  store.set({ flatFillOld: null, flatFillPeek: null, flatFill: { space: store.spaceId, outline: f.outline.slice(), inset: f.inset, again: f.id }, flatTool: { ...store.flatTool, fill: { ...store.flatTool.fill, template: f.template, recipe: { ...f.recipe }, seed: f.seed, paint: false, land: !!f.town, ...(f.town ? { town: { ...f.town.numbers } } : {}) } } });
   redraw();
 }
 /** Take a remembered fill out: one Undo brings it back. */
@@ -1569,7 +1573,7 @@ export function changeLastFill(): void {
 /** Keep what is tried: its streets and buildings, ordinary things, in one step. */
 export function keepFill(): void {
   if (store.flatFillPeek) store.set({ flatFillPeek: null });
-  const here = flatHere(), made = fillPlace() ? fillTried() : null;
+  const here = flatHere(), made = fillPlace() ? fillTried(true) : null;
   if (!here || !made) return;
   const kinds: FlatKind[] = [];
   if (made.streets.length || made.walls?.length) kinds.push('road');
@@ -1579,7 +1583,7 @@ export function keepFill(): void {
   const t = store.flatTool.fill, tpl = templateOf(store.world, t.template);
   const place = fillPlace()!, fixed = fixedLayers();
   const name = tpl && sameRecipe(tpl.recipe, t.recipe) ? (tpl.mine ? tpl.name : tpl.name.toLowerCase()) : 'your recipe';
-  const remember = { template: t.template, outline: place.outline, inset: place.inset, recipe: t.recipe, seed: t.seed };
+  const remember = { template: t.template, outline: place.outline, inset: place.inset, recipe: t.recipe, seed: t.seed, ...(t.land ? { town: { v: TOWN_VERSION, numbers: t.town } } : {}) };
   const again = place.again && fillsOf(store.world!, store.spaceId).some((f) => f.id === place.again) ? place.again : null;
   // (Working in a year, D422: a new fill replaces what stood in its outline: those are gone from that year.)
   const year = workYear();
@@ -1597,7 +1601,7 @@ export function keepFill(): void {
   lastFill = { space: place.space, outline: place.outline, inset: place.inset, ...(again ? { again } : {}), things: w.tableRevision('flat_thing'), chunks: w.tableRevision('flat_chunk') };
   store.set({ flatFill: null });
   chooseMade([]);
-  store.result(`Filled: ${made.streets.length.toLocaleString('en')} street${made.streets.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.${replaced ? ` What stood there (${replaced.toLocaleString('en')}) is gone from ${year}.` : ''}`);
+  store.result(`${made.said ? `Built on the land: ${made.said}` : `Filled: ${made.streets.length.toLocaleString('en')} street${made.streets.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}.`} They are ordinary things now, yours to change; one Undo takes them all back.${replaced ? ` What stood there (${replaced.toLocaleString('en')}) is gone from ${year}.` : ''}`);
   redraw();
 }
 
