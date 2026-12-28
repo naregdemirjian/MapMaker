@@ -66,7 +66,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   a city; no quays, rail yards, works or airfields in a harbour or a city; the village template looks like a small
   planned town; a park drawn into a city gets no street along its edge; loops of main roads with gaps round small
   centres; a new range is much sharper than old hills beside it. The rest: `BUILD-PLAN.md`, "Left for later". Next free
-  numbers: main session D8026; towns D8085, then D8091; look and land D8076.
+  numbers: main session D8027; towns D8085, then D8091; look and land D8076.
+- **28 December 2026, 22:41 UTC: the user has a Mac version with all ten steps** (D8026; from the joined copy, `18126648`;
+  `main` not moved). What they find in it comes next, as they ask.
 - **On Windows 15 of 3,030 tests fail** (a build started by mistake on 06ed8626, 28 December): files still held open when a
   test tidies up, line ends, and two tests of ours that start a shell script (`flat-linked.test.ts`). No fault of the app
   was seen in them, but the installer is not made while they fail. To mend before the next Windows version.
@@ -287,6 +289,7 @@ In the user's words, added to as they give the tasks.
   example city designs that the tool will make possible to make quickly, and how many clicks it will take for each
   of them, and how editable they are. Just so I know what direction you are going towards for major modern/future
   cities."
+- 28 December 2026, night (D8026; asked whether to have a Mac version built now): "Build Mac version"
 
 ## What is yours
 

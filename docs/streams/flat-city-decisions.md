@@ -1098,3 +1098,24 @@ largest is written); `FlatTown.tsx` (the third button, the list, the proposal's 
 where another road runs close, and on a grid a stray short piece. A template of a city on a river is not turned to the
 new river. A city near the map's edge is cut straight by it. The centre's mark lies over "Downtown". Several centres
 make 17 to 24 parts, a long list. A project holds some 7.5 million buildings. Templates stay in their project.
+
+## D8026: A Mac version with all ten steps (28 December 2026)
+
+**Why.** The user, asked whether to have a Mac version built so that they can try the city tools: "Build Mac version".
+
+**What.** Run 52399351473 of `18126648` (the joined copy as it stood: this area's ten steps, and the Earth area's coasts and
+heights to D2002; `main` not moved), green in 12 minutes. Installer: artifact 18092783622, "Map Maker 0.2.0 arm64.dmg",
+217 MB, kept to 27 January 2027, and sent to the user in the conversation. Apple chips, macOS 13 or later, not signed with
+Apple. The project file's format is 18, as in the last Mac version (D12015).
+
+**Checked.** On the same code here: type check, build, 3,113 of 3,113 tests; two cities made in the app by `kit/t7.mjs`:
+a port of 20 km (5 actions, 9 s, 344,008 buildings) and a city of several centres of 40 km (5 actions, 66 s, 1,961,808
+buildings). In the disk image itself: the new tools' words are there ("From a template", "Save this city as a template",
+"Ground under it", "Carry it on"). The run's 60 pictures looked at on one small sheet (the desktop window, the globe
+through Metal).
+
+**Not checked.** Flat maps and cities on a Mac: the Mac's own checks open the desktop app and fly the globe, they make no
+city, so its times there are not known. The user's own Mac. `e2e/city-maps.e2e.ts` was not run again on this commit.
+
+**Told wrongly, put right.** The main session had said "right-click, Open" for the first opening: from macOS 15 that no
+longer lets an unsigned app through; it is System Settings, Privacy & Security, "Open Anyway".
