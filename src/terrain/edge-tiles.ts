@@ -364,6 +364,11 @@ export function beyondRow(data: EdgeData, lat: number, sin: ArrayLike<number>, c
 export function between(a: number, b: number, c: number, d: number, ax: number, ay: number): number {
   const wa = (1 - ax) * (1 - ay), wb = ax * (1 - ay), wc = (1 - ax) * ay, wd = ax * ay;
   if (a >= 1 && b >= 1 && c >= 1 && d >= 1) return whole(a * wa + b * wb + c * wc + d * wd);
+  if (a < 0 && b < 0 && c < 0 && d < 0 && (a & b & c & d & 1) === 1) return Math.min(-1, whole((a * wa + b * wb + c * wc + d * wd) / (wa + wb + wc + wd))) | 1;
+  return mixed(a, b, c, d, wa, wb, wc, wd);
+}
+/** The same where land, water and low land meet (apart from `between`, which is called for every cell and must stay small). */
+function mixed(a: number, b: number, c: number, d: number, wa: number, wb: number, wc: number, wd: number): number {
   let h = 0, W = 0, D = 0, s = 0;
   if (a >= 1) h += a * wa; else { if (a === 0 || (a & 1) === 1) W += wa; else h += a * wa; if (a < 0) { D += wa; s += a * wa; } }
   if (b >= 1) h += b * wb; else { if (b === 0 || (b & 1) === 1) W += wb; else h += b * wb; if (b < 0) { D += wb; s += b * wb; } }
@@ -379,30 +384,57 @@ export function between(a: number, b: number, c: number, d: number, ax: number, 
 export const CLOSE_CELL = 155;
 /** What the cell beside land and the next keep of their depth. */
 const SHOAL = [ss(1, 0.5, 3), ss(2, 0.5, 3)];
+/** A finished grid is looked through by blocks of 32 x 32 cells first: most hold no shore, and are left at that. */
+const BIT = 5, SIDE = 1 << BIT;
+/** What each block of a grid holds: land (1), water known as such (2), both, or neither. */
+export function blocksOf(data: Int16Array, width: number, height: number): Uint8Array {
+  const bw = Math.ceil(width / SIDE), out = new Uint8Array(bw * Math.ceil(height / SIDE));
+  for (let j = 0; j < height; j++) for (let b = 0, at = (j >> BIT) * bw, o = j * width; b < bw; b++, at++) {
+    const end = Math.min(o + SIDE, (j + 1) * width);
+    let f = out[at];
+    if (f !== 3) for (let k = o; k < end; k++) { const h = data[k]; f |= h > 0 ? 1 : (h & 1) << 1; }
+    out[at] = f; o = end;
+  }
+  return out;
+}
+/** The blocks that hold `what` themselves (0: whatever they hold) and lie at most `far` blocks from one that `from` says yes to. */
+function blocksNear(blocks: Uint8Array, bw: number, what: number, far: number, from: (b: number) => boolean): Uint8Array {
+  const bh = blocks.length / bw, out = new Uint8Array(blocks.length);
+  for (let y = 0, b = 0; y < bh; y++) for (let x = 0; x < bw; x++, b++) {
+    if (!from(b)) continue;
+    for (let q = Math.max(0, y - far); q <= Math.min(bh - 1, y + far); q++) for (let p = Math.max(0, x - far), c = q * bw + p; p <= Math.min(bw - 1, x + far); p++, c++) if ((blocks[c] & what) === what) out[c] = 1;
+  }
+  return out;
+}
 /**
  * Close in, of the water known as such the cell beside land has a tenth of its depth and the next two thirds, in place
  * (the shore lies at 0 m), else every shore by deep water has a dark rim. (Wider gave every island a halo.) The rows
- * `from`..`to` − 1, each once (what is land is left as it is, so a part at a time gives the same).
+ * `from`..`to` − 1, each once (what is land is left as it is, so a part at a time gives the same, and `blocks`,
+ * blocksOf the grid, stay true).
  */
-export function shoal(data: Int16Array, width: number, height: number, from = 0, to = height): void {
+export function shoal(data: Int16Array, width: number, height: number, from = 0, to = height, blocks = blocksOf(data, width, height)): void {
   from = Math.max(0, from); to = Math.min(height, to);
-  if (to <= from) return;
-  // (How near the nearest land is, across corners too: 1, 2, or farther; looked for around the land's own cells.)
-  const near = new Uint8Array(width * (to - from)), o0 = from * width;
-  let any = false;
-  for (let j = Math.max(0, from - 2); j < Math.min(height, to + 2); j++) for (let i = 0, o = j * width; i < width; i++, o++) {
-    if (data[o] < 1) continue;
-    // (Land with land all round it has no shore.)
-    if (i > 0 && j > 0 && i < width - 1 && j < height - 1 && data[o - 1] >= 1 && data[o + 1] >= 1 && data[o - width] >= 1 && data[o + width] >= 1 && data[o - width - 1] >= 1 && data[o - width + 1] >= 1 && data[o + width - 1] >= 1 && data[o + width + 1] >= 1) continue;
-    any = true;
-    const x0 = Math.max(0, i - 2), x1 = Math.min(width - 1, i + 2), y0 = Math.max(from, j - 2), y1 = Math.min(to - 1, j + 2);
-    for (let q = y0; q <= y1; q++) for (let p = x0, r = q * width + x0; p <= x1; p++, r++) {
-      if (data[r] >= 1) continue;
-      if (Math.abs(q - j) <= 1 && Math.abs(p - i) <= 1) near[r - o0] = 1; else if (near[r - o0] === 0) near[r - o0] = 2;
+  const bw = Math.ceil(width / SIDE), W = width;
+  for (let j = from; j < to; j++) for (let bx = 0, by = j >> BIT; bx < bw; bx++) {
+    if (!(blocks[by * bw + bx] & 2)) continue;
+    // (Land in the block or in one beside it: without, no cell of it has any within two.)
+    let land = false;
+    for (let q = Math.max(0, by - 1); q <= by + 1 && !land; q++) for (let p = Math.max(0, bx - 1); p <= Math.min(bw - 1, bx + 1); p++) if (blocks[q * bw + p] & 1) land = true;
+    if (!land) continue;
+    for (let i = bx * SIDE, o = j * W + i, end = Math.min(W, i + SIDE); i < end; i++, o++) {
+      const h = data[o];
+      if (h >= 0 || (h & 1) === 0) continue;
+      // (How near the nearest land is, across corners too: 1, 2, or farther.)
+      let near = 0;
+      const x0 = Math.max(0, i - 2) - i, x1 = Math.min(W - 1, i + 2) - i;
+      for (let q = Math.max(0, j - 2); q <= Math.min(height - 1, j + 2) && near !== 1; q++) for (let p = x0, r = q * W + i + x0; p <= x1; p++, r++) {
+        if (data[r] < 1) continue;
+        near = 2;
+        if (p >= -1 && p <= 1 && q >= j - 1 && q <= j + 1) { near = 1; break; }
+      }
+      if (near) data[o] = Math.min(-1, whole(h * SHOAL[near - 1])) | 1;
     }
   }
-  if (!any) return;
-  for (let k = 0; k < near.length; k++) { const v = near[k], h = data[o0 + k]; if (v && h < 0 && h !== MISSING && (h & 1) === 1) data[o0 + k] = Math.min(-1, whole(h * SHOAL[v - 1])) | 1; }
 }
 
 /** Cells from land to where the light no longer knows a shore (markShores): from a speck of land, from a coast; it fades over the last so many. Of cells finer than FINE metres so many more. */
@@ -416,27 +448,38 @@ const NEAR = { speck: 7, coast: 12, fade: 5 }, FINE = 38;
 export function markShores(level: Float32Array, data: Int16Array, width: number, height: number, cell = FINE): void {
   // (Distances in fifths of a cell: five to the next one, seven to the one across a corner.)
   const more = Math.min(20, Math.max(1, FINE / cell)), half = Math.round(6 * more), full = 0.25 * (2 * half + 1) ** 2, fade = 5 * more * NEAR.fade;
+  // (Only the blocks of water with land within reach are marked, and only what lies within reach of those is worked out.)
+  const blocks = blocksOf(data, width, height), bw = Math.ceil(width / SIDE), bh = blocks.length / bw, far = Math.ceil(Math.ceil(NEAR.coast * more) / SIDE);
+  const marked = blocksNear(blocks, bw, 2, far, (b) => (blocks[b] & 1) === 1), worked = blocksNear(blocks, bw, 0, far, (b) => marked[b] === 1);
+  // (Their runs along each row of blocks: from and to, in cells.)
+  const runs: number[][] = [];
+  for (let y = 0; y < bh; y++) { const r: number[] = []; for (let x = 0; x < bw; x++) if (worked[y * bw + x]) { if (r.length && r[r.length - 1] === x * SIDE) r[r.length - 1] += SIDE; else r.push(x * SIDE, (x + 1) * SIDE); } if (r.length) r[r.length - 1] = Math.min(width, r[r.length - 1]); runs.push(r); }
+  if (!runs.some((r) => r.length)) return;
   const left = new Uint16Array(width * height), under = new Uint16Array(width);
   // (How far each cell of land reaches: by how much land lies within six cells of it, all the way from a quarter up.)
   const row = (j: number, by: number) => { if (j >= 0 && j < height) for (let i = 0, o = j * width; i < width; i++, o++) if (data[o] >= 1) under[i] += by; };
-  for (let j = 0; j < half; j++) row(j, 1);
-  for (let j = 0, o = 0; j < height; j++) {
-    row(j + half, 1); row(j - half - 1, -1);
-    let n = 0;
-    for (let i = 0; i < Math.min(half, width); i++) n += under[i];
-    for (let i = 0; i < width; i++, o++) {
-      if (i + half < width) n += under[i + half];
-      if (i > half) n -= under[i - half - 1];
-      if (data[o] >= 1) left[o] = Math.round(5 * more * (NEAR.speck + (NEAR.coast - NEAR.speck) * Math.min(1, n / full)));
+  for (let j = 0, summed = -1; j < height; j++) {
+    const r = runs[j >> BIT];
+    if (!r.length) continue;
+    if (summed === j - 1 && j > 0) { row(j + half, 1); row(j - half - 1, -1); } else { under.fill(0); for (let q = j - half; q <= j + half; q++) row(q, 1); }
+    summed = j;
+    for (let k = 0; k < r.length; k += 2) {
+      let n = 0;
+      for (let i = Math.max(0, r[k] - half); i < Math.min(r[k] + half, width); i++) n += under[i];
+      for (let i = r[k], o = j * width + i; i < r[k + 1]; i++, o++) {
+        if (i + half < width) n += under[i + half];
+        if (i > half && i > r[k]) n -= under[i - half - 1];
+        if (data[o] >= 1) left[o] = Math.round(5 * more * (NEAR.speck + (NEAR.coast - NEAR.speck) * Math.min(1, n / full)));
+      }
     }
   }
   // (What is left of it at each cell of water: down the grid, then up it.)
-  for (let j = 0, o = 0; j < height; j++) for (let i = 0; i < width; i++, o++) {
+  for (let j = 0; j < height; j++) for (let r = runs[j >> BIT], k = 0; k < r.length; k += 2) for (let i = r[k], o = j * width + i; i < r[k + 1]; i++, o++) {
     let v = i > 0 ? left[o - 1] - 5 : 0;
     if (j > 0) { const u = o - width; if (left[u] - 5 > v) v = left[u] - 5; if (i > 0 && left[u - 1] - 7 > v) v = left[u - 1] - 7; if (i < width - 1 && left[u + 1] - 7 > v) v = left[u + 1] - 7; }
     if (v > left[o]) left[o] = v;
   }
-  for (let j = height - 1, o = width * height - 1; j >= 0; j--) for (let i = width - 1; i >= 0; i--, o--) {
+  for (let j = height - 1; j >= 0; j--) for (let r = runs[j >> BIT], k = r.length - 2; k >= 0; k -= 2) for (let i = r[k + 1] - 1, o = j * width + i; i >= r[k]; i--, o--) {
     let v = i < width - 1 ? left[o + 1] - 5 : 0;
     if (j < height - 1) { const u = o + width; if (left[u] - 5 > v) v = left[u] - 5; if (i > 0 && left[u - 1] - 7 > v) v = left[u - 1] - 7; if (i < width - 1 && left[u + 1] - 7 > v) v = left[u + 1] - 7; }
     if (v > left[o]) left[o] = v;

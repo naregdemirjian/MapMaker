@@ -71,7 +71,7 @@ test('the mapped ice lies on the Earth in Natural and Atlas alone, and its sourc
   const shot = defaultShot(space, { lon: 0, lat: -80, zoom: 3, rotation: 0, projection: 'equirectangular' }, t, t, 25, 4);
   const ground = { grid: { width: 2, height: 1, data: new Int16Array(2) }, key: EARTH_TERRAIN_KEY } as never, map = { scales: [] } as never;
   const ids = (palette: string, detail = true) => { cmd.setWorldTerrain(world, space, { palette, detail } as never); cmd.setWorldShow(world, space, { export: { terrain: true } }); return creditIdsFor(world, shot, ground, map); };
-  for (const p of ['natural', 'atlas', 'mapcolour']) for (const id of ['earth-coast', 'earth-ice', 'pole-heights', 'mapterhorn', 'sea-mends']) assert.ok(ids(p).has(id), `${p}: ${id}`);
+  for (const p of ['natural', 'atlas', 'mapcolour', 'satellite']) for (const id of ['earth-coast', 'earth-ice', 'pole-heights', 'mapterhorn', 'sea-mends']) assert.ok(ids(p).has(id), `${p}: ${id}`);
   assert.ok(!ids('desert').has('earth-ice') && ids('desert').has('pole-heights'));
   assert.ok(!ids('natural', false).has('mapterhorn') && !ids('natural', false).has('sea-mends'));
   // The plain map: its coastline alone.

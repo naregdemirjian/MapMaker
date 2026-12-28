@@ -774,7 +774,7 @@ export function creditIdsFor(world: World, shot: ShotSettings, terrain: Ground |
   const grained = !!terrain?.relief?.groundBaseFine && !!exportLook?.colours && !!PALETTES[exportLook.palette].cover && shown(world.get('map_space', shot.spaceId), 'export', 'terrain') && shown(world.get('map_space', shot.spaceId), 'export', 'grain');
   // (D2001) The Earth's far coasts and islands with its coastline; both poles' heights with its terrain, its lasting ice
   // with the looks that draw it; and the finer heights' own sources at the edges.
-  const iced = !!terrain?.key.startsWith(EARTH_TERRAIN_KEY) && !!exportLook?.colours && !!(PALETTES[exportLook.palette].own || PALETTES[exportLook.palette].glaciers) && shown(world.get('map_space', shot.spaceId), 'export', 'terrain');
+  const iced = !!terrain?.key.startsWith(EARTH_TERRAIN_KEY) && !!exportLook?.colours && !!(PALETTES[exportLook.palette].cover || PALETTES[exportLook.palette].glaciers) && shown(world.get('map_space', shot.spaceId), 'export', 'terrain');
   return new Set([...(basemap || terrain?.cover ? ['natural-earth'] : []), ...(basemap ? ['earth-coast'] : []), ...(terrain?.key.startsWith(EARTH_TERRAIN_KEY) ? ['terrain-tiles', 'copernicus-dem', 'pole-heights'] : []), ...(iced ? ['earth-ice'] : []), ...(closeUp ? ['terrain-tiles-close', 'mapterhorn', 'sea-mends'] : []), ...(photographed || grained ? ['s2cloudless'] : []), ...(grained ? ['blue-marble-ng'] : []), ...(nearbyStars ? ['hyg', 'oec'] : []), ...(showsRealStars(world, shot.spaceId) ? ['hyg'] : []), ...(solarPhotos ? ['solar-system-scope'] : []), ...(isPaleoEarth(world.get('map_space', shot.spaceId)) ? ['paleomap', 'paleomap-plates'] : [])]);
 }
 

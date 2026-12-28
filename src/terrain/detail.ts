@@ -8,7 +8,7 @@
 // beyond the tiles' last rows, the poles' own files. The bundled grid is kept where the ground was sculpted without
 // its heights from before (D98), and where a tile could not be had (offline).
 import { heightAt, type ElevationGrid } from './grid.ts';
-import { beyondRow, between, CLOSE_CELL, MISSING, shoal, type EdgeData } from './edge-tiles.ts';
+import { beyondRow, between, blocksOf, CLOSE_CELL, MISSING, shoal, type EdgeData } from './edge-tiles.ts';
 
 /** Pixels across a tile. */
 export const TILE = 256;
@@ -284,7 +284,9 @@ export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => 
     }
     grid.whole = whole;
   };
-  const shore = (from: number, to: number) => { if (dLat * 111195 <= CLOSE_CELL) { shoal(data, width, height, from, to); grid.shores = true; } };
+  // (Once the rows are done: which blocks of cells have a shore near is looked up once.)
+  let blocks: Uint8Array | null = null;
+  const shore = (from: number, to: number) => { if (dLat * 111195 <= CLOSE_CELL) { shoal(data, width, height, from, to, blocks ??= blocksOf(data, width, height)); grid.shores = true; } };
   return { grid, rows, shore };
 }
 
