@@ -69,8 +69,6 @@ export interface Wide6 { half: Pic; quarter: Pic; stands: Pic; pieces: Piece6[] 
 
 /** The programs of the pieces, to be begun before they are asked for. */
 export const nearPrograms = (): Array<readonly [string, string]> => [[PIECE_VS, PARCEL_FS], ...[PROBE_FS, CUT_FS, NEAR_FS, STANDS_FS, HALF_FS].map((fs) => [FULL_VS, fs] as const)];
-/** What a piece of the finest level costs (ms), by what a unit of each kind of work does: nearly all of it is the parcels'. */
-export const pieceWork = (unit: (k: 'parcels' | 'cells' | 'gas') => number): number => 1.35e8 * unit('parcels') + 9e6 * unit('cells') + 1.1e6 * unit('gas');
 
 const nameOf = (level: number, x: number, y: number): string => `${level}/${x}/${y}`;
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
