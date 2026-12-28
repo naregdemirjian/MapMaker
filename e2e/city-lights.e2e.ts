@@ -133,6 +133,20 @@ try {
     await h.saved();
   });
 
+  await h.step('Land sculpted on the map is so on the globe, and again as it was with Undo (D4035)', async () => {
+    const shows = () => page.evaluate(() => (window as any).__globe.inventedShown() as string | null), was = await shows();
+    await page.evaluate(([lon, lat]) => {
+      const m = (window as any).__mapmaker, s = m.store;
+      s.execute((w: any) => m.bench.commands.addTerrainStamp(w, s.spaceId, { tool: 'mountains', path: [[lon - 6, lat], [lon + 6, lat]], radiusKm: 500, strength: 4000, seed: 1, from: null }));
+    }, land);
+    await until('the globe made from the sculpted land', shows, (k) => !!k && k !== was && k.includes('stamp_'), 120000);
+    await atRest();
+    await h.screenshot('sculpted');
+    await page.keyboard.press('Control+z');
+    await until('the globe as it was', shows, (k) => k === was, 120000);
+    await atRest();
+  });
+
   await h.step('No such button on a map of the Earth: its night shows the real Earth\'s lights', async () => {
     await page.evaluate(() => (window as any).__mapmaker.store.chooseView('map'));
     await page.evaluate(() => (window as any).__mapmaker.store.openGallery());

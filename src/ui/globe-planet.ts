@@ -4,11 +4,13 @@
 // frozen sea white; and its size, day, year, tilt and air from its settings. In the app's own bundle: the globe's is
 // handed the pictures and the numbers, and knows nothing of planets.
 import { store } from './store.ts';
-import { simOf, planetOf, seaLevelPoints, terrainLook } from '../world-model/world-settings.ts';
+import { simOf, planetOf, sculptOf, seaLevelPoints, terrainLook } from '../world-model/world-settings.ts';
 import { PALETTES } from '../terrain/look.ts';
 import { seaLevelAt } from '../terrain/sea-level.ts';
 import type { ElevationGrid } from '../terrain/grid.ts';
-import type { TerrainCover } from '../terrain/cover.ts';
+import { paintedCover, type TerrainCover } from '../terrain/cover.ts';
+import { stampsAt } from '../terrain/sculpt.ts';
+import { sculpted } from '../terrain/sculpt-cache.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import type { InventedSpec } from '../globe3d/worlds.ts';
 import type { HeatSpec } from '../globe3d/heat.ts';
@@ -52,24 +54,33 @@ export function openSpec(spaceId = store.spaceId): InventedSpec | null { const s
 /** (D1120) The star system round the planet of a map: its own second star, or the solar system it is linked to (null: its one star). */
 export function openSystem(spaceId = store.spaceId): SystemOf | null { const w = store.world, space = w?.get('map_space', spaceId); return w && space && isInventedMap(space) ? systemOfMap(w, space) : null; }
 
+/**
+ * (Map Studio, D4035) A planet's ground as the map has it: sculpted and with the user's own rivers, at the date viewed
+ * (`before`: as it was made; `strokes`: all of them, painted biomes too). Null while its heights are being made.
+ */
+export function groundOf(space: MapSpaceRow) {
+  const before = store.terrainOf(space), strokes = stampsAt(sculptOf(space), store.time);
+  return before && { ...sculpted(before.grid, before.key, strokes, (space.radius_m ?? 6371008.8) / 1000), before, strokes };
+}
+
 /** A map as a planet for the globe, as far as it is ready (what is not is started, as the map would). */
 export function inventedNow(spaceId = store.spaceId): InventedNow {
   const w = store.world;
   if (!w) return { ready: false, problem: 'Open a project with a map of one of your planets to see it here.', waiting: null };
   const space = w.get('map_space', spaceId);
   if (!space || !isInventedMap(space)) return { ready: false, problem: 'The map open is not of an invented planet: open the map of one of yours (Planet Studio makes them) to see it here.', waiting: null };
-  const ground = store.terrainOf(space);
+  const ground = groundOf(space);
   if (!ground) return { ready: false, problem: null, waiting: 'Its heights are being made…' };
   // (A simulated planet's ground at its relief's level once made, D279, with its fine pattern, D352; its history's
   // colours meanwhile.)
   // (Map Studio, D4010) Where the map's terrain view has the satellite colours, the planet in them here too.
-  const look = terrainLook(space);
-  const cover = store.coverOf(space, ground, true, !!look && !!PALETTES[look.palette].own);
-  if (!cover) return { ready: false, problem: null, waiting: 'Its colours are being made…' };
+  const look = terrainLook(space), own = !!look && !!PALETTES[look.palette].own, bare = store.coverOf(space, ground, true, own);
+  if (!bare) return { ready: false, problem: null, waiting: 'Its colours are being made…' };
+  const cover = paintedCover(bare, ground.strokes, (space.radius_m ?? 6371008.8) / 1000, own);
   const sea = seaLevelAt(seaLevelPoints(space), store.time);
   const key = `${store.projectId}|${spaceId}|${ground.key}|${cover.key}|${sea}|${space.radius_m}|${space.name}`;
-  const last = !planetOf(space) || !look?.climate || !!PALETTES[look.palette].own || cover.key.startsWith('quick-cover:');
-  return { ready: true, key, last, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space), weather: () => weatherOf(space, ground.grid, `${store.projectId}|${spaceId}|${ground.key}`) };
+  const last = !planetOf(space) || !look?.climate || own || cover.key.startsWith('quick-cover:');
+  return { ready: true, key, last, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space), weather: () => weatherOf(space, ground.before.grid, `${store.projectId}|${spaceId}|${ground.before.key}`) };
 }
 
 /**

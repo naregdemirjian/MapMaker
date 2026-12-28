@@ -32,7 +32,8 @@ const roundWords = (v: number) => (v === 0 ? 'none' : v <= 0.25 ? 'few' : v <= 0
 
 // ---------------------------------------------------------------- the sheet
 export function GlobeLightsPanel() {
-  const s = useStore(), g = useGlobe(), h = useLightHand(), here = lightsHere(), space = here && s.world?.get('map_space', here.map);
+  // (On the way to it through its solar system: once it is there.)
+  const s = useStore(), g = useGlobe(), h = useLightHand(), here = g.system?.flying ? null : lightsHere(), space = here && s.world?.get('map_space', here.map);
   useEffect(() => { setLighting(true); return () => { setHand({ tool: null }); setLighting(false); }; }, [here?.map]);
   const blank = !space || !(lightsOf(space).cities && citiesOn(space.id).length) && !lightsOf(space).people.length && !lightsOf(space).places.length;
   useEffect(() => { seeLandByNight(!!space && (h.tool !== null || blank)); }, [here?.map, h.tool !== null, blank]);

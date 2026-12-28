@@ -13,7 +13,7 @@ import { cleanLights, lightsOf, peopleOf, PeoplePicture, PEOPLE_H, PEOPLE_W, set
 import { SETTLE_KM, TILES, type SettleLand, type Settled } from '../terrain/settle.ts';
 import type { SettleAsk, SettleSaid } from '../terrain/settle-worker.ts';
 import { riversReady, runsRivers } from '../terrain/river-cache.ts';
-import type { InventedNow, InventedPictures } from './globe-planet.ts';
+import { groundOf, type InventedNow, type InventedPictures } from './globe-planet.ts';
 import type { TownLights } from '../globe3d/towns.ts';
 import { hexLinear } from '../globe3d/settings.ts';
 import type { GlobeView } from '../globe3d/view.ts';
@@ -115,13 +115,14 @@ function ask(m: Ask, give: Transferable[] = []): Promise<SettleSaid | null> {
 function settledOf(l: Land, space: MapSpaceRow): Promise<Settled | null> | null {
   if (l.settled) return l.settled;
   // (Its rivers first: people live by them. Where they follow the rain, and that is still being reckoned, they are waited for: the store tells when it is there.)
-  const ground = store.terrainOf(space), def = simOf(space), follows = def?.engine === 2;
+  const ground = groundOf(space), def = simOf(space), follows = def?.engine === 2;
   const rain = ground && def && follows ? store.simRunoffAt(def, Number(/:paleo:(\d+(?:\.\d+)?)/.exec(ground.key)?.[1] ?? 0)) : null;
   if (!ground || (follows && !rain)) return null;
-  const land = l.land!;
+  const land = l.land!, drawn = ground.rivers.map((r) => r.course);
   l.land = null;
   return (l.settled = (runsRivers(planetOf(space)) ? riversReady(ground.grid, ground.key, rain).catch(() => null) : Promise.resolve(null)).then((rivers) =>
-    ask({ key: l.key, land: { ...land, rivers: rivers && { lines: rivers.lines.coordinates, ranks: rivers.ranks } } }, [land.km.buffer, land.water.buffer, land.fit!.buffer] as ArrayBuffer[])).then((m) => (l.there = m?.settled ?? null)));
+    // (The rivers the user drew among them, as great ones.)
+    ask({ key: l.key, land: { ...land, rivers: rivers || drawn.length ? { lines: [...drawn, ...(rivers?.lines.coordinates ?? [])], ranks: [...drawn.map(() => 1), ...(rivers?.ranks ?? [])] } : null } }, [land.km.buffer, land.water.buffer, land.fit!.buffer] as ArrayBuffer[])).then((m) => (l.there = m?.settled ?? null)));
 }
 
 // ---------------------------------------------------------------- the people, and the hand-over

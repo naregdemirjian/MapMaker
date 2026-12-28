@@ -1978,6 +1978,9 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-hud { position: absolute; pointer-events: none; color: var(--text); font-size: 12px; text-shadow: var(--text-over); }
 .globe-hud button { pointer-events: auto; }
 .globe-top-left { left: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; max-width: calc(100% - 300px); }
+/* (Map Studio, D4034) As much room for the buttons on the right as they take with "City lights" among them. */
+.globe-top-left.with-lights { max-width: calc(100% - 360px); }
+.globe-top-left.with-lights.with-worlds { max-width: calc(100% - 420px); }
 .globe-presets { display: flex; gap: 4px; flex-wrap: wrap; }
 .globe-looks { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
 /* (D1001) The camera's settings by name, and the line that says how bright it is there. */

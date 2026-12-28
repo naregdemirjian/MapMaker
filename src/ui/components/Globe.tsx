@@ -159,7 +159,7 @@ export function GlobePanel() {
   const [helpFull] = useState(() => { try { const n = Number(localStorage.getItem(HELP_KEY)) || 0; localStorage.setItem(HELP_KEY, String(n + 1)); return n < 3; } catch { return true; } });
   const openAt = (e: React.MouseEvent<HTMLElement>, items: MenuItem[]) => { const r = e.currentTarget.getBoundingClientRect(); store.set({ menu: { x: r.left, y: r.bottom + 2, items } }); };
   const hud = <>
-          <div className="globe-hud globe-top-left">
+          <div className={`globe-hud globe-top-left ${canLight ? 'with-lights' : ''} ${canLight && sys ? 'with-worlds' : ''}`}>
             <div className="globe-presets" role="group" aria-label="What is shown">
               {sys && <WorldPick sys={sys} listed={sheet === 'worlds'} />}
               {g.scope === 'solar'
@@ -213,7 +213,7 @@ export function GlobePanel() {
           <div className="globe-hud globe-top-right">
             <div className="globe-presets globe-sheet-buttons plan-away">
               {sys && <button className={`small ${sheet === 'worlds' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'worlds' ? null : 'worlds')} title={`The worlds of ${sys.name}: fly to any of them`} data-testid="globe-open-worlds">Worlds</button>}
-              {canLight && <button className={`small ${sheet === 'lights' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'lights' ? null : 'lights')} title="Your planet at night: your cities shine by themselves; paint where else people live, or set each light by hand" data-testid="globe-open-lights">City lights</button>}
+              {canLight && <button className={`small ${sheet === 'lights' ? 'on' : ''}`} onClick={() => { if (sheet !== 'lights' && !lightsHere() && typeof sys?.home === 'number') flyToWorld(sys.home); setSheet(sheet === 'lights' ? null : 'lights'); }} title="Your planet at night: your cities shine by themselves; paint where else people live, or set each light by hand" data-testid="globe-open-lights">City lights</button>}
               <button className={`small ${sheet === 'look' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'look' ? null : 'look')} title="Rings, colours of sea, land and sky, clouds, air; light, camera and names" data-testid="globe-open-look">Globe look…</button>
               <button className={`small ${sheet === 'films' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'films' ? null : 'films')} title="Save pictures and films; drawing quality; speed test" data-testid="globe-open-films">Pictures and films</button>
               <GlobeShown />
