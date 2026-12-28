@@ -207,20 +207,20 @@ export function GlobePanel() {
             {/* (D1212) The globe is there before the map is drawn for it: said until the map lies on it. */}
             {g.ready && g.map.coming && !solar && !away && <div className="globe-hint" data-testid="globe-map-coming">Drawing your map…</div>}
             {g.ready && <RoughLand />}
-            {/* (D548, planets-14) The help line on the first few visits; then behind a small ?. */}
-            {helpFull ? <div className="globe-hint plan-away">{moveHelp}</div> : <Help label="How to move round the globe" className="globe-help plan-away">{moveHelp}</Help>}
+            {/* (D548, planets-14) The help line on the first few visits; then behind a small ?. (Map Studio, D4034: always while a tool for the lights is in the hand, which moves the globe another way.) */}
+            {helpFull || lit ? <div className="globe-hint plan-away">{moveHelp}</div> : <Help label="How to move round the globe" className="globe-help plan-away">{moveHelp}</Help>}
           </div>
           <div className="globe-hud globe-top-right">
             <div className="globe-presets globe-sheet-buttons plan-away">
               {sys && <button className={`small ${sheet === 'worlds' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'worlds' ? null : 'worlds')} title={`The worlds of ${sys.name}: fly to any of them`} data-testid="globe-open-worlds">Worlds</button>}
-              {canLight && <button className={`small ${sheet === 'lights' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'lights' ? null : 'lights')} title="Your planet at night: your cities shine by themselves; paint where else people live, or set single towns" data-testid="globe-open-lights">City lights</button>}
+              {canLight && <button className={`small ${sheet === 'lights' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'lights' ? null : 'lights')} title="Your planet at night: your cities shine by themselves; paint where else people live, or set each light by hand" data-testid="globe-open-lights">City lights</button>}
               <button className={`small ${sheet === 'look' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'look' ? null : 'look')} title="Rings, colours of sea, land and sky, clouds, air; light, camera and names" data-testid="globe-open-look">Globe look…</button>
               <button className={`small ${sheet === 'films' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'films' ? null : 'films')} title="Save pictures and films; drawing quality; speed test" data-testid="globe-open-films">Pictures and films</button>
               <GlobeShown />
             </div>
             {/* (D551, planets-64) Shown while the pointer is over the globe or it moves. */}
             {/* (D1191) Beside the help line of the first visits a long map's name goes on in a second line: the room kept free there is 260 dots wide. */}
-            {st && g.ready && !st.stands && g.settings.whereabouts && <div className={`globe-where ${st.kind === 'quick' ? 'moving' : ''}`} style={sys && helpFull ? { maxWidth: 240, textAlign: 'right', textWrap: 'balance' } : undefined} data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world, sys)}</div>}
+            {st && g.ready && !st.stands && g.settings.whereabouts && <div className={`globe-where ${st.kind === 'quick' ? 'moving' : ''}`} style={sys && (helpFull || lit) ? { maxWidth: 240, textAlign: 'right', textWrap: 'balance' } : undefined} data-testid="globe-where">{whereText(st.altitude, st.lon, st.lat, g.settings.world, sys)}</div>}
           </div>
   </>;
   return (

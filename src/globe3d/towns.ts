@@ -78,13 +78,17 @@ void main() {
   else {
     // (Round a city of the user's own stand smaller towns, no rival of it.)
     P = D.r * a_mass * (u_great > 0.5 ? 1.0 - 0.92 * D.b : 1.0) + (u_great > 0.5 ? 0.0 : min(D.g * a_mass, 45000.0));
+    // (Where few live, fewer places are lived in, not all of them by fewer: settled land thins out toward its edge.)
+    float lot = lotOf(b, 4.0);
+    P *= smoothstep(lot - 0.12, lot + 0.12, 1.24 * pow(min((D.r + D.g) / 160.0, 1.0), 0.65) - 0.12);
   }
   float seen = smoothstep(200.0, 700.0, P);
   if (seen <= 0.0) { gone(); return; }
   float k = P / 1000.0, r = 0.55 * pow(k, 0.42), light = 0.33 * pow(k, 0.2) * seen;
   float km = z * 2.0 * u_tanHalf / u_res.x * u_pix;         // km to a dot of the picture shown
   // How wide it looks, never less than most of a dot: a town smaller than that shines the fainter, if less so than it truly would (as in the Earth's own night picture).
-  float rho = r / km, wide = max(rho, 0.78), tall = max(rho * c, 0.78), spot = light * pow(min(rho / 0.78, 1.0), 1.15) * pow(min(rho * c / 0.78, 1.0), 0.35);
+  // (The user's own places a little wider and less faint, so that each is found from afar.)
+  float dot1 = u_own > 0.5 ? 1.05 : 0.78, rho = r / km, wide = max(rho, dot1), tall = max(rho * c, dot1), spot = light * pow(min(rho / dot1, 1.0), u_own > 0.5 ? 0.8 : 1.15) * pow(min(rho * c / dot1, 1.0), 0.35);
   // The settled land round it, where many live: villages and farms between the towns.
   float all = u_own > 0.5 || u_cell > 50.0 ? 0.0 : D.r + D.g, some = min(a_mass / (0.2 * u_cell * u_cell), 1.6), Rr = u_cell * 0.72, rr = Rr / km;
   float crowd = 0.085 * pow(min(max(all - 90.0, 0.0) / 500.0, 1.0), 0.9) * some, dense = smoothstep(420.0, 1500.0, all) * some;
@@ -376,6 +380,8 @@ export class TownLights {
   settled = false;
   /** The colour of the lights, and of the bright middles of the towns (as light). */
   tint: Vec3 = [1, 0.62, 0.25]; heart: Vec3 = [1, 0.86, 0.68];
+  /** How far the land round them is seen by night (0: dark, 1: as by a full moon). */
+  land = 0;
   constructor(gl: WebGL2RenderingContext) { this.gl = gl; }
 
   /** Whether there is anything to light. */

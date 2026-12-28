@@ -1095,7 +1095,7 @@ vec3 g_shade = vec3(1.0); float g_high = 0.0;
 // (Map Studio, D4033) The lights of towns and roads in this dot: on the land (how much, how much of it white), over water too (the same).
 vec4 g_towns = vec4(0.0);
 uniform vec3 u_lightHeart;   // the colour of their bright middles (u_lightTint: of all round them)
-uniform float u_landSeen;    // how far the land is seen by night, as by a full moon (0: not; while its lights are being set)
+uniform float u_landSeen;    // how far the land is seen by night, as by a full moon (0: not)
 #endif
 // The ground (or a giant's cloud tops) at planet-centred point x; also returns the cloud cover over it.
 vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {

@@ -36,7 +36,7 @@ export interface Look {
   albedoGain: number; saturation: number; ovMode: number; ovOpacity: number; starGain: number; coronaGain: number;
   fill: number; cloudCover: number; eclSky: number; seed: number; sea: number; ice: number; moist: number; bands: number; glow: number;
   /** The colour of the night's lights; (Map Studio, D4033) and of the bright middles of an invented planet's towns. */
-  lightTint: Vec3; lightHeart?: Vec3; /** ...and how far its land is seen by night, while its lights are being set (0: not). */ landSeen?: number; oceanTint: Vec4; landTint: Vec4; airglow: Vec3; palette: Vec3[];
+  lightTint: Vec3; lightHeart?: Vec3; /** ...and how far its land is seen by night round them (0: not). */ landSeen?: number; oceanTint: Vec4; landTint: Vec4; airglow: Vec3; palette: Vec3[];
   /** (D1200: `shadeOnly`: their shadow and light on the world alone, for its own small picture: they are drawn with its ball.) */
   ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean; shadeOnly?: boolean } | null;
   /** (D448) How much of the stars as points shows (1 all): far out they give way to the nearby stars drawn where they are. */

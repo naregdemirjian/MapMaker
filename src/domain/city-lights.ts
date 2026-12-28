@@ -23,10 +23,12 @@ export interface CityLights {
   places: readonly LightPlace[];
   /** The colour of the lights. */
   colour: string;
+  /** How far the land round them is seen by night (0 dark … 1 as by a full moon). */
+  land: number;
 }
 /** Amber, as most of the Earth's street lamps have been; the middles of the towns shine whiter (globe-lights.ts). */
 export const LIGHT_COLOUR = '#ffbc65';
-export const PLAIN_LIGHTS: Readonly<CityLights> = Object.freeze({ cities: true, around: 0.4, people: [], places: [], colour: LIGHT_COLOUR });
+export const PLAIN_LIGHTS: Readonly<CityLights> = Object.freeze({ cities: true, around: 0.4, people: [], places: [], colour: LIGHT_COLOUR, land: 0.4 });
 /** The brush's radius (km), and how many people a single place may have. */
 export const BRUSH_KM = [25, 2000] as const, PLACE_PEOPLE = [500, 40_000_000] as const;
 
@@ -49,6 +51,7 @@ export function cleanLights(raw: unknown): CityLights {
   return {
     cities: r.cities !== false, around: num(r.around) ? clamp(r.around, 0, 1) : PLAIN_LIGHTS.around, people, places,
     colour: typeof r.colour === 'string' && /^#[0-9a-f]{6}$/i.test(r.colour) ? r.colour.toLowerCase() : LIGHT_COLOUR,
+    land: num(r.land) ? clamp(r.land, 0, 1) : PLAIN_LIGHTS.land,
   };
 }
 const read = new WeakMap<Pick<MapSpaceRow, 'settings'>, CityLights>();
@@ -65,6 +68,7 @@ function kept(l: CityLights): Record<string, unknown> | undefined {
   if (!l.cities) o.cities = false;
   if (l.around !== PLAIN_LIGHTS.around) o.around = at2(l.around);
   if (l.colour !== LIGHT_COLOUR) o.colour = l.colour;
+  if (l.land !== PLAIN_LIGHTS.land) o.land = at2(l.land);
   if (l.people.length) o.people = l.people.map((s) => ({ r: Math.round(s.r), v: at2(s.v), p: s.p.map(at2) }));
   if (l.places.length) o.places = l.places.map((p) => [at2(p[0]), at2(p[1]), Math.round(p[2])]);
   return Object.keys(o).length ? o : undefined;
@@ -154,9 +158,13 @@ export class PeoplePicture {
   }
   clear(): void { for (let k = 0; k < this.bytes.length; k += 4) { this.bytes[k] = 0; this.bytes[k + 3] = 0; } this.was.fill(0); this.w.fill(0); this.rows = [0, 0]; this.painted = false; }
 
-  /** A stretch of a stroke: full near its line, softly less out to its radius (never less wide than a dot: on a large planet the finest brush would fall between them); of a stroke crossing itself the most counts, once. */
+  /**
+   * A stretch of a stroke: full near its line, softly less farther out (never less wide than a dot: on a large planet the finest brush
+   * would fall between them); of a stroke crossing itself the most counts, once. Painted, the people grow fewer over a wide margin, some
+   * way past the brush's ring, as settled land ends nowhere at a line; what is rubbed out ends at the ring.
+   */
   private lay(a: readonly [number, number], b: readonly [number, number]): [number, number] {
-    const { r, v } = this.on!, { was, w } = this, W = PEOPLE_W, H = PEOPLE_H, reach = Math.max(r / this.km, 1.3 * Math.PI / H), to = Math.round(255 * v), dark = v > 0 ? 0 : 255, out = this.bytes;
+    const { r, v } = this.on!, { was, w } = this, W = PEOPLE_W, H = PEOPLE_H, round = Math.max(r / this.km, 1.3 * Math.PI / H), full = v > 0 ? 0.3 : 0.45, none = v > 0 ? 1.55 : 1, reach = none * round, to = Math.round(255 * v), dark = v > 0 ? 0 : 255, out = this.bytes;
     const dir = ([lo, la]: readonly [number, number]) => { const c = Math.cos(la * DEG); return [c * Math.cos(lo * DEG), c * Math.sin(lo * DEG), Math.sin(la * DEG)]; };
     const A = dir(a), B = dir(b), dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], l2 = dx * dx + dy * dy + dz * dz;
     const top = Math.max(a[1], b[1]) + reach / DEG, low = Math.min(a[1], b[1]) - reach / DEG;
@@ -167,9 +175,9 @@ export class PeoplePicture {
       const x0 = half >= Math.PI ? 0 : Math.floor(((mid - half) / (2 * Math.PI) + 0.5) * W), x1 = half >= Math.PI ? W - 1 : Math.ceil(((mid + half) / (2 * Math.PI) + 0.5) * W);
       for (let i = x0; i <= x1; i++) {
         const x = ((i % W) + W) % W, lo = ((x + 0.5) / W - 0.5) * 2 * Math.PI, px = c * Math.cos(lo) - A[0], py = c * Math.sin(lo) - A[1], pz = z - A[2];
-        const t = l2 ? clamp((px * dx + py * dy + pz * dz) / l2, 0, 1) : 0, d = Math.hypot(px - t * dx, py - t * dy, pz - t * dz) / reach;
-        if (d >= 1) continue;
-        const s = Math.min(1, (1 - d) / 0.55), k = y * W + x, m = Math.round(255 * s * s * (3 - 2 * s));
+        const t = l2 ? clamp((px * dx + py * dy + pz * dz) / l2, 0, 1) : 0, d = Math.hypot(px - t * dx, py - t * dy, pz - t * dz) / round;
+        if (d >= none) continue;
+        const s = Math.min(1, (none - d) / (none - full)), k = y * W + x, m = Math.round(255 * s * s * (3 - 2 * s));
         if (m <= w[k]) continue;
         w[k] = m;
         out[4 * k] = Math.round(was[2 * k] + ((to - was[2 * k]) * m) / 255);

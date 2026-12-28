@@ -1115,6 +1115,7 @@ private pointer: { id: number; x: number; y: number; how: Drag; still?: boolean;
     if (!p) {
       this.setHeat(null);
       this.setWeather(null);
+      this.noTowns();
       if (!this.worn.key) return;
       r.drop(this.mine('world:invented')); r.drop(this.mine('nrm:invented')); r.drop(this.mine('high:invented')); this.worn.high = null;
       this.worn.invented = null; this.worn.key = ''; this.worn.came = 0;
@@ -1140,6 +1141,8 @@ private pointer: { id: number; x: number; y: number; how: Drag; still?: boolean;
     f(this.worn.towns ??= this.renderer.newTowns());
     this.touch();
   }
+  /** ...and none any more: another planet comes, or one without ground to live on. */
+  noTowns(): void { if (this.worn.towns) { this.worn.towns.dispose(); this.worn.towns = null; this.touch(); } }
   /** (D1220) ...its heights with them, for the shadows its land throws at a low star. */
   private layHeights({ heights: h }: InventedPictures): void {
     this.worn.high = { rows: h.height, top: this.renderer.heights(this.mine('high:invented'), h.width, h.height, h.km) };
@@ -1798,6 +1801,8 @@ private pointer: { id: number; x: number; y: number; how: Drag; still?: boolean;
         ...(glass ? { glowKept: 1, film: GLASS_FILM } : { film: LAMP_FILM }),
       });
     }
+    // (Map Studio, D4033) The lights of a planet of the user's own: no other world's, though its own be kept meanwhile.
+    const own = w.id === 'invented' && !w.wears, towns = own ? this.worn.towns : null;
     return makeFrame({
       W, H, cam, date, air: atmosphere, moon: earth && s.moon && !far.hidden, textures, ovDetail, world: w, sunHidden: far.hidden || !!on?.empty,
       look: {
@@ -1807,13 +1812,13 @@ private pointer: { id: number; x: number; y: number; how: Drag; still?: boolean;
         ovMode, ovOpacity: (look === 'night' ? 6 : 0.55) * k, ring, ...tints,
         // (D1060) An invented planet's clouds stand as high as its air is deep (the Earth's: 8 km).
         ...(!earth && this.worn.weather ? { cloudH: Math.max(2, Math.min(24, 0.94 * this.worn.weather.spec.scaleHeightKm)) } : {}),
-        // (Map Studio, D4033) The colours of its towns' lights.
-        ...(this.worn.towns ? { lightTint: this.worn.towns.tint, lightHeart: this.worn.towns.heart } : {}), landSeen: this.nightLand,
+        // (Map Studio, D4033) The colours of its towns' lights, and how far its land is seen round them.
+        ...(towns ? { lightTint: towns.tint, lightHeart: towns.heart } : {}), landSeen: own ? 0.19 * Math.max(this.nightLand, towns?.land ?? 0) : 0,
         // (D1067) Its deck: an even layer, as closed as it is.
         ...(deck ? { cloudCover: deck.cover, cloudH: deck.cloudH } : {}),
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
-      light: this.lightFor(w, date, far.gain, eyeStops, on), ...(on ? this.amongThem(on) : earth ? {} : { suns: this.sunsAt(w, time) ?? undefined, bodies: this.bodiesFor(w, time) }), starGrain: s.starFace, heat, ...(on?.open ? {} : { high: this.landHigh(w), ...(this.worn.towns ? { towns: this.worn.towns } : {}) }), cloudsMade: (!earth && !w.wears) || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && (!earth || this.weatherTrial),
+      light: this.lightFor(w, date, far.gain, eyeStops, on), ...(on ? this.amongThem(on) : earth ? {} : { suns: this.sunsAt(w, time) ?? undefined, bodies: this.bodiesFor(w, time) }), starGrain: s.starFace, heat, ...(on?.open ? {} : { high: this.landHigh(w), ...(towns ? { towns } : {}) }), cloudsMade: (!earth && !w.wears) || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && (!earth || this.weatherTrial),
     });
   }
 

@@ -158,7 +158,7 @@ export async function refreshLights(o: { map: string; now: InventedNow & { ready
   // (A stroke is being made: its end brings all of it up to date.)
   if (stroke) return;
   const l = lightsAsTried(space), cities = l.cities ? citiesOn(o.map) : [], lit = cities.length || l.places.length || l.people.length, colour = l.colour;
-  if (!lit && !o.open) { if (o.has()) o.tell((t) => { if (told.has(t)) { t.setOwn(null); t.settled = false; told.delete(t); } }); return; }
+  if (!lit && !o.open) { if (o.has()) o.tell((t) => { if (told.has(t)) { t.setOwn(null); t.settled = false; t.land = 0; told.delete(t); } }); return; }
   const land = await landOf(o.now, o.made ?? null);
   if (!on()) return;
   const own = [...cities, ...l.places.map(([lon, lat, people]) => ({ lon, lat, people }))], ownKey = JSON.stringify([own, colour]), p = peopleOn(o.map, land.km, l);
@@ -175,6 +175,7 @@ export async function refreshLights(o: { map: string; now: InventedNow & { ready
       if (was.people !== peopleKey) t.setPeople(PEOPLE_W, PEOPLE_H, p.picture.bytes, null, p.picture.painted || p.picture.round);
       if (land.there && was.towns !== land.there) t.setTowns(land.there, { tiles: TILES, km: SETTLE_KM });
       t.tint = hexLinear(colour); t.heart = t.tint.map((v) => v + (1 - v) * 0.62) as [number, number, number];
+      t.land = lit ? l.land : 0;
       told.set(t, { own: ownKey, people: peopleKey, towns: land.there ?? was.towns });
     });
   };

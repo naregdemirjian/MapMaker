@@ -4,7 +4,7 @@
 // planet's night (globe-state.ts setLighting). Nothing of it shows on the flat map.
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useStore, store } from '../store.ts';
-import { globeHand, goToLights, lightsHere, lightsSeenNow, setGlobe, setLighting, useGlobe, useLightsSeen } from '../globe-state.ts';
+import { globeHand, goToLights, lightsHere, lightsSeenNow, seeLandByNight, setGlobe, setLighting, useGlobe, useLightsSeen } from '../globe-state.ts';
 import { citiesOn, lightsAsTried, strokeBegins, strokeEnds, strokeGoes, tryLights } from '../globe-lights.ts';
 import { BRUSH_KM, LIGHT_COLOUR, lightsOf, PLAIN_LIGHTS, setLights, withoutUnder, withPlace, type CityLights } from '../../domain/city-lights.ts';
 import { DEFAULT_SETTINGS, lampLit } from '../../globe3d/settings.ts';
@@ -14,7 +14,7 @@ import { Colour, Part, Range, useEscape } from './Globe.tsx';
 // ---------------------------------------------------------------- what is in the hand
 type Tool = 'brush' | 'town' | 'rub';
 interface Hand { tool: Tool | null; /** The brush's radius (km). */ km: number; /** How many people it says (0 to 1). */ v: number; /** How many live in the next single town. */ people: number }
-let hand: Hand = { tool: null, km: 250, v: 0.45, people: 100_000 };
+let hand: Hand = { tool: null, km: 250, v: 0.45, people: 500_000 };
 const subs = new Set<() => void>(), hear = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 const setHand = (patch: Partial<Hand>) => { hand = { ...hand, ...patch }; for (const f of subs) f(); };
 export const useLightHand = (): Hand => useSyncExternalStore(hear, () => hand);
@@ -34,6 +34,8 @@ const roundWords = (v: number) => (v === 0 ? 'none' : v <= 0.25 ? 'few' : v <= 0
 export function GlobeLightsPanel() {
   const s = useStore(), g = useGlobe(), h = useLightHand(), here = lightsHere(), space = here && s.world?.get('map_space', here.map);
   useEffect(() => { setLighting(true); return () => { setHand({ tool: null }); setLighting(false); }; }, [here?.map]);
+  const blank = !space || !(lightsOf(space).cities && citiesOn(space.id).length) && !lightsOf(space).people.length && !lightsOf(space).places.length;
+  useEffect(() => { seeLandByNight(!!space && (h.tool !== null || blank)); }, [here?.map, h.tool !== null, blank]);
   if (!space) return <div className="panel globe-settings globe-lights"><div className="muted">The lights can be set once your planet is on the globe.</div></div>;
   const l = lightsAsTried(space), n = citiesOn(space.id).length, d = DEFAULT_SETTINGS, lamp = lampLit(g.settings.mapLook) && g.scope !== 'system';
   const now = (change: Partial<CityLights>, label: string) => s.execute((w) => setLights(w, space.id, change, label));
@@ -51,7 +53,7 @@ export function GlobeLightsPanel() {
       <Part title="Add more">
         <div className="seg lights-tools" role="group" aria-label="Add lights with">
           {tool('brush', 'Brush', 'Paint where people live, and how many: towns and roads light up there')}
-          {tool('town', 'Single town', 'One town, where you click')}
+          {tool('town', 'One by one', 'A town or a city where you click')}
           {tool('rub', 'Rub out', 'What it goes over stays dark; your own cities stay lit')}
         </div>
         {h.tool === 'brush' && <>
@@ -60,19 +62,20 @@ export function GlobeLightsPanel() {
           <div className="muted">Drag over the land. Lights come on where people would settle: by the coast, along rivers, on flat ground.</div>
         </>}
         {h.tool === 'town' && <>
-          <Range label="People" value={townStep(h.people)} def={townStep(100_000)} min={0} max={TOWNS.length - 1} step={1} format={(v) => count(TOWNS[v])} onChange={(v) => setHand({ people: TOWNS[v] })} testId="lights-town" hint="How many live in it" />
-          <div className="muted">Click where it stands. Click it again to give it another size.</div>
+          <Range label="People" value={townStep(h.people)} def={townStep(500_000)} min={0} max={TOWNS.length - 1} step={1} format={(v) => count(TOWNS[v])} onChange={(v) => setHand({ people: TOWNS[v] })} testId="lights-town-people" hint="How many live in it" />
+          <div className="muted">Click where a town or a city shall shine. Click it again to give it another size.</div>
         </>}
         {h.tool === 'rub' && <>
           {size}
           <div className="muted">Drag over what shall stay dark. Your own cities stay lit.</div>
         </>}
-        {!h.tool && <div className="muted">Paint where people live with the brush, or set single towns by hand.</div>}
+        {!h.tool && <div className="muted">Paint where people live, or set each light by hand.</div>}
         {g.lights.waits && <div className="muted" data-testid="lights-wait">Finding where towns would stand on this land…</div>}
       </Part>
       <Part title="Light">
         <Range label="Brightness" value={g.settings.lights} def={d.lights} min={0} max={3} step={0.05} format={(v) => `× ${v.toFixed(2).replace(/\.?0+$/, '')}`} onChange={(v) => setGlobe({ lights: v })} testId="lights-bright" hint="How brightly all of them shine" />
         <Colour label="Colour" value={l.colour} def={LIGHT_COLOUR} onChange={(v) => tryLights(space.id, { colour: v }, 'Change the colour of the city lights')} testId="lights-colour" hint="The colour of the lights; the middles of the towns shine whiter" />
+        <Range label="Land at night" value={l.land} def={PLAIN_LIGHTS.land} min={0} max={1} step={0.05} format={(v) => (v === 0 ? 'dark' : v <= 0.25 ? 'barely seen' : v <= 0.55 ? 'faint' : v <= 0.8 ? 'clear' : 'by a full moon')} onChange={(v) => tryLights(space.id, { land: v }, 'Change how the land is seen by night')} testId="lights-land" hint="How far the land round the lights is seen by night" />
       </Part>
       <button className="small" disabled={!l.people.length && !l.places.length} onClick={() => now({ people: [], places: [] }, 'Clear the lights you added')} title="Takes away what you painted, set and rubbed out; your cities stay. Undo brings it back" data-testid="lights-clear">Clear what I added</button>
     </div>

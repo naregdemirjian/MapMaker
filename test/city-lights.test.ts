@@ -25,8 +25,8 @@ const dot = (p: PeoplePicture, lon: number, lat: number): number[] => {
 test('whatever was stored is made valid: a map from before has its cities lit and nothing painted', () => {
   assert.deepEqual(cleanLights(undefined), PLAIN_LIGHTS);
   assert.deepEqual(cleanLights({ around: 'many', people: 7, places: [[1, 2]], colour: 'amber' }), PLAIN_LIGHTS);
-  const l = cleanLights({ cities: false, around: 9, people: [{ r: 1, v: 4, p: [190, 95, 3] }, { r: 90, v: 0.5, p: [] }, null], places: [[-190, 10, 1], [5, 6, 7e9]], colour: '#ABCDEF' });
-  assert.deepEqual(l, { cities: false, around: 1, people: [{ r: BRUSH_KM[0], v: 1, p: [-170, 90] }], places: [[170, 10, 500], [5, 6, 40_000_000]], colour: '#abcdef' });
+  const l = cleanLights({ cities: false, around: 9, people: [{ r: 1, v: 4, p: [190, 95, 3] }, { r: 90, v: 0.5, p: [] }, null], places: [[-190, 10, 1], [5, 6, 7e9]], colour: '#ABCDEF', land: -2 });
+  assert.deepEqual(l, { cities: false, around: 1, people: [{ r: BRUSH_KM[0], v: 1, p: [-170, 90] }], places: [[170, 10, 500], [5, 6, 40_000_000]], colour: '#abcdef', land: 0 });
 });
 
 test('a change of the lights is one step of Undo, is written short, leaves the map as it is, and goes with a copy of it', () => {
@@ -45,19 +45,20 @@ test('a change of the lights is one step of Undo, is written short, leaves the m
 });
 
 // ---------------------------------------------------------------- the brush
-test('painted: full along the stroke, less to its edge, none beyond; rubbed out it stays dark; painted over, it is lit again', () => {
+test('painted: full along the stroke, fewer and fewer some way past its ring, none farther out; rubbed out it stays dark, up to the ring; painted over, it is lit again', () => {
   const p = new PeoplePicture(R);
   p.replay([{ r: 300, v: 0.6, p: [10, 20, 20, 20] }]);
   assert.equal(dot(p, 15, 20)[0], Math.round(255 * 0.6));
-  const edge = dot(p, 15, 20 + 230 / 111)[0];
-  assert.ok(edge > 10 && edge < 100, `${edge} near its edge`);
-  assert.equal(dot(p, 15, 24)[0], 0);
+  const off = [150, 300, 400].map((km) => dot(p, 15, 20 + km / 111.2)[0] / (255 * 0.6));
+  assert.ok(off[0] > 0.8 && off[1] > 0.3 && off[1] < 0.5 && off[2] > 0 && off[2] < 0.15, `${off} of it at 150, 300 and 400 km`);
+  assert.equal(dot(p, 15, 20 + 480 / 111.2)[0], 0);
   // (A stroke that crosses itself lays its people once.)
   const twice = new PeoplePicture(R);
   twice.replay([{ r: 300, v: 0.6, p: [10, 20, 20, 20, 10, 20] }]);
   assert.deepEqual(twice.bytes, p.bytes);
   p.replay([{ r: 200, v: 0, p: [15, 20] }]);
   assert.deepEqual([dot(p, 15, 20)[0], dot(p, 15, 20)[3]], [0, 255]);
+  assert.equal(dot(p, 15, 20 + 215 / 111.2)[3], 0);
   assert.equal(dot(p, 10, 20)[0], Math.round(255 * 0.6));
   p.replay([{ r: 200, v: 0.3, p: [15, 20] }]);
   assert.deepEqual([dot(p, 15, 20)[0], dot(p, 15, 20)[3]], [Math.round(255 * 0.3), 0]);

@@ -22,7 +22,7 @@ import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
 import { inventedNow, isInventedMap, openMayGlow, openSpec, openSystem, type InventedPictures } from './globe-planet.ts';
 import { lightsBy, lightsSeenBy, litPlaces, refreshLights } from './globe-lights.ts';
-import { lightsOf } from '../domain/city-lights.ts';
+import { lightsOf, PLAIN_LIGHTS } from '../domain/city-lights.ts';
 import { hasGround } from './globe-paint.ts';
 import type { TownLights } from '../globe3d/towns.ts';
 import { realMoons } from './globe-bodies.ts';
@@ -890,6 +890,7 @@ function lightsPlanet(): { map: string; km: number; body: number | null } | null
 /** ...its lights brought up to date with the project: its cities at the date shown, the people painted on it (`made`: its pictures, where just made). */
 function lightTowns(made: InventedPictures | null = null): void {
   const v = view, p = lightsPlanet(), now = p && inventedNow(p.map);
+  if (v && !p && state.ready && state.settings.world === 'invented') v.noTowns();
   if (!v || !p || !now?.ready) return;
   const { map, body } = p, shows = () => view === v && (body === null ? v.inventedShown() : v.has(body) ? v.of(body, () => v.inventedShown()) : '') === now.key;
   if (shows()) void refreshLights({ map, now, made, has: shows, tell: lightsBy(v, body), open: state.lights.open, waits: (on) => { if (on !== state.lights.waits) set({ lights: { ...state.lights, waits: on } }); } }).catch((e) => console.error(e));
@@ -906,7 +907,7 @@ export function lightsHere(): { map: string; km: number; tell: (f: (t: TownLight
   const v = view, p = lightsPlanet();
   return v && p && { map: p.map, km: p.km, tell: lightsBy(v, p.body) };
 }
-const LAND_BY_NIGHT = 0.075, EARTH_KM = 6371;
+const EARTH_KM = 6371;
 let lightsFrame = 0;
 lightsSeenBy(() => { window.cancelAnimationFrame(lightsFrame); lightsFrame = window.requestAnimationFrame(() => lightTowns()); });
 let day: { map: string; time: number; speed: number; mapLook: GlobeSettings['mapLook'] | null; set: number; lights: string } | null = null;
@@ -917,12 +918,12 @@ function nightHere(): void {
   const at = view.hourFor(Math.floor(state.settings.time / DAY_MS) * DAY_MS, true);
   if (at !== null) { setGlobe({ time: at }); day.set = at; }
 }
-/** Seen from far out, with none of its lights before the camera: the planet is turned to the greatest of them, at its night. Close in, where the user is at work on a place, the camera stays. */
+/** Seen from far out, with none of its lights before the camera (one at the very rim is none): the planet is turned to the greatest of them, at its night. Close in, where the user is at work on a place, the camera stays. */
 function towardsLights(map: string): boolean {
   const v = view!, space = store.world?.get('map_space', map), up = Math.hypot(...v.view.pos) - EARTH_KM;
   if (!space || up < 0.7 * EARTH_KM) return false;
   const places = litPlaces(space), [at, W, H] = v.projectorNow();
-  if (places.some((p) => { const q = at(p.lon, p.lat); return !!q && q[2] > 0 && q[0] > 0.05 * W && q[0] < 0.95 * W && q[1] > 0.05 * H && q[1] < 0.95 * H; })) return false;
+  if (places.some((p) => { const q = at(p.lon, p.lat); return !!q && q[2] > 0.35 && q[0] > 0.05 * W && q[0] < 0.95 * W && q[1] > 0.05 * H && q[1] < 0.95 * H; })) return false;
   const to = v.nightOver(places);
   if (!to) return false;
   if (to.time !== null) { setGlobe({ time: to.time }); day!.set = to.time; }
@@ -939,7 +940,6 @@ export function setLighting(on: boolean): void {
     if (lamp) forNow({ mapLook: 'photo' });
     // (Where it never is night, a world that always turns the same side to its star: round to its night side.)
     if (!towardsLights(p.map)) { nightHere(); if (view.sunHigh() > -8) view.goToPreset('night'); }
-    view.seeNightLand(LAND_BY_NIGHT);
     set({ lights: { ...state.lights, open: true } });
     lightTowns();
   } else if (!on && day) {
@@ -952,6 +952,8 @@ export function setLighting(on: boolean): void {
     if (state.settings.time === was.set && !state.settings.speed) setGlobe({ time: was.time, speed: was.speed });
   }
 }
+/** (While something is painted, and before anything shines, the land is seen by night whatever is kept of it: else one paints in the dark.) */
+export function seeLandByNight(on: boolean): void { view?.seeNightLand(on ? PLAIN_LIGHTS.land : 0); }
 /** The night side with its lights: over the greatest of them that has its night now, else over the greatest, at its night. */
 export function goToLights(): void {
   const p = lightsPlanet(), space = p && store.world?.get('map_space', p.map);
