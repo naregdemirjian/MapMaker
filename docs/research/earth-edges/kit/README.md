@@ -83,7 +83,7 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
   what is over), how many across and down, and its heights by GEBCO, the sea round it too; then the number of tiles of zoom 8 where
   water stands over the sea in Mapterhorn itself amid low land (14: the Saint Lawrence's mouth at 3 m, the Columbia's), and for each x, y and a bit for each whole metre at which level ground is water; then the number of
   narrow strips that are gone straight over (the wall along Alaska's border), nine numbers each: both ends (degrees from 180° W, what is over in ten-thousandths, degrees from 90° N,
-  what is over) and how far to either side, in metres; and last the number of places where a survey has its sea too high (42: see below), nine numbers each: west, north, east, south,
+  what is over) and how far to either side, in metres; and last the number of places where a survey has its sea too high (43: see below), nine numbers each: west, north, east, south,
   laid like the strips' ends, and how many metres: land is only what lies higher. From row `r` on `⌈n / 200⌉ × 10` rows of the blocks' depths, 200 blocks to a row of blocks; then as many
   rows of their weights: 0 (as the tile has it) to 15 (all from here), and 16 more where there is no land, whatever the tile says.
 - **`mapcolour/ice-<x>-<y>.webp`** (45° × 45°, `x` from 180° W, `y` from the north; none where there is no ice): grey, 2,048 wide: 4,096 rows of
@@ -103,7 +103,7 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
 ## Surveys whose sea stands too high (`SEAS` in `shores.py`, D2002)
 
 Some national surveys joined in Mapterhorn have their sea not at 0 m but level at 1 or 2 m (4 at most), in rectangular sheets kilometres wide, here and there with waves on it: round all the
-Canaries, the San Juan Islands, Haida Gwaii, Lewis, Oléron, the Solent, by Santa Barbara. Taken as land they stand round the islands as boxes. `SEAS` names 42 such places (west, south, east, north, metres): there land is only what lies
+Canaries, the San Juan Islands, Haida Gwaii, Lewis, Oléron, the Solent, by Santa Barbara. Taken as land they stand round the islands as boxes. `SEAS` names 43 such places (west, south, east, north, metres): there land is only what lies
 higher, or is shut in by such land (a marsh behind its dykes). One list for all: the coast's steps (`shores.py`, `isles.py`, `bodies.py`), the sea's (`sea_mends.py`, which hands it on to the
 app in `sea-mends.bin`) and the reference. (Four of them hold the false hills, 4 to 7 m high, that stand in the Saint Lawrence off Kamouraska.) Boxes are for steep coasts; amid low land only level ground at the height named is water (`PLATES` in `sea_mends.py`). **After a new download of the
 tiles look for such sheets again**: level ground at a whole metre where GEBCO has the sea deeper than 2 m and the app's older tiles have sea; at Mapterhorn's zoom 10 (zoom 8 says whole pairs of

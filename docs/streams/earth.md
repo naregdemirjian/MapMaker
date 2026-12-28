@@ -7,9 +7,9 @@ Branch `claude/earth` · decisions in `docs/streams/earth-decisions.md`, D2000 t
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
 - 22 December 2026: set up. The branch starts from the joined copy at D660.
-- 28 December 2026: **the edge lands done** (D2000 the data, D2001 the drawing close in): Greenland, Antarctica with its shelves, the Arctic, the small islands and the date line, from the best public
-  sources, in Satellite, Natural and Atlas, on the globe, in exports. **Not joined yet**: the area's parent judges the sheets (`docs/research/earth-edges/pictures/close-*.jpg`), joins and tells the user.
-  What stayed below the mark: the last lines of D2001.
+- 28 December 2026: **the edge lands done** (D2000 the data, D2001 the drawing close in, D2002 the last faults): Greenland, Antarctica with its shelves, the Arctic, the small islands and the
+  date line, from the best public sources, in Satellite, Natural and Atlas, on the plain map, on the globe, in exports; and with them the lost islands and the worst false land of all other coasts. What stayed below
+  the mark: the last lines of D2001 and D2002. Nothing is begun or waiting.
 
 ## What the user asked for
 
@@ -59,8 +59,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   writes Natural Earth's own again: after it the kit's steps from "Natural Earth as it comes" on must follow.
 
 - **The finer heights are put together tile by tile** (`edge-tiles.ts`) by the rules of `docs/research/earth-edges/kit/compose_tiles.py`: change both alike, then `python3 -I docs/research/earth-edges/kit/check_tiles.py
-  <this folder> <a scratch folder>` (52 tiles, seconds once they are fetched). **Below 0 a height says what it is: odd is water for certain, even is for the coastline to say** (land below the sea, as in
+  <this folder> <a scratch folder>` (97 tiles, seconds once they are fetched), and `FIXTURES=<folder>` before it to make the test's tiles again. **Below 0 a height says what it is: odd is water for certain, even is for the coastline to say** (land below the sea, as in
   Holland). Whatever writes heights into a finer grid keeps that.
+- **Whose land a tile has** (`trueLand`): Mapterhorn's north of 60.5° N, south of 39.9° S, by the date line, and in the 1,869 tiles of zoom 8 that `data/terrain/sea-mends.bin` names; the old tiles' elsewhere
+  (they are no worse inland, and Mapterhorn has whole polders and old lake beds as water). A coast that looks wrong close in: draw both sources beside each other first, coloured by the metre; most often one of them is right.
+- **In several surveys the sea stands a metre or more too high**, in rectangular sheets: the table `SEAS` (kit `shores.py`) names the 43 places, for the coast, the sea floor and the app alike. After new
+  tiles look for such sheets again (the kit's README says how); a new row means: the coast's steps, `sea_mends.py`, `mmt1.mts`, the counts in `test/edge-tiles.test.ts`.
 - **The sea by a shore is lit as level with it** (`calm` in `terrain-gl.ts`): its depth is known to some 500 m only, the shore to a cell. Its colour shows the depth. How near a shore is stands in the
   texture's finest heights, as what they lie above the whole number (`markShores`, `edge-tiles.ts`): read a depth there with `floor`.
 - **The mapped ice is one set of rules** (`ice.ts`) for the far picture, the close one (`mapcolour-close.ts`) and, alone, for Natural and Atlas (`earth-ice-4096.webp`, `closeIce`).

@@ -3,6 +3,40 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D2000. The rules: `docs/STREAMS.md`.
 
+### D2002. The edge lands, the last faults: lost islands, land that was none, hair-thin lines, coarse coasts (28 December 2026)
+
+**Why.** The new lands looked at in the app, some hundred places in the terrain view, the plain map and the globe, and every close-in tile by the coasts measured against the true
+land. These faults were left; most are older than D2000, in every Earth map.
+
+| Seen | Cause | Now |
+|---|---|---|
+| Thousands of small islands missing or lying as shallow sea (Indonesia, Quebec and Labrador, the Amazon's mouth); land by shores missing (the Andamans' west, river mouths) | Natural Earth lacks them; D2000 passed over what lies within 2 km of land it knows | 2,867 islands of 1 km² and more (20,114 km²) and 601 stretches of shore reaching more than 1.2 km farther out (13,181 km²), each with its true strait; 223 small ones given back in the far north and south (kit `bodies.py`). Visokoi (South Sandwich Islands), where the fine heights have a hole, by GEBCO |
+| Fjords, lagoons, the Amazon's arms filled with land close in; Kamchatka's, Maine's and California's shores in square blocks; half the Gulf of Saint Lawrence as land from zoom 9 on | the old tiles' land | 1,092 tiles of zoom 8 more take Mapterhorn's: 924 with such a bay of 3 km² or more, 146 with false land in the finer zooms only (44,444 km²), 22 looked at one by one |
+| Water as low land: the Saint Lawrence 3 m high, false hills in it; **the Canaries, the San Juans, Haida Gwaii, Lewis, Oléron with square skirts of land, on the plain map too (D2000's own fault, never in the joined copy)** | in several surveys the sea is not at 0 m but a level sheet at 1 to 4 m, here and there with waves | level ground at the height named is water in 14 tiles (`PLATES`); in 43 boxes land is only what lies higher (`SEAS`), in the coast, the sea floor and the app alike. Found by searching all Mapterhorn's tiles for low land out at sea |
+| Holes in the shallow sea floor (Kuskokwim Bay, James Bay, off Rotterdam) | GEBCO's own | 153 left out (`pits.py`) |
+| A coarse coast close in, in some views only | the last row or column of a finer grid stayed empty when its middle lay past the picture's edge, and then the whole view fell back (in `main` since D176): 6.6 % of views at 1,916 × 1,118 at zoom 7 to 8.5, 15.5 % at 2,560 × 1,400 | it takes the last pixels (`detailBuilder`) |
+| Fjords of north Greenland as brown land (Victoria Fjord, Petermann's, Ilulissat's), San Rafael's lagoon | the coast's own rule: water far inside Natural Earth's land is a lake | sea where GEBCO has it deep or ice reaches it: 206 fjords and bays, 7,036 km² (`fjords()`, `shores.py`) |
+| False islets, straight walls, closed channels in the Strait of Magellan and Chile's fjords | the old tiles' land | all land south of 39.9° S is Mapterhorn's; what lies below the sea there stays a question for the coastline (Patagonia's dry basins) |
+| A wall of 13,824 m by Yemen, a ditch across north-west Arabia, a groove along Alaska's border (437 km), cracks in the sea | both sources, where two surveys meet | gone straight over |
+| Dotted blue lines round dry basins (Turpan, Lake Eyre), blue specks over the steppe north of the Caspian | ground within half a metre of 0 m was water | by the 526 tiles with land lower than the sea it is ground, in the 350 far from any sea all of it (`rims`) |
+| Hair-thin lines of sea over Antarctica; rays round the North Pole on the globe | the land's pieces thinned each for itself; cells far finer round the pole than towards it | the points on the cuts stay (`rankPiece`, `basemap.ts`: invented maps too); the rows from 82° N on are meaned along the ring (`pole_rows.py`) |
+
+**Every Earth map shows it, kept ones too**, as D2000's.
+
+**Checked.** With the reference: 97 tiles, 99.9993 % of 6.4 million cells the same to the metre, none more than 2 m off. The open sea within two tiles of all coasts (10,506 tiles), 1,314 coast tiles
+at zoom 11, the borders of the Nordic surveys: clean. `npm test`: 2,971 of 2,971. Before and after: `docs/research/earth-edges/pictures/last-*.jpg`.
+
+**Tried and not kept.** The planets' rule for slopes by the poles (D621): it blurred the Transantarctic Mountains and left the rays. Mapterhorn's land for the whole Earth: inland it is the wrong
+one as often as the old (39 patches held against GEBCO: the old right in 11, the new in 8, 20 open), and it has polders and old lake beds as water (Flanders, Martin Mere). For the false
+sheets: a median filter, closing and opening (they ate true islets), right angles in the outline as a sign of them (the map's own cuts swamp it), zoom 8 alone (it says pairs of metres).
+Natural Earth's border for Alaska's groove: up to 1.5 km off; the Census Bureau's fits. The Rann of Kutch among the flats without water: the specks ended on a straight line.
+
+**Left.** Blue specks on low coasts (the Danube, Weser, Vistula, Flanders). The Columbia's mouth has a few square blocks of false land (both sources have them). Dents in the sea floor west of the South Sandwich chain.
+A faint lavender tone of the ice shelves from afar. A coloured Antarctica added to a map before keeps its old outline until it is added again.
+
+**Found, not this area's**: on the 3D globe the shore of Lake Hazen (Ellesmere, 81.8° N) shows as a row of white dots; `downloadTile` (`http.ts`) keeps whatever comes with status 200 as a tile, a
+hotel's sign-in page too.
+
 ### D2001. The edge lands drawn close in: their own heights, coasts and sea floor, their ice as mapped (28 December 2026)
 
 **Why.** D2000 made the data; zoomed in, the app still drew the old heights (Greenland in blocks, no shelves, the sea in squares) and no mapped ice.

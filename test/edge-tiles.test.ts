@@ -287,7 +287,7 @@ test('three real tiles as the reference has them: the mouths of the Ganges at 90
   assert.equal(m.seams.length, 5 * 108);
   // (Surveys whose sea stands a metre or more too high: the Canaries' at 2 m; none lies over the Netherlands, the Ganges' mouths or the Mississippi's.)
   const seaAt = (lon: number, lat: number) => { const [x, y] = tileXY(lon, lat, 0), q = m.seas; let v = 0; for (let o = 0; o < q.length; o += 5) if (x > q[o] && x < q[o + 2] && y > q[o + 1] && y < q[o + 3]) v = Math.max(v, q[o + 4]); return v; };
-  assert.ok(m.seas.length === 5 * 42 && seaAt(-13.65, 29.04) === 2 && seaAt(-122.9, 48.5) === 2 && seaAt(-131.5, 52.6) === 2);
+  assert.ok(m.seas.length === 5 * 43 && seaAt(-13.65, 29.04) === 2 && seaAt(-122.9, 48.5) === 2 && seaAt(-131.5, 52.6) === 2);
   assert.deepEqual([seaAt(4.8, 52.5), seaAt(90, 22), seaAt(-89.5, 29.5), seaAt(-122.45, 48.4)], [0, 0, 0, 0]);
   const needle = [...m.seams.subarray(5 * 107)], cacouna = [...tileXY(-69.5229, 47.9936, 0), ...tileXY(-69.5177, 47.9444, 0)];
   assert.ok(needle[4] === 350 && cacouna.every((c, q) => Math.abs(needle[q] - c) < 1e-6), needle.join(' '));
