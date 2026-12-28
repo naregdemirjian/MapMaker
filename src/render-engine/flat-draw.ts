@@ -13,7 +13,8 @@ import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBan
 import { BUILT_CELL } from '../domain/flat-built.ts';
 import type { TownLook } from '../domain/flat-town-look.ts';
 import { unbuiltOf } from '../domain/flat-town-far.ts';
-import { TownPainter, townStyle, builtField, layField, drawBuilt, drawSpecks, mix as mixTown, TOWN_FAR, TOWN_FAR_GREAT } from './flat-town-draw.ts';
+import { TONES_FROM, toneOf, tonedParts, tonesKey } from '../domain/flat-town-tone.ts';
+import { TownPainter, townStyle, builtField, layField, toneField, rgbOf, drawBuilt, drawSpecks, mix as mixTown, TOWN_FAR, TOWN_FAR_GREAT } from './flat-town-draw.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, strokeKept, type Heights, type FineLayer } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
@@ -562,7 +563,7 @@ export class FlatPainter {
         if (!meets([o.i * CHUNK_M, o.j * CHUNK_M, (o.i + 1) * CHUNK_M, (o.j + 1) * CHUNK_M], wide)) continue;
         lay(single(o.things), o.i, o.j);
       }
-      if (any) drawBuilt(cc, field, st, N, level <= 1 ? 0 : level === 2 ? 0.5 : 1);
+      if (any) drawBuilt(cc, field, st, N, level <= 1 ? 0 : level === 2 ? 0.5 : 1, { whole: f.town >= TONES_FROM, tones: this.toned(f, st) ? toneField(field, box, tonedParts(world, spaceId)) : null });
     }
     if (passes.has('flat-roads')) {
       const by = new Map<string, Path2D>();
@@ -584,6 +585,8 @@ export class FlatPainter {
     }
     return any ? cv : null;
   }
+  /** (D8089) Whether a map's cities have the tones of their parts from afar. */
+  private toned(f: FlatSettings, st: { tones: boolean }): boolean { return f.town >= TONES_FROM && st.tones; }
   /** (D8042) From afar the quarters of a great city that are not built yet, as a tint by how built up they will be. */
   private drawUnbuilt(c: CanvasRenderingContext2D, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform): void {
     const seen = Math.min(1, (0.4 - x.a) / 0.2);
@@ -596,7 +599,8 @@ export class FlatPainter {
       const t = Math.min(1, u.cover / 0.5), col = t < 0.45 ? mixTown(st.built[0], st.built[1], t / 0.45) : mixTown(st.built[1], st.built[2], (t - 0.45) / 0.55);
       c.beginPath();
       for (const g of u.rings) { for (let i = 0; i < g.length; i += 2) { const px = x.e + g[i] * x.a, py = x.f - g[i + 1] * x.a; if (i) c.lineTo(px, py); else c.moveTo(px, py); } c.closePath(); }
-      c.globalAlpha = 0.5 * seen; c.fillStyle = col; c.fill();
+      const tone = this.toned(f, st) ? toneOf(u.way) : null, q = tone ? rgbOf(col).map((v, k) => Math.max(0, Math.min(255, Math.round(v + tone[k])))) : null;
+      c.globalAlpha = 0.5 * seen; c.fillStyle = q ? `rgb(${q.join()})` : col; c.fill();
     }
     c.restore();
   }
@@ -618,7 +622,7 @@ export class FlatPainter {
     const sorts = group === 'under' ? ['area', 'river', 'lake'] : ['road', 'building'];
     const town = group === 'over' && this.townFar, exact = town && this.mediaChannel === 'export' && !this.sketch, ones = town ? this.onesOf(world, spaceId) : null, cast = this.townCast, reach = town && !level ? TOWN_REACH : 0;
     // (The year is not in it: each picture says for itself whether the year shown changes it, by its own squares' years.)
-    const sig = `${world.tableRevision('flat_kind')}|${this.stillKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.heights ? 'h' : ''}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}${town ? `|town${this.town}${this.townLook}${reach ? cast.map((v) => v.toFixed(2)).join() : ''}` : ''}`;
+    const sig = `${world.tableRevision('flat_kind')}|${this.stillKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.heights ? 'h' : ''}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}${town ? `|town${this.town}${this.townLook}${reach ? cast.map((v) => v.toFixed(2)).join() : ''}` : ''}` + (town && this.toned(f, townStyle(pal, f.townLook)) ? `|${tonesKey(world, spaceId)}` : '');
     const rev = world.tableRevision('flat_chunk');
     // The pictures that hold something of this group in the view.
     const need = new Map<string, [number, number]>();

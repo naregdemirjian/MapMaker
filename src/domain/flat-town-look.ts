@@ -6,11 +6,11 @@
 import { roofOfKind, type Roof } from './flat-close.ts';
 import type { BuildingClass } from './flat-kinds.ts';
 
-/** The version of the town drawing new maps get (0: as before D8050). */
-export const TOWN_VERSION = 1;
+/** The version of the town drawing new maps get (0: as before D8050; 1: before the parts of a city had their tones from afar, D8089). */
+export const TOWN_VERSION = 2;
 export type TownLook = 'roofs' | 'plan';
 export const TOWN_LOOKS: Array<{ id: TownLook | 'before'; name: string; hint: string }> = [
-  { id: 'roofs', name: 'Lit roofs', hint: 'Roofs in light and shade, each a little different, with shadows as long as the buildings are high; from far, how built the town is' },
+  { id: 'roofs', name: 'Lit roofs', hint: 'Roofs in light and shade, each a little different, with shadows as long as the buildings are high; from far, how built up the town is, each part in the tone of its houses' },
   { id: 'plan', name: 'Plan', hint: 'Plain outlines: no roofs, no shadows' },
   { id: 'before', name: 'Simple blocks', hint: 'As maps were drawn before this look' },
 ];

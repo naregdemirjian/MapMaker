@@ -1022,7 +1022,7 @@ Build. The land made anew lets the layers go until the city is built again, and 
 layer leaves its difference in the land when the city is taken out. One layer for all years. The quarters' own main streets
 still wiggle where the map's cells are 50 m.
 
-## D8086 to D8088: a whole city from a template, step T7 (28 December 2026)
+## D8086 to D8089: a whole city from a template, step T7 (28 December 2026)
 
 The user: "a lot of different highly editable templates, or procedurally generated stuff that we can customise ... the
 priority is modern and future cities." Until now a city began with painting it.
@@ -1043,6 +1043,16 @@ proposed; changed by the user it is simply their plan. Nothing is built before B
 its centre, with how far each place was from the water. Laid out again it is turned so that the water lies on the side it
 did, its shore put on the new shore, at any size; "East row houses" is called by where it then lies. Roads stand nearer in
 a smaller city. Tried and not kept: distances by the root of the size there too (more small parts without a quarter).
+
+**D8089: from afar the parts of a city are told apart.** A great city was one even brown. Each way of building has a quiet
+tone of its own, laid on the tint that says how built up a place is: towers greyer, courtyard blocks brown, row houses
+warmer, gardens greener; a way of the user's own has that of the way it is most like; quarters not built yet have it too.
+It says what the plan says. New maps only (version 2 of the town drawing, `TOWN_VERSION`); a kept map gets it when another
+look of buildings is picked and picked back. Two tries: the first, three times as strong, was loud. Mended with it, new
+maps only: at 16 to 32 m a pixel a city was drawn half see-through (of two halves only the stronger was laid). Looks of
+one colour (old map, blueprint, film, plain) and "Plan" get no tones. Kept maps: eight pictures of three cities, not one
+point differs from the build before. Cost: 0.03 to 0.3 s once for a city, some 5 ms a view. `flat-town-tone.ts`, its test;
+`flat-draw.ts`, `flat-town-draw.ts`, `flat-town-far.ts`, `flat-town-look.ts`. `trials/T7/tones-before-and-after.jpg`.
 
 | In the app, 1,916 x 1,118 (`kit/t7.mjs`) | Wide | Actions | Proposed in | Built in | Buildings |
 |---|---|---|---|---|---|
