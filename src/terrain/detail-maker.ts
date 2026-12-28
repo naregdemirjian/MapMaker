@@ -4,7 +4,7 @@
 // edge-tiles.ts; kept so: the last 1,200, as whole metres; what could not be had is asked for again after a minute),
 // and building a region's grid from them. In the interface this runs in a worker of its own (detail-worker.ts,
 // D357), so that the map is never held up by it; in tests and where no worker can be had, in place.
-import { detailBuilder, coarserNeed, evenRows, ownTiles, terrariumHeights, tileLonLat, tileXY, TILE, type DetailNeed, type DetailGrid } from './detail.ts';
+import { detailBuilder, coarserNeed, ownTiles, terrariumHeights, tileLonLat, tileXY, TILE, type DetailNeed, type DetailGrid } from './detail.ts';
 import { decodeTerrain, inflateInBrowser, type ElevationGrid } from './grid.ts';
 import { coarseOf, composeTile, filesOf, markShores, southCoast, trueLand, usesOld, type EdgeData, type EdgeFile, type Heights } from './edge-tiles.ts';
 import { readSeaMends } from './sea-mends.ts';
@@ -199,7 +199,6 @@ export interface Made { grid: DetailGrid; holes: boolean }
 export function heightLevels(grid: ElevationGrid): Float32Array[] {
   let w = grid.width, h = grid.height, level = new Float32Array(w * h);
   for (let k = 0; k < level.length; k++) level[k] = grid.data[k] * grid.step;
-  if ((grid as DetailGrid).pole) evenRows(level, grid as DetailGrid);
   const out = [level];
   while (w > 1 || h > 1) {
     const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), next = new Float32Array(nw * nh);

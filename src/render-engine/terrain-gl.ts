@@ -477,14 +477,18 @@ void main() {
   // latitude). A planet's heights there hold nothing finer than a row (its cells are of even size), so a step of its
   // coast one column wide read as a cliff ten times as steep: a row of black dots along a polar coast. On such grids
   // the slope eastward is measured across at least the ground a step northward spans (from 60° of latitude, in full
-  // from 75°; nearer the equator nothing changes; the Earth's own heights, finer there, are left as they were).
+  // from 75°; nearer the equator nothing changes; the Earth's own heights, finer there, are left as they were: but past 85°,
+  // D2001, where cells are so narrow that the whole metre from one to the next read as a slope, dots all over the level ice).
   float hN = mix(foot.y, 0.5 / texN.y, closeIn);
-  float hX = hN * span.y / (span.x * max(cos(lat), 0.05));
-  float wideE = u_evenCells * smoothstep(2.0, 4.0, hX / mix(foot.x, 0.5 / texN.x, closeIn));
+  float polar = (1.0 - u_evenCells) * smoothstep(1.466, 1.484, abs(lat));
+  float hX = hN * span.y / (span.x * max(cos(lat), mix(0.05, 0.001, polar)));
+  float wideE = max(u_evenCells, polar) * smoothstep(mix(2.0, 1.0, polar), mix(4.0, 1.5, polar), hX / mix(foot.x, 0.5 / texN.x, closeIn));
   if (wideE > 0.0) {
     float wW = inD ? textureGrad(u_detail, su - vec2(hX, 0.0), sgx, sgy).r : textureGrad(u_elev, su - vec2(hX, 0.0), sgx, sgy).r;
     float wE = inD ? textureGrad(u_detail, su + vec2(hX, 0.0), sgx, sgy).r : textureGrad(u_elev, su + vec2(hX, 0.0), sgx, sgy).r;
-    dEdu = mix(dEdu, (wE - wW) / (2.0 * hX), wideE);
+    float wide = mix(dEdu, (wE - wW) / (2.0 * hX), wideE);
+    sure.x += wide - dEdu; dry.x += wide - dEdu;
+    dEdu = wide;
   }
   // (D357) The Earth's finer heights nested: the finer grid laid over one or two more (coarser and wider, or what was
   // drawn before it came), each over the next and the last over the bundled heights, with soft edges, each as far in
@@ -890,7 +894,7 @@ class TerrainGL {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     // (D357) A grid that brings its texture's heights, made off the interface's thread: they are only handed over.
     // (D2001: the Earth's that say more than its heights do are made here alike, where no worker made them.)
-    const own = grid as DetailGrid, made = own.levels ?? (own.shores || own.pole ? heightLevels(own) : undefined);
+    const own = grid as DetailGrid, made = own.levels ?? (own.shores ? heightLevels(own) : undefined);
     if (made?.length && made[0].length === grid.width * grid.height) {
       if (own.shores && !this.exact) coarseMarks(made[0]);
       let w = grid.width, h = grid.height, k = 0;

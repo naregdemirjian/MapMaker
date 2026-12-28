@@ -148,11 +148,6 @@ test('a texture\'s heights made beforehand (D357): metres as floats, halved down
   assert.deepEqual([...levels[0]], [2, 6, 10, 14, 18, 22, 26, 30, 34, 38]);
   assert.deepEqual([...levels[1]], [14, 22], 'each the mean of the four under it');
   assert.deepEqual([...levels[2]], [18]);
-  // (D2001) Past the tiles' end by a pole the rows are evened, over as many cells as are as wide as one is tall; the others stay as they are.
-  const steps = Int16Array.from([...Array(64)].map((_, k) => 2800 + ((k % 32) >> 4))), pole = { width: 32, height: 2, step: 1, west: 0, north: -84, dLon: 4, dLat: 2, pole: true, data: steps } as unknown as ElevationGrid;
-  const [even] = heightLevels(pole);
-  assert.deepEqual([...even.subarray(0, 32)], [...steps.subarray(0, 32)], 'at 85 degrees');
-  assert.ok(even[32] === 2800 && even[63] === 2801 && [...Array(31)].every((_, i) => even[33 + i] >= even[32 + i] && even[33 + i] - even[32 + i] < 0.1), 'at 87');
   // (D2001) Of the Earth's grids close in, the finest heights alone say besides how near a shore is.
   const shore = { width: 5, height: 1, step: 1, dLat: 0.001, shores: true, data: Int16Array.from([4, -11, -31, -31, -31]) } as unknown as ElevationGrid;
   const [top, half] = heightLevels(shore);
