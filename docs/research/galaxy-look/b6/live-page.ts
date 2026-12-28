@@ -34,7 +34,7 @@ async function kept(name: string, plan: Plan6, fine: Fine6): Promise<any> {
   const ground = await askGround(s, courses, fine.ground), m = new Making6(card, s, ground, birthsWork(s, Promise.resolve(ground)), { ly, pc: (1000 * s.unit * RADIUS) / (0.46 * 1118), fine, close: !!fine.pieces });
   let was = '', from = t0; const told = (now: string): void => { if (now === was) return; const t = performance.now(); if (was) console.log(`${name}: ${was} ${Math.round(t - from)} ms`); was = now; from = t; };
   while (!m.made) { const n = m.paint(300, (k) => cost[k]).length; card.gl.finish(); told(m.at); if (!n) await new Promise((r) => setTimeout(r, 1)); } told('ready');
-  const r = new Ready6(card, m, s, fine, true, ground, at); await B.run(r.jobs()); told('done'); return (K[name] = { plan, ready: r, making: m, ms: Math.round(performance.now() - t0) });
+  const r = new Ready6(card, m, s, fine, true, ground); await B.run(r.jobs()); told('done'); return (K[name] = { plan, ready: r, making: m, ms: Math.round(performance.now() - t0) });
 }
 /** Its finer pieces for this view. */
 async function pieces(g: any, e: any): Promise<void> { for (let n = 0; g.ready.near && g.ready.far(e) < ALL && n < 60000; n++) { const l = g.ready.nearer(e); if (!l) break; if (!doJobs(l.list, l.at, 300, (k: any) => guessCosts6(true)[k as 'rays']).length) await new Promise((r) => setTimeout(r, 1)); B.gl.finish(); } }
