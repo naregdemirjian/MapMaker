@@ -7,11 +7,11 @@ import * as cmd from '../src/domain/commands.ts';
 import { createFlatPlan, addThings, flatOf, radiusOf, flatFit, setFlatView, thingsIn, updateThing } from '../src/domain/flat.ts';
 import { chunksOf, headOf, builtOf, builtFrom, chunkFar, mainsOf, wholeIn } from '../src/domain/flat-chunks.ts';
 import { BUILT_N, packBuilt, unpackBuilt } from '../src/domain/flat-built.ts';
-import { lotOf, footOf, isSlab, guessHeight, roofFormOf, townRoof, sweepOf, insideOf, insetBy, hullOf, squaredBox, TOWN_VERSION, type Foot } from '../src/domain/flat-town.ts';
+import { lotOf, footOf, isSlab, guessHeight, roofFormOf, townRoof, sweepOf, insideOf, insetBy, hullOf, squaredBox, TOWN_VERSION, type Foot } from '../src/domain/flat-town-look.ts';
 import { buildingClass, ringArea } from '../src/domain/flat-things.ts';
 import { makeView, flatCamera } from '../src/render-engine/camera.ts';
 import { FlatPainter, planXform } from '../src/render-engine/flat-draw.ts';
-import { TownPainter, townStyle, rgbOf } from '../src/render-engine/flat-town.ts';
+import { TownPainter, townStyle, rgbOf } from '../src/render-engine/flat-town-draw.ts';
 import { PALETTES } from '../src/render-engine/flat-draw.ts';
 import { setPaintRegion } from '../src/render-engine/blocks.ts';
 

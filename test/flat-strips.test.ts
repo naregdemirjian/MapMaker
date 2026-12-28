@@ -30,7 +30,7 @@ function noting(W: number, H: number, shift: [number, number] = [0, 0]) {
 function town(packed: boolean) {
   const w = new World(); cmd.seedProject(w, 'Strips');
   const id = createFlatPlan(w, { name: 'Town', width: 12000, height: 10000 }).result;
-  // (The drawing of maps made before D8050, whose houses are rectangles; the town drawing's strips: flat-town.test.ts.)
+  // (The drawing of maps made before D8050, whose houses are rectangles; the town drawing's strips: flat-town-look.test.ts.)
   setFlatView(w, id, { town: 0 });
   const houses = [];
   for (let y = -4800; y < 4800; y += 40) for (let x = -5800; x < 5800; x += 40) houses.push({ kind: 'building' as const, props: { cls: 'house' }, geom: [x, y, x + 24, y, x + 24, y + 24, x, y + 24] });

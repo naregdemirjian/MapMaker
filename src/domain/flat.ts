@@ -8,7 +8,7 @@ import type { FlatThingRow, MapSpaceRow } from '../world-model/schema.ts';
 import { worldSettings, type MapLink } from '../world-model/world-settings.ts';
 import { linkProblem } from './links.ts';
 import { flatRadiusKm } from '../render-engine/camera.ts';
-import { TOWN_VERSION, type TownLook } from './flat-town.ts';
+import { TOWN_VERSION, type TownLook } from './flat-town-look.ts';
 import { cleanGuide, symmetryOf, expandSymmetry, siblingsOf, followed, type Sibling } from './flat-guides.ts';
 import { addPacked, changePacked, removePackedWhere, packedById, isPackedId, chunksOf, chunksIn, chunkThings, headOf, chunkYears } from './flat-chunks.ts';
 
@@ -219,7 +219,7 @@ export interface FlatSettings {
   own: string;
   /** The close-up (D416): the version of its routine this map shows near in (0: none; kept maps had none). */
   close: number;
-  /** (D8050) The version of the town drawing this map shows (flat-town.ts; 0: as before it, which is what kept maps have), and its look. */
+  /** (D8050) The version of the town drawing this map shows (flat-town-look.ts; 0: as before it, which is what kept maps have), and its look. */
   town: number; townLook: TownLook;
   /** Heights seen (D419): buildings coloured by how high they stand, with their shadows at an hour of the day (5 to 19). */
   heights: boolean; hour: number;

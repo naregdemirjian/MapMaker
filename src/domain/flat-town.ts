@@ -1,191 +1,929 @@
-// The look of towns (D8050): what a building looks like from above, worked out from its own outline, kind, height and
-// id, the same every time, and kept nowhere. The painter (render-engine/flat-town.ts) draws it. Pure.
-//
-// A flat map keeps the version of this drawing it shows (`FlatSettings.town`): a map made before has none and is drawn
-// as it was, until the user picks the new one.
-import { roofOfKind, type Roof } from './flat-close.ts';
-import type { BuildingClass } from './flat-kinds.ts';
+// The town builder (D8030, step T1 of `docs/research/flat-maps/land-and-towns/BUILD-PLAN.md`): a painted part
+// (an outline, a way of building, a roll) on the real ground becomes ordinary streets and buildings. Pure: a
+// window of the ground, the lines and buildings that are there, the numbers and a seed in; things out. So it runs
+// in tests and can run in a worker. Stages: the site (slope, water); main streets by cheapest ways; quarters (the
+// ground between main streets), each built alone from its own seed; side streets by a pattern; blocks read from
+// the street net (`flat-net.ts`); buildings along each block's true sides by the way's recipe (Fill's numbers,
+// measured in real cities, D388).
+import type { NewThing } from './flat.ts';
+import type { Heights } from './flat-ground.ts';
+import { lengthOf, type Recipe } from './flat-fill.ts';
+import { netOf } from './flat-net.ts';
+import { pointInRing, ringsOverlap } from './flat-things.ts';
+import { cutRing } from './flat-divide.ts';
+import { connectWay, type ConnectGround } from './flat-connect.ts';
+import { builtAt, type Paint } from './flat-paint.ts';
 
-/** The version of the town drawing new maps get (0: as before D8050). */
+/** The builder's laws: a part remembers the version it was built by, and is built again by that one. */
 export const TOWN_VERSION = 1;
-export type TownLook = 'roofs' | 'plan';
-export const TOWN_LOOKS: Array<{ id: TownLook | 'before'; name: string; hint: string }> = [
-  { id: 'roofs', name: 'Lit roofs', hint: 'Roofs in light and shade, each a little different, with shadows as long as the buildings are high; from far, how built the town is' },
-  { id: 'plan', name: 'Plan', hint: 'Plain outlines: no roofs, no shadows' },
-  { id: 'before', name: 'Simple blocks', hint: 'As maps were drawn before this look' },
+
+export type TownPattern = 'grid' | 'rings' | 'closes' | 'tangled' | 'slope';
+export const TOWN_PATTERNS: Array<{ id: TownPattern; name: string; hint: string }> = [
+  { id: 'grid', name: 'Grid', hint: 'A lattice of streets at any angle, turned to the nearest main street and bent with the ground' },
+  { id: 'rings', name: 'Rings and spokes', hint: 'Ring streets round a middle and streets out from it, by numbers' },
+  { id: 'closes', name: 'Closes', hint: 'Bent streets, many of them ending short as closes' },
+  { id: 'tangled', name: 'Tangled', hint: 'Blocks cut again and again by streets that end on other streets' },
+  { id: 'slope', name: 'Along the slope', hint: 'Streets along the height lines, joined by short steep lanes' },
 ];
-
-/** A draw by lot that is a building's own: from its id, 0 to 1, the same every time. `k`: which draw. */
-export function lotOf(id: string, k = 0): number {
-  let h = (2166136261 ^ Math.imul(k + 1, 2654435761)) >>> 0;
-  for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-  h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; h = Math.imul(h, 3266489917) >>> 0; h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
+/** What a way of building adds to Fill's recipe: the street pattern and its numbers. */
+export interface TownNumbers {
+  pattern: TownPattern;
+  /** Which way the long sides run, degrees clockwise from north; null: turned to the nearest main street, else along the part. Rings: the first spoke's bearing. */
+  turn: number | null;
+  /** Bent with the ground, 0 to 100: how far streets give way to follow the land. */
+  bend: number;
+  /** Rings and spokes: the middle (null: the part's own), and how many streets leave the first ring. */
+  centre: [number, number] | null; spokes: number;
+  /** Main streets laid where the part has none: so far apart, metres (0: none), of this kind. */
+  mainEvery: number; main: string;
+  /** Storeys, the fewest and the most (0, 0: the kind's own). */
+  floors: [number, number];
+}
+const FLOORS: Record<string, [number, number]> = { rows: [2, 3], lots: [1, 2], closes: [1, 2], courts: [4, 7], towers: [6, 45], lanes: [1, 2], slabs: [5, 18], old: [2, 5], walled: [2, 4] };
+const PATTERN: Record<string, TownPattern> = { closes: 'closes', old: 'tangled', walled: 'tangled' };
+/** The numbers a template starts with. */
+export function townDefaults(template: string): TownNumbers {
+  return { pattern: PATTERN[template] ?? 'grid', turn: null, bend: 60, centre: null, spokes: 8, mainEvery: 800, main: 'main', floors: FLOORS[template] ?? [0, 0] };
+}
+/** Numbers as kept or brought in, made whole. */
+export function townNumbersFrom(json: unknown, template = ''): TownNumbers {
+  const d = townDefaults(template), j = (json && typeof json === 'object' ? json : {}) as Record<string, unknown>;
+  const n = (v: unknown, lo: number, hi: number, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt);
+  const c = Array.isArray(j.centre) && j.centre.length === 2 && j.centre.every((v) => typeof v === 'number' && Number.isFinite(v)) ? ([j.centre[0], j.centre[1]] as [number, number]) : null;
+  const fl = Array.isArray(j.floors) && j.floors.length === 2 ? ([Math.round(n(j.floors[0], 0, 400, 0)), Math.round(n(j.floors[1], 0, 400, 0))] as [number, number]) : d.floors;
+  return {
+    pattern: TOWN_PATTERNS.some((p) => p.id === j.pattern) ? (j.pattern as TownPattern) : d.pattern, turn: typeof j.turn === 'number' && Number.isFinite(j.turn) ? n(j.turn, 0, 360, 0) : null, bend: n(j.bend, 0, 100, d.bend),
+    centre: c, spokes: Math.round(n(j.spokes, 3, 64, d.spokes)), mainEvery: n(j.mainEvery, 0, 5000, d.mainEvery), main: typeof j.main === 'string' && /^[\w-]{1,40}$/.test(j.main) ? j.main : d.main, floors: fl,
+  };
 }
 
-/** What of an outline the drawing goes by: its area, how long and how broad it is, which way its length runs, its middle, which way round its points go;
- *  `deep`: how deep its parts are, its breadth when it has four corners (an L of 20 × 20 m with wings of 8 is some 7 deep). */
-export interface Foot { area: number; long: number; short: number; deep: number; ux: number; uy: number; cx: number; cy: number; turn: 1 | -1; four: boolean }
-export function footOf(g: readonly number[]): Foot {
-  const n = g.length >> 1;
-  let a = 0, cx = 0, cy = 0, best = -1, ux = 1, uy = 0, round = 0;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n, dx = g[2 * j] - g[2 * i], dy = g[2 * j + 1] - g[2 * i + 1], l = dx * dx + dy * dy;
-    a += (g[2 * i] - g[0]) * (g[2 * j + 1] - g[1]) - (g[2 * j] - g[0]) * (g[2 * i + 1] - g[1]); cx += g[2 * i]; cy += g[2 * i + 1];
-    round += Math.sqrt(l);
-    if (l > best) { best = l; ux = dx; uy = dy; }
-  }
-  const l = Math.sqrt(best) || 1; ux /= l; uy /= l;
-  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-  for (let i = 0; i < n; i++) { const u = g[2 * i] * ux + g[2 * i + 1] * uy, v = -g[2 * i] * uy + g[2 * i + 1] * ux; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; }
-  let long = u1 - u0, short = v1 - v0;
-  if (short > long) { [long, short] = [short, long]; [ux, uy] = [-uy, ux]; }
-  return { area: Math.abs(a) / 2, long, short, deep: n === 4 || !(round > 0) ? short : Math.min(short, Math.abs(a) / round), ux, uy, cx: cx / n, cy: cy / n, turn: a >= 0 ? 1 : -1, four: n === 4 };
+type Box = [number, number, number, number];
+/** A window of the ground: heights as the map keeps them (row 0 along the north edge), the sea's level, lakes and rivers as rings. */
+export interface TownGround { x0: number; y0: number; cell: number; cols: number; rows: number; h: Float32Array | null; sea: number; waters: Array<{ ring: number[]; box: Box }> }
+/** A line that is on the map: as drawn. `main`: a main street (it bounds quarters, side streets join it at its own points). `barrier`: no street may cross it (a wall, a railway). */
+export interface TownLine { geom: number[]; cls: string; width: number; main: boolean; barrier?: boolean }
+export interface TownAsk {
+  outline: number[]; recipe: Recipe; numbers: TownNumbers; seed: number;
+  ground: TownGround; lines: TownLine[];
+  /** Buildings that stand and stay: nothing is built on them. */
+  solids?: number[][];
+  /** The density paint (D405). */
+  paint?: Paint | null;
+  /** Widths of the kinds of line the builder lays, where they are not the app's own. */
+  widths?: Record<string, number>;
+  /** One quarter alone, by its key. */
+  only?: string;
+  /** Streets only (the preview), or all. */
+  stage?: 'streets' | 'all';
+}
+export interface TownQuarter { key: string; ring: number[]; area: number; streets: number; buildings: number }
+export interface TownNotes {
+  /** Metres of street laid; of main street laid. */
+  streetM: number; mainM: number;
+  /** Too steep for their kind: metres made steps, metres left out, metres still over the limit (and the steepest of those, per cent). */
+  stepsM: number; droppedM: number; overM: number; steepest: number;
+  /** Streets that end as closes, by design. */
+  closes: number;
+}
+export interface TownMade {
+  /** Main streets laid, side streets, buildings: ordinary things. Streets carry a stable key (`pk`), buildings their quarter (`q`). */
+  mains: NewThing[]; streets: NewThing[]; buildings: NewThing[];
+  quarters: TownQuarter[]; blocks: number[][];
+  area: number; covered: number; notes: TownNotes;
+  ms: { mains: number; streets: number; buildings: number; all: number };
 }
 
-/** A slab: long, narrow, a block of flats and not a house, whatever its kind is called. */
-export const isSlab = (f: Pick<Foot, 'area' | 'long' | 'short'>) => f.area > 450 && f.long > 42 && f.long > 2 * f.short;
-/**
- * How high a building is drawn where nobody has said how high it stands: a modest height by its kind and its
- * footprint, a little different by lot. For its shadow only: nothing is written on the map.
- */
-export function guessHeight(kind: Pick<BuildingClass, 'id' | 'landmark'>, f: Pick<Foot, 'area' | 'long' | 'short'>, lot: number): number {
-  const L: Record<string, number> = { church: 15, castle: 14, temple: 12, tower: 26, mill: 12, lighthouse: 24, townhall: 16, ruin: 3 };
-  if (kind.landmark) return L[kind.id] ?? 14;
-  if (kind.id === 'warehouse') return 7 + 4 * lot;
-  if (kind.id === 'barn') return 5 + 2 * lot;
-  if (isSlab(f)) return 15 + 12 * lot;
-  if (kind.id === 'hall') return f.area > 250 ? 11 + 11 * lot : 8 + 4 * lot;
-  return f.area < 60 ? 4 + 2 * lot : f.area < 220 ? 6 + 3 * lot : f.area < 500 ? 9 + 6 * lot : 12 + 8 * lot;
-}
+// ------------------------------------------------------------------------------------------------ small tools
 
-/** The roof a building is drawn with. */
-export type RoofForm = 'flat' | 'gable' | 'hip' | 'rim';
-/**
- * Which roof (D8050): halls, towers, slabs, sheds and all that is broad or high are flat; houses keep their kind's ridge, a
- * few by lot hipped or with the gable to the street; an outline with more than four corners slopes all round.
- */
-export function roofFormOf(kind: Pick<BuildingClass, 'id' | 'landmark' | 'roof'>, f: Foot, h: number, lot: number): { form: RoofForm; way: Roof } {
-  const base = roofOfKind(kind.roof);
-  if (kind.landmark) {
-    if (!f.four) return { form: 'rim', way: 'hip' };
-    return base && base !== 'flat' ? { form: base === 'hip' ? 'hip' : 'gable', way: base } : { form: kind.id === 'castle' || kind.id === 'ruin' || base === 'flat' ? 'flat' : 'hip', way: 'ridge' };
-  }
-  // (A kind without a roof of its own, a hall, is flat: that is what towers are made of.)
-  if (!base || base === 'flat' || h >= 21 || f.deep > 19 || isSlab(f)) return { form: 'flat', way: 'flat' };
-  if (!f.four) return { form: 'rim', way: 'hip' };
-  if (base === 'hip') return { form: 'hip', way: 'ridge' };
-  if (base === 'front' && f.short > 8 && lot > 0.8) return lot > 0.9 ? { form: 'gable', way: 'across' } : { form: 'hip', way: 'ridge' };
-  return { form: 'gable', way: base };
+const RAD = Math.PI / 180;
+const r2 = (v: number) => Math.round(v * 100) / 100 + 0;
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+function mulberry(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const hashOf = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+const lineLen = (g: readonly number[]) => { let L = 0; for (let i = 2; i < g.length; i += 2) L += Math.hypot(g[i] - g[i - 2], g[i + 1] - g[i - 1]); return L; };
+const segDist = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0; return Math.hypot(px - ax - dx * t, py - ay - dy * t); };
+const boxOf = (g: readonly number[], pad = 0): Box => { const b: Box = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i + 1 < g.length; i += 2) { b[0] = Math.min(b[0], g[i] - pad); b[1] = Math.min(b[1], g[i + 1] - pad); b[2] = Math.max(b[2], g[i] + pad); b[3] = Math.max(b[3], g[i + 1] + pad); } return b; };
+const signedArea = (g: readonly number[]) => { let s = 0; for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) s += g[j] * g[i + 1] - g[i] * g[j + 1]; return s / 2; };
+/** The place so far along a line, and the way the line runs there. */
+function pointAt(g: readonly number[], s: number): [number, number, number, number] {
+  let i = 0;
+  for (; i + 5 < g.length; i += 2) { const l = Math.hypot(g[i + 2] - g[i], g[i + 3] - g[i + 1]); if (s <= l) break; s -= l; }
+  const dx = g[i + 2] - g[i], dy = g[i + 3] - g[i + 1], l = Math.hypot(dx, dy) || 1, t = Math.max(0, Math.min(l, s));
+  return [g[i] + (dx / l) * t, g[i + 1] + (dy / l) * t, dx / l, dy / l];
 }
-
-/** A roof in plan: its slopes (each a ring and the way it faces, a unit east and north), its ridge, the lines where slopes meet. */
-export interface TownRoof { faces: number[][]; way: number[]; ridge: number[]; hips: number[] }
-/** The slopes of a ridged, hipped or rimmed roof over an outline (null: the outline is no shape for it). */
-export function townRoof(g: readonly number[], form: RoofForm, way: Roof, f: Foot): TownRoof | null {
-  const n = g.length >> 1;
-  if (n < 3 || form === 'flat') return null;
-  const out: TownRoof = { faces: [], way: [], ridge: [], hips: [] };
-  if (form === 'rim') {
-    const ring = insetBy(g, Math.min(3.2, f.deep * 0.4), f.turn);
-    if (!ring) return null;
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n, ex = g[2 * j] - g[2 * i], ey = g[2 * j + 1] - g[2 * i + 1], l = Math.hypot(ex, ey) || 1;
-      out.faces.push([g[2 * i], g[2 * i + 1], g[2 * j], g[2 * j + 1], ring[2 * j], ring[2 * j + 1], ring[2 * i], ring[2 * i + 1]]);
-      out.way.push((ey / l) * f.turn, (-ex / l) * f.turn);
-      out.ridge.push(ring[2 * i], ring[2 * i + 1], ring[2 * j], ring[2 * j + 1]);
-      out.hips.push(g[2 * i], g[2 * i + 1], ring[2 * i], ring[2 * i + 1]);
+/** The parts of a line inside a ring. */
+export function clipLine(ring: number[], line: readonly number[]): number[][] {
+  const out: number[][] = [];
+  let piece: number[] = [];
+  const flush = () => { if (piece.length >= 4) out.push(piece); piece = []; };
+  for (let s = 0; s + 3 < line.length; s += 2) {
+    const ax = line[s], ay = line[s + 1], dx = line[s + 2] - ax, dy = line[s + 3] - ay, ts = [0, 1];
+    for (let i = 0; i < ring.length; i += 2) {
+      const j = (i + 2) % ring.length, ex = ring[j] - ring[i], ey = ring[j + 1] - ring[i + 1], den = dx * ey - dy * ex;
+      if (Math.abs(den) < 1e-12) continue;
+      const t = ((ring[i] - ax) * ey - (ring[i + 1] - ay) * ex) / den, w = ((ring[i] - ax) * dy - (ring[i + 1] - ay) * dx) / den;
+      if (t > 0 && t < 1 && w >= 0 && w <= 1) ts.push(t);
     }
-    return out;
+    ts.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < ts.length; k++) {
+      if (ts[k + 1] - ts[k] < 1e-9) continue;
+      const m = (ts[k] + ts[k + 1]) / 2;
+      if (!pointInRing(ring, ax + dx * m, ay + dy * m)) { flush(); continue; }
+      if (!piece.length) piece.push(ax + dx * ts[k], ay + dy * ts[k]);
+      piece.push(ax + dx * ts[k + 1], ay + dy * ts[k + 1]);
+      if (ts[k + 1] < 1) flush();
+    }
   }
-  if (n !== 4) return null;
-  const P = [0, 1, 2, 3].map((i) => [g[2 * i], g[2 * i + 1]]), len = (a: number[], b: number[]) => Math.hypot(b[0] - a[0], b[1] - a[1]), mid = (a: number[], b: number[]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  const a = (len(P[0], P[1]) + len(P[2], P[3])) / 2, b = (len(P[1], P[2]) + len(P[3], P[0])) / 2;
-  if (a < 0.5 || b < 0.5) return null;
-  // (The makers start a house at its street: its first side is its front.)
-  const alongFirst = way === 'front' ? true : (a >= b) !== (way === 'across');
-  const Q = alongFirst ? P : [P[1], P[2], P[3], P[0]], side = alongFirst ? a : b, end = alongFirst ? b : a;
-  let r0 = mid(Q[3], Q[0]), r1 = mid(Q[1], Q[2]);
-  const face = (poly: number[][], nx: number, ny: number) => { const l = Math.hypot(nx, ny) || 1; out.faces.push(poly.flat()); out.way.push(nx / l, ny / l); };
-  const vx = (Q[3][0] - Q[0][0] + Q[2][0] - Q[1][0]) / 2, vy = (Q[3][1] - Q[0][1] + Q[2][1] - Q[1][1]) / 2, ux = r1[0] - r0[0], uy = r1[1] - r0[1];
-  if (form === 'hip') {
-    const t = side > 1e-9 ? Math.min(end / 2, side / 2) / side : 0.5, h0 = [r0[0] + ux * t, r0[1] + uy * t], h1 = [r1[0] - ux * t, r1[1] - uy * t];
-    r0 = h0; r1 = h1;
-    face([Q[3], Q[0], r0], -ux, -uy); face([Q[1], Q[2], r1], ux, uy);
-    out.hips.push(Q[0][0], Q[0][1], r0[0], r0[1], Q[3][0], Q[3][1], r0[0], r0[1], Q[1][0], Q[1][1], r1[0], r1[1], Q[2][0], Q[2][1], r1[0], r1[1]);
+  flush();
+  return out;
+}
+/** A line cut where it may not pass: each free run of `least` metres or more. */
+function cutWhere(line: readonly number[], bad: (x: number, y: number) => boolean, step: number, least: number): number[][] {
+  const out: number[][] = [];
+  let run: number[] | null = null, last: [number, number] | null = null;
+  const end = () => { if (run && last) { if (Math.hypot(last[0] - run[run.length - 2], last[1] - run[run.length - 1]) > 1e-6) run.push(last[0], last[1]); if (lineLen(run) >= least) out.push(run); } run = null; last = null; };
+  for (let i = 0; i + 3 < line.length; i += 2) {
+    const L = Math.hypot(line[i + 2] - line[i], line[i + 3] - line[i + 1]), n = Math.max(1, Math.ceil(L / step));
+    for (let k = i ? 1 : 0; k <= n; k++) {
+      const x = line[i] + ((line[i + 2] - line[i]) * k) / n, y = line[i + 1] + ((line[i + 3] - line[i + 1]) * k) / n;
+      if (bad(x, y)) { end(); continue; }
+      if (!run) run = [x, y]; else if (k === n && i + 4 < line.length) run.push(x, y);
+      last = [x, y];
+    }
   }
-  face([Q[0], Q[1], r1, r0], -vx, -vy); face([Q[2], Q[3], r0, r1], vx, vy);
-  if (len(r0, r1) > 1e-6) out.ridge.push(r0[0], r0[1], r1[0], r1[1]);
+  end();
+  return out;
+}
+/** Points in line with their neighbours go. */
+function plain(g: number[], tol = 0.05): number[] {
+  const q: number[] = [];
+  for (let i = 0; i < g.length; i += 2) {
+    if (q.length >= 2 && Math.hypot(g[i] - q[q.length - 2], g[i + 1] - q[q.length - 1]) < 1e-6) continue;
+    if (i > 0 && i < g.length - 2 && q.length >= 2) { const ax = q[q.length - 2], ay = q[q.length - 1], bx = g[i + 2], by = g[i + 3], l = Math.hypot(bx - ax, by - ay); if (l > 1e-6 && Math.abs((g[i] - ax) * (by - ay) - (g[i + 1] - ay) * (bx - ax)) / l < tol) continue; }
+    q.push(g[i], g[i + 1]);
+  }
+  return q;
+}
+/** A line's corners rounded, its ends kept. */
+function rounded(g: number[], passes: number): number[] {
+  let a = g;
+  for (let k = 0; k < passes && a.length >= 6; k++) {
+    const b = [a[0], a[1]];
+    for (let i = 0; i + 3 < a.length; i += 2) { if (i > 0) b.push(0.75 * a[i] + 0.25 * a[i + 2], 0.75 * a[i + 1] + 0.25 * a[i + 3]); if (i + 5 < a.length) b.push(0.25 * a[i] + 0.75 * a[i + 2], 0.25 * a[i + 1] + 0.75 * a[i + 3]); }
+    b.push(a[a.length - 2], a[a.length - 1]);
+    a = b;
+  }
+  return a;
+}
+
+/** What each kind of street bears: its width (m) and its steepest slope (per cent). */
+const CLASS: Record<string, { width: number; steep: number }> = { main: { width: 12, steep: 8 }, road: { width: 8, steep: 8 }, street: { width: 6, steep: 12 }, lane: { width: 4, steep: 15 }, track: { width: 3, steep: 15 }, path: { width: 1.5, steep: 50 } };
+/** The kind steps are laid as. */
+const STEPS = 'path';
+
+// ------------------------------------------------------------------------------------------------ the site
+
+interface Join { x: number; y: number; m: number; k: number }
+interface Quarter { key: string; ring: number[]; /** For each side of the ring the main street it lies on (−1: the part's outline). */ lines: number[]; area: number; seed: number; joins: Join[]; box: Box }
+interface Site {
+  ask: TownAsk; r: Recipe; N: TownNumbers; outline: number[];
+  hAt(x: number, y: number): number; wet(x: number, y: number): boolean; wetNear(x: number, y: number, r: number): boolean; slope(x: number, y: number): [number, number];
+  widthOf(cls: string): number; steepOf(cls: string): number;
+  /** Whether anything that stands and stays is within `r` of a place; whether a ring touches any. */
+  solidNear(x: number, y: number, r: number): boolean; barrierNear(x: number, y: number, r: number): boolean;
+  /** The join module: side streets may meet a main street every so many metres along it; every `prime`-th is where a grid's cross streets leave. */
+  J: number; prime: number;
+}
+function siteOf(ask: TownAsk): Site {
+  const G = ask.ground, r = ask.recipe;
+  const hAt = (x: number, y: number): number => {
+    if (!G.h || G.cols < 2 || G.rows < 2) return G.sea + 10;
+    const fx = Math.max(0, Math.min(G.cols - 1, (x - G.x0) / G.cell - 0.5)), fy = Math.max(0, Math.min(G.rows - 1, (G.y0 - y) / G.cell - 0.5));
+    const c = Math.min(G.cols - 2, Math.floor(fx)), w = Math.min(G.rows - 2, Math.floor(fy)), u = fx - c, v = fy - w, n = G.cols;
+    return (G.h[w * n + c] * (1 - u) + G.h[w * n + c + 1] * u) * (1 - v) + (G.h[(w + 1) * n + c] * (1 - u) + G.h[(w + 1) * n + c + 1] * u) * v;
+  };
+  const wet = (x: number, y: number): boolean => {
+    if (G.h && hAt(x, y) < G.sea) return true;
+    for (const w of G.waters) if (x >= w.box[0] && x <= w.box[2] && y >= w.box[1] && y <= w.box[3] && pointInRing(w.ring, x, y)) return true;
+    return false;
+  };
+  const wetNear = (x: number, y: number, d: number) => wet(x, y) || wet(x + d, y) || wet(x - d, y) || wet(x, y + d) || wet(x, y - d);
+  const sl = Math.max(4, G.cell / 2);
+  const slope = (x: number, y: number): [number, number] => [(hAt(x + sl, y) - hAt(x - sl, y)) / (2 * sl), (hAt(x, y + sl) - hAt(x, y - sl)) / (2 * sl)];
+  // What stands and stays, by the squares it touches.
+  const CELL = 60, key = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
+  const index = (shapes: Array<{ g: number[]; ring: boolean; half: number }>) => {
+    const cells = new Map<number, number[]>();
+    shapes.forEach((s, at) => {
+      const b = boxOf(s.g, s.half + 12);
+      for (let i = Math.floor(b[0] / CELL); i <= Math.floor(b[2] / CELL); i++) for (let j = Math.floor(b[1] / CELL); j <= Math.floor(b[3] / CELL); j++) { const c = key(i, j), l = cells.get(c); if (l) l.push(at); else cells.set(c, [at]); }
+    });
+    return (x: number, y: number, d: number): boolean => {
+      const l = cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL)));
+      if (!l) return false;
+      for (const at of l) {
+        const s = shapes[at], g = s.g, n = g.length / 2;
+        if (s.ring && pointInRing(g, x, y)) return true;
+        for (let k = 0; k < (s.ring ? n : n - 1); k++) if (segDist(x, y, g[k * 2], g[k * 2 + 1], g[((k + 1) % n) * 2], g[((k + 1) % n) * 2 + 1]) < s.half + Math.min(d, 12)) return true;
+      }
+      return false;
+    };
+  };
+  const solidNear = index((ask.solids ?? []).filter((g) => g.length >= 6).map((g) => ({ g, ring: true, half: 0 })));
+  const barrierNear = index(ask.lines.filter((l) => l.barrier && l.geom.length >= 4).map((l) => ({ g: l.geom, ring: false, half: l.width / 2 })));
+  const long = Math.max(20, r.long), short = Math.max(20, r.short), prime = Math.max(1, Math.round((2 * long) / short));
+  return {
+    ask, r, N: ask.numbers, outline: ask.outline, hAt, wet, wetNear, slope, solidNear, barrierNear,
+    widthOf: (cls) => ask.widths?.[cls] ?? CLASS[cls]?.width ?? 6, steepOf: (cls) => CLASS[cls]?.steep ?? 12,
+    J: long / prime, prime,
+  };
+}
+/** The steepest a line climbs, per cent, read over stretches of 25 m (less than that a street is cut or filled level); water counts as level. */
+function gradeOf(S: Site, g: readonly number[]): number {
+  const L = lineLen(g);
+  if (L < 8) return 0;
+  const n = Math.max(1, Math.round(L / 12.5)), hs: number[] = [], ws: boolean[] = [];
+  for (let k = 0; k <= n; k++) { const p = pointAt(g, (L * k) / n); hs.push(S.hAt(p[0], p[1])); ws.push(S.wet(p[0], p[1])); }
+  const span = Math.min(n, 2), d = (L / n) * span;
+  let most = 0;
+  for (let k = 0; k + span <= n; k++) if (!ws[k] && !ws[k + span]) most = Math.max(most, Math.abs(hs[k + span] - hs[k]) / d);
+  return most * 100;
+}
+/** Where side streets may meet a main street: every J metres along it, counted from the end that lies further west (south, if neither does): from the street alone. */
+function joinsOf(geom: readonly number[], J: number, m: number): Join[] {
+  const n = geom.length;
+  let g = geom;
+  if (geom[0] > geom[n - 2] || (geom[0] === geom[n - 2] && geom[1] > geom[n - 1])) { const b: number[] = []; for (let i = n - 2; i >= 0; i -= 2) b.push(geom[i], geom[i + 1]); g = b; }
+  const L = lineLen(g), out: Join[] = [];
+  for (let k = 0; J * (k + 0.5) < L - J * 0.25; k++) { const p = pointAt(g, J * (k + 0.5)); out.push({ x: p[0], y: p[1], m, k }); }
   return out;
 }
 
-/** An outline moved inwards by `d`, corner by corner (null: it folds over itself). */
-export function insetBy(g: readonly number[], d: number, turn: 1 | -1): number[] | null {
-  const n = g.length >> 1, out: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const h = (i + n - 1) % n, j = (i + 1) % n;
-    let ax = g[2 * i] - g[2 * h], ay = g[2 * i + 1] - g[2 * h + 1], bx = g[2 * j] - g[2 * i], by = g[2 * j + 1] - g[2 * i + 1];
-    const al = Math.hypot(ax, ay), bl = Math.hypot(bx, by);
-    if (al < 1e-6 || bl < 1e-6) return null;
-    ax /= al; ay /= al; bx /= bl; by /= bl;
-    const n1x = -ay * turn, n1y = ax * turn, n2x = -by * turn, n2y = bx * turn, k = d / Math.max(0.35, 1 + n1x * n2x + n1y * n2y);
-    out.push(g[2 * i] + (n1x + n2x) * k, g[2 * i + 1] + (n1y + n2y) * k);
-  }
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n; if ((out[2 * j] - out[2 * i]) * (g[2 * j] - g[2 * i]) + (out[2 * j + 1] - out[2 * i + 1]) * (g[2 * j + 1] - g[2 * i + 1]) <= 0) return null; }
+// ------------------------------------------------------------------------------------------------ main streets
+
+/** Main streets laid where the part has none: a lattice of ways so far apart, each the cheapest over the ground through the lattice's crossings. */
+function layMains(S: Site): TownLine[] {
+  const E = S.N.mainEvery, o = S.outline;
+  if (!(E > 0) || S.N.pattern === 'rings') return [];
+  if (S.ask.lines.some((l) => l.main && clipLine(o, l.geom).some((p) => lineLen(p) > 50))) return [];
+  const b = (S.N.turn ?? lengthOf(o)) * RAD, ux = Math.sin(b), uy = Math.cos(b), vx = -uy, vy = ux;
+  let U0 = Infinity, U1 = -Infinity, V0 = Infinity, V1 = -Infinity;
+  for (let i = 0; i < o.length; i += 2) { const u = o[i] * ux + o[i + 1] * uy, v = o[i] * vx + o[i + 1] * vy; U0 = Math.min(U0, u); U1 = Math.max(U1, u); V0 = Math.min(V0, v); V1 = Math.max(V1, v); }
+  const nU = Math.round((U1 - U0) / E), nV = Math.round((V1 - V0) / E);
+  if (nU < 2 && nV < 2) return [];
+  const at = (u: number, v: number): [number, number] => [u * ux + v * vx, u * uy + v * vy];
+  const ok = (x: number, y: number) => pointInRing(o, x, y) && !S.wetNear(x, y, 8);
+  /** A place moved onto dry ground inside the part, as near as may be (null: none within 200 m). */
+  const dry = (x: number, y: number): [number, number] | null => {
+    if (ok(x, y)) return [x, y];
+    for (let d = 20; d <= 200; d += 20) for (let a = 0; a < 8; a++) { const px = x + Math.cos((a * Math.PI) / 4) * d, py = y + Math.sin((a * Math.PI) / 4) * d; if (ok(px, py)) return [px, py]; }
+    return null;
+  };
+  const Us: number[] = [], Vs: number[] = [];
+  for (let i = 1; i < nU; i++) Us.push(U0 + (i * (U1 - U0)) / nU);
+  for (let j = 1; j < nV; j++) Vs.push(V0 + (j * (V1 - V0)) / nV);
+  const nodes = Us.map((u) => Vs.map((v) => { const p = at(u, v), d = dry(p[0], p[1]); return d ? ([r2(d[0]), r2(d[1])] as [number, number]) : null; }));
+  const bx = boxOf(o, 300), G = S.ask.ground;
+  const hs = G.h ? ({ cols: G.cols, rows: G.rows, cell: G.cell, x0: G.x0, y0: G.y0, h: G.h, key: '', min: 0, max: 0, year: null } as Heights) : null;
+  const cg: ConnectGround = { hs, wet: S.wet, built: () => false, bounds: bx };
+  const width = S.widthOf(S.N.main), out: TownLine[] = [];
+  const lay = (a: [number, number], z: [number, number], through: Array<[number, number] | null>) => {
+    for (const piece of clipLine(o, [a[0], a[1], z[0], z[1]])) {
+      // (Its ends come in from the outline until they stand dry.)
+      const L = lineLen(piece);
+      let s0 = 0, s1 = L;
+      while (s0 < L && S.wetNear(...(pointAt(piece, s0).slice(0, 2) as [number, number]), 8)) s0 += 10;
+      while (s1 > s0 && S.wetNear(...(pointAt(piece, s1).slice(0, 2) as [number, number]), 8)) s1 -= 10;
+      if (s1 - s0 < 100) continue;
+      const A = pointAt(piece, s0), Z = pointAt(piece, s1), dx = Z[0] - A[0], dy = Z[1] - A[1], l2 = dx * dx + dy * dy;
+      const pts: Array<[number, number, number]> = [[r2(A[0]), r2(A[1]), 0], [r2(Z[0]), r2(Z[1]), 1]];
+      for (const n of through) { if (!n) continue; const t = ((n[0] - A[0]) * dx + (n[1] - A[1]) * dy) / l2; if (t > 0.03 && t < 0.97) pts.push([n[0], n[1], t]); }
+      pts.sort((p, q) => p[2] - q[2]);
+      const way = connectWay(cg, pts.flatMap((p) => [p[0], p[1]]), { water: 'bridge', steep: S.steepOf(S.N.main), offBuilt: false, width, alt: 0 });
+      if (!way || way.line.length < 4) continue;
+      // (Rounded between the places it passes through, which stay: the search's grid shows as corners otherwise.)
+      const g: number[] = [];
+      let from = 0;
+      for (let k = 2; k < way.line.length; k += 2) {
+        if (k < way.line.length - 2 && !pts.some((p) => p[0] === way.line[k] && p[1] === way.line[k + 1])) continue;
+        const part = rounded(way.line.slice(from, k + 2), 2);
+        g.push(...(g.length ? part.slice(2) : part));
+        from = k;
+      }
+      out.push({ geom: g.map(r2), cls: S.N.main, width, main: true });
+    }
+  };
+  Us.forEach((u, i) => lay(at(u, V0 - 10), at(u, V1 + 10), nodes[i]));
+  Vs.forEach((v, j) => lay(at(U0 - 10, v), at(U1 + 10, v), nodes.map((col) => col[j])));
   return out;
 }
 
-/** The convex shape round some points (x, y…), its points running anticlockwise. */
-export function hullOf(p: readonly number[]): number[] {
-  const n = p.length >> 1, at = Array.from({ length: n }, (_, i) => i).sort((i, j) => p[2 * i] - p[2 * j] || p[2 * i + 1] - p[2 * j + 1]);
-  if (n < 3) return p.slice();
-  const cross = (o: number, a: number, b: number) => (p[2 * a] - p[2 * o]) * (p[2 * b + 1] - p[2 * o + 1]) - (p[2 * a + 1] - p[2 * o + 1]) * (p[2 * b] - p[2 * o]);
-  const half = (list: number[]) => { const h: number[] = []; for (const i of list) { while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], i) <= 0) h.pop(); h.push(i); } h.pop(); return h; };
-  return [...half(at), ...half(at.reverse())].flatMap((i) => [p[2 * i], p[2 * i + 1]]);
-}
-/** What an outline sweeps when it is drawn out by (dx, dy): for one without hollows, its shadow. Anticlockwise. */
-export function sweepOf(g: readonly number[], dx: number, dy: number, turn: 1 | -1): number[] {
-  const n = g.length >> 1;
-  if (n === 4) {
-    // (Four corners: the two sides turned to the sweep, in order, without sorting.)
-    const out: number[] = [];
-    for (let q = 0; q < 4; q++) {
-      const i = turn > 0 ? q : 3 - q, h = turn > 0 ? (i + 3) % 4 : (i + 1) % 4, j = turn > 0 ? (i + 1) % 4 : (i + 3) % 4;
-      // (An edge a→b of an anticlockwise ring is carried along when the sweep leaves it to the right.)
-      const inOut = (g[2 * i] - g[2 * h]) * dy - (g[2 * i + 1] - g[2 * h + 1]) * dx < 0, outOut = (g[2 * j] - g[2 * i]) * dy - (g[2 * j + 1] - g[2 * i + 1]) * dx < 0;
-      if (inOut && outOut) out.push(g[2 * i] + dx, g[2 * i + 1] + dy);
-      else if (inOut) out.push(g[2 * i] + dx, g[2 * i + 1] + dy, g[2 * i], g[2 * i + 1]);
-      else if (outOut) out.push(g[2 * i], g[2 * i + 1], g[2 * i] + dx, g[2 * i + 1] + dy);
-      else out.push(g[2 * i], g[2 * i + 1]);
+/** The quarters: the ground between the main streets inside the part. */
+function quartersOf(S: Site, mains: TownLine[]): Quarter[] {
+  const o = S.outline, bound: Array<{ geom: number[]; main: number }> = [{ geom: [...o, o[0], o[1]], main: -1 }];
+  mains.forEach((m, i) => { for (const p of clipLine(o, m.geom)) if (lineLen(p) > 20) bound.push({ geom: p, main: i }); });
+  const net = netOf(bound, { reach: 1 }), joins = mains.map((m, i) => joinsOf(m.geom, S.J, i)), keys = new Set<string>(), out: Quarter[] = [];
+  for (const b of net.blocks) {
+    if (b.area < 400) continue;
+    const ring = b.ring, lines = b.lines.map((l) => bound[l].main), n = ring.length / 2;
+    let cx = 0, cy = 0;
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) { const w = ring[j] * ring[i + 1] - ring[i] * ring[j + 1]; cx += (ring[j] + ring[i]) * w; cy += (ring[j + 1] + ring[i + 1]) * w; }
+    cx /= 6 * b.area; cy /= 6 * b.area;
+    let key = `q${Math.round(cx / 10)}_${Math.round(cy / 10)}`;
+    while (keys.has(key)) key += 'x';
+    keys.add(key);
+    // (The joins of its main streets that lie on its own sides, clear of its corners.)
+    const corners: number[] = [];
+    for (let k = 0; k < n; k++) if (lines[k] !== lines[(k + n - 1) % n]) corners.push(ring[k * 2], ring[k * 2 + 1]);
+    const clear = Math.max(12, 0.45 * S.J), mine: Join[] = [];
+    for (const m of new Set(lines)) {
+      if (m < 0) continue;
+      for (const j of joins[m]) {
+        let d = Infinity;
+        for (let k = 0; k < n && d > 0.5; k++) if (lines[k] === m) d = Math.min(d, segDist(j.x, j.y, ring[k * 2], ring[k * 2 + 1], ring[((k + 1) % n) * 2], ring[((k + 1) % n) * 2 + 1]));
+        if (d > 0.5) continue;
+        let near = false;
+        for (let c = 0; c < corners.length && !near; c += 2) near = Math.hypot(corners[c] - j.x, corners[c + 1] - j.y) < clear;
+        if (!near) mine.push(j);
+      }
     }
-    return out;
+    out.push({ key, ring, lines, area: b.area, seed: hashOf(`${S.ask.seed}|${key}`), joins: mine, box: boxOf(ring) });
   }
-  const all = g.slice(0, 2 * n);
-  for (let i = 0; i < n; i++) all.push(g[2 * i] + dx, g[2 * i + 1] + dy);
-  return hullOf(all);
+  return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
-/** The part of an outline inside a convex shape (anticlockwise): what of a roof lies in a shadow. */
-export function insideOf(g: readonly number[], convex: readonly number[]): number[] {
-  let poly = g.slice();
-  for (let i = 0, m = convex.length; i < m && poly.length >= 6; i += 2) {
-    const ax = convex[i], ay = convex[i + 1], bx = convex[(i + 2) % m] - ax, by = convex[(i + 3) % m] - ay, out: number[] = [];
-    if (Math.abs(bx) + Math.abs(by) < 1e-9) continue;
-    for (let k = 0, n = poly.length; k < n; k += 2) {
-      const j = (k + 2) % n, px = poly[k], py = poly[k + 1], qx = poly[j], qy = poly[j + 1], sp = bx * (py - ay) - by * (px - ax), sq = bx * (qy - ay) - by * (qx - ax);
-      if (sp >= 0) out.push(px, py);
-      if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push(px + (qx - px) * t, py + (qy - py) * t); }
-    }
-    poly = out;
+
+// ------------------------------------------------------------------------------------------------ side streets
+
+/** A street the pattern asks for, before it is fitted to the quarter. `tips`: ends that are closes by design (x, y, …). */
+interface Cand { geom: number[]; cls: string; tips?: number[] }
+
+/** The frame of a quarter's lattice: along (u) and across (v), and the main street it is turned to. */
+function frameOf(S: Site, Q: Quarter): { ux: number; uy: number; anchor: number } {
+  const ring = Q.ring, n = ring.length / 2;
+  if (S.N.pattern === 'slope') {
+    // (Along the height lines: square to the way the ground falls, taken over the whole quarter.)
+    let gx = 0, gy = 0, c = 0;
+    for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const x = Q.box[0] + ((Q.box[2] - Q.box[0]) * i) / 8, y = Q.box[1] + ((Q.box[3] - Q.box[1]) * j) / 8; if (!pointInRing(ring, x, y) || S.wet(x, y)) continue; const g = S.slope(x, y); gx += g[0]; gy += g[1]; c++; }
+    const l = Math.hypot(gx, gy);
+    if (c && l / c > 0.02) return { ux: -gy / l, uy: gx / l, anchor: -1 };
   }
-  return poly.length >= 6 ? poly : [];
+  if (S.N.turn !== null) return { ux: Math.sin(S.N.turn * RAD), uy: Math.cos(S.N.turn * RAD), anchor: -1 };
+  // (The longest run of its sides along one main street.)
+  let best = 0, bx = 0, by = 0, anchor = -1;
+  for (let k0 = 0; k0 < n; k0++) {
+    if (Q.lines[k0] < 0 || Q.lines[(k0 + n - 1) % n] === Q.lines[k0]) continue;
+    let k = k0, len = 0;
+    while (Q.lines[k % n] === Q.lines[k0] && k < k0 + n) { len += Math.hypot(ring[((k + 1) % n) * 2] - ring[(k % n) * 2], ring[((k + 1) % n) * 2 + 1] - ring[(k % n) * 2 + 1]); k++; }
+    const dx = ring[(k % n) * 2] - ring[k0 * 2], dy = ring[(k % n) * 2 + 1] - ring[k0 * 2 + 1], l = Math.hypot(dx, dy);
+    if (len > best && l > 1) { best = len; bx = dx / l; by = dy / l; anchor = Q.lines[k0]; }
+  }
+  if (anchor >= 0) return { ux: bx, uy: by, anchor };
+  const b = lengthOf(ring) * RAD;
+  return { ux: Math.sin(b), uy: Math.cos(b), anchor: -1 };
+}
+
+/** Grid, closes, along the slope: a lattice of streets, moved by lot and bent with the ground. */
+function latticeStreets(S: Site, Q: Quarter, rnd: () => number): Cand[] {
+  const r = S.r, pat = S.N.pattern, { ux, uy, anchor } = frameOf(S, Q), vx = -uy, vy = ux, ring = Q.ring;
+  const long = Math.max(20, r.long), short = Math.max(20, r.short);
+  let U0 = Infinity, U1 = -Infinity, V0 = Infinity, V1 = -Infinity;
+  for (let i = 0; i < ring.length; i += 2) { const u = ring[i] * ux + ring[i + 1] * uy, v = ring[i] * vx + ring[i + 1] * vy; U0 = Math.min(U0, u); U1 = Math.max(U1, u); V0 = Math.min(V0, v); V1 = Math.max(V1, v); }
+  // Cross streets: from the anchor's own joins where there is one, else an even division.
+  let cs: number[] = [];
+  if (anchor >= 0) {
+    cs = Q.joins.filter((j) => j.m === anchor && j.k % S.prime === 0).map((j) => j.x * ux + j.y * uy).sort((a, b) => a - b);
+    if (cs.length) { while (cs[0] - long > U0) cs.unshift(cs[0] - long); while (cs[cs.length - 1] + long < U1) cs.push(cs[cs.length - 1] + long); }
+  }
+  if (!cs.length) { const nu = Math.max(1, Math.round((U1 - U0) / long)); for (let i = 1; i < nu; i++) cs.push(U0 + (i * (U1 - U0)) / nu); }
+  cs = cs.filter((c) => c > U0 + 0.25 * long && c < U1 - 0.25 * long);
+  const nv = Math.max(1, Math.round((V1 - V0) / short)), sv = (V1 - V0) / nv, rs: number[] = [];
+  for (let j = 1; j < nv; j++) rs.push(V0 + j * sv);
+  // The nodes: at every cross street and, where streets bend, some between them.
+  const bendG = Math.max(0, Math.min(100, S.N.bend)) / 100, bentL = Math.max(pat === 'closes' ? 20 : 0, Math.min(100, r.bent ?? 0)) / 100;
+  const cols = [U0 - 8, ...cs, U1 + 8], us: number[] = [], isCol: number[] = [];
+  for (let i = 0; i < cols.length; i++) {
+    us.push(cols[i]); isCol.push(i > 0 && i < cols.length - 1 ? i : 0);
+    if (i + 1 < cols.length && (bendG > 0 || bentL > 0)) { const gap = cols[i + 1] - cols[i], sub = Math.max(1, Math.round(gap / 60)); for (let k = 1; k < sub; k++) { us.push(cols[i] + (gap * k) / sub); isCol.push(0); } }
+  }
+  const vs = [V0 - 8, ...rs, V1 + 8], nu = us.length, nvs = vs.length;
+  const X = new Float64Array(nu * nvs), Y = new Float64Array(nu * nvs), at = (i: number, j: number) => i * nvs + j;
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nvs; j++) {
+    const inner = i > 0 && i < nu - 1 && j > 0 && j < nvs - 1, step = inner ? Math.min(us[i + 1] - us[i], us[i] - us[i - 1]) : 0;
+    const du = inner && bentL ? (rnd() * 2 - 1) * bentL * 0.33 * Math.min(step, long) : 0, dv = inner && bentL ? (rnd() * 2 - 1) * bentL * 0.33 * sv : 0;
+    X[at(i, j)] = (us[i] + du) * ux + (vs[j] + dv) * vx; Y[at(i, j)] = (us[i] + du) * uy + (vs[j] + dv) * vy;
+  }
+  // Bent with the ground: along each long street the heights are evened out, each node giving way across the
+  // street; what each gives is evened out along the street too, so that it bends and does not zigzag.
+  if (bendG > 0 && S.ask.ground.h) {
+    const lim = (pat === 'slope' ? 0.45 : 0.28) * sv * bendG, w = pat === 'slope' ? 6 : 3, hs = new Float64Array(nu), ds = new Float64Array(nu);
+    for (let pass = 0; pass < 2; pass++) for (let j = 1; j < nvs - 1; j++) {
+      for (let i = 0; i < nu; i++) hs[i] = S.hAt(X[at(i, j)], Y[at(i, j)]);
+      for (let i = 0; i < nu; i++) {
+        ds[i] = 0;
+        if (i === 0 || i === nu - 1) continue;
+        let t = 0, c = 0;
+        for (let k = Math.max(0, i - w); k <= Math.min(nu - 1, i + w); k++) { t += hs[k]; c++; }
+        const g = S.slope(X[at(i, j)], Y[at(i, j)]), gv = g[0] * vx + g[1] * vy;
+        if (Math.abs(gv) >= 0.05) ds[i] = Math.max(-lim, Math.min(lim, ((t / c - hs[i]) / gv) * 0.6));
+      }
+      for (let i = 1; i < nu - 1; i++) {
+        // (Never past where it began by more than the limit.)
+        const x0 = us[i] * ux + vs[j] * vx, y0 = us[i] * uy + vs[j] * vy, was = (X[at(i, j)] - x0) * vx + (Y[at(i, j)] - y0) * vy;
+        const d = Math.max(-lim - was, Math.min(lim - was, (ds[i - 1] + 2 * ds[i] + ds[i + 1]) / 4));
+        X[at(i, j)] += vx * d; Y[at(i, j)] += vy * d;
+      }
+    }
+  }
+  const out: Cand[] = [], street = r.street;
+  // The long streets; where closes are asked for, a stretch between two cross streets may stop short of one of them.
+  const closes = Math.max(pat === 'closes' ? 55 : 0, Math.min(100, r.closes ?? 0)) / 100, stop = Math.max(0, r.fronts) + Math.max(2, r.depth);
+  const colAt: number[] = [];
+  isCol.forEach((c, i) => { if (c) colAt.push(i); });
+  for (let j = 1; j < nvs - 1; j++) {
+    let run: number[] = [], tips: number[] = [];
+    const flush = () => { if (run.length >= 4) out.push({ geom: plain(run), cls: street, ...(tips.length ? { tips } : {}) }); run = []; tips = []; };
+    const shut = new Map<number, 'a' | 'b'>();
+    if (closes) for (let c = 0; c + 1 < colAt.length; c++) {
+      let len = 0;
+      for (let i = colAt[c]; i < colAt[c + 1]; i++) len += Math.hypot(X[at(i + 1, j)] - X[at(i, j)], Y[at(i + 1, j)] - Y[at(i, j)]);
+      if (len > 3 * stop && rnd() < closes) shut.set(colAt[c], rnd() < 0.5 ? 'a' : 'b');
+    }
+    for (let i = 0; i < nu; i++) {
+      run.push(X[at(i, j)], Y[at(i, j)]);
+      const how = shut.get(i);
+      if (!how) continue;
+      // (The stretch from this cross street to the next, as its own line.)
+      const next = colAt[colAt.indexOf(i) + 1], g: number[] = [];
+      for (let k = i; k <= next; k++) g.push(X[at(k, j)], Y[at(k, j)]);
+      const L = lineLen(g);
+      if (how === 'a') {
+        flush();
+        const p = pointAt(g, stop);
+        run = [p[0], p[1]]; tips = [p[0], p[1]];
+        for (let k = i + 1; k < next; k++) if (lineLen(g.slice(0, (k - i + 1) * 2)) > stop + 1) run.push(X[at(k, j)], Y[at(k, j)]);
+      } else {
+        const p = pointAt(g, L - stop);
+        for (let k = i + 1; k < next; k++) if (lineLen(g.slice(0, (k - i + 1) * 2)) < L - stop - 1) run.push(X[at(k, j)], Y[at(k, j)]);
+        run.push(p[0], p[1]); tips.push(p[0], p[1]);
+        flush();
+      }
+      i = next - 1;
+    }
+    flush();
+  }
+  // The cross streets. Along the slope they are short lanes, each between two long streets only, in turn.
+  colAt.forEach((i, c) => {
+    if (pat === 'slope') { for (let j = 0; j + 1 < nvs; j++) if ((c + j) % 2 === 0) out.push({ geom: [X[at(i, j)], Y[at(i, j)], X[at(i, j + 1)], Y[at(i, j + 1)]], cls: 'lane' }); return; }
+    const g: number[] = [];
+    for (let j = 0; j < nvs; j++) g.push(X[at(i, j)], Y[at(i, j)]);
+    out.push({ geom: plain(g), cls: street });
+  });
+  return out;
+}
+
+/** Rings and spokes, by numbers: ring streets a block's short side apart, spokes a long side apart, more of them further out. */
+function ringStreets(S: Site, Q: Quarter): Cand[] {
+  const r = S.r, o = S.outline, long = Math.max(20, r.long), short = Math.max(20, r.short), n0 = Math.max(3, S.N.spokes);
+  let cx: number, cy: number;
+  if (S.N.centre) [cx, cy] = S.N.centre;
+  else { const a = signedArea(o); cx = 0; cy = 0; for (let i = 0, j = o.length - 2; i < o.length; j = i, i += 2) { const w = o[j] * o[i + 1] - o[i] * o[j + 1]; cx += (o[j] + o[i]) * w; cy += (o[j + 1] + o[i + 1]) * w; } cx /= 6 * a; cy /= 6 * a; }
+  let far = 0;
+  for (let i = 0; i < Q.ring.length; i += 2) far = Math.max(far, Math.hypot(Q.ring[i] - cx, Q.ring[i + 1] - cy));
+  let near = far;
+  if (pointInRing(Q.ring, cx, cy)) near = 0; else for (let i = 0; i < Q.ring.length; i += 2) { const j = (i + 2) % Q.ring.length; near = Math.min(near, segDist(cx, cy, Q.ring[i], Q.ring[i + 1], Q.ring[j], Q.ring[j + 1])); }
+  const turn = (S.N.turn ?? 0) * RAD, up = (cls: string) => (cls === 'street' || cls === 'lane' ? 'road' : cls), out: Cand[] = [];
+  // (How many spokes there are at a ring: doubled whenever the ground between two has grown wider than a long side and a half.)
+  const level = (rad: number) => { let m = 0; while ((2 * Math.PI * rad) / (n0 * 2 ** m) > long * 1.5 && m < 12) m++; return m; };
+  const top = level(far + short);
+  for (let k = Math.max(1, Math.floor(near / short)); k * short < far + 1; k++) {
+    const rad = k * short;
+    // (Its corners lie on every spoke, so that the spokes end on it.)
+    let N = n0 * 2 ** top;
+    while ((2 * Math.PI * rad) / N > 8) N *= 2;
+    const g: number[] = [];
+    for (let i = 0; i <= N; i++) { const a = turn + (2 * Math.PI * (i % N)) / N; g.push(cx + Math.sin(a) * rad, cy + Math.cos(a) * rad); }
+    out.push({ geom: g, cls: k % 3 === 0 ? up(r.street) : r.street });
+  }
+  for (let m = 0; m <= top; m++) {
+    // (The spokes of a level begin at the first ring where they are wanted.)
+    let k0 = 1;
+    while (level(k0 * short) < m) k0++;
+    const count = n0 * 2 ** m;
+    for (let i = 0; i < count; i++) {
+      if (m > 0 && i % 2 === 0) continue;
+      const a = turn + (2 * Math.PI * i) / count;
+      out.push({ geom: [cx + Math.sin(a) * k0 * short, cy + Math.cos(a) * k0 * short, cx + Math.sin(a) * (far + 10), cy + Math.cos(a) * (far + 10)], cls: m === 0 ? up(r.street) : r.street });
+    }
+  }
+  return out;
+}
+
+/** Tangled: the quarter cut again and again, each cut about square to the block's long side, moved and bent by lot, ending on streets laid before. */
+function tangledStreets(S: Site, Q: Quarter, rnd: () => number, taken: Set<Join>): Cand[] {
+  const r = S.r, long = Math.max(20, r.long), short = Math.max(20, r.short), target = long * short * 1.15, bent = Math.max(15, Math.min(100, r.bent ?? 40)) / 100;
+  const out: Cand[] = [], todo: number[][] = [Q.ring.map(r2)];
+  const n = Q.ring.length / 2;
+  /** The main street a place on the quarter's edge lies on (−1: none). */
+  const mainAt = (x: number, y: number) => { for (let k = 0; k < n; k++) if (Q.lines[k] >= 0 && segDist(x, y, Q.ring[k * 2], Q.ring[k * 2 + 1], Q.ring[((k + 1) % n) * 2], Q.ring[((k + 1) % n) * 2 + 1]) < 0.3) return Q.lines[k]; return -1; };
+  let guard = 0;
+  while (todo.length && guard++ < 4000) {
+    const blk = todo.pop()!, area = Math.abs(signedArea(blk));
+    if (area <= target) continue;
+    let cx = 0, cy = 0;
+    for (let i = 0; i < blk.length; i += 2) { cx += blk[i] / (blk.length / 2); cy += blk[i + 1] / (blk.length / 2); }
+    const b = lengthOf(blk) * RAD;
+    let lx = Math.sin(b), ly = Math.cos(b);
+    // (On steep ground the cut runs along the height lines, where the block is wide enough for it.)
+    const g = S.slope(cx, cy), gl = Math.hypot(g[0], g[1]);
+    let a0 = Infinity, a1 = -Infinity, c0 = Infinity, c1 = -Infinity;
+    for (let i = 0; i < blk.length; i += 2) { const a = blk[i] * lx + blk[i + 1] * ly, c = -blk[i] * ly + blk[i + 1] * lx; a0 = Math.min(a0, a); a1 = Math.max(a1, a); c0 = Math.min(c0, c); c1 = Math.max(c1, c); }
+    let along = gl > 0.1 && c1 - c0 > 1.6 * short && Math.abs((g[0] * lx + g[1] * ly) / gl) < 0.5;
+    let made = false;
+    for (let tries = 0; tries < 3 && !made; tries++) {
+      // (The cut: across the long side, or along it; through a place near the middle; turned and bent a little.)
+      const f = 0.5 + (rnd() * 2 - 1) * 0.14, turn = (rnd() * 2 - 1) * bent * 14 * RAD, ct = Math.cos(turn), st = Math.sin(turn);
+      const px = along ? cx + -ly * ((c0 + (c1 - c0) * f) - (-cx * ly + cy * lx)) : cx + lx * ((a0 + (a1 - a0) * f) - (cx * lx + cy * ly)), py = along ? cy + lx * ((c0 + (c1 - c0) * f) - (-cx * ly + cy * lx)) : cy + ly * ((a0 + (a1 - a0) * f) - (cx * lx + cy * ly));
+      const dx0 = along ? lx : -ly, dy0 = along ? ly : lx, dx = dx0 * ct - dy0 * st, dy = dx0 * st + dy0 * ct, R = a1 - a0 + c1 - c0;
+      let piece = clipLine(blk, [px - dx * R, py - dy * R, px + dx * R, py + dy * R]).sort((p, q) => segDist(px, py, p[0], p[1], p[p.length - 2], p[p.length - 1]) - segDist(px, py, q[0], q[1], q[q.length - 2], q[q.length - 1]))[0];
+      if (!piece) { along = !along; continue; }
+      const ends: Array<[number, number]> = [[piece[0], piece[1]], [piece[piece.length - 2], piece[piece.length - 1]]], used: Join[] = [];
+      let fits = true;
+      // (An end on a main street goes to one of that street's own joins.)
+      for (const e of ends) {
+        const m = mainAt(e[0], e[1]);
+        if (m < 0) continue;
+        let best: Join | null = null, bd = 0.6 * S.J;
+        for (const j of Q.joins) { if (j.m !== m || taken.has(j) || used.includes(j)) continue; const d = Math.hypot(j.x - e[0], j.y - e[1]); if (d < bd) { bd = d; best = j; } }
+        if (!best) { fits = false; break; }
+        e[0] = best.x; e[1] = best.y; used.push(best);
+      }
+      if (!fits) { along = !along; continue; }
+      const len = Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]);
+      if (len < 12) { along = !along; continue; }
+      const off = (rnd() * 2 - 1) * bent * 0.07 * len, mx = (ends[0][0] + ends[1][0]) / 2 - ((ends[1][1] - ends[0][1]) / len) * off, my = (ends[0][1] + ends[1][1]) / 2 + ((ends[1][0] - ends[0][0]) / len) * off;
+      // (A hair past the block's edge at both ends, so that the cut passes right through.)
+      const ex = (ends[1][0] - ends[0][0]) / len, ey = (ends[1][1] - ends[0][1]) / len;
+      const parts = cutRing(blk, [ends[0][0] - ex * 0.05, ends[0][1] - ey * 0.05, mx, my, ends[1][0] + ex * 0.05, ends[1][1] + ey * 0.05]);
+      // (No slivers: each part a fair share of the block and not a thin strip.)
+      if (parts.length !== 2 || parts.some((p) => { const a = Math.abs(signedArea(p)); let per = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; per += Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]); } return a < 0.22 * area || a / (per * per) < 0.018; })) { along = !along; continue; }
+      piece = [ends[0][0], ends[0][1], mx, my, ends[1][0], ends[1][1]];
+      out.push({ geom: piece, cls: r.street });
+      for (const j of used) taken.add(j);
+      // (The bigger part first: the order is the same every time.)
+      parts.sort((p, q) => Math.abs(signedArea(q)) - Math.abs(signedArea(p)));
+      todo.push(parts[1], parts[0]);
+      made = true;
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------ a quarter
+
+interface QuarterMade { streets: NewThing[]; buildings: NewThing[]; blocks: number[][]; covered: number; notes: TownNotes }
+const noNotes = (): TownNotes => ({ streetM: 0, mainM: 0, stepsM: 0, droppedM: 0, overM: 0, steepest: 0, closes: 0 });
+
+/** One quarter, from its own seed and its own edges alone. */
+function buildQuarter(S: Site, Q: Quarter, mains: TownLine[], all: boolean, times: { streets: number; buildings: number }): QuarterMade {
+  const t0 = now(), rnd = mulberry(Q.seed), r = S.r, pat = S.N.pattern, notes = noNotes(), ring = Q.ring, n = ring.length / 2;
+  const taken = new Set<Join>();
+  const cands = !r.streets ? [] : pat === 'rings' ? ringStreets(S, Q) : pat === 'tangled' ? tangledStreets(S, Q, rnd, taken) : latticeStreets(S, Q, rnd);
+  // Fitted to the quarter: inside it, off water, off what stands, off what may not be crossed.
+  const pieces: Array<{ geom: number[]; cls: string }> = [], tips: number[] = [];
+  for (const c of cands) {
+    const half = S.widthOf(c.cls) / 2;
+    if (c.tips) tips.push(...c.tips);
+    for (const p of clipLine(ring, c.geom)) for (const run of cutWhere(p, (x, y) => S.wetNear(x, y, half + 2) || S.solidNear(x, y, half + 1) || S.barrierNear(x, y, half + 1), 3, 12)) pieces.push({ geom: run, cls: c.cls });
+  }
+  // Ends on a main street go to that street's own joins, the nearest first; an end that finds none stops short.
+  const sideAt = (x: number, y: number): { d: number; main: number } => { let d = Infinity, main = -1; for (let k = 0; k < n; k++) { const q = segDist(x, y, ring[k * 2], ring[k * 2 + 1], ring[((k + 1) % n) * 2], ring[((k + 1) % n) * 2 + 1]); if (q < d) { d = q; main = Q.lines[k]; } } return { d, main }; };
+  const wants: Array<{ p: number; e: number; j: Join; d: number }> = [], open = new Set<string>();
+  pieces.forEach((pc, p) => {
+    for (const e of [0, pc.geom.length - 2]) {
+      const x = pc.geom[e], y = pc.geom[e + 1], s = sideAt(x, y);
+      if (s.d > 0.3 || s.main < 0) continue;
+      open.add(`${p}:${e}`);
+      for (const j of Q.joins) { if (j.m !== s.main || taken.has(j)) continue; const d = Math.hypot(j.x - x, j.y - y); if (d <= 0.6 * S.J) wants.push({ p, e, j, d }); }
+    }
+  });
+  wants.sort((a, b) => a.d - b.d || a.p - b.p || a.e - b.e);
+  for (const w of wants) {
+    if (!open.has(`${w.p}:${w.e}`) || taken.has(w.j)) continue;
+    open.delete(`${w.p}:${w.e}`); taken.add(w.j);
+    pieces[w.p].geom[w.e] = w.j.x; pieces[w.p].geom[w.e + 1] = w.j.y;
+  }
+  for (const id of open) {
+    const [p, e] = id.split(':').map(Number), g = pieces[p].geom, L = lineLen(g);
+    if (L < 8) { pieces[p].geom = []; continue; }
+    const q = e === 0 ? pointAt(g, 3) : pointAt(g, L - 3);
+    // (Pulled back from the main street: the stretch that led to it goes with the loose ends.)
+    if (e === 0) { let k = 0; while (k + 5 < g.length && lineLen(g.slice(0, k + 4)) <= 3) k += 2; pieces[p].geom = [q[0], q[1], ...g.slice(k + 2)]; }
+    else { let k = g.length - 2; while (k >= 4 && L - lineLen(g.slice(0, k)) <= 3) k -= 2; pieces[p].geom = [...g.slice(0, k), q[0], q[1]]; }
+  }
+  // What is on the map inside the quarter and stays: other lines, and main streets that end inside it.
+  const fixed: Array<{ geom: number[]; cls: string; width: number }> = [];
+  for (const l of S.ask.lines) {
+    if (l.barrier) continue;
+    for (const p of clipLine(ring, l.geom)) { if (lineLen(p) < 6) continue; const m = pointAt(p, lineLen(p) / 2); if (!l.main || sideAt(m[0], m[1]).d > 1) fixed.push({ geom: p, cls: l.cls, width: l.width }); }
+  }
+  for (const l of mains) { if (S.ask.lines.includes(l)) continue; for (const p of clipLine(ring, l.geom)) { if (lineLen(p) < 6) continue; const m = pointAt(p, lineLen(p) / 2); if (sideAt(m[0], m[1]).d > 1) fixed.push({ geom: p, cls: l.cls, width: l.width }); } }
+  const closed = [...ring, ring[0], ring[1]], first = 1 + fixed.length;
+  let kept = pieces.filter((p) => p.geom.length >= 4);
+  // Loose ends go (but closes made by design); streets too steep for their kind become steps or go; then again.
+  for (let pass = 0; pass < 3; pass++) {
+    const net = netOf([{ geom: closed }, ...fixed, ...kept], { reach: 0.5 });
+    const deg = net.junctions.map((j) => j.stretches.length), gone = new Uint8Array(net.stretches.length);
+    const isTip = (x: number, y: number) => { for (let i = 0; i < tips.length; i += 2) if (Math.hypot(tips[i] - x, tips[i + 1] - y) < 0.5) return true; return false; };
+    const queue: number[] = [];
+    net.junctions.forEach((j, i) => { if (deg[i] === 1 && !isTip(j.x, j.y)) queue.push(i); });
+    while (queue.length) {
+      const j = queue.pop()!;
+      if (deg[j] !== 1) continue;
+      const s = net.junctions[j].stretches.find((k) => !gone[k]);
+      if (s === undefined || net.stretches[s].line < first) continue;
+      gone[s] = 1;
+      const st = net.stretches[s], other = st.from === j ? st.to : st.from;
+      deg[j]--; deg[other]--;
+      if (deg[other] === 1 && !isTip(net.junctions[other].x, net.junctions[other].y)) queue.push(other);
+    }
+    let changed = false;
+    const next: Array<{ geom: number[]; cls: string }> = [];
+    net.stretches.forEach((st, s) => {
+      if (st.line < first) return;
+      if (gone[s]) { changed = true; return; }
+      let cls = kept[st.line - first].cls;
+      const grade = gradeOf(S, st.geom);
+      // (A street up to half as steep again as its kind likes stays, and is counted and said; steeper, it becomes steps or goes.)
+      if (grade > S.steepOf(cls) * 1.5 && cls !== STEPS) {
+        changed = true;
+        if (grade <= S.steepOf(STEPS) && (pat === 'tangled' || pat === 'slope' || st.length > 1.3 * Math.max(20, r.short))) { cls = STEPS; notes.stepsM += st.length; }
+        else { notes.droppedM += st.length; return; }
+      }
+      // (Stretches of one street that follow on from each other are one street again.)
+      const last = next[next.length - 1];
+      if (last && last.cls === cls && (last as { line?: number }).line === st.line && Math.hypot(last.geom[last.geom.length - 2] - st.geom[0], last.geom[last.geom.length - 1] - st.geom[1]) < 1e-6) last.geom.push(...st.geom.slice(2));
+      else next.push(Object.assign({ geom: st.geom.slice(), cls }, { line: st.line }));
+    });
+    kept = next.map((k) => ({ geom: k.geom, cls: k.cls }));
+    if (!changed) break;
+  }
+  kept = kept.map((k) => ({ geom: plain(k.geom).map(r2), cls: k.cls })).filter((k) => k.geom.length >= 4);
+  const streets: NewThing[] = kept.map((k, i) => ({ kind: 'road', props: { cls: k.cls, straight: true, pk: `s:${Q.key}:${i}` }, geom: k.geom }));
+  for (const k of kept) {
+    const L = lineLen(k.geom), grade = gradeOf(S, k.geom);
+    notes.streetM += L;
+    if (grade > S.steepOf(k.cls) * 1.02) { notes.overM += L; notes.steepest = Math.max(notes.steepest, grade); }
+  }
+  for (let i = 0; i < tips.length; i += 2) if (kept.some((k) => (Math.hypot(k.geom[0] - tips[i], k.geom[1] - tips[i + 1]) < 0.5) !== (Math.hypot(k.geom[k.geom.length - 2] - tips[i], k.geom[k.geom.length - 1] - tips[i + 1]) < 0.5))) notes.closes++;
+  times.streets += now() - t0;
+  const made: QuarterMade = { streets, buildings: [], blocks: [], covered: 0, notes };
+  // The blocks: read from the net of the quarter's edge and its streets, dead ends kept in the block they stand in.
+  const t1 = now(), net = netOf([{ geom: closed }, ...fixed, ...kept], { reach: 0.5, spikes: true });
+  /** A side of a block: how far its buildings' fronts stand from it, and whether it is a street at all (the part's outline is none). */
+  const sideOf = (line: number, mx: number, my: number): { half: number; front: boolean } => {
+    const front = (w: number) => Math.max(Math.max(0, r.fronts) / 2, w / 2 + 1.5);
+    if (line >= first) return { half: front(S.widthOf(kept[line - first].cls)), front: true };
+    if (line >= 1) return { half: front(fixed[line - 1].width), front: true };
+    const m = sideAt(mx, my).main;
+    return m < 0 ? { half: 1, front: false } : { half: front(mains[m].width) + 1.5, front: true };
+  };
+  for (const b of net.blocks) {
+    if (b.area < 60) continue;
+    made.blocks.push(b.ring.map(r2));
+    if (all && r.buildings) made.covered += buildBlock(S, Q, b.ring, b.lines, sideOf, made.buildings);
+  }
+  times.buildings += now() - t1;
+  return made;
+}
+
+// ------------------------------------------------------------------------------------------------ buildings
+
+interface Side { pts: number[]; cum: number[]; len: number; half: number; front: boolean }
+/** A place so far along a block's side, and the way the side runs there. */
+function alongSide(s: Side, t: number): [number, number, number, number] {
+  const c = s.cum;
+  let i = 0;
+  while (i + 2 < c.length && c[i + 1] < t) i++;
+  const l = c[i + 1] - c[i] || 1, ex = (s.pts[i * 2 + 2] - s.pts[i * 2]) / l, ey = (s.pts[i * 2 + 3] - s.pts[i * 2 + 1]) / l, d = Math.max(0, Math.min(l, t - c[i]));
+  return [s.pts[i * 2] + ex * d, s.pts[i * 2 + 1] + ey * d, ex, ey];
 }
 
 /**
- * A building dragged out as a box, squared to a street (D8056): as wide and as deep as it was dragged, turned about
- * its middle. (Before, the drag's two corners were kept and the sides measured along the street: beside a slanting
- * street a house of 12 × 10 m came out 2 m wide.)
+ * The buildings of one block, along its true sides (Fill's rules and numbers, D400 to D404, on any shape): wall to
+ * wall in rows, each on its lot, round a court, or free in open ground. Returns the ground built on.
  */
-export function squaredBox(a: readonly [number, number], b: readonly [number, number], street: number): { x: number; y: number; w: number; d: number; ang: number } {
-  const q = Math.PI / 2, ang = street - q * Math.round(street / q);
-  return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, w: Math.max(2, Math.abs(b[0] - a[0])), d: Math.max(2, Math.abs(b[1] - a[1])), ang };
+function buildBlock(S: Site, Q: Quarter, ring: number[], lines: number[], sideOf: (line: number, mx: number, my: number) => { half: number; front: boolean }, out: NewThing[]): number {
+  const r = S.r, n = ring.length / 2, paint = S.ask.paint ?? null, seed = S.ask.seed;
+  let bx = 0, by = 0;
+  for (let i = 0; i < ring.length; i += 2) { bx += ring[i] / n; by += ring[i + 1] / n; }
+  const rnd = mulberry(hashOf(`${Q.seed}|${Math.round(bx)},${Math.round(by)}`));
+  // The sides: runs of the ring along one line, from corner to corner.
+  const info: Array<{ half: number; front: boolean }> = [], segHalf = new Float64Array(n);
+  for (let k = 0; k < n; k++) { const j = (k + 1) % n; info.push(sideOf(lines[k], (ring[k * 2] + ring[j * 2]) / 2, (ring[k * 2 + 1] + ring[j * 2 + 1]) / 2)); segHalf[k] = info[k].half; }
+  const corner = (k: number): boolean => {
+    const p = (k + n - 1) % n, q = (k + 1) % n;
+    if (lines[p] !== lines[k] || info[p].front !== info[k].front) return true;
+    const ax = ring[k * 2] - ring[p * 2], ay = ring[k * 2 + 1] - ring[p * 2 + 1], cx = ring[q * 2] - ring[k * 2], cy = ring[q * 2 + 1] - ring[k * 2 + 1], la = Math.hypot(ax, ay), lc = Math.hypot(cx, cy);
+    return la < 1e-9 || lc < 1e-9 || (ax * cx + ay * cy) / (la * lc) < 0.866;
+  };
+  let k0 = 0;
+  while (k0 < n && !corner(k0)) k0++;
+  const sides: Side[] = [];
+  for (let c = 0, k = k0 % n; c < n; ) {
+    const s: Side = { pts: [ring[k * 2], ring[k * 2 + 1]], cum: [0], len: 0, half: info[k].half, front: info[k].front };
+    do { const j = (k + 1) % n; s.len += Math.hypot(ring[j * 2] - ring[k * 2], ring[j * 2 + 1] - ring[k * 2 + 1]); s.pts.push(ring[j * 2], ring[j * 2 + 1]); s.cum.push(s.len); k = j; c++; } while (c < n && !corner(k));
+    sides.push(s);
+  }
+  const m = sides.length, box = boxOf(ring);
+  const inside = (x: number, y: number): boolean => {
+    if (x < box[0] || x > box[2] || y < box[1] || y > box[3] || !pointInRing(ring, x, y)) return false;
+    for (let k = 0; k < n; k++) { const j = (k + 1) % n, h = segHalf[k] - 0.02; if (Math.min(ring[k * 2], ring[j * 2]) - h > x || Math.max(ring[k * 2], ring[j * 2]) + h < x || Math.min(ring[k * 2 + 1], ring[j * 2 + 1]) - h > y || Math.max(ring[k * 2 + 1], ring[j * 2 + 1]) + h < y) continue; if (segDist(x, y, ring[k * 2], ring[k * 2 + 1], ring[j * 2], ring[j * 2 + 1]) < h) return false; }
+    return true;
+  };
+  /** Whether a building may stand: off water, off what stands, and, where "how dense" is painted, by lot (D405). */
+  const keep = (q: number[]): boolean => {
+    let mx = 0, my = 0;
+    for (let i = 0; i < q.length; i += 2) {
+      const j = (i + 2) % q.length, ex = (q[i] + q[j]) / 2, ey = (q[i + 1] + q[j + 1]) / 2;
+      mx += q[i] / (q.length / 2); my += q[i + 1] / (q.length / 2);
+      if (S.wet(q[i], q[i + 1]) || S.wet(ex, ey) || S.solidNear(q[i], q[i + 1], 1) || S.solidNear(ex, ey, 1) || S.barrierNear(q[i], q[i + 1], 1) || S.barrierNear(ex, ey, 1)) return false;
+    }
+    return !S.wet(mx, my) && !S.solidNear(mx, my, 1) && !S.barrierNear(mx, my, 1) && builtAt(paint, mx, my, seed);
+  };
+  // (The same settings are the same object: a square's buildings are kept with their settings written once.)
+  const propsBy = new Map<number, Record<string, unknown>>(), lo = S.N.floors[0], hi = Math.max(lo, S.N.floors[1]);
+  const props = (size: number): Record<string, unknown> => {
+    // (Storeys by lot, the bigger the building the taller; few are very tall.)
+    const fl = lo > 0 ? Math.round(lo + (hi - lo) * Math.min(1, Math.pow(rnd(), 2.4) * Math.max(0.6, Math.min(1.6, size)))) : 0;
+    let p = propsBy.get(fl);
+    if (!p) propsBy.set(fl, (p = fl ? { cls: r.kind, q: Q.key, floors: fl, sky: 1 } : { cls: r.kind, q: Q.key }));
+    return p;
+  };
+  const placed: Array<{ ring: number[]; side: number; box: Box }> = [];
+  const clash = (q: number[], qb: Box, own: number, turned: boolean, gapOwn: number, gapOther: number): boolean => {
+    for (const p of placed) {
+      if (p.side === own && !turned) continue;
+      const g = p.side === own ? gapOwn : gapOther;
+      if (qb[0] > p.box[2] + g || qb[2] < p.box[0] - g || qb[1] > p.box[3] + g || qb[3] < p.box[1] - g) continue;
+      if (ringsOverlap(q, p.ring, g)) return true;
+    }
+    return false;
+  };
+  const put = (q: number[], side: number, size: number): void => { const g = q.map(r2); placed.push({ ring: q, side, box: boxOf(q) }); out.push({ kind: 'building', props: props(size), geom: g }); };
+  const sig = Math.log(Math.max(1, r.unequal)) / 2.563, askew = Math.max(0, Math.min(45, r.askew ?? 0)) * RAD;
+  const gauss = () => { let s = 0; for (let k = 0; k < 6; k++) s += rnd(); return (s - 3) / Math.sqrt(0.5); };
+  let covered = 0;
+  const fronts = sides.map((_, i) => i).filter((i) => sides[i].front);
+  if (!fronts.length) return 0;
+  if (r.stand === 'free') {
+    // Free in open ground: sizes drawn until the block's share is reached, the biggest placed first, each by lot
+    // along the block or across it, off the streets by the fronts and off the others by the gap; some against another.
+    const blockArea = Math.abs(signedArea(ring)), target = (blockArea * Math.max(0, Math.min(90, r.cover ?? 20))) / 100, unit = Math.max(4, r.width * r.depth);
+    const lead = sides[fronts.reduce((a, b) => (sides[b].len > sides[a].len ? b : a))], la = alongSide(lead, lead.len / 2), ax0 = la[2], ay0 = la[3];
+    const want: number[] = [];
+    for (let sum = 0; sum < target && want.length < 500; ) { const a = Math.min(blockArea * 0.4, target - sum + unit * 0.2, unit * Math.max(0.08, Math.min(9, Math.exp(gauss() * sig)))); want.push(a); sum += a; }
+    want.sort((x, y) => y - x);
+    const gap = Math.max(0.5, r.gap), joined = Math.max(0, Math.min(100, r.joined ?? 0)) * 0.75, onFront = Math.max(0, Math.min(100, r.onFront ?? 0));
+    let all = 0;
+    for (const i of fronts) all += sides[i].len;
+    const free: Array<{ ring: number[]; cx: number; cy: number; fx: number; fy: number; hw: number; hd: number }> = [];
+    for (const area of want) {
+      const against = free.length > 0 && rnd() * 100 < joined, front = !against && rnd() * 100 < onFront;
+      for (let tries = 0; tries < 160; tries++) {
+        const k = Math.sqrt(area / unit) * (tries < 110 ? 1 : 0.8), hw = (r.width * k) / 2, hd = (r.depth * k) / 2;
+        const host = against && tries < 60 ? free[Math.floor(rnd() * free.length)] : null;
+        let fx: number, fy: number, cx: number, cy: number;
+        if (host) {
+          const end = rnd() < 0.5 ? 1 : -1, square = rnd() < 0.5;
+          fx = square ? -host.fy : host.fx; fy = square ? host.fx : host.fy;
+          const along = host.hw + (square ? hd : hw), side = (rnd() * 2 - 1) * Math.max(0, (square ? hw : hd) - host.hd) + (square ? 0 : (rnd() * 2 - 1) * Math.min(hd, host.hd) * 0.6);
+          cx = host.cx + host.fx * end * along - host.fy * side; cy = host.cy + host.fy * end * along + host.fx * side;
+        } else if (front && tries < 60) {
+          let pick = rnd() * all, s = sides[fronts[0]];
+          for (const i of fronts) { if (pick < sides[i].len) { s = sides[i]; break; } pick -= sides[i].len; }
+          const p = alongSide(s, s.half + hw + rnd() * Math.max(0, s.len - 2 * s.half - 2 * hw));
+          fx = p[2]; fy = p[3];
+          cx = p[0] - fy * (s.half + hd + 0.01); cy = p[1] + fx * (s.half + hd + 0.01);
+        } else {
+          const across = rnd() < 0.5, turn = (rnd() * 2 - 1) * askew, ct = Math.cos(turn), st = Math.sin(turn), ax = across ? -ay0 : ax0, ay = across ? ax0 : ay0;
+          fx = ax * ct - ay * st; fy = ax * st + ay * ct;
+          cx = box[0] + rnd() * (box[2] - box[0]); cy = box[1] + rnd() * (box[3] - box[1]);
+        }
+        const gx = -fy, gy = fx;
+        const q = [cx - fx * hw - gx * hd, cy - fy * hw - gy * hd, cx + fx * hw - gx * hd, cy + fy * hw - gy * hd, cx + fx * hw + gx * hd, cy + fy * hw + gy * hd, cx - fx * hw + gx * hd, cy - fy * hw + gy * hd];
+        let ok = inside(cx, cy);
+        for (let i = 0; i < 8 && ok; i += 2) ok = inside(q[i], q[i + 1]) && inside((q[i] + q[(i + 2) % 8]) / 2, (q[i + 1] + q[(i + 3) % 8]) / 2);
+        for (let i = 0; i < free.length && ok; i++) if (ringsOverlap(q, free[i].ring, free[i] === host ? -0.05 : gap)) ok = false;
+        if (!ok || !keep(q)) continue;
+        free.push({ ring: q, cx, cy, fx, fy, hw, hd });
+        put(q, -1, area / unit);
+        covered += 4 * hw * hd;
+        break;
+      }
+    }
+    return covered;
+  }
+  const depthRow = r.depth * (0.95 + 0.1 * rnd()), court = r.stand === 'court', lot = r.stand === 'lot';
+  let longest = 0;
+  for (const i of fronts) longest = Math.max(longest, sides[i].len);
+  // (Rows and lots: the long sides first, so that the short ends take what is left. Round a court: in order.)
+  if (!court) fronts.sort((a, b) => sides[b].len - sides[a].len || a - b);
+  for (const si of fronts) {
+    const s = sides[si], L = s.len, half = s.half, prev = sides[(si + m - 1) % m], next = sides[(si + 1) % m];
+    if (L < half * 2 + r.width) continue;
+    // (A short end of a block, where the recipe leaves the ends open.)
+    if (!r.ends && L < Math.max(20, r.long) * 0.75 && L < longest * 0.6) continue;
+    // (Wall to wall, off square: the side walls of a side lean alike, by lot, as lots laid out askew of their streets.)
+    const lean = !lot && askew ? Math.tan((rnd() * 2 - 1) * askew) : 0;
+    const t0 = prev.half + (court ? r.depth : 0) + Math.max(0, -lean) * r.depth, t1 = L - next.half - Math.max(0, lean) * r.depth, A = t1 - t0;
+    if (A < r.width * 0.8) continue;
+    const gap = Math.max(0.5, r.gap), slotW = lot ? r.width + gap : r.width, count = Math.max(1, Math.round(A / slotW));
+    const ws: number[] = [], sizes: number[] = [];
+    for (let k = 0; k < count; k++) { const g = gauss(); sizes.push(Math.exp(g * sig)); ws.push(lot ? Math.max(0.55, Math.min(2.2, Math.exp(g * sig * 0.4))) : Math.max(Math.max(0.5, Math.exp(-1.8 * sig)), Math.min(Math.exp(2.4 * sig), sizes[k]))); }
+    const ways = r.stand === 'row' && r.row > 0 ? Math.floor((count - 1) / r.row) : 0, WAY = 3;
+    const fit = (A - ways * WAY) / ws.reduce((x, y) => x + y, 0);
+    let t = t0;
+    for (let k = 0; k < count; k++) {
+      const slot = ws[k] * fit;
+      if (ways && k > 0 && k % r.row === 0) t += WAY;
+      const ta = t, tb = t + slot, mid = t + slot / 2;
+      t += slot;
+      if (lot) {
+        // Each on its lot: a bigger house is wider, as far as its lot lets it, and deeper; turned off the street by lot.
+        const size = sizes[k], turn = askew ? (rnd() * 2 - 1) * askew : 0;
+        let w = Math.min(slot - gap, r.width * Math.sqrt(size)), d = Math.max(r.depth * 0.5, Math.min(r.depth * 2.2, (r.width * r.depth * size) / Math.max(1, w)));
+        if (w < r.width * 0.6) d = Math.min(d, Math.max(r.depth * 0.5, w * 2.5));
+        if (turn) { const ct = Math.cos(turn), st = Math.abs(Math.sin(turn)), fits = (slot - gap - d * st) / ct; if (fits < w && fits >= 2) { d = Math.min(r.depth * 2.2, (w * d) / fits); w = fits; } }
+        if (w < r.width * 0.6) d = Math.min(d, Math.max(r.depth * 0.5, w * 2.5));
+        if (w < 2 || rnd() * 100 < r.open) continue;
+        const p = alongSide(s, mid), ex = p[2], ey = p[3], nx = -ey, ny = ex;
+        for (let tries = 3; tries > 0; tries--, d *= 0.72, w = Math.min(w * 0.92, d * 2.2)) {
+          const ct = Math.cos(turn), st = Math.sin(turn), hw = w / 2, hd = d / 2, fore = Math.abs(st) * hw + ct * hd;
+          const cx = p[0] + nx * (half + fore), cy = p[1] + ny * (half + fore), fx = ex * ct + nx * st, fy = ey * ct + ny * st, gx = -ex * st + nx * ct, gy = -ey * st + ny * ct;
+          const q = [cx - fx * hw - gx * hd, cy - fy * hw - gy * hd, cx + fx * hw - gx * hd, cy + fy * hw - gy * hd, cx + fx * hw + gx * hd, cy + fy * hw + gy * hd, cx - fx * hw + gx * hd, cy - fy * hw + gy * hd];
+          let ok = true;
+          for (let i = 0; i < 8 && ok; i += 2) ok = inside(q[i], q[i + 1]);
+          if (!ok || clash(q, boxOf(q), si, true, 0.1, 0.5)) continue;
+          if (keep(q)) { put(q, si, size); covered += w * d; }
+          break;
+        }
+        continue;
+      }
+      // Wall to wall: its side walls square to the street where they stand, so that houses share them round a bend.
+      if (slot < 2 || rnd() * 100 < r.open) continue;
+      const a = alongSide(s, ta), z = alongSide(s, tb);
+      for (let tries = 0, d = court ? r.depth : depthRow; tries < 3; tries++, d *= 0.75) {
+        const q = [a[0] - a[3] * half, a[1] + a[2] * half, z[0] - z[3] * half, z[1] + z[2] * half, z[0] - z[3] * (half + d) + z[2] * d * lean, z[1] + z[2] * (half + d) + z[3] * d * lean, a[0] - a[3] * (half + d) + a[2] * d * lean, a[1] + a[2] * (half + d) + a[3] * d * lean];
+        // (On the inside of a sharp bend the side walls would cross behind the house: no house there.)
+        let ok = true;
+        for (let i = 0; i < 8 && ok; i += 2) { const j = (i + 2) % 8, l = (i + 4) % 8; ok = (q[j] - q[i]) * (q[l + 1] - q[j + 1]) - (q[j + 1] - q[i + 1]) * (q[l] - q[j]) > 0.05; }
+        if (!ok) break;
+        for (let i = 0; i < 8 && ok; i += 2) ok = inside(q[i], q[i + 1]);
+        if (!ok || clash(q, boxOf(q), si, false, 0.1, court ? -0.05 : 0.5)) continue;
+        if (keep(q)) { put(q, si, sizes[k]); covered += slot * d; }
+        break;
+      }
+    }
+  }
+  return covered;
+}
+
+// ------------------------------------------------------------------------------------------------ the whole part
+
+/** Build a part: its main streets where it has none, then each quarter. The same wishes give the same things. */
+export function buildTown(ask: TownAsk): TownMade {
+  const t0 = now(), S = siteOf(ask), all = ask.stage !== 'streets';
+  const made: TownMade = { mains: [], streets: [], buildings: [], quarters: [], blocks: [], area: Math.abs(signedArea(ask.outline)), covered: 0, notes: noNotes(), ms: { mains: 0, streets: 0, buildings: 0, all: 0 } };
+  if (ask.outline.length < 6) return made;
+  const own = layMains(S), mains = [...ask.lines.filter((l) => l.main), ...own];
+  made.mains = own.map((l, i) => ({ kind: 'road', props: { cls: l.cls, straight: true, pk: `m:${i}` }, geom: l.geom }));
+  for (const l of own) { const L = lineLen(l.geom), g = gradeOf(S, l.geom); made.notes.mainM += L; if (g > S.steepOf(l.cls) * 1.02) { made.notes.overM += L; made.notes.steepest = Math.max(made.notes.steepest, g); } }
+  const quarters = quartersOf(S, mains);
+  made.ms.mains = now() - t0;
+  const times = { streets: 0, buildings: 0 };
+  for (const Q of quarters) {
+    if (ask.only && Q.key !== ask.only) { made.quarters.push({ key: Q.key, ring: Q.ring.map(r2), area: Q.area, streets: 0, buildings: 0 }); continue; }
+    const q = buildQuarter(S, Q, mains, all, times);
+    made.quarters.push({ key: Q.key, ring: Q.ring.map(r2), area: Q.area, streets: q.streets.length, buildings: q.buildings.length });
+    for (const s of q.streets) made.streets.push(s);
+    for (const b of q.buildings) made.buildings.push(b);
+    for (const b of q.blocks) made.blocks.push(b);
+    made.covered += q.covered;
+    const a = made.notes, b = q.notes;
+    a.streetM += b.streetM; a.stepsM += b.stepsM; a.droppedM += b.droppedM; a.overM += b.overM; a.closes += b.closes; a.steepest = Math.max(a.steepest, b.steepest);
+  }
+  made.ms.streets = times.streets; made.ms.buildings = times.buildings; made.ms.all = now() - t0;
+  return made;
+}
+
+/** What a build came to, in plain words (for the result line). */
+export function townSaid(made: TownMade): string {
+  const n = made.notes, km = (m: number) => (m >= 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`), parts: string[] = [];
+  parts.push(`${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}`);
+  parts.push(`${km(n.streetM + n.mainM)} of street${made.mains.length ? ` (${km(n.mainM)} of it main streets found over the ground)` : ''}`);
+  if (made.quarters.length > 1) parts.push(`${made.quarters.length} quarters`);
+  if (n.closes) parts.push(`${n.closes} close${n.closes === 1 ? '' : 's'}`);
+  let s = parts.join(', ') + '.';
+  if (n.stepsM + n.droppedM + n.overM > 0.5) s += ` The land is too steep for some of what was asked: ${[n.stepsM > 0.5 ? `${km(n.stepsM)} made steps` : '', n.droppedM > 0.5 ? `${km(n.droppedM)} left out` : '', n.overM > 0.5 ? `${km(n.overM)} still over its kind's limit (the steepest ${Math.round(n.steepest)} %)` : ''].filter(Boolean).join(', ')}.`;
+  return s;
 }

@@ -7,7 +7,7 @@ import type { FlatPalette, PlanXform } from './flat-draw.ts';
 import { bboxOf, type BBox } from '../domain/flat-things.ts';
 import { buildingClass, heightOf } from '../domain/flat-kinds.ts';
 import { BUILT_N } from '../domain/flat-built.ts';
-import { footOf, guessHeight, insetBy, insideOf, lotOf, roofFormOf, sweepOf, townRoof, type Foot, type RoofForm, type TownLook, type TownRoof } from '../domain/flat-town.ts';
+import { footOf, guessHeight, insetBy, insideOf, lotOf, roofFormOf, sweepOf, townRoof, type Foot, type RoofForm, type TownLook, type TownRoof } from '../domain/flat-town-look.ts';
 import type { Roof } from '../domain/flat-close.ts';
 
 /** Metres a pixel from which a town is drawn as how built it is, and not as its buildings (a great city: from 5). */
