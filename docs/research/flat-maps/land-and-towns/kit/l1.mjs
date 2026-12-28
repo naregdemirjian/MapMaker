@@ -1,9 +1,11 @@
 // Step L1's look in the app: Sea and Land painted with the mouse on a 500 km and a 6 km map, as the user does it.
-// node kit/l1.mjs <A: 500 km | B: 6 km | C: a whole coast | F: from near> <out folder> [before: the plain cut] [port offset]
+// node kit/l1.mjs <A: 500 km | B: 6 km | C: a whole coast, 500 km | D: the same, 6 km | F: for the other two scripts> <out folder> [before: the plain cut] [port offset]
 import { open, wait } from '../../landscape-quality/kit/lib.mjs';
 import { writeFileSync } from 'node:fs';
 import { scene } from '../trials/coast/scenes.mjs';
-const [k, out, how = 'after', dp = '0'] = process.argv.slice(2), S = scene(k === 'F' ? 'A' : k), W = S.size[0], log = { times: {} };
+const [k, out, how = 'after', dp = '0'] = process.argv.slice(2), S = k === 'D' ? small(scene('C')) : scene(k === 'F' ? 'A' : k), W = S.size[0], log = { times: {} };
+/** A scene of 500 km made one of 6 km. */
+function small(s) { const f = 6 / 500, at = ([x, y]) => [x * f, y * f]; return { ...s, size: [6, 4], relief: 73, port: 4881, edits: Object.fromEntries(Object.entries(s.edits).map(([n, e]) => [n, { ...e, R: e.R * f, pts: e.pts.map(at) }])), looks: Object.fromEntries(Object.entries(s.looks).map(([n, p]) => [n, at(p)])) }; }
 const T = await open(S.port + (k === 'F' ? 7 : 0) + Number(dp), `l1-${k}${how}${dp}`, out, 'Empty', 7, S.size), { page } = T;
 const mid = (p) => { const x = p.map((q) => q[0]), y = p.map((q) => q[1]); return [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...y) + Math.max(...y)) / 2]; };
 const home = async () => { await page.locator('button[title="Whole map"]').click(); await wait(page, 900); };
@@ -32,7 +34,7 @@ const run = async () => {
   for (const [n, e] of Object.entries(S.edits)) {
     await page.getByTestId('ground-brush').selectOption(e.mode); await wait(page, 200);
     await type('ground-size', Math.round(e.R)); log[n] = await panel();
-    await paint(n, e.pts, k === 'C' ? 16 : 10);
+    await paint(n, e.pts, k === 'C' || k === 'D' ? 16 : 10);
   }
   await T.shot(`${k}-${how}-screen`); await T.off(); await T.map(`${k}-${how}-whole`);
   for (const [n, c] of S.looks ? Object.entries(S.looks) : Object.entries(S.edits).map(([q, e]) => [q, mid(e.pts)])) { await T.zoom(c[0], c[1], 3); await T.off(); await T.map(`${k}-${how}-${n}`); if (n === 'bay') log.zoomed = await panel(); await home(); }

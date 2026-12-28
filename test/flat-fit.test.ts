@@ -181,6 +181,18 @@ test('a stroke on the map: shown while drawn, one step, one Undo; a map not pain
   assert.equal(kept(), rows, 'one Undo takes it back whole');
 });
 
+test('with the sea at another level, the shore is at that level', () => {
+  const { w, id } = region(); setFlat(w, id, { ground: { sea: 40 } });
+  const hs = heightsOf(w, id, null)!, was = new Float32Array(hs.h), at = 162 * COLS + 23, mid = 84 * COLS + 60;
+  assert.ok(was[at] < 40 && was[mid] > 60);
+  commitStroke(w, id, stroke(w, id, 'sea', bay));
+  commitStroke(w, id, stroke(w, id, 'land', isle, { seed: 3 }));
+  const now = heightsOf(w, id, null)!.h;
+  assert.ok(now[mid] < 40 - 30, `the sea is as deep as asked, from its own level (${now[mid]})`);
+  let top = -Infinity; for (let r = 146; r < 178; r++) for (let c = 14; c < 32; c++) top = Math.max(top, now[r * COLS + c]);
+  assert.ok(now[at] > 40 && top > 40 + 36 && top < 40 + 96, `hills from the sea's level up (${top})`);
+});
+
 test('without the switch Land and Sea are the plain cut they were', () => {
   const { w, id } = region(), hs = heightsOf(w, id, null)!;
   sculptGround(w, id, { brush: 'sea', radius: 4500, strength: 60, rough: 0, points: ways(bay) });

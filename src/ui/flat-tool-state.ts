@@ -123,8 +123,8 @@ export function homeStep(step: BuildStep): BuildStep {
   return step;
 }
 
-/** (D8063) What a view shows: its width and height in metres, and the metres of a pixel. */
-export interface Seen { w: number; h: number; mpp: number }
+/** (D8063) What a view shows: its width and height in metres, the metres of a pixel, and the box of the plan it lies on (west, south, east, north). */
+export interface Seen { w: number; h: number; mpp: number; box?: [number, number, number, number] }
 /**
  * (D8005, D8063) The ground brush's size and strength now. The size: the user's own, while set on a map of this size and
  * of use in the view (its ring from 3 pixels to half the view; near the zoom it was set at, always); else one that fits

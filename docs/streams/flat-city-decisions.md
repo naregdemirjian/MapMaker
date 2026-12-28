@@ -551,3 +551,51 @@ in 1.4 s, 76,014 others the same; an avenue through built quarters, 10 quarters 
 - T4, or the look: a building standing on another is drawn behind it when tilted, and at some zooms under it from
   above. Tower streets are mostly in shade from above (T3's list); tilted they look best.
 - A park over 1 km² with a small park's paths is a scribble: fewer paths by its size.
+
+## D8058 to D8063: sea and land brushes that fit the land around, step L1 (28 December 2026)
+
+**Why.** The user: "why can't there just be a tool that lets me use a brush … that I just paint on the land, and it
+almost makes it look like it was originally the coast was starting from there"; the brief is
+`docs/research/flat-maps/land-and-towns/briefs/L1-sea-and-land-brushes.md`. Pictures from the app, before and after:
+`trials/L1/`; how they were made: `kit/l1.mjs`, `l1-panel.mjs`, `l1-more.mjs`, `l1-sheets.py`.
+
+- **D8058, the fitting** (`flat-fit.ts`, pure; its noise in `flat-noise.ts`, moved out unchanged). *Sea*: the land
+  sinks, under the stroke by what floods its highest ground, in a band of 3.5 brushes by 0.4 of the land's mean height;
+  so the shore is a height line of the old land. High land under a small brush sinks over a band up to twice as wide.
+  The depth runs flat towards the one asked; old sea never gets shallower. *Land*: hills (half the map's own field,
+  half the brush's size) push the shore out and hollows pull it in; a gentle rise from the shore; joined to the old
+  ground by a smooth maximum; old land higher than asked stays as it is. *Roughness* bends the whole shape by two
+  long waves sized to the brush, and is shown in kilometres. Each cell is worked out from the ground before and its
+  nearness to the way, so the pieces of a stroke add up to what forming it again gives, to the last bit (tested), and
+  the map's cells and the finer ones (D8017) get the same land.
+- **D8059, hollows** the sea does not reach are filled when a stroke ends; a lagoon ringed on purpose stays.
+- **D8060, waters**: a lake or river that a stroke made misfit is fitted again in its step, by D8011's routine (now in
+  parts; on five maps the same as before to the last bit). What did not fit before is left alone.
+- **D8061, the last stroke stays live** (`flat-reform.ts`): Height or Depth, Roughness (shown while the slider moves)
+  and Another one form it again from the ground before it, one Undo each; after Undo and Redo the panel shows the
+  numbers of the form that stands. Settled by the next stroke, another tool or any other change of the ground; left
+  alone while out of view. Nothing of it is kept in the project: no new format.
+- **D8062, the panel**: Size, Height or Depth, Roughness, Another one; under More "Fit to the land around" (on). Off:
+  the plain cut as it was, which everything else that builds ground still uses.
+- **D8063, every ground brush opens at a size that fits the view**, and lower with it. A typed size holds while its
+  ring is between 3 pixels and half the view. Land and Sea open at the nearest round height: on 6 km 20 m, where the
+  50 m of the other brushes made dykes.
+
+**Two tries at the hills** (the budget): 0.4 to 1.3 of the height asked, then 0.15 to 1.5 (deeper hollows): kept.
+**Measured** (the test browser, 1,916 × 1,118, no graphics card; in brackets the plain cut). A piece of a stroke with its
+drawing: 44 to 50 ms on 500 km (48 to 56), 56 to 61 on 6 km (61 to 69), 44 with a brush of 45 km (120); letting go 0.23
+to 0.39 s (0.21 to 0.33). The fitting is 1 to 3 ms of it, 20 with a brush of 150 km: so no plain stand-in while
+painting. A step of the slider 0.1 s, kept in 0.3; Another one 0.4 to 0.5.
+The rise just inland of the shore, metres a metre: on 500 km the map's own coast 0.002 to 0.004, the island and the
+peninsula 0.002 to 0.008, the bay 0.03 to 0.04 (the plain cut 0.27); on 6 km its own 0.02 to 0.03, island and peninsula 0.02
+to 0.06, the bay 0.30 to 0.36 (the plain cut 2.98). A project closed and opened again has the same ground.
+
+**Faults seen, not mended.**
+- A bay through high land has one steep bank on the 6 km map; a small sea brush through high land makes a fjord.
+- A bay has no arms where the land has no valleys (valleys cut by water come later).
+- A whole coast painted leaves strips of land beyond the band, at the map's edge.
+- Where new coast meets a start's smooth one, the corner is sharp and the new bends are finer than the old.
+- Depth lines crowd at an island's foot; a peninsula's hills end faintly on the old plain; at roughness 0 the hills
+  still move Land's shore a little; a river's bed may be cut beyond the stroke's band.
+- While the slider is held the height lines stand still. The first touch of a very large Land brush takes 0.1 to 0.4 s.
+- Zoomed to another size, Height shows the last stroke's while that is in view; the next stroke opens at its own.

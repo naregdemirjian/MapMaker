@@ -69,11 +69,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `src/render-engine/flat-town-draw.ts` (drawing); tests `test/flat-town-look.test.ts`, `e2e/city-maps.e2e.ts`; the
   towns it is judged on: `kit/towns.mjs`; pictures before and after: `trials/T3/` (both under
   `docs/research/flat-maps/land-and-towns/`). **Faults seen, not mended**: the list at the end of D8050 to D8057.
-  **Step L1, sea and land brushes that fit, under way** (D8058 on; brief `briefs/L1-sea-and-land-brushes.md`): the
-  fitting itself is written and looked at in Node on 500 km and 6 km (`src/domain/flat-fit.ts`, with
-  `flat-noise.ts`): the sea sinks the land so the shore is a height line, the land raises hills first. **Not in
-  the app yet**: the strokes still use the plain cut. To do: small pools filled, the strokes and one Undo, the last
-  stroke re-formed by its sliders, brushes sized by the view, the panel, tests, pictures in `trials/L1/`.
+  **Step L1 (sea and land brushes that fit the land around) built on 28 December** (D8058 to D8063; next free D8064).
+  **In the app**: Sea sinks the land so that the shore is a height line of it, Land raises hills first; the last
+  stroke is formed again by Height or Depth, Roughness and Another one, one Undo each; rivers and lakes it crossed
+  are fitted in the same step; every ground brush opens at a size that fits the view; under More the plain cut as
+  before. Code: `src/domain/flat-fit.ts`, `flat-noise.ts`, `flat-reform.ts` (pure), the strokes in `flat-ground.ts`,
+  the panel in `FlatBuild.tsx`; tests `test/flat-fit.test.ts`; pictures before and after `trials/L1/`, made by
+  `kit/l1*.mjs`. **Faults seen, not mended**: the list at the end of D8058 to D8063. **Next** (the plan's order,
+  `BUILD-PLAN.md`): L2, the map's size; L3, Range, Hills, Valley, Plain, the lake brush and the river.
 
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
