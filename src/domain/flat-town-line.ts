@@ -9,18 +9,20 @@ import type { World } from '../world-model/world.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { run, type CommandResult } from './commands.ts';
 import { addThings, flatOf, layerFor, thingsOf, type NewThing, type Thing } from './flat.ts';
-import { CHUNK_M, chunkId, chunksOf, headOf } from './flat-chunks.ts';
+import { CHUNK_M, chunkId, chunksIn, chunksOf, chunkThings, headOf } from './flat-chunks.ts';
 import { simplify } from './flat-ground.ts';
 import { paintOf } from './flat-paint.ts';
 import { changeTown, FRAME, mainsKey, markOf, townById, type Town } from './flat-town-plan.ts';
-import { keptDone, keptFrame, keptMarks, quartersRow as rowId, type KeptDone, type KeptFrame } from './flat-town-keep.ts';
+import { keptDone, keptFrame, keptMarks, placesIn, quartersRow as rowId, type KeptDone, type KeptFrame } from './flat-town-keep.ts';
+import { closedRings, overEdge } from './flat-town-grow.ts';
+import { Lines } from './flat-town-lines.ts';
 export { keptDone, keptFrame, type KeptDone, type KeptFrame } from './flat-town-keep.ts';
-import { ringsBox, type Rings } from './flat-town-parts.ts';
+import { ringsArea, ringsBox, type Rings } from './flat-town-parts.ts';
 import { foreignIn, foreignOf, knowForeign, layAnew, quarterAsk, type CityAsk, type CityFrame, type CityLaid, type Quarter } from './flat-town-city.ts';
 import type { QuarterDone, QuarterJob } from './flat-town-job.ts';
 import { easeCame, layEase } from './flat-town-ground.ts';
 import { cutMarks, keepMarks, marksOf, type HandMark } from './flat-town-hand.ts';
-import { pointInRing } from './flat-things.ts';
+import { pointInRing, roadClass } from './flat-things.ts';
 
 // ------------------------------------------------------------------------------------------------ what is remembered
 
@@ -35,8 +37,27 @@ function keep(tx: Tx, spaceId: string, town: string, what: 'frame' | 'done', v: 
 export const keyOf = (q: Quarter, rolls: Record<string, number>): string => (rolls[q.id] ? `${q.key}:${rolls[q.id]}` : q.key);
 /** The quarters that do not stand as they are asked for. */
 export function quartersToDo(world: World, spaceId: string, town: string, frame: CityFrame): Quarter[] {
-  const k = keptDone(world, spaceId, town);
-  return frame.quarters.filter((q) => !q.held && k.done[q.id] !== keyOf(q, k.rolls));
+  const k = keptDone(world, spaceId, town), stand = standing(world, spaceId, town, frame);
+  return frame.quarters.filter((q) => !q.held && k.done[q.id] !== keyOf(q, k.rolls) && !stand.has(q.id));
+}
+const standKept = new WeakMap<CityFrame, { row: KeptDone; by: ReadonlyMap<string, string> }>();
+/**
+ * (D8049) The quarters of a city painted larger that stand as they are, though a street was laid along the old edge
+ * beside them: each with the name it had. The same ground, of the same part, asked for as it was built.
+ */
+export function standing(world: World, spaceId: string, town: string, frame: CityFrame): ReadonlyMap<string, string> {
+  const k = keptDone(world, spaceId, town), had = standKept.get(frame);
+  if (had?.row === k) return had.by;
+  const by = new Map<string, string>(), asked = (key: string) => key.slice(key.indexOf('.') + 1), old = (keptFrame(world, spaceId, town)?.quarters ?? []).filter((o) => k.done[o.id]).map((o) => ({ ...o, b: ringsBox([o.ring]) }));
+  // (Outlines are kept thinned: a place this near one may lie on either side of it.)
+  const within = (a: number[], b: number[]) => { const at = new Lines(closedRings([b])); let n = 0, on = 0, by = 0; for (const [x, y] of placesIn(a, 12)) { n++; if (pointInRing(b, x, y)) on++; else if (at.near(x, y, 16)) by++; } return on >= 0.6 * n && on + by >= 0.97 * n; };
+  for (const q of frame.quarters) {
+    if (!q.was || q.held || k.done[q.id] === keyOf(q, k.rolls)) continue;
+    const b = ringsBox([q.ring]), as = asked(q.key), o = old.find((o) => o.part === q.part && o.b[0] <= b[2] && o.b[2] >= b[0] && o.b[1] <= b[3] && o.b[3] >= b[1] && asked(k.done[o.id]) === `${as}${k.rolls[o.id] ? `:${k.rolls[o.id]}` : ''}` && within(q.ring, o.ring) && within(o.ring, q.ring));
+    if (o) by.set(q.id, o.id);
+  }
+  standKept.set(frame, { row: k, by });
+  return by;
 }
 /** A quarter's outline for looking at from far (cut at its farthest point: a closed line has no ends to hold on to). */
 function thin(g: readonly number[]): number[] {
@@ -62,16 +83,20 @@ export function beginCity(world: World, spaceId: string, id: string, ask: CityAs
   easeCame(world, ask, frame.eased);
   let eased: string | undefined;
   const quarters = frame.quarters.map((q) => ({ id: q.id, part: q.part, ring: thin(q.ring) })), now = new Map(quarters.map((q) => [q.id, JSON.stringify(q.ring)]));
+  // (D8049) Of a city painted larger: the old quarters that stand though a street was laid along the old edge.
+  const stand = anew ? new Map<string, string>() : standing(world, spaceId, id, frame), stood = new Set(stand.values());
   // (Squares with ground of quarters that are no more: what the city made there and no quarter holds now goes.)
-  const stale: Rings = had ? had.quarters.filter((q) => now.get(q.id) !== JSON.stringify(q.ring)).map((q) => q.ring) : t.laid ? t.rings : [], sweep = new Set(was.sweep);
+  const stale: Rings = had ? had.quarters.filter((q) => now.get(q.id) !== JSON.stringify(q.ring) && !stood.has(q.id)).map((q) => q.ring) : t.laid ? t.rings : [], sweep = new Set(was.sweep);
   if (stale.length) { const there = new Set(chunksOf(world, spaceId).map((r) => r.id)); for (const g of stale) for (const s of squaresOf(spaceId, ringsBox([g]))) if (there.has(s)) sweep.add(s); }
   const diffs: CommandResult['diffs'] = [], rolls = { ...was.rolls };
   // (D8048) A quarter in ground that is held stands as it is, whatever is asked for; one the new main roads name otherwise is known by its place.
   const held = new Set(frame.quarters.filter((q) => q.held).map((q) => q.id));
+  for (const [q, o] of stand) if (q !== o && was.rolls[o]) rolls[q] = was.rolls[o];
   for (const q of o.again ?? []) if (!held.has(q)) rolls[q] = (rolls[q] ?? 0) + 1;
   for (const q of Object.keys(rolls)) if (!now.has(q)) delete rolls[q];
   const keys = new Map(frame.quarters.map((q) => [q.id, keyOf(q, rolls)])), redo = new Set(o.redo ?? []), done = Object.fromEntries(Object.entries(was.done).filter(([q, k]) => held.has(q) || (keys.get(q) === k && !redo.has(q)))), over = (was.over ?? []).filter((q) => done[q] !== undefined);
   for (const q of held) if (done[q] === undefined) { done[q] = keys.get(q)!; over.push(q); }
+  for (const q of stand.keys()) if (done[q] === undefined && !redo.has(q)) { done[q] = keys.get(q)!; over.push(q); }
   diffs.push(...run(world, label, (tx) => { eased = layEase(tx, spaceId, t); }).diffs);
   diffs.push(...run(world, label, (tx) => {
     for (const th of thingsOf(world, spaceId)) if (th.props.fill === mark && th.props.locked !== true && (o.ok?.(th) ?? true) && (anew || goes.has(th.id))) tx.remove('flat_thing', th.id);
@@ -81,6 +106,15 @@ export function beginCity(world: World, spaceId: string, id: string, ask: CityAs
     keep(tx, spaceId, id, 'done', { run: o.run, done, rolls, sweep: [...sweep], ...(over.length ? { over } : {}) });
   }).diffs);
   if (frame.roads.length) { const roads = frame.roads.map((r): NewThing => ({ kind: 'road', props: { cls: r.cls, straight: true, pk: r.pk, fill: mark }, geom: r.geom })); diffs.push(...addThings(world, spaceId, o.onto ? o.onto(roads) : roads, label, { symmetry: false }).diffs); }
+  // (D8049) The old side streets carried on to the street along the old edge: they belong to the quarters they come from.
+  const edge = anew || !had ? [] : frame.roads.filter((r) => r.pk.startsWith('m:e'));
+  if (edge.length) {
+    const near = new Map<string, FlatChunkRow>(), half = roadClass('road').width / 2 + 0.5;
+    for (const r of edge) { const b = ringsBox([r.geom]); for (const row of chunksIn(world, spaceId, [b[0] - 20, b[1] - 20, b[2] + 20, b[3] + 20])) near.set(row.id, row); }
+    const streets = [...near.values()].flatMap((row) => chunkThings(row).filter((th) => th.kind === 'road' && typeof th.props.fill === 'string' && th.props.fill.startsWith(`${id}.`) && th.props.fill !== mark && th.props.locked !== true && (o.ok?.(th) ?? true)));
+    const ends = overEdge(streets, new Lines(closedRings(had!.on.rings)), new Lines(edge), 2 * half + 2).map(({ of, geom }): NewThing => ({ kind: 'road', layer: of.layer, props: { ...of.props }, geom }));
+    if (ends.length) diffs.push(...addThings(world, spaceId, ends, label, { packed: true, symmetry: false }).diffs);
+  }
   diffs.push(...changeTown(world, spaceId, id, (x) => {
     const plain = <T extends { built?: unknown }>(w: T): T => { const { built: _b, ...rest } = w; void _b; return rest as T; };
     const { eased: _e, ...plan } = x;

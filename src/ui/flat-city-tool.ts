@@ -16,7 +16,7 @@ import { ringsBox, type Rings } from '../domain/flat-town-parts.ts';
 import { townById, type Town } from '../domain/flat-town-plan.ts';
 import { easeCame } from '../domain/flat-town-ground.ts';
 import { asHeld, asWished, cityAsk, inQuarters, quarterAsk, roadsKey, type CityAsk, type CityFrame, type Quarter } from '../domain/flat-town-city.ts';
-import { beginCity, CityLine, keptDone, keptFrame, keyOf, squaresOf, type KeptDone } from '../domain/flat-town-line.ts';
+import { beginCity, CityLine, keptDone, keptFrame, keyOf, squaresOf, standing, type KeptDone } from '../domain/flat-town-line.ts';
 import type { QuarterDone, QuarterJob } from '../domain/flat-town-job.ts';
 import type { QuarterSize } from '../domain/flat-town-worker.ts';
 import { fixedLayers, lockedFor, ontoHere, redrawFlat, tell, toScreen } from './flat-tool.ts';
@@ -80,9 +80,9 @@ export function cityState(c: CityNow): CityState | null {
   if (!c.frame) return null;
   const k = keptDone(c.world, c.space, c.t.id);
   if (stateKept?.frame === c.frame && stateKept.row === k) return stateKept.s;
-  const s: CityState = { all: c.frame.quarters.length, built: 0, changed: 0, goes: 0, area: 0, todo: [], parts: new Map() }, stand = Object.keys(k.done).length;
+  const old = standing(c.world, c.space, c.t.id, c.frame), s: CityState = { all: c.frame.quarters.length, built: 0, changed: 0, goes: 0, area: 0, todo: [], parts: new Map() }, stand = Object.keys(k.done).length;
   for (const q of c.frame.quarters) {
-    const p = s.parts.get(q.part) ?? s.parts.set(q.part, { all: 0, built: 0, ever: 0 }).get(q.part)!, has = k.done[q.id];
+    const p = s.parts.get(q.part) ?? s.parts.set(q.part, { all: 0, built: 0, ever: 0 }).get(q.part)!, has = old.has(q.id) ? keyOf(q, k.rolls) : k.done[q.id];
     p.all++;
     if (has || q.held) p.ever++;
     if (q.held || has === keyOf(q, k.rolls)) { p.built++; s.built++; } else { s.todo.push(q); s.area += q.area; if (has) s.changed++; }

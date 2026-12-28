@@ -288,7 +288,7 @@ export function townSketch(): Sketch | null {
   const f = flatOf(w.get('map_space', store.spaceId))!, key = [store.spaceId, ids.join(), anew, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), f.ground ? heightsOf(w, store.spaceId)?.key : '', f.ground?.sea ?? 0].join('|');
   if (sketch?.t !== t || sketch.key !== key) {
     const fixed = fixedLayers();
-    sketch = { t, world: w, key, gen: layingTown(w, store.spaceId, t, ids, { stage: 'streets', anew, ok: (x) => !fixed.has(x.layer) }), laid: null, before: sketch && sketch.t.id === t.id ? sketch.laid ?? sketch.before : null, error: '' };
+    sketch = { t, world: w, key, gen: layingTown(w, store.spaceId, t, ids, { stage: 'streets', anew, grow: true, ok: (x) => !fixed.has(x.layer) }), laid: null, before: sketch && sketch.t.id === t.id ? sketch.laid ?? sketch.before : null, error: '' };
     if (!frame) frame = requestAnimationFrame(draw);
   }
   return sketch;
@@ -322,7 +322,7 @@ export async function buildNow(which: 'changed' | 'all' | string = 'changed'): P
   if (tooMuch(t, ids === 'all' ? [...townStates(t).keys()] : ids)) { tell('More than 200 km² in one go: build it part by part (choose a part, then Build it).'); return; }
   await working(() => {
     const fixed = fixedLayers(), whole = ids === 'all' || ids.length === townStates(t).size;
-    const r = store.execute((x) => buildTownOnMap(x, store.spaceId, t.id, ids, { onto: (things: NewThing[]) => ontoHere(x, things), ok: (th) => !fixed.has(th.layer), anew }));
+    const r = store.execute((x) => buildTownOnMap(x, store.spaceId, t.id, ids, { onto: (things: NewThing[]) => ontoHere(x, things), ok: (th) => !fixed.has(th.layer), anew, grow: which === 'changed' }));
     if (r) store.result(`Built ${whole ? t.name : (ids as string[]).map((p) => partName(t, p)).join(', ')}: ${r.said} Ordinary streets and buildings now, yours to change; one Undo takes it back.`);
   });
 }
