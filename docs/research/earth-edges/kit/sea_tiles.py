@@ -1,7 +1,7 @@
 """What sea_mends.py reads, into <work folder>: z7/ (every zoom-7 tile of the app's Terrain Tiles between 61 N and 61 S with sea in it, 340 MB), z8/ (their
 zoom-8 tiles that hold a shore, or land where the shipped coast has sea) and mh7/ (Mapterhorn's land for those), 630 MB; and the list z8.json.
 usage: python3 -I sea_tiles.py <repository> <work folder>      (2 minutes)"""
-import sys, os, json, math, time, urllib.request, urllib.error
+import http.client, sys, os, json, math, time, urllib.request, urllib.error
 import numpy as np
 from PIL import Image, ImageDraw
 from concurrent.futures import ThreadPoolExecutor
@@ -15,7 +15,7 @@ def get(job):
         except urllib.error.HTTPError as e:
             if e.code in (404, 204): b = b''; break           # (nothing there: sea)
             if a == 4: raise
-        except OSError:
+        except (OSError, http.client.HTTPException):
             if a == 4: raise
         time.sleep(1 + a)
     open(f + '.part', 'wb').write(b); os.rename(f + '.part', f); return len(b)

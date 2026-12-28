@@ -1,9 +1,11 @@
 // The sea floor by the coasts and small islands (D2000, D2001): data/terrain/sea-mends.bin, from GEBCO_2026. The Terrain
 // Tiles have 0 m for the sea in many straight-edged squares by the shores, and false land in some; here is the depth of
 // those places, on cells of one minute of arc in blocks of ten by ten, each with how far it stands for the tiles' own.
-// With it: the tiles of zoom 8 whose land comes from Mapterhorn (small islands), and those by dry basins (the Dead Sea,
-// Qattara, the Caspian's shores: what lies under the sea there is land); and the land Mapterhorn has a hole for. How it is laid and made:
-// docs/research/earth-edges/kit/README.md. Read by the composer of the close-in heights (edge-tiles.ts).
+// With it: the tiles of zoom 8 whose land comes from Mapterhorn (small islands; fjords, bays and lagoons the Terrain Tiles
+// have filled), and those by dry basins (the Dead Sea, Qattara, the Caspian's shores: what lies under the sea there is
+// land); and what Mapterhorn itself has wrong: a hole for an island, water standing over the sea, a seam between two
+// surveys. How it is laid and made: docs/research/earth-edges/kit/README.md. Read by the composer of the close-in heights
+// (edge-tiles.ts).
 import type { ElevationGrid } from './grid.ts';
 
 /** Blocks round the Earth and from pole to pole (from 180° W and 90° N), and cells along a block's side. */
@@ -18,6 +20,12 @@ export interface SeaMends {
   islands: Set<number>; low: Set<number>; inland: Set<number>;
   /** Islands Mapterhorn has nothing of (Visokoi; D2002): GEBCO's heights, the sea round them too, on its cells of a quarter of a minute: the first one's column (from 180° W) and row (from 90° N), how many across and down. */
   lands: Array<{ x: number; y: number; w: number; h: number; heights: Int16Array }>;
+  /** Tiles of zoom 8 where Mapterhorn has water as level ground a few metres high (the Saint Lawrence's mouth, 3 m; D2002): at which whole metres, a bit for each. */
+  plates: Map<number, number>;
+  /** The seam of two surveys in Mapterhorn's land along Alaska's border (D2002): straight pieces, five numbers each: both ends across and down the whole map (0 to 1), and how many metres to go over it to either side. */
+  seams: Float64Array;
+  /** Where a survey in Mapterhorn's land has its sea a metre or two high, and its waves on it (the Canaries, the San Juan Islands; D2002): boxes, five numbers each: west, north, east and south on the whole map (0 to 1), and how many metres high: land lies higher. */
+  seas: Float64Array;
 }
 
 /** The mends from the shipped grid's numbers. */
@@ -41,8 +49,15 @@ export function readSeaMends(g: ElevationGrid): SeaMends {
     lands.push({ x: t[p] * 240 + t[p + 1], y: t[p + 2] * 240 + t[p + 3], w, h, heights: Int16Array.from(t.subarray(p + 6, p + 6 + w * h)) });
     p += 6 + w * h;
   }
-  return { index, depth, weight, islands: pairs(at, t[2]), low: pairs(then + 1, t[then]), inland: pairs(last + 1, t[last]), lands };
+  const plates = new Map<number, number>();
+  for (let k = t[p++]; k > 0; k--, p += 3) plates.set(t[p + 1] * 256 + t[p], t[p + 2]);
+  // (Whole degrees from 180° W, or 90° N, and ten-thousandths of one.)
+  const across = (q: number) => (t[q] + t[q + 1] / 1e4) / 360;
+  const down = (q: number) => (1 - Math.asinh(Math.tan(((90 - t[q] - t[q + 1] / 1e4) * Math.PI) / 180)) / Math.PI) / 2;
+  const twoPlaces = () => { const s = new Float64Array(5 * t[p++]); for (let k = 0; k < s.length; k += 5, p += 9) s.set([across(p), down(p + 2), across(p + 4), down(p + 6), t[p + 8]], k); return s; };
+  const seams = twoPlaces(), seas = twoPlaces();
+  return { index, depth, weight, islands: pairs(at, t[2]), low: pairs(then + 1, t[then]), inland: pairs(last + 1, t[last]), lands, plates, seams, seas };
 }
 
 /** No mends at all: the tiles as they are (tests; a file that could not be read). */
-export const NO_MENDS: SeaMends = { index: new Int32Array(BLOCKS_X * BLOCKS_Y).fill(-1), depth: new Int16Array(0), weight: new Uint8Array(0), islands: new Set(), low: new Set(), inland: new Set(), lands: [] };
+export const NO_MENDS: SeaMends = { index: new Int32Array(BLOCKS_X * BLOCKS_Y).fill(-1), depth: new Int16Array(0), weight: new Uint8Array(0), islands: new Set(), low: new Set(), inland: new Set(), lands: [], plates: new Map(), seams: new Float64Array(0), seas: new Float64Array(0) };

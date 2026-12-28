@@ -224,10 +224,13 @@ export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => 
   }
   // Each column's place in the tiles (the two pixels a height lies between, and how far along), its longitude's sine
   // and cosine (for the poles' files), and its cell of the bundled grid (for what was sculpted).
+  // (D2002: whole cells do not always end with the region: the last column's and the last row's middle may lie a little past it. They take its
+  // last pixels: counted as not had, they made the coast of the whole view the coarse one, in a few views of a hundred, 15 on a large screen.)
+  const lastX = (need.x1 + 1) * TILE - 1, lastY = Math.min(N, (need.y1 + 1) * TILE) - 1;
   const ca = new Int32Array(width), cb = new Int32Array(width), pa = new Int32Array(width), pb = new Int32Array(width), fx = new Float64Array(width);
   const gi = new Int32Array(width), casp = new Uint8Array(width), polar = !!need.north || !!need.south, sin = new Float64Array(polar ? width : 0), cos = new Float64Array(sin.length);
   for (let i = 0; i < width; i++) {
-    const lon = west + (i + 0.5) * dLon, f = ((lon + 180) / 360) * n * TILE - 0.5, X = Math.floor(f);
+    const lon = west + (i + 0.5) * dLon, f = Math.min(lastX, ((lon + 180) / 360) * n * TILE - 0.5), X = Math.floor(f);
     fx[i] = f - X;
     ca[i] = Math.floor(X / TILE) - tx0; pa[i] = X - Math.floor(X / TILE) * TILE;
     cb[i] = Math.floor((X + 1) / TILE) - tx0; pb[i] = X + 1 - Math.floor((X + 1) / TILE) * TILE;
@@ -252,7 +255,7 @@ export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => 
     for (let j = Math.max(0, from); j < Math.min(height, to); j++) {
       const lat = north - (j + 0.5) * dLat;
       const phi = (Math.max(-TILES_END, Math.min(TILES_END, lat)) * Math.PI) / 180;
-      const fy = Math.max(0, Math.min(N - 1, ((1 - Math.log(Math.tan(phi) + 1 / Math.cos(phi)) / Math.PI) / 2) * n * TILE - 0.5));
+      const fy = Math.max(0, Math.min(lastY, ((1 - Math.log(Math.tan(phi) + 1 / Math.cos(phi)) / Math.PI) / 2) * n * TILE - 0.5));
       const Y = Math.floor(fy), ay = fy - Y, Y1 = Math.min(N - 1, Y + 1);
       const ra = (Math.floor(Y / TILE) - ty0) * tw, oa = (Y - Math.floor(Y / TILE) * TILE) * TILE;
       const rb = (Math.floor(Y1 / TILE) - ty0) * tw, ob = (Y1 - Math.floor(Y1 / TILE) * TILE) * TILE;

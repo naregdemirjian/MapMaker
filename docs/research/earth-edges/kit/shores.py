@@ -8,7 +8,7 @@ from shapely import geometry as G
 from PIL import Image
 from rasterio.features import rasterize, shapes
 from rasterio.transform import Affine
-from scipy.ndimage import maximum_filter, binary_closing, label, find_objects
+from scipy.ndimage import maximum_filter, binary_closing, binary_fill_holes, label, find_objects
 T = 512; R = 6371.0088; t0 = time.time()
 def say(*a): print(round(time.time() - t0), 's', *a, flush=True)
 def ne(repo, layer='land'):
@@ -27,6 +27,45 @@ def tile(folder, z, x, y, low=False):                 # which cells of a tile ar
     if not b: return None
     a = np.asarray(Image.open(io.BytesIO(b)).convert('RGB')).astype(np.int32); h = (a[..., 0] * 256 + a[..., 1]) * 256 + a[..., 2]; land = h > int(32768.5 * 256)
     return (land, h < int(32767.4 * 256)) if low else land
+def heights(folder, z, x, y):
+    f = f'{folder}/{z}-{x}-{y}.webp'
+    if not os.path.exists(f): raise SystemExit('missing ' + f)
+    b = open(f, 'rb').read()
+    if not b: return np.zeros((T, T), np.float32)
+    a = np.asarray(Image.open(io.BytesIO(b)).convert('RGB')).astype(np.float32); return a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+# Where a survey has its sea not at 0 m but a metre or two higher, as sheets of level ground with straight edges, or with its waves (D2002): there land is what
+# lies higher than so many metres, or what such land encloses. West, south, east, north, metres. (sea_mends.py puts them in the file the app's heights are mended with.)
+SEAS = (
+    (-18.3, 27.5, -13.2, 29.6, 2),                                                                                                                              # the Canaries: sheets of 1 m as far as 5 km out
+    (-1.7, 45.75, -1.0, 46.3, 2), (-0.7245, 37.65, -0.6, 37.8, 1),                                                                                              # Re and Oleron; Isla Grosa
+    (-7.3, 57.75, -6.42, 58.6, 2), (-6.42, 57.95, -6.0, 58.6, 2), (-5.1, 55.3, -4.42, 56.12, 2), (-3.75, 55.96, -2.85, 56.22, 2),                               # Lewis and Harris; the firths of Clyde and Forth
+    (-5.15, 54.88, -4.97, 55.05, 2), (-4.5, 54.78, -4.28, 54.93, 3), (-1.42, 54.72, -1.2, 55.06, 1),                                                            # Loch Ryan, Wigtown Bay, Sunderland
+    (-3.3, 53.24, -3.075, 53.42, 4), (-3.03, 53.33, -2.93, 53.42, 4), (-2.93, 53.3, -2.7, 53.36, 4),                                                            # the Dee and the Mersey
+    (-4.22, 51.195, -3.66, 51.26, 3), (-4.265, 51.14, -4.22, 51.26, 4), (-4.32, 51.005, -4.265, 51.165, 4), (-5.08, 50.44, -4.84, 50.62, 1),                    # Exmoor, Morte Point, Bideford Bay, Padstow
+    (-4.75, 50.55, -4.54, 51.03, 4), (-5.6, 49.94, -5.17, 50.135, 2),                                                                                           # Bude, Mount's Bay
+    (-1.4, 50.74, -1.15, 50.8, 2), (-1.085, 50.64, -0.98, 50.77, 2),                                                                                            # the Solent and Spithead
+    (-59.3, 50.6, -57.6, 51.6, 1), (-65.3, 45.44, -64.8, 45.62, 4),                                                                                             # Quebec's lower north shore, the Bay of Fundy
+    (-70.003, 47.503, -69.97, 47.536, 8), (-70.003, 47.536, -69.915, 47.602, 8), (-69.915, 47.585, -69.862, 47.632, 8), (-69.797, 47.643, -69.757, 47.697, 8),  # false hills in the Saint Lawrence off Kamouraska
+    (-123.35, 48.2, -122.56, 48.72, 2), (-122.56, 48.47, -122.51, 48.6, 2), (-122.76, 47.093, -122.69, 47.12, 2),                                               # the San Juan Islands, the Nisqually's mouth
+    (-124.85, 48.05, -123.75, 48.62, 2), (-124.8, 47.2, -124.2, 48.1, 2), (-132.0, 52.2, -131.0, 53.0, 2),                                                      # Cape Flattery and the coast south of it, Haida Gwaii
+    (-122.2, 35.8, -121.5, 36.62, 2), (-122.3, 36.62, -121.79, 36.98, 1), (-120.95, 34.31, -119.53, 35.2, 1),                                                   # Big Sur, Monterey Bay, Santa Barbara
+    (-160.0, 70.44, -159.35, 70.62, 1), (177.27, 64.79, 177.5, 64.925, 3), (177.0, 64.905, 177.27, 65.05, 1),                                                   # the lagoon at Wainwright; Onemen Bay by Anadyr
+    (-69.75, -51.72, -69.2, -51.5, 1), (175.1, -40.6, 175.22, -40.35, 1), (100.55, 2.0, 100.9, 2.35, 1))                                                        # the Rio Gallegos, Foxton Beach, the Rokan's mouth
+def meets(w, s, e, n): return any(w < e_ and e > w_ and s < n_ and n > s_ for w_, s_, e_, n_, _ in SEAS)
+def sunk(h, lon, lat):                                # heights on cells (their columns' longitudes, their rows' latitudes) with that sea at 0 m
+    out = h
+    for w, s, e, n, q in SEAS:
+        i, j = np.nonzero((lon > w) & (lon < e))[0], np.nonzero((lat > s) & (lat < n))[0]
+        if not len(i) or not len(j): continue
+        if out is h: out = h.copy()
+        o = (slice(j[0], j[-1] + 1), slice(i[0], i[-1] + 1)); v = out[o]; v[(v > 0.5) & (v <= q + 0.01) & ~binary_fill_holes(v > q + 0.01)] = 0
+    return out
+def mosaic(folder, z, i0, j0, i1, j1):                # the heights of a window of cells (counted from the whole map's corner), that sea at 0 m; and where its cells lie
+    h = np.zeros((j1 - j0, i1 - i0), np.float32)
+    for y in range(j0 // T, (j1 - 1) // T + 1):
+        for x in range(i0 // T, (i1 - 1) // T + 1):
+            u, v = x * T - i0, y * T - j0; a, b, c, d = max(0, u), max(0, v), min(i1 - i0, u + T), min(j1 - j0, v + T); h[b:d, a:c] = heights(folder, z, x, y)[b - v:d - v, a - u:c - u]
+    lon = (np.arange(i0, i1) + 0.5) / (2 ** z * T) * 360 - 180; lat = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * (np.arange(j0, j1) + 0.5) / (2 ** z * T))))); return sunk(h, lon, lat)
 def smooth(r):                                        # a ring along the cells' edges: the middles of those edges (a line at 45 degrees round every corner)
     r = np.asarray(r); d = np.diff(r, axis=0); L = np.abs(d).sum(axis=1).astype(int); s = np.sign(d); k = np.arange(L.sum()) - np.repeat(np.cumsum(L) - L, L) + 0.5
     q = np.repeat(r[:-1], L, axis=0) + np.repeat(s, L, axis=0) * k[:, None]; return np.vstack([q, q[:1]])
@@ -77,6 +116,9 @@ if __name__ == '__main__' and sys.argv[1] == 'trace':
         for x in range(n):
             t = tile(folder, z, x, y, True); at = (slice((y - y0) * T, (y - y0 + 1) * T), slice(x * T, (x + 1) * T))
             if t is not None: m[at], low[at] = t
+    for w, s, e, n_, _ in SEAS:                       # (a survey's sea that stands higher)
+        (i0, j0), (i1, j1) = px(np.array([[w, n_], [e, s]], float), z, 0, y0).astype(int); j0, j1 = max(0, j0), min(H, j1 + 1); i1 += 1
+        if j0 < j1: m[j0:j1, i0:i1] = mosaic(folder, z, i0, j0 + y0 * T, i1, j1 + y0 * T) > 0.5
     say('heights read: land', round(float(m.mean()) * 100, 2), '% of the cells')
     P = []
     for p in ne(repo):

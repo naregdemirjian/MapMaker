@@ -2,6 +2,7 @@
 // put together for a region, and which looks and exports have it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { gridColours, type LandPatch } from '../src/terrain/mapcolour-close.ts';
 import { closeColoursNow, closeIceNow, setMapColourTiles } from '../src/terrain/mapcolour-tiles.ts';
 import { iceTone, ICE_PARTS } from '../src/terrain/ice.ts';
@@ -76,4 +77,20 @@ test('the mapped ice lies on the Earth in Natural and Atlas alone, and its sourc
   assert.ok(!ids('natural', false).has('mapterhorn') && !ids('natural', false).has('sea-mends'));
   // The plain map: its coastline alone.
   assert.deepEqual([...creditIdsFor(world, shot, null, map)], ['natural-earth', 'earth-coast']);
+});
+
+test('a poster\'s corner names the surveys of the lands it shows, not those of all the lands under the picture (D2002)', async () => {
+  const { creditLine } = await import('../src/presentation/poster.ts');
+  const real = globalThis.fetch; globalThis.fetch = (async () => new Response(readFileSync('data/datasets.json'))) as typeof fetch;
+  try {
+    const line = (west: number, south: number, east: number, north: number) => creditLine(new Set(['mapterhorn']), { west, south, east, north });
+    const greenland = await line(-60, 62, -30, 80), everywhere = await line(-180, -90, 180, 90), fiji = await line(176, -19, 184, -15);
+    assert.match(greenland, /mapterhorn\.com\/attribution\): Copernicus GLO-30 .*all rights reserved; © Klimadatastyrelsen \(Greenland\)/);
+    assert.ok(greenland.length < 480 && !/Denmark|Japan|IGN|Finland/.test(greenland), greenland);
+    assert.ok(/Copernicus/.test(fiji) && !/Zealand|Klimadatastyrelsen|IGN/.test(fiji), fiji);
+    assert.match(await line(-179, -45, -175, -43), /Toitū/); assert.match(await line(55, -21.4, 56, -20.8), /IGN \(France\)/); assert.match(await line(-6, 57, -4, 58), /Scottish Government/);
+    // Every survey in the record stands in the list with its area, but the two that are always named.
+    assert.equal(everywhere, await creditLine(new Set(['mapterhorn'])));
+    const parts = (await line(-130, -60, -129, -59)).replace(/^Map data: /, '').split('; '); assert.equal(parts.length, 3, parts.join(' | ')); assert.match(parts[2], /^U\.S\. Geological Survey/);
+  } finally { globalThis.fetch = real; }
 });

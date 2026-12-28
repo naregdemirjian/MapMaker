@@ -16,7 +16,8 @@ the two `.mts`/`.ts` steps.
 | All other glaciers | [Randolph Glacier Inventory 7.0](https://ihp-wins.unesco.org/en/dataset/randolph-glacier-inventory-rgi-7-0-glacier-product) (doi 10.5067/f6jmovy5navz) | CC BY | glaciers and ice caps, all over the Earth |
 | The ice's surface and the sea floor, both poles | [GEBCO_2026](https://www.gebco.net/data-products/gridded-bathymetry-data) (doi 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa) | public domain, to be named | the heights from afar, the sea floor; the sea floor by all other coasts where the app's tiles lack it |
 | The last degrees at the South Pole | [Reference Elevation Model of Antarctica, mosaic 2.0](https://www.pgc.umn.edu/data/rema/) at 500 m (doi 10.7910/DVN/EBW8UC; its holes filled by its makers from Copernicus GLO-30) | CC BY 4.0 | heights beyond 85.05 S |
-| Coasts and islands by their true outline; the fine heights close in (streamed by the app) | [Mapterhorn](https://mapterhorn.com/) (terrain tiles joined from [open national surveys, Copernicus GLO-30 and others](https://mapterhorn.com/attribution)) | open, each source named by its makers | the coast north of 60 N and south of 40 S, every island under 3,000 km² between |
+| Coasts and islands by their true outline; the fine heights close in (streamed by the app) | [Mapterhorn](https://mapterhorn.com/) (terrain tiles joined from [open national surveys, Copernicus GLO-30 and others](https://mapterhorn.com/attribution)) | open, each source named by its makers | the coast north of 60 N and south of 40 S, every island under 3,000 km² between, and coasts whose fjords, lagoons or gulfs the app's older tiles fill with land |
+| Alaska's border | [U.S. Census Bureau, states 1:500,000, 2024](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip) | public domain | where to look for the wall between two countries' heights |
 | The rest of the coast | [Natural Earth 5.1.2](https://www.naturalearthdata.com/) | public domain | all other coasts, lakes, borders |
 | The Arctic's summer ground | [NASA MODIS (Terra), Worldview Snapshots](https://worldview.earthdata.nasa.gov/), 66 days | public domain | the bare ground's tone |
 
@@ -44,14 +45,18 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
 | Islands Natural Earth lacks | `python3 -I $K/missing.py $S/tiles $P $S/shore` | `missing.json` | 1 min |
 | The islands | `python3 -I $K/isles.py list $P $S/shore`; `python3 $K/fetch_heights.py $S/tiles list $S/shore/isles-tiles.txt`; `python3 -I $K/isles.py check $S/tiles $P $S/shore` | `isles-checked.pkl` | 7 min |
 | The coast put together | `python3 -I $K/compose.py $P $S/shore $S/out/antarctica`, then the three files into the repository | **`data/natural-earth/ne-{110m,50m,10m}.json`** | 20 s |
+| Land it still lacks | `python3 -I $K/bodies.py seeds $S/mid/mh7 . $P $S/shore`; `python3 $K/fetch_heights.py $S/tiles9 list $S/shore/bodies-tiles.txt`; `python3 -I $K/bodies.py shape $S/tiles9 . $S/mid/gebco-mid.i16 $S/shore` (after the rows "The sea floor of the middle" and "The app's tiles by the coasts"); then the row above once more, on Natural Earth's files again: it takes `bodies.pkl` in | `bodies.pkl` | 15 min |
 | Ice close in | `python3 -I $K/ice_tiles.py $S/work $S/out/ice .` | **`mapcolour/ice-<x>-<y>.webp`** | 3 min |
 | Ice from afar | `python3 -I $K/ice_far.py $S/work . $S/out/earth-ice-4096.webp` | **`earth-ice-4096.webp`** | 10 s |
 | The country Antarctica | `python3 -I $K/country.py . $S/out/antarctica` | **`countries-50m.json`**, **`regions-10m.json`** (its outline only) | 5 s |
 | The heights from afar | `python3 -I $K/far_heights.py $S/work <the grid as int16> $S/work/earth-4096-new.i16` (the grid by Map Studio's `heights.mts`) | the 10 km grid's two ends | 1 min |
 | The app's tiles by the coasts | `python3 -I $K/sea_tiles.py . $S/mid` | `z7/`, `z8/`, `mh7/`, `z8.json` (1 GB) | 2 min |
-| Where the tiles' sea is wrong | `python3 -I $K/sea_mends.py . $S/mid $S/mid/sea-mends.i16` | `sea-mends.i16`, `.npz` | 2 min |
+| False land in the tiles' finer zooms only | `python3 -I $K/finer.py . $S/mid` | `finer.json` | 13 min |
+| The wall between two surveys along Alaska's border | `python3 -I $K/alaska.py <the zip> $S/mid` | `seam.json` (107 pieces, 437 km) | 1 min |
+| Where the tiles' sea is wrong, which tiles take Mapterhorn's land | `python3 -I $K/sea_mends.py . $S/mid $S/mid/sea-mends.i16` (alone: 5 GB) | `sea-mends.i16`, `.npz` | 4 min |
 | The few false flats from afar | `python3 -I $K/far_seas.py $S/work/earth-4096-new.i16 $S/mid/sea-mends.i16.npz $S/work/earth-4096-last.i16` | the 10 km grid but for the next step | 10 s |
-| The sea floor by the North Pole | `python3 -I $K/pole_rows.py $S/work/earth-4096-last.i16 $S/work/earth-4096-smooth.i16` | the 10 km grid as shipped | 5 s |
+| The sea floor by the North Pole | `python3 -I $K/pole_rows.py $S/work/earth-4096-last.i16 $S/work/earth-4096-smooth.i16` | the 10 km grid but for the next step | 5 s |
+| GEBCO's false holes in shallow seas | `python3 -I $K/pits.py $S/mid/gebco-mid.i16 $S/work/gebco-n.i16 $S/mid/sea-mends.i16.npz <the heights before D2000> $S/work/earth-4096-smooth.i16 $S/work/pole-n-sea.i16 <folder>` (`sea_mends.py` leaves the same ones out by itself) | the 10 km grid and the far north's sea as shipped | 3 min |
 | As the app's files | `node $K/mmt1.mts <in.i16> <w> <h> <step> <out.bin>` | **`earth-4096.bin`** (4096 2048 1), **`pole-s-land.bin`** (2800 2800 1), **`pole-n-sea.bin`**, **`pole-s-sea.bin`** (2800 2800 2), **`pole-s-inner.bin`** (2500 2500 1), **`sea-mends.bin`** (2000, the height `sea_mends.py` names, 1) | 1 min |
 | The globe's water | `docs/research/globe/land-rings.ts`, then `docs/research/globe/pack.py` (the Globe area's own steps) | **`data/globe/earth-water-4k.png`** (changes south of 60° S only) | 10 s |
 | Summer days | `sh $K/fetch-arctic-days.sh $S/src/modis` | 66 pictures | 6 min |
@@ -71,8 +76,15 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
 - **`pole-s-inner.bin`**: 2,500 × 2,500 (500 m), the same but with `tan(5.6° / 2)`: from 84.4° S to the pole. All of it is land or shelf.
 - **`sea-mends.bin`**: 2,000 wide, whole metres. Its first numbers, read along the rows: `n mod 32768`, `n div 32768`, `t`, `r`; then `n` pairs (column, row): the
   blocks of ten by ten cells of one minute of arc that are kept, counted in blocks from 180° W and 90° N; then `t` pairs (x, y): the tiles of zoom 8 whose
-  land comes from Mapterhorn (small islands, and four where the old land is broken; the app adds all south of 39.9° S by itself); then a number and as many pairs more: the tiles of zoom 8 by dry basins (the Dead Sea, Qattara, the Caspian's
-  shores: their depths are land, no sea floor), and again a number and as many pairs: those of them that no sea comes near, where all that lies at 0 m is ground too. From row `r` on `⌈n / 200⌉ × 10` rows of the blocks' depths, 200 blocks to a row of blocks; then as many
+  land comes from Mapterhorn (small islands; 924 where the old tiles have a bay, a fjord or a lagoon of 3 km² and more filled with land; 146 where they have false land in
+  their finer zooms only, and 22 more looked at one by one; five where the old land is broken; the app adds all south of 39.9° S by itself); then a number and as many pairs more: the tiles of zoom 8 by dry basins (the Dead Sea, Qattara, the Caspian's
+  shores: their depths are land, no sea floor), and again a number and as many pairs: those of them that no sea comes near, where all that lies at 0 m is ground too; then the
+  number of islands Mapterhorn has a hole for (Visokoi), and for each its first column from 180° W and row from 90° N in cells of a quarter of a minute (whole degrees, then
+  what is over), how many across and down, and its heights by GEBCO, the sea round it too; then the number of tiles of zoom 8 where
+  water stands over the sea in Mapterhorn itself amid low land (14: the Saint Lawrence's mouth at 3 m, the Columbia's), and for each x, y and a bit for each whole metre at which level ground is water; then the number of
+  narrow strips that are gone straight over (the wall along Alaska's border), nine numbers each: both ends (degrees from 180° W, what is over in ten-thousandths, degrees from 90° N,
+  what is over) and how far to either side, in metres; and last the number of places where a survey has its sea too high (42: see below), nine numbers each: west, north, east, south,
+  laid like the strips' ends, and how many metres: land is only what lies higher. From row `r` on `⌈n / 200⌉ × 10` rows of the blocks' depths, 200 blocks to a row of blocks; then as many
   rows of their weights: 0 (as the tile has it) to 15 (all from here), and 16 more where there is no land, whatever the tile says.
 - **`mapcolour/ice-<x>-<y>.webp`** (45° × 45°, `x` from 180° W, `y` from the north; none where there is no ice): grey, 2,048 wide: 4,096 rows of
   the ice's share of the land (0 to 255); under them, 1,024 × 2,048 at the left, how bare the ice is (0 snow, about 100 a glacier's bare grey
@@ -83,9 +95,19 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
   1:10m also: north of 60° N and south of 40° S the coast as the fine heights have it (land: higher than half a metre; water more than 4 km
   inside Natural Earth's land is a lake or river, not sea, unless GEBCO has it deep or ice reaches it: north Greenland's fjords, the bays of its
   glaciers drawn back since Natural Earth was made, San Rafael; `fjords()` in `shores.py`, D2002); between them 4,031 islands by their true outline (Natural Earth has them 0.2 to 2 km
-  to the side; 1,013 stay as they were: no land there in the heights, or low land that lies under half a metre), and 2,491 real islands of a
-  square kilometre and more that Natural Earth lacks. Where the two coasts meet, the true one goes on to where they next cross. The coastline
+  to the side; 1,013 stay as they were: no land there in the heights, or low land that lies under half a metre), and 2,486 real islands of a
+  square kilometre and more that Natural Earth lacks; and (`bodies.py`) 2,867 more, close by shores, and 601 pieces of land that reach more than 1.2 km beyond Natural
+  Earth's shore, with the strait beside them. Where the two coasts meet, the true one goes on to where they next cross. The coastline
   of the 1:10m file is not written: it is the land's own edge (`edgesOf`, `src/render-engine/basemap.ts`).
+
+## Surveys whose sea stands too high (`SEAS` in `shores.py`, D2002)
+
+Some national surveys joined in Mapterhorn have their sea not at 0 m but level at 1 or 2 m (4 at most), in rectangular sheets kilometres wide, here and there with waves on it: round all the
+Canaries, the San Juan Islands, Haida Gwaii, Lewis, Oléron, the Solent, by Santa Barbara. Taken as land they stand round the islands as boxes. `SEAS` names 42 such places (west, south, east, north, metres): there land is only what lies
+higher, or is shut in by such land (a marsh behind its dykes). One list for all: the coast's steps (`shores.py`, `isles.py`, `bodies.py`), the sea's (`sea_mends.py`, which hands it on to the
+app in `sea-mends.bin`) and the reference. (Four of them hold the false hills, 4 to 7 m high, that stand in the Saint Lawrence off Kamouraska.) Boxes are for steep coasts; amid low land only level ground at the height named is water (`PLATES` in `sea_mends.py`). **After a new download of the
+tiles look for such sheets again**: level ground at a whole metre where GEBCO has the sea deeper than 2 m and the app's older tiles have sea; at Mapterhorn's zoom 10 (zoom 8 says whole pairs of
+metres only and hides or invents them).
 
 ## Close in: the reference for the app's tiles
 
@@ -94,7 +116,7 @@ follows (`src/terrain/edge-tiles.ts`; `PLAN.md`), and draws each place twice: to
 much land each place has before and after: on ordinary coasts (`coasts.json`: Croatia, the Netherlands, Venice, the Nile, Louisiana, Bangladesh ...) the same
 to a few cells in a million. `seas.json` holds 14 more places, all at sea.
 
-`python3 -I $K/check_tiles.py . <a folder for tiles>` holds the app's composer (`src/terrain/edge-tiles.ts`, D2001) against that reference, 71 tiles of zooms 6 to 12:
+`python3 -I $K/check_tiles.py . <a folder for tiles>` holds the app's composer (`src/terrain/edge-tiles.ts`, D2001) against that reference, 97 tiles of zooms 6 to 12:
 the same to the metre in 99.999 % of their cells, the rest one step of rounding (Antarctica's outline taken by each cell's middle in both; Pillow cuts its corners down to whole cells).
 
 ## The real lands to hold it against

@@ -71,6 +71,7 @@ def look(box):                                         # the window: heights, th
             if t is None: continue
             u, v = x * T - a0, y * T - b0; i0, j0, i1, j1 = max(0, u), max(0, v), min(ww, u + T), min(hh, v + T); H[j0:j1, i0:i1] = t[j0 - v:j1 - v, i0 - u:i1 - u]
     C = ras([shapely.clip_by_rect(S_['P'][k], w - 0.01, so - 0.01, e + 0.01, no + 0.01) for k in S_['tree'].query(G.box(w, so, e, no))], a0, b0, hh, ww); ll = shores.back(np.stack([np.arange(max(hh, ww)) + a0 + 0.5, np.arange(max(hh, ww)) + b0 + 0.5], axis=1).astype(float), Z, 0, 0)
+    H = shores.sunk(H, ll[:ww, 0], ll[:hh, 1])         # (a survey's sea that stands higher)
     rows, cols = np.clip(((61 - ll[:hh, 1]) * 240).astype(int), 0, S_['g'].shape[0] - 1), ((ll[:ww, 0] + 180) * 240).astype(int) % 86400; g = np.asarray(S_['g'][rows[0]:rows[-1] + 1])[rows - rows[0]][:, cols] > 0
     return a0, b0, H, C, g, size((b0 + b1) / 2 / T, Z)
 def ras(gs, a0, b0, hh, ww):

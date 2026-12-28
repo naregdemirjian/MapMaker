@@ -128,6 +128,19 @@ test('a region\'s grid is laid from its tiles: heights where they are, the bundl
   assert.equal(parts.grid.whole, true);
 });
 
+test('(D2002) a grid is whole though its last row\'s or column\'s middle lies past the region: it takes the last pixels (else the whole view had the coarse coast)', () => {
+  const base = { grid: { width: 8, height: 4, step: 1, data: new Int16Array(32).fill(-7) }, key: 'b' }, flat = new Int16Array(TILE * TILE).fill(9);
+  let past = 0;
+  for (let y0 = 380; y0 < 440; y0++) for (const w of [1, 4]) {
+    const need: DetailNeed = { z: 10, x0: 500, x1: 500 + w, y0, y1: y0 + 3, key: 'k' }, inside = (x: number, y: number) => x >= need.x0 && x <= need.x1 && y >= need.y0 && y <= need.y1;
+    const c = detailCells(need, 150), g = buildDetail(need, (x, y) => (inside(x, y) ? flat : null), base, 150);
+    const [, foot] = tileXY(0, c.north - (c.height - 0.5) * c.dLat, 10), [right] = tileXY(c.west + (c.width - 0.5) * c.dLon, 0, 10);
+    if (foot * TILE - 0.5 >= (need.y1 + 1) * TILE || right * TILE - 0.5 >= (need.x1 + 1) * TILE) past++;
+    assert.ok(g.whole && g.data.every((h) => h === 9), `${y0}, ${w}`);
+  }
+  assert.ok(past > 10, `${past} of them reach past their region`);
+});
+
 test('the Caspian Sea (D355): where a tile has the water\'s surface and the bundled grid the floor well below, the floor is kept', () => {
   const need = detailNeed({ west: 50.2, south: 41.6, east: 50.8, north: 42.0 }, 300)!;
   // Tiles with the floor (−600 m) west of 50.5° E and the surface (−29 m) east of it; the bundled grid: the floor at −580 m.

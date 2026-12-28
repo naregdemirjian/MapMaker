@@ -46,6 +46,7 @@ if sys.argv[1] == 'check':
                 t = got(z, x, y)
                 if t is not None: m[(y - y0) * T:(y - y0 + 1) * T, (x - x0) * T:(x - x0 + 1) * T] = t
         i0, i1, j0, j1 = max(0, int(a0)), min(W, int(a1) + 1), max(0, int(b0)), min(H, int(b1) + 1); m = m[j0:j1, i0:i1]; h, v = m.shape
+        if shores.meets(w, so, e, no): m = (shores.mosaic(folder, z, x0 * T + i0, y0 * T + j0, x0 * T + i1, y0 * T + j1) > 0.5).astype(np.uint8)          # (a survey's sea that stands higher)
         def ras(g):
             q = shores.px(np.asarray(g.exterior.coords), z, x0, y0) - [i0, j0]; return rasterize([(G.Polygon(q, [shores.px(np.asarray(r.coords), z, x0, y0) - [i0, j0] for r in g.interiors]), 1)], out_shape=(h, v), dtype='uint8', all_touched=False) > 0
         N = ras(s['poly']) if s['poly'] is not None else np.zeros((h, v), bool); lat = (so + no) / 2; cell = 2 * math.pi * R / n * math.cos(math.radians(lat)); O = np.zeros((h, v), bool)

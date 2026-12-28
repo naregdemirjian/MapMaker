@@ -1,5 +1,5 @@
 // The Earth's close-in heights put together, tile by tile (D2001): the land as the Terrain Tiles have it but at the
-// map's edges, where it is Mapterhorn's (the far north and south, the date line, small islands); the sea floor of zoom 8
+// map's edges, where it is Mapterhorn's (the far north and south, the date line, small islands, filled fjords); the sea floor of zoom 8
 // under every finer zoom, mended by the coasts (sea-mends.ts); the poles' own sea floor and ice from the shipped files;
 // Antarctica's outline as mapped (D2000). The rules are those of docs/research/earth-edges/kit/compose_tiles.py, to the
 // metre. Pure: heights in, a tile of whole metres out; what fetches and keeps is detail-maker.ts.
@@ -43,7 +43,7 @@ function spline(f: number, w: Float64Array, o: number): void {
 
 /**
  * Whether a tile's land comes from Mapterhorn: beyond 59.2° N and 39.9° S (where a row of zoom 8 begins), by the date
- * line, on the small islands and where the old land is broken. (Of the old land that of Patagonia and Tierra del Fuego
+ * line, on the small islands, and where the old land is broken or fills a fjord, a bay or a lagoon. (Of the old land that of Patagonia and Tierra del Fuego
  * is the worst: rows of false islets, straight walls, channels closed; D2002.)
  */
 export function trueLand(z: number, x: number, y: number, mends: SeaMends | null): boolean {
@@ -248,6 +248,71 @@ export function landBy(coast: SouthCoast, z: number, x: number, y: number): Uint
   return out;
 }
 
+// ---- What Mapterhorn has wrong (D2002) ----
+
+/**
+ * Along Alaska's border with Canada two surveys meet in Mapterhorn's land, with a groove, a wall or a step some 60 m wide straight
+ * across the glaciers. Near it (140 m to either side, as the piece says, and a cell and a half at the least) the ground goes
+ * straight over, from the heights on the seam's one side to those on the other. `P`: a whole tile of Mapterhorn's, 512 across; a
+ * copy of it where the seam runs through.
+ */
+export function bridged(P: Heights, seams: Float64Array, z: number, x: number, y: number): Heights {
+  const n = 2 * N, k = 2 ** z * n, metre = (k * Math.cosh(Math.PI * (1 - (2 * (y + 0.5)) / 2 ** z))) / 40075016.7;
+  const at = (u: number, v: number) => {
+    const a = Math.min(n - 1, Math.max(0, u)), b = Math.min(n - 1, Math.max(0, v)), i = Math.min(n - 2, Math.floor(a)), j = Math.min(n - 2, Math.floor(b)), o = j * n + i, f = a - i, g = b - j;
+    return (P[o] * (1 - f) + P[o + 1] * f) * (1 - g) + (P[o + n] * (1 - f) + P[o + n + 1] * f) * g;
+  };
+  let out: Float32Array | null = null;
+  for (let q = 0; q < seams.length; q += 5) {
+    const r = Math.max(seams[q + 4] * metre, 1.5), x0 = seams[q] * k - x * n - 0.5, y0 = seams[q + 1] * k - y * n - 0.5, x1 = seams[q + 2] * k - x * n - 0.5, y1 = seams[q + 3] * k - y * n - 0.5;
+    const i0 = Math.max(0, Math.ceil(Math.min(x0, x1) - r)), i1 = Math.min(n - 1, Math.floor(Math.max(x0, x1) + r)), j0 = Math.max(0, Math.ceil(Math.min(y0, y1) - r)), j1 = Math.min(n - 1, Math.floor(Math.max(y0, y1) + r));
+    if (i0 > i1 || j0 > j1) continue;
+    const l = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / l, dy = (y1 - y0) / l;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const a = (i - x0) * dx + (j - y0) * dy, s = (j - y0) * dx - (i - x0) * dy;
+      if (a < 0 || a > l || Math.abs(s) >= r) continue;
+      const px = x0 + a * dx, py = y0 + a * dy, t = (s / r + 1) / 2;
+      (out ??= Float32Array.from(P))[j * n + i] = at(px + r * dy, py - r * dx) * (1 - t) + at(px - r * dy, py + r * dx) * t;
+    }
+  }
+  return out ?? P;
+}
+
+/**
+ * Whether a cell of such a tile is of water standing over the sea: within two cells of the middle of ground that is level, three by
+ * three cells, at one of the whole metres in `plates` (a bit for each), and no higher than that (its rim toward the sea is lower, and showed as a thread of land).
+ */
+export function onPlate(P: Heights, o: number, plates: number): boolean {
+  const m = P[o], n = 2 * N, flat = 0.01;
+  if (!(m > 0.5) || m >= 15) return false;
+  const j = Math.floor(o / n), i = o - j * n;
+  for (let b = Math.max(0, j - 2); b <= Math.min(n - 1, j + 2); b++) for (let a = Math.max(0, i - 2); a <= Math.min(n - 1, i + 2); a++) {
+    const h = Math.round(P[b * n + a]);
+    if (!(h + flat >= m) || h >= 15 || !((plates >> h) & 1)) continue;
+    let level = true;
+    for (let q = Math.max(0, b - 1); level && q <= Math.min(n - 1, b + 1); q++) for (let p = Math.max(0, a - 1); p <= Math.min(n - 1, a + 1); p++) if (!(Math.abs(P[q * n + p] - h) <= flat)) { level = false; break; }
+    if (level) return true;
+  }
+  return false;
+}
+
+/**
+ * How high the sea stands on a tile's cells where a survey has it over 0 m, waves and all (`SeaMends.seas`): metres, 0 elsewhere; null
+ * when no such place lies there. What is no higher is water: by those coasts (steep ones) hardly any land is.
+ */
+export function seasOver(seas: Float64Array, z: number, x: number, y: number): Float32Array | null {
+  const n = 2 ** z;
+  let out: Float32Array | null = null;
+  for (let q = 0; q < seas.length; q += 5) {
+    const cell = (v: number, t: number) => Math.min(N, Math.max(0, Math.ceil((v * n - t) * N - 0.5)));
+    const i0 = cell(seas[q], x), i1 = cell(seas[q + 2], x), j0 = cell(seas[q + 1], y), j1 = cell(seas[q + 3], y);
+    if (i0 >= i1 || j0 >= j1) continue;
+    out ??= F32(N * N);
+    for (let j = j0; j < j1; j++) for (let i = i0, o = j * N + i; i < i1; i++, o++) out[o] = Math.max(out[o], seas[q + 4] + 0.01);
+  }
+  return out;
+}
+
 // ---- The composer ----
 
 /** Rounded as the tiles are read: a half goes up. */
@@ -294,10 +359,10 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
       }
     }
   }
-  // (Which of the two says where land is: by 60° N Mapterhorn from the first row on, though the heights go over: the old tiles have
-  // fjords filled there and a rim of false land along many shores. Beside a tile that keeps the old land, the nearer.)
-  const by60 = theirs && lat[0] > 59.2 && !seam && !island;
-  const P = theirs && parts.parent !== 'sea' ? (parts.parent as Heights) : null, p0 = (y & 1) * N * 2 * N + (x & 1) * N, gap = theirs && mends ? landsOver(mends, z, x, y) : null;
+  // (Which of the two says where land is: Mapterhorn from the first cell on, though the heights go over: the old tiles have fjords and
+  // river mouths filled and a rim of false land along many shores. As the nearer said it, a wall stood across the Geba, D2002.)
+  const found = theirs && parts.parent !== 'sea' ? (parts.parent as Heights) : null, P = found && z >= 8 && mends ? bridged(found, mends.seams, z - 1, x >> 1, y >> 1) : found;
+  const plates = (P && z >= 8 && mends?.plates.get(t8)) || 0, p0 = (y & 1) * N * 2 * N + (x & 1) * N, gap = theirs && mends ? landsOver(mends, z, x, y) : null, high = P && z >= 8 && mends ? seasOver(mends.seas, z, x, y) : null;
   const south = theirs && lat[N - 1] < -60 ? { land: data.southLand, inner: data.southInner, in: data.coast ? landBy(data.coast, z, x, y) : null } : null;
   let wet = false;
   for (let j = 0, o = 0; j < N; j++) {
@@ -310,6 +375,7 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
       else {
         let m = P ? P[p0 + j * 2 * N + i] : 0;
         if (gap && m < 0.5 && gap[o] > 0.5) m = gap[o];
+        if ((high && m <= high[o] && m > 0.5) || (plates && onPlate(P!, p0 + j * 2 * N + i, plates))) m = 0;
         if (antarctic) {
           // Beyond 60° S land is what the outline says; its height Mapterhorn's, else the pole's file; near the pole the inner one's.
           if (antarctic.in ? antarctic.in[o] : m > 0.5) {
@@ -318,7 +384,7 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
             h = Math.max(1, whole(v));
           }
         } else {
-          const own = Math.min(ownX[i], ownY[j]), first = by60 ? own > 0 : own >= 0.5;
+          const own = Math.min(ownX[i], ownY[j]), first = own > 0;
           if (first ? m > 0.5 : old >= 0.5 && !gone) h = Math.max(1, whole(m > 0.5 && old > 0.5 && own < 1 ? old * (1 - own) + m * own : first ? m : old));
           // (Mapterhorn's sea is 0 m to the bit: what it has below that is land, Patagonia's dry basins, 109 m deep.)
           else if ((first ? !!a && m < -0.5 : old < -0.5) && !gone) low[o] = 1;
