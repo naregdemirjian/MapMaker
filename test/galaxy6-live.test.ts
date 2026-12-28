@@ -118,6 +118,17 @@ test('the pace: a moment\'s hiccup of the card, or a page that wants much of it,
   const slow = driven((c) => c * 9); assert.ok(slow.stopped > 40 && slow.stopped < 120, `${slow.stopped}`);
 });
 
+test('the pace: what the page has of every frame is not taken for the galaxy\'s part: no frame is made coarser, or smaller, for time that cannot be won so (D3033, GitHub\'s Mac)', () => {
+  const rested = (name: View, by = 1): Pacer6 => { const p = new Pacer6(), least = priced(seen(name))(PACES.length - 1); p.hopeless(least); p.learn(2 * by * least, 2 * least, true); p.hopeless(least); return p; }, lot = lots(5);
+  for (const name of Object.keys(VIEWS) as View[]) for (const page of [0, 8, 16, 24, 40]) {
+    const d = driven((c) => page + c * (0.9 + 0.2 * lot()), { name, seconds: 14, pacer: rested(name) }), cost = priced(seen(name)), best = PACES.findIndex((p, k) => page + cost(k) <= (p.scale === 1 ? 1.14 : 1) * MOST_MS), coarse = PACES.length - 1, told = `${name} ${page}: ${d.last} for ${best}, ${d.fps.toFixed(0)} a second, ${d.changes} changes`; if (process.env.TOLD) console.log(told);
+    assert.equal(d.stopped, -1); assert.equal(PACES[d.last].scale, 1, told); if (best >= 0 && best < 6) assert.ok(d.last <= best + 2 && d.last >= best - 1, told); else assert.ok(page + cost(d.last) <= 1.3 * (page + cost(coarse)), told);
+    assert.ok(d.fps >= Math.min(29, 0.75 * (1000 / (page + cost(coarse)))), told); assert.ok(d.changes <= 6, told);
+  }
+  // (a card that seemed three times slower at rest, where it slept, than it is)
+  const slept = driven((c) => 4 + c * 0.5, { seconds: 8, pacer: rested('above', 1.5) }); assert.equal(slept.last, 0); assert.ok(slept.pacer.ratio < 1.5);
+});
+
 test('the pace: a card far too slow for whole frames is found out after a few of them, and is judged again only at rest, after a while; one like GitHub\'s is not', () => {
   const pacer = new Pacer6(), d = driven((c) => c * 40, { pacer }); assert.ok(d.stopped > 0 && d.took.length <= 6 && d.stopped < 120, `${d.took.length} frames of ${Math.round(d.took[0])} ms`); const least = priced(seen('above'))(PACES.length - 1), now = performance.now();
   assert.ok(pacer.barred && pacer.hopeless(least, now) && pacer.hopeless(least, now + 60e3), 'no movement asks it again'); pacer.learn(400, 10); assert.ok(pacer.hopeless(least, now)); assert.equal(pacer.asks(), false); assert.ok(pacer.hopeless(least, now - 60e3));
@@ -126,17 +137,24 @@ test('the pace: a card far too slow for whole frames is found out after a few of
 
 test('the pace: a card is judged at rest, and one that was ever quick enough is never held too slow again, whatever holds the computer up', () => {
   const cost = priced(seen('above')), least = cost(PACES.length - 1), judged = (ms: number, looks = 4): Pacer6 => { const p = new Pacer6(); assert.ok(!p.hopeless(least) && p.asks() && !p.barred); for (let i = 0; i < looks && p.asks(); i++) p.learn(ms, 16); return p; };
-  const good = judged(24); assert.ok(Math.abs(good.ratio - 1.95) < 1e-9, 'some more than it took: nothing was drawn beside it'); assert.equal(good.asks(), false); assert.equal(good.hopeless(least), false); assert.equal(good.asks() || good.barred, false); for (let i = 0; i < 40; i++) good.took(500, 7); assert.equal(good.hopeless(least), false);
+  const good = judged(24); assert.ok(Math.abs(good.ratio - 1.5) < 1e-9 && good.page === 4, 'what it took, and a little for the page: nothing was drawn beside it'); assert.equal(good.asks(), false); assert.equal(good.hopeless(least), false); assert.equal(good.asks() || good.barred, false); for (let i = 0; i < 40; i++) good.took(500, 7); assert.equal(good.hopeless(least), false);
   // (GitHub's Mac, half a second for each of two frames in the middle of a turn: whole frames before and after, coarser for a moment)
   let n = 0; const stop = driven((c) => (n++ > 100 && n < 104 ? 491 : c * 1.3), { pacer: judged(21), seconds: 12 }); assert.equal(stop.stopped, -1); assert.ok(stop.fps >= 30 && stop.last <= 1, `${stop.fps}, ${stop.last}`);
   // (the same as the very first movement begins, before it was judged; and one that is quick by its own frames)
   n = 0; const first = driven((c) => (n++ < 3 ? 400 : c * 1.3), { seconds: 10 }); assert.equal(first.stopped, -1); assert.ok(first.fps >= 30 && !first.pacer.asks(), `${first.fps}`);
   const bad = judged(500); assert.ok(bad.hopeless(least) && bad.barred && !bad.asks()); bad.learn(20, 16); assert.equal(bad.hopeless(least), false); assert.equal(bad.barred, false);
   // (four looks must say so, and the best of them counts: beside a galaxy in the making a card seems slower than it is)
-  const beside = judged(500, 3); assert.ok(beside.asks() && !beside.hopeless(least)); beside.learn(24, 16); assert.ok(!beside.asks() && !beside.hopeless(least) && Math.abs(beside.ratio - 1.95) < 1e-9);
+  const beside = judged(500, 3); assert.ok(beside.asks() && !beside.hopeless(least)); beside.learn(24, 16); assert.ok(!beside.asks() && !beside.hopeless(least) && Math.abs(beside.ratio - 1.5) < 1e-9);
   // (quick with a galaxy still in the making, which has few stars or none: judged once more by the finished one, a Windows computer without a card found too slow by that; and then by nothing less)
   const windows = judged(35); assert.equal(windows.hopeless(least), false); assert.ok(!windows.asks() && windows.asks(true)); for (let i = 0; i < 9; i++) windows.learn(400, 16); assert.equal(windows.hopeless(least), false, 'nothing but the finished one'); for (let i = 0; i < 4; i++) { assert.ok(!windows.hopeless(least) && windows.asks(true)); windows.learn(310, 16, true); } assert.ok(windows.hopeless(least) && windows.barred);
   const t = performance.now(), then = (ms: number): void => { performance.now = () => t + ms; }, real = performance.now; try { then(1e3); assert.ok(windows.asksIn > 500 && !windows.asks(true)); then(2.5e3); assert.ok(windows.asks(true) && !windows.asks()); for (let i = 0; i < 4; i++) windows.learn(310, 16, true); assert.ok(windows.hopeless(least, t + 2.5e3) && windows.asksIn > 9e3, 'and less often'); } finally { performance.now = real; }
+});
+
+test('the pace: a card that was quick with a galaxy still in the making is found too slow by the first second of a movement over the finished one, a hiccup or two not counted', () => {
+  const cost = priced(seen('above')), least = cost(PACES.length - 1), drafted = (): Pacer6 => { const p = new Pacer6(); for (let i = 0; i < 4; i++) { p.took(25, least); p.hopeless(least); } assert.ok(!p.asks() && p.asks(true)); p.finished = true; return p; };
+  const slow = drafted(); let ms = 0; while (!slow.hopeless(least) && ms < 5e3) { slow.took(290, least); ms += 290; } assert.ok(ms < 1300 && slow.barred, `${ms}`);
+  const usual = drafted(); for (let i = 0; i < 200; i++) { usual.took(i % 50 < 3 ? 490 : 17, least); assert.ok(!usual.hopeless(least)); }
+  const judged = drafted(); judged.learn(24, 16, true); judged.hopeless(least); for (let i = 0; i < 20; i++) { judged.took(400, least); assert.ok(!judged.hopeless(least), 'judged by the finished one: for good'); }
 });
 
 test('the pace: found quick by small frames nobody sees, a card is asked once more by two as fine as it should manage: a movement\'s very first frame is as at rest then (D3033)', () => {
