@@ -347,7 +347,7 @@ void main() {
   if (u_oval.x < 1.0) R = length(vec2(dot(y, u_barAt.yz), dot(y, vec2(-u_barAt.z, u_barAt.y))) * vec2(sqrt(u_oval.x), 1.0 / sqrt(u_oval.x))) + 1e-3;
   s = length((u_oval.y == 1.0 ? b : b * vec2(sqrt(u_oval.y), 1.0 / sqrt(u_oval.y))) / u_boxR); float box = u_box * exp(-s), bh = (b.x - u_boxAt * B) / (0.13 * B), hb = u_boxH * (1.0 + u_boxWaist * u_on * (exp(-bh * bh) - 0.5)) * (1.0 - 0.4 * smooth01((s - 3.0) / 3.0));
   float wing = u_wing * exp(-R / u_wingR) * in7, ball = u_ball * exp(-u_ballB * pow(max(R / u_ballR, 0.012), 1.0 / u_ballN)) * in7, hq = u_ballQ * length(vec2(0.7 * R, 0.04)), mid = bar + box + wing + ball;
-  o = vec4(disc, mid, max((bar * u_barH + box * hb + wing * u_wingH + ball * hq) / max(mid, 1e-6), 0.1) * u_ly, mot);
+  o = vec4(disc, mid, max((bar * u_barH + box * hb + wing * u_wingH + ball * max(hq, u_barH)) / max(mid, 1e-6), 0.1) * u_ly, mot);
 }`;
 }
 

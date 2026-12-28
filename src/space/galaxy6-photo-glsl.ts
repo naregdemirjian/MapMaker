@@ -146,6 +146,16 @@ uniform vec3 u_sooner;
 float sooner(vec4 l) { return min(u_sooner.x * log2(max((l.x + l.y + l.w) * u_sooner.y, 1.0)), u_sooner.z); }
 `;
 /** The rays: for every pixel the smooth light on its way to the eye (and how much of it is young light: the camera sets itself by that), and what the dust leaves of what lies behind. */
+/**
+ * (D3037) The middle's stars stand in two layers, a thin bar and the round body about it; its map tells only how deep they lie in the mean. How deep each of the two lies at a place, and how much of them is in the deep one
+ * (u_layers: both; the thin one is thinner at the very middle, where the heart's own small round body outshines the bar: from the third on, not at all where there is none).
+ */
+const LAYERS = `
+uniform vec3 u_layers;
+vec3 layersOf(vec2 p, float h) { return vec3(min(max(0.6 * length(p), u_layers.z), min(h, u_layers.x)), max(h, u_layers.y), clamp((h - u_layers.x) / max(u_layers.y - u_layers.x, 1e-3), 0.0, 1.0)); }
+// (of one star, by its lot: in which of them it stands; the rest of the lot tells where)
+void layered(vec2 p, inout float h, inout float u) { vec3 two = layersOf(p, h); if (u < two.z) { h = two.y; u /= two.z; } else { h = two.x; u = (u - two.z) / (1.0 - two.z); } }
+`;
 export const RAYS_FS = `${PHOTO_HEAD}
 layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;
 uniform vec2 u_middle, u_part, u_picture; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_scale, u_high, u_shift;          // (u_middle: where the lens points; u_part: the corner of this part in the whole picture, u_high pixels high)
@@ -154,7 +164,7 @@ uniform vec3 u_dust, u_in, u_out, u_body, u_heart, u_aged, u_young, u_thin; unif
 uniform vec3 u_left[${SHARES}], u_less[${SHARES}];          // what is left of the old light and of the middle-aged stars', their drawn stars taken off, by how much sooner these end
 uniform vec3 u_rose, u_salmon;
 #define GLOWS
-${SPACE}${SOONER}${OWN}#ifdef OWN
+${SPACE}${SOONER}${LAYERS}${OWN}#ifdef OWN
 uniform vec3 u_ballIn, u_ballOut, u_haloLit, u_thickLit; uniform float u_thick, u_slab;
 // what is left of the body's light over a place, its drawn stars taken off
 vec3 leftOver(vec2 p) {
@@ -229,10 +239,11 @@ void main() {
     l.y -= body;
 #endif
 #ifdef OWN
-    float fl = flareAt(m.xy); vec2 pf = puffed(m.xy, max(l.z * u_unit, 0.02)); vec3 y = layer(vec3(A, A, 0.0), vec3(B, B, 0.0), vec3(fl * u_old.x, fl * 0.9, 1.0)), y2 = layer(vec3(p.z - pf.x, p.z + pf.x, 0.0), vec3(q.z - pf.x, q.z + pf.x, 0.0), vec3(pf.y, pf.y, 1.0)); y.z = 0.5 * (y2.x + y2.y);
+    float fl = flareAt(m.xy), hm = max(l.z * u_unit, 0.02); vec3 two = layersOf(m.xy, hm); vec2 pf = puffed(m.xy, hm); vec3 y = layer(vec3(A, A, p.z), vec3(B, B, q.z), vec3(fl * u_old.x, fl * 0.9, two.x)), y2 = layer(vec3(p.z - pf.x, p.z + pf.x, p.z), vec3(q.z - pf.x, q.z + pf.x, q.z), vec3(pf.y, pf.y, two.y));
+    y.z = mix(mix(y.z, y2.z, two.z), 0.5 * (y2.x + y2.y), u_boxy.x);
     vec3 j = (l.x * ((1.0 - u_thick) * y.x + u_thick * y.y * u_thickLit) * mix(u_in, u_out, clamp((r - u_old.y) / u_old.z, 0.0, 1.0)) + l.y * y.z * u_body) * mix(u_left[i], u_left[i + 1], few) + u_heart * cusp(p, q);
 #else
-    vec3 y = layer(vec3(A, A, p.z), vec3(B, B, q.z), vec3(u_old.x, 0.9, max(l.z * u_unit, 0.02)));
+    vec3 two = layersOf(m.xy, max(l.z * u_unit, 0.02)), y = layer(vec3(A, A, p.z), vec3(B, B, q.z), vec3(u_old.x, 0.9, two.x)); if (two.z > 0.0) y.z = mix(y.z, layer(vec3(p.z), vec3(q.z), vec3(two.y)).x, two.z);
     vec3 j = (l.x * (0.78 * y.x + 0.22 * y.y) * mix(u_in, u_out, clamp((r - u_old.y) / u_old.z, 0.0, 1.0)) + l.y * y.z * u_body) * mix(u_left[i], u_left[i + 1], few) + u_heart * cusp(p, q);
     const float fl = 1.0;
 #endif
@@ -402,14 +413,17 @@ int bright(ivec2 c, int kind, int b, float light, out int all, out uint key) {
 `;
 export const COUNT_FIELD_FS = `${PHOTO_HEAD}${CHANCE}${LAWS}${FIELD}${SEEN}
 uniform float u_unit; out uvec4 o;
-#ifdef OWN
+${LAYERS}#ifdef OWN
 uniform vec2 u_seenTo;          // (how much deeper its layers are at most, how far the bent edges reach)
 #endif
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); vec2 n = vec2(textureSize(u_light, 0)); vec3 p = vec3(gl_FragCoord.xy / n * 40.0 - 20.0, 0.0); vec4 s = suns(c); uvec4 has = uvec4(0u); g_sooner = sooner(lightOver(c));
   vec4 high = vec4(1.2, 2.4, 3.0 * texelFetch(u_light, c, 0).z * u_unit, 0.7);
-#ifdef OWN
-  high.xyw = high.xyw * u_seenTo.x + u_seenTo.y; { vec2 pf = puffed(p.xy, high.z / 3.0); high.z = pf.x + 3.0 * pf.y; }
+  vec3 two = layersOf(p.xy, max(high.z / 3.0, 0.02)); float deep = 3.0 * (two.z > 0.0 ? two.y : two.x);
+#ifndef OWN
+  high.z = deep;
+#else
+  high.xyw = high.xyw * u_seenTo.x + u_seenTo.y; { vec2 pf = puffed(p.xy, high.z / 3.0); high.z = max(pf.x + 3.0 * pf.y, deep); }
   if (u_ballLight > 0.0) high.z = max(high.z, min(4.0 * sqrt(dot(p, p) + 0.1 / (u_ballAxes.x * u_ballAxes.y)) * u_ballAxes.x / u_ballAxes.z, 16.0));
 #endif
   for (int kind = 0; kind < 4; kind++) {
@@ -419,7 +433,7 @@ void main() {
   }
   o = has;
 }`;
-export const FIELD_VS = (parts: string): string => `${PHOTO_HEAD}${parts}${CHANCE}${LAWS}${FIELD}${FIND}${SPACE}${LAY}
+export const FIELD_VS = (parts: string): string => `${PHOTO_HEAD}${parts}${CHANCE}${LAWS}${FIELD}${FIND}${SPACE}${LAY}${LAYERS}
 uniform usampler2D u_cells; uniform vec3 u_in, u_out, u_body, u_aged; uniform vec4 u_old, u_deep;
 // (PALE, D3024: a small galaxy's young stars have few metals, and are paler both ways: by this)
 #ifdef PALE
@@ -435,8 +449,10 @@ void main() {
   // its place: spread to the next cell's middle, so that no cell shows; its height by the law of its kind
   vec3 p = vec3((vec2(c) + vec2(lot(s) + lot(s), lot(s) + lot(s)) - 0.5) * wide - 20.0, 0.0); float u = lot(s), h = kind == 0 ? u_old.x : kind == 1 ? 0.9 : max(texelFetch(u_light, c, 0).z * u_unit, 0.02);
 #ifdef OWN
-  float fl = flareAt(p.xy); vec2 pf = vec2(0.0); if (kind == 2) { pf = puffed(p.xy, h); h = pf.y; } else h *= fl;
+  float fl = flareAt(p.xy), boxed = u_boxy.x; vec2 pf = vec2(0.0); if (kind != 2) h *= fl; else if (u < boxed) { pf = puffed(p.xy, h); h = pf.y; u /= boxed; } else u = (u - boxed) / (1.0 - boxed);
+  if (kind == 2 && pf.y == 0.0) layered(p.xy, h, u);
 #else
+  if (kind == 2) layered(p.xy, h, u);
   const float fl = 1.0;
 #endif
   if (kind == 3) p.z = fl * u_deep.x * round_(s); else { u = clamp(u, 1e-6, 0.999999); p.z = 0.5 * h * log(u / (1.0 - u)); }
