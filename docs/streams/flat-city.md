@@ -96,30 +96,23 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `kit/t6.mjs`, `t6-stops.mjs`, `t6-hand.mjs`, `t6-node.mts`, `t6-same.mts`; pictures `trials/T6/`. **Faults seen, not
   mended**: the list at the end of D8038 to D8043 (streets that do not go straight on across main roads, steep streets on
   hills, single slow frames, at most some 7.5 million buildings a project).
-  **Step T5 (changing a built city) under way** (28 December, D8045 to D8049). **Works**: what the user took away by hand
-  stays away when its part, its quarter or the whole city is built again, with "3 taken away by hand. Bring them back"
-  in the part's panel; what was moved leaves its old place empty; what was changed, moved or locked stays, and one such
+  **Step T5 (changing a built city) built on 28 December** (D8045 to D8049; joined alone, T7 being under way beside it).
+  **In the app**: what the user took away by hand stays away when its part, its quarter or the whole city is built again,
+  with "3 taken away by hand. Bring them back" in the part's panel; what was moved leaves its old place empty; one such
   change alters no other house. **Refit**: a street drawn, moved or taken away in a built city, a park, a square or a
-  building put there marks the blocks beside it (orange on the map); "Refit the blocks beside it" (beside the change on
-  the map, in the bar of what is chosen, in the Town panel) builds only those again, by their part's way; nothing by
-  itself; small cities and great ones. Code: `src/domain/flat-town-hand.ts` (the memory and the marks),
-  `flat-town-refit.ts`, `flat-town-lines.ts` (tools for lines, moved out of the plan), `src/ui/flat-refit-tool.ts`,
-  `components/FlatRefit.tsx`; tests `test/flat-town-hand.test.ts`, `test/flat-town-refit.test.ts`. **Streets go straight
-  on across a main road** (cities built from now on): where they may meet it is worked out from the road alone; on a grid
-  83 of 100 ends go straight on (52 before), between two ways 59 (41); streets of the tangled ways reach the main roads
-  again. Code: `placesOn`, `latticeStreets` in `flat-town.ts`, `bayFor` in `flat-town-plan.ts`; test
-  `test/flat-town-straight.test.ts`; count `kit/t5-straight.mts`. An avenue of 4.6 km drawn
-  through a city of 1.1 million things: 8 actions, refitted in 1.7 s, all else the very same. Scripts `kit/t5.mjs`,
-  `t5-great.mjs`, `t5-straight.mjs`; pictures `trials/T5/`. **Keep a part or a quarter as
-  it is, or make it yours** (its things become plain things): in the part's menu and the quarter's panel; builds, refits
-  and new main roads go by it (`flat-town-keep.ts`, `test/flat-town-keep.test.ts`). A road drawn along a part
-  no longer swallows it, and main roads and borders join and cross without hooks (`goingOn`, `overTo` in
-  `flat-town-lines.ts`, the closing of borders in `layingTown`; `test/flat-town-seams.test.ts`, count
-  `kit/t5-hooks.mts`). An empty map up to 50 km opens on
-  Town. **A built city painted larger**: what stands stays the very same, a street runs along the old edge, only the new
-  ground is built (`flat-town-grow.ts`, `standing` in `flat-town-line.ts`; `test/flat-town-grow.test.ts`, count
-  `kit/t5-larger.mts`). **Next in the step**: the checks; the join. **After it in the plan's order**: T7 (under way
-  beside this step; T4, the ground under a city, is built: D8080 to D8084).
+  building put there marks the blocks beside it (orange); "Refit the blocks beside it" (beside the change on the map, in
+  the bar of what is chosen, in the Town panel) builds only those again; an avenue of 4.6 km through a city of 1.1
+  million things: 8 actions, 1.7 s, all else the very same. **Keep a part or a quarter as it is, or make it yours**: in
+  the part's menu and the quarter's panel. **Streets go straight on across a main road** (cities built from now on): on a
+  grid 83 of 100 ends (52 before), between two ways 59 (41). **A built city painted larger**: what stands stays, a street
+  runs along the old edge, only the new ground is built. A road drawn along a part no longer swallows it; main roads join
+  without hooks. An empty map up to 50 km opens on Town. Code: `src/domain/flat-town-hand.ts` (the memory and the marks),
+  `flat-town-refit.ts`, `flat-town-keep.ts`, `flat-town-grow.ts` and `standing` in `flat-town-line.ts` (painted larger),
+  `flat-town-lines.ts` (tools for lines), `placesOn` and `latticeStreets` in `flat-town.ts`; `src/ui/flat-refit-tool.ts`,
+  `components/FlatRefit.tsx`; tests `test/flat-town-hand`, `-refit`, `-keep`, `-straight`, `-seams`, `-grow`; scripts
+  `kit/t5.mjs` (each change by the user's own actions), `t5-great.mjs`, `t5-straight.mts`, `t5-hooks.mts`,
+  `t5-larger.mts`; pictures `trials/T5/`. **Faults seen, not mended**: under "Left" in D8045 to D8049 (no street along a
+  new park's edge; T-ends between two ways; small stubs of main roads at the outline).
 - **Templates of cities (T7)** (28 December, D8086 to D8089), built. **In the app**: "From a template" in the Town
   tool, beside Brush and Pen while no city is in hand: eight templates (modern: round a centre, port, grid, several
   centres, along a river; old: village, port town, hill town). Click a place, or drag from its middle: a whole city is
