@@ -186,7 +186,7 @@ function CityFoot({ c }: { c: CityNow }) {
   const n = s?.todo.length ?? 0;
   return <div className="maker-foot" data-testid="town-foot">
     <button className="small primary" onClick={() => void buildNow()} disabled={!!s && !n} data-testid="town-build" title="Lay the main roads and build the quarters between them (Enter), those in the middle of the view first; you can go on working meanwhile. What you changed by hand stays. One Undo takes it back">
-      {s && !n ? 'All built' : !s || !s.built && !s.changed ? 'Build the city' : s.changed ? `Build ${n.toLocaleString('en')} quarter${n === 1 ? '' : 's'}` : 'Build the rest'} {n > 0 && <kbd>Enter</kbd>}
+      {s && !n ? 'All built' : !s || !s.built && !s.changed ? (c.t.laid && c.frame?.roads.length ? 'Build again' : 'Build the city') : s.changed ? `Build ${n.toLocaleString('en')} quarter${n === 1 ? '' : 's'}` : 'Build the rest'} {n > 0 && <kbd>Enter</kbd>}
     </button>
   </div>;
 }

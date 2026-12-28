@@ -237,7 +237,7 @@ export function townStates(t: Town): Map<string, 'new' | 'built' | 'changed'> {
   if (inQuarters(t)) {
     // (Of a city in quarters, from its quarters: `built` when all of a part's stand as asked for.)
     const c = cityNow(t), s = c && cityState(c), by = new Map<string, 'new' | 'built' | 'changed'>();
-    for (const p of partsWithGround(t, partedOf(t))) { const n = s?.parts.get(p); by.set(p, !s ? (t.laid ? 'built' : 'new') : !n ? 'built' : n.built === n.all ? 'built' : n.ever ? 'changed' : 'new'); }
+    for (const p of partsWithGround(t, partedOf(t))) { const n = s?.parts.get(p); by.set(p, !s ? (t.laid ? 'built' : 'new') : !n ? 'built' : n.built === n.all ? 'built' : n.ever || (t.laid && c!.frame!.roads.length > 0) ? 'changed' : 'new'); }
     return by;
   }
   if (statesKept?.t !== t || statesKept.kinds !== kinds) { const parted = partedOf(t); statesKept = { t, kinds, by: new Map(partsWithGround(t, parted).map((p) => [p, stateOf(w, t, p, parted)])) }; }

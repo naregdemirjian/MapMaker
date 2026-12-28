@@ -12,6 +12,7 @@ import { FLAT_TILE, flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYe
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId, builtOf, builtFrom, mainsOf, mainsFrom, wholeIn, type ChunkFar } from '../domain/flat-chunks.ts';
 import { BUILT_CELL } from '../domain/flat-built.ts';
 import type { TownLook } from '../domain/flat-town-look.ts';
+import { unbuiltOf } from '../domain/flat-town-far.ts';
 import { TownPainter, townStyle, builtField, layField, drawBuilt, drawSpecks, mix as mixTown, TOWN_FAR, TOWN_FAR_GREAT } from './flat-town-draw.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, strokeKept, type Heights, type FineLayer } from '../domain/flat-ground.ts';
@@ -582,6 +583,22 @@ export class FlatPainter {
       for (const { k, p } of lines) { cc.strokeStyle = tone.fill(k); cc.lineWidth = (k.main ? 2.4 : k.style === 'rail' ? 1.5 : 1.3) * thin; cc.stroke(p); }
     }
     return any ? cv : null;
+  }
+  /** (D8042) From afar the quarters of a great city that are not built yet, as a tint by how built up they will be. */
+  private drawUnbuilt(c: CanvasRenderingContext2D, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform): void {
+    const seen = Math.min(1, (0.4 - x.a) / 0.2);
+    if (seen <= 0 || this.only || f.layers.some((l) => l.id === 'buildings' && l.hidden) || f.hidden.includes('buildings')) return;
+    const list = unbuiltOf(world, spaceId);
+    if (!list.length) return;
+    const st = townStyle(pal, f.townLook);
+    c.save();
+    for (const u of list) {
+      const t = Math.min(1, u.cover / 0.5), col = t < 0.45 ? mixTown(st.built[0], st.built[1], t / 0.45) : mixTown(st.built[1], st.built[2], (t - 0.45) / 0.55);
+      c.beginPath();
+      for (const g of u.rings) { for (let i = 0; i < g.length; i += 2) { const px = x.e + g[i] * x.a, py = x.f - g[i + 1] * x.a; if (i) c.lineTo(px, py); else c.moveTo(px, py); } c.closePath(); }
+      c.globalAlpha = 0.5 * seen; c.fillStyle = col; c.fill();
+    }
+    c.restore();
   }
   /** (D8050) The colours of lines in the town drawing: the look's, their edges softer, so that the buildings carry the picture. */
   private roadTones(pal: FlatPalette) {
@@ -1628,6 +1645,7 @@ export class FlatPainter {
     c.beginPath(); c.rect(...frameRect(f, x)); c.clip();
     eachBox(c, boxes, (vb) => {
       const scene = this.scene(world, spaceId, f, x, vb, boxes[0].cut ? whole : vb, this.town > 0);
+      if (passes.has('flat-buildings')) this.drawUnbuilt(c, world, spaceId, f, pal, x);
       if (scene.far && (passes.has('flat-roads') || passes.has('flat-buildings'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'over', passes);
       if (passes.has('flat-roads')) this.eachLevel(c, f, scene.lists, (things) => this.drawRoads(c, world, spaceId, things, pal, x, vb));
       // (D8053) A town from far has its buildings in the pictures laid under its roads.

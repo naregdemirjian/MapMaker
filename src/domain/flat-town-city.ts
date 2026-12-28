@@ -334,18 +334,20 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
     // A street where two parts meet, unless a road runs near there already: then the border is that road. (Where the
     // border has not moved since, what is there stays.)
     const strong = (id: string) => { const s = W(id).recipe.street; return s === 'lane' || s === 'path' ? 0 : s === 'road' || s === 'main' ? 2 : 1; };
-    for (const s of seams) lay(s.geom, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', { room, least: 120, kind: 's', not: (x, y) => inRings(ask.clear, x, y) || !!before?.near(x, y, 1.5 * parted.cell + 12) });
+    // (Where it would lie lengthwise in water, in the sea or along a river, there is none: a bridge across is no longer than this.)
+    const ashore = (g: number[]): number[][] => (!shore.any ? [g] : runsOf(g, 12, 0, (x, y) => (shore.at(x, y) < 0.95 * shoreAt ? 1 : 0)).filter((r) => { if (!r.said) return true; let l = 0; for (const p of runsOf(r.geom, 12, 0, (x, y) => (wet(x, y) ? 1 : 0))) if (p.said) l += lineLen(p.geom); return l <= 420; }).reduce<number[][]>((all, r) => { const last = all[all.length - 1]; if (last && Math.hypot(last[last.length - 2] - r.geom[0], last[last.length - 1] - r.geom[1]) < 0.01) last.push(...r.geom.slice(2)); else all.push(r.geom.slice()); return all; }, []));
+    for (const s of seams) for (const g of ashore(s.geom)) lay(g, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', { room, least: 120, kind: 's', not: (x, y) => inRings(ask.clear, x, y) || !!before?.near(x, y, 1.5 * parted.cell + 12) });
     yield out;
     let net = netOf(B.list, { reach: 1 });
     yield out;
-    // What is left too large between them gets main streets of its own.
-    if (whole && ask.mains !== 'none') {
+    // What is left too large between them gets main streets of its own (with no main roads asked for: ordinary streets).
+    if (whole && (ask.mains !== 'none' || ringsArea(ask.rings) > TOWN_AT_ONCE)) {
       let any = false;
       const every = Math.max(1000, Math.min(2000, ask.layout ? apart : ask.every));
       for (const b of net.blocks) {
         const mid = ringCentre(b.ring);
         if (b.area < QUARTER_MOST || (laid && inRings(laid, mid[0], mid[1])) || kept(mid[0], mid[1])) continue;
-        for (const l of mainLattice(latticeAsk(ask, b.ring, every, lines, 'road'))) lay(l.geom, 'road');
+        for (const l of mainLattice(latticeAsk(ask, b.ring, every, lines, 'road'))) lay(l.geom, ask.mains === 'none' ? 'street' : 'road');
         any = true;
         yield out;
       }
@@ -442,7 +444,7 @@ function overGround(ask: CityAsk, wet: (x: number, y: number) => boolean): (line
     for (let i = 0; i < n; i++) { h[i] = heightAt(hs, pts[2 * i], pts[2 * i + 1]); w[i] = wet(pts[2 * i], pts[2 * i + 1]) ? 1 : 0; }
     const m = Math.max(1, Math.round(50 / st));
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - m), b = Math.min(n - 1, i + m), L = Math.hypot(pts[2 * b] - pts[2 * a], pts[2 * b + 1] - pts[2 * a + 1]) || 1; if (!w[a] && !w[b] && Math.abs(h[b] - h[a]) / L > 1.35 * STEEP) bad[i] = 1; }
-    for (let i = 0; i < n; i++) if (w[i]) { let j = i; while (j < n && w[j]) j++; if ((j - i) * st > 700) bad.fill(1, i, j); i = j; }
+    for (let i = 0; i < n; i++) if (w[i]) { let j = i; while (j < n && w[j]) j++; if ((j - i) * st > 420) bad.fill(1, i, j); i = j; }
     if (!bad.includes(1)) return line;
     // (Steep places closer than 300 m are one; from 200 m before to 200 m after, no longer than 3 km a piece.)
     const gap = Math.round(300 / st), pad = Math.round(200 / st), most = Math.max(4, Math.round(3000 / st)), res: number[] = [];

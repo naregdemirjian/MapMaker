@@ -129,11 +129,11 @@ try {
     await page.keyboard.press('Enter'); said('Build (Enter)'); await id('town-progress').waitFor({ timeout: 60000 }).catch(() => {}); await until(); await saved();
     const p1 = await sum({ fill: part[0] }); console.log(`ONE PART ANOTHER WAY (${part[0]}): every other thing ${p0.h === p1.h && p0.n === p1.n ? 'IDENTICAL' : `NOT THE SAME ${JSON.stringify([p0, p1])}`}`);
     // ---- the user's own hand work, then another layout
-    const hand = await page.evaluate((S) => { const s = window.__mapmaker.store, F = window.__mapmaker.bench.flat; const ids = s.execute((w) => F.addThings(w, s.spaceId, [{ kind: 'building', props: { cls: 'house', mine: 1 }, geom: [2000 * S, 3000 * S, 2020 * S, 3000 * S, 2020 * S, 3000 * S + 14, 2000 * S, 3000 * S + 14] }], 'My house')); return ids; }, S);
+    await page.evaluate((S) => { const s = window.__mapmaker.store, F = window.__mapmaker.bench.flat; const ids = s.execute((w) => F.addThings(w, s.spaceId, [{ kind: 'building', props: { cls: 'house', mine: 1 }, geom: [2000 * S, 3000 * S, 2020 * S, 3000 * S, 2020 * S, 3000 * S + 14, 2000 * S, 3000 * S + 14] }], 'My house')); return ids?.length; }, S);
     await id('town-part-rest').click(); await pause(); await id('town-mains').selectOption('rings'); said('main roads: rings and spokes, on the built city'); console.log(`   laid after ${await ready()} ms`); await wait(page, 400); await away(); await jpeg('9-another-layout');
     await page.keyboard.press('Enter'); said('Build (Enter)'); await id('town-progress').waitFor({ timeout: 60000 }); await until(); await saved();
-    const still = await page.evaluate((ids) => { const s = window.__mapmaker.store, F = window.__mapmaker.bench.flat; let mine = 0, double = 0; F.eachThing(s.world, s.spaceId, (t) => { if (t.props.mine) mine++; }); return { mine, double, asked: ids?.length ?? 0 }; }, hand);
-    console.log(`ANOTHER LAYOUT ON A BUILT CITY: my own house ${still.mine === 1 ? 'STAYS' : 'IS GONE'}; ${JSON.stringify(await sum())}; said: ${(await page.locator('.toast').first().innerText().catch(() => '')).replace(/\s+/g, ' ')}`);
+    const still = await page.evaluate(() => { const s = window.__mapmaker.store, F = window.__mapmaker.bench.flat, q = new Set(JSON.parse([...s.world.rows('flat_chunk')].find((r) => r.id.endsWith('#frame')).data).quarters.map((x) => x.id)); let mine = 0, left = 0; F.eachThing(s.world, s.spaceId, (t) => { if (t.props.mine) mine++; else if (typeof t.props.fill === 'string' && !t.props.fill.endsWith('.frame') && !q.has(t.props.q)) left++; }); return { mine, left }; });
+    console.log(`ANOTHER LAYOUT ON A BUILT CITY: my own house ${still.mine === 1 ? 'STAYS' : 'IS GONE'}; left of the city before: ${still.left}; ${JSON.stringify(await sum())}; said: ${(await page.locator('.toast').first().innerText().catch(() => '')).replace(/\s+/g, ' ')}`);
     await settle(); await away(); await jpeg('10-another-layout-built');
   }
   console.log(`project.db ${size()} MB at the end`);
