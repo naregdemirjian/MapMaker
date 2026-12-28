@@ -1,0 +1,18 @@
+import { launch } from '/home/user/MapMaker/scripts/ui-shots/lib.mjs'; import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+const D = import.meta.dirname, F = JSON.parse(readFileSync(D + '/frames.json')), only = process.argv[2]?.split(','); const b = await launch(), p = await (await b.newContext()).newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); await p.setContent('<canvas id=c></canvas>'); await p.addScriptTag({ path: D + '/draw.js' });
+const T = { a: 'raw/town.json', g: 'raw/town-grid.json' }; for (const k in T) await p.evaluate(([k, j]) => { (window.TT ??= {})[k] = JSON.parse(j); }, [k, readFileSync(`${D}/${T[k]}`, 'utf8')]);
+const bgs = new Set(); const bgOf = async (n) => { if (!n || bgs.has(n)) return; const m = readFileSync(`${D}/raw/${n.replace(/-c$/, '')}.json`, 'utf8'); await p.evaluate(async ([n, u, m]) => { const img = new Image(); img.src = u; await img.decode(); (window.BG ??= {})[n] = { img, m: JSON.parse(m) }; }, [n, 'data:image/png;base64,' + readFileSync(`${D}/raw/${n}.png`).toString('base64'), m]); bgs.add(n); };
+const one = async (name, t, f, bg, opt = {}, px) => { await bgOf(bg); const u = await p.evaluate(async ([t, V, bg, opt]) => { const c = document.getElementById('c'); await draw(c, TT[t], V, bg ? BG[bg] : null, opt); return c.toDataURL(); }, [t, { ...F[f], ...(px ? { px } : {}) }, bg, opt]); if (name) writeFileSync(`${D}/${name}.png`, Buffer.from(u.split(',')[1], 'base64')); return u; };
+const side = async (name, list, cols = 2) => { const u = await p.evaluate(async ([L, cols]) => { const I = await Promise.all(L.map(async ([t, u]) => { const i = new Image(); i.src = u; await i.decode(); return [t, i]; })), w = I[0][1].width, h = I[0][1].height, g = 16, top = 54, c = document.createElement('canvas'), r = Math.ceil(I.length / cols); c.width = cols * w + (cols + 1) * g; c.height = r * (h + top) + g; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#222'; x.font = '600 30px sans-serif'; I.forEach(([t, i], k) => { const X = g + (k % cols) * (w + g), Y = (k / cols | 0) * (h + top); x.fillText(t, X, Y + 38); x.drawImage(i, X, Y + top, w, h); }); return c.toDataURL(); }, [list, cols]); writeFileSync(`${D}/${name}.png`, Buffer.from(u.split(',')[1], 'base64')); };
+const go = async (n, f) => { if (!only || only.includes(n)) { await f(); console.log(n); } };
+await go('1', () => one('1-land-with-bay', 'a', 'F2', 'land-F2-c', { show: 'none' }));
+await go('2', () => one('2-what-the-user-gives', 'a', 'F2', 'land-F2-c', { show: 'areas' }));
+await go('3', () => one('3-main-streets', 'a', 'F2', 'land-F2-c', { show: 'mains' }));
+await go('4', () => one('4-all-streets', 'a', 'F2', 'land-F2-c', { show: 'streets' }));
+await go('5a', () => one('5a-town-whole-map', 'a', 'F1', 'works-F1', { show: 'far' }));
+await go('5b', () => one('5b-town', 'a', 'F2', 'works-F2'));
+await go('5c', () => one('5c-town-close', 'a', 'F3', 'works-F3'));
+await go('6', async () => side('6-ground-before-and-after', [['The land as it was', await one(null, 'a', 'F2', 'land-F2-c', { show: 'none' }, 1650)], ['With the ground works', await one(null, 'a', 'F2', 'works-F2-c', { show: 'none' }, 1650)]]));
+await go('7', () => one('7-hill-quarter-as-grid', 'g', 'F2', existsSync(D + '/raw/grid-F2.png') ? 'grid-F2' : 'works-F2'));
+await go('8', async () => side('8-four-looks', [['Terrain', await one(null, 'a', 'F3', 'works-F3', {}, 1650)], ['Plan', await one('8b-look-plan', 'a', 'F3', null, { look: 'plan' })], ['Figure-ground', await one('8c-look-figure-ground', 'a', 'F3', null, { look: 'figure' })], ['Night', await one('8d-look-night', 'a', 'F3', null, { look: 'night' })]].map(([t, u]) => [t, u])));
+await b.close();

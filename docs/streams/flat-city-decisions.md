@@ -295,3 +295,52 @@ off the top and bottom edges: land on 11.6 in 100 of the border cells.
   edge, which showed in the sea as a frame (depth lines straight along each side). Now it falls by the island's
   own oval and the coast's wandering: the depth lines follow the coast (`built/island-sea-without-frame.jpg`:
   500 × 350 and 6 × 4 km, the app's seed and seed 7). Land on the border cells still 0 on the seven shapes.
+
+## D8021: making land and towns on flat maps, planned with trials and pictures (28 December 2026; nothing built)
+
+**Why.** The user (28 December): city making "needs massive work, that I need you to plan out first": it is "almost
+downright impossible to make a large scaled city from scratch… especially along the terrain"; region and city maps
+"aren't 2 different map types"; the city "one with the region", parts "a bit flattened out"; draw it, label parts,
+let it generate, then edit, or from an editable template; the look "needs great improvement"; land by a brush so that
+"it almost makes it look like it was originally the coast"; a simple interface that opens up; 1 km² to 10,000 km² and
+more. "Don't work on it yet but plan, create ideas, create concepts". The words in full: the area's page.
+
+**What.** In `docs/research/flat-maps/land-and-towns/`: `PLAN.md` (first), `DESIGN.md` (how the systems are built),
+seven sheets, `STUDY-what-exists.md`, `STUDY-others.md`, `trials/`, `kit/sheets.py`. Nothing in `src/` changed.
+
+**Seen in the app** (test browser, 1,916 × 1,118; `trials/tour/NOTES.md`; sheet 1): a village by hand takes 69
+actions and is strings of like houses on roads; streets run up a 12.5 % slope, nothing reads or changes the ground;
+Fill's walled old town: 12 clicks, 815 slabs in one direction; Flatten's brush is fitted to the map, not the view
+(one stroke levelled the land and the sea beside the village); Paint sea leaves a wall, Paint land a dome 50 m high
+whatever its size; the downhill river runs straight diagonals through a lake and off the map.
+**Faults found, not mended**: a size change slides the ground under the things by half the change (a 4 × 3 km map
+made 1 km taller: 500 m; Undo mends it), and a map cannot outgrow its first longer side (silently capped); a house
+drawn near a slanting street becomes a sliver (12 × 10 m drawn, 2 × 15.6 m made); the bar that appears after each
+building swallows the next drag and the wheel; a wall drawn by hand has no gates.
+
+**The design's one idea.** What the user meant (a shape, a name, a way of building, a roll) is kept beside what the
+software built from it, so it can be built again: another way, in part, with hand work kept. A town's part is today's
+remembered fill (D407) widened. The systems: ground at every scale (the frame apart from the lattice, levels of
+eight, the maker's record); land brushes that fit; the street net read from the lines; the builder in stages;
+rebuilding with hand work kept; ways of building; ground works as a layer of differences; drawing by size on screen.
+
+**Trials** (throwaway programs on the app's heights, by helpers on the second model; one land each):
+- **Land that fits**, four rounds. **Not kept** (rounds 1, 2): the land scaled down toward the stroke, relief times a
+  ramp: the shore stays the brush's outline. **Kept**: the land sinks by an even amount times the cover, so the shore
+  is a height line of the old land: one stroke makes a coast that passes for the map's own; nothing outside the band
+  moves (cell by cell). New land: the outline right, the hills not (brush-sized noise lumpy; the map's own field bare
+  with a steep shore). No side arms on land without valleys. 0.1 to 0.9 s a stroke.
+- **A town** from five named parts, a market and three roads: 2,900 buildings, 29 km of streets, wall, quay, farms in
+  2.1 s; the same input the same town; one part rebuilt as a grid, all else identical. Faults: empty strips in blocks
+  (plots walked along streets), 660 m of street over its limit, the eased ground dimpled on 5 m cells.
+- **The planets' water engine**, unchanged, on flat grids: branching valleys on hills at 500 m and 5 m cells, mean
+  heights held, a 256 × 256 window in 0.6 s; straight grooves on level ground, gullies too even, the coast unmoved.
+
+**Planned** (`PLAN.md` part 6): five rounds, 24 steps. A: land brushes that fit, the last stroke live, one flat map at
+any size with the size change mended, towns drawn by size. B: the net, the builder, the Town tool, ground works,
+rebuilding. C: finer ground, small shapes, extending, more land brushes, waters. D: depth. E: eras, worn by water,
+the countryside. Named for `max`: A4 (the town's look) and B2 (the builder's core).
+
+**The user's decisions** (part 7): the order; the land's small shapes ("way 3" of 22 December, folded in); the first
+ways of building; the first looks; when to start and on which model. Recorded: a whole town from a template, dropped
+on 10 December (D387), is asked for on 28 December; it stays inside D387's tests (shown first, built on the user's word).

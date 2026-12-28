@@ -63,7 +63,7 @@ function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean, add: (
   // (What the bar has no room for just now is here.)
   const branches = store.world!.rows('branch').length > 0, bar = document.querySelector('.tl-head.full'), gone = (what: string) => !!bar && ((bar.querySelector(what) as HTMLElement | null)?.offsetWidth ?? 0) < 24;
   const folded: MenuItem[] = [
-    ...(as && gone('.tl-as') ? [{ label: 'As the story', checked: !as.list, testId: 'timeline-as-story-menu', run: () => as.set(false) }, { label: 'As a list', checked: as.list, testId: 'timeline-as-list-menu', run: () => as.set(true) }] : []),
+    ...(as && gone('.tl-as') ? [{ label: 'As a timeline', checked: !as.list, testId: 'timeline-as-story-menu', run: () => as.set(false) }, { label: 'As a list', checked: as.list, testId: 'timeline-as-list-menu', run: () => as.set(true) }] : []),
     ...(gone('.tl-new') ? [{ label: 'New event', testId: 'timeline-new-menu', run: add }] : []),
     ...(gone('.tl-find') ? [{ label: 'Find an event…', shortcut: 'Ctrl+F', testId: 'timeline-find-menu', run: () => (bar!.querySelector('.tl-find') as HTMLInputElement).focus() }] : []),
     ...(gone('[data-testid="timeline-zoom-in"]') ? [{ label: 'Closer in', note: 'or the wheel', testId: 'timeline-zoom-in-menu', run: () => zoom(1 / 1.6) }, { label: 'Further out', testId: 'timeline-zoom-out-menu', run: () => zoom(1.6) }] : []),
@@ -83,9 +83,20 @@ function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean, add: (
     { label: 'Show the strip of changes', checked: strip.open, disabled: strip.short && !strip.open, why: 'Drag the timeline taller first', testId: 'timeline-strip', run: strip.toggle },
     { label: 'Name the other timelines under it', checked: store.timelineBranchRow, disabled: !branches, why: 'There is only one timeline', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
     'divider',
-    { label: 'As a chart ↗', note: 'in Presentation', testId: 'timeline-as-chart', run: () => store.setPage('charts') },
+    { label: 'As the story line', testId: 'timeline-as-chart', run: () => store.setPage('charts') },
     ...(full ? [] : playWayItems()), // (D9008, border moves: where Play has no ▾ of its own)
   ];
+}
+
+/** (D688, D10000) How the Timeline page has the events: the same switch in the bar over each. `set`: over the timeline itself, its own change between the first two. */
+export function Ways({ now, set }: { now: 'story' | 'list' | 'line'; set?: (list: boolean) => void }) {
+  const go = set ?? ((list: boolean) => { store.set({ timelineAs: list ? 'list' : 'story' }); store.setPage('timeline'); });
+  const way = (id: typeof now, name: string, title: string, run: () => void) => <button className={`small${now === id ? ' on' : ''}`} aria-pressed={now === id} onClick={() => { if (now !== id) run(); }} title={title} data-testid={`timeline-as-${id}`}>{name}</button>;
+  return <span className="tl-as"><span className="seg">
+    {way('story', 'Timeline', 'A row for each chapter: cards where there is room for them, then names, then marks', () => go(false))}
+    {way('list', 'List', 'A line for each event: its dates and the columns you choose, sorted as you like, changed in place', () => go(true))}
+    {way('line', 'Story line', 'The events as stops on a line, which parts where things happen at once and meets again', () => store.setPage('charts'))}
+  </span></span>;
 }
 
 /** (D688) The page's two arrangements, the story or a list; and what the ☰ has for them. */
@@ -100,10 +111,7 @@ export function Head({ full, w, head, events, span, found, only, setOnly, add, z
   useRoom(bar, w, full ? 11 : 0);
   const adding = s.pageNow() !== 'history' && <button className="small tl-new plan-hide" onClick={add} title="A new event at the date viewed, written in its place (Ctrl+E: in a window, with all its boxes); or double-click an empty place" data-testid="timeline-new">+ Event</button>;
   const finding = <FindEvent found={found} only={{ on: only, set: setOnly }} list={as?.list} />;
-  const ways = as && <span className="tl-as"><span className="seg">
-    <button className={`small${as.list ? '' : ' on'}`} aria-pressed={!as.list} onClick={() => as.set(false)} title="A row for each chapter: cards where there is room for them, then names, then marks" data-testid="timeline-as-story">Story</button>
-    <button className={`small${as.list ? ' on' : ''}`} aria-pressed={as.list} onClick={() => as.set(true)} title="A line for each event: its dates and the columns you choose, sorted as you like, changed in place" data-testid="timeline-as-list">List</button>
-  </span></span>;
+  const ways = as && <Ways now={as.list ? 'list' : 'story'} set={as.set} />;
   const zooming = <span className="seg">
     <button className="small icon-only" onClick={() => zoom(1.6)} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out"><Icon name="minus" /></button>
     <button className="small icon-only" onClick={() => zoom(1 / 1.6)} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in"><Icon name="plus" /></button>
