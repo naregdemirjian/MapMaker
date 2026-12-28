@@ -19,6 +19,7 @@ import { useTick } from './Jobs.tsx';
 import { anotherOne, buildNow, makePart, changePlan, dropPart, dropTown, namePart, NEW_TOWN, partName, partNow, pickWay, setTownTool, sketchDone, townBuilding, townNow, townStates, townTodo, wish, wishOfPart } from '../flat-town-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { Help } from './Help.tsx';
+import { GroundUnder } from './FlatTownGround.tsx';
 import { Icon } from './Icon.tsx';
 import { kindOptions, KindChooser } from './FlatKinds.tsx';
 import { LenField, UnitShort } from './LenInput.tsx';
@@ -116,6 +117,7 @@ function Chosen({ t, part }: { t: Town; part: string }) {
     </select></label>
     {DIALS.map((d) => <Dial key={`${t.id}.${part}.${d.id}`} d={d} value={q.dials[d.id]} onCommit={(v) => wish(part, (x) => ({ dials: { ...x.dials, [d.id]: v } }), `${d.name} of ${partName(t, part)}`)} />)}
     {rest && <MainRoads t={t} more={o.page === 'more'} all={o.page === 'more' || !t.parts.length} />}
+    {(rest || o.page === 'more') && <GroundUnder t={t} part={part} />}
     <div className="town-buttons">
       {(!rest || t.parts.length > 0) && <button className="small" disabled={busy || !state || (great && !!cityBuilding())} onClick={() => void buildNow(part)} title="Build this part alone, or again; everything outside it stays the very same" data-testid="town-build-part">Build it</button>}
       <button className="small" disabled={busy || !state} onClick={() => anotherOne(part)} title="The same way with another roll: other sizes, other empty plots, other bends" data-testid="town-another">Another one</button>
@@ -291,7 +293,7 @@ function Some({ t, part }: { t: Town; part: string }) {
   return <div className="town-group" data-testid="town-some"><Pattern t={t} part={part} />{r.buildings && <>{len('width', 'House width', 2, 400, 'A building\'s usual width along the street', 0.5)}<Storeys t={t} part={part} /></>}</div>;
 }
 
-const GROUPS = [['streets', 'Street pattern'], ['roads', 'Kinds of street'], ['buildings', 'Buildings'], ['kinds', 'Storeys and kinds']] as const;
+const GROUPS = [['streets', 'Street pattern'], ['roads', 'Kinds of street'], ['ground', 'Ground under it'], ['buildings', 'Buildings'], ['kinds', 'Storeys and kinds']] as const;
 /** Every number of a part's recipe, one group open at a time. */
 function AllNumbers({ t, part }: { t: Town; part: string }) {
   const [open, setOpen] = useState<(typeof GROUPS)[number][0] | ''>('streets'), { r, n, set, len, num } = useNumbers(t, part), s = useStore(), w = s.world!;
@@ -318,6 +320,7 @@ function AllNumbers({ t, part }: { t: Town; part: string }) {
           {len('fronts', 'Front to front', 0, 400, 'From the buildings on one side of a street to those on the other', 0.5)}
           {check('A square in the middle', !!r.square, 'The middle block is left open and paved', (v) => set({ square: v || undefined }), 'square')}
         </>}
+        {open === id && id === 'ground' && <GroundUnder t={t} part={part} steep />}
         {open === id && id === 'buildings' && <>
           {check('Buildings', r.buildings, 'Off: streets alone', (v) => set({ buildings: v }), 'buildings')}
           {r.buildings && <>
