@@ -7735,10 +7735,16 @@ try {
     await page.getByTestId('studio-history').click();
     assert.equal(await store('s.tool'), 'lasso');
     await page.getByTestId('tool-select').click();
-    // Presentation: three pages, Shots, Charts (D691) and Export, each its own layout.
+    // The story line is a view of the Timeline page (D10000), not of Presentation; that has two pages, Shots and Export, each its own layout.
+    await page.getByTestId('studio-present').click();
+    assert.equal(await page.getByTestId('present-page-charts').count(), 0);
     await h.goto('charts');
+    assert.equal(await store('s.studioNow()'), 'timeline');
     assert.equal(await store('s.pageNow()'), 'charts');
     await page.locator('[data-testid^="dock-stack-story-line"]').first().waitFor();
+    // (The Timeline opens on the one of its views last seen.)
+    await h.goto('timeline');
+    assert.equal(await store('s.pageNow()'), 'timeline');
     await h.goto('export');
     assert.equal(await store('s.mode'), 'present');
     assert.equal(await store('s.pageNow()'), 'export');
@@ -11461,7 +11467,7 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
-  await h.step('The charts (D691): the story as a line and as a timeline on Presentation\'s page Charts, a row for each chapter under the user\'s own periods; an event dragged into another row; in the list beneath the shots; saved as a drawing; undone', async () => {
+  await h.step('The story line (D691, D10000) on the Timeline page: as a line and as rows, a row for each chapter under the user\'s own periods; an event dragged into another row; fixed, all of it smaller and larger as one sheet; in the list under the Story; saved as a drawing; undone', async () => {
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     const chapter = (name: string) => page.evaluate((name) => { const w = (window as any).__mapmaker.store.world, e = w.all('event').find((x: any) => x.name === name); return w.all('event_group_member').filter((x: any) => x.event_id === e.id).map((x: any) => w.get('event_group', x.group_id).name).join(', ') as string; }, name);
     /** Where an event, or the middle of a chapter's row, stands on the chart, on the window. */
@@ -11487,9 +11493,8 @@ try {
     await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 8 }); await page.mouse.up();
     await page.getByTestId('period-box').waitFor();
     await page.keyboard.type('The wet years'); await page.keyboard.press('Enter'); await h.saved();
-    // Presentation's second page: the story as a line at first, then a timeline ready made, the periods over it.
-    await page.getByTestId('studio-present').click();
-    await page.getByTestId('present-page-charts').click();
+    // The page's third view: the story as a line at first, then a timeline ready made, the periods over it.
+    await page.getByTestId('timeline-as-line').click();
     await page.getByTestId('story-line').waitFor();
     assert.equal(await page.getByTestId('sl-years').count(), 0, 'a story line has no years over it');
     await page.getByTestId('chart-which').click(); await page.getByTestId('chart-ready').click(); await page.getByTestId('chart-ready-timeline').click(); await h.saved();
@@ -11519,13 +11524,24 @@ try {
     await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 12, { steps: 3 }); await page.mouse.move(x, down, { steps: 6 }); await page.mouse.up(); await h.saved();
     assert.equal(await chapter('The dam breaks'), 'The rebuilding');
     await h.screenshot('charts-timeline');
-    // In the list beneath the shots; saved as a drawing.
-    await page.evaluate(() => (window as any).__mapmaker.store.openList('shots'));
+    // Fixed: zoomed out, every event stays where it is on the sheet, none gathered, and all of it is seen smaller; adapting again, as before.
+    await page.getByTestId('story-seen-fixed').click();
+    const sheet = () => page.evaluate(() => { const l = (window as any).__mapmaker.store.storyLaid; return { scale: l.scale as number, stops: JSON.stringify(l.stops.map((x: any) => [x.id, x.kind, x.x0, x.y])) }; });
+    const near = await sheet();
+    await page.mouse.move(room.x + 600, room.y + 200);
+    for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 240); await page.waitForTimeout(80); }
+    const far = await sheet();
+    assert.ok(far.scale < near.scale * 0.6, `smaller: ${near.scale} to ${far.scale}`);
+    assert.equal(far.stops, near.stops, 'nothing moved on the sheet');
+    await page.getByTestId('story-seen-adapts').click();
+    // In the list under the Story; saved as a drawing.
+    await page.evaluate(() => (window as any).__mapmaker.store.openList('story'));
     assert.match(await page.getByTestId('chart-row-Timeline').innerText(), /Timeline by chapter/);
     await page.getByTestId('sd-export').click(); await page.getByTestId('sd-export-svg').click();
     await page.locator('.toast', { hasText: 'Timeline.svg' }).waitFor({ timeout: 30000 });
     for (let i = 0; i < 12 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await steps(), before);
+    await page.getByTestId('timeline-as-story').click();
     await page.getByTestId('studio-history').click();
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });

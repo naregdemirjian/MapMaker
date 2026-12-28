@@ -26,6 +26,7 @@ import { clearTouches, touchPieces } from './galaxy-touches.ts';
 import { armUniforms, cloudData, DEFAULT_APPEARANCE, innerOf, lastMeter, METER, meterLight, noiseLayers, noiseVolume, starData, streakWinding, volumeParams, type GalaxyAppearance, type VolumeParams } from './galaxy-content.ts';
 import { guessCosts, seedCosts, SLICE_AIM, SLICE_MOST, SliceCosts, sliceRows, sliceUnits, splitTime, type SliceKind } from './galaxy-slices.ts';
 import { Card6 } from './galaxy6-card.ts';
+import { LOST_MS } from './galaxy6-marks.ts';
 import { type About6, Final6, type FinalAsk6 } from './galaxy6-final.ts';
 import { Galaxy6, guessCosts6, type Kind6, type Parts6 } from './galaxy6-ready.ts';
 import { SHELF, View6 } from './galaxy6-view.ts';
@@ -310,7 +311,7 @@ interface SlicePart { kind: SliceKind; est: number; units: number; rows?: { acc:
  * The slices sent to the card in one frame (D900): which frame, when, their expected cost, their parts, the sync object
  * after them, who had one; when the card was seen to have done them (a fine timer looks every few ms).
  */
-interface Batch { tick: number; sent: number; spent: number; parts: SlicePart[]; fence: WebGLSync | null; served: Set<string>; done: number; aim: number; /** (D3011) What the page's own frame may have taken of its time. */ page?: number; /** (D3030) A program was used in it for the first time: nobody knows how long that takes. */ first?: boolean; /** (D3030) Look 6's: a sync object before its first draw; when its own work was last seen waiting, first seen begun, last seen under way. */ before?: WebGLSync | null; waited?: number; begun?: number; busy?: number }
+interface Batch { tick: number; sent: number; spent: number; parts: SlicePart[]; fence: WebGLSync | null; served: Set<string>; done: number; aim: number; /** (D3011) What the page's own frame may have taken of its time. */ page?: number; /** (D3030) A program was used in it for the first time: nobody knows how long that takes. */ first?: boolean; /** (D3030) Look 6's: a sync object before its first draw; when its own work was last seen waiting, first seen begun, last seen under way. */ before?: WebGLSync | null; waited?: number; begun?: number; busy?: number; /** (D3033) It was waited for with all the card had, and still not told of. */ awaited?: boolean; lost?: boolean }
 /** A picture's small copy: its samples, its glow, and the exposure its light calls for (read back without waiting). */
 interface Small { acc: Accumulator; glow: Target; tmp: Target; key: string; exposure: number; metered: number; fence: WebGLSync | null; pbo: WebGLBuffer | null; pending: string; blurred: number; got: number }
 
@@ -871,7 +872,7 @@ export class GalaxyVolume {
   private drawn(b: Batch, now: number): boolean {
     const gl = this.gl;
     if (!b.fence) { if (b.before) gl.deleteSync(b.before); b.before = null; return true; }
-    const st = b.done ? gl.ALREADY_SIGNALED : this.asked(b, now);
+    const st = b.lost ? gl.WAIT_FAILED : b.done ? gl.ALREADY_SIGNALED : this.asked(b, now);
     if (st === gl.TIMEOUT_EXPIRED) return false;
     const end = b.done || now, own = b.begun !== undefined, from = Math.max(b.sent, own ? b.waited ?? 0 : Math.min(this.ended, end)), next = this.batch;
     gl.deleteSync(b.fence); this.ended = end;
@@ -882,12 +883,14 @@ export class GalaxyVolume {
   }
   /** The state of a batch's sync object; (D3030) noted: when its own work was last seen waiting for its turn, first seen begun, and last seen under way. */
   private asked(b: Batch, now: number): number {
-    const gl = this.gl;
+    const gl = this.gl, late = now - b.sent > LOST_MS;
     if (b.before) {
-      if (gl.clientWaitSync(b.before, 0, 0) === gl.TIMEOUT_EXPIRED) { b.waited = now; return gl.TIMEOUT_EXPIRED; }
+      if (gl.clientWaitSync(b.before, 0, 0) === gl.TIMEOUT_EXPIRED && !late) { b.waited = now; return gl.TIMEOUT_EXPIRED; }
       gl.deleteSync(b.before); b.before = null; b.begun = now;
     }
-    const st = gl.clientWaitSync(b.fence!, 0, 0); if (st === gl.TIMEOUT_EXPIRED) b.busy = now;
+    const st = gl.clientWaitSync(b.fence!, 0, 0); if (st !== gl.TIMEOUT_EXPIRED) return st; b.busy = now;
+    // (D3033) So late a mark may be lost (galaxy6-marks.ts), and the galaxy's work stood still for good. All the card has is waited for once; one that is still not told of then is, and nothing is learned from it.
+    if (late) { if (b.awaited) { b.lost = true; return gl.WAIT_FAILED; } b.awaited = true; gl.finish(); }
     return st;
   }
   /**

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { applyStart, startById } from '../src/space/galaxy-starts.ts';
-import { birthsOf, type BirthGround, type Clusters6, type GasMap, PAST_AGES } from '../src/space/galaxy6-births.ts';
+import { birthsOf, type BirthGround, type Clusters6, expected, type GasMap, groupBorn, PAST_AGES } from '../src/space/galaxy6-births.ts';
 import { doJobs, type MakeJob } from '../src/space/galaxy6-card.ts';
 import { TABLE_N, flowsOf, warmLaw } from '../src/space/galaxy6-flow.ts';
 import { GROUND, foundation6 } from '../src/space/galaxy6-foundation.ts';
@@ -89,6 +89,20 @@ test('a dial changed a little moves few clusters', () => {
   const at = new Map<number, number>(); for (let i = 0; i < a.n; i++) at.set(a.key[i], i);
   let same = 0; for (let i = 0; i < b.n; i++) { const q = at.get(b.key[i]); if (q !== undefined && Math.hypot(a.x[q] - b.x[i], a.y[q] - b.y[i]) < 0.02) same++; }
   assert.ok(same / b.n > 0.97, `${((100 * same) / b.n).toFixed(1)} % stay where they were`);
+});
+
+test('chance alone heaps the young of a studio galaxy up as it falls, those too old to be seen one by one no more than sevenfold', () => {
+  const s = milkyWayPlan().s, t = small(128, () => 1), one = 128 * 70 + 100, g = { ...t.g, uneven: () => new Float32Array(128 * 128).map((_, c) => (c === one ? 2 : 0)) }, plain = { ...t.g, uneven: () => new Float32Array(128 * 128) };
+  const heaped = (group: number): number => { const a = expected(s, g, t.now, group), b = expected(s, plain, t.now, group), far = 128 * 60 + 90; return a[one] / b[one] / (a[far] / b[far]); };
+  const free = [0, 5, 9].map(heaped); assert.ok(free.every((v, i) => v > [40, 20, 9][i]), `by lot ${free}`);
+  s.births.mixed = 35; const now = [0, 4, 5, 9].map(heaped); near(now[0], free[0], 1e-9, 'the youngest'); assert.ok(now[1] > 20 && now[2] < Math.exp(2) && now[2] > 4 && now[3] < now[2] && now[3] > 3, `mixed ${now}`);
+  assert.equal(milkyWayPlan().s.births.mixed, undefined, 'the default Milky Way stays as it is');
+});
+
+test('what is born by the ends of a long bar goes round with it, and is drawn out along its way as it grows old', () => {
+  const s = milkyWayPlan().s, t = small(128, () => 1), spot = t.now.a.map((_, c) => (Math.hypot(((c % 128) + 0.5) / 3.2 - 20 - 7.5, (Math.floor(c / 128) + 0.5) / 3.2 - 20) < 0.5 ? 5 : 0)); s.births.clusters = 30000; s.births.bound = [7, 1];
+  const lie = (group: number): [number, number, number] => { const g = groupBorn(s, t.g, { n: 128, a: spot }, group), m = (a: Float32Array): number => a.reduce((x, v) => x + v, 0) / g.n, y = m(g.y), wide = (a: Float32Array, at: number): number => Math.sqrt(a.reduce((x, v) => x + (v - at) ** 2, 0) / g.n); return [y, wide(g.y, y), wide(g.x, m(g.x))]; };
+  const young = lie(1), old = lie(9); assert.ok(Math.abs(young[0]) < 0.3 && Math.abs(old[0]) < 0.5, `where they were born ${young[0]} ${old[0]}`); assert.ok(old[1] > 2 * young[1] && old[1] > 1.5 * old[2] && old[1] < 2.5, `along ${young[1]} ${old[1]}, across ${old[2]}`);
 });
 
 test('a cluster\'s light fades with age, and the fainter the stars drawn the more of it they hold', () => {

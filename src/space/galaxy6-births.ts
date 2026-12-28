@@ -89,6 +89,14 @@ export function expectedRinged(s: Make6, g: BirthGround, gas: GasMap, group: num
 }
 
 /**
+ * (D3034) Stars too old and faint to be seen one by one have mixed: chance alone heaps up no stretch of their births to
+ * more than some seven times the usual. One lucky stretch had a tenth of all that were born 35 to 55 million years ago,
+ * eleven times its share: a smooth blue patch with an edge, beside the arm, as if laid on with a brush. (By the logarithm
+ * of how much more is born there; the quick picture alike, galaxy6-soft.ts.)
+ */
+export const mixedIn = (s: Make6, group: number): boolean => s.births.mixed !== undefined && AGES[Math.min(group, AGES.length - 2)] >= s.births.mixed;
+const evened = (v: number): number => (v > 1 ? 2 - 1 / v : v);
+/**
  * How many clusters of a group are to be expected in each cell of its gas's map: star birth goes a little faster than the
  * gas is dense, and holds itself in: where much is born the gas is blown away, so no stretch of an arm outshines the
  * others by far. And where it goes on is left to chance on three sizes, a complex, a group of them, a stretch of an arm
@@ -104,11 +112,11 @@ export function expected(s: Make6, g: BirthGround, gas: GasMap, group: number): 
   }
   const broad = soften(w, few, (0.45 * few) / (2 * EXT));
   const apart = b.uneven * Math.max(1 - (AGES[group] + AGES[group + 1]) / 500, 0.6), top = b.hold * usually(broad), hold = broad.map((v, c) => 1 / Math.sqrt(1 + (v / (top * freely(s, (((c % few) + 0.5 - few / 2) * 2 * EXT) / few, ((Math.floor(c / few) + 0.5 - few / 2) * 2 * EXT) / few))) ** 2));
-  let sum = 0;
+  const mixed = mixedIn(s, group); let sum = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const c = j * n + i; if (!out[c]) continue;
-    const x = ((i + 0.5) / n) * 2 * EXT - EXT, y = ((j + 0.5) / n) * 2 * EXT - EXT;
-    sum += out[c] *= between(hold, few, x, y) * Math.exp(apart * un[at[j] * g.n + at[i]]);
+    const x = ((i + 0.5) / n) * 2 * EXT - EXT, y = ((j + 0.5) / n) * 2 * EXT - EXT, chance = apart * un[at[j] * g.n + at[i]];
+    sum += out[c] *= between(hold, few, x, y) * Math.exp(mixed ? evened(chance) : chance);
   }
   const many = manyIn(s, group) / (sum || 1);
   for (let c = 0; c < out.length; c++) out[c] *= many;
@@ -144,7 +152,8 @@ export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number):
         const x0 = (i + u(0)) * cell - EXT, y0 = (j + u(1)) * cell - EXT, a = Math.max(a0 + (a1 - a0) * u(2), 0.05), r = Math.hypot(x0, y0);
         const turn = V0 / Math.sqrt(r * r + RC * RC), own = Math.min(b.own * a, b.own / (1.414 * turn)), out = own * G(0), r2 = r + out;
         // (a ring's stay in it: it goes round as it is, and no pattern leaves them behind)
-        const rings = !!ring && ring[c] > 0 && u(4) < ring[c], moves = rings ? 0 : leaves(b.bound, r), th = Math.atan2(y0, x0) + moves * ((SPIN * b.cross) / (0.2 * Math.max(r, 2)) + b.pattern * between(wander, g.n, x0, y0) + 0.001 * G(1)) * a + (own * G(2) + ((SPIN * out * V0) / Math.max(r, 1)) * Math.min(a, b.shear)) / Math.max(r, 1e-6);
+        // (D3034: what goes round with a long bar is not drawn apart by the pattern, but by its own orbits, for as long as it is old: all of 300 million years in one place were a smooth blue egg)
+        const rings = !!ring && ring[c] > 0 && u(4) < ring[c], free = leaves(b.bound, r), moves = rings ? 0 : free, shear = b.shear * (rings ? 1 : 10 - 9 * free), th = Math.atan2(y0, x0) + moves * ((SPIN * b.cross) / (0.2 * Math.max(r, 2)) + b.pattern * between(wander, g.n, x0, y0) + 0.001 * G(1)) * a + (own * G(2) + ((SPIN * out * V0) / Math.max(r, 1)) * Math.min(a, shear)) / Math.max(r, 1e-6);
         o.x[n] = r2 * Math.cos(th); o.y[n] = r2 * Math.sin(th); o.age[n] = a; o.key[n] = k;
         o.mass[n] = (rings ? -1 : 1) / (1 - u(3) * (1 - 1 / (dense ? 1 + (b.heavy - 1) * lone(e[c] / dense) : b.heavy)));          // (below nothing: a ring's, for `gathered`)
         o.z[n] = between(g.height, g.n, o.x[n], o.y[n]) * Math.exp(-a / 60) + ((b.deeper ?? 1) * (0.012 + 0.0003 * a) + (b.high ? b.high * Math.exp(-((r / (1.6 * b.core)) ** 2)) : 0)) * G(3);

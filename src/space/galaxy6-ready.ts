@@ -6,7 +6,7 @@ import { freeLifted, type Lifted6, liftedOf, liftedRoom, liftJobs, metJobs, veil
 import { type Born6, type Fine6, hazeJobs, lightJob, makePrograms } from './galaxy6-make.ts';
 import { faintestYoung, farther } from './galaxy6-light.ts';
 import { Making6, type Staged6 } from './galaxy6-making.ts';
-import { Near6, nearPrograms, pieceWork } from './galaxy6-near.ts';
+import { Near6, nearPrograms } from './galaxy6-near.ts';
 import { addedJob, aroundJobs, atUsual, deepIn, emptyJob, type Eye6, eyeValues, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
@@ -37,11 +37,13 @@ export const SAMPLES = [[0, 0], [0.33, 0], [-0.165, 0.286], [-0.165, -0.286]] as
 const samplesOf = (n: number): ReadonlyArray<readonly [number, number]> => (n <= SAMPLES.length ? SAMPLES.slice(0, Math.max(n, 1)) : Array.from({ length: n }, (_, i) => { const r = 0.5 * Math.sqrt(i / (n - 1)), a = 2.39996 * i; return [r * Math.cos(a), r * Math.sin(a)] as const; }));
 
 /**
- * Close in, the finer pieces of the gas (galaxy6-near.ts): those of a view are to be made in this time at most (ms: on a
- * slower card they are coarser), never fewer than so many. How many magnitudes fainter stars a step of the zoom shows; the
- * most steps the haze is made anew for.
+ * Close in, the finer pieces of the gas (galaxy6-near.ts): without a graphics card a view has so many at most (each takes
+ * seconds there). With one it has as many as there is room for, however long they take (D3034): their number hung on how
+ * quick the card was held to be when the galaxy was got ready, and for a galaxy from this computer's store that was the
+ * first guess: 8 of 32, so that every map opened again had its finished dust twice as coarse close in. How many magnitudes
+ * fainter stars a step of the zoom shows; the most steps the haze is made anew for.
  */
-const PIECES_MS = 6000, PIECES_LEAST = 8, STEP_DEEPER = 5 * Math.log10(2), MOST_STEPS = 5;
+const PIECES_SOFT = 8, STEP_DEEPER = 5 * Math.log10(2), MOST_STEPS = 5;
 /** All there is for a view close in (`Ready6.far`). */
 export const ALL = 3;
 
@@ -79,12 +81,12 @@ export class Ready6 {
   near: Near6 | null; private mist: { step: number; pic: Pic; faintest: number } | null = null; private misting: { list: Jobs6; at: { n: number }; pic: Pic } | null = null;
   /** The gas above the layer being made, and its picture (some 100 MB). */
   private lifting: { list: Jobs6; at: { n: number } } | null = null; private body: Lifted6 | null = null; private veil: Lifted6 | null = null;
-  constructor(card: Card6, m: Staged6, s: Plan6['s'], fine: Fine6 | null, soft: boolean, ground: Kept6 | null, unit: (k: Kind6) => number) {
+  constructor(card: Card6, m: Staged6, s: Plan6['s'], fine: Fine6 | null, soft: boolean, ground: Kept6 | null) {
     const gl = card.gl, h = heldOf(m.made!, s);
     this.card = card; this.soft = soft; this.making = m; this.h = h; this.faint = !fine; this.s = s; this.ground = ground; if (fine) this.fine = fine; else this.veil = h.lifted = veilOf(card, s, h.gas);
     for (let n = h.gas.w / 2; n >= 256 && this.coarse.length < 3; n /= 2) this.coarse.push({ ...h, gas: card.pic(n, n, gl.RGBA16F, true) });
     this.sky = new Sky6(card, h.facts); this.near = m.made!.close && ground && fine?.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces, !!fine.wides) : null;
-    if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true, !!s.own, !!s.sheet.sway)]) card.ahead(vs, fs); }
+    if (this.near) { this.near.most = Math.min(soft ? PIECES_SOFT : this.near.room, this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true, !!s.own, !!s.sheet.sway)]) card.ahead(vs, fs); }
   }
   /** (D3030) All it is, to be kept on this computer; null: it has not all its pieces (yet), or is but a soft picture's. */
   get all6(): Whole6 | null { const wide = this.near?.kept ?? null; return this.faint || !this.ground || (this.near && !wide) ? null : { made: this.making.made!, ground: this.ground, wide, meter: this.meter }; }
@@ -303,7 +305,7 @@ export class Galaxy6 {
     if (this.making && !this.making.made) return parts;
     if (!this.ready) {
       if (lay) { j.have = lay.ground; if (this.keep) saved = { key: this.land, ground: lay.ground! }; }
-      const making = this.making!, r = new Ready6(this.card, making, this.plan.s, j.soft ? null : j.fine as Fine6, this.soft, j.have, unit); j.soft = null; this.ready = { r, jobs: [...r.jobs(lay?.meter ?? undefined), ...(lay?.wide && r.near ? r.near.take(lay.wide) : [])], at: { n: 0 } };
+      const making = this.making!, r = new Ready6(this.card, making, this.plan.s, j.soft ? null : j.fine as Fine6, this.soft, j.have); j.soft = null; this.ready = { r, jobs: [...r.jobs(lay?.meter ?? undefined), ...(lay?.wide && r.near ? r.near.take(lay.wide) : [])], at: { n: 0 } };
       this.times[`${j.name}Made`] = Math.round(performance.now() - this.t0);
       if (j.name !== 'soft' && this.keep && !this.card.gl.isContextLost() && saved?.key === this.land) { const births = { of: this.ground, born: making.made!.births }; if (j.name === 'whole') { saved.births = births; saved.draftBirths = saved.draftGround = undefined; } else saved.draftBirths = births; }
     }

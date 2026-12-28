@@ -3,6 +3,113 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3038 (28 December 2026): a galaxy's star systems are points of light where they crowd, no grey specks
+
+**Why.** Seen while judging the round heart (D3037): over the bright parts of a galaxy the map's small dots for star systems stood as grey rings, like dirt (known since 6c for round galaxies; plainest on a Retina screen). **Cause.** Where they crowd they are drawn half seen through (`systemsPlain`, D3015): a pale blue dot of 13 % over a shadow of 4 % is *darker* than a bright heart. **What** (`placeMark`, `galaxy-marks.ts`). A quiet one only adds its light to what lies behind it; from half strength on the dot with its shadow comes in, and at full strength (close in, the Star systems tool in hand, one that is chosen or belongs to a realm) it is what it was, to the letter; on a light sky too, where added light would not be seen. Every galaxy of the new look, moving and at rest, in the app and in what it exports.
+
+**Judged** (`d3038-1-points-of-light.jpg`): over five finished galaxies at three strengths and both kinds of screen; in the app an own galaxy along its bar and from above, 1,916 x 1,118. **Tried, not kept**: smaller and brighter points (white specks everywhere). The Milky Way too. **Checked.** Types, a test (`galaxy6-first-view.test.ts`), the galaxies' tests, the build.
+
+## D3037 (28 December 2026): from the side the heart is one round body, no dark notch over it
+
+**Why.** The user, 28 December: "You need to bring it back, and if it's quick, then improve it even more ... the appearance is the number 1 priority" (D3034). The plainest fault left in a whole galaxy, seen from low down: with the bar pointing at the viewer a dark notch stood over and under the heart, light to both sides of it; in *Big middle* from every side, like a butterfly.
+
+**Cause.** The middle is drawn from a map that tells for each place how much light stands there and how deep, one depth for all of it: the mean. A thin bar (180 parsecs) lies in a round body (900): along the bar's bright line, and at the heart's bright point, the mean is nearly the thin one's, so the round body was gone just where it is thickest.
+
+**What** (`layersOf`, `galaxy6-photo-glsl.ts`). From the mean depth it is worked out how much of the light is in the thin layer and how much in the round one, and each is drawn at its own depth: in the rays, in the stars drawn one by one, and by the same text in the moving view. The *Boxy* dial goes from this law to the one before (its bright body raised off the plane needs it: without, the peanut was a plain dome). Nothing is added: the same light, at the right height. From above nothing changes that one could see.
+
+**Judged** by eye, before and now (`d3037-1-round-heart.jpg`): in the app, finished, 1,916 x 1,118, an own galaxy and the Milky Way along the bar; quick pictures of these and seven kinds of the studio from two sides and more: better or the same everywhere. From above the Milky Way is the same (0.07 of 255 apart in the mean, 14 at most), so its own picture from above stays. The starts' small pictures are made again, each looked at large.
+
+**Tried, not kept.** The round layer raised as the bright one is, by the *Boxy* dial (a thin upright spike over the peanut's heart, seen along its bar); the raising left out where there is a bar (no peanut). The heart's own light at its own depth in the mean: a faint darker line over the middle of *Big middle*, 4 % deep.
+
+**Checked.** Types, the galaxies' tests (`test/galaxy6-heart.test.ts`: along the bar the light only falls away from the heart; by the one mean depth it does not), the build; in the app itself an own galaxy along its bar and from above, finished, 1,916 x 1,118; all 2,912 tests, with the moving view's work joined; on Apple's graphics, moving and finished (GitHub's Mac, run 52223822113), looked at closely: right. `MADE` is 4: finished galaxies kept on a computer are made anew once.
+
+## D3036 (28 December 2026): no galaxy stays coarse for ever: one hiccup no longer cuts the finishing into millions of slices
+
+**Why.** Found while proving D3035 on GitHub's Mac: 3 of 27 views at rest were not finished after five minutes. To the user such a galaxy simply looks worse than it should, and stays so (D3034).
+
+**Cause.** A finished picture is drawn in slices, and the app learns from each how much the card can do in one. One slice of two stars, the last of a list, took a tenth of a second (a card busy elsewhere, a program's first use): so a star was held to cost 50 ms, thousands of times too much. From then on each slice drew a single star, and a single one teaches nothing: four million slices to go. The same way every slice that waits 30 ms and more on a busy computer was held to be work, and they shrank without end. Since D3031 (the Windows installer of D12014; not the Mac app of D12013) more often than before.
+
+**What** (`galaxy6-view-costs.ts`). On a card: a slice with next to nothing in it, by the first cautious guesses, tells how long a slice waits (up to 80 ms, for 20), and may show a kind of work cheaper than thought, never dearer; no kind is held to be dearer than twenty times its first guess; and until the galaxy's own rays were seen, a ray counts at least a quarter of it, so that the slice after the empty sky is not far too long.
+
+**Measured** in a model with the Mac's own times (seconds a picture: the middle of all, one in twenty; the longest work in one slice; before → now):
+
+| The card | before | now |
+|---|---|---|
+| calm | 1.7, 2.0; 342 ms | 1.9, 2.0; 107 ms |
+| a hiccup now and then | 6 s, 16 of 120 never | 3.6, 6.4; 104 ms |
+| busy a second in three | 5 s, 56 of 120 never | 1.9, 2.9; 258 ms |
+| every slice up to 30 ms longer | 29, 42 | 3.0, 4.3 |
+| every slice 30 to 90 ms longer | never | 11, 17 |
+| twenty times as slow | 27, 28; 1.5 s | 21, 21; 1.3 s |
+
+**Tried, not kept**: letting go of a price that the next slice proves wrong (never stuck, but minutes on a busy card); a slice cut smaller that takes as long was waiting (no better); a longer memory of the dearest rays (hiccups last longer).
+
+**Proof.** `test/galaxy6-costs.test.ts` plays those cards (the rule before fails it). On GitHub's Mac (run 52213900414, an own galaxy, 3,832 x 2,236): 12 views, all finished; 2 to 11 s after the hand let go (far 2.3 to 6.4, close in 4.7 to 11.4); eight of them were seen a second time, six of those after the map was opened again: the same to the last bit.
+
+## D3035 (28 December 2026): close in, on a graphics card, the finished picture took its finest gas from other places
+
+**Why.** The user, 28 December: since the speed step the look "has gone down a bit. You need to bring it back" (D3034). So the finished pictures of the app before step 9 and of this one were drawn on GitHub's Mac and laid side by side. **Close in the new one was wrong** (`d3035-1-close-in.jpg`): thin dark cracks and red squiggles where nothing is, the true dust lanes smeared: 12 % of the points more than 8 of 255 off, 189 at most.
+
+**Cause.** Close in the gas is read from up to 32 finer pieces; one small table on the card told the rays which piece lies where. A finished picture is drawn in many parts, over many frames. Since step 9 (D3031) the app looks at two other views meanwhile, on a graphics card, to have their programs ready for the next movement (`rehearse`), and asked which pieces those would have: that wrote their table over the one in use. The parts drawn after it had the threads of other places. Every real card was hit, in every view close in, the Windows installer of D12014 too; not the Mac app of D12013. **Nobody saw it because without a card, as here and in all tests, that code never runs**; and on the Mac only moving pictures had been judged.
+
+**What.** Every set of pieces has a table for itself, written once (`Near6.close`; twelve are kept, the longest unused one is written anew). Nothing else of a picture changes.
+
+**Proof.** Here, with that asking played by hand between all frames of a close-up (958 x 560): the old code makes the same cracks and squiggles; the new one the same picture, to the last byte, as left alone. A test holds it (it fails with the code before). On GitHub's Mac (run 52209728495, the Milky Way, 3,832 x 2,236), against the picture of the version before step 9: close in 0.66 % of the points more than 8 of 255 off, 78 at most (finer threads: always 32 pieces now, D3034), with the fault 13.06 %, 189 at most; a little nearer than whole 0.08 %; from above and the side the same (1 and 13 at most, on hardly a point).
+
+**From it.** What is judged at rest is to be drawn on a real card too, not only here.
+
+## D3034 (28 December 2026): the look before and after the speed steps: one loss found and mended; no smooth blue patches
+
+**Why.** The user, 28 December: with the speed step "the appearance, aesthetic, beauty, and quality of the galaxies has gone down a bit. You need to bring it back, and if it's quick, then improve it even more ... the appearance is the number 1 priority above all else". (How a galaxy looks while it moves and just after: D3033.)
+
+**Compared.** Finished pictures of whole galaxies, 1,916 x 1,118, without a card: the Milky Way from three sides before step 9 (`c8b8186a`) and after it: the same to the byte; a galaxy by lot before both speed steps (`89604345`) and now: at most 2 of 255 apart, on 0.03 % of the points. The largest picture drawn was the same all along. On GitHub's Mac, through Metal, the Milky Way of `c8b8186a` beside this one: from above and from the side the same (at most 1 and 14 of 255, on hardly a point), a little nearer too. **Close in it was wrong: D3035.** (That was the loss the user saw; the one below is small.)
+
+**A smaller loss.** Close in, the gas is laid anew in finer pieces, 32 at most. On a card their number hung on how quick the card was held to be at the moment the galaxy was got ready. A galaxy that lies on this computer (every map opened a second time, D3030) is ready before anything is known of the card: 8 pieces, so its finished dust was half as fine in every view nearer than the first (at zoom 1.5 cells of a whole pixel for half of one; on a Retina screen two pixels for one). A newly made one hung on chance: GitHub's Mac came to 32 or 16. Now a card always lays all it has room for (without one 8, as before). Seen: little; the mean 1 of 255 at zoom 2.4, the finest detail 2.5 % weaker at one pixel a point.
+
+**Better than before: no smooth blue patches** (`d3034-1-blue-patches.jpg`; a fault known since D3030). Two causes, both among stars too old to be seen one by one:
+- *A lucky stretch.* Where stars are born is left to chance in stretches; one held a tenth of all that were born 35 to 55 million years ago, eleven times its share: a patch with an edge, as if laid on with a brush. Those older than 35 million years have mixed: no stretch gets more than some seven times the usual (`mixedIn`; the studio's quick picture alike).
+- *Beside a long bar* nothing was drawn apart by the pattern (D3030), so a patch of gas kept its births of 300 million years in one place: a smooth egg. They drift apart along their own orbits now, for as long as they are old, not for 20 million years.
+
+Judged at full size, finished, before and now: four galaxies by lot, Barred, Fleecy, Ragged dwarf, Starburst, Two bold arms: patches gone or torn, nothing else the worse. The default Milky Way is untouched. `MADE` is 3: finished galaxies kept on a computer are made anew once. The starts' small pictures are made again.
+
+**A test that did not see it.** What tells when `MADE` must be raised never looked at the clusters, which go to the card as lists: it does now.
+
+**Weighed, not done.** The finished picture at a Retina screen's full size (it is drawn at 0.7 of it, before the speed steps too): twice the time for what the eye hardly sees. More pieces than 32: memory. The oval that is left beside the bar of *Barred* is a true cloud of stars: softened, not gone.
+
+**Checked.** Types, all tests (2,885 of 2,887; the two are step 9's, under way), the build. In the app itself, in the test browser: an own galaxy (90210) at 1,916 x 1,118: finished, no blue patch, no error, opened again the same to the byte. The pictures judged are those the final code draws, to the byte. On the Mac: with D3035.
+
+## D3033 (28 December 2026): while it moves a galaxy looks as it does finished (step 9, second part)
+
+**Why.** The user, 27 December: "make it perfect, it needs to look exactly as it looks when fully rendered when moving the camera around"; 28 December: "the appearance is the number 1 priority above all else". So the look goes before the number of pictures a second: the finest picture a card can make some 30 times a second, of full size.
+
+**A moving frame against the finished picture of the same camera** (whole galaxies, 1,916 x 1,118, the finest pace; fine structure under some 3 pixels: how much there is of it, how alike it is; 1: the same. Two *finished* pictures whose rays only fall otherwise are alike 0.84 low and 0.76 from the side):
+
+| | before (D3031) | now |
+|---|---|---|
+| the Milky Way from above | 0.84, 0.87 | 0.99, 0.97 |
+| ... from low down (12 degrees) | 0.73, 0.44 | 0.97, 0.93 |
+| ... from the side (4 degrees) | 0.70, 0.44 | 0.94, 0.93 |
+| ... close in (zoom 2.4), from above; from low down | 0.78, 0.77 | 1.02, 0.97; 0.95, 0.83 |
+| the Sombrero, one like M51, the studio's, a big middle: from above | | 0.98 to 0.99, 0.97 each |
+| ... from low down and the side | | 0.87 to 0.96, 0.82 to 0.96 |
+| in a drag in the app on GitHub's Mac, a share of a small card: from above; low; moved sideways; close in | 0.80, 0.81; no like frame | 0.90, 0.90; 0.91, 0.89; 0.96, 0.95; 1.04, 0.87 |
+
+Pictures: `d3033-1-on-a-mac.jpg` (out of drags in the app), `d3033-2-other-galaxies.jpg`; how it is measured: `docs/research/galaxy-look/b9/README.md`.
+
+**What a moving frame was**: a formula for the light, a ray for every 24th to 64th pixel put right by the frames before, haze for the faintest stars, on GitHub's Mac 0.45 as large each way. **What it is**: made whole, each time, from the galaxy alone, by the finished picture's own rule. Nothing is carried over from the frames before, so nothing trails or swims.
+- *The dust* (`galaxy6-live-light.ts`): a ray straight to it for every pixel; close in as far apart as the galaxy itself is fine there. *The light*, which is smooth, is gathered beforehand by few rays, at seven places along the way, each put before or behind the dust. *The gas that stands up* off the disc has rays of its own. From the side, rays and light stand close up and down and wide across: twice as alike for the same work.
+- *The stars*: up to two million one by one, each behind its own dust, at the height the disc has there; the faintest out of a picture of them laid anew as the view goes, a piece beside each frame, and so the finer pieces of a close view. The far stars do not fade any more while the view turns.
+- *The pace* (`galaxy6-live-pace.ts`): six of the nine are of full size, and the rays that make the dust sharp are saved on last; a smaller picture only after full size was tried in a movement and was too slow (without a graphics card the coarsest at once, as before). A frame's time is the galaxy's part and what the page has of every frame: before, GitHub's Mac, whose page takes 10 to 20 ms, was given ever smaller pictures for time that could not be won so. How fast a card is is told once it is awake and has nothing else to do (asleep it looked four to thirty times too slow there, and timed right after a frame of another kind three times too quick: ten pictures a second), and by the better part of the last forty frames: a slow moment changes nothing.
+- *Apple's cards*: one word in a program (a test whether a number is one) had them do all its arithmetic the slow way. It is told by the number's bits now; a test keeps the word out. *Nothing waits for ever*: every mark set on the card has a limit (`galaxy6-marks.ts`).
+
+**Tried, not kept.** The heart in a program of its own. Rays wider apart in whole views (the dust turns to blots). The dust between two rays told by the maps from low down. More looks along a ray at the gas that stands up (stronger threads, no more alike). The pace judged by the middle one of five frames (it went to and fro), or by trying a coarser one out (chance crept in).
+
+**At rest nothing changed**: seven galaxies in three views each are, to the byte, what the code before this step makes with the parent session's D3034 to D3037 put in (those change the finished picture, this does not).
+
+**Checked.** Types; all 2,915 Node tests; the build; 23 parts of the browser test, with the last code drag, moving, lively, final, studio and shots. *GitHub's Mac* (run 52239389407): a finished galaxy moves at full size nearly all the way (not in the first turn from the side on a Retina screen), 20 to 40 pictures of it a second, on a Retina screen 16 to 35 (the page 37 to 60); let go, as large as at rest within 0.2 s, whole and sharp after 0.5 to 2.1 s, finished after 1.1 to 5.6 s. *Windows* (run 52232637628, no graphics card there): all 116 programs right, at most 16 pictures each, 32 s for all; held too slow for whole frames in the first second, moving as before.
+
+**Not good enough, said plainly.** GitHub's small Mac does not have 30 pictures a second everywhere at full size: from low down, the side and on a Retina screen a frame takes 28 to 42 ms, and now and then a tenth of a second. Low down and from the side it is a little softer there than finished (paces 2 to 5: the finest dust 0.7 to 0.9 alike, from the side a little streaky), and the light a twentieth too strong. A card timed wrongly all the same is put right by the movement itself only to some 20 a second. The hard white flecks the parent session found in thick dust in the finished picture are in the moving one too, by the same rule. Not known: the user's own Mac, a real Windows card.
+
 ## D3032 (27 December 2026): no white dots in a galaxy's heart on Apple's cards
 
 **Why.** Found by step 9 on GitHub's Mac: the finished picture from the side had a few white dots in the very middle, before that step too. **Cause.** The disc's warp asks for the angle of every place, and the exact middle has none: Apple's

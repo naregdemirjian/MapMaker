@@ -4,7 +4,7 @@
 // by its dust. How many and how bright: by the real sky's counts for a galaxy 60 million parsecs off.
 import type { Card6, Pic } from './galaxy6-card.ts';
 import { small6 } from './galaxy6-light.ts';
-import { between } from './galaxy6-live-glsl.ts';
+import { between, changed } from './galaxy6-live-glsl.ts';
 import { gauss, uni } from './galaxy6-lots.ts';
 import { middleOf, type Eye6, type Facts6, type PhotoJob } from './galaxy6-photo.ts';
 import { PLAIN_PRINT, type Print6 } from './galaxy6-print.ts';
@@ -99,7 +99,7 @@ void main() {
   gl_Position = vec4((a_at.xy + v_p * u_big) / (0.5 * u_size) - 1.0, 0.0, 1.0);
 }`;
 /** The things in the sky, each with the lens's own softness (0.38 of a pixel) in it. */
-const SKY_FS = `#version 300 es
+export const SKY_FS = `#version 300 es
 precision highp float; precision highp int;
 flat in vec4 v_shape, v_light; flat in int v_kind; in vec2 v_p; uniform sampler2D u_through; uniform float u_gain; out vec4 o;
 vec3 galaxy(vec2 p) {
@@ -133,8 +133,10 @@ const nameOf = (s: ReturnType<typeof skyOf>): string => `${s.lot} ${s.stars}`;
 export const skyKnown = (s: ReturnType<typeof skyOf>): boolean => lastly.of === nameOf(s);
 export function skyGiven(s: ReturnType<typeof skyOf>, D: Float32Array): void { if (!skyKnown(s)) { lastly.of = nameOf(s); lastly.D = D; } }
 
-/** (D3031) The same before a moving view's few rays. */
-export const SKY_FEW_FS = between(SKY_FS);
+/** (D3033) The same for a moving view: the lens's softness by nine looks only where a galaxy's light changes from pixel to pixel, at its middle and across a thin disc; beyond that by one, which tells the same there: a third of the time. */
+export const SKY_SWIFT_FS = changed(SKY_FS, ['  else {\n    for (int j', '  else if (r2 > 10.0 && (v_shape.x * v_shape.y > 2.0 || abs(p.y * cos(v_shape.z) - p.x * sin(v_shape.z)) > 2.5)) c = v_light.x * galaxy(p);\n  else {\n    for (int j']);
+/** (D3031) And before its few rays. */
+export const SKY_FEW_FS = between(SKY_SWIFT_FS);
 /** The sky of one galaxy: its directions once, and what of it is in a view, drawn into a picture (added to what is there). */
 export class Sky6 {
   private card: Card6; private of: Pick<Facts6, 'lot' | 'print' | 'unit'>; private D: Float32Array | null = null; private box: WebGLBuffer; private hand: WebGLVertexArrayObject;
@@ -147,14 +149,14 @@ export class Sky6 {
     for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 4 * SKY_NUMBERS, 16 * k); gl.vertexAttribDivisor(k, 1); }
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
-  /** `through`: what the galaxy's dust leaves of the light behind it (the rays' second picture); `gain`: how strong the sky is; `big`: how large a pixel of the finished picture is in this one (a picture of fewer pixels, to be brought up). `few`: `through` is that of rays so many pixels apart, the first at that place (a moving view's, D3031). */
-  draw(e: Eye6, through: Pic, gain: number, into: Pic, big = 1, few: readonly [number, number, number, number] | null = null): PhotoJob {
-    const gl = this.card.gl;
+  /** `through`: what the galaxy's dust leaves of the light behind it (the rays' second picture); `gain`: how strong the sky is; `big`: how large a pixel of the finished picture is in this one (a picture of fewer pixels, to be brought up). `few`: `through` is that of rays so many pixels apart, the first at that place (a moving view's, D3031); `moves`: such a view's, seen from above. */
+  draw(e: Eye6, through: Pic, gain: number, into: Pic, big = 1, few: readonly [number, number, number, number] | null = null, moves = false): PhotoJob {
+    const gl = this.card.gl, fs = few ? SKY_FEW_FS : moves ? SKY_SWIFT_FS : SKY_FS;
     return {
-      kind: 'sky', units: 1, step: 1, weight: 1, ready: () => this.card.ahead(SKY_VS, few ? SKY_FEW_FS : SKY_FS),
+      kind: 'sky', units: 1, step: 1, weight: 1, ready: () => this.card.ahead(SKY_VS, fs),
       draw: () => {
         if (e.chart) return;
-        const p = this.card.program(SKY_VS, few ? SKY_FEW_FS : SKY_FS), { lot, print, unit } = this.of, sky = skyOf(lot, print), of = nameOf(sky), view = [of, eyeKey(e), e.sky ?? 1, big, print.front, print.far, unit].join();
+        const p = this.card.program(SKY_VS, fs), { lot, print, unit } = this.of, sky = skyOf(lot, print), of = nameOf(sky), view = [of, eyeKey(e), e.sky ?? 1, big, print.front, print.far, unit].join();
         if (!this.D) { if (!skyKnown(sky)) skyGiven(sky, skyDirections(lot, FAR_GALAXIES, sky.stars)); this.D = lastly.D!; }
         if (lastly.view !== view) { lastly.a = new Float32Array(skyInView(this.D, lot, e, FAR_GALAXIES, big, print, unit)); lastly.view = view; }
         const a = lastly.a!;

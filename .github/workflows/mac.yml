@@ -15,15 +15,15 @@ on:
       check:
         description: "What to run: everything and the installers; or only the new galaxies through Metal, timed: how they move, or (galaxy-made) how they are made"
         type: choice
-        options: [everything, galaxy, galaxy-made]
+        options: [everything, galaxy, galaxy-made, galaxy-rest]
         default: everything
 
 concurrency:
-  group: mac-${{ github.ref }}
+  group: mac-${{ github.ref }}${{ inputs.check == 'galaxy-rest' && '-rest' || '' }}
   cancel-in-progress: true
 
 jobs:
-  # (D3031) How the new galaxies move, on the Mac's own graphics (Metal), and how they did before that step: a quarter of an hour.
+  # (D3031, D3033) How the new galaxies move, on the Mac's own graphics (Metal), with one pixel and with two to a point: a quarter of an hour.
   galaxy:
     if: github.event_name == 'workflow_dispatch' && inputs.check == 'galaxy'
     runs-on: macos-latest
@@ -39,13 +39,14 @@ jobs:
       - name: Build
         run: node scripts/build.mjs
       - name: The galaxy moved with the mouse in the app
-        timeout-minutes: 8
+        timeout-minutes: 9
         run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page above,low,side,close,moved,wheel,shots,studio
         env:
           B9_ANGLE: metal
+          B9_KEEP: 40
       - name: The same with two pixels to a point (Retina)
         if: ${{ !cancelled() }}
-        timeout-minutes: 8
+        timeout-minutes: 9
         run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page-2 above,low,side,close,moved,wheel,shots,studio
         env:
           B9_ANGLE: metal
@@ -57,13 +58,58 @@ jobs:
         run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/moving.ts e2e/output/b9-holes new,new2,milkyway low,side whole 1916x1118
         env:
           B9_ANGLE: metal
-          B9_QUICK: -9
+          B9_QUICK: -3
           B9_HOLES: 60
       - name: Keep the times and the pictures
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: The new galaxies moving, through Metal (Mac)
+          path: e2e/output/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # (D3034, D3035) Galaxies in the same views as they stand on the screen, at rest and after the hand let go: with a moving view's work beside them and without, seen twice, and opened again: always the same picture. One of them as the app
+  # before step 9 drew it too (the Milky Way so: run 52200600215). Side by side, some ten minutes.
+  galaxy-rest:
+    if: github.event_name == 'workflow_dispatch' && inputs.check == 'galaxy-rest'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # (more of them: dpr 1 or 2, `alone: 1` the views once more without a moving view's work, `from:` an older version. GitHub has two Macs for us at a time, and takes a job off that waits a quarter of an hour)
+          - { name: now-1, of: milkyway, dpr: 1, see: 'above,side,nearer,close,side,close,nearer,close', alone: 0, again: 1 }
+          - { name: own-2, of: 1234, dpr: 2, see: 'above,side,nearer,close,side,close', alone: 0, again: 1 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install packages
+        run: npm ci
+      - name: Build it as it is now, or as it was then
+        run: |
+          mkdir -p ../then
+          if [ -n "${{ matrix.from }}" ]; then git worktree add ../then/app ${{ matrix.from }}; ln -s "$PWD/node_modules" ../then/app/node_modules; mkdir -p ../then/app/docs/research/galaxy-look/b9; cp docs/research/galaxy-look/b9/rest.ts ../then/app/docs/research/galaxy-look/b9/; else ln -s "$PWD" ../then/app; fi
+          cd ../then/app && node scripts/build.mjs
+      - name: Its views at rest
+        timeout-minutes: 32
+        run: cd ../then/app && node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/rest.ts "$GITHUB_WORKSPACE/e2e/output/b9-rest-${{ matrix.name }}" ${{ matrix.of }} ${{ matrix.see }}
+        env:
+          B9_ANGLE: metal
+          B9_DPR: ${{ matrix.dpr }}
+          B9_TRUE: ${{ matrix.alone }}
+          B9_AGAIN: ${{ matrix.again }}
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: The galaxies at rest (${{ matrix.name }})
           path: e2e/output/
           if-no-files-found: ignore
           retention-days: 14
