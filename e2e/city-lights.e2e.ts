@@ -123,7 +123,8 @@ try {
     await page.getByTestId('globe-open-lights').click();
     assert.equal((await globe()).land, 0, 'the land is seen no further than is kept');
     // (By day, opened and closed again: the hour and the look are as they were.)
-    await page.evaluate(() => { const g = (window as any).__globe; for (let k = 0; k < 24 && g.sunHigh() < 20; k++) g.set({ time: g.settings.time + 3600000 }); });
+    // (The app told the hour too, as when its clock runs: it is what it goes back to.)
+    await page.evaluate(() => { const g = (window as any).__globe; for (let k = 0; k < 24 && g.sunHigh() < 20; k++) g.set({ time: g.settings.time + 3600000 }); g.o.onTimeChange(g.settings.time); });
     const day = await globe();
     await page.getByTestId('globe-open-lights').click();
     await until('night', globe, (g) => g.sun < -8);
