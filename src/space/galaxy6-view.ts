@@ -13,7 +13,7 @@ import { AROUND_PROGRAM } from './galaxy6-around.ts';
 import type { Going6 } from './galaxy6-live-stars.ts';
 import { aroundJobs, deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf, type Left6, longLens, type Look6, palePrograms, perPixel, type PhotoJob, type PhotoKind, photoPrograms, raysJob, showsLifted } from './galaxy6-photo.ts';
 import { SAME_FS, WHOLE_VS } from './galaxy6-photo-glsl.ts';
-import { aheadOf, Live6, liveKind, livePrograms, starsOf } from './galaxy6-live.ts';
+import { aheadOf, finePrograms, Live6, liveKind, livePrograms, starsOf } from './galaxy6-live.ts';
 import { costOf, type Pace6, PACES, Pacer6, Way6 } from './galaxy6-live-pace.ts';
 import { done6, LOST_MS, mark6, told6 } from './galaxy6-marks.ts';
 import { allOf, between6, hasAll, netPrograms, Nets6, sameView, within } from './galaxy6-net.ts';
@@ -472,10 +472,10 @@ export class View6 {
   /** What a frame of such a view counts at each pace. */
   private counted(r: Ready6, e: Eye6): (k: number) => number { const stars = r.faint ? 0 : r.lists.of(e)?.many ?? 0, side = showsLifted(e); return (k) => costOf(e, PACES[k], stars, side); }
   private kindOf(r: Ready6, e: Eye6): { kind: string; h: Held6; side: boolean; lifted: 'moving' | null } { const h = r.heldFor(e, perPixel(e), r.h), side = showsLifted(e), lifted = side && h.lifted ? 'moving' : null; return { kind: `${r.faint} ${liveKind(h, side, lifted)}`, h, side, lifted }; }
-  /** Whether the programs for such a view are there (asked for now, if they were not). */
-  private ready(r: Ready6, e: Eye6): boolean {
-    const { kind, h, side, lifted } = this.kindOf(r, e); let all = this.can.get(kind); if (!all) this.can.set(kind, (all = livePrograms(h, side, lifted, !r.faint)));
-    if (all.length) { all = all.filter(([vs, fs]) => !this.card.ahead(vs, fs)); this.can.set(kind, all); } return !all.length;
+  /** Whether the programs for such a view are there (asked for now, if they were not); `fine`: those of its finest frames too, which no movement waits for. */
+  private ready(r: Ready6, e: Eye6, fine = false): boolean {
+    const { kind, h, side, lifted } = this.kindOf(r, e), of = fine ? `finely ${kind}` : kind; let all = this.can.get(of); if (!all) this.can.set(of, (all = fine && !r.faint ? finePrograms(h, side, lifted) : livePrograms(h, side, lifted, !r.faint)));
+    if (all.length) { all = all.filter(([vs, fs]) => !this.card.ahead(vs, fs)); this.can.set(of, all); } return !all.length;
   }
   /** The programs each kind of a moving view still waits for. */
   private can = new Map<string, ReadonlyArray<readonly [string, string]>>();
@@ -504,7 +504,7 @@ export class View6 {
   private gasNext = false;
   /**
    * (D3031) What a card is to have done once before anything moves, at rest, in small pictures nobody sees. It lays a program out only as it is first drawn with, for as long as several frames: so, as soon as they are
-   * there, those for the view of now; then that view is drawn twice, coarsely, to learn how fast the card is, and whether whole frames are for it at all; and once the stars are in lists and the gas above the layer is
+   * there, those for the view of now; then that view is drawn twice, coarsely, to learn how fast the card is, and whether whole frames are for it at all, and once more as finely as it should manage; and once the stars are in lists and the gas above the layer is
    * there, the programs for a view from above and from the side: as near as this one, which asks for the finer pieces or not. Of the finished galaxy it is drawn twice once more, and a card found too slow is asked again.
    */
   private rehearse(): void {
@@ -513,10 +513,10 @@ export class View6 {
     const whole = g.whole && !g.next && !r.faint && this.listing(r, w), free = !this.asked6, slow = free && pacer.hopeless(this.counted(r, eye)(PACES.length - 1)), asks = free && pacer.asks(whole), left = slow ? [] : [50, 4].map((lat) => small(lat)).filter((e) => !this.known.has(this.kindOf(r, e).kind));
     if (!asks && !left.length) { if (slow || (free && pacer.asks(true))) again(Math.max(pacer.asksIn, READY_MS)); return; }
     let idle = false; if (this.laidOut) { if (!done6(gl, this.laidOut)) return again(); idle = told6(gl, this.laidOut); gl.deleteSync(this.laidOut); this.laidOut = null; }
-    if (!(asks ? [eye] : left).map((e) => this.ready(r, e)).every((x) => x) || !this.still || this.job || g.lent || (this.way?.many() ?? 0) > 0 || (!asks && (!this.listing(r, w) || (!r.faint && !r.h.lifted)))) return again();
+    if (!(asks ? [eye] : left).map((e) => this.ready(r, e, true)).every((x) => x) || !this.still || this.job || g.lent || (this.way?.many() ?? 0) > 0 || (!asks && (!this.listing(r, w) || (!r.faint && !r.h.lifted)))) return again();
     const draw = (e: Eye6, pace: Pace6): void => { const trial = new Live6(card), pic = card.pic(e.width, e.height, gl.RGBA8, true); for (const j of trial.frame(r, { eye: e, look: w.look, dials: w.dials, sky: 1 }, pace, SIXTIETH, pic, true)) j.draw(0, j.units); trial.free(); card.free(pic); };
     const own = `now ${this.kindOf(r, eye).kind}`, first = asks ? (this.known.has(own) ? [] : [small()]) : left;
-    if (first.length) { for (const e of first) draw(e, { ...PACES[2], stars: 2e5 }); if (asks) this.known.add(own); else for (const e of left) this.known.add(this.kindOf(r, e).kind); }
+    if (first.length) { for (const e of first) for (const k of [0, 2]) draw(e, { ...PACES[k], stars: 2e5 }); if (asks) this.known.add(own); else for (const e of left) this.known.add(this.kindOf(r, e).kind); }
     // (timed is only a card that is known to have done all it had: Way6.sent)
     else if (idle) { const at = pacer.trial(this.counted(r, eye), whole), way = (this.way ??= new Way6(gl, pacer)), e = eyeAt(eye, PACES[at].scale), from = performance.now(); draw(e, PACES[at]); draw(e, PACES[at]); way.sent(-2 * this.counted(r, eye)(at), from, whole); this.leave(); return again(); }
     this.laidOut = mark6(gl); gl.flush(); this.leave(); return again(first.length ? READY_MS : EARLY_MS);

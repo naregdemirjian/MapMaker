@@ -206,7 +206,7 @@ out vec4 o; uniform sampler2D u_light; uniform vec4 u_few;${SMOOTHLY}
 void main() { o = max(smoothly(u_light, (gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5), 0.0); }`;
 
 /**
- * The stars too faint to be drawn one by one (galaxy6-live-stars.ts, Faint6): what they are more or less than the haze has of them, where the disc lies under each pixel (u_to: to that picture, shares of its sides), what is
+ * The stars too faint to be drawn one by one (galaxy6-live-stars.ts, Faint6): what they are more or less than the haze has of them, where the disc lies under each pixel (u_of, u_from: to that picture, shares of its sides), what is
  * behind the dust through as much of it as the frame has there. u_much: how much of it, as the view's pixels grow or shrink.
  */
 export const FAINT_FS = (side: boolean): string => `${PHOTO_HEAD}${WITHIN}
@@ -257,12 +257,13 @@ const cut = (src: string, from: string, to: string): string => { const i = src.i
 /** The smooth light alone, as if there were no dust, but for the heart's: how much of it a ray has met by each of the seven places, and in all (eight pictures one on another). */
 export const LIT_FS = changed(RAYS_FS, ['layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;', `layout(location = 0) out vec4 o_lit[8]; uniform float u_long;\n${NOUGHT}`], ['void main() {\n  o_light = vec4(0.0);', `${PLACES}${THIN}void main() {\n  o_light = vec4(0.0);`], ['  float lot = fract(float(h & 0xffffu) / 65536.0 + u_shift);', '  const float lot = 0.5;'], ['Sheet made(vec2 p, float h) {', BARE], LONGER, ['float cusp(vec3 p, vec3 q) {', 'float cusp(vec3 p, vec3 q) { return 0.0; }\nfloat cusp_(vec3 p, vec3 q) {'], ['    rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));\n', ''],
   ['  o_light = vec4(0.0); o_through = vec4(1.0);', '  vec4 o_light = vec4(0.0);'], ['  float b = dot(o, d), c = b * b', `  ${Array.from({ length: 8 }, (_, i) => `o_lit[${i}] = `).join('')}o_light;\n  float b = dot(o, d), c = b * b`],
-  ['  vec3 T = vec3(1.0), Y = vec3(0.0),', '  vec4 one; vec3 two; places(o, d, one, two); mat4 A1 = mat4(0.0); mat3x4 A2 = mat3x4(0.0);\n  vec3 T = vec3(1.0), Y = vec3(0.0),'], ['    L += W * j;', '    vec3 had = L + Y, young = Y; L += W * j;'],
-  ['    T = k0; t += ds; p = q;', '    { vec4 J = vec4(L + Y - had, dot(Y - young, vec3(1.0 / 3.0))); A1 += outerProduct(J, clamp((one - t) / ds, 0.0, 1.0)); A2 += outerProduct(J, clamp((two - t) / ds, 0.0, 1.0)); } T = k0; t += ds; p = q;'],
-  ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);', `  vec4 all = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); if (nought(all) || nought(A1[0] + A1[1]) || nought(A1[2] + A1[3]) || nought(A2[0] + A2[1]) || nought(A2[2])) return;\n  ${[0, 1, 2, 3].map((i) => `o_lit[${i}] = A1[${i}];`).join(' ')} ${[0, 1, 2].map((i) => `o_lit[${i + 4}] = A2[${i}];`).join(' ')} o_lit[7] = all; { vec2 x = o.xy + one.w * d.xy; o_lit[0].a = dot(thin(x, d.xy / max(abs(d.z), 0.05)), vec3(1.0 / 3.0)); if (nought(o_lit[0])) o_lit[0].a = 0.0; }`]);
+  ['  vec3 T = vec3(1.0), Y = vec3(0.0),', '  vec4 met1; vec3 met2; places(o, d, met1, met2); mat4 A1 = mat4(0.0); mat3x4 A2 = mat3x4(0.0);\n  vec3 T = vec3(1.0), Y = vec3(0.0),'], ['    L += W * j;', '    vec3 had = L + Y, young = Y; L += W * j;'],
+  ['    T = k0; t += ds; p = q;', '    { vec4 J = vec4(L + Y - had, dot(Y - young, vec3(1.0 / 3.0))); A1 += outerProduct(J, clamp((met1 - t) / ds, 0.0, 1.0)); A2 += outerProduct(J, clamp((met2 - t) / ds, 0.0, 1.0)); } T = k0; t += ds; p = q;'],
+  ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);', `  vec4 all = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); if (nought(all) || nought(A1[0] + A1[1]) || nought(A1[2] + A1[3]) || nought(A2[0] + A2[1]) || nought(A2[2])) return;\n  ${[0, 1, 2, 3].map((i) => `o_lit[${i}] = A1[${i}];`).join(' ')} ${[0, 1, 2].map((i) => `o_lit[${i + 4}] = A2[${i}];`).join(' ')} o_lit[7] = all; { vec2 x = o.xy + met1.w * d.xy; o_lit[0].a = dot(thin(x, d.xy / max(abs(d.z), 0.05)), vec3(1.0 / 3.0)); if (nought(o_lit[0])) o_lit[0].a = 0.0; }`]);
 /**
  * From the side: a ray through the dust alone, many of them, close to one another: step by step as one at rest goes, the smooth light looked up between the few of LIT_FS (u_lay: where among them a pixel lies). Its light (its last
- * number: all the dust on its way), what is left of the light behind it all, how much dust it had met by four places and by four more (KNOTS). u_pixel: how wide a pixel of the view is.
+ * number: the young stars' share), what is left of the light behind it all (its last: all the dust on its way), how much dust it had met by four places and by four more between them (KNOTS). u_pixel: how wide a pixel of the view is.
+ * (No `isnan` in it: on Apple's cards a program with one leaves out every short cut, and these rays took five to ten times as long.)
  */
 export const VEIL_FS = (flat: boolean): string => changed(`${PHOTO_HEAD}
 layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through; layout(location = 2) out vec4 o_before; layout(location = 3) out vec4 o_between;

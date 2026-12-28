@@ -134,8 +134,8 @@ export class Live6 {
     ];
   }
   private freeOwn(): void { const o = this.own; if (o) { this.card.free(o.points, o.through); o.tone.free(); } this.own = null; }
-  /** Whether the programs for rays through the dust from above are there; else they are begun (a card has seldom the time for such rays: no view waits for them). */
-  private may(h: Held6): boolean { return [...dustyPrograms(h, null), ...starPrograms(h, true), [WHOLE_VS, faintText(h, true)] as const, [SKY_VS, SKY_FEW_FS] as const, ...(h.facts.own?.around ? [[AROUND_PROGRAM[0], AROUND_FEW_FS] as const] : [])].map(([vs, fs]) => this.card.ahead(vs, fs)).every((ok) => ok); }
+  /** Whether the programs for rays through the dust from above are there; else they are begun (no view waits for them: the formula goes before). */
+  private may(h: Held6): boolean { return aboveFinely(h).map(([vs, fs]) => this.card.ahead(vs, fs)).every((ok) => ok); }
   free(): void { this.freeOwn(); this.letNext(); this.card.free(...Object.values(this.few).flatMap((f) => f.pics), this.flat?.pic); this.few = {}; this.flat = null; }
 }
 /** No star is drawn: the haze has all their light. */
@@ -155,9 +155,11 @@ const dustyPrograms = (h: Held6, lifted: 'moving' | null): Array<readonly [strin
 export const livePrograms = (h: Held6, side: boolean, lifted: 'moving' | null, stars = true): Array<readonly [string, string]> => [
   ...(side ? dustyPrograms(h, lifted) : [smoothText(h), faceText(h)].map((fs) => [WHOLE_VS, fs] as const)), ...(stars ? [...starPrograms(h, side), [WHOLE_VS, faintText(h, side)] as const] : []), ...(h.facts.own?.around ? [side ? [AROUND_PROGRAM[0], AROUND_FEW_FS] as const : AROUND_PROGRAM] : []), [SKY_VS, side ? SKY_FEW_FS : SKY_SWIFT_FS], ...swiftPrograms(),
 ];
+/** What rays through the dust ask for from above. */
+const aboveFinely = (h: Held6): Array<readonly [string, string]> => [...dustyPrograms(h, null), ...starPrograms(h, true), [WHOLE_VS, faintText(h, true)] as const, [SKY_VS, SKY_FEW_FS] as const, ...(h.facts.own?.around ? [[AROUND_PROGRAM[0], AROUND_FEW_FS] as const] : [])];
 /** What it reads the finer pieces themselves with, from near (till those are there a coarser map does). */
 const nearPrograms = (h: Held6, lifted: 'moving' | null): Array<readonly [string, string]> => [veilText(h, lifted, false), ...(lifted ? [] : TOLD_FS.map((fs) => faceText(h, fs)))].map((fs) => [WHOLE_VS, fs] as const);
 /** All it may ever ask for from this side: those, and the finer ones it goes over to once they are there. */
-export const finePrograms = (h: Held6, side: boolean, lifted: 'moving' | null): Array<readonly [string, string]> => [...livePrograms(h, side, lifted), ...(side ? [] : dustyPrograms(h, null)), ...(h.near ? nearPrograms(h, lifted) : [])];
+export const finePrograms = (h: Held6, side: boolean, lifted: 'moving' | null): Array<readonly [string, string]> => [...livePrograms(h, side, lifted), ...(side ? [] : aboveFinely(h)), ...(h.near ? nearPrograms(h, lifted) : [])];
 /** Those of a galaxy of this plan, before it is made: from afar and with its finer pieces, from above and from the side. */
 export const aheadOf = (s: Make6): Array<readonly [string, string]> => [null, {}].flatMap((near) => [true, false].flatMap((side) => finePrograms({ near, tint: s.tints?.list?.length ? {} : null, lifted: { high: 0, ...liftKind(s) }, facts: { unit: s.unit, own: s.own ?? null, sway: s.sheet.sway } } as unknown as Held6, side, side ? 'moving' : null)));
