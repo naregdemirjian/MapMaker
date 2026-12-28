@@ -131,7 +131,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   (the hand), `src/ui/components/FlatTownTemplate.tsx` (the panel); tests `flat-town-template.test.ts`,
   `flat-town-own.test.ts`; scripts `kit/t7-node.mts` (many plans on one sheet), `kit/t7.mjs` (in the app). Checked in
   the app, pictures `trials/T7/`. **From afar each part has the quiet tone of its way of building** (D8089, new maps only:
-  version 2 of the town drawing; `src/domain/flat-town-tone.ts`). **Next**: the joining.
+  version 2 of the town drawing; `src/domain/flat-town-tone.ts`). **Faults seen, not mended**: the list at the end of D8086 to D8089.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's

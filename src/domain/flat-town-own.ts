@@ -87,7 +87,7 @@ export function saveTemplate(world: World, spaceId: string, townId: string, name
   // (Steep hills left clear by a proposal are the land's, not the city's: the new land has its own.)
   const steepAt = (g: number[]) => { let s = 0, k = 0; L.fill(g, (i) => { s += L.slope[i]; k++; }); return k ? s / k : 0; };
   const plan: Kept = {
-    v: 1, across: Math.round(across), rings: at(t.rings), rest: restWish, parts: t.parts.map(({ keep: _p, ...p }) => { void _p; return { ...p, rings: at(p.rings) }; }), clear: at(t.clear.filter((g) => steepAt(g) < 25)), centre: !!t.centre,
+    v: 1, across: Math.round(across), rings: at(t.rings), rest: restWish, parts: t.parts.map((q) => { const { keep: _p, ...p } = q as TownPart & { keep?: unknown }; void _p; return { ...p, rings: at(p.rings) }; }), clear: at(t.clear.filter((g) => steepAt(g) < 25)), centre: !!t.centre,
     mains: t.mains, ...(t.layout ? { layout: { id: t.layout.id, numbers: t.layout.numbers, seed: t.layout.seed } } : {}), every: t.every, edge: t.edge, steep: Math.round(slopes[Math.floor(0.98 * slopes.length)] ?? 0), water: d.length ? { n: m, half: Math.round(half), d } : null,
   };
   return run(world, `Save ${n} as a template`, (tx) => {
