@@ -394,6 +394,28 @@ export function removePackedWhere(tx: Tx, spaceId: string, gone: (t: Thing) => b
   return n;
 }
 
+/**
+ * (D8048) Change the properties things in squares have in common (`patch` gives the new ones; null: they stay), without
+ * reading the things. `said`: only squares whose text has it. Returns of how many things they were changed.
+ */
+export function changeProps(tx: Tx, spaceId: string, patch: (props: Readonly<Record<string, unknown>>) => Record<string, unknown> | null, said = ''): number {
+  let n = 0;
+  for (const row of [...chunksOf(tx.world, spaceId)]) {
+    if (said && !row.data.includes(said)) continue;
+    let d: ChunkData;
+    try { d = JSON.parse(row.data) as ChunkData; } catch { continue; }
+    const to = d.P.map((p) => { const q = patch(JSON.parse(p) as Record<string, unknown>); return q ? JSON.stringify(q) : p; }), other = to.map((p, i) => p !== d.P[i]);
+    if (!other.includes(true)) continue;
+    const P: string[] = [], at = new Map<string, number>(), now = to.map((p) => { let k = at.get(p); if (k === undefined) at.set(p, (k = P.push(p) - 1)); return k; });
+    for (const a of d.t) { const k = a[3] as number; if (other[k]) n++; a[3] = now[k] ?? k; }
+    // (Whose the square is, as `write` has it.)
+    const { own: _own, ...h } = headOf(row), of = new Set(P.map((p) => { const q = JSON.parse(p) as Record<string, unknown>; return typeof q.fill === 'string' && q.locked !== true ? q.fill.slice(0, q.fill.indexOf('.')) : ''; }));
+    void _own;
+    tx.update('flat_chunk', { ...row, head: JSON.stringify(of.size === 1 && !of.has('') ? { ...h, own: [...of][0] } : h), data: JSON.stringify({ L: d.L, P, t: d.t } satisfies ChunkData) });
+  }
+  return n;
+}
+
 /** How many things a flat map keeps in squares: in all, on each layer, of each sort. */
 export function packedCounts(world: World, spaceId: string): { total: number; layers: Record<string, number>; sorts: Record<string, number> } {
   const out = { total: 0, layers: {} as Record<string, number>, sorts: {} as Record<string, number> };

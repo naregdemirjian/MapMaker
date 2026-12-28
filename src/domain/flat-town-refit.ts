@@ -21,6 +21,7 @@ import { bornInTown, keepMarks, marksOf, middleOf, placesShut, type HandMark } f
 import { changeTown, hashNumber, markOf, partedOf, townById, wishNow, wishOf, type Town, type TownWish } from './flat-town-plan.ts';
 import { inQuarters, windowOf, type CityFrame } from './flat-town-city.ts';
 import { keptDone, quartersFitted } from './flat-town-line.ts';
+import { Ground, heldGround, isKept, keptMarks, mostly } from './flat-town-keep.ts';
 
 type Box = [number, number, number, number];
 /** Things so far from a mark are looked at first, m; twice and four times as far where a block reaches farther. */
@@ -62,7 +63,9 @@ export function refitOf(world: World, spaceId: string, t: Town, marks: readonly 
 }
 function fit(world: World, spaceId: string, t: Town, marks: readonly HandMark[], far: number, last: boolean, out: Refit, o: { ok?: (t: Thing) => boolean; blocks?: boolean }): boolean {
   const f = flatOf(world.get('map_space', spaceId))!, great = inQuarters(t), parted = partedOf(t), mine = `${t.id}.`;
-  const free = (th: Thing) => typeof th.props.fill === 'string' && th.props.fill.startsWith(mine) && th.props.locked !== true && (o.ok?.(th) ?? true);
+  // (D8048) What is kept as it is is not fitted to anything.
+  const kept = keptMarks(t), heldAt = kept && new Ground(heldGround(t, () => parted)), held = (x: number, y: number) => !!heldAt && heldAt.at(x, y);
+  const free = (th: Thing) => typeof th.props.fill === 'string' && th.props.fill.startsWith(mine) && th.props.locked !== true && (o.ok?.(th) ?? true) && !(kept && (isKept(kept, th.props) || held(...middleOf(th.geom))));
   const lineMarks = marks.map((m) => (m.kind === 'line' || m.kind === 'gone' ? m.geom : shutRing(m.geom)));
   // The ground near the marks, and the squares it touches.
   const zone = new Set<number>(), rows = new Map<string, FlatChunkRow>(), n = Math.ceil(far / CELL);
@@ -140,6 +143,7 @@ function fit(world: World, spaceId: string, t: Town, marks: readonly HandMark[],
   marks.forEach((m, k) => { if (m.kind === 'building') return; const off = m.half + 3; walk(lineMarks[k], 8, (x, y, ux, uy) => { touch(x - uy * off, y + ux * off, m.kind === 'gone'); touch(x + uy * off, y - ux * off, m.kind === 'gone'); }); });
   // (Of a street that gave way, only along what is gone of it.)
   if (cutLines.length) { const left = new Lines([...pieces.values()].flat().map((geom) => ({ geom }))); for (const l of cutLines) walk(l.geom, 8, (x, y, ux, uy) => { if (!inArea(x, y) && !left.near(x, y, 1)) { touch(x - uy * 2, y + ux * 2, true); touch(x + uy * 2, y - ux * 2, true); } }); }
+  if (kept) for (const i of [...touched.keys()]) if (mostly(blocks[i].ring, held)) touched.delete(i);
   // (A block that runs out of the ground looked at may be cut by a street farther off: looked at again, wider.)
   if (!last && [...touched.keys()].some((i) => !blocks[i].ring.every((v, k) => k % 2 === 1 || zone.has(cellOf(v, blocks[i].ring[k + 1]))))) return false;
   if (o.blocks) { out.blocks = [...touched.keys()].map((i) => blocks[i].ring); return true; }
