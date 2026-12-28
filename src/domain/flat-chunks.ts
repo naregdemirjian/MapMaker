@@ -31,6 +31,8 @@ export interface ChunkHead {
   sorts: Record<string, number>;
   /** (D8052) How built it is, as a small picture (`flat-built.ts`); its main lines by kind, metres from its south-west corner; 1: something in it is gone in some year; the tallest height kept in it, m. A square written before has none of them: `builtOf` and `mainsOf` then read its things. */
   b?: string; m?: Record<string, number[][]>; g?: 1; h?: number;
+  /** (D8040) All in it was made by this one city and is still its own: nothing of it need be read to know what stands there of others. */
+  own?: string;
 }
 /** A square's things as written: the layers and the properties named once, then each thing in numbers. */
 interface ChunkData { L: string[]; P: string[]; t: Array<Array<number | string>> }
@@ -287,6 +289,7 @@ function write(spaceId: string, i: number, j: number, things: readonly Thing[], 
   const ys = new Set<number>();
   const ox = i * CHUNK_M, oy = j * CHUNK_M, t: Array<Array<number | string>> = [];
   const built = new Float32Array(BUILT_N * BUILT_N), mains: Record<string, number[][]> = {};
+  let own: string | undefined;
   for (const th of things) {
     let l = li.get(th.layer);
     if (l === undefined) { li.set(th.layer, (l = L.length)); L.push(th.layer); }
@@ -294,7 +297,7 @@ function write(spaceId: string, i: number, j: number, things: readonly Thing[], 
     if (p === undefined) {
       const text = JSON.stringify(th.props ?? {});
       p = pi.get(text);
-      if (p === undefined) { pi.set(text, (p = P.length)); P.push(text); }
+      if (p === undefined) { pi.set(text, (p = P.length)); P.push(text); const f = th.props?.fill, of = typeof f === 'string' && th.props.locked !== true ? f.slice(0, f.indexOf('.')) : ''; own = own === undefined || own === of ? of : ''; }
       seen.set(th.props, p);
     }
     const a: Array<number | string> = [Number(th.id.slice(th.id.indexOf('#') + 1)), Math.max(0, KINDS.indexOf(th.kind)), l, p, th.name || 0];
@@ -321,6 +324,7 @@ function write(spaceId: string, i: number, j: number, things: readonly Thing[], 
   head.b = packBuilt(built);
   if (Object.keys(mains).length) head.m = mains;
   if (ys.size) head.ys = [...ys].sort((p, q) => p - q);
+  if (own) head.own = own;
   head.box = head.box.map((v) => Math.round(v * 100) / 100) as ChunkHead['box'];
   return { id: chunkId(spaceId, i, j), space_id: spaceId, i, j, head: JSON.stringify(head), data: JSON.stringify({ L, P, t } satisfies ChunkData) };
 }

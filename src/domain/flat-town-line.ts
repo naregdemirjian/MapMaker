@@ -12,7 +12,7 @@ import { addThings, flatOf, layerFor, thingsOf, type NewThing, type Thing } from
 import { CHUNK_M, chunkId, chunksOf, headOf } from './flat-chunks.ts';
 import { simplify } from './flat-ground.ts';
 import { paintOf } from './flat-paint.ts';
-import { changeTown, FRAME, mainsKey, markOf, townById, type Town } from './flat-town-plan.ts';
+import { changeTown, FRAME, mainsKey, markOf, quartersRow as rowId, townById, type Town } from './flat-town-plan.ts';
 import { ringsBox, type Rings } from './flat-town-parts.ts';
 import { foreignIn, foreignOf, knowForeign, layAnew, quarterAsk, type CityAsk, type CityFrame, type CityLaid, type Quarter } from './flat-town-city.ts';
 import type { QuarterDone, QuarterJob } from './flat-town-job.ts';
@@ -24,7 +24,6 @@ export interface KeptFrame { on: CityLaid; quarters: Array<{ id: string; part: s
 /** The quarters that stand, each with what it was built from; other rolls asked for; squares still to be cleared. `run`: the build that wrote it. */
 export interface KeptDone { run: string; done: Record<string, string>; rolls: Record<string, number>; sweep: string[] }
 const spaceOf = (spaceId: string) => `${spaceId}#town`;
-const rowId = (spaceId: string, town: string, what: 'frame' | 'done') => `${spaceId}#town#${town}#${what}`;
 const parsed = new WeakMap<FlatChunkRow, unknown>();
 function read<T>(world: World, id: string): T | null {
   const row = world.get('flat_chunk', id);
@@ -39,8 +38,6 @@ function keep(tx: Tx, spaceId: string, town: string, what: 'frame' | 'done', v: 
   const id = rowId(spaceId, town, what), row = { id, space_id: spaceOf(spaceId), i: 0, j: what === 'frame' ? 0 : 1, head: '{"n":0,"next":1,"box":[0,0,0,0],"layers":{},"sorts":{}}', data: JSON.stringify(v) };
   if (tx.world.get('flat_chunk', id)) tx.update('flat_chunk', row); else tx.insert('flat_chunk', row);
 }
-/** Forget a city's quarters (it is taken out, or built in one go again). */
-export function forgetQuarters(tx: Tx, spaceId: string, town: string): void { for (const what of ['frame', 'done'] as const) tx.remove('flat_chunk', rowId(spaceId, town, what)); }
 
 /** What a quarter is built from, with the other roll asked for it. */
 export const keyOf = (q: Quarter, rolls: Record<string, number>): string => (rolls[q.id] ? `${q.key}:${rolls[q.id]}` : q.key);
@@ -52,13 +49,14 @@ export function quartersToDo(world: World, spaceId: string, town: string, frame:
 const thin = (g: readonly number[]) => simplify([...g, g[0], g[1]], 6).slice(0, -2).map(Math.round);
 // (A street's end goes a little past the quarter's edge, on to the middle of the main road.)
 const PAD = 30;
-const squaresOf = (spaceId: string, b: readonly number[]): string[] => { const out: string[] = []; for (let i = Math.floor((b[0] - PAD) / CHUNK_M); i <= Math.floor((b[2] + PAD) / CHUNK_M); i++) for (let j = Math.floor((b[1] - PAD) / CHUNK_M); j <= Math.floor((b[3] + PAD) / CHUNK_M); j++) out.push(chunkId(spaceId, i, j)); return out; };
+/** The squares a box touches. */
+export const squaresOf = (spaceId: string, b: readonly number[]): string[] => { const out: string[] = []; for (let i = Math.floor((b[0] - PAD) / CHUNK_M); i <= Math.floor((b[2] + PAD) / CHUNK_M); i++) for (let j = Math.floor((b[1] - PAD) / CHUNK_M); j <= Math.floor((b[3] + PAD) / CHUNK_M); j++) out.push(chunkId(spaceId, i, j)); return out; };
 
 /**
  * The first step of a build: the main roads on the map (each an ordinary road of its own, to be found again without
  * reading the squares), and the quarters written down. From here on the city is whole, its quarters still to come.
  */
-export function beginCity(world: World, spaceId: string, id: string, ask: CityAsk, frame: CityFrame, o: { run: string; anew?: boolean; ok?: (t: Thing) => boolean; onto?: (things: NewThing[]) => NewThing[]; /** Quarters to be built with another roll. */ again?: readonly string[] }): CommandResult<{ roads: number; todo: number }> {
+export function beginCity(world: World, spaceId: string, id: string, ask: CityAsk, frame: CityFrame, o: { run: string; anew?: boolean; ok?: (t: Thing) => boolean; onto?: (things: NewThing[]) => NewThing[]; /** Quarters to be built with another roll; and those to be built again as they are. */ again?: readonly string[]; redo?: readonly string[] }): CommandResult<{ roads: number; todo: number }> {
   const t = townById(world, spaceId, id);
   if (!t) throw new Error('That city is no longer there.');
   if (!frame.quarters.length) throw new Error(frame.note || 'Nothing would be built there: it is under water, or too small.');
@@ -70,7 +68,7 @@ export function beginCity(world: World, spaceId: string, id: string, ask: CityAs
   const diffs: CommandResult['diffs'] = [], rolls = { ...was.rolls };
   for (const q of o.again ?? []) rolls[q] = (rolls[q] ?? 0) + 1;
   for (const q of Object.keys(rolls)) if (!now.has(q)) delete rolls[q];
-  const keys = new Map(frame.quarters.map((q) => [q.id, keyOf(q, rolls)])), done = Object.fromEntries(Object.entries(was.done).filter(([q, k]) => keys.get(q) === k));
+  const keys = new Map(frame.quarters.map((q) => [q.id, keyOf(q, rolls)])), redo = new Set(o.redo ?? []), done = Object.fromEntries(Object.entries(was.done).filter(([q, k]) => keys.get(q) === k && !redo.has(q)));
   diffs.push(...run(world, label, (tx) => {
     for (const th of thingsOf(world, spaceId)) if (th.props.fill === mark && th.props.locked !== true && (o.ok?.(th) ?? true) && (anew || goes.has(th.id))) tx.remove('flat_thing', th.id);
     keep(tx, spaceId, id, 'frame', { on: { rings: ask.rings, parts: ask.parts }, quarters });
@@ -94,7 +92,7 @@ const HOLD_MS = 6000;
 export class CityLine {
   readonly spaceId: string; readonly town: string; readonly ask: CityAsk; readonly frame: CityFrame; readonly run: string;
   /** Asked for in this build; built and on the map. */
-  readonly all: number; built = 0;
+  readonly all: number; built = 0; private ground = 0;
   streets = 0; buildings = 0; metres = 0; area = 0; readonly notes = { stepsM: 0, droppedM: 0, overM: 0, steepest: 0 };
   private readonly todo = new Map<string, { q: Quarter; squares: string[]; x: number; y: number }>();
   private readonly doing = new Map<string, { q: Quarter; squares: string[]; x: number; y: number }>();
@@ -113,7 +111,7 @@ export class CityLine {
       this.keys.set(q.id, key);
       for (const s of squares) { const l = this.near.get(s); if (l) l.push(q.id); else this.near.set(s, [q.id]); }
       if (k.done[q.id] === key || o.only?.(q) === false) continue;
-      this.todo.set(q.id, { q, squares, x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 });
+      this.todo.set(q.id, { q, squares, x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 }); this.ground += q.area;
       for (const s of squares) this.touch.set(s, (this.touch.get(s) ?? 0) + 1);
     }
     this.all = this.todo.size; this.sweep = new Set(k.sweep);
@@ -123,6 +121,12 @@ export class CityLine {
   /** A quarter is finished that changed no square (all of it water, say): the next step says so. */
   get bare(): boolean { for (const l of this.left.values()) if (!l.size) return true; return false; }
   get waiting(): number { return this.todo.size + this.doing.size; }
+  /** How many quarters are built, those not on the map yet among them; the share of the ground that is. */
+  get finished(): number { return this.built + this.made.size; }
+  get share(): number { let a = this.area; for (const m of this.made.values()) a += m.area; return this.ground ? a / this.ground : 1; }
+  /** The quarters being built now. */
+  get now(): Quarter[] { return [...this.doing.values()].map((e) => e.q); }
+  waits(id: string): boolean { return this.todo.has(id); }
   private at(world: World, s: string): FlatChunkRow | null { const h = this.held.get(s); return h ? h.row : world.get('flat_chunk', s) ?? null; }
   /** A square changed by hand since it was read: what was held of it counts no more, and the quarters in it are built again. */
   private checked(world: World, s: string): void {
@@ -193,7 +197,8 @@ export class CityLine {
   /** Put squares on the map: one piece of the build. */
   step(world: World, squares: readonly string[]): CommandResult<number> {
     const t = townById(world, this.spaceId, this.town), k = keptDone(world, this.spaceId, this.town);
-    if (!t || k.run !== this.run) throw new Error('The build is no longer there.');
+    // (The build was taken back meanwhile: nothing more of it is put on the map.)
+    if (!t || k.run !== this.run) return { label: '', diffs: [], result: 0 };
     for (const s of squares) this.checked(world, s);
     const put = squares.filter((s) => this.held.has(s)), done = { ...k.done }, foreign = new Map(put.map((s) => { const r = world.get('flat_chunk', s); return [s, r ? foreignOf(r, this.town) : { lines: [], solids: [] }]; })), finished: string[] = [];
     for (const [q, left] of this.left) { for (const s of put) left.delete(s); if (!left.size) { finished.push(q); done[q] = this.keys.get(q)!; } }

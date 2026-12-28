@@ -5,9 +5,9 @@
 // The town's own streets come first: one on every seam between two parts, and main streets (to the middle, or as a
 // lattice). They belong to the town and stay when a part is built again. The ground between them is each part's;
 // side streets of both sides end on them at the same places as far as the two ways of building allow it.
-import { newId, type World } from '../world-model/world.ts';
+import { newId, type Tx, type World } from '../world-model/world.ts';
 import { run, type CommandResult } from './commands.ts';
-import { addThings, thingsIn, type NewThing, type Thing } from './flat.ts';
+import { addThings, thingsIn, thingsOf, type NewThing, type Thing } from './flat.ts';
 import { removePackedWhere, isPackedId } from './flat-chunks.ts';
 import { roadClass, pointInRing, ringsOverlap } from './flat-things.ts';
 import { buildingClass } from './flat-kinds.ts';
@@ -101,6 +101,15 @@ export function changeTown(world: World, spaceId: string, id: string, patch: (t:
   if (!row || !now) throw new Error('That city is no longer there.');
   const next = patch(now);
   return run(world, label, (tx) => { tx.update('flat_tile', { ...row, data: dataOf(next) }); return next; });
+}
+/** (D8040) Where a city built in quarters remembers them: beside the squares, not with its plan (`flat-town-line.ts`). */
+export const quartersRow = (spaceId: string, town: string, what: 'frame' | 'done') => `${spaceId}#town#${town}#${what}`;
+/** Forget a city's quarters, and take its main roads off the map where they are kept singly. */
+export function forgetQuarters(tx: Tx, spaceId: string, town: string, roads: boolean, ok: (t: Thing) => boolean = () => true): number {
+  let n = 0;
+  for (const what of ['frame', 'done'] as const) tx.remove('flat_chunk', quartersRow(spaceId, town, what));
+  if (roads) for (const t of thingsOf(tx.world, spaceId)) if (typeof t.props.fill === 'string' && t.props.fill.startsWith(`${town}.`) && t.props.locked !== true && ok(t)) { tx.remove('flat_thing', t.id); n++; }
+  return n;
 }
 /** The number a new part gets (its id). */
 export const nextPart = (t: Town): string => `p${t.parts.reduce((m, p) => Math.max(m, Number(/^p(\d+)$/.exec(p.id)?.[1] ?? 0)), 0) + 1}`;
@@ -540,6 +549,7 @@ export function buildTownOnMap(world: World, spaceId: string, id: string, ids: r
   if (things.length === kept) throw new Error('Nothing would be built there: it is under water, too small, or taken.');
   const name = (p: string) => (p === REST ? (t.parts.length ? 'the rest' : t.name) : t.parts.find((x) => x.id === p)?.name || 'a part'), label = want.length === ground.length ? `Build ${t.name}` : `Build ${want.map(name).join(', ')}`;
   const gone = new Set(laid.goes.map((x) => x.id)), diffs: CommandResult['diffs'] = [];
+  if (world.get('flat_chunk', quartersRow(spaceId, id, 'done'))) diffs.push(...run(world, label, (tx) => forgetQuarters(tx, spaceId, id, false)).diffs);
   if (gone.size) diffs.push(...run(world, label, (tx) => { removePackedWhere(tx, spaceId, (x) => gone.has(x.id)); for (const x of gone) if (!isPackedId(x)) tx.remove('flat_thing', x); }).diffs);
   // (What was cut keeps the year and the level it had; what is new takes those worked on.)
   const cut = things.slice(laid.frame.length, laid.frame.length + kept), made = [...things.slice(0, laid.frame.length), ...things.slice(laid.frame.length + kept)];
@@ -564,7 +574,8 @@ export function takeOutTown(world: World, spaceId: string, id: string, things: b
   const label = things ? `Take out ${t.name}` : `Forget the plan of ${t.name}`;
   return run(world, label, (tx) => {
     let n = 0;
-    if (things) { const goes = (x: Thing) => typeof x.props.fill === 'string' && x.props.fill.startsWith(`${id}.`) && x.props.locked !== true && ok(x); n = removePackedWhere(tx, spaceId, goes); }
+    if (things) { const goes = (x: Thing) => typeof x.props.fill === 'string' && x.props.fill.startsWith(`${id}.`) && x.props.locked !== true && ok(x); n = removePackedWhere(tx, spaceId, goes, (h) => h.own === undefined || h.own === id); }
+    n += forgetQuarters(tx, spaceId, id, things, ok);
     tx.remove('flat_tile', rowOf(spaceId, id));
     return n;
   });

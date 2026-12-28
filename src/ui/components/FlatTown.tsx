@@ -8,10 +8,15 @@ import { NumberField } from '../inputs.tsx';
 import type { FlatSettings } from '../../domain/flat.ts';
 import { STANDS, type Recipe, type Stand } from '../../domain/flat-fill.ts';
 import { TOWN_PATTERNS, type TownNumbers, type TownPattern } from '../../domain/flat-town.ts';
-import { REST } from '../../domain/flat-town-parts.ts';
+import { REST, ringsBox } from '../../domain/flat-town-parts.ts';
 import { byHand, mainsChanged, partedOf, townsOf, wishNow, type Town } from '../../domain/flat-town-plan.ts';
 import { atMiddle, deleteWay, DIALS, MIDDLE, saveWay, waysOf, type Dials } from '../../domain/flat-town-ways.ts';
-import { anotherOne, buildNow, changePlan, dropPart, dropTown, namePart, NEW_TOWN, partName, partNow, pickWay, setTownTool, sketchDone, townBuilding, townNow, townStates, townTodo, wish, wishOfPart } from '../flat-town-tool.ts';
+import { inQuarters } from '../../domain/flat-town-city.ts';
+import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutField } from '../../domain/flat-layout.ts';
+import { buildCity, cityBuilding, cityGuess, cityNow, cityState, pauseCity, quarterIs, stopCity, type CityNow } from '../flat-city-tool.ts';
+import { jobFor, progressWords, timeWords, useJobs } from '../jobs.ts';
+import { useTick } from './Jobs.tsx';
+import { anotherOne, buildNow, makePart, changePlan, dropPart, dropTown, namePart, NEW_TOWN, partName, partNow, pickWay, setTownTool, sketchDone, townBuilding, townNow, townStates, townTodo, wish, wishOfPart } from '../flat-town-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { Help } from './Help.tsx';
 import { Icon } from './Icon.tsx';
@@ -23,6 +28,7 @@ type Hand = FlatToolState['town']['hand'];
 const HANDS: Array<{ id: Hand; name: string; hint: string }> = [
   { id: 'city', name: 'City', hint: 'Where the city is: paint it, or draw round it. Paint again to add to it' },
   { id: 'part', name: 'Part', hint: 'A part of the city: paint it, then type its name (downtown, row houses, gardens…). The name calls a way of building' },
+  { id: 'quarter', name: 'Quarter', hint: 'Click a quarter, the ground between main roads: build it again alone, another one there, or make it a part' },
   { id: 'centre', name: 'Centre', hint: 'Click the city\'s middle: the main streets aim at it. Without one they aim at the part named a centre' },
   { id: 'clear', name: 'Keep clear', hint: 'Paint a place where nothing is built' },
 ];
@@ -32,12 +38,12 @@ const NONE = 'none';
 export function TownOptions({ f: _f }: { f: FlatSettings }) {
   const s = useStore(), o = s.flatTool.town, t = townNow(), w = s.world;
   if (!w) return null;
-  const all = townsOf(w, s.spaceId), part = partNow(t), todo = t ? townTodo(t) : { ids: [], anew: false, much: false }, busy = townBuilding(), never = !!t && !t.laid;
-  const foot = t && <div className="maker-foot" data-testid="town-foot">
+  const all = townsOf(w, s.spaceId), part = partNow(t), great = !!t && inQuarters(t), city = great ? cityNow(t) : null, todo = t && !great ? townTodo(t) : { ids: [], anew: false, much: false }, busy = townBuilding(), never = !!t && !t.laid;
+  const foot = t && (city ? <CityFoot c={city} /> : <div className="maker-foot" data-testid="town-foot">
     <button className="small primary" onClick={() => void buildNow()} disabled={!todo.ids.length || todo.much || busy} data-testid="town-build" title="Put the streets and buildings on the map (Enter): what is not built yet, and what you changed since. What you changed by hand stays. One Undo takes it back">
       {busy ? 'Building…' : !todo.ids.length ? 'All built' : never ? 'Build the city' : todo.anew ? 'Build the city again' : todo.ids.length === 1 ? `Build ${partName(t, todo.ids[0])}` : `Build ${todo.ids.length} parts`} {todo.ids.length > 0 && !busy && <kbd>Enter</kbd>}
     </button>
-  </div>;
+  </div>);
   if (t && o.page === 'all') return <div className="layout-options town-options" data-testid="town-options"><AllNumbers t={t} part={part} />{foot}</div>;
   return (
     <div className="layout-options town-options" data-testid="town-options">
@@ -51,9 +57,9 @@ export function TownOptions({ f: _f }: { f: FlatSettings }) {
       </CornerMenu>
       {all.length > 1 && <select value={t?.id ?? ''} onChange={(e) => setTownTool({ id: e.target.value, part: REST })} aria-label="Which city" data-testid="town-which">{!t && <option value="">A new city</option>}{all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
       <span className="seg" data-testid="town-hand">
-        {HANDS.map((h) => <button key={h.id} className={`small ${o.hand === h.id ? 'on' : ''}`} aria-pressed={o.hand === h.id} title={h.hint} onClick={() => { s.set({ flatDraft: [] }); setTownTool({ hand: h.id }); }} data-testid={`town-hand-${h.id}`}>{h.name}</button>)}
+        {HANDS.filter((h) => h.id !== 'quarter' || great).map((h) => <button key={h.id} className={`small ${o.hand === h.id ? 'on' : ''}`} aria-pressed={o.hand === h.id} title={h.hint} onClick={() => { s.set({ flatDraft: [] }); setTownTool({ hand: h.id, ...(h.id === 'quarter' ? { pen: false } : {}) }); }} data-testid={`town-hand-${h.id}`}>{h.name}</button>)}
       </span>
-      {o.hand !== 'centre' && <>
+      {o.hand !== 'centre' && o.hand !== 'quarter' && <>
         <span className="seg" data-testid="town-with">
           <button className={`small ${o.pen ? '' : 'on'}`} onClick={() => { s.set({ flatDraft: [] }); setTownTool({ pen: false }); }} title="Paint with a brush" data-testid="town-brush">Brush</button>
           <button className={`small ${o.pen ? 'on' : ''}`} onClick={() => setTownTool({ pen: true })} title="Draw round it, free hand or by clicks (double-click the last)" data-testid="town-pen">Pen</button>
@@ -64,8 +70,8 @@ export function TownOptions({ f: _f }: { f: FlatSettings }) {
       {o.hand === 'centre' && t?.centre && <button className="small" onClick={() => changePlan({ centre: null }, 'Take the centre away')} data-testid="town-centre-off">Take the centre away</button>}
       {!t ? <span className="muted" data-testid="town-hint">Paint where the city is.{'\u00a0'}<Help text="Paint where the city is. Then paint its parts and name them: downtown, blocks, row houses, gardens, closes, lanes, estate, old town. The streets show as a sketch. Enter builds it." /></span> : <>
         <Parts t={t} part={part} />
-        <Chosen t={t} part={part} />
-        {todo.ids.length > 0 && <span className="muted" data-testid="town-sketch" title="In orange on the map: the streets as Build will lay them">{busy ? 'Building…' : todo.much ? 'More than 200 km²: build it part by part.' : !sketchDone() ? 'Sketching the streets…' : never && !t.parts.length ? 'Now its parts, or Build.' : 'Orange: a sketch.'}</span>}
+        {city && o.hand === 'quarter' ? <OneQuarter c={city} /> : <Chosen t={t} part={part} />}
+        {city ? <CityLine c={city} /> : todo.ids.length > 0 && <span className="muted" data-testid="town-sketch" title="In orange on the map: the streets as Build will lay them">{busy ? 'Building…' : todo.much ? 'More than 200 km²: build it part by part.' : !sketchDone() ? 'Sketching the streets…' : never && !t.parts.length ? 'Now its parts, or Build.' : 'Orange: a sketch.'}</span>}
         {foot}
       </>}
     </div>
@@ -74,7 +80,7 @@ export function TownOptions({ f: _f }: { f: FlatSettings }) {
 
 /** The city's parts: each one's name, its way, and whether it stands. */
 function Parts({ t, part }: { t: Town; part: string }) {
-  const s = useStore(), w = s.world!, states = townStates(t), again = mainsChanged(t), parted = partedOf(t);
+  const s = useStore(), w = s.world!, states = townStates(t), city = inQuarters(t) ? cityNow(t) : null, quarters = city && cityState(city), again = !city && mainsChanged(t), parted = partedOf(t);
   const list = [...t.parts.map((p) => p.id), REST].filter((p) => p !== REST || !t.parts.length || states.has(REST) || part === REST);
   // (A long list scrolls by itself to the part in hand.)
   const box = useRef<HTMLDivElement>(null), few = s.flatTool.town.page === 'more', n0 = list.length;
@@ -82,12 +88,12 @@ function Parts({ t, part }: { t: Town; part: string }) {
   return (
     <div className={`town-parts ${few ? 'few' : ''}`} data-testid="town-parts" ref={box}>
       {list.map((p) => {
-        const st = states.get(p), n = st === 'built' && !again ? byHand(w, s.spaceId, t, p) : 0, q = wishOfPart(t, p), way = wishNow(w, t, p).way?.name ?? '', own = !!q.own || !atMiddle(q.dials);
-        const said = !st ? 'covered' : st === 'new' ? 'not built' : st === 'changed' || again ? 'changed' : n ? `${n.toLocaleString('en')} by hand` : 'built';
+        const st = states.get(p), of = quarters?.parts.get(p), n = !city && st === 'built' && !again ? byHand(w, s.spaceId, t, p) : 0, q = wishOfPart(t, p), way = wishNow(w, t, p).way?.name ?? '', own = !!q.own || !atMiddle(q.dials);
+        const said = !st ? 'covered' : of && of.built > 0 && of.built < of.all ? `${of.built.toLocaleString('en')} of ${of.all.toLocaleString('en')}` : st === 'new' ? 'not built' : st === 'changed' || again ? 'changed' : n ? `${n.toLocaleString('en')} by hand` : 'built';
         return (
           <button key={p} className={`town-part ${p === part ? 'on' : ''}`} aria-pressed={p === part} onClick={() => setTownTool({ part: p })} data-testid={`town-part-${p}`}
             title={`${partName(t, p)}: ${way}${own ? ', with your numbers' : ''}\n${!st ? 'No ground left: other parts lie over it' : st === 'new' ? 'Not built yet' : st === 'changed' || again ? 'Changed since it was built: Build makes it again' : n ? `Built; ${n.toLocaleString('en')} of its streets and buildings changed or taken away by hand (they stay so when it is built again)` : 'Built'}${st ? `\n${hectares(parted.parts.get(p)?.area ?? 0)}` : ''}`}>
-            <b>{partName(t, p)}</b><i className={`town-state ${said === 'not built' || said === 'changed' ? 'todo' : ''}`}>{said}</i><span className="muted">{way}{own ? ' *' : ''}</span>
+            <b>{partName(t, p)}</b><i className={`town-state ${said === 'not built' || said === 'changed' || (of && of.built < of.all) ? 'todo' : ''}`}>{said}</i><span className="muted">{way}{own ? ' *' : ''}</span>
           </button>
         );
       })}
@@ -98,7 +104,7 @@ const hectares = (m2: number) => (m2 >= 1e6 ? `${(m2 / 1e6).toFixed(1)} km²` : 
 
 /** The chosen part: its name, its way, four plain controls, and the ways further in. */
 function Chosen({ t, part }: { t: Town; part: string }) {
-  const s = useStore(), w = s.world!, o = s.flatTool.town, q = wishOfPart(t, part), rest = part === REST, name = rest ? t.name : t.parts.find((p) => p.id === part)?.name ?? '', state = townStates(t).get(part), busy = townBuilding();
+  const s = useStore(), w = s.world!, o = s.flatTool.town, q = wishOfPart(t, part), rest = part === REST, name = rest ? t.name : t.parts.find((p) => p.id === part)?.name ?? '', state = townStates(t).get(part), busy = townBuilding(), great = inQuarters(t);
   const ways = waysOf(w), own = !!q.own;
   return <>
     <TextBox value={name} placeholder={rest ? 'The city\'s name' : 'Name of this part'} onCommit={(v) => namePart(part, v)} title={rest ? 'The city\'s name' : 'Its name; a name such as downtown or gardens calls a way of building'} testId="town-name" />
@@ -109,13 +115,9 @@ function Chosen({ t, part }: { t: Town; part: string }) {
       <optgroup label="Ways of building">{ways.filter((x) => !x.mine).map((x) => <option key={x.id} value={x.id} title={x.hint}>{x.name}</option>)}</optgroup>
     </select></label>
     {DIALS.map((d) => <Dial key={`${t.id}.${part}.${d.id}`} d={d} value={q.dials[d.id]} onCommit={(v) => wish(part, (x) => ({ dials: { ...x.dials, [d.id]: v } }), `${d.name} of ${partName(t, part)}`)} />)}
-    {rest && (o.page === 'more' || !t.parts.length) && <>
-      <label className="town-line wide" title="The wide streets through the whole city"><span>Main streets</span><select value={t.mains} onChange={(e) => changePlan({ mains: e.target.value as Town['mains'] }, 'Change the main streets')} data-testid="town-mains">{MAINS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
-      {t.mains !== 'none' && <Row label="Apart" hint="How far apart the main streets are"><LenField value={t.every} min={200} max={5000} step={50} onCommit={(v) => changePlan({ every: Math.round(v) }, 'Main streets so far apart')} testId="town-every" /><UnitShort /></Row>}
-      <label className="check inline" title="A street along the city's edge"><input type="checkbox" checked={t.edge} onChange={(e) => changePlan({ edge: e.target.checked }, 'A street round the city')} data-testid="town-edge" /> A street round it</label>
-    </>}
+    {rest && <MainRoads t={t} more={o.page === 'more'} all={o.page === 'more' || !t.parts.length} />}
     <div className="town-buttons">
-      {(!rest || t.parts.length > 0) && <button className="small" disabled={busy || !state} onClick={() => void buildNow(part)} title="Build this part alone, or again; everything outside it stays the very same" data-testid="town-build-part">Build it</button>}
+      {(!rest || t.parts.length > 0) && <button className="small" disabled={busy || !state || (great && !!cityBuilding())} onClick={() => void buildNow(part)} title="Build this part alone, or again; everything outside it stays the very same" data-testid="town-build-part">Build it</button>}
       <button className="small" disabled={busy || !state} onClick={() => anotherOne(part)} title="The same way with another roll: other sizes, other empty plots, other bends" data-testid="town-another">Another one</button>
     </div>
     <span className="town-folds">
@@ -123,6 +125,83 @@ function Chosen({ t, part }: { t: Town; part: string }) {
       <button type="button" className="small link" onClick={() => setTownTool({ page: 'all' })} title="Every number of its streets and buildings" data-testid="town-all">All numbers…</button>
     </span>
     {o.page === 'more' && <Some t={t} part={part} />}
+  </>;
+}
+
+/**
+ * (D8038) The main roads of the whole city: to its centre, crossing each other, none, or one of the six layouts, each
+ * with its own few numbers (the rest under More).
+ */
+function MainRoads({ t, more, all }: { t: Town; more: boolean; all: boolean }) {
+  const l = t.mains === 'layout' ? t.layout : null, kind = l && LAYOUTS.find((x) => x.id === l.id), N = l?.numbers ?? {}, b = ringsBox(t.rings);
+  const pick = (v: string) => {
+    const k = LAYOUTS.find((x) => x.id === v);
+    if (!k) { changePlan({ mains: v as Town['mains'] }, 'Change the main roads'); return; }
+    changePlan({ mains: 'layout', layout: t.layout?.id === k.id ? t.layout : { id: k.id as LayoutId, numbers: layoutDefaults(k.id, Math.max(b[2] - b[0], b[3] - b[1])), seed: t.layout?.seed ?? 1 } }, `Main roads: ${k.name}`);
+  };
+  const set = (f: LayoutField, v: number) => l && changePlan({ layout: { ...l, numbers: { ...l.numbers, [f.key]: Math.max(f.min, Math.min(f.max, v)) } } }, `Main roads: ${f.label}`);
+  // (The green in the middle of a sector is the Layout tool's; the few that say most first.)
+  const fields = (kind?.fields ?? []).filter((f) => f.key !== 'green'), few = fields.slice(0, 2), shown = more ? fields : few, lot = l && (l.id === 'grown' || l.id === 'rings' || (l.id === 'shore' && N.cross > 0) || (N.bends ?? 0) > 0 || (l.id === 'grid' && N.across > 0));
+  return <>
+    <label className="town-line wide" title={kind ? `${kind.hint}\nAs in ${kind.cities}.` : 'The wide roads through the whole city'}><span>Main roads</span><select value={l?.id ?? t.mains} onChange={(e) => pick(e.target.value)} data-testid="town-mains">
+      {MAINS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+      <optgroup label="Laid over the whole city">{LAYOUTS.map((x) => <option key={x.id} value={x.id} title={`${x.hint} As in ${x.cities}.`}>{x.name}</option>)}</optgroup>
+    </select></label>
+    {l ? <>
+      {shown.map((f) => f.check
+        ? <label key={f.key} className="check inline" title={f.hint}><input type="checkbox" checked={!!N[f.key]} onChange={(e) => set(f, e.target.checked ? 1 : 0)} data-testid={`town-road-${f.key}`} /> {f.label}</label>
+        : <Row key={f.key} label={f.label} hint={f.hint}>{f.unit === 'm' ? <><LenField value={N[f.key] ?? 0} min={f.min} max={f.max} step={50} onCommit={(v) => set(f, Math.round(v))} testId={`town-road-${f.key}`} /><UnitShort /></> : <><NumberField value={N[f.key] ?? 0} min={f.min} max={f.max} step={f.step ?? 1} onCommit={(v) => set(f, v)} testId={`town-road-${f.key}`} />{f.unit ?? ''}</>}</Row>)}
+      {lot && <button className="small" onClick={() => changePlan({ layout: { ...l, seed: l.seed + 1 } }, 'Other main roads')} title="The same layout with another roll" data-testid="town-roads-another">Other main roads</button>}
+    </> : all && t.mains !== 'none' && <Row label="Apart" hint="How far apart the main streets are"><LenField value={t.every} min={200} max={5000} step={50} onCommit={(v) => changePlan({ every: Math.round(v) }, 'Main streets so far apart')} testId="town-every" /><UnitShort /></Row>}
+    {all && <label className="check inline" title="A street along the city's edge"><input type="checkbox" checked={t.edge} onChange={(e) => changePlan({ edge: e.target.checked }, 'A street round the city')} data-testid="town-edge" /> A street round it</label>}
+  </>;
+}
+
+const about = (n: number) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1); return (Math.round(n / p) * p).toLocaleString('en'); };
+/** What is to be said of a city in quarters: its main roads being laid, what a build would come to. */
+function CityLine({ c }: { c: CityNow }) {
+  if (cityBuilding()) return null;
+  const s = cityState(c), g = s && cityGuess(c);
+  if (c.error) return <span className="muted" data-testid="town-sketch">The main roads could not be laid: {c.error}</span>;
+  if (!s) return <span className="muted" data-testid="town-sketch">Laying the main roads…</span>;
+  if (!s.all) return <span className="muted" data-testid="town-sketch">{c.frame?.note || 'No ground to build on: under water, or too small.'}</span>;
+  if (!s.todo.length) return null;
+  return <>
+    <span className="muted" data-testid="town-sketch" title="In orange on the map: the main roads as Build will lay them. The ground between them is built quarter by quarter">{c.frame!.roads.length ? 'Orange: the main roads. ' : ''}{s.todo.length.toLocaleString('en')} quarter{s.todo.length === 1 ? '' : 's'} to build, {hectares(s.area)}.</span>
+    {g && <span className="muted" data-testid="town-guess" title="From a few quarters of each part, built aside">About {about(g.buildings)} buildings, {timeWords(g.seconds)}, the project about {about(g.mb)} MB.</span>}
+    {g && g.fits !== null && <span className="muted town-warning" data-testid="town-too-large">Too large for one project: it could not be opened again. About {about(g.fits)} of these quarters fit; Build stops there and loses nothing.</span>}
+  </>;
+}
+/** Build, or, while it builds, how far it is with Pause and Stop. */
+function CityFoot({ c }: { c: CityNow }) {
+  useJobs();
+  const b = cityBuilding(), s = cityState(c), job = jobFor('city');
+  useTick(!!b);
+  if (b) return <div className="maker-foot town-progress" data-testid="town-foot">
+    <span className="job-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(b.share * 100)}><span style={{ width: `${b.share * 100}%` }} /></span>
+    <span className="muted" data-testid="town-progress" data-done={b.done} data-all={b.all}>{b.town !== c.t.id ? `${b.name}: ` : ''}{b.done.toLocaleString('en')} of {b.all.toLocaleString('en')} quarters{job ? `, ${progressWords(job, performance.now())}` : ''}</span>
+    <button className="small" onClick={() => pauseCity(!b.paused)} title={b.paused ? 'Go on building' : 'Hold the building for a while; what is built stays'} data-testid="town-pause">{b.paused ? 'Resume' : 'Pause'}</button>
+    <button className="small" onClick={stopCity} disabled={b.stopping} title="End it here: what is built stays, and the rest can be built later" data-testid="town-stop">Stop</button>
+  </div>;
+  const n = s?.todo.length ?? 0;
+  return <div className="maker-foot" data-testid="town-foot">
+    <button className="small primary" onClick={() => void buildNow()} disabled={!!s && !n} data-testid="town-build" title="Lay the main roads and build the quarters between them (Enter), those in the middle of the view first; you can go on working meanwhile. What you changed by hand stays. One Undo takes it back">
+      {s && !n ? 'All built' : !s || !s.built && !s.changed ? 'Build the city' : s.changed ? `Build ${n.toLocaleString('en')} quarter${n === 1 ? '' : 's'}` : 'Build the rest'} {n > 0 && <kbd>Enter</kbd>}
+    </button>
+  </div>;
+}
+/** (D8039) The quarter in hand, and what can be done with it alone. */
+function OneQuarter({ c }: { c: CityNow }) {
+  const o = useStore().flatTool.town, q = c.frame?.quarters.find((x) => x.id === o.quarter), s = cityState(c), busy = !!cityBuilding();
+  if (!q) return <span className="muted" data-testid="town-quarter-hint">{c.frame ? 'Click a quarter: the ground between main roads.' : 'Laying the main roads…'}</span>;
+  const todo = s?.todo.some((x) => x.id === q.id), is = quarterIs(q.id);
+  return <>
+    <span data-testid="town-quarter">A quarter of {partName(c.t, q.part)}, {hectares(q.area)}<i className={`town-state ${todo ? 'todo' : ''}`}> {is === 'now' ? 'being built' : is === 'waits' ? 'waits' : todo ? 'not built' : 'built'}</i></span>
+    <div className="town-buttons">
+      <button className="small" disabled={busy} onClick={() => void buildCity(c.t, { quarter: q.id })} title="Build this quarter alone, or again; everything outside it stays the very same" data-testid="town-quarter-build">Build it</button>
+      <button className="small" disabled={busy} onClick={() => void buildCity(c.t, { quarter: q.id, again: true })} title="The same way with another roll, this quarter alone" data-testid="town-quarter-another">Another one</button>
+      <button className="small" disabled={busy} onClick={() => makePart(q.ring)} title="Make it a part of the city, with a name and a way of its own" data-testid="town-quarter-part">Make it a part</button>
+    </div>
   </>;
 }
 

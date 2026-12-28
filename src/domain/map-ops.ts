@@ -51,7 +51,7 @@ export function deleteMap(world: World, spaceId: string): CommandResult<true> {
     for (const t of w.all('flat_thing')) if (t.space_id === spaceId) tx.remove('flat_thing', t.id);
     // (D646) Its ground of years (D426) and the things kept by the square kilometre (D391) go too.
     for (const t of w.all('flat_tile')) if (t.space_id === spaceId || t.space_id.startsWith(`${spaceId}#ground@`) || remembered(t.space_id, spaceId)) tx.remove('flat_tile', t.id);
-    for (const t of w.all('flat_chunk')) if (t.space_id === spaceId) tx.remove('flat_chunk', t.id);
+    for (const t of w.all('flat_chunk')) if (t.space_id === spaceId || remembered(t.space_id, spaceId)) tx.remove('flat_chunk', t.id);
     for (const q of w.all('sequence')) if (parse<{ spaceId?: string }>(q.settings, {}).spaceId === spaceId) tx.remove('sequence', q.id);
     // Its parcels: borders first, then parcels, then points (brought back in the opposite order by undo). Recorded,
     // not taken one by one: the parcel map goes whole with the map's row.
@@ -121,6 +121,7 @@ export function copyMap(world: World, spaceId: string, name?: string): CommandRe
     for (const t of w.all('flat_tile').filter((x) => x.space_id.startsWith(`${spaceId}#ground@`))) { const sid = id + yearPart(t.space_id); tx.insert('flat_tile', { ...t, id: `${sid}:${t.i}:${t.j}`, space_id: sid }); }
     for (const t of w.all('flat_tile').filter((x) => remembered(x.space_id, spaceId))) tx.insert('flat_tile', { ...t, id: id + t.id.slice(spaceId.length), space_id: id + t.space_id.slice(spaceId.length) });
     for (const t of w.all('flat_chunk').filter((y) => y.space_id === spaceId)) tx.insert('flat_chunk', { ...t, id: `${id}:${t.i}:${t.j}`, space_id: id });
+    for (const t of w.all('flat_chunk').filter((y) => remembered(y.space_id, spaceId))) tx.insert('flat_chunk', { ...t, id: id + t.id.slice(spaceId.length), space_id: id + t.space_id.slice(spaceId.length) });
     // Its changes of history, in the same events, after those the events have: the parcels, areas and changes they
     // speak of under their new numbers.
     const mine = w.all('effect').filter((e) => e.space_id === spaceId || (e.layer_id !== null && layer.has(e.layer_id)))
