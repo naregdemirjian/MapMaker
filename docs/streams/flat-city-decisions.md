@@ -560,5 +560,6 @@ to 0.06, the bay 0.30 to 0.36 (the plain cut 2.98). A project closed and opened 
 - Where new coast meets a start's smooth one, the corner is sharp and the new bends are finer than the old.
 - Depth lines crowd at an island's foot; a peninsula's hills end faintly on the old plain; at roughness 0 the hills
   still move Land's shore a little; a river's bed may be cut beyond the stroke's band.
-- While the slider is held the height lines stand still. The first touch of a very large Land brush takes 0.1 to 0.4 s.
+- While the slider is held the land moves, but the height lines and the shore's line are left out until it is let go, as
+  while painting (D8013). The first touch of a very large Land brush takes 0.1 to 0.4 s.
 - Zoomed to another size, Height shows the last stroke's while that is in view; the next stroke opens at its own.
