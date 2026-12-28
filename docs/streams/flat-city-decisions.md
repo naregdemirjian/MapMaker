@@ -998,3 +998,54 @@ shows that ground only once it is built. Land brushed, or a river moved, under a
 Build. The land made anew lets the layers go until the city is built again, and nothing says so. A "flatten" brush over the
 layer leaves its difference in the land when the city is taken out. One layer for all years. The quarters' own main streets
 still wiggle where the map's cells are 50 m.
+
+## D8086 to D8088: a whole city from a template, step T7 (28 December 2026)
+
+The user: "a lot of different highly editable templates, or procedurally generated stuff that we can customise ... the
+priority is modern and future cities." Until now a city began with painting it.
+
+**D8086: a city proposed by the land.** Eight templates, modern first: City round a centre, Port city, City on a grid,
+City of several centres, City along a river; Village, Port town, Hill town. The ground is read on 170 cells across the
+city. It grows from its centre by what the ground costs (steep is dear, too steep and water closed, a river crossed by
+bridges), some directions faster by the roll. Districts are small in the middle and larger outside, and get their way by
+how far out they lie. A harbour takes the nearest shore, in a bay with level ground behind; the centre lies behind it. Of
+several centres each small one grows a city of its own. What comes out is a plan like any other: named parts, ways, main
+roads by a layout, a centre. The same roll gives the same plan. 0.3 to 0.7 s.
+
+**D8087: the hand.** "From a template" beside Brush and Pen while no city is in hand: the list, a width, and a click (its
+usual size) or a drag (as wide as you drag). The proposal is one Undo; Width, "Another one" and Esc while it is as it was
+proposed; changed by the user it is simply their plan. Nothing is built before Build.
+
+**D8088: "Save this city as a template"** (the city's menu): the user's own, first in the same list. Kept as it lies round
+its centre, with how far each place was from the water. Laid out again it is turned so that the water lies on the side it
+did, its shore put on the new shore, at any size; "East row houses" is called by where it then lies. Roads stand nearer in
+a smaller city. Tried and not kept: distances by the root of the size there too (more small parts without a quarter).
+
+| In the app, 1,916 x 1,118 (`kit/t7.mjs`) | Wide | Actions | Proposed in | Built in | Buildings |
+|---|---|---|---|---|---|
+| **City of several centres**, a coast | 40 km | **5** | 2.2 s | **54 s** | 2,222,000 |
+| City on a grid, a river through it | 24 km | 5 | 1.7 s | 30 s | 1,055,316 |
+| City round a centre, a river through it | 24 km | 4 | 1.7 s | 45 s | 811,500 |
+| City along a river | 20 km | 5 | 2.2 s | 22 s | 351,641 |
+| Port city, the sea in the east | 20 km | 5 | 2.4 s | 18 s | 343,818 |
+| Port town; Hill town; Village | 1.8; 1; 0.7 km | 5; 5; 4 | 1 s | 0.7 s | 2,914; 1,570; 542 |
+
+(Actions from the closed Town tool to Enter; on an empty map up to 50 km the tool is open and it is one fewer.)
+Checked in the app: Port city and Port town with the sea in the east, the south and round an island, and the port on a
+fourth coast: the harbour at the water each time, 1.4 to 2.3 % of the city past the shore (its road along the water, on
+purpose), no part in the sea. Three rolls, three cities. Before Build a part renamed, one taken away, one painted: every
+other part the same. After it one part built another way: 678 of 51,457 things changed, those outside it at its edge. A
+port of the user's own from a west coast on an east coast at half its size: 11 parts of 11, their names and ways, its
+docks at the water. `kit/t2.mjs` and `kit/t6-hand.mjs` pass. Pictures: `trials/T7/`.
+
+**Where it stands.** Its own files: `flat-town-template.ts`, `flat-town-own.ts`, `flat-template-tool.ts`,
+`FlatTownTemplate.tsx`; tests `flat-town-template`, `flat-town-own`; `kit/t7-node.mts` (many plans on one sheet). Changed in
+the town's files: `flat-town-parts.ts` (`traced` exported); `flat-tool-state.ts` (`from`, `across`); `flat-town-tool.ts` (the
+hand asked first in `townDown`, `townMove`, `townUp`, `townEscape`, `drawTown`; of parts' names that lie over each other the
+largest is written); `FlatTown.tsx` (the third button, the list, the proposal's line, a line in the menu); `styles.css`.
+
+**Faults seen, left.** Main roads run round a centre and a harbour by the town's own rule: loops from afar, with gaps
+where another road runs close, and on a grid a stray short piece. A kept port made very small (5 to 7 km): in 4 of 18 the
+docks got no quarter of their own, stay empty, and the list calls them built. A template of a city on a river is not turned
+to the new river. A city near the map's edge is cut straight by it. The centre's mark lies over "Downtown". Several
+centres make 17 to 24 parts, a long list. A project holds some 7.5 million buildings. Templates stay in their project.

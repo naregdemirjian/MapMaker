@@ -127,8 +127,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   the same list; laid out again it is turned so that the water lies on the side it did, at any size. Code
   `src/domain/flat-town-template.ts` (the plan, pure), `flat-town-own.ts` (the user's own), `src/ui/flat-template-tool.ts`
   (the hand), `src/ui/components/FlatTownTemplate.tsx` (the panel); tests `flat-town-template.test.ts`,
-  `flat-town-own.test.ts`; scripts `kit/t7-node.mts` (many plans on one sheet), `kit/t7.mjs` (in the app). **Next**: the
-  checks in the app, the pictures, the joining.
+  `flat-town-own.test.ts`; scripts `kit/t7-node.mts` (many plans on one sheet), `kit/t7.mjs` (in the app). Checked in
+  the app, pictures `trials/T7/`. **Next**: if time is left, each way of building its own quiet tone from afar; the joining.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's
