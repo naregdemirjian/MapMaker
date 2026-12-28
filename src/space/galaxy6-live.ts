@@ -3,7 +3,7 @@
 // so that nothing smears or lags. How its light is found: galaxy6-live-light.ts. The stars are drawn in their places, from
 // lists laid once. Nothing is counted, measured or waited for: a frame's work is given to the card in one piece.
 import type { Card6, Pic, Value } from './galaxy6-card.ts';
-import { aroundJobs, deepIn, emptyOf, type Eye6, type Held6, intoBoth, leftOf, type Left6, type Look6, middleOf, paled, perPixel, type PhotoJob, raysParts, rayValues, showsLifted, spaceValues, threaded, type V3, withParts } from './galaxy6-photo.ts';
+import { aroundJobs, deepIn, emptyOf, type Eye6, eyeValues, type Held6, intoBoth, leftOf, type Left6, type Look6, middleOf, paled, perPixel, type PhotoJob, raysParts, rayValues, risenBy, showsLifted, spaceValues, threaded, type V3, withParts } from './galaxy6-photo.ts';
 import { AROUND_FEW_FS, AROUND_PROGRAM } from './galaxy6-around.ts';
 import { liftKind, threadValues } from './galaxy6-lifted.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
@@ -15,7 +15,7 @@ import type { By6, Pace6 } from './galaxy6-live-pace.ts';
 import { type Dust6, type Faint6, faintly, type Goes6, type List6, NONE, soft, starPrograms } from './galaxy6-live-stars.ts';
 import { Swift6, swiftPrograms } from './galaxy6-live-tone.ts';
 import type { Ready6 } from './galaxy6-ready.ts';
-import { exposureAt, follows } from './galaxy6-view-eye.ts';
+import { exposureAt } from './galaxy6-view-eye.ts';
 
 type Values = Record<string, Value>;
 /** The camera of a frame's few rays: each through the middle of one pixel of `bx` by `by`. (A step to the side is so many of the view's pixels: `right` and `up` are as much longer.) */
@@ -109,8 +109,8 @@ export class Live6 {
   }
   private letNext(): void { this.card.free(this.next?.pic); this.next = null; }
   /** The stars too faint for that, laid over it from a picture there is of them (so much of it). */
-  private faint(f: Faint6, share: number, e: Eye6, through: Pic, few: readonly [number, number, number, number] | null, dust: Value, into: Pic): PhotoJob[] {
-    const { card } = this, { gl } = card, much = share * faintly(e, f.eye), u_to = much > 0 ? follows(e, f.eye) : null; if (!u_to) return []; const fs = FAINT_FS(!!few), values: Values = { u_faint: f.pic, u_mean: f.mean, u_to, u_much: much, u_below: e.forward[2] > 0, ...(few ? { u_light: through, u_few: few, u_dust: dust } : { u_through: through }) };
+  private faint(h: Held6, f: Faint6, share: number, e: Eye6, look: Look6, through: Pic, few: readonly [number, number, number, number] | null, into: Pic): PhotoJob[] {
+    const { card } = this, { gl } = card, much = share * faintly(e, f.eye), fs = faintText(h, !!few); if (!(much > 0)) return []; const values: Values = { ...spaceValues(h, e, look), ...eyeValues(e), ...laidFor(f.eye), u_rise: risenBy(h, e), u_faint: f.pic, u_mean: f.mean, u_much: much, u_below: e.forward[2] > 0, ...(few ? { u_light: through, u_few: few } : { u_through: through }) };
     return [{ ...this.pass(fs, values, 6, into), draw: () => { card.into(into); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); const p = card.program(WHOLE_VS, fs); card.use(p, values); gl.bindVertexArray(emptyOf(card)); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); } }];
   }
   /** All the work of a frame, developed into `into`. `dt`: how long after the last (ms); `trial`: nobody will see it; `stands`: the camera does. */
@@ -120,24 +120,31 @@ export class Live6 {
     const to: Goes6 = dim ? { old: Math.min(all.old, dim.from.old), young: Math.min(all.young, dim.from.young) } : all, step = ((stands ? SETTLES : DEEPER) * dt) / 1000, near = (v: number, m: number): number => (m <= NONE ? NONE : v <= NONE ? Math.min(FIRST, m) : v + Math.min(Math.max(m - v, -step), step)), goes = (this.goes = this.first || trial ? to : { old: near(this.goes.old, to.old), young: near(this.goes.young, to.young) }); this.first = false;
     const left = list ? list.left(goes, look.stars, h.faintest) : allHaze(h), set = exposureAt(r.meter, e), { light, dust, through, few } = rays ? this.dusty(h, e, look, left, p, rays, lifted) : this.above(h, e, look, left, p), { points, tone } = this.own!, sky = w.sky * skyOf(dials, set.level, h.facts.unit);
     return [
-      ...light, ...(dim ? r.lists.faints(trial ? 0 : dt) : []).flatMap(([f, share]) => this.faint(f, share, e, 'met' in dust ? dust.met : through, few, spaceValues(h, e, look).u_dust, points)), ...(list ? r.lists.draw(list, h, e, look, goes, dust, points) : []), ...aroundJobs(card, h, e, through, points, 1 / p.scale, few), ...(sky > 0 ? [r.sky.draw(e, through, sky, points, p.scale, few, true)] : []),
+      ...light, ...(dim ? r.lists.faints(trial ? 0 : dt) : []).flatMap(([f, share]) => this.faint(h, f, share, e, look, 'met' in dust ? dust.met : through, few, points)), ...(list ? r.lists.draw(list, h, e, look, goes, dust, points) : []), ...aroundJobs(card, h, e, through, points, 1 / p.scale, few), ...(sky > 0 ? [r.sky.draw(e, through, sky, points, p.scale, few, true)] : []),
       ...tone.develop(points, dials, h.facts, set, p.scale, into),
     ];
   }
   private freeOwn(): void { const o = this.own; if (o) { this.card.free(o.points, o.through); o.tone.free(); } this.own = null; }
   /** Whether the programs for rays through the dust from above are there; else they are begun (a card has seldom the time for such rays: no view waits for them). */
-  private may(h: Held6): boolean { return [...dustyPrograms(h, null), ...starPrograms(h, true), [WHOLE_VS, FAINT_FS(true)] as const, [SKY_VS, SKY_FEW_FS] as const, ...(h.facts.own?.around ? [[AROUND_PROGRAM[0], AROUND_FEW_FS] as const] : [])].map(([vs, fs]) => this.card.ahead(vs, fs)).every((ok) => ok); }
+  private may(h: Held6): boolean { return [...dustyPrograms(h, null), ...starPrograms(h, true), [WHOLE_VS, faintText(h, true)] as const, [SKY_VS, SKY_FEW_FS] as const, ...(h.facts.own?.around ? [[AROUND_PROGRAM[0], AROUND_FEW_FS] as const] : [])].map(([vs, fs]) => this.card.ahead(vs, fs)).every((ok) => ok); }
   free(): void { this.freeOwn(); this.letNext(); this.card.free(...Object.values(this.few).flatMap((f) => f.pics), this.flat?.pic); this.few = {}; this.flat = null; }
 }
 /** No star is drawn: the haze has all their light. */
 const allHaze = (h: Held6): Left6 => leftOf({ old: NONE, aged: NONE, young: h.faintest }, 0, h.facts.thrown);
 /** Of which kind a moving view is, by its programs. */
 export const liveKind = (h: Held6, side: boolean, lifted: 'moving' | null): string => `${side ? 'side' : 'above'} ${raysParts(h, lifted, true)}${paled(h.facts.unit)}${h.facts.own?.around ? 'around' : ''}`;
+/** The faint stars' program: from the side the disc rises and sinks. */
+const faintText = (h: Held6, side: boolean): string => withParts(FAINT_FS(side), `${h.facts.own ? '#define OWN\n' : ''}${side ? '#define LIFTED\n' : ''}`);
+/** Where in the picture laid for a camera a place of space lies (FAINT_FS: u_of p + u_from; shares of its sides, times how far away it is). */
+const laidFor = (e: Eye6): Values => {
+  const [x, y] = middleOf(e), { right: r, up: u, forward: f, target: t, focal: s } = e, dot = (a: V3): number => a[0] * t[0] + a[1] * t[1] + a[2] * t[2], far = e.distance - dot(f);
+  return { u_of: [0, 1, 2].flatMap((i) => [(x * f[i] + s * r[i]) / e.width, (y * f[i] + s * u[i]) / e.height, f[i]]), u_from: [(x * far - s * dot(r)) / e.width, (y * far - s * dot(u)) / e.height, far] };
+};
 /** The programs of rays through the dust. */
 const dustyPrograms = (h: Held6, lifted: 'moving' | null): Array<readonly [string, string]> => [flatText(h), litText(h, lifted), veilText(h, lifted, true), faceText(h, THREE_FS), faceText(h, LESS_FS), faceText(h, MORE_FS), BETWEEN_FS].map((fs) => [WHOLE_VS, fs] as const);
 /** The programs a moving view of a galaxy asks for, to be begun before they are: a card takes up to a second over one. */
 export const livePrograms = (h: Held6, side: boolean, lifted: 'moving' | null, stars = true): Array<readonly [string, string]> => [
-  ...(side ? dustyPrograms(h, lifted) : [smoothText(h), faceText(h)].map((fs) => [WHOLE_VS, fs] as const)), ...(stars ? [...starPrograms(h, side), [WHOLE_VS, FAINT_FS(side)] as const] : []), ...(h.facts.own?.around ? [side ? [AROUND_PROGRAM[0], AROUND_FEW_FS] as const : AROUND_PROGRAM] : []), [SKY_VS, side ? SKY_FEW_FS : SKY_SWIFT_FS], ...swiftPrograms(),
+  ...(side ? dustyPrograms(h, lifted) : [smoothText(h), faceText(h)].map((fs) => [WHOLE_VS, fs] as const)), ...(stars ? [...starPrograms(h, side), [WHOLE_VS, faintText(h, side)] as const] : []), ...(h.facts.own?.around ? [side ? [AROUND_PROGRAM[0], AROUND_FEW_FS] as const : AROUND_PROGRAM] : []), [SKY_VS, side ? SKY_FEW_FS : SKY_SWIFT_FS], ...swiftPrograms(),
 ];
 /** Those of a galaxy of this plan, before it is made: from afar and with its finer pieces, from above and from the side. */
 export const aheadOf = (s: Make6): Array<readonly [string, string]> => [null, {}].flatMap((near) => [true, false].flatMap((side) => livePrograms({ near, tint: s.tints?.list?.length ? {} : null, lifted: { high: 0, ...liftKind(s) }, facts: { unit: s.unit, own: s.own ?? null, sway: s.sheet.sway } } as unknown as Held6, side, side ? 'moving' : null)));

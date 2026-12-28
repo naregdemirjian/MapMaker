@@ -1,6 +1,7 @@
 // Look 6 while the camera moves (D3031, D3033): the galaxy's stars laid in lists, to be drawn by the million, each with the
 // dust before it as the same frame has it (galaxy6-live-stars.ts). What a picture at rest is made by is not touched: where a
 // moving view needs one of those programs a little otherwise, it is that text with a few places changed.
+import { RISE } from './galaxy6-lifted.ts';
 import { BEFORE_AND_PLACE, COUNT_FIELD_FS, COUNT_YOUNG_FS, FIELD_VS, FIND, LAY, LAY_FS, PHOTO_HEAD, SEEN, SPACE, YOUNG_VS } from './galaxy6-photo-glsl.ts';
 
 /** A program with some places of its text changed. Each stands in it once: or the program is not the one these were written for. */
@@ -77,10 +78,10 @@ vec3 dusty(ivec2 c, vec3 s, vec2 at) {
 `,
 };
 /** A list's stars in the picture (u_by: how strongly each kind of them shines; u_until: how faint the old ones go, and the young: a star there comes in or goes softly as that moves): as those of a picture at rest, but for how the dust before them is told. */
-export const STARS_VS = (side: boolean): string => `${PHOTO_HEAD}${changed(LAY, ['flat out vec4 v_light, v_x, v_y;', 'flat out vec4 v_light; flat out mediump vec4 v_x, v_y;'], [BEFORE_AND_PLACE, `${BEFORE_AND_PLACE.slice(0, BEFORE_AND_PLACE.indexOf('vec3 before(vec3 p) {'))}vec3 g_veil;\n`], ['before(p)', 'g_veil'])}${DUSTY[side ? 'side' : 'above']}
+export const STARS_VS = (side: boolean): string => `${PHOTO_HEAD}${changed(LAY, ['flat out vec4 v_light, v_x, v_y;', 'flat out vec4 v_light; flat out mediump vec4 v_x, v_y;'], [BEFORE_AND_PLACE, `${BEFORE_AND_PLACE.slice(0, BEFORE_AND_PLACE.indexOf('vec3 before(vec3 p) {'))}vec3 g_veil;\n`], ['before(p)', 'g_veil'])}${DUSTY[side ? 'side' : 'above']}${side ? RISE : ''}
 uniform sampler2D u_stars, u_shine; uniform vec3 u_by; uniform vec2 u_until;
 void main() {
-  int w = textureSize(u_stars, 0).x; ivec2 c = ivec2(gl_VertexID % w, gl_VertexID / w); vec4 s = texelFetch(u_stars, c, 0); vec3 at; int kind = s.w > 500.0 ? 2 : s.w > 50.0 ? 1 : 0;
+  int w = textureSize(u_stars, 0).x; ivec2 c = ivec2(gl_VertexID % w, gl_VertexID / w); vec4 s = texelFetch(u_stars, c, 0); vec3 at; int kind = s.w > 500.0 ? 2 : s.w > 50.0 ? 1 : 0;${side ? ' if (kind != 1) s.z += rise(s.xy);' : ''}
   float much = u_by[kind] * clamp((kind == 2 ? u_until.y - s.w + 1000.0 : u_until.x - s.w + (kind == 1 ? 100.0 : 0.0)) * 10.0 + 0.5, 0.0, 1.0); if (much <= 0.0 || !inPicture(s.xyz, at)) { gone(); return; }
   vec4 l = texelFetch(u_shine, c, 0); if (l.g <= 0.0) { gone(); return; }
   g_veil = dusty(c, s.xyz, at.xy); lay(s.xyz, at, l.rgb * (256.0 * much), l.a);

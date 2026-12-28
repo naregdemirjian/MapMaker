@@ -134,13 +134,15 @@ export function longLens(lat: number, lon: number, zoom: number, width: number, 
   };
 }
 
+/** How far the disc rises and sinks for a view (galaxy6-lifted.ts, RISE): not at all from above. */
+export const risenBy = (h: Held6, e: Eye6): number => (h.lifted ? (h.facts.rise ?? 1) * shownLifted(e) * Math.min(0.38 / h.facts.unit, 0.7) : 0);
 /** The finer pieces as the programs take them. */
 const nearValues = (n: Close6): Values => ({ u_near: n.fine, u_stands: n.stands, u_under: (n.under ?? n).half, u_underStands: (n.under ?? n).stands, u_below: !!n.under, u_wide: n.wide, u_wisps: n.wisps, u_wispsAt: n.wispsAt, u_pages: n.pages, u_page: [...n.corner, 1 / n.side] });
 /** The programs' names for the way through the gas, which rays and stars share. */
 export function spaceValues(h: Held6, e: Eye6, look: Look6, lifted?: Veil6 | null): Values {
   const f = h.facts, own = f.own?.side, v: Values = { ...(own ? sideValues(own) : {}), u_gas: h.gas, u_warp: f.warp, u_unit: 1 / f.ly, u_least: perPixel(e), u_dust: times(REDDENS, look.dust, f.own ? Math.min(Math.sqrt(f.own.dim[0]), 1) : 1) };          // (a faint galaxy's gas is thin too)
   if (h.near) Object.assign(v, nearValues(h.near), lifted && sways(h) ? { u_sway: [SWAY.far * f.sway! * edgeOn(e), SWAY.waves * f.unit] } : {});
-  if (h.lifted && lifted) Object.assign(v, { u_rise: (f.rise ?? 1) * shownLifted(e) * Math.min(0.38 / f.unit, 0.7) }, liftedValues(h.lifted, lifted, shownLifted(e) * (h.lifted.share ?? 1) * (own?.lifted ?? 1)));
+  if (h.lifted && lifted) Object.assign(v, { u_rise: risenBy(h, e) }, liftedValues(h.lifted, lifted, shownLifted(e) * (h.lifted.share ?? 1) * (own?.lifted ?? 1)));
   return v;
 }
 export const eyeValues = (e: Eye6): Values => ({ u_middle: middleOf(e), u_half: [e.width / 2, e.height / 2], u_part: e.part ? [e.part.x, e.part.y] : [0, 0], u_right: e.right, u_up: e.up, u_forward: e.forward, u_target: e.target, u_focal: e.focal, u_distance: e.distance, u_scale: perPixel(e), u_high: e.part?.h ?? e.height });

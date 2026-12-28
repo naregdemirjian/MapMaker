@@ -143,6 +143,10 @@ export function liftJobs(card: Card6, s: Make6, more: Pic, map: Float32Array, in
   ];
 }
 
+/** (D3022, D3033) By how much gas and stars of the disc rise and sink from place to place, seen from the side: the rays, the stars at rest and those of a moving view share it. */
+export const RISE = `uniform float u_rise;
+float rise(vec2 p) { vec2 k = p + 0.9 * vec2(sin(0.53 * p.y + 1.3), sin(0.61 * p.x + 4.4)); return u_rise * (0.5 + 0.06 * length(p)) * dot(sin(vec4(1.31 * k.x + 0.52 * k.y, 1.17 * k.y - 0.71 * k.x + 2.1, 2.3 * k.x - 1.9 * k.y + 0.6, 2.7 * k.y + 1.6 * k.x + 3.3)), vec4(0.06, 0.06, 0.022, 0.022)); }
+`;
 /** The plane's own warp, and from where to where a ray (o + t d) is over the disc and no higher than the lifted gas. */
 export const WITHIN = `
 uniform vec4 u_warp;
@@ -163,9 +167,7 @@ float flat_(vec2 p) { return level(p) + bent(p); }
 #endif
 #ifdef LIFTED
 // (D3022, from the side) no disc is an even slab: gas and young stars rise and sink by some fifty parsecs over a few thousand light-years, the more the farther out
-uniform float u_rise;
-float rise(vec2 p) { vec2 k = p + 0.9 * vec2(sin(0.53 * p.y + 1.3), sin(0.61 * p.x + 4.4)); return u_rise * (0.5 + 0.06 * length(p)) * dot(sin(vec4(1.31 * k.x + 0.52 * k.y, 1.17 * k.y - 0.71 * k.x + 2.1, 2.3 * k.x - 1.9 * k.y + 0.6, 2.7 * k.y + 1.6 * k.x + 3.3)), vec4(0.06, 0.06, 0.022, 0.022)); }
-float plane(vec2 p) { return flat_(p) + rise(p); }
+${RISE}float plane(vec2 p) { return flat_(p) + rise(p); }
 #else
 #define plane flat_
 #endif

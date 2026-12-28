@@ -3,7 +3,7 @@
 // about it is smooth. So the light is gathered by few rays, apart by how much of it lies before the dust's layer, within and
 // behind it; and the dust, from above, is looked up for every pixel where its ray goes through that layer. From the side,
 // where a ray lies long in the layer, it goes step by step, and the finer pieces are read from one flat map.
-import { THREADS } from './galaxy6-lifted.ts';
+import { THREADS, WITHIN } from './galaxy6-lifted.ts';
 import { changed, KNOTS, NOUGHT } from './galaxy6-live-glsl.ts';
 import { WISPS } from './galaxy6-wisps.ts';
 import { PHOTO_HEAD, RAYS_FS, SHARES, SOONER, SPACE } from './galaxy6-photo-glsl.ts';
@@ -209,11 +209,13 @@ void main() { o = max(smoothly(u_light, (gl_FragCoord.xy - u_few.xy) / u_few.zw 
  * The stars too faint to be drawn one by one (galaxy6-live-stars.ts, Faint6): what they are more or less than the haze has of them, where the disc lies under each pixel (u_to: to that picture, shares of its sides), what is
  * behind the dust through as much of it as the frame has there. u_much: how much of it, as the view's pixels grow or shrink.
  */
-export const FAINT_FS = (side: boolean): string => `${PHOTO_HEAD}
-out vec4 o; uniform sampler2D u_faint, u_mean; uniform mat3 u_to; uniform float u_much; uniform bool u_below;${side ? ' uniform sampler2D u_light; uniform vec4 u_few; uniform vec3 u_dust;' : ' uniform sampler2D u_through;'}${SMOOTHLY}
+export const FAINT_FS = (side: boolean): string => `${PHOTO_HEAD}${WITHIN}
+out vec4 o; uniform sampler2D u_faint, u_mean; uniform vec3 u_right, u_up, u_forward, u_target, u_from; uniform vec2 u_middle; uniform float u_focal, u_distance; uniform mat3 u_of; uniform float u_much; uniform bool u_below;${side ? ' uniform sampler2D u_light; uniform vec4 u_few; uniform vec3 u_dust;' : ' uniform sampler2D u_through;'}${SMOOTHLY}
 vec3 whole(vec2 a) { return vec3(a.x, sqrt(max(a.x, 0.0) * max(a.y, 0.0)), a.y); }
 void main() {
-  vec3 m = u_to * vec3(gl_FragCoord.xy, 1.0); vec2 n = vec2(textureSize(u_faint, 0)), k = m.xy / m.z, y = min(k, 1.0 - k) * n; float in_ = clamp(min(y.x, y.y) / 24.0, 0.0, 1.0); if (!(in_ > 0.0)) discard;
+  vec3 o_ = u_target - u_distance * u_forward, d = u_focal * u_forward + (gl_FragCoord.x - u_middle.x) * u_right + (gl_FragCoord.y - u_middle.y) * u_up; if (o_.z * d.z >= 0.0) discard;
+  vec2 p = o_.xy - o_.z / d.z * d.xy; for (int i = 0; i < 2; i++) p = o_.xy + (plane(p) - o_.z) / d.z * d.xy; if (dot(p, p) > 400.0) discard;
+  vec3 m = u_of * vec3(p, flat_(p)) + u_from; vec2 n = vec2(textureSize(u_faint, 0)), k = m.xy / m.z, y = min(k, 1.0 - k) * n; float in_ = clamp(min(y.x, y.y) / 24.0, 0.0, 1.0); if (!(in_ > 0.0)) discard;
   vec4 s = smoothly(u_faint, k * n), a = textureLod(u_mean, k, 0.0); if (u_below) { s = s.zwxy; a = a.zwxy; }
   vec3 T = ${side ? 'exp(-textureLod(u_light, ((gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_light, 0)), 0.0).a * u_dust)' : 'texelFetch(u_through, ivec2(gl_FragCoord.xy), 0).rgb'}; o = vec4((u_much * in_) * (whole(s.xy) - whole(a.xy) + T * (whole(s.zw) - whole(a.zw))), 0.0);
 }`;

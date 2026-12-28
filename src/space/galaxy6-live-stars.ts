@@ -4,7 +4,7 @@
 // leaves of it is told by the light of the same frame. They are the same stars, each with the same light in the same place.
 import type { Card6, Pic, Value } from './galaxy6-card.ts';
 import { BRIGHTEST, FAINT_COUNT_FS, FAINT_FIELD_VS, FAINT_YOUNG_VS, LIST_FIELD_VS, LIST_FS, LIST_YOUNG_VS, LISTED_FIELD_FS, LISTED_YOUNG_FS, MEAN_FS, OVER_FS, SIFT_FS, SIFTED_FS, STARS_FS, STARS_VS, YOUNG } from './galaxy6-live-glsl.ts';
-import { cellsJob, type Deep6, deepIn, emptyJob, emptyOf, type Eye6, eyeValues, type Held6, intoBoth, type Left6, longLens, type Look6, once, paled, parts, perPixel, type PhotoJob, PLAIN_LOOK, pointsJob, spaceValues, Sums6, Stars6, type V3, withParts } from './galaxy6-photo.ts';
+import { cellsJob, type Deep6, deepIn, emptyJob, emptyOf, type Eye6, eyeValues, type Held6, intoBoth, type Left6, longLens, type Look6, once, paled, parts, perPixel, type PhotoJob, PLAIN_LOOK, pointsJob, risenBy, spaceValues, Sums6, Stars6, type V3, withParts } from './galaxy6-photo.ts';
 import { COUNT_YOUNG_FS, LAY_FS, SHARES, WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { AGED_STARS, BIN, drawnShare, FROM_AFAR, OLD_STARS, strayedShare, youngShare } from './galaxy6-photo-stars.ts';
 import { RADIUS } from './galaxy6-settings.ts';
@@ -125,7 +125,7 @@ const ONES = [1, 1, 1, 1, 1] as const;
 /** What finds the stars of a list by the laws, as a view's are found, and lays them there. */
 class Listing6 extends Stars6 {
   /** What a list's stars are drawn by. */
-  drawn(h: Held6, e: Eye6, look: Look6): Values { const v = this.starValues(h, e, look, deepIn(h, e), ONES, null); return { ...eyeValues(e), u_dust: spaceValues(h, e, look).u_dust, u_round: v.u_round, u_sun: v.u_sun }; }
+  drawn(h: Held6, e: Eye6, look: Look6): Values { const v = this.starValues(h, e, look, deepIn(h, e), ONES, null); return { ...eyeValues(e), u_dust: spaceValues(h, e, look).u_dust, u_round: v.u_round, u_sun: v.u_sun, u_rise: risenBy(h, e) }; }
   /** The work of a list: the young, then class by class, as long as there is room for `most` in all. */
   lay(h: Held6, on: List6, now: () => { h: Held6; e: Eye6 }, most: number): PhotoJob[] {
     const { card } = this, { gl } = card, { deep, over } = on, own = h.facts.own ? '#define OWN\n' : '', kind = own + paled(h.facts.unit), v = this.starValues({ ...h, near: null, lifted: null }, now().e, PLAIN_LOOK, deep, ONES, null), limits = classesTo(deep.old), list: PhotoJob[] = [];
