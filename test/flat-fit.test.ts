@@ -11,6 +11,8 @@ import { beginFit, endFit, fitReach, fitTo, refit, type Fit, type FitAsk } from 
 import { NoiseField, noise } from '../src/domain/flat-noise.ts';
 import { keepForm, keepLive, reshape, standing } from '../src/domain/flat-reform.ts';
 import { surfaceAt } from '../src/domain/flat-surface.ts';
+import { DEFAULT_FLAT_TOOL, groundBrushNow } from '../src/ui/flat-tool-state.ts';
+import { brushFor } from '../src/domain/flat.ts';
 
 type P = [number, number];
 const COLS = 300, ROWS = 210, CELL = 500;
@@ -209,6 +211,11 @@ test('formed again: one Undo each, from the ground before the stroke; Undo and R
   w.applyDiffs(invertDiffs(third.diffs)); assert.deepEqual(standing(w, k), { height: 60, rough: 1, seed: 7 });
   w.applyDiffs(third.diffs); assert.deepEqual(standing(w, k), { height: 60, rough: 1, seed: 99 });
   w.applyDiffs(invertDiffs(third.diffs)); w.applyDiffs(invertDiffs(second.diffs));
+  // Formed anew from a form that Undo brought back (a wide one was made between), and undone.
+  reshape(k, { height: 200, rough: 1, seed: 5 }); const wide = keepForm(w, k); w.applyDiffs(invertDiffs(wide.diffs));
+  reshape(k, { height: 30, rough: 0, seed: 7 }); const plainer = keepForm(w, k);
+  assert.deepEqual(standing(w, k), { height: 30, rough: 0, seed: 7 }, 'known after Undo and another form');
+  w.applyDiffs(invertDiffs(plainer.diffs));
   assert.deepEqual([...heightsOf(w, id, null)!.h].findIndex((v, i) => v !== a[i]), -1);
   assert.deepEqual(standing(w, k), { height: 60, rough: 0.5, seed: 7 });
   w.applyDiffs(invertDiffs(first.diffs));
@@ -275,4 +282,26 @@ test('in a year: the painted sea is there from that year on, before it the land 
   reshape(k, { rough: 0 }); keepForm(w, k);
   assert.ok(heightAt(heightsOf(w, id, 1950)!, x, y) < 0);
   assert.deepEqual([...heightsOf(w, id, null)!.h].findIndex((v, i) => v !== own[i]), -1);
+});
+
+test('the brush opens at a size that fits what is seen; a size or a strength of the user\'s holds while it is of use', () => {
+  const f = { width: 500000, height: 350000, ground: { cell: 500 } }, g = DEFAULT_FLAT_TOOL.ground;
+  const seen = (km: number) => ({ w: km * 1000, h: km * 583, mpp: (km * 1000) / 1916 });
+  const whole = brushFor(f.width, f.height), at = (km: number, o = {}) => { const { radius, strength } = groundBrushNow({ ...g, ...o }, f, seen(km)); return [radius, strength]; };
+  // The whole map, or no view known: as before.
+  assert.deepEqual([at(900), at(500).length], [[whole.radius, whole.strength], 2]);
+  assert.equal(groundBrushNow(g, f).radius, whole.radius);
+  assert.deepEqual([whole.radius, whole.strength], [20000, 200]);
+  // From near, a brush for what is seen, and lower with it; never smaller than the ground can hold.
+  assert.deepEqual([at(100), at(50), at(25)], [[5000, 50], [2000, 50], [1000, 20]]);
+  assert.equal(at(0.5)[0], 200);
+  for (const km of [400, 200, 90, 40, 15, 8]) { const ring = at(km)[0] / seen(km).mpp; assert.ok(ring > 40 && ring < 180, `a ring of ${ring} pixels at ${km} km`); }
+  // The user's size: there where it was set, and on while its ring can be used; then one that fits, and theirs again.
+  const mine = { radius: 9000, sizedFor: '500000x350000', sizedAt: seen(500).mpp };
+  assert.deepEqual([at(500, mine)[0], at(100, mine)[0], at(20, mine)[0], at(500, mine)[0]], [9000, 9000, 1000, 9000]);
+  assert.equal(at(20, { ...mine, radius: 60000, sizedAt: seen(20).mpp })[0], 60000, 'as it is typed, always');
+  assert.equal(groundBrushNow({ ...g, ...mine }, { ...f, width: 6000 }, seen(500)).radius, brushFor(6000, 350000).radius, 'on a map of that size only');
+  // The user's strength goes with its size.
+  const high = { strength: 333, strengthFor: '500000x350000', strengthAt: 5000 };
+  assert.deepEqual([at(100, high), at(50, high)], [[5000, 333], [2000, 50]]);
 });

@@ -294,8 +294,8 @@ export function heightAt(hs: Heights, x: number, y: number): number {
 export type GroundBrush = 'land' | 'sea' | 'ridge' | 'hills' | 'raise' | 'lower' | 'smooth' | 'flatten' | 'roughen' | 'terrace';
 export const GROUND_BRUSHES: Array<{ id: GroundBrush; name: string; hint: string }> = [
   // (D8007, D8008) Brushes that build land along the stroke.
-  { id: 'land', name: 'Land', hint: 'Paint land: it rises from the sea along your stroke, the coast along its edge (Roughness 0: exactly as drawn)' },
-  { id: 'sea', name: 'Sea', hint: 'Paint sea: the land is taken down below the sea along your stroke' },
+  { id: 'land', name: 'Land', hint: 'Paint land: it rises from the sea along your stroke, with hills and a shore that fit the land around' },
+  { id: 'sea', name: 'Sea', hint: 'Paint sea: it comes in along your stroke, over the low land first, and the shore follows the land around' },
   { id: 'ridge', name: 'Mountain range', hint: 'Draw its line: a range is built along it, as high as Strength and as wide as Size (Detail 0: a plain smooth range)' },
   { id: 'hills', name: 'Hills', hint: 'Draw a line: rounded hills are built along it' },
   { id: 'raise', name: 'Raise', hint: 'Raise the ground under the brush' },

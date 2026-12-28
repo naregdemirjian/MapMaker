@@ -29,8 +29,9 @@ export function keepLive(spaceId: string, st: GroundStroke, diffs: readonly RowD
   noteForm(k, diffs);
   return k;
 }
-function noteForm(k: KeptStroke, diffs: readonly RowDiff[]): void {
-  const last = k.forms[k.forms.length - 1], rows = new Map(last?.rows ?? []);
+/** Note a form just kept: the rows it left are those of the form it took the place of (`from`: after Undo, not the last one made), changed by its step. */
+function noteForm(k: KeptStroke, diffs: readonly RowDiff[], from?: KeptStroke['forms'][number]): void {
+  const rows = new Map(from?.rows ?? []);
   for (const d of diffs) {
     if (d.table !== 'flat_tile') continue;
     const id = ((d.after ?? d.before) as FlatTileRow).id;
@@ -86,6 +87,7 @@ export function keepForm(world: World, k: KeptStroke, waters: readonly Water[] =
   // (What was shown of it while a slider moved goes: from here on the ground is asked as it is kept.)
   showStroke(world, k.spaceId, null);
   if (!k.st.box || !standing(world, k)) return { label: name, diffs: [], result: undefined };
+  const from = k.forms[k.seen!.form];
   const tx = new Tx(world);
   let diffs: RowDiff[];
   try {
@@ -100,6 +102,6 @@ export function keepForm(world: World, k: KeptStroke, waters: readonly Water[] =
   const byRow = new Map<string, RowDiff>();
   for (const d of diffs) { const id = ((d.after ?? d.before) as FlatTileRow).id, first = byRow.get(id); if (first) first.after = d.after; else byRow.set(id, { ...d }); }
   const out = [...byRow.values()].filter((d) => (d.before as FlatTileRow | null)?.data !== (d.after as FlatTileRow | null)?.data);
-  noteForm(k, out);
+  noteForm(k, out, from);
   return { label: name, diffs: out, result: undefined };
 }
