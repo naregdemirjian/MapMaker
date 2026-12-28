@@ -1,6 +1,6 @@
 // Step T5 in the app: a small city painted and built, then changed by hand as a user does it (mouse and keyboard):
 //   node t5.mjs <app folder (holds dist/)> <projects folder> <port> <out folder> [what,...]
-// what: avenue, park, own, gone (a street and houses taken away), keep; seams (alone: a road drawn round a part before
+// what: avenue, park, own, gone (a street and houses taken away), keep, larger (the built city painted larger); seams (alone: a road drawn round a part before
 // anything is built). Each has its pictures: before, marked, after.
 // NOT RIGHT where something is not as it should be.
 import { launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
@@ -102,6 +102,23 @@ try {
     await jpeg('gone-4-panel');
     await id('town-build-part').click(); await wait(page, 1500); await flush(); say(`built again: "${await id('town-gone').innerText().catch(() => '')}"`); await jpeg('gone-5-built-again');
     await id('town-bring-back').click(); await wait(page, 1500); await flush(); say(`brought back: the line is ${(await id('town-gone').count()) ? 'still there' : 'gone'}; said ${await told()}`, !(await id('town-gone').count())); await jpeg('gone-6-back');
+  }
+  if (on('larger')) {
+    // The built city painted larger with its own brush, built, and once more in quarters: every old street and house stands as it stood.
+    const things = () => page.evaluate(() => { const m = window.__mapmaker, s = m.store, F = m.bench.flat, l = []; F.eachThing(s.world, s.spaceId, (t) => { if (t.kind === 'road' || t.kind === 'building') l.push(JSON.stringify([t.kind, t.props.fill, t.geom])); }); return l; });
+    const ready = async () => { await page.waitForFunction(() => { const e = document.querySelector('[data-testid=town-sketch]'); return !e || !/Sketching|Building|Laying/.test(e.textContent); }, null, { timeout: 60000 }); await wait(page, 500); };
+    const go = async (name, view, line) => {
+      const was = await things(); await page.keyboard.press('v'); await see(...view); await jpeg(`${name}-1-before`);
+      await tool('town', { town: { hand: 'city', part: 'rest', size: { city: 330, part: 90, clear: 40 } } }); await wait(page, 200); await stroke(line); await ready(); await jpeg(`${name}-2-sketch`);
+      say(`${name}: the panel says "${(await id('town-part-rest').innerText()).replace(/\s+/g, ' ')}", its button "${await id('town-build').innerText()}"`);
+      const s0 = Date.now(); await page.keyboard.press('Enter'); await page.waitForFunction(() => /All built/.test(document.querySelector('[data-testid=town-build]')?.textContent ?? ''), null, { timeout: 120000 }); await flush(); const ms = Date.now() - s0; await away();
+      const now = await things(), B = new Set(now), left = was.filter((x) => B.has(x)).length;
+      say(`${name}: ${left.toLocaleString('en')} of ${was.length.toLocaleString('en')} old streets and houses the very same, ${now.length.toLocaleString('en')} now, ${ms} ms${left < was.length ? `; not: ${was.filter((x) => !B.has(x)).slice(0, 6).map((x) => { const [k, f, g] = JSON.parse(x); return `${k} of ${f.split('.')[1]} at ${Math.round(g[0])}, ${Math.round(g[1])}`; }).join('; ')}` : ''}`, left === was.length);
+      await page.keyboard.press('v'); await jpeg(`${name}-3-after`);
+    };
+    await go('larger', [1000, 60, 1.6], [[1050, 80], [1750, -260]]);
+    await tool('town', { town: { hand: 'city', part: 'rest' } }); await id('town-mains').selectOption('grid'); await ready(); await page.keyboard.press('Enter'); await ready(); await page.waitForFunction(() => /All built/.test(document.querySelector('[data-testid=town-build]')?.textContent ?? ''), null, { timeout: 120000 }); await flush(); await away();
+    await go('larger-quarters', [-700, 100, 1.9], [[-1100, 60], [-1700, 420]]);
   }
   if (on('keep')) {
     // A part kept as it is while the rest is built another way, with other main roads, then in quarters; a quarter kept; the part made the user's own.

@@ -9,7 +9,7 @@ import type { FlatSettings } from '../../domain/flat.ts';
 import { STANDS, type Recipe, type Stand } from '../../domain/flat-fill.ts';
 import { TOWN_PATTERNS, type TownNumbers, type TownPattern } from '../../domain/flat-town.ts';
 import { REST, ringsBox } from '../../domain/flat-town-parts.ts';
-import { byHand, keepOf, mainsChanged, partedOf, townsOf, wishNow, type Town } from '../../domain/flat-town-plan.ts';
+import { byHand, keepOf, mainsChanged, onlyLarger, partedOf, townsOf, wishNow, type Town } from '../../domain/flat-town-plan.ts';
 import { atMiddle, deleteWay, DIALS, MIDDLE, saveWay, waysOf, type Dials } from '../../domain/flat-town-ways.ts';
 import { inQuarters, layoutForCity } from '../../domain/flat-town-city.ts';
 import { LAYOUTS, type LayoutId, type LayoutField } from '../../domain/flat-layout.ts';
@@ -98,11 +98,11 @@ function Parts({ t, part }: { t: Town; part: string }) {
     <div className={`town-parts ${few ? 'few' : ''}`} data-testid="town-parts" ref={box}>
       {list.map((p) => {
         const st = states.get(p), of = quarters?.parts.get(p), n = !city && st === 'built' && !again ? byHand(w, s.spaceId, t, p) : 0, q = wishOfPart(t, p), way = wishNow(w, t, p).way?.name ?? '', own = !!q.own || !atMiddle(q.dials);
-        const kept = keepOf(t, p), said = kept ? 'kept' : !st ? 'covered' : of && of.built > 0 && of.built < of.all ? `${of.built.toLocaleString('en')} of ${of.all.toLocaleString('en')}` : st === 'new' ? 'not built' : st === 'changed' || again ? 'changed' : n ? `${n.toLocaleString('en')} by hand` : 'built';
+        const kept = keepOf(t, p), more = !city && !again && st === 'changed' && onlyLarger(w, t, p), said = kept ? 'kept' : !st ? 'covered' : of && of.built > 0 && of.built < of.all ? `${of.built.toLocaleString('en')} of ${of.all.toLocaleString('en')}` : st === 'new' ? 'not built' : more ? 'larger' : st === 'changed' || again ? 'changed' : n ? `${n.toLocaleString('en')} by hand` : 'built';
         return (
           <button key={p} className={`town-part ${p === part ? 'on' : ''}`} aria-pressed={p === part} onClick={() => setTownTool({ part: p })} data-testid={`town-part-${p}`}
-            title={`${partName(t, p)}: ${way}${own ? ', with your numbers' : ''}\n${kept ? 'Kept as it is: no Build touches it' : !st ? 'No ground left: other parts lie over it' : st === 'new' ? 'Not built yet' : st === 'changed' || again ? 'Changed since it was built: Build makes it again' : n ? `Built; ${n.toLocaleString('en')} of its streets and buildings changed or taken away by hand (they stay so when it is built again)` : 'Built'}${st ? `\n${hectares(parted.parts.get(p)?.area ?? 0)}` : ''}`}>
-            <b>{partName(t, p)}</b><i className={`town-state ${said === 'not built' || said === 'changed' || (!kept && of && of.built < of.all) ? 'todo' : ''}`}>{said}</i><span className="muted">{way}{own ? ' *' : ''}</span>
+            title={`${partName(t, p)}: ${way}${own ? ', with your numbers' : ''}\n${kept ? 'Kept as it is: no Build touches it' : !st ? 'No ground left: other parts lie over it' : st === 'new' ? 'Not built yet' : more ? 'Larger than it was built: Build adds the new ground, what stands stays' : st === 'changed' || again ? 'Changed since it was built: Build makes it again' : n ? `Built; ${n.toLocaleString('en')} of its streets and buildings changed or taken away by hand (they stay so when it is built again)` : 'Built'}${st ? `\n${hectares(parted.parts.get(p)?.area ?? 0)}` : ''}`}>
+            <b>{partName(t, p)}</b><i className={`town-state ${said === 'not built' || said === 'changed' || more || (!kept && of && of.built < of.all) ? 'todo' : ''}`}>{said}</i><span className="muted">{way}{own ? ' *' : ''}</span>
           </button>
         );
       })}

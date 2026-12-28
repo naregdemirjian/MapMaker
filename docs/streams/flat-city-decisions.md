@@ -924,7 +924,8 @@ ran 40 m along its border road. **Left**: "The rest" as a whole has no Keep (its
 through a kept quarter's edge ends there with a T; a kept part's streets keep their old places, so new streets meet its
 border road where they can, not always opposite. Pictures: `trials/T5/` (`kept`, `keep-menu`, `yours`).
 
-**D8049: a road drawn along a part no longer swallows it; main roads without hooks; an empty map opens on Town.**
+**D8049: a road drawn along a part no longer swallows it; main roads without hooks; an empty map opens on Town; a built
+city painted larger keeps what stands.**
 "Nothing would be built there": the border of a part gives way to a road that runs beside it, and where that road stopped
 a few metres short of the border's corners, or had a gap, the part ran out into its neighbour and was built as that
 (found by 180 cities by lot: 34 parts of 601 could not be built, the largest 21 hectares; now 10, slivers under a
@@ -939,7 +940,29 @@ tenth longer to lay. One try. Cities that stand stay as they are. Test: `test/fl
 `trials/T5/` (`road-round-a-part`, `main-roads-without-hooks`). **Left**: some 125 main roads under 200 m in those 90 cities.
 
 An empty map up to 50 km opens with the Town tool in hand (Layout stays in its place); larger ones on Ground as before;
-"Getting started" names Town first.
+"Getting started" names Town first. "Crossing each other" in the list of main roads did nothing since T6 (it shared its
+name with a layout): mended.
+
+**Painted larger, nothing old moves.** The main roads and the blocks were laid out over the whole ground anew: in the app
+3 of 10 old streets and houses changed, at the desk up to 6 of 10. Now a built city that is painted larger gets a street
+just outside its old edge (4.5 m), as real cities have where their walls stood; its old streets run on to it, main
+streets go straight on over the new ground (small cities), and only the ground beyond is built. A strip of less than
+14 m gets no such street. A small city remembers with its plan how it was painted when its parts were built; a city in
+quarters knows its old quarters again by their ground, though their outlines are a few metres wider. The panel says
+"larger", and the sketch leaves what stands unveiled. "Build it" for one part, and a part whose way was changed as
+well, are built again as a whole, as before.
+
+| Painted larger by lot, one to three strokes each (`kit/t5-larger.mts`) | enlargements | all the very same | old things |
+|---|---|---|---|
+| Small cities | 53 | 51 | 99.99 % of 589,000 |
+| Cities in quarters (grid, rings, grown, mesh) | 67 | 65 | 99.98 % of 930,000 |
+
+In the four others one corner of 13 to 99 things at the old edge was built again; none is left bare (one was, on the
+way: a strip of 100 things where the new outline ran into the old one in a notch; mended). In the app (`kit/t5.mjs`,
+case `larger`): 4,934 of 4,934 and 5,833 of 5,833 the very same, 0.3 and 0.4 s; before 3,443 of 4,916 and 5,435 of 5,841.
+Tests: `test/flat-town-grow.test.ts`; code: `src/domain/flat-town-grow.ts`; picture: `trials/T5/painted-larger.jpg`.
+**Left**: the street along the old edge follows every wave of the brush; main roads of a layout (great cities) are laid
+new over the new ground and do not always go on from an old one's end.
 
 ## D8080 to D8084: the ground under a city, step T4 (28 December 2026)
 
