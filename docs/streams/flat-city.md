@@ -51,15 +51,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   2 km² are shown in 0.1 s and kept in 0.5 s. **Faults seen, not mended**: the list at the end of D8030 to
   D8032 (much of a net over its kind's steepness on hills, said not avoided; rings broken on steep ground; two
   parts side by side in open land do not meet; no wall, gates or square on the land; no villages).
-  **Step T2 (the Town tool), under way on 28 December** (D8033 to D8049). **In the app**: "Town", the first of the
-  tools "Made for you": the city is painted or outlined, its parts painted and named (the name calls a way of
-  building), the streets show as a sketch, Enter builds (one Undo); a list of the parts with their state, four
-  plain controls, More, All numbers, a centre, places kept clear, another roll, one part built again alone. A city
-  of five parts takes 16 actions and 24 seconds (`kit/t2.mjs`); a part built again leaves all else identical. Code:
-  `src/ui/flat-town-tool.ts` (the hand, the sketch, building), `src/ui/components/FlatTown.tsx` (the panel), small
-  hooks in `flat-tool.ts`; the plan in `src/domain/flat-town-ways.ts`, `flat-town-parts.ts`, `flat-town-plan.ts`;
-  tests `test/flat-town-plan.test.ts`. **Next**: looking at the built city closely, its faults listed; pictures in
-  `trials/T2/`; decision entries; the final checks and the join.
+  **Step T2 (the Town tool) built on 28 December** (D8033 to D8037; next free D8038). **In the app**: "Town", the
+  first of the tools "Made for you": the city is painted or outlined, its parts painted and named (the name calls a
+  way of building), the streets show as a sketch, Enter builds (one Undo); a list of the parts with their state, four
+  plain controls, More, All numbers, a centre, places kept clear, another roll, one part built again alone, a second
+  city. A city of five parts takes 16 actions and 24 seconds; a part built again leaves all else identical; 91 km² are
+  built in 4 s, 200 km² are the most in one go. Code: `src/ui/flat-town-tool.ts` (the hand, the sketch, building),
+  `src/ui/components/FlatTown.tsx` (the panel), small hooks in `flat-tool.ts`; the plan, without the interface, in
+  `src/domain/flat-town-ways.ts`, `flat-town-parts.ts`, `flat-town-plan.ts`; tests `test/flat-town-plan.test.ts`; the
+  script of the user's actions `kit/t2.mjs`, its pictures `trials/T2/`. **Faults seen, not mended**: the list at the
+  end of D8033 to D8037 (steep streets on hills, T-ends across parts, stubs at the open edge, no quay). **Next in the
+  plan's order**: T6 (main roads for whole cities, building in the background), then T5, T4 (the ground made fit), T7.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's

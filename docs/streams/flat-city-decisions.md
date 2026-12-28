@@ -599,3 +599,64 @@ to 0.06, the bay 0.30 to 0.36 (the plain cut 2.98). A project closed and opened 
   still move Land's shore a little; a river's bed may be cut beyond the stroke's band.
 - While the slider is held the height lines stand still. The first touch of a very large Land brush takes 0.1 to 0.4 s.
 - Zoomed to another size, Height shows the last stroke's while that is in view; the next stroke opens at its own.
+
+## D8033 to D8037: the Town tool, step T2 (28 December 2026)
+
+**Why.** The user: "I kinda draw it, and it generates some parts - and to assist with it I could label some different
+parts of it and the procedural generation uses that as help … I want one bit of the city, like up in the north,
+generated somewhat a different way so after the initial generation I could just edit it"; "organised and simple UI, and
+it just expands if the user wants to go more and more indepth". The brief: `briefs/T2-the-town-tool.md`. Pictures from
+the app, each move and the built city at three zooms: `trials/T2/`, made by `kit/t2.mjs` (both under
+`docs/research/flat-maps/land-and-towns/`).
+
+- **D8033, ways, words, controls** (`flat-town-ways.ts`). Nine ways of building, modern first: towers, blocks round
+  courtyards, row houses, houses with gardens, closes, lanes, slabs; then two old towns. Each lists the words that call
+  it; the longest phrase in a name wins ("Old town" is no centre of towers). A name that calls nothing takes the way
+  the user picks and that word is remembered for it; a known word is never taught anew by picking another way for one
+  part. Density, Tangle, Plot size and Height move the numbers of a way; in the middle it is as it was made. A way
+  changed by its numbers can be kept as the user's own, under a name that then calls it.
+- **D8034, the builder** (`flat-town.ts`) takes more, all optional, so Fill's "On the land" is as before: a mix of
+  kinds (the user's own among them), one distance between the ends of side streets for both sides of a street, the
+  neighbours' ends as they stand, a street along the part's edge, a main street through a given place.
+- **D8035, painting and parts** (`flat-town-parts.ts`). A stroke becomes an outline; thin gaps between two passes of the
+  brush are filled. The parts are laid out on a fine grid, the later over the earlier: slivers go to a neighbour, what
+  no part covers is "The rest", and every two neighbours share one line.
+- **D8036, the plan and building it** (`flat-town-plan.ts`; `test/flat-town-plan.test.ts`). The plan is kept with the map
+  (beside its things; copied and deleted with it, and kept in the user's own starts). First the town's own streets: one on every line between two
+  parts, and main streets to the centre (or a lattice, or none), each the cheapest way over the ground; then every part
+  within them from its own seed. Things carry the mark of their town and part, so one part is taken out and built again
+  and nothing else is touched; what the user changed by hand loses the mark and stays. A part is new, built or changed
+  (its wish otherwise than built); a centre moved or main streets asked for otherwise asks for the whole city.
+- **D8037, the tool in the app** (`flat-town-tool.ts`, `FlatTown.tsx`, small hooks in `flat-tool.ts`). "Town", the first of
+  "Made for you": City, Part, Centre, Keep clear, with a brush or a pen. A stroke that begins in the part in hand adds to
+  it, elsewhere it makes a new one; a click takes a part in hand; Shift takes away. The name is typed on the map and says
+  at once what it will build. The sketch of the streets is worked out between frames; Build or Enter builds, one Undo.
+  The list of parts says new, built, changed and how much is by hand. More, All numbers and a menu for rare acts stay
+  shut until opened. One go builds at most 200 km²; beyond that the tool says to build part by part.
+
+**Measured** (the test browser, 1,916 × 1,118, no graphics card). Five named parts on hills by the sea (towers, blocks,
+row houses, houses on plots, rings and spokes): **16 actions, 23 to 25 s from the first click to built** (typing
+included), the building itself 0.9 to 1.2 s: 11,700 buildings, 160 km of street. So 4 actions a city, 2 a part, 2 for a
+pattern by its numbers. One part again as slabs: 8,743 things outside it before and after, identical (every one
+compared); one Undo back. The tallest panel 890 of 936 pixels. A city of 91 km² with three parts: sketch in 1 to 2 s, built
+in 4.3 s, 107,344 buildings. In Node 143 km² took 10 s and 1.1 GB. Eight rolls of the trial town, 72,000 buildings: none in
+water, in a street or in another, all streets one net (a ninth roll had one hall that cuts the corner of a bent street);
+across the lines between parts some 46 streets go straight over, 172 end in a T, none staggered by under 15 m. No
+rebuild of one part (four tried) changed anything outside it.
+
+**Mended after looking**: houses in a street where a part's main street bent out into its neighbour (18 in eight rolls,
+now 0); two main streets side by side; ways that ran along the city's edge in their last metres; notches from two passes
+of the brush.
+
+**Faults seen, not mended.**
+- On hills much of the net is steeper than its kind likes (48 of 160 km here, the steepest 18 %): said, not avoided
+  (step T4). There main streets wind, some streets are steps or left out, a centre has gaps, rings are broken in places.
+- Most streets across a line between two parts end in a T: two ways have two lengths of block.
+- Side streets end as stubs at the city's open edge; main streets towards the sea end at the shore, without a quay.
+- A part painted over built ground gets its own ring of streets, however small: two towers in a loop of main road.
+- After the rest of a city is built again another way, a few crossings are staggered (4 to 6 of 300). Now and then a long
+  hall cuts the corner of a bent street.
+- A building taken away by hand comes back when its part is built again (one changed or locked stays).
+- The sketch shows streets only: another roll of a plain grid looks alike in it until it is built.
+- The outline is some 3 % smaller than the brush went. The window stands still while a very large city is built (step T6).
+- Words are English only. Not built: walls, gates, quays, squares and landmarks, villages, main-road layouts (T6).
