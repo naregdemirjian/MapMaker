@@ -90,8 +90,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   some land lie outside" with Trim; new ground is More of the same land (a new map's record of how its land was made;
   older maps by pieces of their own land) or Sea. Code: `src/domain/flat-size.ts`, `flat-grown.ts`,
   `flat-more-land.ts` (pure), `src/ui/flat-size-tool.ts`, `src/ui/components/FlatSize.tsx`; tests
-  `test/flat-size.test.ts`, `test/flat-more-land.test.ts`. **Half done**: saved starts of a map whose size was changed;
-  one "Flat map" in the gallery; the checks on grown maps, pictures, entries, joining. **Next** (the plan's order,
+  `test/flat-size.test.ts`, `test/flat-more-land.test.ts`; one "Flat map" in the gallery with its sizes beside it, land
+  offered at every size, every maker at every size. **Half done**: the checks on grown maps, pictures, entries, joining.
+  **Next** (the plan's order,
   `BUILD-PLAN.md`): the rest of L2; L3, Range, Hills, Valley, Plain, the lake brush and the river.
 
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
