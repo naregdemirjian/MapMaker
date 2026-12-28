@@ -14,7 +14,7 @@ import type { Going6 } from './galaxy6-live-stars.ts';
 import { aroundJobs, deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf, type Left6, longLens, type Look6, palePrograms, perPixel, type PhotoJob, type PhotoKind, photoPrograms, raysJob, showsLifted } from './galaxy6-photo.ts';
 import { SAME_FS, WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { aheadOf, Live6, liveKind, livePrograms, starsOf } from './galaxy6-live.ts';
-import { AIM_MS, costOf, type Pace6, PACES, Pacer6, Way6 } from './galaxy6-live-pace.ts';
+import { costOf, type Pace6, PACES, Pacer6, Way6 } from './galaxy6-live-pace.ts';
 import { done6, LOST_MS, mark6, told6 } from './galaxy6-marks.ts';
 import { allOf, between6, hasAll, netPrograms, Nets6, sameView, within } from './galaxy6-net.ts';
 import { FROM_AFAR, youngShare } from './galaxy6-photo-stars.ts';
@@ -47,7 +47,7 @@ const MOVING_MS = 140, FADE_MS = 220, FINISH_MS = 500;
  * soon after the last (ms); and it is to take the card no longer than such a share of the time from one to the next, of a 60th of a second at the most (ms). For so long after a movement (ms) the work at rest
  * comes in shorter slices, for the next to begin at once. How often it is asked whether what a movement begins with is there (ms).
  */
-const LIVE_MS = 90, STANDS_LIVE = 30, STILLS = 3, STILLS_MS = 300, LIVE_FADE_MS = 160, FRAME_MS = 13.5, BESIDE_MS = 3, EARLY_MS = 10, BEHIND_MS = 150, SHARE = AIM_MS / (1000 / 60), SIXTIETH = 1000 / 60, WAKE_MS = 1500, READY_MS = 100;
+const LIVE_MS = 90, STANDS_LIVE = 30, STILLS = 3, STILLS_MS = 300, LIVE_FADE_MS = 160, FRAME_MS = 13.5, BESIDE_MS = 3, EARLY_MS = 10, BEHIND_MS = 150, SIXTIETH = 1000 / 60, WAKE_MS = 1500, READY_MS = 100;
 /**
  * The studio (D3020): how long one soft picture takes to pass into the next (ms), or until the one after it comes, on a dial turned on and on; how long after a dial's last
  * change the draft is begun, and the finished galaxy; while another picture has the card the soft one takes a share of it (and
@@ -158,10 +158,10 @@ export class View6 {
    */
   get early(): boolean {
     const now = performance.now(); if (!this.is?.live) return false; if (now - this.lived < EARLY_MS) return true; if (this.asked6 || now - this.lived > BEHIND_MS || !this.way || this.way.many(now) < 2) return false;
-    if (now - this.behind > EARLY_MS) { this.behind = now; if (!this.stands(now)) this.pacer.late(); } return true;
+    return true;
   }
-  /** When the card was last found behind so; whether a test asks for a way of its own. */
-  private behind = -1e9; private asked6 = false;
+  /** Whether a test asks for a way of its own. */
+  private asked6 = false;
   /**
    * (D3031) The usual time from one step of the hand to the next (ms), and how many frames came by since the last one. The camera stands still only once the next step is long overdue, and two frames had none (a page
    * that was held up has yet to hear of it): a larger frame between two steps takes longer and holds up the next, and all it is made in, the canvas too, would be made anew for it, and again for that.
@@ -279,7 +279,7 @@ export class View6 {
     const was = this.wish?.eye; this.looked = now;
     if (was?.width !== eye.width || was.height !== eye.height) this.sized = now;
     const begins = now - this.changed > this.pause; if (wish.seen !== this.wish?.seen) { if (begins) { this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[Math.max(fine.quick, 0)]; this.gap = SIXTIETH; } else { const d = Math.min(now - this.changed, LIVE_MS) - this.gap; this.gap += d * (d > 0 ? 0.5 : 0.15); } this.changed = now; this.stills = this.idle = 0; } else this.idle++;
-    this.wish = wish; const on = g; this.backFrom(on, now, held); this.asked6 = fine.quick !== undefined; this.solid = fine.quick === undefined ? !this.soft && !this.pacer.barred : fine.quick < 0; const lives = !held && !!on.now && !!this.is && this.lives(on.now, eye, fine.quick); this.pause = !lives ? MOVING_MS : this.stills < STILLS ? STILLS_MS : LIVE_MS; if ((this.solid || (fine.quick === undefined && !this.soft && this.pacer.asks(true))) && this.trying === undefined && !held) this.rehearse();
+    this.wish = wish; const on = g; this.backFrom(on, now, held); this.asked6 = fine.quick !== undefined; this.solid = fine.quick === undefined ? !this.soft && !this.pacer.barred : fine.quick < 0; const lives = !held && !!on.now && !!this.is && this.lives(on.now, eye, fine.quick); this.pause = lives ? this.lingers : MOVING_MS; if ((this.solid || (fine.quick === undefined && !this.soft && this.pacer.asks(true))) && this.trying === undefined && !held) this.rehearse();
     const show = (): Seen6 | null => this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha, again);
     try {
       // (D3030: without a graphics card shown first, then more work: the page, or the picture on its way, would wait for that. Lent to a small picture it is given back before the next frame.)
@@ -479,14 +479,15 @@ export class View6 {
   }
   /** The programs each kind of a moving view still waits for. */
   private can = new Map<string, ReadonlyArray<readonly [string, string]>>();
+  /** (D3033) For so long after the hand's last step (ms) it goes on as while it moved: till so many frames had the camera where it stands now. */
+  private get lingers(): number { return this.stills < STILLS ? STILLS_MS : LIVE_MS; }
   private live: Live6 | null = null; /** How many frames it had since the camera stands still. */ private stills = STILLS;
-  private lived = -1e9; private beat = SIXTIETH; private pacer = new Pacer6(); private way: Way6 | null = null;
+  private lived = -1e9; private pacer = new Pacer6(); private way: Way6 | null = null;
   /** A frame of it given to the card in one piece; false: the card is still busy with two, and the last one stays. */
   private liveFrame(g: Galaxy6, w: Wish6, now: number, begins: boolean, quick?: number): boolean {
     const { card } = this, { gl } = card, r = g.now!, is = this.is!, side = showsLifted(w.eye), cost = this.counted(r, w.eye), way = (this.way ??= new Way6(gl, this.pacer));
-    const stands = this.stands(now); this.job = null; if (quick === undefined && way.many() > 1) { if (!stands) this.pacer.late(); return false; } if (stands) this.stills++;
-    if (!begins) this.beat += (Math.min(now - this.lived, 2 * SIXTIETH) - this.beat) * 0.1;
-    const at = quick === undefined ? (stands ? this.pacer.still(cost) : this.pacer.next(cost, begins, SHARE * Math.min(this.beat, SIXTIETH))) : Math.min(-1 - quick, stands ? 2 : PACES.length - 1), e = eyeAt(w.eye, PACES[at].scale), live = (this.live ??= new Live6(card)); if (is.of !== r || !is.live) live.begins();
+    const stands = this.stands(now); this.job = null; if (quick === undefined && way.many() > 1) return false; if (stands) this.stills++;
+    const at = quick === undefined ? (stands ? this.pacer.still(cost) : this.pacer.next(cost, begins)) : Math.min(-1 - quick, stands ? 2 : PACES.length - 1), e = eyeAt(w.eye, PACES[at].scale), live = (this.live ??= new Live6(card)); if (is.of !== r || !is.live) live.begins();
     const { width, height } = e, pic = this.spare && this.spare.w === width && this.spare.h === height ? this.spare : (card.free(this.spare), card.pic(width, height, gl.RGBA8, true)); this.spare = null;
     const jobs = live.frame(r, { eye: e, look: w.look, dials: w.dials, sky: 1 }, PACES[at], begins ? 1000 / 60 : Math.min(now - this.lived, 100), pic, false, stands); this.lived = now;
     for (const j of jobs) j.draw(0, j.units); this.letWas(); this.lasts = 0;
@@ -517,7 +518,7 @@ export class View6 {
     const own = `now ${this.kindOf(r, eye).kind}`, first = asks ? (this.known.has(own) ? [] : [small()]) : left;
     if (first.length) { for (const e of first) draw(e, { ...PACES[2], stars: 2e5 }); if (asks) this.known.add(own); else for (const e of left) this.known.add(this.kindOf(r, e).kind); }
     // (timed is only a card that is known to have done all it had: Way6.sent)
-    else if (idle) { const at = PACES.length - 2, way = (this.way ??= new Way6(gl, pacer)), e = eyeAt(eye, PACES[at].scale), from = performance.now(); draw(e, PACES[at]); draw(e, PACES[at]); way.sent(-2 * this.counted(r, eye)(at), from, whole); this.leave(); return again(); }
+    else if (idle) { const at = pacer.trial(this.counted(r, eye), whole), way = (this.way ??= new Way6(gl, pacer)), e = eyeAt(eye, PACES[at].scale), from = performance.now(); draw(e, PACES[at]); draw(e, PACES[at]); way.sent(-2 * this.counted(r, eye)(at), from, whole); this.leave(); return again(); }
     this.laidOut = mark6(gl); gl.flush(); this.leave(); return again(first.length ? READY_MS : EARLY_MS);
   }
   private known = new Set<string>(); private trying: ReturnType<typeof setTimeout> | undefined; private laidOut: WebGLSync | null = null;

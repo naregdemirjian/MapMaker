@@ -11,7 +11,7 @@ import { SKY_FEW_FS, SKY_SWIFT_FS, SKY_VS } from './galaxy6-photo-sky.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { skyOf } from './galaxy6-photo-tone.ts';
 import { BETWEEN_FS, FACE_FS, FAINT_FS, FLAT_FS, LESS_FS, LIT_FS, MORE_FS, RAISED_FS, SMOOTH_FS, THREE_FS, VEIL_FS } from './galaxy6-live-light.ts';
-import { type By6, isNear, type Pace6, raysOf } from './galaxy6-live-pace.ts';
+import { type By6, isNear, type Pace6, raisedOf, raysOf } from './galaxy6-live-pace.ts';
 import { type Dust6, type Faint6, faintly, type Goes6, type List6, NONE, soft, starPrograms } from './galaxy6-live-stars.ts';
 import { Swift6, swiftPrograms } from './galaxy6-live-tone.ts';
 import type { Ready6 } from './galaxy6-ready.ts';
@@ -30,34 +30,26 @@ export interface Asked6 { eye: Eye6; look: Look6; dials: Look6; sky: number }
 
 /** The pictures of a moving view, for one size: all its light; from above, what the dust leaves of what lies behind; its developing. */
 interface Own6 { w: number; h: number; points: Pic; through: Pic | null; tone: Swift6 }
-/** What its rays bring, a cell for each: from above the smooth light, that by its place in the dust's layer, that by its square (`above`); before rays through the dust: that light by seven places on the way, and the same three (`lit`); what these rays bring: the light, what is left of what lies behind and all the dust, the dust before four places (`dust`); the light less what the dust of each pixel is to tell, and the dust over the layer (`told`). */
+/** What its rays bring, a cell for each: from above the smooth light, that by its place in the dust's layer, that by its square (`above`); before rays through the dust: that light by seven places on the way, and the same three (`lit`); what these rays bring: the light, what is left of what lies behind and all the dust, the dust before four places, and before four closer ones (`dust`); the light less what the dust of each pixel is to tell, and the dust over the layer (`told`). */
 interface Few6 { w: number; h: number; pics: readonly Pic[] }
 /** From the side: the finer pieces laid in one flat map; what of (and, being laid: how many of its rows are). */
 interface Flat6 { cells: number; of: readonly unknown[]; pic: Pic; rows: number }
-/** How many cells such a map has across: so many for a whole view, up to so many for a nearer one, whose rays lie closer (nearer still the pieces themselves are read); a cell for so much of the way from one ray to the next. So many of its rows' cells are laid in a frame while there is another to go on with. */
-const FLAT = { least: 512, most: 2048, cell: 0.55, frame: 512 * 512 } as const;
-export const cellsFor = (e: Eye6, by: By6): number => { const n = FLAT.least * 2 ** Math.max(Math.round(Math.log2((2 * EXT) / (FLAT.cell * by[0] * perPixel(e) * FLAT.least))), 0); return n > FLAT.most ? 0 : n; };
+/** How many cells such a map has across: so many for a whole view, up to so many for a nearer one, whose rays lie closer (still closer than this the pieces themselves are read: `closest`); a cell for so much of the way from one ray to the next. So many of its rows' cells are laid in a frame while there is another to go on with. */
+const FLAT = { least: 512, most: 2048, cell: 0.55, closest: 0.0177, frame: 512 * 512 } as const;
+export const cellsFor = (e: Eye6, by: By6): number => { const n = FLAT.least * 2 ** Math.max(Math.round(Math.log2((2 * EXT) / (FLAT.cell * by[0] * perPixel(e) * FLAT.least))), 0); return n <= FLAT.most ? n : by[0] * perPixel(e) > FLAT.closest ? FLAT.most : 0; };
 const flatOf = (h: Held6): readonly unknown[] => [h.gas, h.near?.of, h.near?.fine, h.near?.under];
 const alike = (a: readonly unknown[], b: readonly unknown[]): boolean => a.every((v, i) => v === b[i]);
 
 /** How much of the finest dust that rays through it are too far apart to show is told by what each pixel's own ray meets of it at the layer: all of it as steep as this (how much a step along the view goes up or down), none as flat as that. */
 const TOLD = [0.25, 0.42] as const, muchOf = (e: Eye6): number => soft(TOLD[0], TOLD[1], Math.abs(e.forward[2]));
-const VEIL = [VEIL_FS(true, false), VEIL_FS(true)], VEIL_NEAR = [VEIL_FS(false, false), VEIL_FS(false)], TOLD_FS = [THREE_FS, LESS_FS, MORE_FS];
+const VEIL = VEIL_FS(true), VEIL_NEAR = VEIL_FS(false), TOLD_FS = [THREE_FS, LESS_FS, MORE_FS];
 /** The programs of a frame's light. */
 const flatText = (h: Held6): string => withParts(FLAT_FS, raysParts(h)), smoothText = (h: Held6): string => withParts(SMOOTH_FS, raysParts(h)), faceText = (h: Held6, fs = FACE_FS): string => withParts(fs, raysParts(h));
-const litText = (h: Held6, lifted: 'moving' | null): string => withParts(LIT_FS, raysParts(h, lifted)), veilTexts = (h: Held6, lifted: 'moving' | null, flat: boolean): string[] => (flat ? VEIL : VEIL_NEAR).map((fs) => withParts(fs, raysParts(h, lifted, true)));
+const litText = (h: Held6, lifted: 'moving' | null): string => withParts(LIT_FS, raysParts(h, lifted)), veilText = (h: Held6, lifted: 'moving' | null, flat: boolean): string => withParts(flat ? VEIL : VEIL_NEAR, raysParts(h, lifted, true));
 
 const raisedText = (h: Held6): string => withParts(RAISED_FS, `${h.facts.own ? '#define OWN\n' : ''}#define LIFTED\n${threadParts(h.lifted!)}`);
 /** Where among few rays (`few`: so far apart, the first at the pixel `from`) the pixel k + 1/2 of others lies (shares of those pictures' sides: k by the first two numbers, and the last two). */
 const among = (few: Eye6, by: By6, from: By6, of: By6, at: By6): number[] => [of[0] / (by[0] * few.width), of[1] / (by[1] * few.height), ((at[0] - from[0] - 0.5 * of[0]) / by[0] + 0.5) / few.width, ((at[1] - from[1] - 0.5 * of[1]) / by[1] + 0.5) / few.height];
-/** A box of a picture's pixels: from where, how wide and high. */
-type Box = readonly [number, number, number, number];
-/** Where the rays of a camera (fewOf) pass so near the heart that they meet its light (four times as far as it is wide, VEIL_FS): null if none does. */
-export function heartIn(e: Eye6, wide: number): Box | null {
-  const { target: t, right: r, up: u, forward: f, width: w, height: h } = e, dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], far = e.distance - dot(t, f), out = 1.25 * 4 * wide; if (!(far > 2 * out)) return [0, 0, w, h];
-  const [mx, my] = middleOf(e), s = e.focal / far, bx = Math.hypot(...r), by = Math.hypot(...u), x = mx - (s * dot(t, r)) / bx ** 2, y = my - (s * dot(t, u)) / by ** 2, rx = (s * out) / bx + 2, ry = (s * out) / by + 2;
-  const a = Math.max(Math.floor(x - rx), 0), b = Math.max(Math.floor(y - ry), 0), c = Math.min(Math.ceil(x + rx), w), d = Math.min(Math.ceil(y + ry), h); return c > a && d > b ? [a, b, c - a, d - b] : null;
-}
 /** The stars a frame draws one by one: from which list, how faint they go. */
 export function starsOf(r: Ready6, h: Held6, e: Eye6, look: Look6, p: Pace6): { list: List6 | null; to: Goes6 } {
   const list = r.faint || !(look.stars > 0) ? null : r.lists.of(e), most = list?.within(p.stars) ?? { old: NONE, young: NONE }; return { list, to: { old: Math.min(most.old, deepIn(h, e).old), young: most.young } };
@@ -101,23 +93,20 @@ export class Live6 {
    */
   private dusty(h: Held6, e: Eye6, look: Look6, left: Left6, p: Pace6, by: By6, lifted: 'moving' | null): { light: PhotoJob[]; dust: Dust6; through: Pic; few: readonly [number, number, number, number] } {
     const { card } = this, own = this.ownFor(e), all = by[0] * by[1] === 1, at: By6 = [by[0] >> 1, by[1] >> 1], rays = fewOf(e, by, at), u_few = [at[0] + 0.5, at[1] + 0.5, ...by] as const, low = showsLifted(e), wide = Math.sqrt(by[0] * by[1]) * perPixel(e), there = (all: ReadonlyArray<string>): boolean => all.map((fs) => card.ahead(WHOLE_VS, fs)).every((ok) => ok);
-    let cells = cellsFor(e, by); if (!cells && !there(veilTexts(h, lifted, false))) cells = FLAT.most; const map = cells ? this.flatFor(h, e, look, cells) : null, much = all || !isNear(e) ? 0 : muchOf(e), tells = much > 0 && there(TOLD_FS.map((fs) => faceText(h, fs)));
-    const lb = p.lit[low ? 1 : 0], la: By6 = [lb[0] >> 1, lb[1] >> 1], smooth = fewOf(e, lb, la), [lit, m0, m1, m2] = this.fewFor('lit', smooth, 4, 8), u_lay = among(smooth, lb, la, by, at), [through, before, light = own.points] = this.fewFor('dust', rays, all ? 2 : 3);
+    let cells = cellsFor(e, by); if (!cells && !there([veilText(h, lifted, false)])) cells = FLAT.most; const map = cells ? this.flatFor(h, e, look, cells) : null, much = all || !isNear(e) ? 0 : muchOf(e), tells = much > 0 && there(TOLD_FS.map((fs) => faceText(h, fs)));
+    const lb = p.lit[low ? 1 : 0], la: By6 = [lb[0] >> 1, lb[1] >> 1], smooth = fewOf(e, lb, la), [lit, m0, m1, m2] = this.fewFor('lit', smooth, 4, 8), u_lay = among(smooth, lb, la, by, at), [through, before, between, light = own.points] = this.fewFor('dust', rays, all ? 3 : 4);
     const raised = lifted && threaded(h) ? this.raised(h, e, look, left, p, by, at) : { jobs: [], values: {} }, values: Values = { ...rayValues(card, h, rays, look, left, { shift: 0.5, lifted, wide }), ...raised.values, ...(map ? { u_flat: map.pic } : {}), u_long: p.long[1], u_pixel: perPixel(e), u_lit: lit, u_lay };
-    // (the heart's light lies within the dust as well: the rays that come near it have a program of their own, in a box round it)
-    const [without, with_] = veilTexts(h, lifted, !!map), box = heartIn(rays, h.facts.heart[1]), most = box && box[2] * box[3] > 0.5 * rays.width * rays.height, light_: PhotoJob[] = [this.pass(litText(h, lifted), { ...rayValues(card, h, smooth, look, left, { shift: 0.5, lifted }), u_long: low ? p.long[0] : 1 }, 60, lit), ...raised.jobs, ...(most ? [] : [this.pass(without, values, 200, light, through, before)]), ...(box ? [this.within(most ? null : box, this.pass(with_, values, 200, light, through, before))] : [])];
+    const jobs: PhotoJob[] = [...(map?.jobs ?? []), this.pass(litText(h, lifted), { ...rayValues(card, h, smooth, look, left, { shift: 0.5, lifted }), u_long: low ? p.long[0] : 1 }, 60, lit), ...raised.jobs, this.pass(veilText(h, lifted, !!map), values, 200, light, through, before, between)];
     if (tells) {
       const [less, high] = this.fewFor('told', rays, 2), told = { u_rays: light, u_through: through, u_m0: m0, u_m1: m1, u_m2: m2, u_lay, u_few, u_much: much };
-      light_.push(this.pass(faceText(h, THREE_FS), { ...rayValues(card, h, smooth, look, left), u_lit: lit }, 20, m0, m1, m2), this.pass(faceText(h, LESS_FS), { ...rayValues(card, h, rays, look, left), ...told }, 30, less, high), this.pass(faceText(h, MORE_FS), { ...rayValues(card, h, e, look, left), ...told, u_told: less, u_high: high }, 36, own.points));
-    } else if (!all) light_.push(this.pass(BETWEEN_FS, { u_light: light, u_few }, 6, own.points));
-    return { light: [...(map?.jobs ?? []), ...light_], dust: { before, met: through, few: u_few }, through, few: u_few };
+      jobs.push(this.pass(faceText(h, THREE_FS), { ...rayValues(card, h, smooth, look, left), u_lit: lit }, 20, m0, m1, m2), this.pass(faceText(h, LESS_FS), { ...rayValues(card, h, rays, look, left), ...told }, 30, less, high), this.pass(faceText(h, MORE_FS), { ...rayValues(card, h, e, look, left), ...told, u_told: less, u_high: high }, 36, own.points));
+    } else if (!all) jobs.push(this.pass(BETWEEN_FS, { u_light: light, u_few }, 6, own.points));
+    return { light: jobs, dust: { before, between, met: through, few: u_few }, through, few: u_few };
   }
-  /** A piece of work in a box of its picture alone (x, y, wide, high; null: all of it). */
-  private within(box: Box | null, job: PhotoJob): PhotoJob { const { gl } = this.card; return box ? { ...job, draw: (a, n) => { gl.enable(gl.SCISSOR_TEST); gl.scissor(...box); try { job.draw(a, n); } finally { gl.disable(gl.SCISSOR_TEST); } } } : job; }
   /** The raised gas (RAISED_FS) by rays of its own, and how those through the dust (`of`, the first at the pixel `at`) read it. */
   private raised(h: Held6, e: Eye6, look: Look6, left: Left6, p: Pace6, of: By6, at: By6): { jobs: PhotoJob[]; values: Values } {
-    const by = p.raised, from: By6 = [by[0] >> 1, by[1] >> 1], few = fewOf(e, by, from), wide = Math.sqrt(by[0] * by[1]) * perPixel(e), [a, b, c, d] = this.fewFor('raised', few, 4);
-    return { jobs: [this.pass(raisedText(h), { ...rayValues(this.card, h, few, look, left, { lifted: 'moving', wide }), ...threadValues(h.lifted!, wide), u_look: p.look }, 60, a, b, c, d)], values: { u_raisedA: a, u_raisedB: b, u_raisedC: c, u_raisedD: d, u_raisedAt: among(few, by, from, of, at) } };
+    const { by, look: least } = raisedOf(e, p), from: By6 = [by[0] >> 1, by[1] >> 1], few = fewOf(e, by, from), wide = Math.sqrt(by[0] * by[1]) * perPixel(e), [met] = this.fewFor('raised', few, 1, 4);
+    return { jobs: [this.pass(raisedText(h), { ...rayValues(this.card, h, few, look, left, { lifted: 'moving', wide }), ...threadValues(h.lifted!, wide), u_look: least }, 60, met)], values: { u_raised: met, u_raisedAt: among(few, by, from, of, at) } };
   }
   /** The flat map for a view, and what is to be laid of it in this frame (while there is another one, a part at a time: a large one takes as long as a frame may). */
   private flatFor(h: Held6, e: Eye6, look: Look6, cells: number): { pic: Pic; jobs: PhotoJob[] } {
@@ -161,10 +150,14 @@ const laidFor = (e: Eye6): Values => {
   return { u_of: [0, 1, 2].flatMap((i) => [(x * f[i] + s * r[i]) / e.width, (y * f[i] + s * u[i]) / e.height, f[i]]), u_from: [(x * far - s * dot(r)) / e.width, (y * far - s * dot(u)) / e.height, far] };
 };
 /** The programs of rays through the dust. */
-const dustyPrograms = (h: Held6, lifted: 'moving' | null): Array<readonly [string, string]> => [flatText(h), litText(h, lifted), ...(lifted && threaded(h) ? [raisedText(h)] : []), ...veilTexts(h, lifted, true), BETWEEN_FS].map((fs) => [WHOLE_VS, fs] as const);
+const dustyPrograms = (h: Held6, lifted: 'moving' | null): Array<readonly [string, string]> => [flatText(h), litText(h, lifted), ...(lifted && threaded(h) ? [raisedText(h)] : []), veilText(h, lifted, true), BETWEEN_FS].map((fs) => [WHOLE_VS, fs] as const);
 /** The programs a moving view of a galaxy asks for, to be begun before they are: a card takes up to a second over one. */
 export const livePrograms = (h: Held6, side: boolean, lifted: 'moving' | null, stars = true): Array<readonly [string, string]> => [
   ...(side ? dustyPrograms(h, lifted) : [smoothText(h), faceText(h)].map((fs) => [WHOLE_VS, fs] as const)), ...(stars ? [...starPrograms(h, side), [WHOLE_VS, faintText(h, side)] as const] : []), ...(h.facts.own?.around ? [side ? [AROUND_PROGRAM[0], AROUND_FEW_FS] as const : AROUND_PROGRAM] : []), [SKY_VS, side ? SKY_FEW_FS : SKY_SWIFT_FS], ...swiftPrograms(),
 ];
+/** What it reads the finer pieces themselves with, from near (till those are there a coarser map does). */
+const nearPrograms = (h: Held6, lifted: 'moving' | null): Array<readonly [string, string]> => [veilText(h, lifted, false), ...(lifted ? [] : TOLD_FS.map((fs) => faceText(h, fs)))].map((fs) => [WHOLE_VS, fs] as const);
+/** All it may ever ask for from this side: those, and the finer ones it goes over to once they are there. */
+export const finePrograms = (h: Held6, side: boolean, lifted: 'moving' | null): Array<readonly [string, string]> => [...livePrograms(h, side, lifted), ...(side ? [] : dustyPrograms(h, null)), ...(h.near ? nearPrograms(h, lifted) : [])];
 /** Those of a galaxy of this plan, before it is made: from afar and with its finer pieces, from above and from the side. */
-export const aheadOf = (s: Make6): Array<readonly [string, string]> => [null, {}].flatMap((near) => [true, false].flatMap((side) => livePrograms({ near, tint: s.tints?.list?.length ? {} : null, lifted: { high: 0, ...liftKind(s) }, facts: { unit: s.unit, own: s.own ?? null, sway: s.sheet.sway } } as unknown as Held6, side, side ? 'moving' : null)));
+export const aheadOf = (s: Make6): Array<readonly [string, string]> => [null, {}].flatMap((near) => [true, false].flatMap((side) => finePrograms({ near, tint: s.tints?.list?.length ? {} : null, lifted: { high: 0, ...liftKind(s) }, facts: { unit: s.unit, own: s.own ?? null, sway: s.sheet.sway } } as unknown as Held6, side, side ? 'moving' : null)));

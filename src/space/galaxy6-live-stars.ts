@@ -17,7 +17,7 @@ export const MOST_LISTED = { card: 2e6, soft: 3e5 } as const;
 /** What laying a star costs, and what drawing one from a list does, for one of a picture at rest, which does both and looks up the dust before it. */
 const LAID = 0.5, DRAWN = 0.15;
 /** What tells of the dust before a frame's stars. From above: what is left of what lies behind all of it, for every pixel; whether the eye is below. From the side: how much dust its rays have met by four places of their way, and (`met`, its last number) on all of it; the place of the first ray and how far apart they are (pixels). */
-export type Dust6 = { through: Pic; below: boolean } | { before: Pic; met: Pic; few: readonly number[] };
+export type Dust6 = { through: Pic; below: boolean } | { before: Pic; between: Pic; met: Pic; few: readonly number[] };
 /** No star at all (as a limit of the faintest drawn). */
 export const NONE = -20;
 
@@ -79,7 +79,7 @@ export class List6 {
   }
   /** Its stars down to there laid over a picture. */
   draw(values: Values, look: Look6, deep: Goes6, dust: Dust6, into: Pic): PhotoJob[] {
-    const { card } = this, { gl } = card, side = 'before' in dust, vs = STARS_VS(side), by: Values = side ? { u_before: dust.before, u_met: dust.met, u_few: dust.few } : { u_through: dust.through, u_below: dust.below };
+    const { card } = this, { gl } = card, side = 'before' in dust, vs = STARS_VS(side), by: Values = side ? { u_before: dust.before, u_between: dust.between, u_met: dust.met, u_few: dust.few } : { u_through: dust.through, u_below: dust.below };
     return this.shown(deep).map((c): PhotoJob => ({ kind: 'stars', units: c.n, step: 1, weight: DRAWN, ready: () => card.ahead(vs, STARS_FS), draw: (from, n) => {
       const p = card.program(vs, STARS_FS); card.into(into); card.use(p, { ...values, ...by, u_by: [1, look.core, look.young], u_until: [deep.old, deep.young], u_stars: c.star, u_shine: c.shine, ...(side ? {} : { u_over: c.over }) }); gl.bindVertexArray(emptyOf(card));
       gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArrays(gl.POINTS, from, n); gl.disable(gl.BLEND);

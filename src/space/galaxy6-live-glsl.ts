@@ -9,7 +9,8 @@ export const changed = (src: string, ...by: Array<readonly [string, string]>): s
 
 /**
  * Seen from the side: four places on a ray's way through the disc (o: where it passes what the camera looks at; d: which way it goes), close together where it goes through the layer the dust lies in;
- * and where it comes in and goes out. How much dust a ray has met by each of them is all a star needs to know of what lies before it.
+ * and where it comes in and goes out; and four more between the middle two (`closer`), where it goes through the thick of that layer, for the stars that stand in it. How much dust a ray has met by each of them is all a
+ * star needs to know of what lies before it.
  */
 export const KNOTS = `
 vec4 knots(vec3 o, vec3 d, out vec2 ends) {
@@ -17,6 +18,7 @@ vec4 knots(vec3 o, vec3 d, out vec2 ends) {
   float z = (d.z < 0.0 ? -1.0 : 1.0) * max(abs(d.z), 1e-4); vec2 q = (vec2(-2.5, 2.5) - o.z) / z; q = vec2(min(q.x, q.y), max(q.x, q.y)); ends.x = max(ends.x, min(q.x, ends.y - 1.0)); ends.y = min(ends.y, max(q.y, ends.x + 1.0));
   float w = min(0.3 / abs(z), 0.25 * (ends.y - ends.x)); return clamp(-o.z / z, ends.x + 1.2 * w, ends.y - 1.2 * w) + w * vec4(-1.2, -0.4, 0.4, 1.2);
 }
+vec4 closer(vec4 k) { return 0.5 * (k.y + k.z) + (k.z - k.y) * vec4(-0.2, -0.0667, 0.0667, 0.2); }
 `;
 /** Only the stars that stand over a square of the plane (u_region: its middle, half its side), whoever looks. */
 const OVER = 'uniform vec3 u_region; bool seen(vec3 a, vec3 b, float wide) { vec2 d = abs(a.xy - u_region.xy); return max(d.x, d.y) < u_region.z + wide; }\n';
@@ -63,17 +65,18 @@ export const OVER_FS = (parts: string): string => `${PHOTO_HEAD}${parts}${SPACE}
 void main() { o = vec4(over(texelFetch(u_stars, ivec2(gl_FragCoord.xy), 0).xyz), 0.0, 0.0, 1.0); }`;
 /**
  * What is left of a star's light behind the dust before it, as the light of the same frame tells it. From above (u_through: what is left of what lies behind all of it, for every pixel): by how much of the layer
- * lies over the star. From the side (KNOTS; u_met: how much dust is on all of a ray's way; u_few: the place of the first ray, how far apart they are): by how far the ray has come at the star.
+ * lies over the star. From the side (KNOTS; u_before, u_between: how much of it a ray has met by the four places, and by the closer ones; u_met: how much dust is on all of a ray's way; u_few: the place of the first ray, how far apart they are): by how far the ray has come at the star.
  */
 const DUSTY = {
   above: `uniform sampler2D u_over, u_through; uniform bool u_below;
 vec3 dusty(ivec2 c, vec3 s, vec2 at) { ivec2 n = textureSize(u_through, 0) - 1; float over = texelFetch(u_over, c, 0).x; return pow(max(texelFetch(u_through, clamp(ivec2(floor(at + 0.5)), ivec2(0), n), 0).rgb, 2e-3), vec3(u_below ? 1.0 - over : over)); }
 `,
-  side: `uniform sampler2D u_before, u_met; uniform vec4 u_few;${KNOTS}${NOUGHT}
+  side: `uniform sampler2D u_before, u_between, u_met; uniform vec4 u_few;${KNOTS}${NOUGHT}
 vec3 dusty(ivec2 c, vec3 s, vec2 at) {
-  vec3 p = s - u_target; float f = dot(p, u_forward); vec2 k = ((at + 0.5 - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_before, 0)); vec4 b = textureLod(u_before, k, 0.0); float all = textureLod(u_met, k, 0.0).w; if (nought(b) || nought(vec4(all))) return vec3(0.0);
-  vec3 d = normalize(p + u_forward * u_distance); float t = f / dot(d, u_forward); vec2 ends; vec4 to = knots(u_target + p - t * d, d, ends), a = vec4(ends.x, to.xyz);
-  return exp(-max(dot(clamp((t - a) / (to - a), 0.0, 1.0), b - vec4(0.0, b.xyz)) + clamp((t - to.w) / (ends.y - to.w), 0.0, 1.0) * max(all - b.w, 0.0), 0.0) * u_dust);
+  vec3 p = s - u_target; float f = dot(p, u_forward); vec2 k = ((at + 0.5 - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_before, 0)); vec4 b = textureLod(u_before, k, 0.0), c_ = textureLod(u_between, k, 0.0); float all = textureLod(u_met, k, 0.0).w; if (nought(b) || nought(c_) || nought(vec4(all))) return vec3(0.0);
+  vec3 d = normalize(p + u_forward * u_distance); float t = f / dot(d, u_forward); vec2 ends; vec4 k4 = knots(u_target + p - t * d, d, ends), q = closer(k4);
+  float met = dot(clamp((t - vec4(ends.x, k4.xzw)) / (vec4(k4.xyw, ends.y) - vec4(ends.x, k4.xzw)), 0.0, 1.0), vec4(b.x, b.y - b.x, b.w - b.z, max(all - b.w, 0.0))) + dot(clamp((t - vec4(k4.y, q.xyz)) / (q - vec4(k4.y, q.xyz)), 0.0, 1.0), c_ - vec4(b.y, c_.xyz)) + clamp((t - q.w) / (k4.z - q.w), 0.0, 1.0) * (b.z - c_.w);
+  return exp(-max(met, 0.0) * u_dust);
 }
 `,
 };

@@ -5,7 +5,7 @@ import { summaryOf } from '../../../../src/space/galaxy-design.ts';
 import { DEFAULT_APPEARANCE } from '../../../../src/space/galaxy-look.ts';
 import { Card6 } from '../../../../src/space/galaxy6-card.ts';
 import { guessPhotoCosts } from '../../../../src/space/galaxy6-photo.ts';
-import { Live6, livePrograms } from '../../../../src/space/galaxy6-live.ts';
+import { finePrograms, Live6 } from '../../../../src/space/galaxy6-live.ts';
 import { PACES } from '../../../../src/space/galaxy6-live-pace.ts';
 import type { Kind6 } from '../../../../src/space/galaxy6-ready.ts';
 import { View6 } from '../../../../src/space/galaxy6-view.ts';
@@ -105,7 +105,7 @@ w.fast = async (cams: Cam[], runs = 5): Promise<{ ms: number; page: number }> =>
 /** Every program of a moving view, for every kind of galaxy: made anew on this card; how long that takes, how many pictures it reads, what is wrong with it. */
 w.programs = async (width = 64, height = 64): Promise<Array<{ of: string; reads: number; ms: number; wrong: string }>> => {
   canvas ??= new OffscreenCanvas(width, height); gl ??= canvas.getContext('webgl2') as WebGL2RenderingContext; const all = new Map<string, readonly [string, string, string]>();
-  for (const [kind, h] of Object.entries(KINDS)) for (const side of [true, false]) livePrograms(h, side, side ? 'moving' : null).forEach(([vs, fs], i) => { if (!all.has(vs + fs)) all.set(vs + fs, [vs, fs, `${kind}${side ? ', from the side' : ''} ${i}`]); });
+  for (const [kind, h] of Object.entries(KINDS)) for (const side of [true, false]) finePrograms(h, side, side ? 'moving' : null).forEach(([vs, fs], i) => { if (!all.has(vs + fs)) all.set(vs + fs, [vs, fs, `${kind}${side ? ', from the side' : ''} ${i}`]); });
   netPrograms().forEach(([vs, fs], i) => all.set(vs + fs, [vs, fs, `the net ${i}`]));
   const out: Array<{ of: string; reads: number; ms: number; wrong: string }> = [], SAMPLERS = new Set([gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_2D_ARRAY, gl.UNSIGNED_INT_SAMPLER_2D, gl.INT_SAMPLER_2D]);
   for (const [vs, fs, of] of all.values()) {

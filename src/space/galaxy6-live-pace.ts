@@ -1,53 +1,50 @@
-// Look 6 while the camera moves (D3031): how finely each frame is made, so that the card has done it before the next one is
-// due, sixty times a second. What a frame costs is counted beforehand (its rays, its stars, its pixels), and set right by how
-// long the card took over the last ones. Too dear it is at once; dearer only after a while without a late frame, for a card
-// that has little to do runs slowly, and seems slower than it is.
+// Look 6 while the camera moves (D3031, D3033): how finely each frame is made. The look comes first: as the picture at rest is,
+// as long as the card makes some thirty-five of them a second; coarser only below that. What a frame costs is counted beforehand
+// (its rays, its stars, its pixels), and set right by how long the card took over the last ones. Too dear it is at once; dearer
+// only after a while without a late frame, for a card that has little to do runs slowly, and seems slower than it is.
 import { lost6, mark6, told6 } from './galaxy6-marks.ts';
 import type { Eye6 } from './galaxy6-photo.ts';
 
 /** How many pixels lie from one ray to the next: across, and up and down. */
 export type By6 = readonly [number, number];
 /**
- * How a moving view's frame is made: how large (each way, of the picture at rest); how far apart the rays stand that go through the dust, seen from above (`through`) and from the side (`side`), and the same two for a nearer
- * view (`near`), whose dust is finer than a pixel and dearer to read; null: no such ones, each pixel's dust is told by a formula, and rays so far apart gather the smooth light (`above`). How far apart the rays of the smooth
- * light stand before those through the dust, from above and from the side (`lit`), and those of the raised gas (`raised`, which step so far at the least: `look`); how many times as long as at rest the first of them step from
- * the side, and the rays through the dust (`long`); how many single stars there are at the most.
+ * How a moving view's frame is made: how large (each way, of the picture at rest); how far apart the rays stand that go through the dust, from above (`through`; from near, where each pixel tells the finer dust itself: `near`)
+ * and from the side (`side`); null: no such ones, each pixel's dust is told by a formula, and rays so far apart gather the smooth light (`above`). How far apart the rays of the smooth light stand before those through the dust,
+ * from above and from the side (`lit`), and those of the raised gas (`raised`, which step so far at the least: `look`); how many times as long as at rest the first of them step from the side, and the rays through the dust
+ * (`long`); how many single stars there are at the most.
  */
-export interface Pace6 { scale: number; through: By6 | null; side: By6; near: readonly [By6 | null, By6]; above: By6; lit: readonly [By6, By6]; raised: By6; look: number; long: readonly [number, number]; stars: number }
-/** A pixel that shows no more of a galaxy than this (the Milky Way is 37 wide) sees it from near. */
-const NEAR = 0.0251;
-export const isNear = (e: Eye6): boolean => e.distance / e.focal < NEAR;
-/** How far apart the rays through the dust stand for a camera at a pace; null: none go through it. */
-export const raysOf = (e: Eye6, p: Pace6, side: boolean): By6 | null => (isNear(e) ? p.near[side ? 1 : 0] : side ? p.side : p.through);
+export interface Pace6 { scale: number; through: By6 | null; near: By6 | null; side: By6; above: By6; lit: readonly [By6, By6]; raised: By6; look: number; long: readonly [number, number]; stars: number }
+/** A pixel that shows no more of a galaxy than this (the Milky Way is 37 wide) sees it from near: finer than its dust is. */
+const NEAR = 0.0251, nearer = (e: Eye6): number => (NEAR * e.focal) / e.distance;
+export const isNear = (e: Eye6): boolean => nearer(e) > 1;
+/** How far apart the rays through the dust stand for a camera at a pace (null: none go through it). From the side no closer than the dust is fine, which there lies drawn out along the picture (the nearer, the farther apart: no less alike). */
+export const raysOf = (e: Eye6, p: Pace6, side: boolean): By6 | null => { if (!side) return isNear(e) ? p.near : p.through; const q = Math.min(nearer(e), 4) * (1 + 0.18 * Math.log2(p.side[0] * p.side[1])); return [Math.max(p.side[0], Math.round(q)), Math.max(p.side[1], Math.round(0.55 * q))]; };
+/** The rays through the raised gas, and how far apart each looks at the least: from near its threads are met more closely (once in a sixth of a unit each stood as a round dot, not drawn out along the view), by rays farther apart. */
+export const raisedOf = (e: Eye6, p: Pace6): { by: By6; look: number } => { const q = Math.min(nearer(e), 4); return { by: [Math.max(p.raised[0], Math.round(1.9 * q)), Math.max(p.raised[1], Math.round(1.25 * q))], look: p.look / Math.min(Math.max(1.25 * q, 1), 4) }; };
 /**
  * From the finest on: at the first a frame is made as the picture at rest is, ray by ray (D3033; how alike they are: docs/research/galaxy-look/b9). The size is saved on last: it is what the eye misses.
  */
 export const PACES: readonly Pace6[] = [
-  { scale: 1, through: [1, 1], side: [1, 1], near: [[2, 2], [2, 1]], above: [4, 4], lit: [[16, 16], [8, 2]], raised: [3, 3], look: 0.16, long: [2, 1], stars: 2e6 }, { scale: 1, through: [2, 1], side: [2, 1], near: [[3, 3], [2, 2]], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [3, 3], look: 0.16, long: [2, 1], stars: 1.4e6 },
-  { scale: 1, through: null, side: [2, 2], near: [null, [3, 2]], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.16, long: [2, 1], stars: 9e5 }, { scale: 1, through: null, side: [3, 2], near: [null, [4, 3]], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.2, long: [2, 1], stars: 6e5 },
-  { scale: 1, through: null, side: [4, 3], near: [null, [6, 3]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [6, 6], look: 0.25, long: [2, 1.5], stars: 3.5e5 }, { scale: 1, through: null, side: [8, 3], near: [null, [8, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 },
-  { scale: 0.8, through: null, side: [8, 3], near: [null, [8, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 }, { scale: 0.62, through: null, side: [8, 3], near: [null, [8, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 },
-  { scale: 0.45, through: null, side: [6, 2], near: [null, [6, 3]], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [6, 6], look: 0.25, long: [3, 1.5], stars: 2e5 },
+  { scale: 1, through: [1, 1], near: [2, 2], side: [1, 1], above: [4, 4], lit: [[16, 16], [8, 2]], raised: [3, 3], look: 0.16, long: [2, 1], stars: 2e6 }, { scale: 1, through: [2, 1], near: [3, 3], side: [2, 1], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [3, 3], look: 0.16, long: [2, 1], stars: 2e6 },
+  { scale: 1, through: null, near: null, side: [2, 2], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.16, long: [2, 1], stars: 2e6 }, { scale: 1, through: null, near: null, side: [3, 2], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.2, long: [2, 1], stars: 2e6 },
+  { scale: 1, through: null, near: null, side: [6, 3], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [6, 6], look: 0.25, long: [2, 1.5], stars: 9e5 }, { scale: 1, through: null, near: null, side: [8, 4], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 5e5 },
+  { scale: 0.8, through: null, near: null, side: [8, 4], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 }, { scale: 0.62, through: null, near: null, side: [8, 3], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 },
+  { scale: 0.45, through: null, near: null, side: [6, 2], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [6, 6], look: 0.25, long: [3, 1.5], stars: 2e5 },
 ];
 /**
- * What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; from what each part takes there, docs/research/galaxy-look/b9), seen from above and from the side: what every frame costs; a pixel of all the rest;
- * a ray through the dust, of a whole galaxy and from near; a pixel's dust told beside those; a ray of the smooth light; one of the raised gas; a star.
+ * What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; from what whole frames take there, docs/research/galaxy-look/b9), seen from above and from the side: what every frame costs; a star; a pixel of all
+ * the rest; a ray through the dust, of a whole galaxy (from near it meets more of it: up to so many times as much); a pixel's dust told beside those, or instead of them; a ray of the smooth light; one of the raised gas.
  */
-const ANYWAY = [2, 3] as const, PIXEL = 2.6e-6, RAY = [[4.2e-6, 6.8e-6], [1.5e-5, 1.7e-5]] as const, TOLD = 2e-6, LIGHT = [5e-5, 3e-5] as const, RAISED = 2.5e-6, STAR = 3.5e-6;
+const ANYWAY = 4.4, STAR = 1.2e-6, PIXEL = 2.4e-6, RAY = [3.9e-6, 6.9e-6] as const, MORE = [3.9, 6.4] as const, TOLD = 2e-6, FORMULA = 0.2e-6, LIGHT = [1.3e-5, 2e-5] as const, RAISED = 2e-6;
 export const costOf = (e: Eye6, p: Pace6, stars: number, side: boolean): number => {
-  const n = e.width * e.height * p.scale ** 2, at = { ...e, focal: e.focal * p.scale }, k = side ? 1 : 0, by = raysOf(at, p, side), few = (b: By6): number => n / (b[0] * b[1]), near = isNear(at);
-  return ANYWAY[k] + n * PIXEL + Math.min(stars, p.stars) * STAR + (by ? few(by) * RAY[near ? 1 : 0][k] + few(p.lit[k]) * LIGHT[k] + (side ? few(p.raised) * RAISED : 0) + (near && by[0] * by[1] > 1 ? n * TOLD : 0) : few(p.above) * LIGHT[0] + n * 0.4e-6);
+  const n = e.width * e.height * p.scale ** 2, at = { ...e, focal: e.focal * p.scale }, k = side ? 1 : 0, by = raysOf(at, p, side), few = (b: By6): number => n / (b[0] * b[1]), more = MORE[k] ** (Math.log(Math.min(Math.max(nearer(at), 1), 3.2)) / Math.log(3.2));
+  return ANYWAY + n * PIXEL + Math.min(stars, p.stars) * STAR + (by ? few(by) * RAY[k] * more + few(p.lit[k]) * LIGHT[k] + (side ? few(raisedOf(at, p).by) * RAISED * more : 0) + (!side && isNear(at) ? n * TOLD : 0) : few(p.above) * LIGHT[0] + n * FORMULA);
 };
 
-/** How long the card may take over a frame (ms), of the 16.7 there are: the page's own drawing wants the rest. */
-export const AIM_MS = 10.5;
-/**
- * (D3033) At this pace a moving view looks as the picture at rest does. Finer ones are for cards that make them sixty times a second; a card that cannot make even this one so often makes fewer such frames, not coarser ones: the
- * look comes first. Only one that takes longer than this over a frame (ms: some thirty-five a second) gets coarser ones, and smaller ones last of all.
- */
-const GOOD = 2, SLOWER_MS = 26;
-/** A frame that takes so many times as long is too dear. After so many frames without one the finest pace that should fit is taken; after a few more a finer one is tried, if it should take no more than so many times that. */
-const DEAR = 1.25, SOON = 12, CALM = 45, REACH = 1.3;
+/** (D3033) How long the card may take over a frame (ms), the page's own drawing with it: the finest pace that takes no longer is the one, though a coarser one would come more often. */
+export const MOST_MS = 29;
+/** A frame that takes so many times as long is too dear (thirty a second are the least). After so many frames without one the finest pace that should fit is taken; after a few more a finer one is tried, if it should take no more than so many times that. */
+const DEAR = 1.14, SOON = 12, CALM = 45, REACH = 1.1;
 /** The frames of a camera that stands still again are each to be as large as the picture at rest: the finest that takes no longer than this (ms; no hand waits for them). */
 const STILL_MS = 36;
 /** It did not hold: the next one waits so many times as long, up to so many. */
@@ -61,9 +58,11 @@ const BESIDE = 1.3;
  * nobody sees: a stop of half a second while something moves is the computer's, not the card's (GitHub's Mac, which makes sixty a second, had one in every other run, and was held too slow from then on). Once seen to be
  * quick enough it is never held too slow again, but by a finished galaxy, by which it is judged once more: one still in the making has few stars or none, and a Windows computer without a card drew that eighteen times
  * a second, the finished one five times. Of one not judged yet a movement's own frames tell, if so many one after the other, over so long (ms) in all, take too long; and it is held to be so many times as
- * slow as counted: it begins with the good ones. One found too slow is judged again after so long (ms), and each time after so many times as long.
+ * slow as counted: it begins with small ones. One found too slow is judged again after so long (ms), and each time after so many times as long.
  */
-const SLOWEST_MS = 45, STAYS = 4, STAYS_MS = 900, UNKNOWN = 1.4, ANEW_MS = 2e3, ANEW_BY = 5;
+const SLOWEST_MS = 45, STAYS = 4, STAYS_MS = 900, UNKNOWN = 4, ANEW_MS = 2e3, ANEW_BY = 5;
+/** Known to be quick enough it is judged at rest once more, by the finest frames that should take no longer than this (ms): how long the coarsest take tells little of those. */
+const FINELY_MS = 80;
 /** At rest so many looks must say so, one after the other, and the least counts: whatever else the computer has in hand makes a card seem slower, nothing makes it seem quicker (GitHub's Mac, in the studio at two pixels to a point, beside the making of the galaxy). */
 const LOOKS = 4;
 
@@ -78,20 +77,20 @@ export class Pacer6 {
   /** (Told to the tests) how long the last frames it was judged by at rest took (ms, two at a time). */
   readonly judged: number[] = [];
   /** Whether it was ever seen to be quick enough for whole frames; else for how long it is held to be too slow (ms; 0: not judged yet), and since when. Whether it was judged by a finished galaxy. */
-  private quick = false; private slow = 0; private since = 0; private whole = false;
+  private quick = false; private finely = false; private slow = 0; private since = 0; private whole = false;
   /** How many times as long as counted the last frames took; the same of those drawn at rest, until it is judged by them. What the coarsest counts; how many frames one after the other were too slow even for that, and for how long (ms). */
   private last: number[] = []; private said: number[] = []; private saidWhole = false; private atRest = 0; private least = 0; private slows = 0; private slowly = 0; private heavy = 0;
   constructor(ratio = UNKNOWN) { this.ratio = ratio; }
   /** How long a frame at a pace should take (ms): by those there were at it, else by those at the nearest one. */
   private takes(cost: (k: number) => number, k: number): number { const { by } = this; let r = by[k]; for (let d = 1; !r && d < PACES.length; d++) r = by[k - d] || by[k + d]; return (r || this.ratio) * cost(k); }
   /** The pace for the next frame, which counts `cost` at each of them; `first`: a movement begins. */
-  next(cost: (k: number) => number, first: boolean, aim = AIM_MS): number {
-    const last = PACES.length - 1, takes = (k: number): number => this.takes(cost, k), may = (k: number): number => (k < GOOD ? aim : Math.max(aim, SLOWER_MS)), fits = (from: number): number => { let k = from; while (k < last && takes(k) > may(k)) k++; return k; };
+  next(cost: (k: number) => number, first: boolean): number {
+    const last = PACES.length - 1, takes = (k: number): number => this.takes(cost, k), fits = (from: number): number => { let k = from; while (k < last && takes(k) > MOST_MS) k++; return k; };
     if (first) { const k = fits(0); if (k !== this.at) this.anew = true; this.at = k; this.seen = []; this.calm = 0; this.deaf = WAKES; this.tried = false; return this.at; }
     if (this.deaf > 0) { this.deaf--; return this.at; }
-    if (takes(this.at) > DEAR * may(this.at) && this.at < last) { this.to(fits(this.at + 1), true); return this.at; }
+    if (takes(this.at) > DEAR * MOST_MS && this.at < last) { this.to(fits(this.at + 1), true); return this.at; }
     const fine = fits(0); this.calm++; if (this.tried && this.calm > 2 * CALM) { this.tried = false; this.patience = 1; }
-    if (fine < this.at && this.calm >= SOON * this.patience) this.to(fine); else if (this.at > 0 && this.calm >= CALM * this.patience && takes(this.at - 1) <= REACH * may(this.at - 1)) this.to(this.at - 1);
+    if (fine < this.at && this.calm >= SOON * this.patience) this.to(fine); else if (this.at > 0 && this.calm >= CALM * this.patience && takes(this.at - 1) <= REACH * MOST_MS) this.to(this.at - 1);
     return this.at;
   }
   /** The pace for a frame as the camera has come to a stand. */
@@ -111,16 +110,16 @@ export class Pacer6 {
   private is(ratio: number): void { const { by, at } = this; if (!this.anew && by[at]) { const f = ratio / by[at]; for (let k = 0; k < by.length; k++) if (by[k]) by[k] *= f; } by[at] = this.ratio = ratio; this.anew = false; this.sure = true; }
   /** The same of frames drawn at rest to find that out, by a card that had nothing else to do (`whole`: of a finished galaxy): so long at the most. */
   learn(ms: number, counted: number, whole = false): void {
-    if (!(counted > 0) || (this.quick && !whole)) return; if (this.saidWhole !== whole) { this.saidWhole = whole; this.said = []; }
+    if (!(counted > 0) || (this.quick && !whole)) return; if (this.quick) this.finely = true; if (this.saidWhole !== whole) { this.saidWhole = whole; this.said = []; }
     this.judged.push(Math.round(ms)); if (this.judged.length > 12) this.judged.shift(); this.said.push(ms / counted); const best = Math.min(...this.said); if (best * this.least > SLOWEST_MS && this.said.length < LOOKS) return;
     this.said = []; this.whole ||= whole; this.quick = false; this.atRest = best; this.ratio = BESIDE * best; this.by = []; this.anew = this.sure = true;
   }
-  /** Two frames are still on their way as the next one is due: finer than need be (once more only after two at the new pace: those on their way were made at the one before). */
-  late(): void { if (this.at < GOOD && this.deaf < WAKES - 1) this.to(this.at + 1, true); }
   /** It was found too slow for whole frames. */
   get barred(): boolean { return !this.quick && this.slow > 0; }
   /** It is to be judged at rest: never was, or was found too slow a good while ago, or was quick with less than a finished galaxy, which is there now (`whole`). Once it was judged by one nothing less counts. */
-  asks(whole = false): boolean { return this.quick ? whole && !this.whole : (whole || !this.whole) && !this.atRest && this.asksIn <= 0; }
+  asks(whole = false): boolean { return this.quick ? whole && !(this.whole && this.finely) : (whole || !this.whole) && !this.atRest && this.asksIn <= 0; }
+  /** At which pace (nothing known yet: a small one). */
+  trial(cost: (k: number) => number, whole: boolean): number { const { atRest, ratio } = this, k = this.quick && whole && this.sure ? PACES.findIndex((_, i) => (atRest || ratio) * cost(i) <= FINELY_MS) : -1; return k < 0 ? PACES.length - 2 : k; }
   /** How long till one found too slow is to be judged again (ms). */
   get asksIn(): number { return this.quick || !this.slow ? 0 : this.slow - (performance.now() - this.since); }
   /** Whether this card is too slow for whole frames (`least`: what the coarsest counts). */
