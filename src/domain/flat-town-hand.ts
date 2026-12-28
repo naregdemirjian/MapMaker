@@ -33,7 +33,7 @@ export function middleOf(g: readonly number[]): [number, number] { let x = 0, y 
 /** Past this much ground a city without a layout is built in quarters too (up to it: in one go), m². */
 export const TOWN_AT_ONCE = 200e6;
 /** A city of a map: where it is, how much ground, whether anything of it was built, whether quarter by quarter. (Read here from its row: `flat-town-plan.ts` stands on `flat.ts`, which asks this.) */
-export interface CityPlace { id: string; rings: number[][]; box: [number, number, number, number]; area: number; laid: boolean; great: boolean }
+export interface CityPlace { id: string; rings: number[][]; box: [number, number, number, number]; area: number; laid: boolean; great: boolean; /** (D8048) Its ground that is kept, or the user's own: each its outline and holes. */ held: number[][][] }
 const areaOf = (g: readonly number[]) => { let s = 0; for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) s += g[j] * g[i + 1] - g[i] * g[j + 1]; return Math.abs(s / 2); };
 const places = new WeakMap<World, { rev: number; by: Map<string, CityPlace[]> }>();
 export function cityPlaces(world: World, spaceId: string): readonly CityPlace[] {
@@ -44,10 +44,10 @@ export function cityPlaces(world: World, spaceId: string): readonly CityPlace[] 
     for (const row of world.rows('flat_tile')) {
       if (!row.space_id.endsWith('#town')) continue;
       try {
-        const j = JSON.parse(row.data) as { rings?: number[][]; laid?: boolean; mains?: string; layout?: unknown }, space = row.space_id.slice(0, -5);
+        const j = JSON.parse(row.data) as { rings?: number[][]; laid?: boolean; mains?: string; layout?: unknown; parts?: Array<{ id?: string; rings?: number[][]; keep?: string }>; quarters?: Array<{ rings?: number[][]; part?: string }> }, space = row.space_id.slice(0, -5);
         if (!Array.isArray(j.rings) || !j.rings.length) continue;
-        const area = j.rings.reduce((n, g) => n + areaOf(g), 0);
-        (by.get(space) ?? by.set(space, []).get(space)!).push({ id: row.id.slice(row.id.lastIndexOf('#') + 1), rings: j.rings, box: boxOf(j.rings.flat()), area, laid: j.laid === true, great: (j.mains === 'layout' && !!j.layout) || area > TOWN_AT_ONCE });
+        const area = j.rings.reduce((n, g) => n + areaOf(g), 0), one = j.quarters ?? [], held = [...one.map((q) => q.rings ?? []), ...(j.parts ?? []).filter((p) => p.keep && !one.some((q) => q.part === p.id)).map((p) => p.rings ?? [])];
+        (by.get(space) ?? by.set(space, []).get(space)!).push({ id: row.id.slice(row.id.lastIndexOf('#') + 1), rings: j.rings, box: boxOf(j.rings.flat()), area, laid: j.laid === true, held, great: (j.mains === 'layout' && !!j.layout) || area > TOWN_AT_ONCE });
       } catch { /* (a row that cannot be read is no city) */ }
     }
     places.set(world, (c = { rev, by }));
@@ -218,6 +218,12 @@ function touches(c: CityPlace, g: readonly number[], closed: boolean): boolean {
   }
   return false;
 }
+/** (D8048) Whether all of a line (or of an outline) lies in ground of the city that is held: nothing is fitted to anything there. */
+function inHeld(c: CityPlace, g: readonly number[]): boolean {
+  const odd = (x: number, y: number) => c.held.some((rings) => { let is = false; for (const r of rings) if (pointInRing(r, x, y)) is = !is; return is; });
+  for (let i = 0; i + 1 < g.length; i += 2) { const j = Math.min(i + 2, g.length - 2), dx = g[j] - g[i], dy = g[j + 1] - g[i + 1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 25)); for (let k = 0; k < n; k++) if (!odd(g[i] + (dx * k) / n, g[i + 1] + (dy * k) / n)) return false; }
+  return true;
+}
 /** A line the blocks have to make room for (a river too; a hedge or a row of trees is none), and how wide it is. */
 const lineWide = (t: Put): number => { if (t.geom.length < 4) return 0; if (t.kind === 'river') return Math.max(4, Number(t.props?.source) || 0, Number(t.props?.mouth) || 0); if (t.kind !== 'road') return 0; const k = roadClass(t.props?.cls); return k.id === 'hedge' || k.id === 'trees' ? 0 : Number(t.props?.width ?? k.width) || k.width; };
 /** Ground of the user's own that keeps the city off it: any but built-up land, and no more than about a quarter of the city. */
@@ -262,6 +268,7 @@ export function markHand(tx: Tx, spaceId: string, was: readonly Put[], now: read
       else if (t.kind === 'area' || t.kind === 'lake') { if (keepsRoom(t) && touches(c, t.geom, true)) { unmarked('area', t.geom); list.push({ kind: 'area', main: false, half: 0, geom: [...t.geom] }); } }
       else if (t.kind === 'building' && !many && t.geom.length >= 6 && touches(c, t.geom, true) && overOwn(tx.world, spaceId, c.id, [...t.geom])) list.push({ kind: 'building', main: false, half: 0, geom: [...t.geom] });
     }
+    if (c.held.length) list = list.filter((m) => had.includes(m) || !inHeld(c, m.geom));
     if (list.length !== had.length || list.some((m, i) => m !== had[i])) keepMarks(tx, spaceId, c.id, list);
   }
 }

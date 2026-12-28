@@ -6,12 +6,12 @@ import { World } from '../src/world-model/world.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { addThings, createFlatPlan, eachThing, type Thing } from '../src/domain/flat.ts';
-import { ringsOverlap } from '../src/domain/flat-things.ts';
-import { layoutDefaults } from '../src/domain/flat-layout.ts';
+import { pointInRing, ringsOverlap } from '../src/domain/flat-things.ts';
+import { layoutDefaults, type LayoutId } from '../src/domain/flat-layout.ts';
 import { MIDDLE } from '../src/domain/flat-town-ways.ts';
-import { inRings, strokeRings } from '../src/domain/flat-town-parts.ts';
+import { inRings, ringsBox, strokeRings } from '../src/domain/flat-town-parts.ts';
 import { buildTownOnMap, changeTown, FRAME, keepAt, keepPart, keepQuarter, lineLen, Lines, makeYours, markOf, newTown, outOfKept, partedOf, stateOf, takeOutTown, townById, type Town } from '../src/domain/flat-town-plan.ts';
-import { cityAsk, layCity } from '../src/domain/flat-town-city.ts';
+import { cityAsk, layCity, layoutForCity } from '../src/domain/flat-town-city.ts';
 import { beginCity, CityLine, keptFrame, quartersToDo } from '../src/domain/flat-town-line.ts';
 import { workQuarter } from '../src/domain/flat-town-job.ts';
 import { marksOf, middleOf } from '../src/domain/flat-town-hand.ts';
@@ -42,10 +42,10 @@ function build(c: C, o: { anew?: boolean; redo?: 'all' } = {}) {
   return frame;
 }
 /** Some things of the city watched from here on: each still the very same, nothing built over them, their streets' ends still on a street. */
-function watch(c: C, mine: Thing[]) {
+function watch(c: C, mine: Thing[], least = 100) {
   const stay = new Set(mine.map(said)), houses = mine.filter((t) => t.kind === 'building'), roads = mine.filter((t) => t.kind === 'road');
   const on = (l: Thing[]) => { const own = new Lines(roads), at = new Lines(l.filter((t) => t.kind === 'road' && !stay.has(said(t)))); let n = 0; for (const r of roads) for (const i of [0, r.geom.length - 2]) { void own; if (at.near(r.geom[i], r.geom[i + 1], 1.5)) n++; } return n; }, ends = on(things(c));
-  assert.ok(houses.length > 100 && roads.length > 5 && ends > 4, `${houses.length} houses, ${roads.length} streets, ${ends} ends on main roads`);
+  assert.ok(houses.length > least && roads.length > 5 && ends > 4, `${houses.length} houses, ${roads.length} streets, ${ends} ends on main roads`);
   return (what: string) => {
     const l = things(c), now = new Set(l.map(said)), lost = [...stay].filter((x) => !now.has(x));
     assert.equal(lost.length, 0, `${what}: ${lost.length} of ${stay.size} are not as they were, one: ${lost[0]?.slice(0, 200)}`);
@@ -56,6 +56,11 @@ function watch(c: C, mine: Thing[]) {
     assert.equal(over, 0, `${what}: ${over} buildings over what is kept`);
     assert.ok(on(l) >= 0.97 * ends, `${what}: ${on(l)} of ${ends} street ends still on a main road`);
   };
+}
+/** Nothing of a build before is left besides what is kept: every other thing is of a quarter there is now. */
+function noneLeft(c: C, frame: { quarters: Array<{ id: string; held?: true }> }, own: (t: Thing) => boolean, what: string) {
+  const now = new Set(frame.quarters.filter((q) => !q.held).map((q) => q.id)), old = things(c).filter((t) => typeof t.props.fill === 'string' && t.props.fill !== markOf(TOWN, FRAME) && !own(t) && !now.has(String(t.props.q)));
+  assert.equal(old.length, 0, `${what}: ${old.length} things of a build before are left, one: ${old[0] && [old[0].kind, old[0].props.q, middleOf(old[0].geom).map(Math.round)].join(' ')}`);
 }
 const grid = (apart = 900) => ({ mains: 'layout' as const, layout: { id: 'grid' as const, numbers: { ...layoutDefaults('grid', 5000), apart }, seed: 1 } });
 
@@ -83,6 +88,18 @@ test('a part kept as it is stays the very same, whatever the rest is built as an
   assert.throws(() => check('let go'), /are not as they were/);
 });
 
+test('a part that lies wholly inside another one is not built over, whatever road leads to it', () => {
+  const c = city(() => ({ rings: strokeRings([[-900, -100], [900, 100]], 480), parts: [{ id: 'p1', name: 'Terraces', rings: strokeRings([[700, 60], [1000, 150]], 288), way: 'rows', dials: { ...MIDDLE }, seed: 1 }] })), { w, id } = c;
+  buildTownOnMap(w, id, TOWN, 'all'); keepPart(w, id, TOWN, 'p1', true);
+  const mine = things(c).filter((t) => t.props.fill === markOf(TOWN, 'p1')).length;
+  for (const mains of ['grid', 'none', 'middle'] as const) {
+    plan(c, (t) => ({ mains, rest: { ...t.rest, way: mains === 'none' ? 'courts' : 'slabs' } })); buildTownOnMap(w, id, TOWN, 'all', { anew: true });
+    const parted = partedOf(town(c)), all = things(c), inside = all.filter((t) => t.kind === 'building' && parted.at(...middleOf(t.geom)) === 'p1');
+    assert.equal(all.filter((t) => t.props.fill === markOf(TOWN, 'p1')).length, mine);
+    assert.deepEqual(inside.filter((t) => t.props.fill !== markOf(TOWN, 'p1')).map((t) => middleOf(t.geom).map(Math.round)), [], mains);
+  }
+});
+
 test('in a city built in quarters a part and a quarter kept stay the very same', () => {
   const c = city(() => grid()), { w, id } = c, frame = build(c), of = (part: string) => frame.quarters.filter((x) => x.part === part);
   const q = of('rest').sort((a, b) => b.area - a.area)[0], own = (t: Thing) => t.props.fill === markOf(TOWN, 'p1') || t.props.q === q.id, check = watch(c, things(c).filter(own));
@@ -91,14 +108,27 @@ test('in a city built in quarters a part and a quarter kept stay the very same',
   build(c, { redo: 'all' }); check('every quarter again');
   plan(c, (t) => ({ rest: { ...t.rest, way: 'lots', seed: 4 } })); build(c); check('another way beside them');
   assert.equal(quartersToDo(w, id, TOWN, layCity(cityAsk(w, id, town(c), { laid: keptFrame(w, id, TOWN)!.on }))).length, 0, 'nothing is left to do');
-  plan(c, () => ({ layout: { id: 'rings', numbers: { ...layoutDefaults('rings', 5000), apart: 700 }, seed: 2 } })); build(c, { anew: true }); check('rings and spokes');
-  plan(c, () => grid(650)); build(c, { anew: true }); check('a closer grid');
-  build(c, { anew: true, redo: 'all' }); check('all of it again');
+  plan(c, () => ({ layout: { id: 'rings', numbers: { ...layoutDefaults('rings', 5000), apart: 700 }, seed: 2 } })); noneLeft(c, build(c, { anew: true }), own, 'rings and spokes'); check('rings and spokes');
+  plan(c, () => grid(650)); noneLeft(c, build(c, { anew: true }), own, 'a closer grid'); check('a closer grid');
+  noneLeft(c, build(c, { anew: true, redo: 'all' }), own, 'all of it again'); check('all of it again');
   // The city painted larger; then smaller, over the quarter that is kept.
   plan(c, (t) => ({ rings: strokeRings([[-1500, 0], [1500, 100]], 900), rest: t.rest })); build(c); check('painted larger');
   // Taken out, the city leaves what is kept, with the main roads along it.
   takeOutTown(w, id, TOWN, true); check('the city taken out');
   assert.ok(things(c).filter((t) => !own(t)).every((t) => t.kind === 'road' && t.props.fill === markOf(TOWN, FRAME)));
+});
+
+test('whatever main roads are laid round a quarter that is kept, nothing old is left beside it', () => {
+  // (The city of the app's own trial: rings and spokes built twice, then crossing roads.)
+  const c = city(() => ({ rings: strokeRings([[-900, -100], [900, 100]], 480), parts: [{ id: 'p1', name: 'Terraces', rings: strokeRings([[700, 60], [1000, 150]], 288), way: 'rows', dials: { ...MIDDLE }, seed: 1 }] })), { w, id } = c, b = ringsBox(town(c).rings), long = Math.max(b[2] - b[0], b[3] - b[1]);
+  const lay = (k: LayoutId, way: string, seed = 1) => { plan(c, (t) => ({ mains: 'layout', layout: { id: k, numbers: layoutForCity(k, long), seed }, rest: { ...t.rest, way } })); return build(c, { anew: true }); };
+  const first = lay('rings', 'slabs'), q = first.quarters.find((x) => pointInRing(x.ring, -520, -60))!, mine = (t: Thing) => t.props.fill === markOf(TOWN, 'p1') || t.props.q === q.id, check = watch(c, things(c).filter(mine), 40);
+  keepPart(w, id, TOWN, 'p1', true, { quarters: first.quarters.filter((x) => x.part === 'p1') }); keepQuarter(w, id, TOWN, q, true);
+  for (const [k, way, seed] of [['rings', 'courts', 1], ['grid', 'lots', 1], ['mesh', 'courts', 1], ['grown', 'lots', 2], ['rings', 'lots', 3], ['grid', 'courts', 2]] as const) {
+    const f = lay(k, way, seed), held = f.quarters.filter((x) => x.held), area = (l: Array<{ area: number }>) => l.reduce((n, x) => n + x.area, 0), had = area([q, ...first.quarters.filter((x) => x.part === 'p1')]);
+    check(k); noneLeft(c, f, mine, k);
+    assert.ok(Math.abs(area(held) / had - 1) < 0.03, `${k}: ${Math.round(area(held))} m² held of ${Math.round(had)}`);
+  }
 });
 
 test('a part made the user\'s own: plain things, no part of the plan, no ground of the city; painted over, the ground is the city\'s again', () => {
