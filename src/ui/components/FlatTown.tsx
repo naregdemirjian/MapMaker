@@ -11,8 +11,8 @@ import { TOWN_PATTERNS, type TownNumbers, type TownPattern } from '../../domain/
 import { REST, ringsBox } from '../../domain/flat-town-parts.ts';
 import { byHand, mainsChanged, partedOf, townsOf, wishNow, type Town } from '../../domain/flat-town-plan.ts';
 import { atMiddle, deleteWay, DIALS, MIDDLE, saveWay, waysOf, type Dials } from '../../domain/flat-town-ways.ts';
-import { inQuarters } from '../../domain/flat-town-city.ts';
-import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutField } from '../../domain/flat-layout.ts';
+import { inQuarters, layoutForCity } from '../../domain/flat-town-city.ts';
+import { LAYOUTS, type LayoutId, type LayoutField } from '../../domain/flat-layout.ts';
 import { buildCity, cityBuilding, cityGuess, cityNow, cityState, FULL, pauseCity, quarterIs, stopCity, type CityNow } from '../flat-city-tool.ts';
 import { jobFor, progressWords, timeWords, useJobs } from '../jobs.ts';
 import { useTick } from './Jobs.tsx';
@@ -137,7 +137,7 @@ function MainRoads({ t, more, all }: { t: Town; more: boolean; all: boolean }) {
   const pick = (v: string) => {
     const k = LAYOUTS.find((x) => x.id === v);
     if (!k) { changePlan({ mains: v as Town['mains'] }, 'Change the main roads'); return; }
-    changePlan({ mains: 'layout', layout: t.layout?.id === k.id ? t.layout : { id: k.id as LayoutId, numbers: layoutDefaults(k.id, Math.max(b[2] - b[0], b[3] - b[1])), seed: t.layout?.seed ?? 1 } }, `Main roads: ${k.name}`);
+    changePlan({ mains: 'layout', layout: t.layout?.id === k.id ? t.layout : { id: k.id as LayoutId, numbers: layoutForCity(k.id, Math.max(b[2] - b[0], b[3] - b[1])), seed: t.layout?.seed ?? 1 } }, `Main roads: ${k.name}`);
   };
   const set = (f: LayoutField, v: number) => l && changePlan({ layout: { ...l, numbers: { ...l.numbers, [f.key]: Math.max(f.min, Math.min(f.max, v)) } } }, `Main roads: ${f.label}`);
   // (The green in the middle of a sector is the Layout tool's; the few that say most first.)

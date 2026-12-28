@@ -69,19 +69,20 @@ export function cityNow(t: Town | null): CityNow | null {
 async function cityReady(t: Town): Promise<CityNow | null> { for (let k = 0; k < 20; k++) { const c = cityNow(t) as Kept | null; if (!c || c.frame || c.error) return c; await c.ready; if (store.world !== c.world || store.spaceId !== c.space) return null; } return null; }
 
 /** The state of the city's quarters: how many there are, how many stand as asked for, and of each part. */
-export interface CityState { all: number; built: number; /** Built once, but asked for otherwise since. */ changed: number; area: number; todo: Quarter[]; parts: Map<string, { all: number; built: number; ever: number }> }
+export interface CityState { all: number; built: number; /** Built once, but asked for otherwise since. */ changed: number; /** The share of what stands that a build would take up again. */ goes: number; area: number; todo: Quarter[]; parts: Map<string, { all: number; built: number; ever: number }> }
 let stateKept: { frame: CityFrame; row: KeptDone; s: CityState } | null = null;
 export function cityState(c: CityNow): CityState | null {
   if (!c.frame) return null;
   const k = keptDone(c.world, c.space, c.t.id);
   if (stateKept?.frame === c.frame && stateKept.row === k) return stateKept.s;
-  const s: CityState = { all: c.frame.quarters.length, built: 0, changed: 0, area: 0, todo: [], parts: new Map() };
+  const s: CityState = { all: c.frame.quarters.length, built: 0, changed: 0, goes: 0, area: 0, todo: [], parts: new Map() }, stand = Object.keys(k.done).length;
   for (const q of c.frame.quarters) {
     const p = s.parts.get(q.part) ?? s.parts.set(q.part, { all: 0, built: 0, ever: 0 }).get(q.part)!, has = k.done[q.id];
     p.all++;
     if (has) p.ever++;
     if (has === keyOf(q, k.rolls)) { p.built++; s.built++; } else { s.todo.push(q); s.area += q.area; if (has) s.changed++; }
   }
+  if (stand) s.goes = (stand - s.built) / stand;
   stateKept = { frame: c.frame, row: k, s };
   return s;
 }
@@ -95,19 +96,22 @@ export function cityState(c: CityNow): CityState | null {
 export const PROJECT_MOST = 480e6;
 /** Megabytes on the disk for a letter guessed (measured: 150 MB at 1.3 million buildings, 711 MB at 5.9 million, the step of Undo that built them among them). */
 const MB_A_LETTER = 1.75e-6;
-let lettersKept: { world: World; key: string; n: number } | null = null;
+let lettersKept: { world: World; key: string; n: number; /** Those of the things kept by the square, by map. */ maps: Map<string, number> } | null = null;
 const lettersOf = (r: FlatChunkRow) => r.data.length * 1.04 + r.head.length * 1.25 + 120;
 /** About how long the project's text is now: its flat maps', and some for the rest. */
 export function projectLetters(w: World): number {
   const key = `${w.tableRevision('flat_chunk')}|${w.tableRevision('flat_thing')}|${w.tableRevision('flat_tile')}`;
   if (lettersKept?.world === w && lettersKept.key === key) return lettersKept.n;
   let n = 5e6;
-  for (const r of w.rows('flat_chunk')) n += lettersOf(r);
+  const maps = new Map<string, number>();
+  for (const r of w.rows('flat_chunk')) { const l = lettersOf(r); n += l; maps.set(r.space_id, (maps.get(r.space_id) ?? 0) + l); }
   for (const r of w.rows('flat_tile')) n += r.data.length + 100;
   for (const r of w.rows('flat_thing')) n += r.geom.length + r.props.length + 150;
-  lettersKept = { world: w, key, n };
+  lettersKept = { world: w, key, n, maps };
   return n;
 }
+/** How many letters more the project takes: what stands of the city and would be taken up again makes room. */
+const roomFor = (c: CityNow, s: CityState): number => PROJECT_MOST - projectLetters(c.world) + s.goes * (lettersKept?.maps.get(c.space) ?? 0);
 /** Said where nothing more fits. */
 export const FULL = 'This project is full: with more, it could not be opened again.';
 export interface CityGuess { buildings: number; seconds: number; /** The project then, megabytes. */ mb: number; /** Not all of it fits in one project: about so many of its quarters do. */ fits: number | null }
@@ -136,7 +140,7 @@ export function cityGuess(c: CityNow): CityGuess | null {
     }, () => { sizes.delete(key); }).then(() => store.notify());
   }
   if (!known) return null;
-  const now = projectLetters(c.world), room = PROJECT_MOST - now, helper = ms / 1000;
+  const now = projectLetters(c.world), room = roomFor(c, s), helper = ms / 1000;
   return { buildings, seconds: guessSeconds('city', helper) ?? (helper / HELPERS) * 1.3 + letters * 1.2e-7, mb: (now + Math.min(letters, room)) * MB_A_LETTER, fits: letters > room ? Math.max(0, Math.floor((s.todo.length * room) / letters)) : null };
 }
 /** A quarter built on nothing, only to see what it comes to. */
@@ -150,7 +154,8 @@ interface Build {
   paused: boolean; stopping: boolean; ended: boolean; full: boolean;
   /** Quarters with the helpers; pieces not saved yet. */
   doing: number; saving: number; failed: number;
-  letters: number; helped: number; t0: number; waited: number; heldAt: number;
+  /** The project's letters, and how many it may come to (a full one: no more than it had). */
+  letters: number; limit: number; helped: number; t0: number; waited: number; heldAt: number;
   timer: number;
   /** The longest piece of work on the map's own thread, ms (for a test). */
   most: number; pieces: number;
@@ -177,8 +182,8 @@ export async function buildCity(t: Town, o: { all?: boolean; part?: string; quar
   if (o.all) { ask = askOf(w, space, t, true); frame = await help<CityFrame>('roads', ask); if (store.world !== w || build) return; }
   if (!frame.quarters.length) { tell(frame.note || 'Nothing would be built there: it is under water, or too small.'); return; }
   // (A full project takes no new ground; what stands may be built another way.)
-  const stands = keptDone(w, space, t.id).done;
-  if (projectLetters(w) > PROJECT_MOST && (o.all ? !Object.keys(stands).length : frame.quarters.some((q) => (o.quarter ? q.id === o.quarter : !o.part || q.part === o.part) && !stands[q.id]))) { tell(FULL); return; }
+  const stands = keptDone(w, space, t.id).done, state = cityState(c), letters = projectLetters(w);
+  if (state && roomFor(c, state) < 0 && (o.all ? !Object.keys(stands).length : frame.quarters.some((q) => (o.quarter ? q.id === o.quarter : !o.part || q.part === o.part) && !stands[q.id]))) { tell(FULL); return; }
   const fixed = fixedLayers(), run = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, grows: GrowingStep = o.grows ?? { seq: null };
   const mine = (q: Quarter) => (o.quarter ? q.id === o.quarter : o.part ? q.part === o.part : true), some = o.quarter || o.part ? frame.quarters.filter(mine).map((q) => q.id) : [];
   const begun = store.execute((x) => ({ ...beginCity(x, space, t.id, ask, frame, { run, anew: o.all, again: o.quarter && o.again ? some : [], redo: some, ok: (th) => !fixed.has(th.layer), onto: (things: NewThing[]) => ontoHere(x, things) }), grows }));
@@ -188,8 +193,8 @@ export async function buildCity(t: Town, o: { all?: boolean; part?: string; quar
   kept = { t: now, world: w, space, key: groundKey(w, space), roads: roadsKey(asked), ask: asked, frame: laid, before: null, error: '', stop: null, ready: Promise.resolve() };
   const more = ontoHere(w, [{ kind: 'road', props: {}, geom: [0, 0, 1, 1] }])[0].props ?? {}, line = new CityLine(w, space, t.id, asked, laid, { run, more: Object.keys(more).length ? more : null, only: mine });
   const b: Build = {
-    line, world: w, space, town: t.id, name: now.name, grows, paused: false, stopping: false, ended: false, full: false, doing: 0, saving: 0, failed: 0,
-    letters: projectLetters(w), helped: 0, t0: performance.now(), waited: 0, heldAt: 0, timer: 0, most: 0, pieces: 0,
+    line, world: w, space, town: t.id, name: now.name, grows, paused: false, stopping: false, ended: false, doing: 0, saving: 0, failed: 0,
+    letters, full: false, limit: Math.max(PROJECT_MOST, letters + 1e6), helped: 0, t0: performance.now(), waited: 0, heldAt: 0, timer: 0, most: 0, pieces: 0,
     job: startJob({ kind: 'city', key: `${space}#${t.id}`, name: `Building ${now.name}`, share: 0, step: 'Begun', projectId: store.projectId, keeps: true, hold: { pause: () => pauseCity(true), resume: () => pauseCity(false) },
       open: () => showCity(space, t.id), here: () => store.spaceId === space && store.tool === 'build' && store.flatTool.step === 'town' }),
   };
@@ -255,7 +260,7 @@ function pump(b: Build): void {
       b.pieces++;
       b.saving++;
       void store.flush().then(() => { b.saving--; pump(b); });
-      if (b.letters > PROJECT_MOST && !b.stopping) { b.stopping = true; b.full = true; }
+      if (b.letters > b.limit && !b.stopping) { b.stopping = true; b.full = true; }
     }
   }
   b.most = Math.max(b.most, performance.now() - t0);

@@ -10,10 +10,11 @@ import { addThings, createFlatPlan, eachThing, thingsOf } from '../src/domain/fl
 import { applyRecipe } from '../src/domain/flat-ground.ts';
 import { copyMap, deleteMap } from '../src/domain/map-ops.ts';
 import { createFromStart, startFrom, startOf } from '../src/domain/flat-pack.ts';
-import { layoutDefaults } from '../src/domain/flat-layout.ts';
+import { layoutDefaults, type LayoutId } from '../src/domain/flat-layout.ts';
+import { pointInRing } from '../src/domain/flat-things.ts';
 import { strokeRings } from '../src/domain/flat-town-parts.ts';
-import { buildTownOnMap, changeTown, mainsChanged, newTown, nextPart, quartersRow, takeOutTown, townById, townsOf, type Town } from '../src/domain/flat-town-plan.ts';
-import { cityAsk, inQuarters, layCity } from '../src/domain/flat-town-city.ts';
+import { buildTownOnMap, changeTown, lineLen, mainsChanged, newTown, nextPart, quartersRow, runsOf, takeOutTown, townById, townsOf, type Town } from '../src/domain/flat-town-plan.ts';
+import { cityAsk, inQuarters, layCity, layoutForCity } from '../src/domain/flat-town-city.ts';
 import { beginCity, CityLine, keptDone, keptFrame, quartersToDo } from '../src/domain/flat-town-line.ts';
 import { workQuarter } from '../src/domain/flat-town-job.ts';
 import { unbuiltOf } from '../src/domain/flat-town-far.ts';
@@ -103,4 +104,30 @@ test('a city built in quarters copied, deleted, saved as a start and taken out, 
   assert.equal(all(a).length, 1, 'only the river is left');
   assert.equal(thingsOf(a.w, a.id).length, 1);
   assert.equal(a.w.get('flat_chunk', quartersRow(a.id, TOWN, 'frame')), undefined);
+});
+
+test('main roads over a river among hills: every bridge straight from bank to bank, and no two on one spot', () => {
+  let bridges = 0;
+  for (const id of ['mesh', 'grown', 'grid'] as LayoutId[]) for (const seed of [1, 2]) {
+    const c = city(() => ({ mains: 'layout', layout: { id, numbers: { ...layoutDefaults(id, 5000), ...(id === 'grown' ? {} : { apart: 450 }) }, seed }, parts: [] }));
+    applyRecipe(c.w, c.id, 'coast-west', 7, 320);
+    const { ask, frame } = frameOf(c), ends: Array<[number, number]> = [], wet = (x: number, y: number) => (ask.rivers.some((r) => pointInRing(r.ring, x, y)) ? 1 : 0);
+    for (const r of frame.roads) for (const { said, geom: g } of runsOf(r.geom, 4, 0, wet)) {
+      const long = lineLen(g), mine: Array<[number, number]> = [[g[0], g[1]], [g[g.length - 2], g[g.length - 1]]];
+      if (!said || long < 45) continue;
+      bridges++;
+      assert.ok(long < 3 + 1.01 * Math.hypot(mine[0][0] - mine[1][0], mine[0][1] - mine[1][1]), `${id}: a bridge ${Math.round(long)} m long is straight`);
+      for (const [x, y] of mine) for (const [u, v] of ends) assert.ok(Math.hypot(x - u, y - v) > 140, `${id}: two bridges ${Math.round(Math.hypot(x - u, y - v))} m from each other`);
+      ends.push(...mine);
+    }
+  }
+  assert.ok(bridges >= 12, `${bridges} bridges looked at`);
+});
+
+test('a layout begins with real cities\' numbers, and in a city larger than those its rings and old roads reach as far out', () => {
+  for (const id of ['grid', 'rings', 'grown', 'shore', 'mesh', 'sectors'] as LayoutId[]) assert.deepEqual(layoutForCity(id, 12000), layoutDefaults(id, 12000));
+  const far = (n: Record<string, number>) => n.rings * n.apart, small = layoutForCity('rings', 16000), great = layoutForCity('rings', 48000);
+  assert.ok(great.rings > small.rings && Math.abs(far(great) / far(small) - 3) < 0.1, `${great.rings} rings, the last ${far(great)} m out (${far(small)} m in a city of 16 km)`);
+  assert.ok(layoutForCity('grown', 48000).roads > layoutDefaults('grown', 48000).roads);
+  assert.deepEqual(layoutForCity('mesh', 48000), layoutDefaults('mesh', 48000));
 });

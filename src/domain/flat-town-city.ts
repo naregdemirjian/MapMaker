@@ -16,7 +16,7 @@ import { fineWindow } from './flat-grown.ts';
 import { bboxOf, pointInRing, riverOutline, roadClass, smoothRoad, type BBox } from './flat-things.ts';
 import { buildingClass } from './flat-kinds.ts';
 import { connectWay, type ConnectGround } from './flat-connect.ts';
-import { layoutLines, ringCentre, type LayoutGround } from './flat-layout.ts';
+import { layoutDefaults, layoutLines, ringCentre, type LayoutGround, type LayoutId, type LayoutNumbers } from './flat-layout.ts';
 import { netOf } from './flat-net.ts';
 import { clipLine, mainLattice, mainsFrom, type TownAsk, type TownGround, type TownLine, type TownNumbers } from './flat-town.ts';
 import { inRings, partTown, REST, ringsArea, ringsBox, type Rings } from './flat-town-parts.ts';
@@ -256,6 +256,17 @@ class Bounds {
   add(b: Bound): number { const k = this.list.push(b) - 1; this.taken.add(b.geom, k); return k; }
   readonly road = (k: number): boolean => this.list[k].line >= 0;
 }
+/**
+ * A layout's numbers for a whole city so many metres long: as Layout has them, which are real cities' of some 16 km; in a
+ * larger one there are more rings and roads, so that they reach as far out in it.
+ */
+export function layoutForCity(id: LayoutId, long: number): LayoutNumbers {
+  const n = layoutDefaults(id, long), k = long / 16000;
+  if (k <= 1) return n;
+  if (id === 'rings') { const rings = Math.min(8, Math.round(n.rings * Math.sqrt(k))); return { ...n, rings, apart: Math.round((n.apart * k * n.rings) / rings / 100) * 100 }; }
+  if (id === 'grown') return { ...n, roads: Math.min(20, Math.round(n.roads * Math.sqrt(k))) };
+  return n;
+}
 let shoreKept: { key: string; shore: Shore } | null = null;
 function shoreFor(ask: CityAsk): Shore {
   const key = hash(JSON.stringify([ask.hs?.key ?? '', ask.sea, ask.rings, ask.lakes.map((w) => [w.box, w.ring.length]), ask.rivers.map((w) => [w.box, w.ring.length])]));
@@ -312,6 +323,8 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
         });
       }
     };
+    /** A new road without what of it would lie lengthwise in water, in the sea or along a river (a bridge across is no longer than this): there the road along the water goes on for it. */
+    const ashore = (g: number[]): number[][] => (!shore.any ? [g] : runsOf(g, 12, 0, (x, y) => (shore.at(x, y) < 0.95 * shoreAt ? 1 : 0)).filter((r) => { if (!r.said) return true; let l = 0; for (const p of runsOf(r.geom, 12, 0, (x, y) => (wet(x, y) ? 1 : 0))) if (p.said) l += lineLen(p.geom); return l <= 420; }).reduce<number[][]>((all, r) => { const last = all[all.length - 1]; if (last && Math.hypot(last[last.length - 2] - r.geom[0], last[last.length - 1] - r.geom[1]) < 0.01) last.push(...r.geom.slice(2)); else all.push(r.geom.slice()); return all; }, []));
     if (whole && ask.mains !== 'none') {
       // The road along the water: it closes the quarters by the shore, and the main roads end on it.
       if (shore.any) { for (const g of shore.lines(shoreAt)) lay(g, 'road', { least: 200, kind: 'w' }); yield out; }
@@ -323,21 +336,19 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
           const made = layoutLines({ hs: ask.hs, sea: ask.sea, lakes: ask.lakes, rivers: ask.rivers } satisfies LayoutGround, { outline: ring, centre: c }, { id: ask.layout.id, numbers: ask.layout.numbers, main: 'road', wide: 'main', cover: '', steep: 0, seed: ask.layout.seed });
           if (made.note) out.note = made.note;
           yield out;
-          for (const r of [...made.roads.filter((x) => x.wide), ...made.roads.filter((x) => !x.wide)]) { lay(over(r.line), r.wide ? 'main' : 'road'); yield out; }
+          for (const r of [...made.roads.filter((x) => x.wide), ...made.roads.filter((x) => !x.wide)]) { for (const g of ashore(over(r.line))) lay(g, r.wide ? 'main' : 'road'); yield out; }
         } else {
           // (The choices a city without a layout has: to its middle, or a lattice.)
           const mid = ask.centre && pointInRing(ring, ask.centre[0], ask.centre[1]) ? ask.centre : null, g = latticeAsk(ask, ring, ask.every, lines, 'main');
           const ways = ask.mains !== 'grid' && mid ? mainsFrom(g, mid, Math.max(2, Math.min(9, Math.round(lineLen([...ring, ring[0], ring[1]]) / (1.9 * ask.every))))) : mainLattice({ ...g, through: mid });
           yield out;
-          for (const l of ways) { lay(l.geom, l.cls); yield out; }
+          for (const l of ways) { for (const g of ashore(l.geom)) lay(g, l.cls); yield out; }
         }
       }
     }
     // A street where two parts meet, unless a road runs near there already: then the border is that road. (Where the
     // border has not moved since, what is there stays.)
     const strong = (id: string) => { const s = W(id).recipe.street; return s === 'lane' || s === 'path' ? 0 : s === 'road' || s === 'main' ? 2 : 1; };
-    // (Where it would lie lengthwise in water, in the sea or along a river, there is none: a bridge across is no longer than this.)
-    const ashore = (g: number[]): number[][] => (!shore.any ? [g] : runsOf(g, 12, 0, (x, y) => (shore.at(x, y) < 0.95 * shoreAt ? 1 : 0)).filter((r) => { if (!r.said) return true; let l = 0; for (const p of runsOf(r.geom, 12, 0, (x, y) => (wet(x, y) ? 1 : 0))) if (p.said) l += lineLen(p.geom); return l <= 420; }).reduce<number[][]>((all, r) => { const last = all[all.length - 1]; if (last && Math.hypot(last[last.length - 2] - r.geom[0], last[last.length - 1] - r.geom[1]) < 0.01) last.push(...r.geom.slice(2)); else all.push(r.geom.slice()); return all; }, []));
     for (const s of seams) for (const g of ashore(s.geom)) lay(g, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', { room, least: 120, kind: 's', not: (x, y) => inRings(ask.clear, x, y) || !!before?.near(x, y, 1.5 * parted.cell + 12) });
     yield out;
     let net = netOf(B.list, { reach: 1 });
@@ -349,27 +360,28 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
       for (const b of net.blocks) {
         const mid = ringCentre(b.ring);
         if (b.area < QUARTER_MOST || (laid && inRings(laid, mid[0], mid[1])) || kept(mid[0], mid[1])) continue;
-        for (const l of mainLattice(latticeAsk(ask, b.ring, every, lines, 'road'))) lay(l.geom, ask.mains === 'none' ? 'street' : 'road');
+        for (const l of mainLattice(latticeAsk(ask, b.ring, every, lines, 'road'))) for (const g of ashore(l.geom)) lay(g, ask.mains === 'none' ? 'street' : 'road');
         any = true;
         yield out;
       }
       if (any) { net = netOf(B.list, { reach: 1 }); yield out; }
     }
-    // Of two bridges that land on one spot, or cross, one is laid: the user's own, then the wider, then the shorter.
+    // Of two bridges that land on one spot, or cross, one is laid: the user's own, then the wider, then the shorter. None ends in
+    // the water (as where a road gives way to another in mid-stream), and each is straight.
     if (shore.any) {
-      const spans: Array<{ k: number; geom: number[]; stays: boolean; width: number; len: number }> = [], over = (x: number, y: number) => (shore.at(x, y) < shoreAt && wet(x, y) ? 1 : 0);
-      B.list.forEach((b, k) => { const l = lines[b.line]; if (l && !b.outline) for (const r of runsOf(b.geom, 8, 0, over)) if (r.said && lineLen(r.geom) > 40) spans.push({ k, geom: r.geom, stays: !l.pk || !!l.id, width: l.width, len: lineLen(r.geom) }); });
+      const spans: Array<{ k: number; geom: number[]; stays: boolean; ends: boolean; width: number; len: number }> = [], over = (x: number, y: number) => (shore.at(x, y) < shoreAt && wet(x, y) ? 1 : 0);
+      B.list.forEach((b, k) => { const l = lines[b.line]; if (l && !b.outline) runsOf(b.geom, 8, 0, over).forEach((r, i, runs) => { if (r.said && (lineLen(r.geom) > 40 || i === 0 || i === runs.length - 1)) spans.push({ k, geom: r.geom, stays: !l.pk || !!l.id, ends: i === 0 || i === runs.length - 1, width: l.width, len: lineLen(r.geom) }); }); });
       spans.sort((a, b) => Number(b.stays) - Number(a.stays) || b.width - a.width || a.len - b.len);
       const ends = (g: number[]) => [[g[0], g[1]], [g[g.length - 2], g[g.length - 1]]], side = (a: number[], b: number[], p: number[]) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
-      const stay: typeof spans = [], gone = new Map<number, number[][]>();
+      const stay: typeof spans = [], gone = new Map<number, number[][]>(), at = (k: number) => gone.get(k) ?? gone.set(k, []).get(k)!;
       for (const s of spans) {
         const [a, b] = ends(s.geom);
-        const twin = !s.stays && stay.some((t) => { const [c, d] = ends(t.geom); return [a, b].some((p) => [c, d].some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < BRIDGES_APART)) || (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0); });
-        if (twin) (gone.get(s.k) ?? gone.set(s.k, []).get(s.k)!).push([a[0], a[1]]); else stay.push(s);
+        const twin = !s.stays && (s.ends || stay.some((t) => { const [c, d] = ends(t.geom); return [a, b].some((p) => [c, d].some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < BRIDGES_APART)) || (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0); }));
+        if (twin) at(s.k).push(a); else { stay.push(s); if (!s.stays && s.len > 1.001 * Math.hypot(a[0] - b[0], a[1] - b[1])) at(s.k); }
       }
-      for (const [k, at] of gone) {
+      for (const [k, out] of gone) {
         const b = B.list[k], pieces: number[][] = [[]];
-        for (const r of runsOf(b.geom, 8, 0, over)) { if (r.said && at.some((p) => p[0] === r.geom[0] && p[1] === r.geom[1])) pieces.push([]); else { const last = pieces[pieces.length - 1]; last.push(...(last.length ? r.geom.slice(2) : r.geom)); } }
+        for (const r of runsOf(b.geom, 8, 0, over)) { if (r.said && out.some((p) => p[0] === r.geom[0] && p[1] === r.geom[1])) { pieces.push([]); continue; } const last = pieces[pieces.length - 1], g = r.said ? ends(r.geom).flat() : r.geom; last.push(...(last.length ? g.slice(2) : g)); }
         B.list[k] = { geom: [], line: -1 };
         for (const geom of pieces) if (geom.length >= 4) B.add({ geom, line: b.line });
       }
