@@ -39,6 +39,7 @@ import { setFlat, type Guide } from '../domain/flat.ts';
 import { snapToGuides, symmetryOf, opPoints, bearingOf } from '../domain/flat-guides.ts';
 import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engine/assets.ts';
 import { uiFont } from './ui-font.ts';
+import { drawTown, townDown, townEnter, townEscape, townMove, townOutline, townUp } from './flat-town-tool.ts';
 
 type Pt = [number, number];
 /** (D8056) A building dragged from `a` to `b`: squared to the street within 60 m of its middle, its size as dragged (the preview and the thing made alike). */
@@ -46,6 +47,7 @@ const boxDragged = (a: Pt, b: Pt) => squaredBox(a, b, streetDirection(store.worl
 let redraw: () => void = () => {};
 /** The map view asks to be drawn again through this. */
 export function setFlatRedraw(f: () => void): void { redraw = f; }
+export const redrawFlat = (): void => redraw();
 
 // (The settings as they stand in the year shown, D424: the sea at that year's level. Nothing here writes the sea back.)
 const flatHere = () => { const sp = store.world?.get('map_space', store.spaceId); if (sp?.kind !== 'plane') return null; const year = store.renderer?.flatPainter.year ?? null; useYear(year); return { sp, f: flatIn(flatOf(sp)!, year) }; };
@@ -59,7 +61,7 @@ export function toPlan(view: View, p: Pt): Pt | null {
   return [(ux - x.e) / x.a, (x.f - uy) / x.a];
 }
 /** Plan metres on the view (unturned pixels: the overlay turns with the view). */
-function toScreen(view: View, x: number, y: number): Pt {
+export function toScreen(view: View, x: number, y: number): Pt {
   const sp = store.world!.get('map_space', store.spaceId)!;
   const t = planXform(view, radiusOf(sp));
   const q = rotatePoint(t.e + x * t.a, t.f - y * t.a, view.cx, view.cy, view.rotation);
@@ -72,7 +74,7 @@ function nearOf(view: View): { box: [number, number, number, number]; mpp: numbe
   const xs = ps.map((p) => p![0]), ys = ps.map((p) => p![1]);
   return { box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], mpp: metresPerPx(view) };
 }
-const metresPerPx = (view: View) => { const sp = store.world!.get('map_space', store.spaceId)!; return 1 / planXform(view, radiusOf(sp)).a; };
+export const metresPerPx = (view: View) => { const sp = store.world!.get('map_space', store.spaceId)!; return 1 / planXform(view, radiusOf(sp)).a; };
 
 // ------------------------------------------------------------------------------------------------ choosing
 
@@ -203,7 +205,9 @@ type Drag =
   | { kind: 'peak'; index: number }
   | { kind: 'guide'; from: Pt; to: Pt }
   | { kind: 'move-many'; from: Pt; to: Pt; moved: number }
-  | { kind: 'point'; id: string; index: number; to: Pt };
+  | { kind: 'point'; id: string; index: number; to: Pt }
+  /** Town's brush, or its centre (D8037: flat-town-tool.ts). */
+  | { kind: 'town' };
 let drag: Drag = { kind: 'none' };
 let cursor: Pt | null = null;
 /** Where the pointer was last, on the view (for the key that picks up the kind under it). */
@@ -230,7 +234,7 @@ if (typeof window !== 'undefined') {
  */
 let note: { text: string; at: Pt; until: number } | null = null;
 let noteTimer: ReturnType<typeof setTimeout> | null = null;
-function tell(text: string, _kind?: string): void {
+export function tell(text: string, _kind?: string): void {
   void _kind;
   const at = cursor ?? (pointer ? toPlan(pointer.view, pointer.p) : null);
   if (!at) { store.toast(text, 'info'); return; }
@@ -477,6 +481,8 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       addDraftPoint(tool.roads.join && !e.altKey && meetsOf(roadClass(tool.roads.cls)) === 'join' ? snapToRoad(store.world!, store.spaceId, q[0], q[1], 8 * mpp) ?? q : q);
       return true;
     case 'land': drag = { kind: 'free', points: [q], before: store.flatDraft, moved: 0 }; return true;
+    // (D8037) Town: its pen as Land's; its brush and its centre are its own.
+    case 'town': if (tool.town.pen && tool.town.hand !== 'centre') drag = { kind: 'free', points: [q], before: store.flatDraft, moved: 0 }; else { drag = { kind: 'town' }; townDown(q, mpp, e.shiftKey); } return true;
     case 'layout':
       // First the outline is clicked round; then a press sets the centre, and a drag moves it.
       if (!layoutPlace()) { addDraftPoint(q); return true; }
@@ -626,6 +632,7 @@ export function flatMove(view: View, p: Pt): boolean {
   pointer = { view, p };
   if (!q) return false;
   switch (drag.kind) {
+    case 'town': townMove(q, metresPerPx(view)); return true;
     case 'guide': drag.to = q; redraw(); return true;
     case 'stroke': { const last = drag.points[drag.points.length - 1]; if (Math.hypot(q[0] - last[0], q[1] - last[1]) > metresPerPx(view) * 3) { drag.points.push(q); if (liveStroke && store.flatTool.step === 'ground') showStroke(store.world!, store.spaceId, liveStroke, strokeTo(liveStroke, q)); } redraw(); return true; }
     case 'box': drag.to = q; redraw(); return true;
@@ -660,7 +667,7 @@ export function flatMove(view: View, p: Pt): boolean {
   hoverNow(view, p, q);
   // (citybuild-11, -15, -22) The ring where a pen's point lands, the keys by the pointer, a corner Alt would take.
   if (store.flatDraft.length || overThing || (store.tool === 'build' && (store.flatTool.step === 'roads' || store.flatTool.step === 'connect')) || (store.tool === 'select' && altHeld && chosen())) redraw();
-  if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground' || store.flatTool.step === 'stamp' || (store.flatTool.step === 'fill' && store.flatTool.fill.paint) || flatHere()?.f.symmetry)) redraw();
+  if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground' || store.flatTool.step === 'stamp' || store.flatTool.step === 'town' || (store.flatTool.step === 'fill' && store.flatTool.fill.paint) || flatHere()?.f.symmetry)) redraw();
   return false;
 }
 
@@ -668,6 +675,7 @@ export function flatUp(view: View, p: Pt): boolean {
   const d = drag;
   drag = { kind: 'none' };
   if (d.kind === 'none' || !flatHere()) { free = false; return false; }
+  if (d.kind === 'town') { free = false; townUp(); return true; }
   if (d.kind === 'side') {
     free = false;
     const sd = store.flatSide;
@@ -736,7 +744,7 @@ export function flatUp(view: View, p: Pt): boolean {
     // (D8006) No drag (or a line of clicks already begun): a point. A drag: the thing itself, along the hand,
     // thinned to the points that carry its shape (within a pixel and a half) and rounded.
     if (d.moved <= 6 || d.before.length) { store.set({ flatDraft: [...d.before, d.points[0][0], d.points[0][1]] }); redraw(); return true; }
-    const ring = tool.step === 'land' || (tool.step === 'water' && tool.water.mode === 'draw-lake');
+    const ring = tool.step === 'land' || tool.step === 'town' || (tool.step === 'water' && tool.water.mode === 'draw-lake');
     const thin = thinLine(d.points, metresPerPx(view) * 1.5);
     if (thin.length < (ring ? 3 : 2)) { store.set({ flatDraft: [] }); redraw(); return true; }
     store.set({ flatDraft: ring ? roundRing(thin.flat(), 2) : thin.flat() });
@@ -892,6 +900,7 @@ export function flatKey(e: KeyboardEvent): boolean {
     if (e.key === 'Enter') { keepConnect(); return true; }
     if (e.key === 'Escape') { giveUpConnect(); redraw(); return true; }
   }
+  if (store.tool === 'build' && store.flatTool.step === 'town' && !store.flatDraft.length && ((e.key === 'Enter' && townEnter()) || (e.key === 'Escape' && townEscape()))) return true;
   if (store.tool === 'build' && store.flatTool.step === 'fill' && fillPlace() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepFill(); return true; }
     if (e.key === 'Escape') { cancelFill(); return true; }
@@ -972,7 +981,7 @@ export function takeStep(step: BuildStep): void {
 /** (flatcity-24) The keys 1 to 9 take the tools drawn by hand, in their order in the column. */
 export const STEP_KEYS: Partial<Record<BuildStep, string>> = Object.fromEntries(BUILD_STEPS.map((st, i) => [st.id, String(i + 1)]));
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'find' || step === 'fill' || step === 'strip' || step === 'site' || step === 'skyline' || step === 'years' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'find' || step === 'fill' || step === 'town' || step === 'strip' || step === 'site' || step === 'skyline' || step === 'years' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
 /** (D8013) The ground brush's stroke under way. */
 let liveStroke: GroundStroke | null = null;
@@ -1052,6 +1061,7 @@ function finishDraft(): void {
   store.set({ flatDraft: [] });
   const n = g.length / 2;
   if (tool.step === 'layout') { if (n >= 3) startLayout(g); redraw(); return; }
+  if (tool.step === 'town') { if (n >= 3) townOutline(g); redraw(); return; }
   if (tool.step === 'fill') { if (n >= 3) { if (tool.fill.like) fillLike(g); else store.set({ flatFill: { space: store.spaceId, outline: g, inset: 0 }, ...noGates() }); } redraw(); return; }
   if (tool.step === 'strip') { if (n >= 2) store.set({ flatStrip: { space: store.spaceId, line: g } }); redraw(); return; }
   if (tool.step === 'site') { if (n >= 3) store.set({ flatSite: { space: store.spaceId, outline: g } }); redraw(); return; }
@@ -1567,7 +1577,7 @@ export function fillOld(): { fill: Filled; streets: number; buildings: number; s
   return { fill, streets, buildings, stay, block: o.block };
 }
 /** The layers that are locked: what lies on them is fixed for every maker. */
-const fixedLayers = () => new Set((flatHere()?.f.layers ?? []).filter((l) => l.locked).map((l) => l.id));
+export const fixedLayers = () => new Set((flatHere()?.f.layers ?? []).filter((l) => l.locked).map((l) => l.id));
 /** Change a remembered fill: its area and its recipe are back in hand, and it is tried as if its things were not there. Nothing leaves the map before Keep. */
 export function changeOldFill(): void {
   const o = fillOld();
@@ -1654,7 +1664,7 @@ export function keepFill(): void {
 // ------------------------------------------------------------------------------------------------ Repeat (D397)
 
 /** A layer that is locked and would take one of these kinds: said, and true. */
-function lockedFor(kinds: readonly FlatKind[]): boolean {
+export function lockedFor(kinds: readonly FlatKind[]): boolean {
   const l = flatHere()?.f.layers.find((x) => x.locked && kinds.some((k) => KIND_GROUP[k] === x.group));
   if (l) tell(`The layer ${l.name} is locked: unlock it in Layers to put things on it.`, 'info');
   return !!l;
@@ -2060,14 +2070,16 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   // The line or area being drawn, on to the pointer.
   if (store.tool === 'build' && store.flatDraft.length) {
     const g = cursor ? [...store.flatDraft, cursor[0], cursor[1]] : store.flatDraft;
-    const area = ['land', 'buildings', 'layout', 'fill', 'site', 'years'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
+    const area = ['land', 'buildings', 'layout', 'fill', 'site', 'years', 'town'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
     // (With symmetry on, D399: the same line or area as it will lie in the other parts.)
-    if (sym && !['layout', 'connect', 'repeat', 'fill', 'strip', 'site', 'years', 'divide'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
+    if (sym && !['layout', 'connect', 'repeat', 'fill', 'strip', 'site', 'years', 'divide', 'town'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
     // (citybuild-12) A road being drawn at its kind's true width and colour, a little see-through until it is finished.
     if (store.flatTool.step === 'roads' || store.flatTool.step === 'connect') trueWidth(g, store.flatTool.step === 'roads' ? store.flatTool.roads.cls : store.flatTool.connect.cls, store.flatTool.step === 'roads' ? store.flatTool.roads.width : store.flatTool.connect.width);
     line(g, area, '#1a73e8', store.flatTool.step === 'roads' ? 1 : 2, area ? [6, 4] : store.flatTool.step === 'roads' ? [4, 4] : []);
     handles(store.flatDraft);
   }
+  // (D8037) The city in hand: its ground, its parts and their names, its streets as a sketch, what the brush covers.
+  if (store.tool === 'build' && store.flatTool.step === 'town') drawTown(ctx, view, cursor, { line, label });
   // A layout being tried (D394): its outline, its roads as they would lie (wide ones thicker), its greens, its centre.
   if (store.tool === 'build' && store.flatTool.step === 'layout' && layoutPlace()) {
     const place = layoutPlace()!, t = layoutTried();

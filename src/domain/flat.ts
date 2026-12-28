@@ -109,7 +109,7 @@ export const DRAW_ORDER: FlatGroup[] = ['ground', 'water', 'land', 'pictures', '
 export const groupName = (g: FlatGroup) => GROUPS.find((x) => x.id === g)!.name;
 
 /** The build bar's steps, in making order. */
-export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'fill' | 'strip' | 'site' | 'skyline' | 'years' | 'connect' | 'stamp' | 'repeat' | 'divide' | 'guides' | 'find';
+export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'fill' | 'strip' | 'site' | 'skyline' | 'years' | 'connect' | 'stamp' | 'repeat' | 'divide' | 'guides' | 'find' | 'town';
 export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
   { id: 'ground', name: 'Ground', hint: 'Heights: hills, valleys, the coast; contours, colours by height and hill shading are drawn for you' },
   { id: 'water', name: 'Water', hint: 'Rivers that run downhill and widen to their mouth, lakes, the sea' },
@@ -125,6 +125,8 @@ export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> =
 /** The makers (D394 on): tools that lay many things at once from a few choices; what they make is ordinary things. */
 /** (flatcity-55) Years last: it gives things years rather than making them. */
 export const MAKE_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
+  // (D8037) A whole town, painted: the first of them, as the largest.
+  { id: 'town', name: 'Town', hint: 'Paint where a city is, paint parts of it and name them (downtown, row houses, gardens): each part is built its own way, on the real ground. The streets show first; nothing is made before Build. Any part can be built again alone' },
   { id: 'layout', name: 'Layout', hint: 'The main roads of a whole city, or of a part of one, in one of six ways real cities are laid out; then yours to change' },
   { id: 'fill', name: 'Fill', hint: 'An area, or a block between streets, filled with streets and buildings from a recipe: a template measured in real cities to start from, every number yours to change' },
   { id: 'strip', name: 'Strip', hint: 'Bands side by side along a line you draw, a shore, a bank, a road: sand, a walk, a road, a row of buildings; templates measured on real seafronts to start from, every band yours to change' },

@@ -34,8 +34,8 @@ export interface Town {
   mains: 'auto' | 'middle' | 'grid' | 'none'; every: number;
   /** A street along its edge. */
   edge: boolean;
-  /** Its main streets were laid: they stay until the whole town is built anew. */
-  laid?: boolean;
+  /** Its main streets were laid: they stay until the whole town is built anew. `laidAs`: what was asked of them then. */
+  laid?: boolean; laidAs?: string;
 }
 
 // ------------------------------------------------------------------------------------------------ kept
@@ -67,7 +67,7 @@ export function townsOf(world: World, spaceId: string): readonly Town[] {
         const town: Town = {
           id: row.id.slice(row.id.lastIndexOf('#') + 1), n: row.i, name: typeof j.name === 'string' && j.name ? j.name.slice(0, 80) : 'City', rings, rest: wishFrom(j.rest, 'courts'), parts,
           centre: Array.isArray(c) && c.length === 2 && c.every((v) => typeof v === 'number' && Number.isFinite(v)) ? [c[0] as number, c[1] as number] : null, clear: ringsFrom(j.clear),
-          mains: j.mains === 'middle' || j.mains === 'grid' || j.mains === 'none' ? j.mains : 'auto', every: Math.max(200, Math.min(5000, Number(j.every) || 800)), edge: j.edge === true, ...(j.laid === true ? { laid: true } : {}),
+          mains: j.mains === 'middle' || j.mains === 'grid' || j.mains === 'none' ? j.mains : 'auto', every: Math.max(200, Math.min(5000, Number(j.every) || 800)), edge: j.edge === true, ...(j.laid === true ? { laid: true } : {}), ...(typeof j.laidAs === 'string' ? { laidAs: j.laidAs } : {}),
         };
         (by.get(space) ?? by.set(space, []).get(space)!).push(town);
       } catch { /* (a row that cannot be read is no town) */ }
@@ -110,19 +110,29 @@ export function wishNow(world: World, t: Town, part: string): { way: Way | null;
   return { way: way ?? wishNow(world, t, REST).way, ...dialled(base.recipe, base.numbers, w.dials) };
 }
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
-const askKey = (world: World, t: Town, part: string) => { const w = wishNow(world, t, part); return hash(JSON.stringify([w.recipe, w.numbers, wishOf(t, part).seed])); };
+const askKey = (world: World, t: Town, part: string) => {
+  const w = wishNow(world, t, part), parted = t.clear.length ? partedOf(t) : null;
+  // (Places kept clear count where they lie in the part.)
+  const clear = parted ? t.clear.filter((g) => { const b = ringsBox([g]); if (parted.at((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) === part) return true; for (let i = 0; i < g.length; i += 2) if (parted.at(g[i], g[i + 1]) === part) return true; return false; }) : [];
+  return hash(JSON.stringify([w.recipe, w.numbers, wishOf(t, part).seed, ...(clear.length ? [clear] : [])]));
+};
+const mainsKey = (t: Town) => hash(JSON.stringify([t.centre, t.mains, t.every, t.edge]));
+/** Whether the main streets are asked for otherwise than they were laid (they change when the whole town is built again). */
+export const mainsChanged = (t: Town): boolean => t.laid === true && t.laidAs !== undefined && t.laidAs !== mainsKey(t);
 /** Not built yet; built as it is asked for; asked for otherwise since (or grown). */
 export function stateOf(world: World, t: Town, part: string, parted: Parted): 'new' | 'built' | 'changed' {
   const b = wishOf(t, part).built, a = parted.parts.get(part)?.area ?? 0;
   return !b ? 'new' : b.key !== askKey(world, t, part) || a > b.area * 1.04 + 2000 ? 'changed' : 'built';
 }
-const partedKept = new WeakMap<Rings, { key: string; parted: Parted }>();
-/** A town's parts as they divide it (worked out once for a plan). */
+const partedKept = new WeakMap<Town, Parted>();
+let partedLast: { key: string; parted: Parted } | null = null;
+/** A town's parts as they divide it (worked out once for a plan; a change of other things of it leaves it). */
 export function partedOf(t: Town): Parted {
-  const key = JSON.stringify(t.parts.map((p) => [p.id, p.rings])), had = partedKept.get(t.rings);
-  if (had?.key === key) return had.parted;
-  const parted = partTown(t.rings, t.parts);
-  partedKept.set(t.rings, { key, parted });
+  const had = partedKept.get(t);
+  if (had) return had;
+  const key = JSON.stringify([t.rings, t.parts.map((p) => [p.id, p.rings])]), parted = partedLast?.key === key ? partedLast.parted : partTown(t.rings, t.parts);
+  partedLast = { key, parted };
+  partedKept.set(t, parted);
   return parted;
 }
 /** The parts of a town that have ground, the rest last. */
@@ -495,8 +505,14 @@ export function buildTownOnMap(world: World, spaceId: string, id: string, ids: r
   const cut = things.slice(laid.frame.length, laid.frame.length + kept), made = [...things.slice(0, laid.frame.length), ...things.slice(laid.frame.length + kept)];
   diffs.push(...addThings(world, spaceId, [...cut, ...(o.onto ? o.onto(made) : made)], label, { packed: true, symmetry: false }).diffs);
   diffs.push(...changeTown(world, spaceId, id, (x) => {
-    const mark = (w: TownWish, p: string): TownWish => (want.includes(p) ? { ...w, built: { key: askKey(world, x, p), area: Math.round(parted.parts.get(p)?.area ?? 0), n: (laid.parts.get(p)?.streets.length ?? 0) + (laid.parts.get(p)?.buildings.length ?? 0) } } : w);
-    return { ...x, rest: mark(x.rest, REST), parts: x.parts.map((p) => ({ ...p, ...mark(p, p.id) })), laid: true };
+    // (A part this one was painted over has less ground now, and fewer things of its own: that is no change by hand.)
+    const lost = (p: string) => { const f = markOf(t.id, p); return laid.goes.reduce((n, g) => n + (g.props.fill === f ? 1 : 0), 0) - laid.left.reduce((n, l) => n + (l.thing.props.fill === f ? 1 : 0), 0); };
+    const mark = (w: TownWish, p: string): TownWish => {
+      const area = Math.round(parted.parts.get(p)?.area ?? 0);
+      if (want.includes(p)) return { ...w, built: { key: askKey(world, x, p), area, n: (laid.parts.get(p)?.streets.length ?? 0) + (laid.parts.get(p)?.buildings.length ?? 0) } };
+      return w.built ? { ...w, built: { ...w.built, area: Math.min(area, w.built.area), n: w.built.n - lost(p) } } : w;
+    };
+    return { ...x, rest: mark(x.rest, REST), parts: x.parts.map((p) => ({ ...p, ...mark(p, p.id) })), laid: true, ...(!t.laid || o.anew ? { laidAs: mainsKey(x) } : {}) };
   }, label).diffs);
   const km = (m: number) => (m >= 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`), steep = [notes.stepsM > 0.5 ? `${km(notes.stepsM)} made steps` : '', notes.droppedM > 0.5 ? `${km(notes.droppedM)} left out` : '', notes.overM > 0.5 ? `${km(notes.overM)} steeper than such streets like (the steepest ${Math.round(notes.steepest)} %)` : ''].filter(Boolean);
   return { label, diffs, result: { parts: want, streets, buildings, metres, said: `${buildings.toLocaleString('en')} building${buildings === 1 ? '' : 's'}, ${km(metres)} of street.${steep.length ? ` The land is too steep for some of it: ${steep.join(', ')}.` : ''}` } };

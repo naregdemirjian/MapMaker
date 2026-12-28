@@ -38,6 +38,7 @@ import { myStamps } from '../../domain/flat-stamps.ts';
 import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
 import { FillOptions } from './FlatFill.tsx';
+import { TownOptions } from './FlatTown.tsx';
 import { GuideOptions, SymmetryNote } from './FlatGuides.tsx';
 import { FlatLibraryDialog } from './FlatLibrary.tsx';
 import { InlineDialog } from '../shell/DialogFrame.tsx';
@@ -100,6 +101,7 @@ const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Obj
   strip: '<path d="M3 7c5-3 9 3 18 0"/><path d="M3 12c5-3 9 3 18 0" stroke-width="1.2"/><path d="M3 17c5-3 9 3 18 0" stroke-width="1.2" stroke-dasharray="3 2"/>',
   site: '<path d="M4 5h16v14H4z"/><path d="M4 12c4-3 8 3 16 0" stroke-width="1.2"/><circle cx="9" cy="8.5" r="1.6"/><circle cx="15.5" cy="16" r="1.6"/>',
   skyline: '<path d="M3 20h18"/><path d="M5 20v-6h3v6M10 20V5h4v15M16 20v-9h3v9"/>',
+  town: '<path d="M3 20c0-3 1.500-4 3-5s1-4 4-5 3-4 6-4 5 3 5 7-1 7-4 7z" stroke-dasharray="3 2"/><path d="M8.500 17v-3h2.500v3M13 17v-6h3v6"/>',
   years: '<circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="6" stroke-width="1.3"/><circle cx="12" cy="12" r="9.5" stroke-width="1.1" stroke-dasharray="3 2"/>',
   divide: '<path d="M3 4h18v16H3z"/><path d="M3 12h18M8 4v8M13 4v8M17 12v8M10 12v8" stroke-width="1.2"/>',
   guides: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v20M2 12h20" stroke-dasharray="2.2 2.2"/>',
@@ -326,6 +328,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       {t.step === 'ground' && <GroundOptions f={f} spaceId={spaceId} />}
       {t.step === 'layout' && <LayoutOptions f={f} />}
       {t.step === 'fill' && <FillOptions f={f} />}
+      {t.step === 'town' && <TownOptions f={f} />}
       {t.step === 'connect' && <ConnectOptions f={f} />}
       {t.step === 'stamp' && <StampOptions f={f} />}
       {t.step === 'repeat' && <RepeatOptions f={f} />}
