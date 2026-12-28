@@ -9,27 +9,40 @@ import type { Eye6 } from './galaxy6-photo.ts';
 export type By6 = readonly [number, number];
 /**
  * How a moving view's frame is made: how large (each way, of the picture at rest); how far apart the rays stand that go through the dust, from above (`through`; from near, where each pixel tells the finer dust itself: `near`)
- * and from the side (`side`); null: no such ones, each pixel's dust is told by a formula, and rays so far apart gather the smooth light (`above`). How far apart the rays of the smooth light stand before those through the dust,
+ * and from the side (`side`; seen nearly along the disc: `flat`, and with them the rays of the smooth light); null: no such ones, each pixel's dust is told by a formula, and rays so far apart gather the smooth light (`above`). How far apart the rays of the smooth light stand before those through the dust,
  * from above and from the side (`lit`), and those of the raised gas (`raised`, which step so far at the least: `look`); how many times as long as at rest the first of them step from the side, and the rays through the dust
  * (`long`); how many single stars there are at the most.
  */
-export interface Pace6 { scale: number; through: By6 | null; near: By6 | null; side: By6; above: By6; lit: readonly [By6, By6]; raised: By6; look: number; long: readonly [number, number]; stars: number }
+export interface Pace6 { scale: number; through: By6 | null; near: By6 | null; side: By6; flat: readonly [By6, By6]; above: By6; lit: readonly [By6, By6]; raised: By6; look: number; long: readonly [number, number]; stars: number }
 /** A pixel that shows no more of a galaxy than this (the Milky Way is 37 wide) sees it from near: finer than its dust is. */
 const NEAR = 0.0251, nearer = (e: Eye6): number => (NEAR * e.focal) / e.distance;
 export const isNear = (e: Eye6): boolean => nearer(e) > 1;
+/** (D3033) Seen as flat as this (by how much a step along the view goes up or down; some nine degrees) a galaxy lies pressed together up and down, and drawn out across: its rays stand closer up and down there, and wider across. */
+const LEVEL = 0.155, level = (e: Eye6): boolean => Math.abs(e.forward[2]) < LEVEL;
 /** How far apart the rays through the dust stand for a camera at a pace (null: none go through it). From the side no closer than the dust is fine, which there lies drawn out along the picture (the nearer, the farther apart: no less alike). */
-export const raysOf = (e: Eye6, p: Pace6, side: boolean): By6 | null => { if (!side) return isNear(e) ? p.near : p.through; const q = Math.min(nearer(e), 4) * (1 + 0.18 * Math.log2(p.side[0] * p.side[1])); return [Math.max(p.side[0], Math.round(q)), Math.max(p.side[1], Math.round(0.55 * q))]; };
+export const raysOf = (e: Eye6, p: Pace6, side: boolean): By6 | null => {
+  if (!side) return isNear(e) ? p.near : p.through; const flat = level(e), [x, y] = flat ? p.flat[0] : p.side, q = Math.min(nearer(e), 4) * (1 + 0.18 * Math.log2(Math.max(x * y, 1))), w = flat ? 2 : 1;
+  return [Math.max(x, Math.round(w * q)), Math.max(y, Math.round((0.55 / w) * q))];
+};
+/** Those of the smooth light, gathered before. */
+export const lightOf = (e: Eye6, p: Pace6, side: boolean): By6 => (!side ? p.lit[0] : level(e) ? [p.flat[1][0], Math.max(p.flat[1][1], Math.round(nearer(e) / 1.6))] : p.lit[1]);
+/** Its threads are no finer than for this (units). */
+const CLOSEST = 0.04;
 /** The rays through the raised gas, and how far apart each looks at the least: from near its threads are met more closely (once in a sixth of a unit each stood as a round dot, not drawn out along the view), by rays farther apart. */
-export const raisedOf = (e: Eye6, p: Pace6): { by: By6; look: number } => { const q = Math.min(nearer(e), 4); return { by: [Math.max(p.raised[0], Math.round(1.9 * q)), Math.max(p.raised[1], Math.round(1.25 * q))], look: p.look / Math.min(Math.max(1.25 * q, 1), 4) }; };
+export const raisedOf = (e: Eye6, p: Pace6): { by: By6; look: number } => { const q = Math.min(nearer(e), 4); return { by: [Math.max(p.raised[0], Math.round(1.9 * q)), Math.max(p.raised[1], Math.round(1.25 * q))], look: Math.max(p.look / Math.min(Math.max(1.25 * q, 1), 4), CLOSEST) }; };
 /**
  * From the finest on: at the first a frame is made as the picture at rest is, ray by ray (D3033; how alike they are: docs/research/galaxy-look/b9). The size is saved on last: it is what the eye misses.
  */
 export const PACES: readonly Pace6[] = [
-  { scale: 1, through: [1, 1], near: [2, 2], side: [1, 1], above: [4, 4], lit: [[16, 16], [8, 2]], raised: [3, 3], look: 0.16, long: [2, 1], stars: 2e6 }, { scale: 1, through: [2, 1], near: [3, 3], side: [2, 1], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [3, 3], look: 0.16, long: [2, 1], stars: 2e6 },
-  { scale: 1, through: null, near: null, side: [2, 2], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.16, long: [2, 1], stars: 2e6 }, { scale: 1, through: null, near: null, side: [3, 2], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.2, long: [2, 1], stars: 2e6 },
-  { scale: 1, through: null, near: null, side: [6, 3], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [6, 6], look: 0.25, long: [2, 1.5], stars: 9e5 }, { scale: 1, through: null, near: null, side: [8, 4], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 5e5 },
-  { scale: 0.8, through: null, near: null, side: [8, 4], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 }, { scale: 0.62, through: null, near: null, side: [8, 3], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 },
-  { scale: 0.45, through: null, near: null, side: [6, 2], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [6, 6], look: 0.25, long: [3, 1.5], stars: 2e5 },
+  { scale: 1, through: [1, 1], near: [2, 2], side: [1, 1], flat: [[2, 0.5], [16, 1]], above: [4, 4], lit: [[16, 16], [8, 2]], raised: [3, 3], look: 0.08, long: [2, 1], stars: 2e6 },
+  { scale: 1, through: [2, 1], near: [3, 3], side: [2, 1], flat: [[2, 1], [16, 1]], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [3, 3], look: 0.08, long: [2, 1], stars: 2e6 },
+  { scale: 1, through: null, near: null, side: [2, 2], flat: [[4, 1], [16, 1]], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.08, long: [2, 1], stars: 2e6 },
+  { scale: 1, through: null, near: null, side: [3, 2], flat: [[6, 1], [16, 2]], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.12, long: [2, 1], stars: 2e6 },
+  { scale: 1, through: null, near: null, side: [6, 3], flat: [[9, 2], [16, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [6, 6], look: 0.25, long: [2, 1.5], stars: 9e5 },
+  { scale: 1, through: null, near: null, side: [8, 4], flat: [[10, 3], [16, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 5e5 },
+  { scale: 0.8, through: null, near: null, side: [8, 4], flat: [[10, 3], [16, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 },
+  { scale: 0.62, through: null, near: null, side: [8, 3], flat: [[8, 3], [16, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 },
+  { scale: 0.45, through: null, near: null, side: [6, 2], flat: [[6, 2], [16, 2]], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [6, 6], look: 0.25, long: [3, 1.5], stars: 2e5 },
 ];
 /**
  * What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; from what whole frames take there, docs/research/galaxy-look/b9), seen from above and from the side: what every frame costs; a star; a pixel of all
@@ -38,7 +51,7 @@ export const PACES: readonly Pace6[] = [
 const ANYWAY = 4.4, STAR = 1.2e-6, PIXEL = 2.4e-6, RAY = [3.9e-6, 6.9e-6] as const, MORE = [3.9, 6.4] as const, TOLD = 2e-6, FORMULA = 0.2e-6, LIGHT = [1.3e-5, 2e-5] as const, RAISED = 2e-6;
 export const costOf = (e: Eye6, p: Pace6, stars: number, side: boolean): number => {
   const n = e.width * e.height * p.scale ** 2, at = { ...e, focal: e.focal * p.scale }, k = side ? 1 : 0, by = raysOf(at, p, side), few = (b: By6): number => n / (b[0] * b[1]), more = MORE[k] ** (Math.log(Math.min(Math.max(nearer(at), 1), 3.2)) / Math.log(3.2));
-  return ANYWAY + n * PIXEL + Math.min(stars, p.stars) * STAR + (by ? few(by) * RAY[k] * more + few(p.lit[k]) * LIGHT[k] + (side ? few(raisedOf(at, p).by) * RAISED * more : 0) + (!side && isNear(at) ? n * TOLD : 0) : few(p.above) * LIGHT[0] + n * FORMULA);
+  return ANYWAY + n * PIXEL + Math.min(stars, p.stars) * STAR + (by ? few(by) * RAY[k] * more + few(lightOf(at, p, side)) * LIGHT[k] + (side ? few(raisedOf(at, p).by) * RAISED * more : 0) + (!side && isNear(at) ? n * TOLD : 0) : few(p.above) * LIGHT[0] + n * FORMULA);
 };
 
 /** (D3033) How long the card may take over a frame (ms), the page's own drawing with it: the finest pace that takes no longer is the one, though a coarser one would come more often. */
