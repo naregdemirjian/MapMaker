@@ -131,6 +131,12 @@ In the user's words, added to as they give the tasks.
   everything by making it into a quick pdf. Don't worry about stylisation or anything like that. Just
   instructions, everything planned out. For everythign I said and more. The exact plan to achieve the dream city
   and landscape map building tool"
+- 28 December 2026, later still (D8023): "the plan is looking good so far, but one thing that caught my eye is the
+  hills/valleys with the water engine. They look absolutely horrible, they look lumpy and not realistic at all.
+  And they look way to harsh. I know it is just a terrain map but if you are going to make something that is so
+  pronounced in the map like that, atleast make it look realistic, sharp. If it's something insignificant then
+  why is it so pronounced in the map as well. Go ahead and fix that in the plan, and then estimate how long it
+  will take to complete this plan."
 
 ## What is yours
 

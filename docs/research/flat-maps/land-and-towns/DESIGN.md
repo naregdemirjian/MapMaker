@@ -43,7 +43,11 @@ middle. Nothing records how the land was made.
    `FlatGround.maker`. The fitting brushes (2) and extending (more of the same land beyond the old frame)
    continue it. Without a record (older maps, land from a picture): the brush takes a piece of the map's own
    land from elsewhere, turned and mirrored. Not tried.
-5. **The land's small shapes** (the user's decision 2). Two ways, settled in step C2 with a budget of two trials:
+5. **The land's small shapes** (the user's decision 2). **The user judged the trial's picture "absolutely
+   horrible … lumpy … way too harsh" (28 December, D8023): step C2 is built to the six rules of `BUILD-PLAN.md`
+   3.4** (cut on ground eight times finer than a valley is wide; a tree of valleys by stream order; depth by
+   discharge and local relief, "How worn" mild by default; hillshade from ground generalised to the screen's
+   scale; calm plains; judged beside real DEM at the same cell size). What follows is the trial as it was. Two ways, settled in step C2 with a budget of two trials:
    water-cut, by the planets' engine on a window (**trial**: 256 × 256 cells in 0.6 s; valleys good on hills,
    faults on plains), or fine relief that follows the slope. Either is written as a finer level when the user
    asks (a whole map with a progress note; under a town or a close brush as needed), never by itself.

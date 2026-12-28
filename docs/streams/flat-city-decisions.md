@@ -384,3 +384,15 @@ in memory. Not measured: editing, heights, exports. (Greater Tokyo: 8,550 km² b
 
 **The user's decisions** (part 6): the order after A and B; small shapes; the future without a kit; large sites as
 templates; a whole city proposed from a template (beyond D387, asked on 28 December); the first looks; the start.
+
+## D8023: valleys by water must be sharp, graded and mild; the plan's length guessed (28 December 2026; nothing built)
+
+**Why.** The user on sheet 7: "absolutely horrible … lumpy and not realistic at all … way to harsh … atleast make
+it look realistic, sharp. If it's something insignificant then why is it so pronounced". And: estimate the time.
+
+**What.** `BUILD-PLAN.md` 3.4 and step C2: the trial is recorded as not good enough, with its causes (valleys one
+or two cells wide; one depth everywhere; shading at full strength), and six rules: cut on ground eight times
+finer; a tree of large and small valleys; depth by the water and the land's height, "How worn" mild; shading by
+the size on screen; calm level ground; judged beside real hills at the same cell size, and measured. Two tries,
+else left out. **The length**: 28 to 42 days of sessions for the 40 steps (a guess from the city maps' pace).
+

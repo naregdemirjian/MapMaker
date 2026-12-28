@@ -237,8 +237,8 @@ corner: that is why a size change slides the land from under the houses.
   3D, exports. (Today only the picture does.)
 - **The land's record.** A map remembers how its land was made (start, roll, relief), so brushes and extending
   can continue it.
-- **The land's own small shapes** (your decision 2): little valleys cut by water where there are slopes, or fine
-  relief that follows the slope. Made when you ask.
+- **The land's own small shapes** (your decision 2): valleys cut by water, made to the rules of 3.4. Made when
+  you ask.
 - **Ground works** are a layer on top (3.9).
 
 ### 3.3 Land brushes that fit
@@ -268,8 +268,27 @@ fitted again.
 - **Rivers of this land**: the streams the ground implies, joined into rivers; never straight for long, never
   through a lake, always to the sea, a lake or the map's edge.
 - **River brush, Lake brush, deltas at mouths.**
-- **Worn by water**: the planets' own water engine cuts valleys into painted land. Tried: good on hills, not on
-  level ground (sheet 7). It belongs to the Map Studio's area: it is called, never changed.
+- **Worn by water**: the planets' own water engine cuts valleys into painted land. It belongs to the Map
+  Studio's area: it is called, never changed.
+- **The first trial of it (sheet 7) is not good enough: your judgement of 28 December, and it stands.** The
+  valleys are lumpy, like rows of beads; they are far too strong for what they are; they are all one size.
+  The causes: the engine ran with the planets' settings on cells as wide as the valleys themselves, so a valley
+  is one or two cells and a ridge a rounded sausage; every slope got a gully of the same depth; and the relief
+  shading draws every small dent at full strength.
+- **The rules it must now be built to:**
+  1. **Sharp.** Valleys are cut on ground at least eight times finer than the valleys are wide. A valley has a
+     V with a stream line at its bottom; a ridge has a crest; slopes are even between them. No beads, no steps.
+  2. **A few large, many small.** Valleys form a tree: a main valley, side valleys, small gullies, each smaller
+     and shallower than the one it joins. Never a comb of equal gullies.
+  3. **As strong as it matters.** A valley's depth follows the water that runs in it and the height of the land.
+     One control, "How worn", starts mild. Small gullies are shallow.
+  4. **Drawn by its size on screen.** The shading is made from the ground as it reads at that zoom. From afar
+     only the main valleys show; small ones appear as you come near. A small shape never shouts from afar.
+  5. **Level ground stays calm**: a river with bends in a wide floor, no grooves.
+  6. **Judged beside real land.** Real hills from real height data, at the same cell size, drawn by the app's
+     own terrain view, side by side with ours at three zooms. Measured too: how many valleys a square kilometre,
+     how steep the slopes, inside the real range. Your eye decides.
+- If it does not pass after two tries, it is left out, and hills stay smooth and plain.
 
 ### 3.5 The street net: classes, levels, rail
 
@@ -529,7 +548,7 @@ looks the rest stands on.
 | Step | Build exactly this | Builds on | Done when | Effort |
 |---|---|---|---|---|
 | C1 | Levels of ground, each eight times finer, kept only where made, read by waters, routing, the builder, 3D and files | the one finer level of 22 December | a town on a 500 km map stands on ground as fine as on a 5 km map; the file grows only where work was done | xhigh |
-| C2 | The land's own small shapes: by water, or fine relief that follows the slope. Two tries | the planets' water engine, called not changed | beside the same land without them at three zooms; no straight grooves on level ground; a kept map unchanged until asked | xhigh |
+| C2 | Valleys cut by water, to the six rules of 3.4: sharp (cut on ground eight times finer), a tree of large and small, depth by the water and the land's height with "How worn" starting mild, shading by the size on screen, calm level ground. Two tries | the planets' water engine, called not changed; real height data for the comparison | beside real hills at the same cell size at three zooms, in the app's terrain view: no beads, no combs, no grooves; valleys a square kilometre and slopes inside the real range; nothing small shows from afar; your eye passes it; a kept map unchanged until asked | xhigh |
 | C3 | Extending makes more of the same land; starts whose coasts come from their land (new maps only) | the land's record (A1) | the join cannot be found from afar | high |
 | C4 | Range, Hills, Valley, Plain as brushes that fit | A1's engine | as A1 | high |
 | C5 | Waters that make themselves: rivers of this land, River brush, Lake brush, deltas; the downhill river's diagonals mended | today's rivers and lakes | a river reaches the sea or a lake, never runs straight for long, never crosses a lake | xhigh |
@@ -593,6 +612,28 @@ looks the rest stands on.
 
 The order after round B is your decision 1. Rounds C, D, F and H do not need each other; G needs C1, F2 and B2.
 
+### How long it will take
+
+A guess, from how earlier work here went (the 20 steps of the city maps took two days of sessions; these steps
+are larger). One session works at a time. A hard step is about a day with its mends, an ordinary one half a day.
+
+| Round | Steps | Days of work |
+|---|---|---|
+| A: land that fits, any size, the look | 4 | 2 to 3 |
+| B: the town builds itself | 5 | 5 to 7 |
+| C1, F: fine ground; the modern city | 7 | 5 to 7 |
+| G: the metropolis | 5 | 4 to 6 |
+| D: depth for towns | 6 | 4 to 6 |
+| C2 to C5: valleys, more land, waters | 4 | 3 to 5 |
+| H: the future | 5 | 3 to 5 |
+| E: more worlds | 4 | 2 to 3 |
+| **All** | **40** | **28 to 42 days: four to six weeks** |
+
+- First results you can use: round A after 2 to 3 days; a town that builds itself after about 10 days.
+- The days are days of sessions running. The weekly limit of the models can stretch them; your looks and
+  answers between steps too.
+- Not in the count: steps that fail their mark twice and are left out or thought again.
+
 ### Later, if wanted (not in the 40 steps)
 
 - A built town copied with its ground into another flat map at true size, its edges fitted.
@@ -609,7 +650,7 @@ The order after round B is your decision 1. Rounds C, D, F and H do not need eac
 | Sea brush that fits | a trial program on the app's heights, four rounds, one land | passes for the map's own coast; nothing outside the band changes (compared height by height) |
 | Land brush that fits | the same | the outline right; **the hills not yet** |
 | A town from painted parts | a trial program, one land | 2,900 buildings in 2.1 s; the same wishes twice give the same town; one part rebuilt, all else identical. Faults: empty strips in blocks, 660 m of street too steep, dimpled ground |
-| Valleys by water | the planets' engine on flat heights, one land | good on hills; **straight grooves on level ground** |
+| Valleys by water | the planets' engine on flat heights, one land | **not good enough** (your judgement): lumpy, too strong, all one size; straight grooves on level ground. It proves only that the engine runs on flat maps and how fast (a brush's area in 0.6 s) |
 | The modern families | built and tested in the app on 12 December | seven of ten exist and lie inside their real ranges; on level ground only, with no plots |
 | A great city's size | the app as it is: a 100 × 100 km map filled with its own test pattern, four sizes, one run each | 9.3 million buildings held, drawn at 54 to 61 frames a second, reopened in 13.5 s; **11 million cannot be reopened** (sheet 8) |
 
@@ -632,7 +673,7 @@ The order after round B is your decision 1. Rounds C, D, F and H do not need eac
   places.
 - The builder's speed when written properly; the trial's is the only number.
 - New land's hills (two ways tried, neither right).
-- Small shapes on level ground (two tries planned; left out if they fail).
+- Valleys by water that pass for real (3.4's six rules; two tries planned; left out if they fail).
 - The store for great cities: designed, not tried. Editing, heights and exports at 9 million: not measured.
 - Hand work through rebuilds in the hard cases.
 - "Like there" for a whole way of building: it exists for fills; how close it comes to the eye for streets is
@@ -654,7 +695,7 @@ The order after round B is your decision 1. Rounds C, D, F and H do not need eac
 | # | The choice | My advice |
 |---|---|---|
 | 1 | **The order after the first two rounds**: modern cities and the metropolis next (F, G), or depth for towns (D), or more land and water (C). | F and G next, since you asked for them today; then D, C, H. |
-| 2 | **The land's own small shapes**, by water where there are slopes. | Yes, with two tries; left out if they fail. |
+| 2 | **Valleys cut by water**, built to 3.4's rules and judged beside real land. | Yes, with two tries; left out if they do not pass your eye. |
 | 3 | **The future**: your rule of 10 December says the software brings no future things of its own. The plan keeps it: patterns by numbers, levels, large structures, symmetry, "like there". Or do you now want ready-made future starting points too? | Keep the rule. Geometric starting points named by their shape only (hexagons, rings, one line). |
 | 4 | **Large sites as templates** (rail yard, quay, works, campus, airfield, big store). On 10 December a catalogue of places was left out; common real parts were allowed as templates. | Yes, as templates of common real parts: measured first, never placed unasked. |
 | 5 | **A whole city proposed from a template** (main roads and parts round a centre you click). On 10 December the software was not to lay out districts or centres; on 28 December you asked for smart generation from a template. | Yes, as a proposal only: areas you move, rename or delete before anything is built. |
