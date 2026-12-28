@@ -27,6 +27,8 @@ export function FlatSize({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
     const rest = () => {
       const el = document.activeElement;
       if (el instanceof HTMLInputElement && boxes.current?.contains(el) && !key.current.enter && Date.now() - key.current.at < 1200) { timer.current = setTimeout(rest, 100); return; }
+      // (Enter is the end of it: the box lets go, and Ctrl+Z is the map's, not the number's.)
+      if (key.current.enter && el instanceof HTMLInputElement && boxes.current?.contains(el)) el.blur();
       setAsked(null);
       const now = s.spaceId === spaceId ? flatOf(s.world?.get('map_space', spaceId)) : null;
       if (now) setSize(frameSized(now, size.width, size.height, sizeAsk.keep));

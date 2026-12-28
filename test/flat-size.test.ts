@@ -132,16 +132,26 @@ test('grown past what its cells can hold: the cells become larger, the ground ma
 test('grown past its cells one side at a time: the same land as grown at once, no ground beyond the frame, the land outside a small frame as it was', () => {
   const make = () => { const w = new World(); cmd.seedProject(w, 'Flat'); return { w, id: createFlatStart(w, { name: 'Hills', width: 6000, height: 4000 }, 'landscape', 7).result }; };
   const a = make(), b = make(), high = (m: { w: World; id: string }, x: number, y: number) => heightAt(heightsOf(m.w, m.id)!, x, y);
+  // The surface as drawn over the stretch of a map's edge: 2.5 m apart, from 80 m inside it.
+  const drawn = (m: { w: World; id: string }, x: number, rows: number) => { const n = 900, v = new Float32Array(n * rows); surfaceField(heightsOf(m.w, m.id)!, x, 1921.25 + (rows - 1) * 2.5, 2.5, n, rows, { v, sx: null, sy: null }); return v; };
+  // (From ten metres inside the sides that move on; the last five metres at the edge that stays are held less closely.)
+  const inside = () => [-2990, 740].map((x) => [...drawn(a, x, 32)]), edge = inside();
   // The width typed first, then the height.
   resizeFlat(a.w, a.id, [-9000, -2000, 9000, 2000], { land: 'same' });
   assert.ok(f(a.w, a.id).ground!.finer, 'its cells are larger');
   assert.deepEqual(outsideOf(a.w, a.id), { things: 0, land: false }, 'nothing was made beyond the frame');
+  inside().forEach((v, i) => { same(v.slice(1800), edge[i].slice(1800), 0.05, 'the old land as drawn'); same(v.slice(0, 1800), edge[i].slice(0, 1800), 1, 'and at the edge that stays'); });
   resizeFlat(a.w, a.id, [-9000, -8000, 9000, 8000], { land: 'same' });
   assert.deepEqual(outsideOf(a.w, a.id), { things: 0, land: false });
   resizeFlat(b.w, b.id, [-9000, -8000, 9000, 8000], { land: 'same' });
   let most = 0;
   for (let x = -3400; x <= 3400; x += 85) for (let y = 1900; y <= 3000; y += 55) for (const q of [y, -y]) most = Math.max(most, Math.abs(high(a, x, q) - high(b, x, q)));
   assert.ok(most < 3, `past the old edge the same land either way (within ${most.toFixed(1)} m)`);
+  // Along the line where the frame ended in between, also beside the old map: no crease (how sharply the surface turns from row to row).
+  for (const x of [-4200, -3000, 750, 3000]) {
+    const v = drawn(a, x, 64), turns = Array.from({ length: 62 }, (_, r) => { let m = 0; for (let c = 0; c < 900; c++) m = Math.max(m, Math.abs(v[r * 900 + c] - 2 * v[(r + 1) * 900 + c] + v[(r + 2) * 900 + c])); return m; });
+    assert.ok(Math.max(...turns.slice(26, 36)) < 0.3 + 1.6 * Math.max(...turns.slice(0, 20), ...turns.slice(42)), `a crease at x ${x}: ${Math.max(...turns.slice(26, 36)).toFixed(2)} against ${Math.max(...turns.slice(0, 20), ...turns.slice(42)).toFixed(2)}`);
+  }
   // A frame made small, then long and thin past its cells, then large: the land that lay outside all the while.
   const { w, id } = make(), places: Array<[number, number]> = [];
   for (let x = -2900; x <= 2900; x += 145) for (let y = -1900; y <= 1900; y += 95) places.push([x, y]);

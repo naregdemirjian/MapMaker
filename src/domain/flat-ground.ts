@@ -176,10 +176,23 @@ export function heightsOf(world: World, spaceId: string, year: number | null = y
   m.set(spaceId, hs);
   return hs;
 }
-/** (D8066) The map's own ground, without its years, over any cells of its lattice, in the frame or not: for what goes on with it where it lies outside. */
+/**
+ * (D8066) The map's own ground, without its years, over any cells of its lattice, in the frame or not: for what goes on
+ * with it where it lies outside. Cells never made have the heights of the nearest that were, as the drawing takes them past
+ * a map's edge: so the surface at the edge is the one drawn there.
+ */
 export function heightsIn(world: World, spaceId: string, [c0, r0, c1, r1]: CellRect): Heights {
   const g = flatOf(world.get('map_space', spaceId))!.ground!, [ox, oy] = g.origin!, cols = c1 - c0 + 1, rows = r1 - r0 + 1, grid: GroundGrid = { cols, rows, c0, r0, x0: ox + c0 * g.cell, y0: oy - r0 * g.cell }, h = new Float32Array(cols * rows).fill(g.base), finer = fineOf(world, spaceId);
   for (const t of world.rows('flat_tile')) if (t.space_id === spaceId) lay(h, grid, t);
+  const made = (g.known ?? []).map((q) => [Math.max(0, q[0] - c0), Math.max(0, q[1] - r0), Math.min(cols - 1, q[2] - c0), Math.min(rows - 1, q[3] - r0)]).filter((q) => q[0] <= q[2] && q[1] <= q[3]);
+  if (made.length) for (let r = 0; r < rows; r++) {
+    if (made.some((q) => q[0] === 0 && q[2] === cols - 1 && r >= q[1] && r <= q[3])) continue;
+    for (let c = 0; c < cols; c++) {
+      let best = Infinity, from = 0;
+      for (const q of made) { const x = c < q[0] ? q[0] : c > q[2] ? q[2] : c, y = r < q[1] ? q[1] : r > q[3] ? q[3] : r, d = (x - c) ** 2 + (y - r) ** 2; if (d < best) { best = d; from = y * cols + x; } }
+      if (best) h[r * cols + c] = h[from];
+    }
+  }
   return { ...grid, cell: g.cell, h, key: `${spaceId}|${world.tableRevision('flat_tile')}|cells ${c0},${r0},${c1},${r1}`, min: 0, max: 0, year: null, ...(g.finer?.length ? { kept: g.finer.map((q) => ({ f: q, tiles: finer?.get(q) ?? new Map<string, Float32Array>() })) } : {}) };
 }
 function extent(hs: Heights) { let lo = Infinity, hi = -Infinity; for (const v of hs.h) { if (v < lo) lo = v; if (v > hi) hi = v; } hs.min = lo; hs.max = hi; }
