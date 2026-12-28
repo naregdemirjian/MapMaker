@@ -88,7 +88,7 @@ def light(h, b, land):                                 # the shade of terrain-gl
     return np.where(s > -0.3, s, -0.3 - 0.42 * (1 - np.exp((s + 0.3) / 0.42)))
 def paint(b, look, wide):
     A = far(b); LA = np.abs(b.lat())[:, None]; south = b.north - b.h * b.d < -59.9; w = ss(LA, 60, 61); P = lambda what: np.nan_to_num(polar(b, what))
-    sea = np.minimum(A, 0) * (1 - w) + P('sea') * w; kept = np.maximum(A, 0) * (1 - w) + P('land') * w; hi = np.full(kept.shape, np.nan, np.float32) if wide else fine(b)
+    sea = np.minimum(A, 0) * (1 - w) + P('sea') * w; kept = np.maximum(A, 0) if b.north > 0 else np.maximum(A, 0) * (1 - w) + P('land') * w; hi = np.full(kept.shape, np.nan, np.float32) if wide else fine(b)
     h = np.where(np.isnan(hi) | (south & (hi <= 0)), kept, hi); land = h > 0.5
     if south: land = np.where(LA > 60, coast(b), land)
     h = np.where(land, np.maximum(h, 1), np.minimum(sea, -0.5)); sh = light(h, b, land); d = math.radians(b.d); cos = np.maximum(np.cos(np.radians(b.lat())), 0.05)[:, None]

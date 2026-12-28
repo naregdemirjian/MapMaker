@@ -51,7 +51,8 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
 | The app's tiles by the coasts | `python3 -I $K/sea_tiles.py . $S/mid` | `z7/`, `z8/`, `mh7/`, `z8.json` (1 GB) | 2 min |
 | Where the tiles' sea is wrong | `python3 -I $K/sea_mends.py . $S/mid $S/mid/sea-mends.i16` | `sea-mends.i16`, `.npz` | 2 min |
 | The few false flats from afar | `python3 -I $K/far_seas.py $S/work/earth-4096-new.i16 $S/mid/sea-mends.i16.npz $S/work/earth-4096-last.i16` | the 10 km grid as shipped | 10 s |
-| As the app's files | `node $K/mmt1.mts <in.i16> <w> <h> <step> <out.bin>` | **`earth-4096.bin`** (4096 2048 1), **`pole-n-land.bin`**, **`pole-s-land.bin`** (2800 2800 1), **`pole-n-sea.bin`**, **`pole-s-sea.bin`** (2800 2800 2), **`pole-s-inner.bin`** (2500 2500 1), **`sea-mends.bin`** (2000, the height `sea_mends.py` names, 1) | 1 min |
+| As the app's files | `node $K/mmt1.mts <in.i16> <w> <h> <step> <out.bin>` | **`earth-4096.bin`** (4096 2048 1), **`pole-s-land.bin`** (2800 2800 1), **`pole-n-sea.bin`**, **`pole-s-sea.bin`** (2800 2800 2), **`pole-s-inner.bin`** (2500 2500 1), **`sea-mends.bin`** (2000, the height `sea_mends.py` names, 1) | 1 min |
+| The globe's water | `docs/research/globe/land-rings.ts`, then `docs/research/globe/pack.py` (the Globe area's own steps) | **`data/globe/earth-water-4k.png`** (changes south of 60° S only) | 10 s |
 | Summer days | `sh $K/fetch-arctic-days.sh $S/src/modis` | 66 pictures | 6 min |
 | Map Studio's layer 1 | its kit's `step1-fetch.sh`, `step1_layer1.py`, `year_green.py`, `build_world_layer1.py` (see its README) | `$S/l1kit/l1/world8192` | 1 hour |
 | The Arctic's ground | `python3 -I $K/arctic_ground.py $S/src/modis $S/l1kit $S/work` | `arctic-ground.rgb`, `.u8` | 1 min |
@@ -62,7 +63,7 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
 
 ## How the shipped files are laid
 
-- **`pole-<n|s>-land.bin`, `pole-<n|s>-sea.bin`**: 2,800 × 2,800, azimuthal stereographic (some 2.5 km a cell). A place of longitude `l` and
+- **`pole-n-sea.bin`, `pole-s-sea.bin`, `pole-s-land.bin`** (the north's land close in is Mapterhorn's: no `pole-n-land` is shipped): 2,800 × 2,800, azimuthal stereographic (some 2.5 km a cell). A place of longitude `l` and
   latitude `b`, seen from its pole, lies at column `(1 + r sin l) N / 2`, row `(1 − r cos l) N / 2`, `r = tan((90° − |b|) / 2) / tan(31° / 2)`
   (so down to 59°). `land`: the mean height of the land in the cell (the ice's surface, the floating shelves too), spread a little
   over the coast, 0 far from land. `sea`: the mean depth of the sea floor, carried on smoothly under the land.
@@ -90,6 +91,10 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
 follows (`src/terrain/edge-tiles.ts`; `PLAN.md`), and draws each place twice: today's tiles, the new ones (`SCALE=1`: as large as the app draws it). It says how
 much land each place has before and after: on ordinary coasts (`coasts.json`: Croatia, the Netherlands, Venice, the Nile, Louisiana, Bangladesh ...) the same
 to a few cells in a million. `seas.json` holds 14 more places, all at sea.
+
+## The real lands to hold it against
+
+`pictures/real-antarctica.jpg` (six places of the Landsat mosaic, 240 m a pixel: snow, bare rock, blue ice), `pictures/real-arctic.jpg` (NASA MODIS, summer).
 
 ## The sketch
 

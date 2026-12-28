@@ -6,13 +6,20 @@ Branch `claude/earth` · decisions in `docs/streams/earth-decisions.md`, D2000 t
 
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
-- 22 December 2026: set up, nothing started. The branch starts from the joined copy at D660.
+- 22 December 2026: set up. The branch starts from the joined copy at D660.
+- 28 December 2026: **the edge lands (D2000): the data done** (coasts, heights, ice, colours of both poles, the date line and the small islands, from the best
+  sources): seen already on the plain map, on the globe and from afar in the terrain view. **Close in not yet drawn: next, by the plan** (`docs/research/earth-edges/PLAN.md`), in one
+  sub-session, "Earth · the edge lands", on the second model at `max` (named here beforehand: every later view of the Earth stands on it). It works alone on the branch, reports once at its end and
+  **does not join**; the area's parent judges its pictures, joins and tells the user.
 
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
 
 - 22 December 2026, the list of areas: "The Earth map, and the Earth terrain map."
+- 28 December 2026: "For the earth map. Greenland and Antarctica and all other lands especially on outer edges need to be fixed and made proper. Scour all over the
+  internet and try to find the best sources you could find to take reference to build these lands and terrains. And make it consistent with the rest of the finished
+  earth terrain map. Choose what effort and model you need for this. Do it all and don't stop unless you need to"
 
 ## What is yours
 
@@ -23,7 +30,7 @@ of the Earth's data; `test/basemap`, `terrain*`, `photo`, `detail*`, `biomes`, `
 `regions`;
 `docs/research/zoom/`.
 
-New files of the area are yours too: name them so that it shows.
+New files of the area are yours too: name them so that it shows. Since D2000: `src/terrain/ice.ts`, `edge-tiles.ts`, `sea-mends.ts`, `docs/research/earth-edges/`.
 
 ## Neighbours
 
@@ -48,7 +55,11 @@ The tests above; a look in the test browser at three zooms.
 
 What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 
-- **A plain fault to begin with: close in, the sea breaks off in straight-edged blocks** (found by the disasters, measured by the
+- **How the edge lands' data is made and laid**: `docs/research/earth-edges/kit/README.md` (an hour from the downloads to the files). The far picture's key (`EARTH_MAPCOLOUR_KEY`) goes up when it changes.
+- **The coast is one**: `data/natural-earth/ne-*.json`, for the plain map, the terrain and the globe. The 1:10m coastline is the land's own edge (`edgesOf`, `basemap.ts`). `scripts/fetch-natural-earth.mjs`
+  writes Natural Earth's own again: after it the kit's steps from "Natural Earth as it comes" on must follow.
+
+- (Answered by D2000's `sea-mends.bin` and the composer of the plan's part A; the note as it was:) **A plain fault to begin with: close in, the sea breaks off in straight-edged blocks** (found by the disasters, measured by the
   control room, 23 December; `docs/research/control-room/sea-blocks.jpg`: Croatia at 300 km, southern Italy at 230). Cause: the
   finer Terrain Tiles (zooms 9 and up) hold 0 m for the sea wherever their land data covers a square of a degree; those of
   zoom 8 have the depth (off Cilento 0 against −600 m). `sea-tiles.py` beside the picture tries 43 coasts: Split (98 % of the sea
