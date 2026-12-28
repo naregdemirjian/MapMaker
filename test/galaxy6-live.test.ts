@@ -139,6 +139,13 @@ test('the pace: a card is judged at rest, and one that was ever quick enough is 
   const t = performance.now(), then = (ms: number): void => { performance.now = () => t + ms; }, real = performance.now; try { then(1e3); assert.ok(windows.asksIn > 500 && !windows.asks(true)); then(2.5e3); assert.ok(windows.asks(true) && !windows.asks()); for (let i = 0; i < 4; i++) windows.learn(310, 16, true); assert.ok(windows.hopeless(least, t + 2.5e3) && windows.asksIn > 9e3, 'and less often'); } finally { performance.now = real; }
 });
 
+test('the pace: a card that was quick with a galaxy still in the making is found too slow by the first second of a movement over the finished one, a hiccup or two not counted', () => {
+  const cost = priced(seen('above')), least = cost(PACES.length - 1), drafted = (): Pacer6 => { const p = new Pacer6(); for (let i = 0; i < 4; i++) { p.took(25, least); p.hopeless(least); } assert.ok(!p.asks() && p.asks(true)); p.finished = true; return p; };
+  const slow = drafted(); let ms = 0; while (!slow.hopeless(least) && ms < 5e3) { slow.took(290, least); ms += 290; } assert.ok(ms < 1300 && slow.barred, `${ms}`);
+  const usual = drafted(); for (let i = 0; i < 200; i++) { usual.took(i % 50 < 3 ? 490 : 17, least); assert.ok(!usual.hopeless(least)); }
+  const judged = drafted(); judged.learn(24, 16, true); judged.hopeless(least); for (let i = 0; i < 20; i++) { judged.took(400, least); assert.ok(!judged.hopeless(least), 'judged by the finished one: for good'); }
+});
+
 test('the pace: found quick by small frames nobody sees, a card is asked once more by two as fine as it should manage: a movement\'s very first frame is as at rest then (D3033)', () => {
   const cost = priced(seen('above')), last = PACES.length - 1, mac = new Pacer6(); assert.equal(mac.trial(cost, true), last - 1, 'nothing known: a small one'); mac.hopeless(cost(last)); mac.learn(2.6 * cost(last - 1), 2 * cost(last - 1), true); assert.equal(mac.hopeless(cost(last)), false);
   assert.ok(mac.asks(true) && !mac.asks()); assert.equal(mac.trial(cost, false), last - 1); assert.equal(mac.trial(cost, true), 0); mac.learn(2 * cost(0), 2 * cost(0), true); assert.equal(mac.hopeless(cost(last)), false); assert.ok(!mac.asks(true) && !mac.asks() && !mac.barred); assert.equal(mac.next(cost, true), 0);

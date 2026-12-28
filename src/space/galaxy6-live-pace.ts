@@ -78,6 +78,8 @@ export class Pacer6 {
   readonly judged: number[] = [];
   /** Whether it was ever seen to be quick enough for whole frames; else for how long it is held to be too slow (ms; 0: not judged yet), and since when. Whether it was judged by a finished galaxy. */
   private quick = false; private finely = false; private slow = 0; private since = 0; private whole = false;
+  /** Whether the frames given to the card now show a finished galaxy: one found quick with less is judged by those of a movement too, before it was judged by one at rest. */
+  finished = false; private get open(): boolean { return !this.quick || (this.finished && !this.whole); }
   /** How many times as long as counted the last frames took; the same of those drawn at rest, until it is judged by them. What the coarsest counts; how many frames one after the other were too slow even for that, and for how long (ms). */
   private last: number[] = []; private said: number[] = []; private saidWhole = false; private atRest = 0; private least = 0; private slows = 0; private slowly = 0; private heavy = 0;
   constructor(ratio = UNKNOWN) { this.ratio = ratio; }
@@ -98,7 +100,7 @@ export class Pacer6 {
   /** The card took so long over a frame that counted so much. */
   took(ms: number, counted: number): void {
     if (!(counted > 0)) return;
-    if (!this.quick) {
+    if (this.open) {
       const by = ms / counted, slow = by * this.least > SLOWEST_MS; this.last.push(by); if (this.last.length > STAYS) this.last.shift(); this.slows = slow ? this.slows + 1 : 0; this.slowly = slow ? this.slowly + ms : 0;
       // (so slow that to wait for more frames would be a slide show)
       this.heavy = ms > 3 * SLOWEST_MS ? this.heavy + 1 : 0; if (this.heavy > 1) this.is(by);
@@ -124,10 +126,10 @@ export class Pacer6 {
   get asksIn(): number { return this.quick || !this.slow ? 0 : this.slow - (performance.now() - this.since); }
   /** Whether this card is too slow for whole frames (`least`: what the coarsest counts). */
   hopeless(least: number, now = performance.now()): boolean {
-    this.least = least; if (this.quick) return false; const { atRest, last } = this;
+    this.least = least; const { atRest, last } = this, slows = this.slows >= STAYS && this.slowly >= STAYS_MS; if (this.quick && !(this.open && slows)) return false; this.quick = false;
     // (a mean, not the middle one: of two frames done while the page was busy the second seems to have cost nothing)
     const by = atRest || (last.length < STAYS ? 0 : last.reduce((a, x) => a + x, 0) / last.length); if (by && by * least <= SLOWEST_MS) { this.quick = true; return false; }
-    if (atRest || (!this.slow && this.slows >= STAYS && this.slowly >= STAYS_MS)) { this.slow = this.slow ? ANEW_BY * this.slow : ANEW_MS; this.since = now; this.last = []; this.atRest = this.slows = this.slowly = 0; }
+    if (atRest || (!this.slow && slows)) { this.slow = this.slow ? ANEW_BY * this.slow : ANEW_MS; this.since = now; this.last = []; this.atRest = this.slows = this.slowly = 0; }
     return this.barred;
   }
   private to(k: number, back = false): void { if (back && this.tried) this.patience = Math.min(AGAIN * this.patience, MOST); this.tried = !back; if (k !== this.at) this.anew = true; this.at = k; this.calm = 0; this.deaf = WAKES; this.seen = []; }
