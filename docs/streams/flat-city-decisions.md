@@ -384,3 +384,34 @@ in memory. Not measured: editing, heights, exports. (Greater Tokyo: 8,550 km² b
 
 **The user's decisions** (part 6): the order after A and B; small shapes; the future without a kit; large sites as
 templates; a whole city proposed from a template (beyond D387, asked on 28 December); the first looks; the start.
+
+## D8023: valleys by water must be sharp, graded and mild; the plan's length guessed (28 December 2026; nothing built)
+
+**Why.** The user on sheet 7: "absolutely horrible … lumpy and not realistic at all … way to harsh … atleast make
+it look realistic, sharp. If it's something insignificant then why is it so pronounced". And: estimate the time.
+
+**What.** `BUILD-PLAN.md` 3.4 and step C2: the trial is recorded as not good enough, with its causes (valleys one
+or two cells wide; one depth everywhere; shading at full strength), and six rules: cut on ground eight times
+finer; a tree of large and small valleys; depth by the water and the land's height, "How worn" mild; shading by
+the size on screen; calm level ground; judged beside real hills at the same cell size, and measured. Two tries,
+else left out. **The length**: 28 to 42 days of sessions for the 40 steps (a guess from the city maps' pace).
+
+## D8024: the plan cut to one week: ten steps; modern and future cities first; building started (28 December 2026)
+
+**Why.** The user: "there is no way on earth I'm taking four to six weeks … At most it should take a week … it
+doesn't need to be perfect, it just needs to work according to the plan"; asked: "the priority is modern and
+future cities, not medieval towns. But those are a second priority. And then land"; two sessions side by side;
+"keep it lean"; start now, the hardest step on the most able model; usage is short: save often.
+
+**What.** All 40 steps gone over (`BUILD-PLAN.md` part 4). **Ten remain**: T1 the builder (B1, B2, F1, F4), T2 the
+Town tool (B3, D4, H1, D6), T3 the look (A4, D5, F6), T4 ground works (B4), T5 changing a built town (B5, D1, D2),
+T6 big cities (F2, G2, G4, G5), T7 a settlement from a template (D3); L1 sea and land brushes (A1, A2), L2 any
+size (A3, C3), L3 more land and water (C4, C5). About 5 days of sessions side by side: a guess.
+**How the time is saved**: good enough is the mark, one look in the app a step, faults listed not chased; no
+measuring campaigns (the seven modern patterns keep their numbers of 12 December); what exists is used; finer
+ground as a system dropped (land is smooth between its heights; ground works are kept fine with the part).
+**Left for later**: valleys by water, river makers, re-flow while dragging, more looks, sheds and big stores,
+how road kinds meet, railways with stops, large sites, the store over 9 million, decks, large structures,
+symmetry in the Town tool, covers that fit, the countryside. **Not relaxed**: kept maps never change by themselves.
+**Started**: T1 on the most able model at `xhigh`, T3 on the second model; briefs in `briefs/`.
+
