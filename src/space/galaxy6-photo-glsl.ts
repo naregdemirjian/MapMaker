@@ -145,7 +145,6 @@ export const SOONER = `
 uniform vec3 u_sooner;
 float sooner(vec4 l) { return min(u_sooner.x * log2(max((l.x + l.y + l.w) * u_sooner.y, 1.0)), u_sooner.z); }
 `;
-/** The rays: for every pixel the smooth light on its way to the eye (and how much of it is young light: the camera sets itself by that), and what the dust leaves of what lies behind. */
 /**
  * (D3037) The middle's stars stand in two layers, a thin bar and the round body about it; its map tells only how deep they lie in the mean. How deep each of the two lies at a place, and how much of them is in the deep one
  * (u_layers: both; the thin one is thinner at the very middle, where the heart's own small round body outshines the bar: from the third on, not at all where there is none).
@@ -156,6 +155,7 @@ vec3 layersOf(vec2 p, float h) { return vec3(min(max(0.6 * length(p), u_layers.z
 // (of one star, by its lot: in which of them it stands; the rest of the lot tells where)
 void layered(vec2 p, inout float h, inout float u) { vec3 two = layersOf(p, h); if (u < two.z) { h = two.y; u /= two.z; } else { h = two.x; u = (u - two.z) / (1.0 - two.z); } }
 `;
+/** The rays: for every pixel the smooth light on its way to the eye (and how much of it is young light: the camera sets itself by that), and what the dust leaves of what lies behind. */
 export const RAYS_FS = `${PHOTO_HEAD}
 layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;
 uniform vec2 u_middle, u_part, u_picture; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_scale, u_high, u_shift;          // (u_middle: where the lens points; u_part: the corner of this part in the whole picture, u_high pixels high)
