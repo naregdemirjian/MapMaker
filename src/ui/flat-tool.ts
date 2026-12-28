@@ -13,7 +13,7 @@ import { skylineOf, skylineOnMap, heightStep, type SkylineMade } from '../domain
 import { spreadOf, spreadOnMap, type SpreadMade } from '../domain/flat-spread.ts';
 import { builtIn, goneFrom, stoodIn } from '../domain/flat-years.ts';
 import { flatOf, flatIn, useYear, thingsOf, thingsIn, packedNear, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
-import { heightsOf, heightAt, beginStroke, strokeTo, commitStroke, showStroke, type GroundStroke, downhill, lakeOutline, carveAlong, writeTiles, spillLevel, waterMisfits } from '../domain/flat-ground.ts';
+import { heightsOf, heightAt, beginStroke, strokeTo, commitStroke, showStroke, type GroundStroke, downhill, lakeOutline, carveAlong, writeTiles, spillLevel, waterMisfits, FIT_ROUGH } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
 import { likeThere } from '../domain/flat-like.ts';
@@ -27,7 +27,8 @@ import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, 
 import { squaredBox } from '../domain/flat-town-look.ts';
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
-import { layoutNumbersFor, rememberStep, groundBrushNow } from './flat-tool-state.ts';
+import { layoutNumbersFor, rememberStep, groundBrushNow, type Seen } from './flat-tool-state.ts';
+import { keepLive, keepForm, reshape, standing, type KeptStroke, type FormAsk } from '../domain/flat-reform.ts';
 import type { BuildStep } from '../domain/flat.ts';
 import { thingsInBox, thingsByIds, transformThings, transformed, type Xf, copyThings, boxOfThings, stampById, stampThings, placeStamp, stampOf, type Stamp } from '../domain/flat-stamps.ts';
 import { repeatPlacements, repeatGround, repeatThings, repeatOnMap, stampRoom, stampSides, type Placement, type RepeatPlace, type RepeatAsk } from '../domain/flat-repeat.ts';
@@ -456,8 +457,10 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       if (!here.f.ground) { tell('No ground: press Give it ground.', 'info'); return true; }
       if (tool.ground.mode === 'brush') {
         // (D8013) The stroke is applied as it is drawn, like paint; kept as one step when the button is let go.
-        const g = tool.ground, gb = groundBrushNow(g, here.f);
-        liveStroke = beginStroke(store.world!, store.spaceId, { brush: g.brush, radius: gb.radius, strength: gb.strength, rough: g.rough, detail: g.detail, interval: here.f.ground?.interval || undefined, seed: g.seed, from: workYear() }, nearOf(view));
+        // (D8061) Its numbers are the ones the panel shows, and the stroke before is settled.
+        const g = tool.ground, gb = groundBrushNow(g, here.f, seenIn(view)), fit = g.fit !== false, form = lastForm();
+        liveStroke = beginStroke(store.world!, store.spaceId, { brush: g.brush, radius: gb.radius, strength: gb.own && form ? form.height : gb.strength, rough: form?.rough ?? g.rough ?? (fit ? FIT_ROUGH : undefined), detail: g.detail, interval: here.f.ground?.interval || undefined, seed: form?.seed ?? g.seed, from: workYear(), fit }, nearOf(view));
+        lastStroke = null;
         if (liveStroke) showStroke(store.world!, store.spaceId, liveStroke, strokeTo(liveStroke, q));
         drag = { kind: 'stroke', points: [q] }; redraw();
       }
@@ -747,7 +750,10 @@ export function flatUp(view: View, p: Pt): boolean {
     const st = liveStroke;
     liveStroke = null;
     showStroke(store.world!, store.spaceId, null);
-    if (st) store.execute((w) => commitStroke(w, store.spaceId, st));
+    if (st) {
+      store.execute((w) => { const r = commitStroke(w, store.spaceId, st, st.fit ? watersHere(w) : []); lastStroke = keepLive(store.spaceId, st, r.diffs); return r; });
+      store.notify();
+    }
   } else if (d.kind === 'box') {
     const a = d.from, b = q;
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) {
@@ -960,6 +966,7 @@ export function flatKey(e: KeyboardEvent): boolean {
 export function takeStep(step: BuildStep): void {
   if (store.tool === 'build' && store.flatTool.step === step) return;
   rememberStep(store.spaceId, step);
+  lastStroke = null;
   // (Repeat takes what is chosen with it: as the thing to repeat, and as the places to repeat on.)
   if (step === 'repeat') enterRepeat();
   store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatFillPeek: null, ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : {}) });
@@ -972,6 +979,45 @@ function groupOfStep(step: string) { return step === 'ground' || step === 'sheet
 
 /** (D8013) The ground brush's stroke under way. */
 let liveStroke: GroundStroke | null = null;
+const watersHere = (w: World) => thingsOf(w, store.spaceId).filter((t) => t.kind === 'lake' || t.kind === 'river');
+
+/** (D8061) The last fitted stroke of Land or Sea: the panel's numbers form it again until the next stroke or another tool. */
+let lastStroke: KeptStroke | null = null;
+/** The numbers of the last stroke as it stands on the map (null: none can be formed again). */
+export function lastForm(): FormAsk | null {
+  const k = lastStroke, g = store.flatTool.ground;
+  return k && store.world && k.spaceId === store.spaceId && store.tool === 'build' && store.flatTool.step === 'ground' && g.mode === 'brush' && g.brush === k.st.o.brush && g.fit !== false ? standing(store.world, k) : null;
+}
+/** The form being shown while a number is changed (nothing of it kept yet), and what is asked of it for the next frame. */
+let shaping: { k: KeptStroke; to: Partial<FormAsk> | null; frame: number } | null = null;
+/** Form the last stroke with other numbers, at once on the map (at most once a frame); `keepShaped` keeps it. */
+export function shapeLast(to: Partial<FormAsk>): void {
+  if (!shaping) { if (!lastForm()) return; shaping = { k: lastStroke!, to: null, frame: 0 }; }
+  shaping.to = { ...shaping.to, ...to };
+  if (!shaping.frame) shaping.frame = requestAnimationFrame(showShaped);
+}
+function showShaped(): void {
+  if (!shaping) return;
+  cancelAnimationFrame(shaping.frame); shaping.frame = 0;
+  if (!shaping.to || !store.world) return;
+  showStroke(store.world, shaping.k.spaceId, shaping.k.st, reshape(shaping.k, shaping.to));
+  shaping.to = null; redraw();
+}
+/** Keep the form shown: one step of Undo (none where its numbers are the ones that stand). */
+export function keepShaped(): void {
+  if (!shaping) return;
+  showShaped();
+  const { k } = shaping;
+  shaping = null;
+  if (!store.world) return;
+  showStroke(store.world, k.spaceId, null);
+  store.execute((w) => keepForm(w, k, watersHere(w)));
+  redraw();
+}
+/** (D8063) What the view shows, for the size of the ground's brush; the panel is told when that size steps. */
+let seen: Seen | null = null, brushShown = '';
+export const groundSeen = (): Seen | null => seen;
+const seenIn = (view: View): Seen => { const mpp = metresPerPx(view); return { w: view.width * mpp, h: view.height * mpp, mpp }; };
 /** (D8006) The draft being finished was drawn free hand (already rounded). */
 let freeHand = false;
 /** A line thinned to the points that carry its shape (Douglas and Peucker's way; `tol` metres). */
@@ -1917,6 +1963,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   const here = flatHere();
   if (!here || store.pageNow() !== 'map') return;
   const mpp = metresPerPx(view);
+  seen = seenIn(view);
   ctx.save();
   // A picture being lined up: each point on it (orange) joined to where it belongs (green).
   const lu = store.flatLineup;
@@ -2050,9 +2097,13 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     }
   }
   // The ground brush.
-  if (store.tool === 'build' && store.flatTool.step === 'ground' && store.flatTool.ground.mode === 'brush' && cursor) {
-    const s = toScreen(view, cursor[0], cursor[1]), r = groundBrushNow(store.flatTool.ground, flatHere()!.f).radius / mpp;
-    ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+  if (store.tool === 'build' && store.flatTool.step === 'ground' && store.flatTool.ground.mode === 'brush') {
+    const b = groundBrushNow(store.flatTool.ground, here.f, seen), size = `${b.radius}:${b.strength}`;
+    if (size !== brushShown) { brushShown = size; setTimeout(() => store.notify(), 0); }
+    if (cursor) {
+      const s = toScreen(view, cursor[0], cursor[1]), r = (liveStroke?.o.radius ?? b.radius) / mpp;
+      ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
   }
   if (drag.kind === 'stroke' && !liveStroke) line(drag.points.flat(), false, 'rgba(255,255,255,0.8)', 1.5, [3, 3]);
   if (drag.kind === 'box') {

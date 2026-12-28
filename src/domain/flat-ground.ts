@@ -6,6 +6,9 @@ import { World, Tx } from '../world-model/world.ts';
 import type { FlatTileRow, RowDiff } from '../world-model/schema.ts';
 import { FLAT_TILE, flatOf, yearShown, type FlatGround, type FlatSettings } from './flat.ts';
 import { coarseField } from './flat-surface.ts';
+import { fbm, ridged } from './flat-noise.ts';
+import { beginFit, endFit, fitHold, fitReach, fitTo, type CellBox, type Fit } from './flat-fit.ts';
+export { noise, fbm } from './flat-noise.ts';
 
 /** The heights of a flat map: `cols` × `rows` cells of `cell` metres, row 0 along the top (north) edge. */
 export interface Heights {
@@ -291,8 +294,8 @@ export function heightAt(hs: Heights, x: number, y: number): number {
 export type GroundBrush = 'land' | 'sea' | 'ridge' | 'hills' | 'raise' | 'lower' | 'smooth' | 'flatten' | 'roughen' | 'terrace';
 export const GROUND_BRUSHES: Array<{ id: GroundBrush; name: string; hint: string }> = [
   // (D8007, D8008) Brushes that build land along the stroke.
-  { id: 'land', name: 'Land', hint: 'Paint land: it rises from the sea along your stroke, the coast along its edge (Roughness 0: exactly as drawn)' },
-  { id: 'sea', name: 'Sea', hint: 'Paint sea: the land is taken down below the sea along your stroke' },
+  { id: 'land', name: 'Land', hint: 'Paint land: it rises from the sea along your stroke, with hills and a shore that fit the land around' },
+  { id: 'sea', name: 'Sea', hint: 'Paint sea: it comes in along your stroke, over the low land first, and the shore follows the land around' },
   { id: 'ridge', name: 'Mountain range', hint: 'Draw its line: a range is built along it, as high as Strength and as wide as Size (Detail 0: a plain smooth range)' },
   { id: 'hills', name: 'Hills', hint: 'Draw a line: rounded hills are built along it' },
   { id: 'raise', name: 'Raise', hint: 'Raise the ground under the brush' },
@@ -305,49 +308,9 @@ export const GROUND_BRUSHES: Array<{ id: GroundBrush; name: string; hint: string
 
 /** A smooth fall-off from the middle of a brush (1) to its edge (0). */
 const fall = (d: number) => (d >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d));
-function hash2(x: number, y: number, seed: number): number {
-  let h = (x * 374761393 + y * 668265263 + seed * 982451653) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-/**
- * Smooth noise (0..1, 0.5 in the middle) at cell coordinates, at a wavelength of `size` cells. (D8016) By slopes drawn
- * by lot at the grid's corners, not by heights drawn there: heights at the corners made every form lie along the
- * grid (level along its lines, so land made of it had straight north-south and east-west edges and squares, plain to
- * see once the ground was drawn sharply from near, D8015). Land kept before is as it was: this is only asked when
- * land is made.
- */
-const turns = new Map<number, [number, number, number, number]>();
-export function noise(x: number, y: number, size: number, seed: number): number {
-  // (D8019) Its grid turned by an angle of the seed's own and shifted: the noise is exactly 0.5 at every corner of
-  // its grid and near it along the grid's lines, so with the grid along the cells the crests of ridged land ran
-  // dead straight north-south and east-west. Each octave has a seed of its own, so no two grids lie alike.
-  let t = turns.get(seed);
-  if (!t) { const a = (0.15 + 0.7 * hash2(17, 31, seed) + Math.floor(hash2(31, 17, seed) * 4)) * (Math.PI / 2); turns.set(seed, (t = [Math.cos(a), Math.sin(a), hash2(5, 9, seed) * 64, hash2(9, 5, seed) * 64])); if (turns.size > 4096) turns.clear(); }
-  const fx = (x * t[0] - y * t[1]) / size + t[2], fy = (x * t[1] + y * t[0]) / size + t[3], ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, v = fy - iy;
-  const s = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-  const at = (cx: number, cy: number, dx: number, dy: number) => { const a = hash2(cx, cy, seed) * Math.PI * 2; return Math.cos(a) * dx + Math.sin(a) * dy; };
-  const a = at(ix, iy, u, v), b = at(ix + 1, iy, u - 1, v), c = at(ix, iy + 1, u, v - 1), d = at(ix + 1, iy + 1, u - 1, v - 1), su = s(u), sv = s(v);
-  return Math.max(0, Math.min(1, 0.5 + 0.75 * ((a + (b - a) * su) * (1 - sv) + (c + (d - c) * su) * sv)));
-}
-/** Fractal noise (about -1..1) of several octaves. */
-export function fbm(x: number, y: number, size: number, seed: number, octaves = 5): number {
-  let sum = 0, amp = 1, norm = 0, sz = size;
-  for (let o = 0; o < octaves && sz >= 0.75; o++) { sum += amp * (noise(x, y, sz, seed + o * 31) * 2 - 1); norm += amp; amp *= 0.5; sz /= 2; }
-  return sum / (norm || 1);
-}
-
-/** Ridged noise, 0 (valleys) to 1 (crests): sharp crest lines with valleys between, finer ones upon them. */
-function ridged(x: number, y: number, size: number, seed: number, octaves = 5): number {
-  let sum = 0, amp = 1, norm = 0, sz = size;
-  for (let o = 0; o < octaves && sz >= 1; o++) { // (D8019) Of two noises on grids turned apart: one alone is 0.5 along its grid's lines, and crests ran along them.
-    // The crest rounded over about a cell: a knife edge sampled on cells wanders from cell to cell.
-    const d = (noise(x, y, sz, seed + o * 17) + noise(x, y, sz * 1.2, seed + o * 17 + 7001) - 1) * Math.SQRT2, e = Math.min(0.5, 1.5 / sz);
-    const r = Math.max(0, 1 + e - Math.sqrt(d * d + e * e)); sum += amp * r * r; norm += amp; amp *= 0.5; sz /= 2.1; }
-  return sum / (norm || 1);
-}
-
-type StrokeAsk = { brush: GroundBrush; radius: number; strength: number; interval?: number; seed?: number; from?: number | null; rough?: number; detail?: number };
+export type StrokeAsk = { brush: GroundBrush; radius: number; strength: number; interval?: number; seed?: number; from?: number | null; rough?: number; detail?: number; /** (D8058) Land and Sea: fitted to the land around (`flat-fit.ts`); left out: the plain cut along the brush's edge, as before. */ fit?: boolean };
+/** (D8058) The roughness a fitted stroke has when none is set. */
+export const FIT_ROUGH = 0.5;
 /**
  * (D8013) A brush stroke under way. The user: "It should apply on the fly so you could circle around the same place
  * and it goes higher and higher". Each cell gathers of the brush by the way the brush travels past it (`W`: the
@@ -357,7 +320,10 @@ type StrokeAsk = { brush: GroundBrush; radius: number; strength: number; interva
  */
 export interface GroundStroke { hs: Heights; h: Float32Array; W: Float32Array; D: Float32Array; o: StrokeAsk; last: [number, number] | null; first: [number, number] | null; moved: boolean; box: [number, number, number, number] | null; flatTo: number; sea: number; n: number;
   /** (D8017) A fine stroke: `hs` is then a window of finer cells, from the map's cell (`c0`, `r0`), over the map's heights `base`. */
-  fine?: { base: Heights; c0: number; r0: number } }
+  fine?: { base: Heights; c0: number; r0: number };
+  /** (D8058) Land or Sea fitted to the land around: its working (`W` and `D` are then not used). */
+  fit?: Fit }
+const over = (a: CellBox | null, b: CellBox | null): CellBox | null => (!a ? b : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
 let shown: { world: World; spaceId: string; hs: Heights } | null = null;
 let strokeCount = 0;
 /** Goes up with every change of a stroke under way (pictures kept of the map are then drawn again). */
@@ -388,9 +354,15 @@ export function beginStroke(world: World, spaceId: string, o: StrokeAsk, near?: 
   shown = null;
   const hs = heightsOf(world, spaceId);
   if (!hs) return null;
-  const f0 = flatOf(world.get('map_space', spaceId));
+  const f0 = flatOf(world.get('map_space', spaceId)), sea = f0?.ground?.sea ?? 0, kind = o.fit && (o.brush === 'land' || o.brush === 'sea') ? o.brush : null;
+  // (D8058) A stroke that fits the land around: the same land on the map's cells and on finer ones (`at`: the window's place).
+  const ready = (g: Heights, at: [number, number, number], fine?: GroundStroke['fine']): GroundStroke => {
+    const h = new Float32Array(g.h), n = kind ? 0 : h.length;
+    const fit = kind ? beginFit({ cols: g.cols, rows: g.rows, cell: g.cell, h: g.h, sea, at, long: Math.max(hs.cols, hs.rows) }, { brush: kind, radius: o.radius, height: o.strength, rough: Math.max(0, Math.min(1, o.rough ?? FIT_ROUGH)), seed: o.seed ?? 7 }, h) : undefined;
+    return { hs: g, h, W: new Float32Array(n), D: new Float32Array(n).fill(1e9), o, last: null, first: null, moved: false, box: null, flatTo: 0, sea, n: 0, ...(fine ? { fine } : {}), ...(fit ? { fit } : {}) };
+  };
   if (near && (o.from ?? null) === null && o.radius < FINE_BRUSH * hs.cell && hs.cell >= FINE_NEAR * near.mpp) {
-    const F = FINE_F, m = Math.ceil(o.radius / hs.cell) + 2;
+    const F = FINE_F, m = Math.ceil((o.radius * (kind ? fitReach(kind) : 1)) / hs.cell) + 2;
     const c0 = Math.max(0, Math.floor((near.box[0] - hs.x0) / hs.cell) - m), c1 = Math.min(hs.cols - 1, Math.floor((near.box[2] - hs.x0) / hs.cell) + m);
     const r0 = Math.max(0, Math.floor((hs.y0 - near.box[3]) / hs.cell) - m), r1 = Math.min(hs.rows - 1, Math.floor((hs.y0 - near.box[1]) / hs.cell) + m);
     const cols = (c1 - c0 + 1) * F, rows = (r1 - r0 + 1) * F;
@@ -405,10 +377,10 @@ export function beginStroke(world: World, spaceId: string, o: StrokeAsk, near?: 
         for (let r = Math.max(r0 * F, j * FLAT_TILE); r <= Math.min(r1 * F + F - 1, j * FLAT_TILE + FLAT_TILE - 1); r++) for (let c = Math.max(c0 * F, i * FLAT_TILE); c <= Math.min(c1 * F + F - 1, i * FLAT_TILE + FLAT_TILE - 1); c++) h[(r - r0 * F) * cols + c - c0 * F] += d[(r - j * FLAT_TILE) * FLAT_TILE + c - i * FLAT_TILE];
       }
       const win: Heights = { cols, rows, cell: fc, x0, y0, h, key: `${hs.key}|fine`, min: hs.min, max: hs.max, year: hs.year };
-      return { hs: win, h: new Float32Array(h), W: new Float32Array(h.length), D: new Float32Array(h.length).fill(1e9), o, last: null, first: null, moved: false, box: null, flatTo: 0, sea: f0?.ground?.sea ?? 0, n: 0, fine: { base: hs, c0, r0 } };
+      return ready(win, [c0, r0, 1 / F], { base: hs, c0, r0 });
     }
   }
-  return { hs, h: new Float32Array(hs.h), W: new Float32Array(hs.h.length), D: new Float32Array(hs.h.length).fill(1e9), o, last: null, first: null, moved: false, box: null, flatTo: 0, sea: f0?.ground?.sea ?? 0, n: 0 };
+  return ready(hs, [0, 0, 1]);
 }
 /** A brush under this many cells in radius, seen from near (a cell this many pixels wide and more), makes a fine stroke (D8017). */
 export const FINE_BRUSH = 4, FINE_NEAR = 6;
@@ -418,6 +390,7 @@ export function strokeTo(st: GroundStroke, p: [number, number]): [number, number
   const rough = Math.max(0, Math.min(1, o.rough ?? 0.3)), reach = rc * (paint ? 1 + 0.6 * rough : 1);
   const q: [number, number] = [cellX(hs, p[0]), cellY(hs, p[1])];
   if (!st.last) { st.flatTo = heightAt(hs, p[0], p[1]); st.first = q; }
+  if (st.fit) { st.last = q; const b = fitTo(st.fit, q); st.box = over(st.box, b); return b; }
   const a = st.last ?? q, dx = q[0] - a[0], dy = q[1] - a[1], L = Math.hypot(dx, dy), L2 = dx * dx + dy * dy;
   st.last = q;
   const bx0 = Math.max(0, Math.floor(Math.min(a[0], q[0]) - reach - 1)), bx1 = Math.min(n - 1, Math.ceil(Math.max(a[0], q[0]) + reach + 1));
@@ -495,7 +468,7 @@ function strokeHeights(st: GroundStroke, box: [number, number, number, number]):
 /** (D8015) The stroke kept last: its heights and the cells it changed (a picture of the stroke under way is handed on to the kept ground by it). */
 export const strokeKept = (): { h: Float32Array; box: [number, number, number, number] | null } | null => keptLast;
 let keptLast: { h: Float32Array; box: [number, number, number, number] | null } | null = null;
-export function commitStroke(world: World, spaceId: string, st: GroundStroke) {
+export function commitStroke(world: World, spaceId: string, st: GroundStroke, waters: readonly Water[] = []) {
   shown = null;
   keptLast = st;
   const o = st.o, paint = o.brush === 'land' || o.brush === 'sea';
@@ -506,13 +479,22 @@ export function commitStroke(world: World, spaceId: string, st: GroundStroke) {
   }
   const name = o.brush === 'land' ? 'Paint land' : o.brush === 'sea' ? 'Paint sea' : o.brush === 'ridge' ? 'Build a mountain range' : o.brush === 'hills' ? 'Build hills' : `${o.brush[0].toUpperCase()}${o.brush.slice(1)} the ground`;
   if (!st.box) return run(world, 'Sculpt the ground', () => undefined);
-  const box = st.box;
-  if (st.fine) return run(world, name, (tx) => keepFine(tx, spaceId, st));
-  return run(world, `${name}${fromText(o.from)}`, (tx) => {
-    writeTiles(tx, spaceId, st.hs, st.h, box, o.from ?? null);
-    // (D8017) Where a wide brush levels, smooths or paints land or sea, the finer heights under it go with the old shape.
-    if (st.hs.fine && (o.from ?? null) === null && (paint || o.brush === 'flatten' || o.brush === 'smooth' || o.brush === 'terrace')) fadeFine(tx, spaceId, st, paint);
-  });
+  if (st.fit) st.box = over(st.box, endFit(st.fit));
+  return run(world, st.fine ? name : `${name}${fromText(o.from)}`, (tx) => writeStroke(tx, spaceId, st, waters));
+}
+/**
+ * A stroke's ground written into the project (within a step). (D8060) `waters`: the map's lakes and rivers; those a
+ * fitted stroke touched and made a misfit of have the ground fitted to them again, in the same step.
+ */
+export function writeStroke(tx: Tx, spaceId: string, st: GroundStroke, waters: readonly Water[] = []): void {
+  const o = st.o, paint = o.brush === 'land' || o.brush === 'sea', f = flatOf(tx.world.get('map_space', spaceId));
+  const beds = (was: Heights, h: Float32Array, box: CellBox): CellBox => (st.fit && f && waters.length ? over(box, waterBeds(f, was, h, box, st.sea, waters))! : box);
+  keptLast = st;
+  if (st.fine) { keepFine(tx, spaceId, st, beds); return; }
+  st.box = beds(st.hs, st.h, st.box!);
+  writeTiles(tx, spaceId, st.hs, st.h, st.box, o.from ?? null);
+  // (D8017) Where a wide brush levels, smooths or paints land or sea, the finer heights under it go with the old shape.
+  if (st.hs.fine && (o.from ?? null) === null && (paint || o.brush === 'flatten' || o.brush === 'smooth' || o.brush === 'terrace')) fadeFine(tx, spaceId, st, paint);
 }
 function putFine(tx: Tx, spaceId: string, i: number, j: number, d: Float32Array): void {
   const sid = fineSpace(spaceId);
@@ -525,7 +507,7 @@ function putFine(tx: Tx, spaceId: string, i: number, j: number, d: Float32Array)
  * see the change as far as cells of their size can hold it), and the finer cells keep the rest: what was added, less
  * the smooth surface through those means. The surface seen from near is then what the stroke showed.
  */
-function keepFine(tx: Tx, spaceId: string, st: GroundStroke): void {
+function keepFine(tx: Tx, spaceId: string, st: GroundStroke, beds: (was: Heights, h: Float32Array, box: CellBox) => CellBox): void {
   const { base, c0, r0 } = st.fine!, F = FINE_F, win = st.hs, box = st.box!, n = base.cols;
   const ca = c0 + Math.floor(box[0] / F), cb = c0 + Math.floor(box[2] / F), ra = r0 + Math.floor(box[1] / F), rb = r0 + Math.floor(box[3] / F);
   // (Three more cells round: the smooth surface through the means reaches two cells beyond them.)
@@ -541,7 +523,7 @@ function keepFine(tx: Tx, spaceId: string, st: GroundStroke): void {
   coarseField({ cols: lw, rows: lh, cell: base.cell, x0: base.x0 + la * base.cell, y0: base.y0 - ma * base.cell, h: mean }, base.x0 + la * base.cell + fc / 2, base.y0 - ma * base.cell - fc / 2, fc, fw, fh, { v: rest, sx: null, sy: null });
   for (let i = 0; i < rest.length; i++) rest[i] = -rest[i];
   for (let r = box[1]; r <= box[3]; r++) { const o = r * win.cols, q = (r + (r0 - ma) * F) * fw + (c0 - la) * F; for (let c = box[0]; c <= box[2]; c++) rest[q + c] += st.h[o + c] - win.h[o + c]; }
-  writeTiles(tx, spaceId, base, h, [ca, ra, cb, rb], null);
+  writeTiles(tx, spaceId, base, h, beds(base, h, [ca, ra, cb, rb]), null);
   const fa = la * F, fb = lb * F + F - 1, ga = ma * F, gb = mb * F + F - 1;
   for (let j = Math.floor(ga / FLAT_TILE); j <= Math.floor(gb / FLAT_TILE); j++) for (let i = Math.floor(fa / FLAT_TILE); i <= Math.floor(fb / FLAT_TILE); i++) {
     const was = base.fine?.tiles.get(`${i}:${j}`);
@@ -562,7 +544,7 @@ function fadeFine(tx: Tx, spaceId: string, st: GroundStroke, paint: boolean): vo
   const hold = (c: number, r: number): number => {
     c = Math.max(0, Math.min(hs.cols - 1, c)); r = Math.max(0, Math.min(hs.rows - 1, r));
     const i = r * n + c;
-    return paint ? (st.h[i] !== hs.h[i] ? 1 : 0) : Math.min(1, st.W[i]);
+    return st.fit ? fitHold(st.fit, i) : paint ? (st.h[i] !== hs.h[i] ? 1 : 0) : Math.min(1, st.W[i]);
   };
   const fa = box[0] * F, fb = box[2] * F + F - 1, ga = box[1] * F, gb = box[3] * F + F - 1;
   for (let j = Math.floor(ga / FLAT_TILE); j <= Math.floor(gb / FLAT_TILE); j++) for (let i = Math.floor(fa / FLAT_TILE); i <= Math.floor(fb / FLAT_TILE); i++) {
@@ -1099,7 +1081,7 @@ export function carveAlong(world: World, spaceId: string, line: number[], depth:
 const misfitCache = new WeakMap<World, { key: string; spaceId: string; out: Misfit[] }>();
 /** A lake or river the ground no longer fits: where, and by how many metres. */
 export interface Misfit { id: string; kind: 'lake' | 'river'; at: [number, number]; by: number }
-type Water = { id: string; kind: string; geom: number[]; props: Record<string, unknown> };
+export type Water = { id: string; kind: string; geom: number[]; props: Record<string, unknown> };
 const ringHas = (g: number[], x: number, y: number): boolean => {
   let inside = false;
   for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) if ((g[i + 1] > y) !== (g[j + 1] > y) && x < ((g[j] - g[i]) * (y - g[i + 1])) / (g[j + 1] - g[i + 1]) + g[i]) inside = !inside;
@@ -1125,6 +1107,69 @@ function riverSteps(hs: Heights, g: number[], sea: number): number[] {
   }
   return out;
 }
+/** How far a lake or river is from fitting the ground, metres (0: it fits), and where it is worst. */
+function misfitOf(hs: Heights, t: Water, sea: number): { at: [number, number]; by: number } {
+  let worst = 0, at: [number, number] = [t.geom[0], t.geom[1]];
+  if (t.kind === 'lake' && t.geom.length >= 6) {
+    const level = lakeLevel(hs, t.geom);
+    eachInRing(hs, t.geom, false, (c, r) => { const d = hs.h[r * hs.cols + c] - level; if (d > worst) { worst = d; at = [planX(hs, c), planY(hs, r)]; } });
+  } else if (t.kind === 'river' && t.geom.length >= 4) {
+    const st = riverSteps(hs, t.geom, sea);
+    let low = Infinity;
+    for (let i = 0; i < st.length; i += 2) { const z = heightAt(hs, st[i], st[i + 1]); if (z < low) low = z; else if (z - low > worst) { worst = z - low; at = [st[i], st[i + 1]]; } }
+  }
+  return { at, by: worst };
+}
+/** The ground a lake or river needs, taken from `hs` and written into `h`: under a lake a level floor a little below its water; along a river a bed that never climbs. Gives the cells changed. */
+function bedInto(hs: Heights, h: Float32Array, t: Water, sea: number, tol: number): CellBox | null {
+  const n = hs.cols;
+  let a = n, b = -1, d0 = hs.rows, d1 = -1;
+  const put1 = (i: number, c: number, r: number, v: number) => { h[i] = v; if (c < a) a = c; if (c > b) b = c; if (r < d0) d0 = r; if (r > d1) d1 = r; };
+  if (t.kind === 'lake') {
+    const floor = lakeLevel(hs, t.geom) - tol * 0.2;
+    eachInRing(hs, t.geom, true, (c, r) => { if (h[r * n + c] > floor) put1(r * n + c, c, r, floor); });
+  } else {
+    const st = riverSteps(hs, t.geom, sea), rc = Math.max(2, (Number(t.props.mouth ?? 12) * 2) / hs.cell);
+    let floor = Infinity;
+    for (let i = 0; i < st.length; i += 2) {
+      floor = Math.min(floor, heightAt(hs, st[i], st[i + 1]));
+      const cx = cellX(hs, st[i]), cy = cellY(hs, st[i + 1]);
+      for (let r = Math.max(0, Math.floor(cy - rc)); r <= Math.min(hs.rows - 1, Math.ceil(cy + rc)); r++) for (let c = Math.max(0, Math.floor(cx - rc)); c <= Math.min(n - 1, Math.ceil(cx + rc)); c++) {
+        const d = Math.hypot(c - cx, r - cy) / rc;
+        if (d >= 1) continue;
+        const want = floor + (hs.h[r * n + c] - floor) * (1 - fall(d));
+        if (want < h[r * n + c]) put1(r * n + c, c, r, want);
+      }
+    }
+  }
+  return b < 0 ? null : [a, d0, b, d1];
+}
+const waterTol = (f: Pick<FlatSettings, 'width' | 'height'>) => Math.max(1, heightScale(f) / 150);
+/**
+ * (D8060) After a stroke that changed the cells of `box` (`was`: the ground before it, `h`: after it): the lakes and
+ * rivers it touched that no longer fit the ground, or fit it worse than before, have the ground fitted to them in `h`.
+ * One that did not fit before and is no worse stays as it is; so does a lake whose shore the sea has reached.
+ */
+function waterBeds(f: FlatSettings, was: Heights, h: Float32Array, box: CellBox, sea: number, waters: readonly Water[]): CellBox | null {
+  const tol = waterTol(f);
+  let now: Heights | null = null, out: CellBox | null = null;
+  for (const t of waters) {
+    if (!(t.kind === 'lake' ? t.geom.length >= 6 : t.kind === 'river' && t.geom.length >= 4)) continue;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < t.geom.length; i += 2) { const x = t.geom[i], y = t.geom[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (cellX(was, x1) < box[0] || cellX(was, x0) > box[2] || cellY(was, y0) < box[1] || cellY(was, y1) > box[3]) continue;
+    now ??= { ...was, h: new Float32Array(h) };
+    let by = misfitOf(now, t, sea).by;
+    if (by <= tol || by <= misfitOf(was, t, sea).by + 0.1 * tol || (t.kind === 'lake' && lakeLevel(now, t.geom) < sea)) continue;
+    // (Through high new land one pass leaves some of it standing in the bed.)
+    for (let pass = 0; pass < 3 && by > tol; pass++) {
+      out = over(out, bedInto(now, h, t, sea, tol));
+      now = { ...was, h: new Float32Array(h) };
+      by = misfitOf(now, t, sea).by;
+    }
+  }
+  return out;
+}
 /**
  * (D8011) The lakes and rivers the ground does not fit: a lake with ground inside it standing above its water (it
  * lies on a slope), a river that would have to climb. By more than `tol` metres (a 150th of the heights the map's
@@ -1136,20 +1181,12 @@ export function waterMisfits(world: World, spaceId: string, waters: readonly Wat
   // (Kept while neither the ground nor the things change: it is asked for at every drawing of the Water step.)
   const key = `${hs.key}|${f.ground.sea}|${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${waters.length}`, was = misfitCache.get(world);
   if (was && was.key === key && was.spaceId === spaceId) return was.out;
-  const tol = Math.max(1, heightScale(f) / 150), sea = f.ground.sea, out: Misfit[] = [];
+  const tol = waterTol(f), sea = f.ground.sea, out: Misfit[] = [];
   misfitCache.set(world, { key, spaceId, out });
   for (const t of waters) {
-    if (t.kind === 'lake' && t.geom.length >= 6) {
-      const level = lakeLevel(hs, t.geom);
-      let worst = 0, at: [number, number] = [t.geom[0], t.geom[1]];
-      eachInRing(hs, t.geom, false, (c, r) => { const d = hs.h[r * hs.cols + c] - level; if (d > worst) { worst = d; at = [planX(hs, c), planY(hs, r)]; } });
-      if (worst > tol) out.push({ id: t.id, kind: 'lake', at, by: worst });
-    } else if (t.kind === 'river' && t.geom.length >= 4) {
-      const st = riverSteps(hs, t.geom, sea);
-      let low = Infinity, worst = 0, at: [number, number] = [t.geom[0], t.geom[1]];
-      for (let i = 0; i < st.length; i += 2) { const z = heightAt(hs, st[i], st[i + 1]); if (z < low) low = z; else if (z - low > worst) { worst = z - low; at = [st[i], st[i + 1]]; } }
-      if (worst > tol) out.push({ id: t.id, kind: 'river', at, by: worst });
-    }
+    if (t.kind !== 'lake' && t.kind !== 'river') continue;
+    const m = misfitOf(hs, t, sea);
+    if (m.by > tol) out.push({ id: t.id, kind: t.kind, at: m.at, by: m.by });
   }
   return out;
 }
@@ -1160,22 +1197,7 @@ export function waterMisfits(world: World, spaceId: string, waters: readonly Wat
 export function fitGroundToWater(world: World, spaceId: string, waters: readonly Water[], from: number | null = null) {
   const hs = heightsOf(world, spaceId), f = flatOf(world.get('map_space', spaceId));
   if (!hs || !f?.ground) throw new Error('This map has no ground yet.');
-  const bad = new Set(waterMisfits(world, spaceId, waters).map((m) => m.id)), h = new Float32Array(hs.h), n = hs.cols, tol = Math.max(1, heightScale(f) / 150);
-  for (const t of waters) {
-    if (!bad.has(t.id)) continue;
-    if (t.kind === 'lake') { const floor = lakeLevel(hs, t.geom) - tol * 0.2; eachInRing(hs, t.geom, true, (c, r) => { if (h[r * n + c] > floor) h[r * n + c] = floor; }); continue; }
-    const st = riverSteps(hs, t.geom, f.ground.sea), rc = Math.max(2, (Number(t.props.mouth ?? 12) * 2) / hs.cell);
-    let floor = Infinity;
-    for (let i = 0; i < st.length; i += 2) {
-      floor = Math.min(floor, heightAt(hs, st[i], st[i + 1]));
-      const cx = cellX(hs, st[i]), cy = cellY(hs, st[i + 1]);
-      for (let r = Math.max(0, Math.floor(cy - rc)); r <= Math.min(hs.rows - 1, Math.ceil(cy + rc)); r++) for (let c = Math.max(0, Math.floor(cx - rc)); c <= Math.min(n - 1, Math.ceil(cx + rc)); c++) {
-        const d = Math.hypot(c - cx, r - cy) / rc;
-        if (d >= 1) continue;
-        const want = floor + (hs.h[r * n + c] - floor) * (1 - fall(d));
-        if (want < h[r * n + c]) h[r * n + c] = want;
-      }
-    }
-  }
+  const bad = new Set(waterMisfits(world, spaceId, waters).map((m) => m.id)), h = new Float32Array(hs.h), tol = waterTol(f);
+  for (const t of waters) if (bad.has(t.id)) bedInto(hs, h, t, f.ground.sea, tol);
   return run(world, `Fit the ground to ${bad.size === 1 ? 'a water' : `${bad.size} waters`}${fromText(from)}`, (tx) => writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], from));
 }

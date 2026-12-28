@@ -5,7 +5,7 @@ import type { Question } from '../domain/flat-find.ts';
 import type { LotsAsk } from '../domain/flat-divide.ts';
 import type { BuildStep } from '../domain/flat.ts';
 import type { GroundBrush, GroundRecipe } from '../domain/flat-ground.ts';
-import { brushFor } from '../domain/flat.ts';
+import { brushFor, niceStep } from '../domain/flat.ts';
 import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutNumbers } from '../domain/flat-layout.ts';
 import { REPEAT_DEFAULTS, type RepeatAsk } from '../domain/flat-repeat.ts';
 import { FILL_TEMPLATES, type Recipe } from '../domain/flat-fill.ts';
@@ -13,7 +13,7 @@ import { townDefaults, type TownNumbers } from '../domain/flat-town.ts';
 
 export interface FlatToolState {
   step: BuildStep;
-  ground: { mode: 'brush' | 'make'; brush: GroundBrush; radius: number; strength: number; /** (D8005) The map size the brush's size and strength were set on by the user ('': never; they then fit the map). */ sizedFor?: string; /** (D8007, D8008) 0 to 1. */ rough?: number; detail?: number; recipe: GroundRecipe; seed: number; relief: number; /** (flatcity-79) Typed by the user: else it follows the map's size. */ reliefSet?: boolean };
+  ground: { mode: 'brush' | 'make'; brush: GroundBrush; radius: number; strength: number; /** (D8005) The map size the brush's size was set on by the user ('': never; it then fits what is seen of the map). */ sizedFor?: string; /** (D8063) The metres a pixel showed then. */ sizedAt?: number; /** (D8063) The same for its strength, and the brush's size it was set with. */ strengthFor?: string; strengthAt?: number; /** (D8007, D8008) 0 to 1. */ rough?: number; detail?: number; /** (D8058) Land and Sea fitted to the land around (absent: yes). */ fit?: boolean; recipe: GroundRecipe; seed: number; relief: number; /** (flatcity-79) Typed by the user: else it follows the map's size. */ reliefSet?: boolean };
   water: { mode: 'river' | 'stream' | 'lake' | 'draw-lake'; follow: 'downhill' | 'line'; source: number; mouth: number; carve: number; rise: number; /** (D8006) A clicked lake's sides curved (absent: yes). */ curved?: boolean };
   land: { cover: string; /** (D8006) A clicked area's sides curved. */ curved?: boolean };
   roads: { mode: 'road' | 'grid'; cls: string; width: number; straight: boolean; join: boolean; bridges: boolean; spacing: number; angle: number; /** (D635) The road pen's tick "Find the way round hills": the points clicked go through Connect. */ findWay?: boolean; /** (citybuild-26) The street grid's own kind (Street at first). */ gridCls?: string };
@@ -115,8 +115,21 @@ export function homeStep(step: BuildStep): BuildStep {
   return step;
 }
 
-/** (D8005) The ground brush's size and strength now: the user's, while set on a map of this size; else ones that fit the map. */
-export function groundBrushNow(g: FlatToolState['ground'], f: { width: number; height: number }): { radius: number; strength: number; key: string } {
-  const key = `${Math.round(f.width)}x${Math.round(f.height)}`;
-  return g.sizedFor === key ? { radius: g.radius, strength: g.strength, key } : { ...brushFor(f.width, f.height), key };
+/** (D8063) What a view shows: its width and height in metres, and the metres of a pixel. */
+export interface Seen { w: number; h: number; mpp: number }
+/**
+ * (D8005, D8063) The ground brush's size and strength now. The size: the user's own, while set on a map of this size and
+ * of use in the view (its ring from 3 pixels to half the view; near the zoom it was set at, always); else one that fits
+ * what is seen of the map. The strength: the user's own with the size it was set with (`own`); else one that fits the
+ * size, on the whole map as before and with a smaller brush as much lower as small hills are.
+ */
+export function groundBrushNow(g: Pick<FlatToolState['ground'], 'radius' | 'strength' | 'sizedFor' | 'sizedAt' | 'strengthFor' | 'strengthAt'>, f: { width: number; height: number; ground?: { cell: number } | null }, seen?: Seen | null): { radius: number; strength: number; key: string; own: boolean } {
+  const key = `${Math.round(f.width)}x${Math.round(f.height)}`, whole = brushFor(f.width, f.height);
+  const ring = seen ? g.radius / seen.mpp : 0, there = !seen || (!!g.sizedAt && seen.mpp < 1.5 * g.sizedAt && seen.mpp > g.sizedAt / 1.5);
+  const inView = brushFor(Math.min(f.width, seen?.w ?? Infinity), Math.min(f.height, seen?.h ?? Infinity)).radius;
+  const radius = g.sizedFor === key && (there || (ring >= 3 && ring <= 0.5 * Math.min(seen.w, seen.h) / seen.mpp)) ? g.radius
+    // (Not smaller than the finer heights can hold, D8017.)
+    : Math.min(whole.radius, Math.max(inView, niceStep(0.3 * (f.ground?.cell ?? 0) || 1)));
+  const own = g.strengthFor === key && g.strengthAt === radius;
+  return { radius, strength: own ? g.strength : radius >= whole.radius ? whole.strength : niceStep(0.7 * whole.strength * Math.pow(radius / whole.radius, 0.75)), key, own };
 }

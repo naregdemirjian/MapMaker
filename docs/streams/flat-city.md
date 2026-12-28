@@ -64,7 +64,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `src/render-engine/flat-town-draw.ts` (drawing); tests `test/flat-town-look.test.ts`, `e2e/city-maps.e2e.ts`; the
   towns it is judged on: `kit/towns.mjs`; pictures before and after: `trials/T3/` (both under
   `docs/research/flat-maps/land-and-towns/`). **Faults seen, not mended**: the list at the end of D8050 to D8057.
-  **Next** (step L1): the sea and land brushes.
+  **Step L1, sea and land brushes that fit, under way** (D8058 on; brief `briefs/L1-sea-and-land-brushes.md`): the
+  fitting itself is written and looked at in Node on 500 km and 6 km (`src/domain/flat-fit.ts`, with
+  `flat-noise.ts`): the sea sinks the land so the shore is a height line, the land raises hills first. **Not in
+  the app yet**: the strokes still use the plain cut. To do: small pools filled, the strokes and one Undo, the last
+  stroke re-formed by its sliders, brushes sized by the view, the panel, tests, pictures in `trials/L1/`.
 
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
