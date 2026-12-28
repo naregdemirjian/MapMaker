@@ -144,7 +144,7 @@ export function cityGuess(c: CityNow): CityGuess | null {
   return { buildings, seconds: guessSeconds('city', helper) ?? (helper / HELPERS) * 1.3 + letters * 1.2e-7, mb: (now + Math.min(letters, room)) * MB_A_LETTER, fits: letters > room ? Math.max(0, Math.floor((s.todo.length * room) / letters)) : null };
 }
 /** A quarter built on nothing, only to see what it comes to. */
-const jobAside = (c: CityNow, q: Quarter): QuarterJob => ({ space: c.space, mine: `${c.t.id}.`, mark: `${c.t.id}.${q.part}`, quarter: q.id, ask: quarterAsk(c.ask, c.frame!, q, { lines: [], solids: [] }), ring: q.ring, others: [], fixed: [], layers: {}, more: null, squares: squaresOf(c.space, ringsBox([q.ring])), rows: [] });
+const jobAside = (c: CityNow, q: Quarter): QuarterJob => ({ space: c.space, mine: `${c.t.id}.`, mark: `${c.t.id}.${q.part}`, quarter: q.id, ask: quarterAsk(c.ask, c.frame!, q, { lines: [], solids: [], born: [] }), ring: q.ring, others: [], fixed: [], layers: {}, more: null, squares: squaresOf(c.space, ringsBox([q.ring])), rows: [] });
 
 // ------------------------------------------------------------------------------------------------ building
 
@@ -173,7 +173,7 @@ export const quarterIs = (id: string): 'now' | 'waits' | '' => (!build ? '' : bu
  * Build in the background: what is not built yet or changed since (`{}`), all of it anew, one part, one quarter;
  * `again`: with another roll. What the user does meanwhile stays; Pause and Stop keep what is built.
  */
-export async function buildCity(t: Town, o: { all?: boolean; part?: string; quarter?: string; again?: boolean; /** The step it is a part of (another roll of a part). */ grows?: GrowingStep } = {}): Promise<void> {
+export async function buildCity(t: Town, o: { all?: boolean; part?: string; quarter?: string; /** These quarters again (with `all`: besides what the main roads laid anew change). */ quarters?: readonly string[]; again?: boolean; /** The step it is a part of (another roll of a part). */ grows?: GrowingStep } = {}): Promise<void> {
   if (build) { tell(`${build.name} is being built: one build at a time.`); return; }
   if (lockedFor(['road', 'building'])) return;
   const c = await cityReady(t), w = store.world, space = store.spaceId;
@@ -185,7 +185,7 @@ export async function buildCity(t: Town, o: { all?: boolean; part?: string; quar
   const stands = keptDone(w, space, t.id).done, state = cityState(c), letters = projectLetters(w);
   if (state && roomFor(c, state) < 0 && (o.all ? !Object.keys(stands).length : frame.quarters.some((q) => (o.quarter ? q.id === o.quarter : !o.part || q.part === o.part) && !stands[q.id]))) { tell(FULL); return; }
   const fixed = fixedLayers(), run = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, grows: GrowingStep = o.grows ?? { seq: null };
-  const mine = (q: Quarter) => (o.quarter ? q.id === o.quarter : o.part ? q.part === o.part : true), some = o.quarter || o.part ? frame.quarters.filter(mine).map((q) => q.id) : [];
+  const mine = (q: Quarter) => (o.quarter ? q.id === o.quarter : o.part ? q.part === o.part : o.quarters && !o.all ? o.quarters.includes(q.id) : true), some = o.quarters ? [...o.quarters] : o.quarter || o.part ? frame.quarters.filter(mine).map((q) => q.id) : [];
   const begun = store.execute((x) => ({ ...beginCity(x, space, t.id, ask, frame, { run, anew: o.all, again: o.quarter && o.again ? some : [], redo: some, ok: (th) => !fixed.has(th.layer), onto: (things: NewThing[]) => ontoHere(x, things) }), grows }));
   if (!begun) return;
   // (What stands on the map now is what was worked out: it is not worked out again.)

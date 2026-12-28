@@ -12,6 +12,7 @@ import { roadClass } from '../domain/flat-things.ts';
 import { ringsArea, ringsBox, ringsWith, ringsWithout, strokeRings, inRings, REST, type Rings } from '../domain/flat-town-parts.ts';
 import { buildTownOnMap, changeTown, layingTown, mainsChanged, newTown, nextPart, partedOf, partsWithGround, stateOf, takeOutPart, takeOutTown, townsOf, type Town, type TownLaid, type TownPart, type TownWish } from '../domain/flat-town-plan.ts';
 import { MIDDLE, taughtWords, teachWord, wayById, wayCalled } from '../domain/flat-town-ways.ts';
+import { bringBack, middleOf, takenAway, type Gone } from '../domain/flat-town-hand.ts';
 import type { FlatToolState } from './flat-tool-state.ts';
 import { inQuarters } from '../domain/flat-town-city.ts';
 import { buildCity, cityBuilding, cityNow, cityState, drawCity, quarterAt } from './flat-city-tool.ts';
@@ -328,6 +329,38 @@ export function anotherOne(part: string): void {
   void working(() => {
     const fixed = fixedLayers(), r = store.execute((w) => { const a = setWish(w, t, part, roll, label), b = buildTownOnMap(w, store.spaceId, t.id, [part], { onto: (things: NewThing[]) => ontoHere(w, things), ok: (th) => !fixed.has(th.layer) }); return { ...b, label, diffs: [...a.diffs, ...b.diffs] }; });
     if (r) store.result(`Another ${partName(t, part)}: ${r.said} One Undo brings the one before back.`);
+  });
+}
+/** (D8045) Which part something taken away by hand was of: its ground now; the city's own main streets are the city's. */
+const partOfGone = (t: Town, g: Gone): string => (g.main ? REST : partedOf(t).at(...middleOf(g.geom)) ?? '');
+let goneKept: { t: Town; list: readonly Gone[]; by: Map<string, number> } | null = null;
+/** How many of each part's things the user took away: their places stay empty when it is built again. */
+export function takenFrom(t: Town): Map<string, number> {
+  const list = takenAway(store.world!, store.spaceId, t.id);
+  if (goneKept?.t !== t || goneKept.list !== list) { goneKept = { t, list, by: new Map() }; for (const g of list) { const p = partOfGone(t, g); goneKept.by.set(p, (goneKept.by.get(p) ?? 0) + 1); } }
+  return goneKept.by;
+}
+/** What was taken away of a part comes back: at once where the part stands as it is asked for (one step), else when it is built. */
+export function bringThemBack(part: string): void {
+  const t = townNow(), w = store.world, space = store.spaceId;
+  if (!t || !w || building) return;
+  const mine = (g: Gone) => partOfGone(t, g) === part, list = takenAway(w, space, t.id).filter(mine), roads = list.some((g) => g.main), label = `Bring back what was taken away in ${partName(t, part)}`;
+  if (!list.length) return;
+  const said = `${list.length.toLocaleString('en')} back in ${partName(t, part)}`;
+  if (inQuarters(t)) {
+    if (cityBuilding()) { tell('The city is being built: a moment.'); return; }
+    // (Its quarters that stand are built again; the others have them when their turn comes.)
+    const c = cityNow(t), s = c && cityState(c), todo = new Set(s?.todo.map((q) => q.id)), ids = new Set<string>(), grows = { seq: null };
+    for (const g of list) if (!g.main) { const q = quarterAt(c, ...middleOf(g.geom)); if (q && !todo.has(q.id)) ids.add(q.id); }
+    store.execute((x) => ({ ...bringBack(x, space, t.id, mine, label), grows }));
+    if (roads ? t.laid : ids.size) void buildCity(townNow()!, { ...(roads ? { all: true } : {}), quarters: [...ids], grows }); else tell(`${said} when it is built.`);
+    return;
+  }
+  if (!t.laid || mainsChanged(t) || (!roads && townStates(t).get(part) !== 'built')) { run((x) => bringBack(x, space, t.id, mine, label)); tell(`${said} when it is built.`); return; }
+  if (lockedFor(['road', 'building'])) return;
+  void working(() => {
+    const fixed = fixedLayers(), r = store.execute((x) => { const a = bringBack(x, space, t.id, mine, label), b = buildTownOnMap(x, space, t.id, roads ? 'all' : [part], { onto: (things: NewThing[]) => ontoHere(x, things), ok: (th) => !fixed.has(th.layer), anew: roads }); return { ...b, label, diffs: [...a.diffs, ...b.diffs] }; });
+    if (r) store.result(`${said}. One Undo takes them away again.`);
   });
 }
 /** A longer piece of work: said on the map first, then done (two frames for the word to show). */

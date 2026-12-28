@@ -7,6 +7,7 @@ import { symmetryOf, expandSymmetry, followed } from './flat-guides.ts';
 import { addPacked, changePacked, isPackedId, chunkThings } from './flat-chunks.ts';
 import { bboxOf, smoothRoad, riverOutline, pointInRing, snapToRoad, type BBox } from './flat-things.ts';
 import { roadClass } from './flat-kinds.ts';
+import { noteGone } from './flat-town-hand.ts';
 
 type Pt = [number, number];
 
@@ -93,6 +94,7 @@ export function transformThings(world: World, spaceId: string, ids: readonly str
     // (With symmetry on, D399, the other parts of what is moved follow; parts moved together are left as moved.)
     const sym = f.symmetry ? symmetryOf(f) : null, parts = sym ? partsOfThings(world, spaceId, free) : [];
     const after = new Map<string, { props: Record<string, unknown>; geom: number[] }>();
+    noteGone(tx, spaceId, free, true);
     things.forEach((t, at) => {
       if (!t || t.props.locked === true) return;
       const n = transformed(t, xf);

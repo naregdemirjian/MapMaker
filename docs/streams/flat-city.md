@@ -86,8 +86,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   tests `test/flat-town-city.test.ts`, `test/growing-step.test.ts`, the last step of `e2e/city-maps.e2e.ts`; scripts
   `kit/t6.mjs`, `t6-stops.mjs`, `t6-hand.mjs`, `t6-node.mts`, `t6-same.mts`; pictures `trials/T6/`. **Faults seen, not
   mended**: the list at the end of D8038 to D8043 (streets that do not go straight on across main roads, steep streets on
-  hills, single slow frames, at most some 7.5 million buildings a project). **Next in the plan's order**: T5, then T4 (the
-  ground made fit), T7.
+  hills, single slow frames, at most some 7.5 million buildings a project).
+  **Step T5 (changing a built city) under way** (28 December, D8045 to D8049). **Works**: what the user took away by hand
+  stays away when its part, its quarter or the whole city is built again, with "3 taken away by hand. Bring them back"
+  in the part's panel; what was moved leaves its old place empty; what was changed, moved or locked stays, and one such
+  change alters no other house. Code: `src/domain/flat-town-hand.ts` (the memory), `flat-town-lines.ts` (tools for lines,
+  moved out of the plan); test `test/flat-town-hand.test.ts`. **Next in the step**: refit the blocks beside a changed
+  street; streets that go straight on across a main road; keep a part, make it yours; the brief's two faults; a small
+  empty map opens on the Town tool. **After it in the plan's order**: T4 (the ground made fit), T7.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's

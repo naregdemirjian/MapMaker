@@ -9,6 +9,7 @@ import type { NewThing } from './flat.ts';
 import type { Heights } from './flat-ground.ts';
 import { lengthOf, type Recipe } from './flat-fill.ts';
 import { netOf } from './flat-net.ts';
+import { clearOf, Lines } from './flat-town-lines.ts';
 import { pointInRing, ringsOverlap } from './flat-things.ts';
 import { cutRing } from './flat-divide.ts';
 import { connectWay, type ConnectGround } from './flat-connect.ts';
@@ -70,6 +71,8 @@ export interface TownAsk {
   ground: TownGround; lines: TownLine[];
   /** Buildings that stand and stay: nothing is built on them. */
   solids?: number[][];
+  /** (D8045) The user's hand in what a town built before. `born`: buildings of its own the user changed or locked: they stand, and their neighbours may touch them. `gone`: outlines of those taken away or moved, `cut`: side streets taken away or moved: nothing comes back in their places. All else comes out as if they were there. */
+  born?: number[][]; gone?: number[][]; cut?: number[][];
   /** The density paint (D405). */
   paint?: Paint | null;
   /** Widths of the kinds of line the builder lays, where they are not the app's own. */
@@ -208,6 +211,8 @@ interface Site {
   widthOf(cls: string): number; steepOf(cls: string): number;
   /** Whether anything that stands and stays is within `r` of a place; whether a ring touches any. */
   solidNear(x: number, y: number, r: number): boolean; barrierNear(x: number, y: number, r: number): boolean;
+  /** (D8045) The same of what the town built itself and the user changed (null: nothing); whether a building would stand where such a one stands, or one was that is gone. */
+  bornNear: ((x: number, y: number, r: number) => boolean) | null; shutAt(ring: number[], box: Box): boolean;
   /** The join module: side streets may meet a main street every so many metres along it; every `prime`-th is where a grid's cross streets leave. */
   J: number; prime: number;
 }
@@ -246,11 +251,20 @@ function siteOf(ask: TownAsk): Site {
       return false;
     };
   };
-  const solidNear = index((ask.solids ?? []).filter((g) => g.length >= 6).map((g) => ({ g, ring: true, half: 0 })));
+  const ringsOnly = (l?: number[][]) => (l ?? []).filter((g) => g.length >= 6), asRing = (g: number[]) => ({ g, ring: true, half: 0 }), born = ringsOnly(ask.born);
+  const solidNear = index(ringsOnly(ask.solids).map(asRing)), bornNear = born.length ? index(born.map(asRing)) : null;
+  // (Places of the town's own buildings that are not to be built on again, by the squares they touch.)
+  const shut = [...born, ...ringsOnly(ask.gone)], shutBox = shut.map((g) => boxOf(g)), shutCells = new Map<number, number[]>();
+  shutBox.forEach((b, at) => { for (let i = Math.floor(b[0] / CELL); i <= Math.floor(b[2] / CELL); i++) for (let j = Math.floor(b[1] / CELL); j <= Math.floor(b[3] / CELL); j++) { const c = key(i, j), l = shutCells.get(c); if (l) l.push(at); else shutCells.set(c, [at]); } });
+  const shutAt = (q: number[], b: Box): boolean => {
+    if (!shut.length) return false;
+    for (let i = Math.floor(b[0] / CELL); i <= Math.floor(b[2] / CELL); i++) for (let j = Math.floor(b[1] / CELL); j <= Math.floor(b[3] / CELL); j++) for (const at of shutCells.get(key(i, j)) ?? []) { const o = shutBox[at]; if (o[0] < b[2] && b[0] < o[2] && o[1] < b[3] && b[1] < o[3] && ringsOverlap(q, shut[at], -0.3)) return true; }
+    return false;
+  };
   const barrierNear = index(ask.lines.filter((l) => l.barrier && l.geom.length >= 4).map((l) => ({ g: l.geom, ring: false, half: l.width / 2 })));
   const long = Math.max(20, r.long), short = Math.max(20, r.short), prime = Math.max(1, Math.round((2 * long) / short));
   return {
-    ask, r, N: ask.numbers, outline: ask.outline, hAt, wet, wetNear, slope, solidNear, barrierNear,
+    ask, r, N: ask.numbers, outline: ask.outline, hAt, wet, wetNear, slope, solidNear, barrierNear, bornNear, shutAt,
     widthOf: (cls) => ask.widths?.[cls] ?? CLASS[cls]?.width ?? 6, steepOf: (cls) => CLASS[cls]?.steep ?? 12,
     J: long / prime, prime,
   };
@@ -330,7 +344,7 @@ function layer(S: Site, out: TownLine[]): (piece: number[], through: Array<[numb
   const bx = boxOf(S.outline, 300), G = S.ask.ground;
   const hs = G.h ? ({ cols: G.cols, rows: G.rows, cell: G.cell, x0: G.x0, y0: G.y0, h: G.h, key: '', min: 0, max: 0, year: null } as Heights) : null;
   // (In a town, round what stands and what is kept clear.)
-  const town = !!S.ask.sides, cg: ConnectGround = { hs, wet: S.wet, built: town ? (x, y) => S.solidNear(x, y, 8) : () => false, bounds: bx }, width = S.widthOf(S.N.main);
+  const town = !!S.ask.sides, width = S.widthOf(S.N.main), cg: ConnectGround = { hs, wet: S.wet, built: town ? (x, y) => S.solidNear(x, y, 8) || !!S.bornNear?.(x, y, width / 2) : () => false, bounds: bx };
   return (piece, through) => {
     // (Its ends come in from the outline until they stand dry.)
     const L = lineLen(piece);
@@ -701,6 +715,8 @@ function tangledStreets(S: Site, Q: Quarter, rnd: () => number, taken: Set<Join>
 
 // ------------------------------------------------------------------------------------------------ a quarter
 
+/** (D8045) Beside a street that stands no other is laid nearer than this, kerb to kerb, metres. */
+const BESIDE = 8;
 interface QuarterMade { streets: NewThing[]; buildings: NewThing[]; blocks: number[][]; covered: number; notes: TownNotes }
 const noNotes = (): TownNotes => ({ streetM: 0, mainM: 0, stepsM: 0, droppedM: 0, overM: 0, steepest: 0, closes: 0 });
 
@@ -744,13 +760,24 @@ function buildQuarter(S: Site, Q: Quarter, mains: TownLine[], all: boolean, time
   }
   // What is on the map inside the quarter and stays: other lines, and main streets that end inside it.
   const fixed: Array<{ geom: number[]; cls: string; width: number }> = [];
+  /** (Cut to the quarter, a line that ends on its edge keeps its own end to the centimetre.) */
+  const within = (g: number[]) => { const all = clipLine(ring, g), n = g.length; for (const p of all) for (const [i, k] of [[0, 0], [p.length - 2, n - 2], [0, n - 2], [p.length - 2, 0]]) if (Math.hypot(p[i] - g[k], p[i + 1] - g[k + 1]) < 0.05) { p[i] = g[k]; p[i + 1] = g[k + 1]; } return all; };
   for (const l of S.ask.lines) {
     if (l.barrier) continue;
-    for (const p of clipLine(ring, l.geom)) { if (lineLen(p) < 6) continue; const m = pointAt(p, lineLen(p) / 2); if (!l.main || sideAt(m[0], m[1]).d > 1) fixed.push({ geom: p, cls: l.cls, width: l.width }); }
+    for (const p of within(l.geom)) { if (lineLen(p) < 6) continue; const m = pointAt(p, lineLen(p) / 2); if (!l.main || sideAt(m[0], m[1]).d > 1) fixed.push({ geom: p, cls: l.cls, width: l.width }); }
   }
   for (const l of mains) { if (S.ask.lines.includes(l)) continue; for (const p of clipLine(ring, l.geom)) { if (lineLen(p) < 6) continue; const m = pointAt(p, lineLen(p) / 2); if (sideAt(m[0], m[1]).d > 1) fixed.push({ geom: p, cls: l.cls, width: l.width }); } }
   const closed = [...ring, ring[0], ring[1]], first = 1 + fixed.length;
   let kept = pieces.filter((p) => p.geom.length >= 4);
+  // (D8045) None goes through a building the town built and the user changed since (looked at now that each has its place: beside its own street it stands well).
+  const born = S.bornNear;
+  if (born) kept = kept.flatMap((p) => { const half = S.widthOf(p.cls) / 4, runs = cutWhere(p.geom, (x, y) => born(x, y, half), 1.5, 12); return runs.length === 1 && Math.abs(lineLen(runs[0]) - lineLen(p.geom)) < 0.01 ? [p] : runs.map((geom) => ({ geom, cls: p.cls })); });
+  // (D8045) No street runs beside one that stands there (a street the user drew or changed): that one is there for it.
+  const beside = new Set(S.ask.lines.filter((l) => !l.main && !l.barrier).map((l) => l.cls + l.width)), stands = fixed.map((f) => (beside.has(f.cls + f.width) ? f : { ...f, geom: [] }));
+  if (stands.some((f) => f.geom.length)) {
+    const at = new Lines(stands), room = (cls: string) => (k: number) => (stands[k].width + S.widthOf(cls)) / 2 + BESIDE, most = Math.max(...stands.map((f) => f.width)) / 2 + 12 + BESIDE;
+    kept = kept.flatMap((p) => clearOf(p.geom, at, room(p.cls), most, 12).map((geom) => ({ geom: geom.slice(), cls: p.cls })));
+  }
   // Loose ends go (but closes made by design); streets too steep for their kind become steps or go; then again.
   for (let pass = 0; pass < 4; pass++) {
     const net = netOf([{ geom: closed }, ...fixed, ...kept], { reach: 0.5 });
@@ -795,7 +822,16 @@ function buildQuarter(S: Site, Q: Quarter, mains: TownLine[], all: boolean, time
     if (!changed) break;
   }
   kept = kept.map((k) => ({ geom: plain(k.geom).map(r2), cls: k.cls })).filter((k) => k.geom.length >= 4);
-  const streets: NewThing[] = kept.map((k, i) => ({ kind: 'road', props: { cls: k.cls, straight: true, pk: `s:${Q.key}:${i}` }, geom: k.geom }));
+  // (D8045) A street taken away by hand counted until here, so that every other one came out as before; now it goes.
+  // (What of it lay in this quarter: a street across the main road, straight on from it, is another one.)
+  const cut = (S.ask.cut ?? []).filter((g) => { const b = boxOf(g); return b[0] <= Q.box[2] && b[2] >= Q.box[0] && b[1] <= Q.box[3] && b[3] >= Q.box[1]; }).flatMap((g) => clipLine(ring, g)).filter((g) => lineLen(g) > 6);
+  if (cut.length) {
+    const at = new Lines(cut.map((geom) => ({ geom })));
+    kept = kept.flatMap((k) => clearOf(k.geom, at, () => 2.5, 2.5).map((g) => (g === k.geom ? k : { geom: g.map(r2), cls: k.cls })));
+  }
+  // (Each is known by its place, whatever other streets there are.)
+  const nameOf = (g: number[]) => { const m = pointAt(g, lineLen(g) / 2); return `s:${Q.key}:${Math.round(m[0])}_${Math.round(m[1])}`; };
+  const streets: NewThing[] = kept.map((k) => ({ kind: 'road', props: { cls: k.cls, straight: true, pk: nameOf(k.geom) }, geom: k.geom }));
   for (const k of kept) {
     const L = lineLen(k.geom), grade = gradeOf(S, k.geom);
     notes.streetM += L;
@@ -814,10 +850,11 @@ function buildQuarter(S: Site, Q: Quarter, mains: TownLine[], all: boolean, time
     const at = sideAt(mx, my), m = at.main;
     return m < 0 ? (S.ask.edgeHalf !== undefined ? { half: Math.max(0.5, S.ask.edgeHalf), front: true } : { half: 1, front: false }) : { half: Math.max(0.5, front(mains[m].width) + 1.5 - at.off), front: true };
   };
+  const ghosts = new Set<NewThing>();
   for (const b of net.blocks) {
     if (b.area < 60) continue;
     made.blocks.push(b.ring.map(r2));
-    if (all && r.buildings) made.covered += buildBlock(S, Q, b.ring, b.lines, sideOf, made.buildings);
+    if (all && r.buildings) made.covered += buildBlock(S, Q, b.ring, b.lines, sideOf, made.buildings, ghosts);
   }
   // The last look: where two buildings still stand in one another (at a sharp bend, where two sides' rows meet),
   // the later one is left out.
@@ -839,6 +876,7 @@ function buildQuarter(S: Site, Q: Quarter, mains: TownLine[], all: boolean, time
     }
     made.buildings = kept;
   }
+  if (ghosts.size) made.buildings = made.buildings.filter((b) => !ghosts.has(b));
   times.buildings += now() - t1;
   return made;
 }
@@ -855,14 +893,40 @@ function alongSide(s: Side, t: number): [number, number, number, number] {
   return [s.pts[i * 2] + ex * d, s.pts[i * 2 + 1] + ey * d, ex, ey];
 }
 
+/** What `keep` says of a place that is taken (D8045). */
+const SHADE = 2;
+/**
+ * A block's outline as its own ground alone has it (D8045): without the points on a straight side where a street of
+ * the other side ends, begun at its westernmost corner. So its buildings depend on the block, and on no other.
+ */
+function blockItself(ring: readonly number[], lines: readonly number[]): { ring: number[]; lines: number[] } {
+  const p: Array<[number, number, number]> = lines.map((l, k) => [r2(ring[k * 2]), r2(ring[k * 2 + 1]), l]);
+  for (let k = 0; k < p.length && p.length > 3; k++) {
+    const a = p[(k + p.length - 1) % p.length], b = p[(k + 1) % p.length], c = p[k], ux = c[0] - a[0], uy = c[1] - a[1], vx = b[0] - c[0], vy = b[1] - c[1], la = Math.hypot(ux, uy), lb = Math.hypot(vx, vy);
+    if (la < 1e-6 || (a[2] === c[2] && ux * vx + uy * vy > 0 && Math.abs(ux * vy - uy * vx) / Math.max(1e-9, Math.hypot(ux + vx, uy + vy)) < 0.03)) { p.splice(k, 1); k = Math.max(-1, k - 2); }
+    else if (lb < 1e-6 && k + 1 < p.length) { p.splice(k, 1); k = Math.max(-1, k - 2); }
+  }
+  // (A dead end's points come twice: then the one whose next point lies further west.)
+  const before = (a: number, b: number): boolean => { for (let s = 0; s < 3; s++) { const u = p[(a + s) % p.length], v = p[(b + s) % p.length]; if (Math.abs(u[0] - v[0]) > 0.02) return u[0] < v[0]; if (Math.abs(u[1] - v[1]) > 0.02) return u[1] < v[1]; } return false; };
+  let f = 0;
+  for (let k = 1; k < p.length; k++) if (before(k, f)) f = k;
+  const q = [...p.slice(f), ...p.slice(0, f)];
+  return { ring: q.flatMap((v) => [v[0], v[1]]), lines: q.map((v) => v[2]) };
+}
+/** The middle of a block's ground. */
+function blockMiddle(ring: readonly number[]): [number, number] {
+  let x = 0, y = 0, s = 0;
+  const ox = ring[0], oy = ring[1];
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) { const w = (ring[j] - ox) * (ring[i + 1] - oy) - (ring[i] - ox) * (ring[j + 1] - oy); x += (ring[j] + ring[i] - 2 * ox) * w; y += (ring[j + 1] + ring[i + 1] - 2 * oy) * w; s += w; }
+  return Math.abs(s) < 1e-9 ? [ox, oy] : [ox + x / (3 * s), oy + y / (3 * s)];
+}
+
 /**
  * The buildings of one block, along its true sides (Fill's rules and numbers, D400 to D404, on any shape): wall to
  * wall in rows, each on its lot, round a court, or free in open ground. Returns the ground built on.
  */
-function buildBlock(S: Site, Q: Quarter, ring: number[], lines: number[], sideOf: (line: number, mx: number, my: number) => { half: number; front: boolean }, out: NewThing[]): number {
-  const r = S.r, n = ring.length / 2, paint = S.ask.paint ?? null, seed = S.ask.seed;
-  let bx = 0, by = 0;
-  for (let i = 0; i < ring.length; i += 2) { bx += ring[i] / n; by += ring[i + 1] / n; }
+function buildBlock(S: Site, Q: Quarter, ring0: number[], lines0: number[], sideOf: (line: number, mx: number, my: number) => { half: number; front: boolean }, out: NewThing[], ghosts: Set<NewThing>): number {
+  const { ring, lines } = blockItself(ring0, lines0), r = S.r, n = ring.length / 2, paint = S.ask.paint ?? null, seed = S.ask.seed, [bx, by] = blockMiddle(ring);
   const rnd = mulberry(hashOf(`${Q.seed}|${Math.round(bx)},${Math.round(by)}`));
   // The sides: runs of the ring along one line, from corner to corner.
   const info: Array<{ half: number; front: boolean }> = [], segHalf = new Float64Array(n);
@@ -887,15 +951,21 @@ function buildBlock(S: Site, Q: Quarter, ring: number[], lines: number[], sideOf
     for (let k = 0; k < n; k++) { const j = (k + 1) % n, h = segHalf[k] - 0.02; if (Math.min(ring[k * 2], ring[j * 2]) - h > x || Math.max(ring[k * 2], ring[j * 2]) + h < x || Math.min(ring[k * 2 + 1], ring[j * 2 + 1]) - h > y || Math.max(ring[k * 2 + 1], ring[j * 2 + 1]) + h < y) continue; if (segDist(x, y, ring[k * 2], ring[k * 2 + 1], ring[j * 2], ring[j * 2 + 1]) < h) return false; }
     return true;
   };
-  /** Whether a building may stand: off water, off what stands, and, where "how dense" is painted, by lot (D405). */
-  const keep = (q: number[]): boolean => {
-    let mx = 0, my = 0;
+  /**
+   * Whether a building may stand: off water, off what stands, and, where "how dense" is painted, by lot (D405).
+   * SHADE (D8045): its place is taken by something that stands, or was one that is gone: it counts for all that comes
+   * after it and is not built, so that one building changed by hand changes no other.
+   */
+  const keep = (q: number[], qb: Box): 0 | 1 | typeof SHADE => {
+    let mx = 0, my = 0, shade = false;
     for (let i = 0; i < q.length; i += 2) {
       const j = (i + 2) % q.length, ex = (q[i] + q[j]) / 2, ey = (q[i + 1] + q[j + 1]) / 2;
       mx += q[i] / (q.length / 2); my += q[i + 1] / (q.length / 2);
-      if (S.wet(q[i], q[i + 1]) || S.wet(ex, ey) || S.solidNear(q[i], q[i + 1], 1) || S.solidNear(ex, ey, 1) || S.barrierNear(q[i], q[i + 1], 1) || S.barrierNear(ex, ey, 1)) return false;
+      if (S.wet(q[i], q[i + 1]) || S.wet(ex, ey)) return 0;
+      if (!shade) shade = S.solidNear(q[i], q[i + 1], 1) || S.solidNear(ex, ey, 1) || S.barrierNear(q[i], q[i + 1], 1) || S.barrierNear(ex, ey, 1);
     }
-    return !S.wet(mx, my) && !S.solidNear(mx, my, 1) && !S.barrierNear(mx, my, 1) && builtAt(paint, mx, my, seed);
+    if (S.wet(mx, my) || !builtAt(paint, mx, my, seed)) return 0;
+    return shade || S.solidNear(mx, my, 1) || S.barrierNear(mx, my, 1) || S.shutAt(q, qb) ? SHADE : 1;
   };
   // (The same settings are the same object: a square's buildings are kept with their settings written once.)
   // (The same settings are the same object through the whole quarter: things kept by the square kilometre write them once.)
@@ -921,7 +991,15 @@ function buildBlock(S: Site, Q: Quarter, ring: number[], lines: number[], sideOf
     }
     return false;
   };
-  const put = (q: number[], side: number, size: number): void => { const g = q.map(r2); placed.push({ ring: q, side, box: boxOf(q) }); out.push({ kind: 'building', props: props(size), geom: g }); };
+  /** Put a building in its place, if it may stand there: whether it took the place (a shade does). */
+  const put = (q: number[], side: number, size: number): boolean => {
+    const b = boxOf(q), k = keep(q, b);
+    if (!k) return false;
+    const t: NewThing = { kind: 'building', props: props(size), geom: q.map(r2) };
+    placed.push({ ring: q, side, box: b }); out.push(t);
+    if (k === SHADE) ghosts.add(t);
+    return true;
+  };
   const sig = Math.log(Math.max(1, r.unequal)) / 2.563, askew = Math.max(0, Math.min(45, r.askew ?? 0)) * RAD;
   const gauss = () => { let s = 0; for (let k = 0; k < 6; k++) s += rnd(); return (s - 3) / Math.sqrt(0.5); };
   let covered = 0;
@@ -966,9 +1044,8 @@ function buildBlock(S: Site, Q: Quarter, ring: number[], lines: number[], sideOf
         let ok = inside(cx, cy);
         for (let i = 0; i < 8 && ok; i += 2) ok = inside(q[i], q[i + 1]) && inside((q[i] + q[(i + 2) % 8]) / 2, (q[i + 1] + q[(i + 3) % 8]) / 2);
         for (let i = 0; i < free.length && ok; i++) if (ringsOverlap(q, free[i].ring, free[i] === host ? -0.05 : gap)) ok = false;
-        if (!ok || !keep(q)) continue;
+        if (!ok || !put(q, -1, area / unit)) continue;
         free.push({ ring: q, cx, cy, fx, fy, hw, hd });
-        put(q, -1, area / unit);
         covered += 4 * hw * hd;
         break;
       }
@@ -1026,7 +1103,7 @@ function buildBlock(S: Site, Q: Quarter, ring: number[], lines: number[], sideOf
           let ok = true;
           for (let i = 0; i < 8 && ok; i += 2) ok = inside(q[i], q[i + 1]);
           if (!ok || clash(q, boxOf(q), si, true, 0.1, 0.5)) continue;
-          if (keep(q)) { put(q, si, size); covered += w * d; }
+          if (put(q, si, size)) covered += w * d;
           break;
         }
         continue;
@@ -1042,7 +1119,7 @@ function buildBlock(S: Site, Q: Quarter, ring: number[], lines: number[], sideOf
         if (!ok) break;
         for (let i = 0; i < 8 && ok; i += 2) ok = inside(q[i], q[i + 1]);
         if (!ok || clash(q, boxOf(q), si, false, 0.1, court ? -0.05 : 0.5)) continue;
-        if (keep(q)) { put(q, si, sizes[k]); covered += slot * d; }
+        if (put(q, si, sizes[k])) covered += slot * d;
         break;
       }
     }
