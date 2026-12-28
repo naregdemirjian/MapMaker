@@ -196,3 +196,50 @@ off: the land under them is never written.
   is agreed with that area before step C2.
 - `MapGallery.tsx`, `map-renderer.ts`, `store.ts`, `MapView.tsx` and the schema are shared: changed as little as
   needed; numbers only one may hold are claimed in `docs/streams/CLAIMS.md`.
+
+## 11. Modern cities, the metropolis, the future (D8022; rounds F, G, H of `BUILD-PLAN.md`)
+
+Design, not run, except where a measurement is named.
+
+- **Quarters.** `netOf` (3) gives the faces of the main-road net inside a part: the quarters (0.5 to 2 km² where
+  main roads lie 0.7 to 1.3 km apart, as measured in 24 real cities). The builder of section 5 runs **per
+  quarter from step B2 on**: seed = the part's seed and the quarter's stable key (its place in the main-road
+  plan); where side streets may join a main road is worked out **from the road alone** (points along it by the
+  larger of its two sides' block lengths, drawn from the road's key), so two neighbours match without reading
+  each other. This is what makes background building, any order, and one quarter rebuilt alone possible.
+- **The main-road plan is remembered.** Layout's result (`flat-layout.ts`, six layouts) forgets itself today
+  (D407). It becomes a row like a remembered fill: outline, layout, numbers, seed, what was dragged or deleted.
+  Roads are routed by `connectWay` with each kind's slope limit; a `RoadClass` gains `slope` (steepest), `cut`
+  (the most cutting or bank before a bridge or tunnel) and, per pair of ranks, `meets: join | over | ramps`.
+  A moved main road marks its quarters `stale`; nothing is refitted until the user says.
+- **Ways for the ten families** take Fill's recipes (`FILL_TEMPLATES`: rows, lots, closes, courts, towers, lanes,
+  slabs; old, walled) as their numbers; plots come from stage 4, not Fill's one grid. Sheds and big stores
+  (D402, not kept: one number for the big against the small): footprints from two groups, tested as D388 asks.
+- **Paints.** D405's density grid (96 cells along the longer side) and Skyline's peaks become two fields a way
+  reads through `fieldAt(x, y)`: plot size, storeys and the type mix are functions of them, per way.
+- **The store for great cities.** **Measured** (28 December, `trials/scale/NOTES.md`): 9.27 million buildings
+  on 100 × 100 km: `project.db` 671 MB, the page 3.5 GiB, reopened in 13.5 s, 54 to 61 frames a second; 11.0
+  million is saved and cannot be reopened (`snapshotJson` joins the project into one JSON text: 538.6 million
+  characters against the engine's 536.9). Today every packed square is a row of `flat_chunk`, all are sent in
+  that one text and all stay in memory as packed text (`chunksOf`). Step G1: a map over a set number of packed things leaves its squares out of the opening text and reads
+  them by key from `project.db` (a call of its own on the server), loaded for the
+  view plus a margin, dropped by least recent use under a memory budget; the summaries (how many, which sorts,
+  the small "how built" picture) stay in memory for the far view. Maps below the limit are written exactly as
+  today (byte for byte).
+- **Background building.** A queue of quarters ordered by distance from the view's middle; `cores − 1` workers;
+  each job is pure (ground window, the quarter's border, the part's way and seed in; things and ground-work
+  differences out) and is committed as one packed write. The whole "Build" is one Undo (it drops the quarters it
+  built). A quarter edited or re-queued while it waits is cancelled. The queue is kept with the town, so it
+  carries on after reopening.
+- **Far drawing.** Built squares from their kept small pictures (D391); unbuilt quarters as a tint from the plan
+  (way and density), so the far view is whole from the first moment and changes little as quarters fill.
+- **Levels in the builder.** A part may name a level (D393's levels): its things carry `lvl`; a deck is a ground
+  work of its own kind (a platform at a set height, drawn with its edge and shadow), so `groundWindow` for that
+  part answers the deck's height and the land below is untouched.
+- **Ways from nothing, and "like there" for ways.** A pattern is numbers (family: lattice, radial, hexagonal,
+  line, tree, none; angle, spacing, bend, jitter); a building shape is a rule (box, L, ring, round, six-sided,
+  stepped, a drawn outline) with its sizes. "Like there" (D408 measures a fill's numbers from a place) is widened
+  to measure the street pattern (block sizes, angles, share of four-way crossings, dead ends) with the tool of
+  `docs/research/city-maps/real/measure.py`'s kind, and fills a way's sheet with what it found.
+- **Symmetry in the Town tool**: D399's guides give the copies; parts painted in one slice are kept once and
+  shown in the others until "Make separate".

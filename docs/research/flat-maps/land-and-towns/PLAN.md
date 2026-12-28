@@ -4,6 +4,11 @@
 
 ## In short
 
+**Later the same day (D8022): modern cities, cities the size of greater Tokyo and cities of the future were
+added, and the whole plan was gathered into one paper: `BUILD-PLAN.md` (and `BUILD-PLAN.pdf`). It has 40 steps in
+8 rounds and seven decisions; where it differs from part 6 and part 7 below, it holds.**
+
+
 - **Today** a village by hand takes 69 clicks and comes out as strings of like boxes; the software's own filler
   makes slabs in one direction; streets and houses ignore the slope; the land brushes cut a wall or pile a dome;
   changing a map's size breaks it (sheet 1).
