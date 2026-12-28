@@ -13,7 +13,8 @@ import { noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
 import { PALETTES, SEA_FROM_SPACE, rampUniform, LIGHT, lightFrom, SUN, EXAGGERATION, RICH_RELIEF, type TerrainLook } from '../terrain/look.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
-import { markShores } from '../terrain/edge-tiles.ts';
+import { heightLevels } from '../terrain/detail-maker.ts';
+import { coarseMarks } from '../terrain/edge-tiles.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
 import type { ProjectionName } from './camera.ts';
 
@@ -516,6 +517,16 @@ void main() {
   float eOwn = e, topOwn = max(dry.z, max(dryLook.w, dryBold.w));
   vec2 calmD = dry.xy - vec2(dEdu, dEdv), calmL = dryLook.xy - lookAdd, calmB = dryBold.xy - boldAdd, sureD = sure - vec2(dEdu, dEdv);
   float calmH = dryBold.z - hollow;
+  // (D2001) The Earth's sea floor is known to some 500 m, and stands in steps of two metres: close in, each step was a line on
+  // it. Where a pixel's slope is measured across less than 76 m, the floor's is taken across that, from the grid's smaller copies.
+  vec2 floorD = vec2(0.0);
+  float across = u_shores == 1 && inD ? log2(76.0 / (foot.y * span.y * R)) : 0.0;
+  if (across > 0.0) {
+    float lv = max(log2(76.0 * texN.y / (span.y * R)), 1.0);
+    vec2 o = exp2(lv) / texN;
+    floorD = min(across, 1.0) * (vec2(textureLod(u_detail, su + vec2(o.x, 0.0), lv).r - textureLod(u_detail, su - vec2(o.x, 0.0), lv).r,
+      textureLod(u_detail, su + vec2(0.0, o.y), lv).r - textureLod(u_detail, su - vec2(0.0, o.y), lv).r) / (2.0 * o) - vec2(dEdu, dEdv));
+  }
   vec3 sureL = sureLook - vec3(lookAdd, 0.0), sureB = sureBold - vec3(boldAdd, hollow);
   // (D433) How much each nested grid shows at the place: the finer, the first under it, the second, and the whole picture.
   vec4 nestW = vec4(1.0, 0.0, 0.0, 0.0);
@@ -601,8 +612,10 @@ void main() {
   // depth's all the same. Where the coastline draws the shore, the sea is drawn first, all of it: mode 0.)
   float seaA = closeA >= 0.0 ? 1.0 - closeA : u_mode == 0 && inD ? 1.0 : 0.0;
   if (seaA > 0.0) {
-    float calm = nestW.x * seaA * max(near, eOwn < 0.0 ? 1.0 - smoothstep(0.0, 0.6, topOwn / eOwn) : 1.0);
-    dEdu += calm * calmD.x; dEdv += calm * calmD.y; lit += calm * kPx * calmD / span;
+    float calm = max(near, eOwn < 0.0 ? 1.0 - smoothstep(0.0, 0.6, topOwn / eOwn) : 1.0);
+    vec2 other = nestW.x * seaA * mix(floorD, calmD, calm);
+    dEdu += other.x; dEdv += other.y; lit += kPx * other / span;
+    calm *= nestW.x * seaA;
     lookAdd += calm * calmL; boldAdd += calm * calmB; hollow += calm * calmH;
     // (And specks of land the coastline does not have, the old heights' false islands in a fjord, take the depth beside them.)
     if (closeA < 0.0) h = min(h, beside * nestW.x * smoothstep(-1.0, 0.0, eOwn));
@@ -876,8 +889,10 @@ class TerrainGL {
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     // (D357) A grid that brings its texture's heights, made off the interface's thread: they are only handed over.
-    const made = (grid as DetailGrid).levels;
+    // (D2001: the Earth's that say more than its heights do are made here alike, where no worker made them.)
+    const own = grid as DetailGrid, made = own.levels ?? (own.shores || own.pole ? heightLevels(own) : undefined);
     if (made?.length && made[0].length === grid.width * grid.height) {
+      if (own.shores && !this.exact) coarseMarks(made[0]);
       let w = grid.width, h = grid.height, k = 0;
       while ((w > this.max || h > this.max) && k < made.length - 1) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); k++; }
       for (let lv = 0; k < made.length; k++, lv++) {
@@ -904,14 +919,10 @@ class TerrainGL {
       level = next; w = nw; h = nh;
     };
     while (w > this.max || h > this.max) halve();
-    // (D2001: the finest alone say how near a shore is, as heightLevels has it.)
-    const shores = !!(grid as DetailGrid).shores && level.length === grid.data.length;
-    if (shores) markShores(level, grid.data, w, h);
     let lv = 0;
     for (;;) {
       gl.texImage2D(gl.TEXTURE_2D, lv, this.exact ? gl.R32F : gl.R16F, w, h, 0, gl.RED, gl.FLOAT, level);
       if (w === 1 && h === 1) break;
-      if (shores && lv === 0) for (let k = 0; k < level.length; k++) level[k] = grid.data[k] * grid.step;
       halve();
       lv++;
     }

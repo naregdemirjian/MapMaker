@@ -141,6 +141,8 @@ export interface DetailGrid extends ElevationGrid {
   whole?: boolean;
   /** (D2001) Close in on the Earth: its shores lie at 0 m (shoal), and its texture says which water lies by one (markShores). */
   shores?: boolean;
+  /** (D2001) The Earth's past the tiles' end, to a pole: its texture is evened along the rows there (evenRows). */
+  pole?: boolean;
   /**
    * (D279) The land's colours for the same cells (RGBA, row by row): a simulated planet's ground at 5 km, drawn in
    * place of its whole picture's colours inside the region; the alpha whether water standing there lies frozen.
@@ -241,7 +243,7 @@ export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => 
       const gj = Math.floor(((90 - lat) / 180) * g.height - 0.5), inCaspian = lat >= CASPIAN_SOUTH && lat <= CASPIAN_NORTH;
       // (D2001) Past the tiles' end: the poles' own files (in their last rows the two are the same).
       const past = polar && Math.abs(lat) > 85;
-      if (past && edge) beyondRow(edge, lat, sin, cos, data, j * width);
+      if (past && edge) { beyondRow(edge, lat, sin, cos, data, j * width); grid.pole = true; }
       for (let i = 0, k = j * width; i < width; i++, k++) {
         let v = MISSING;
         if (past) { if (edge) v = data[k]; }
@@ -286,6 +288,21 @@ export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => 
   };
   const shore = (from: number, to: number) => { if (dLat * 111195 <= CLOSE_CELL) { shoal(data, width, height, from, to); grid.shores = true; } };
   return { grid, rows, shore };
+}
+
+/**
+ * (D2001) Near a pole a cell is far narrower than it is tall, and there a metre more or less from one to the next, which is all
+ * a whole number can say, reads as a slope: dots all over the level ice. In the heights of a grid's texture (`level`, metres
+ * as floats) the rows past the tiles' end are evened along themselves, over as many cells as are together as wide as one is tall.
+ */
+export function evenRows(level: Float32Array, grid: DetailGrid): void {
+  const { width, height, north, dLat, dLon } = grid, sum = new Float64Array(width + 1);
+  for (let j = 0; j < height; j++) {
+    const lat = north - (j + 0.5) * dLat, r = Math.round(Math.min(width, dLat / (2 * dLon * Math.cos((lat * Math.PI) / 180))));
+    if (Math.abs(lat) <= 85 || r < 1) continue;
+    for (let i = 0, o = j * width; i < width; i++, o++) sum[i + 1] = sum[i] + level[o];
+    for (let i = 0, o = j * width; i < width; i++, o++) { const a = Math.max(0, i - r), b = Math.min(width, i + r + 1); level[o] = (sum[b] - sum[a]) / (b - a); }
+  }
 }
 
 /** The grid of a need's region, whole (see `detailBuilder`). */

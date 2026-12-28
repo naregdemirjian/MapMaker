@@ -405,17 +405,16 @@ export function shoal(data: Int16Array, width: number, height: number, from = 0,
   for (let k = 0; k < near.length; k++) { const v = near[k], h = data[o0 + k]; if (v && h < 0 && h !== MISSING && (h & 1) === 1) data[o0 + k] = Math.min(-1, whole(h * SHOAL[v - 1])) | 1; }
 }
 
-/** Cells from land within which the light knows a shore (markShores): all of it up to the first, then two steps less. */
-const NEAR = [5, 8, 11];
+/** Cells from land within which the light knows a shore (markShores): all of it up to the first, then less from cell to cell to nothing at the second; of cells finer than FINE metres so many more. */
+const NEAR = [5, 12], FINE = 38;
 /**
  * How near the shore is, for the light on the water (terrain-gl.ts, "near"): the floor's rise in the last cells before
  * it is made (shoal) and is not to be lit as its shape. In the heights of a finished grid's texture (`level`, metres as
  * floats, cell for cell its `data`) the water known as such stands three quarters of a metre higher by a shore, then
- * half, then a quarter (from 512 m down, where half floats hold no quarters, half a metre or nothing; from 1,024 m
- * nothing), and only that is no whole number: the depth is the whole number below it.
+ * less and less, and only that is no whole number: the depth is the whole number below it. `cell`: how tall a cell is, in metres.
  */
-export function markShores(level: Float32Array, data: Int16Array, width: number, height: number): void {
-  const far = NEAR[2] + 1, d = new Uint8Array(width * height).fill(far);
+export function markShores(level: Float32Array, data: Int16Array, width: number, height: number, cell = FINE): void {
+  const [full, far] = NEAR.map((n) => Math.min(250, Math.round(n * Math.max(1, FINE / cell)))), d = new Uint8Array(width * height).fill(far);
   // (How many cells to the nearest of land, across corners too: down the grid, then up it.)
   for (let j = 0, o = 0; j < height; j++) for (let i = 0; i < width; i++, o++) {
     if (data[o] >= 1) { d[o] = 0; continue; }
@@ -429,6 +428,14 @@ export function markShores(level: Float32Array, data: Int16Array, width: number,
     if (j < height - 1) { const u = o + width; if (d[u] < v) v = d[u]; if (i > 0 && d[u - 1] < v) v = d[u - 1]; if (i < width - 1 && d[u + 1] < v) v = d[u + 1]; }
     if (v + 1 < d[o]) d[o] = v + 1;
     const h = data[o], n = d[o];
-    if (n < far && h < 0 && (h & 1) === 1 && h > -1024) level[o] = h + (h > -512 ? (n <= NEAR[0] ? 0.75 : n <= NEAR[1] ? 0.5 : 0.25) : n <= NEAR[1] ? 0.5 : 0);
+    if (n < far && h < 0 && (h & 1) === 1) level[o] = h + 0.75 * Math.min(1, (far - n) / (far - full));
+  }
+}
+
+/** The same as half floats hold it, for a graphics chip that has no more (eleven bits: quarters of a metre down to 512 m, halves to 1,024 m): always downward, or a depth would become the next. */
+export function coarseMarks(level: Float32Array): void {
+  for (let o = 0; o < level.length; o++) {
+    const h = level[o], parts = h > -512 ? 4 : h > -1024 ? 2 : 1;
+    if (h < 0) level[o] = Math.floor(h * parts) / parts;
   }
 }

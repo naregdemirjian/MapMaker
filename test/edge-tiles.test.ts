@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { decodeTerrain, type ElevationGrid } from '../src/terrain/grid.ts';
 import { BLOCKS_X, BLOCKS_Y, NO_MENDS, readSeaMends, type SeaMends } from '../src/terrain/sea-mends.ts';
-import { beyondRow, between, coarseOf, composeTile, filesOf, landBy, markShores, MISSING, shoal, southCoast, trueLand, usesOld, type EdgeData, type Heights, type SouthCoast, type TileParts } from '../src/terrain/edge-tiles.ts';
+import { beyondRow, between, coarseMarks, coarseOf, composeTile, filesOf, landBy, markShores, MISSING, shoal, southCoast, trueLand, usesOld, type EdgeData, type Heights, type SouthCoast, type TileParts } from '../src/terrain/edge-tiles.ts';
 import { tileXY } from '../src/terrain/detail.ts';
 
 const N = 256, even = (h: number) => (h & 1) === 0;
@@ -142,13 +142,18 @@ test('between the pixels water counts as 0 m beside land, and the sea keeps its 
 });
 
 test('for the light the texture\'s heights say how near a shore is, in what they stand above the depth; low land and coarser numbers say nothing', () => {
-  const row = (depth: number) => { const d = new Int16Array(3 * 16).fill(depth), level = new Float32Array(48); d[16 + 1] = 7; level.set(d); markShores(level, d, 16, 3); return Array.from(level.subarray(16, 32), (h, i) => h - d[16 + i]); };
-  const q = 0.75, h = 0.5, z = 0.25;
-  assert.deepEqual(row(-31), [q, 0, q, q, q, q, q, h, h, h, z, z, z, 0, 0, 0]);
-  assert.deepEqual(row(-701), [h, 0, h, h, h, h, h, h, h, h, 0, 0, 0, 0, 0, 0], 'half floats hold no quarters there');
-  assert.deepEqual(row(-1501), Array(16).fill(0));
+  const row = (depth: number, cell?: number) => { const d = new Int16Array(3 * 16).fill(depth), level = new Float32Array(48); d[16 + 1] = 7; level.set(d); markShores(level, d, 16, 3, cell); return Array.from(level.subarray(16, 32), (h, i) => h - d[16 + i]); };
+  const q = 0.75, says = (a: number[], b: number[], why?: string) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 1e-3), `${why}: ${a}`);
+  const fades = (full: number, n: number) => Array.from({ length: n }, (_, k) => (q * (full - 1 - k)) / full);
+  says(row(-31), [q, 0, q, q, q, q, q, ...fades(7, 6), 0, 0, 0], 'less from cell to cell');
+  says(row(-31, 130), row(-31), 'over as many cells where they are wider');
+  says(row(-31, 19), [q, 0, ...Array(10).fill(q), ...fades(14, 4)], 'over twice as many of half the size');
+  says(row(-7001), row(-31), 'at any depth');
   assert.deepEqual(row(-32), Array(16).fill(0), 'what may be low land');
-  assert.ok([-1, -31, -511, -701].every((v) => Math.floor(v + q) === v), 'the depth is the whole number below');
+  assert.ok([-1, -31, -511, -7001].every((v) => Math.floor(v + q) === v), 'the depth is the whole number below');
+  const held = Float32Array.from([12, -30, -30.25, -30.4, -700.25, -700.6, -1500.3]);
+  coarseMarks(held);
+  assert.deepEqual([...held], [12, -30, -30.25, -30.5, -700.5, -701, -1501], 'as half floats hold them, never the next depth');
 });
 
 test('beyond the tiles\' last row: the sea floor in the north, the ice in the south; not had without the files', () => {
