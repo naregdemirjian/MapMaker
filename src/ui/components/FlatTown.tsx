@@ -141,7 +141,7 @@ function MainRoads({ t, more, all }: { t: Town; more: boolean; all: boolean }) {
   };
   const set = (f: LayoutField, v: number) => l && changePlan({ layout: { ...l, numbers: { ...l.numbers, [f.key]: Math.max(f.min, Math.min(f.max, v)) } } }, `Main roads: ${f.label}`);
   // (The green in the middle of a sector is the Layout tool's; the few that say most first.)
-  const fields = (kind?.fields ?? []).filter((f) => f.key !== 'green'), few = fields.slice(0, 2), shown = more ? fields : few, lot = l && (l.id === 'grown' || l.id === 'rings' || (l.id === 'shore' && N.cross > 0) || (N.bends ?? 0) > 0 || (l.id === 'grid' && N.across > 0));
+  const fields = (kind?.fields ?? []).filter((f) => f.key !== 'green'), few = fields.filter((f) => !f.check && !/^(wide|turn|bends)/.test(f.key)).slice(0, 3), shown = more ? fields : few, lot = l && (l.id === 'grown' || l.id === 'rings' || (l.id === 'shore' && N.cross > 0) || (N.bends ?? 0) > 0 || (l.id === 'grid' && N.across > 0));
   return <>
     <label className="town-line wide" title={kind ? `${kind.hint}\nAs in ${kind.cities}.` : 'The wide roads through the whole city'}><span>Main roads</span><select value={l?.id ?? t.mains} onChange={(e) => pick(e.target.value)} data-testid="town-mains">
       {MAINS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}

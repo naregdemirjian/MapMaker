@@ -65,8 +65,19 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `src/ui/components/FlatTown.tsx` (the panel), small hooks in `flat-tool.ts`; the plan, without the interface, in
   `src/domain/flat-town-ways.ts`, `flat-town-parts.ts`, `flat-town-plan.ts`; tests `test/flat-town-plan.test.ts`; the
   script of the user's actions `kit/t2.mjs`, its pictures `trials/T2/`. **Faults seen, not mended**: the list at the
-  end of D8033 to D8037 (steep streets on hills, T-ends across parts, stubs at the open edge, no quay). **Next in the
-  plan's order**: T6 (main roads for whole cities, building in the background), then T5, T4 (the ground made fit), T7.
+  end of D8033 to D8037 (steep streets on hills, T-ends across parts, stubs at the open edge, no quay).
+  **Step T6 (whole modern cities) under way since 28 December** (D8038 to D8043). **Works**: "Main roads" in the Town
+  tool: to the centre, crossing, none, or one of Layout's six with its own numbers, laid over the real ground with bridges
+  and sketched before Build; they cut the city into quarters, each built from its own seed; with a layout, or over 200
+  km², quarters are built in the background by side threads while the map stays in use (Pause, Stop, "Build the rest"),
+  the whole build one Undo; one quarter alone again (the hand "Quarter"); what is to come shows from afar as a tint;
+  before a large build it says about how many buildings, how long, how large the project; it stops short of a project
+  too large to open. A city 42 km across (1.3 million buildings) took a minute. Code: `src/domain/flat-town-city.ts`
+  (roads and quarters), `flat-town-job.ts` (one quarter), `flat-town-line.ts` (the line, what is remembered),
+  `flat-town-far.ts`, `flat-town-worker.ts` (the side thread), `src/ui/flat-city-tool.ts`; one step of Undo that grows:
+  `db.ts`, `store.ts` (D8041); tests `test/flat-town-city.test.ts`, `test/growing-step.test.ts`; scripts `kit/t6.mjs`,
+  `t6-stops.mjs`, `t6-node.mts`, `t6-same.mts`. **Half done**: the run at 100 km, pictures, entries, joining.
+  **Next in the plan's order**: T5, then T4 (the ground made fit), T7.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's

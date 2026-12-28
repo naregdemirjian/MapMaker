@@ -1,7 +1,8 @@
 // City maps (flat maps with the city tools, D387 to D430), end to end in the interface: a city map made, a street
 // and a building drawn by hand, a layout, a fill, a strip and a site, undo, a skyline with the heights seen and the
 // map tilted, years, Find, the side view, the files for other software (whole and the part in view), a city
-// kept by the square, seen from far and near and dragged, and a city painted with the Town tool. Run after building:
+// kept by the square, seen from far and near and dragged, a city painted with the Town tool, and a whole city built in
+// quarters in the background. Run after building:
 //   node --disable-warning=ExperimentalWarning e2e/city-maps.e2e.ts
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -768,6 +769,52 @@ try {
     await page.keyboard.press('Control+z');
     await until('the roll before back', marks, (m) => m.p2 === again.p2);
     await h.screenshot('town-built');
+    await h.saved();
+  });
+
+  await step('Town: main roads for a whole city by a layout, its quarters built in the background as one step of Undo; one quarter again leaves everything else as it was', async () => {
+    await page.getByTestId('dock-tab-maps').click();
+    await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-city').check();
+    await page.getByTestId('new-map-name').fill('Whole city');
+    await page.getByTestId('new-map-width').fill('9');
+    await page.getByTestId('new-map-height').fill('6');
+    await page.getByTestId('new-map-create').click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId)?.name === 'Whole city'; });
+    await page.getByTestId('build-town').click();
+    await frames();
+    const ready = () => until('the main roads laid', () => page.getByTestId('town-sketch').innerText(), (v) => /quarters? to build/.test(v), 30000);
+    const built = () => until('all of it built', () => page.getByTestId('town-build').innerText().catch(() => ''), (v) => /All built/.test(v), 60000);
+    const outside = (q: string) => page.evaluate((k) => { const m = (window as any).__mapmaker, s = m.store, l: string[] = []; m.bench.flat.eachThing(s.world, s.spaceId, (t: any) => { if (t.props.q !== k) l.push(JSON.stringify([t.kind, t.props, t.geom])); }); return l.sort().join('\n'); }, q);
+    await page.getByTestId('town-size').fill('150');
+    await drag(-1200, 0, 1200, 0);
+    await page.getByTestId('town-mains').selectOption('rings');
+    assert.equal(await page.getByTestId('town-road-spokes').count(), 1, 'the layout\'s own numbers are there');
+    await ready();
+    assert.equal((await counts()).all, 0, 'nothing on the map before Build');
+    await h.screenshot('town-layout-sketched');
+    await mouseOff();
+    await page.keyboard.press('Enter');
+    await built();
+    const all = (await counts()).all;
+    assert.ok(all > 2000, `the city stands (${all} things)`);
+    await undoIs(/Build/);
+    await page.getByTestId('town-hand-quarter').click();
+    const p = await at(700, 300);
+    await page.mouse.click(p[0], p[1]);
+    await until('a quarter in hand', () => page.getByTestId('town-quarter').count(), (n) => n === 1);
+    const q = await page.evaluate(() => (window as any).__mapmaker.store.flatTool.town.quarter as string), was = await outside(q);
+    await page.getByTestId('town-quarter-another').click();
+    await until('the build begun or done', undoSays, (v) => /Build/.test(v));
+    await built();
+    await h.saved();
+    assert.equal(await outside(q) === was, true, 'everything outside the quarter is the very same');
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+z');
+    await until('one Undo takes the whole city back', async () => (await counts()).all, (n) => n === 0);
+    await page.keyboard.press('Control+Shift+z');
+    await until('Redo gives it again', async () => (await counts()).all, (n) => n === all);
+    await h.screenshot('town-layout-built');
     await h.saved();
   });
 

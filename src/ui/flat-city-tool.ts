@@ -241,7 +241,8 @@ function pump(b: Build): void {
   }
   const end = (b.stopping || !b.line.waiting) && !b.doing;
   if (store.betweenSteps && b.saving < 4) {
-    const squares = b.line.ready(performance.now(), 2.5e6, end);
+    // (Held or at its end, what is made goes on the map at once; else a square waits a little for all its quarters.)
+    const squares = b.line.ready(performance.now(), 2.5e6, end || (b.paused && !b.doing));
     if (squares.length || b.line.bare) {
       let grown = 0;
       store.execute((x) => { const r = b.line.step(x, squares); for (const d of r.diffs) if (d.table === 'flat_chunk') grown += (d.after ? lettersOf(d.after as FlatChunkRow) : 0) - (d.before ? lettersOf(d.before as FlatChunkRow) : 0); return { ...r, grows: b.grows }; });
@@ -291,6 +292,16 @@ function roadsOf(frame: CityFrame): Map<number, Path2D> {
   }
   return m;
 }
+/** Of a city that stands: the quarters to be built (again), as one shape. */
+let todoKept: { s: CityState; p: Path2D } | null = null;
+function todoOf(s: CityState): Path2D {
+  if (todoKept?.s !== s) {
+    const p = new Path2D();
+    for (const { ring: g } of s.todo) { for (let i = 0; i < g.length; i += 2) if (i) p.lineTo(g[i], g[i + 1]); else p.moveTo(g[i], g[i + 1]); p.closePath(); }
+    todoKept = { s, p };
+  }
+  return todoKept.p;
+}
 /** The quarter at a place. */
 export const quarterAt = (c: CityNow | null, x: number, y: number): Quarter | null => c?.frame?.quarters.find((q) => pointInRing(q.ring, x, y)) ?? null;
 /** The main roads as a sketch, the quarters being built, the one in hand. */
@@ -300,6 +311,9 @@ export function drawCity(ctx: CanvasRenderingContext2D, view: View, c: CityNow, 
   ctx.save();
   ctx.transform((e[0] - o[0]) / 1000, (e[1] - o[1]) / 1000, (n[0] - o[0]) / 1000, (n[1] - o[1]) / 1000, o[0], o[1]);
   const ring = (rings: Rings) => { ctx.beginPath(); for (const g of rings) { for (let i = 0; i < g.length; i += 2) if (i) ctx.lineTo(g[i], g[i + 1]); else ctx.moveTo(g[i], g[i + 1]); ctx.closePath(); } };
+  // (A street moved, a part repainted, the ground changed: those of its quarters that Build would build again are marked.)
+  const s = !build && cityState(c);
+  if (s && s.built && s.todo.length) { ctx.globalAlpha = 0.16; ctx.fillStyle = ink; ctx.fill(todoOf(s)); ctx.globalAlpha = 1; }
   ctx.strokeStyle = ink;
   for (const [width, p] of roadsOf(frame)) { ctx.lineWidth = Math.max(width >= 18 ? 3 : 1.7, 0.8 * width * k) / k; ctx.stroke(p); }
   if (build && build.town === c.t.id && build.space === c.space) { const now = build.line.now; if (now.length) { ring(now.map((q) => q.ring)); ctx.fillStyle = 'rgba(26,115,232,0.16)'; ctx.fill(); } }
