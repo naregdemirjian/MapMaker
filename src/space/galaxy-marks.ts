@@ -214,9 +214,9 @@ const PLANETARY = /\b(Ring|Helix|Cat's Eye) Nebula\b/;
  * A place by the symbol star atlases give its kind, `r` pixels across from its middle: the Sun a ring with a dot,
  * black holes dark rings, nebulae squares, planetary nebulae rings with four rays, open clusters dotted rings,
  * globular clusters crossed rings, the remains of supernovae bursts of rays, pulsars beams, stars four-pointed,
- * galaxies ellipses; star systems small points (`strength`: how plain these are, 0 to 1).
+ * galaxies ellipses; star systems small points (`strength`: how plain these are, 0 to 1; `onLight`: on a light sky).
  */
-export function placeMark(ctx: CanvasRenderingContext2D, kind: string, name: string, x: number, y: number, r: number, colour: string, u: number, strength = 1): void {
+export function placeMark(ctx: CanvasRenderingContext2D, kind: string, name: string, x: number, y: number, r: number, colour: string, u: number, strength = 1, onLight = false): void {
   const lw = Math.max(0.8, 1.25 * u);
   ctx.save();
   ctx.lineWidth = lw;
@@ -289,9 +289,11 @@ export function placeMark(ctx: CanvasRenderingContext2D, kind: string, name: str
       ctx.globalAlpha = 0.2; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
       break;
     case 'star system':
-      // (Small and light, a faint shadow round it: hundreds of them must not cloud the galaxy.)
-      ctx.globalAlpha = strength; ctx.fillStyle = 'rgba(0,0,0,0.28)'; circle(r + Math.max(0.6, 0.8 * u)); ctx.fill();
-      ctx.globalAlpha = 0.85 * strength; ctx.fillStyle = colour; circle(r); ctx.fill();
+      // (Small and light, a faint shadow round it: hundreds of them must not cloud the galaxy. D3038: a quiet one is a point of light and only adds to what lies behind it: pale and half seen
+      // through, with its shadow, it was darker than a galaxy's bright heart, a grey speck. From half strength on the plain dot comes in, whole at full strength. On a light sky added light would not be seen: there it is the dot always.)
+      { const k = onLight ? 1 : Math.min(1, Math.max(0, 2 * strength - 1)), plain = k * k * (3 - 2 * k);
+        if (plain < 1) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * strength * (1 - plain); ctx.fillStyle = colour; circle(0.85 * r); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+        if (plain > 0) { ctx.globalAlpha = strength * plain; ctx.fillStyle = 'rgba(0,0,0,0.28)'; circle(r + Math.max(0.6, 0.8 * u)); ctx.fill(); ctx.globalAlpha = 0.85 * strength * plain; ctx.fillStyle = colour; circle(r); ctx.fill(); } }
       break;
     default:
       circle(r); ctx.stroke();

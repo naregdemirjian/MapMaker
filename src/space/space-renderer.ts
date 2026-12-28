@@ -286,7 +286,7 @@ export class SpaceRenderer {
       }
     }
     // (As photographed, D191: the light comes from the Sun as drawn, out of the picture too, D5001: once it had left it, every planet was lit from the left.)
-    const plain = atlas?.clear && !atlas.pick ? systemsPlain(view, cat.radiusLy, placed.reduce((n, p) => n + (p.s.minor ? 1 : 0), 0)) : 1;
+    const plain = atlas?.clear && !atlas.pick ? systemsPlain(view, cat.radiusLy, placed.reduce((n, p) => n + (p.s.minor ? 1 : 0), 0)) : 1, onLight = galaxyAlpha(look, false);
     const sun = look.photo ? cat.byId.get(0) : undefined, sunAt = sun?.size ? view.project([sun.x, sun.y, sun.z]) : null;
     for (const { s, x, y, k, truly } of placed) {
       // (Planets and moons keep their sizes; a star's size follows its brightness as much as the look says.)
@@ -310,7 +310,7 @@ export class SpaceRenderer {
       const flicker = flickerOf(look, o.seconds, s.id);
       // (The Sun seen as a star, D217: a blazing point of light with rays.)
       // (A galaxy map as an atlas, D434: each place by its kind's symbol, star systems as small points.)
-      if (atlas) { const kind = s.kind ?? 'star system'; r = (s.minor ? 1.2 : s.id === 0 ? 4.8 : 4.3) * u * Math.min(1.6, grow); placeMark(ctx, kind, s.name, x, y, r, s.minor && held && look.colours === 'owner' ? held.color : ATLAS_COLOURS[kind] ?? '#ffffff', u, held || s.id === o.selected ? 1 : plain); }
+      if (atlas) { const kind = s.kind ?? 'star system'; r = (s.minor ? 1.2 : s.id === 0 ? 4.8 : 4.3) * u * Math.min(1.6, grow); placeMark(ctx, kind, s.name, x, y, r, s.minor && held && look.colours === 'owner' ? held.color : ATLAS_COLOURS[kind] ?? '#ffffff', u, held || s.id === o.selected ? 1 : plain, onLight); }
       else if (s.id === 0 && s.size && look.sunAsStar) { r = this.sunStar(ctx, x, y, look, u, flicker); }
       else if (!(photo && this.photoBody(ctx, s.id, x, y, pictured, sunAt && [sunAt[0], sunAt[1]], look, !!o.live))) this.star(ctx, x, y, r, colour, look, weight, flicker, u);
       if (o.planets?.has(s.id)) { ctx.strokeStyle = 'rgba(120,220,200,0.7)'; ctx.lineWidth = Math.max(0.8, 1.1 * u); ctx.setLineDash([2 * u, 2 * u]); ctx.beginPath(); ctx.arc(x, y, r + 4.5 * u, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }

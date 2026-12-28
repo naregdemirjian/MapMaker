@@ -3,6 +3,12 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3038 (28 December 2026): a galaxy's star systems are points of light where they crowd, no grey specks
+
+**Why.** Seen while judging the round heart (D3037): over the bright parts of a galaxy the map's small dots for star systems stood as grey rings, like dirt (known since 6c for round galaxies; plainest on a Retina screen). **Cause.** Where they crowd they are drawn half seen through (`systemsPlain`, D3015): a pale blue dot of 13 % over a shadow of 4 % is *darker* than a bright heart. **What** (`placeMark`, `galaxy-marks.ts`). A quiet one only adds its light to what lies behind it; from half strength on the dot with its shadow comes in, and at full strength (close in, the Star systems tool in hand, one that is chosen or belongs to a realm) it is what it was, to the letter; on a light sky too, where added light would not be seen. Every galaxy of the new look, moving and at rest, in the app and in what it exports.
+
+**Judged** (`d3038-1-points-of-light.jpg`): over five finished galaxies at three strengths and both kinds of screen; in the app an own galaxy along its bar and from above, 1,916 x 1,118. **Tried, not kept**: smaller and brighter points (white specks everywhere). The Milky Way too. **Checked.** Types, a test (`galaxy6-first-view.test.ts`), the galaxies' tests, the build.
+
 ## D3037 (28 December 2026): from the side the heart is one round body, no dark notch over it
 
 **Why.** The user, 28 December: "You need to bring it back, and if it's quick, then improve it even more ... the appearance is the number 1 priority" (D3034). The plainest fault left in a whole galaxy, seen from low down: with the bar pointing at the viewer a dark notch stood over and under the heart, light to both sides of it; in *Big middle* from every side, like a butterfly.
@@ -15,7 +21,7 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 
 **Tried, not kept.** The round layer raised as the bright one is, by the *Boxy* dial (a thin upright spike over the peanut's heart, seen along its bar); the raising left out where there is a bar (no peanut). The heart's own light at its own depth in the mean: a faint darker line over the middle of *Big middle*, 4 % deep.
 
-**Checked.** Types, the galaxies' tests (`test/galaxy6-heart.test.ts`: along the bar the light only falls away from the heart; by the one mean depth it does not), the build; in the app itself an own galaxy along its bar and from above, finished, 1,916 x 1,118. `MADE` is 4: finished galaxies kept on a computer are made anew once.
+**Checked.** Types, the galaxies' tests (`test/galaxy6-heart.test.ts`: along the bar the light only falls away from the heart; by the one mean depth it does not), the build; in the app itself an own galaxy along its bar and from above, finished, 1,916 x 1,118; all 2,912 tests, with the moving view's work joined; on Apple's graphics, moving and finished (GitHub's Mac, run 52223822113), looked at closely: right. `MADE` is 4: finished galaxies kept on a computer are made anew once.
 
 ## D3036 (28 December 2026): no galaxy stays coarse for ever: one hiccup no longer cuts the finishing into millions of slices
 
