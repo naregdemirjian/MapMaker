@@ -45,10 +45,14 @@ const BARE = `Sheet made(vec2 p, float h) {
 Sheet dusty(vec2 p, float h) {`;
 /** Seven places on a ray's way (as KNOTS has four), at so many heights over the plane and under it: by how much of its smooth light it has met at each, that light is known all along it. */
 const PLACES = `
-const float HIGH = 0.3;
+const float HIGH = 0.3; float g_at;          // (g_at: where it goes through the plane)
 void places(vec3 o, vec3 d, out vec4 one, out vec3 two) {
   float a = max(dot(d.xy, d.xy), 1e-3), c = -dot(o.xy, d.xy) / a; vec2 p = o.xy + c * d.xy, ends = c + sqrt(max(361.0 - dot(p, p), 1.0) / a) * vec2(-1.0, 1.0);
-  float z = (d.z < 0.0 ? -1.0 : 1.0) * max(abs(d.z), 1e-4), w = min(1.0 / abs(z), (ends.y - ends.x) / (2.0 * HIGH)), at = -o.z / z; float up = min(abs(d.z) * 16.0, 1.0); for (int i = 0; i < 2; i++) at = (up * plane(o.xy + clamp(at, ends.x, ends.y) * d.xy) - o.z) / z; at = clamp(at, ends.x + HIGH * w, ends.y - HIGH * w); one = at + w * vec4(-HIGH, -0.09, -0.028, 0.0); two = at + w * vec3(0.028, 0.09, HIGH);
+  float z = (d.z < 0.0 ? -1.0 : 1.0) * max(abs(d.z), 1e-4), w = min(1.0 / abs(z), (ends.y - ends.x) / (2.0 * HIGH)), at = -o.z / z; float up = min(abs(d.z) * 16.0, 1.0); for (int i = 0; i < 2; i++) at = (up * plane(o.xy + clamp(at, ends.x, ends.y) * d.xy) - o.z) / z; at = clamp(at, ends.x + HIGH * w, ends.y - HIGH * w); one = at + w * vec4(-HIGH, -0.09, -0.028, 0.0); two = at + w * vec3(0.028, 0.09, HIGH); g_at = at;
+  // (a flat ray that passes over the middle, or under it, meets most of its light there, far from the plane: two of the places stand about that one, or the dust before it would dim nothing of it)
+  float over = (at - c) / w, s = smoothstep(0.1, HIGH, abs(over)) * (1.0 - smoothstep(0.2, 0.42, abs(d.z))); if (s <= 0.0) return; const vec2 mid = vec2(-1.0, 1.0);
+  if (over > 0.0) { one = mix(one, vec4(c + mid, at + w * vec2(-0.12, -0.028)), s); two = mix(two, at + w * vec3(0.0, 0.028, 0.12), s); }
+  else { one = mix(one, at + w * vec4(-0.12, -0.028, 0.0, 0.028), s); two = mix(two, vec3(at + w * 0.12, c + mid), s); }
 }
 `;
 /**
@@ -159,7 +163,7 @@ layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_first; la
 ${SPACE}${PLACES}
 void main() {
   vec2 px = gl_FragCoord.xy - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = normalize(u_forward * u_focal + v), o = u_target + v * u_scale; ivec2 i = ivec2(gl_FragCoord.xy);
-  vec4 k1; vec3 k2; places(o, d, k1, k2); vec2 p = o.xy + k1.w * d.xy, b = off(p) ? vec2(0.0, 0.1) :
+  vec4 k1; vec3 k2; places(o, d, k1, k2); vec2 p = o.xy + g_at * d.xy, b = off(p) ? vec2(0.0, 0.1) :
 #ifdef CLOSE
     textureLod(u_wide, onMap(p), 0.0).yz * u_unit;
 #else
@@ -259,7 +263,7 @@ export const LIT_FS = changed(RAYS_FS, ['layout(location = 0) out vec4 o_light; 
   ['  o_light = vec4(0.0); o_through = vec4(1.0);', '  vec4 o_light = vec4(0.0);'], ['  float b = dot(o, d), c = b * b', `  ${Array.from({ length: 8 }, (_, i) => `o_lit[${i}] = `).join('')}o_light;\n  float b = dot(o, d), c = b * b`],
   ['  vec3 T = vec3(1.0), Y = vec3(0.0),', '  vec4 met1; vec3 met2; places(o, d, met1, met2); mat4 A1 = mat4(0.0); mat3x4 A2 = mat3x4(0.0);\n  vec3 T = vec3(1.0), Y = vec3(0.0),'], ['    L += W * j;', '    vec3 had = L + Y, young = Y; L += W * j;'],
   ['    T = k0; t += ds; p = q;', '    { vec4 J = vec4(L + Y - had, dot(Y - young, vec3(1.0 / 3.0))); A1 += outerProduct(J, clamp((met1 - t) / ds, 0.0, 1.0)); A2 += outerProduct(J, clamp((met2 - t) / ds, 0.0, 1.0)); } T = k0; t += ds; p = q;'],
-  ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);', `  vec4 all = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); if (nought(all) || nought(A1[0] + A1[1]) || nought(A1[2] + A1[3]) || nought(A2[0] + A2[1]) || nought(A2[2])) return;\n  ${[0, 1, 2, 3].map((i) => `o_lit[${i}] = A1[${i}];`).join(' ')} ${[0, 1, 2].map((i) => `o_lit[${i + 4}] = A2[${i}];`).join(' ')} o_lit[7] = all; { vec2 x = o.xy + met1.w * d.xy; o_lit[0].a = dot(thin(x, d.xy / max(abs(d.z), 0.05)), vec3(1.0 / 3.0)); if (nought(o_lit[0])) o_lit[0].a = 0.0; }`]);
+  ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);', `  vec4 all = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); if (nought(all) || nought(A1[0] + A1[1]) || nought(A1[2] + A1[3]) || nought(A2[0] + A2[1]) || nought(A2[2])) return;\n  ${[0, 1, 2, 3].map((i) => `o_lit[${i}] = A1[${i}];`).join(' ')} ${[0, 1, 2].map((i) => `o_lit[${i + 4}] = A2[${i}];`).join(' ')} o_lit[7] = all; { vec2 x = o.xy + g_at * d.xy; o_lit[0].a = dot(thin(x, d.xy / max(abs(d.z), 0.05)), vec3(1.0 / 3.0)); if (nought(o_lit[0])) o_lit[0].a = 0.0; }`]);
 /**
  * From the side: a ray through the dust alone, many of them, close to one another: step by step as one at rest goes, the smooth light looked up between the few of LIT_FS (u_lay: where among them a pixel lies). Its light (its last
  * number: the young stars' share), what is left of the light behind it all (its last: all the dust on its way), how much dust it had met by four places and by four more between them (KNOTS). u_pixel: how wide a pixel of the view is.
@@ -274,6 +278,9 @@ ${SPACE}${cut(RAYS_FS, '#ifdef TINTED\n// (D3023)', '// the mean of the stars\' 
 uniform float u_slab;
 #endif
 vec4 grey(vec3 x) { return vec4(x, dot(x, vec3(1.0 / 3.0))); }
+// (how much of the light between two places a ray has met by so far between them: not evenly much all the way, but the more, the nearer to where it stands closer)
+vec4 lean(vec4 r, vec4 k) { return r + k * r * (1.0 - r); }
+vec2 lean(vec2 r, vec2 k) { return r + k * r * (1.0 - r); }
 void main() {
   vec2 px = gl_FragCoord.xy - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = u_forward * u_focal + v, o = u_target + v * u_scale; float far = length(d); d /= far;
   vec2 lay = gl_FragCoord.xy * u_lay.xy + u_lay.zw;
@@ -293,12 +300,14 @@ void main() {
   vec4 k1; vec3 k2; places(o, d, k1, k2); vec4 c0 = lit(0); float had = c0.a; c0.a = 0.0; vec4 c1 = lit(1), c2 = lit(2), c3 = lit(3), c4 = lit(4), c5 = lit(5), c6 = lit(6); mat4 D1 = mat4(c1 - c0, c2 - c1, c3 - c2, c4 - c3); mat2x4 D2 = mat2x4(c5 - c4, c6 - c5); vec4 n1 = 1.0 / max(vec4(k1.yzw, k2.x) - k1, 1e-3); vec2 n2 = 1.0 / max(k2.yz - k2.xy, 1e-3);
   vec3 eo = vec3(o.xy, o.z / 0.75), ed = vec3(d.xy, d.z / 0.75); float el = length(ed), te = -dot(eo, ed) / (el * el), ef = dot(eo, eo) - te * te * el * el; bool heart = ef < 16.0 * u_old.w * u_old.w; vec4 es = u_old.w * vec4(1.0, 0.3333, 0.1111, 0.037), ew = es * es + 0.2 * u_pixel * u_pixel, eh = vec4(0.675, 0.225, 0.075, 0.025) * exp(-0.5 * ef / ew) / (4.712389 * ew * el), en = 0.70710678 * el / sqrt(ew);
   if (t >= t1) { if (heart) o_light.rgb += dot(eh, vec4(1.0)) * u_heart; return; }
-  vec3 thinly = thinner(o.xy + k1.w * d.xy, d, had) / max(all.a, 1e-9);
+  vec3 thinly = thinner(o.xy + g_at * d.xy, d, had) / max(all.a, 1e-9);
 #ifdef TINTED
-  thinly *= tinted(o.xy + k1.w * d.xy, 0.0, 1.0);
+  thinly *= tinted(o.xy + g_at * d.xy, 0.0, 1.0);
 #endif
   mat4 M = mat4(1.0); M[3] = vec4(thinly, 1.0 + dot(thinly, vec3(1.0 / 3.0))); all = M * all; c0 = M * c0; c6 = M * c6; D1 = M * D1; D2[0] = M * D2[0]; D2[1] = M * D2[1]; o_light = all;
-  vec4 r1 = clamp((t - k1) * n1, 0.0, 1.0), x1 = 0.5 * area((t - te) * en); vec2 r2 = clamp((t - k2.xy) * n2, 0.0, 1.0); vec4 L = c0 + D1 * r1 + D2 * r2; if (heart) L.rgb += dot(eh, 0.5 + x1) * u_heart;
+  const vec4 sum = vec4(1.0, 1.0, 1.0, 0.0); vec4 m1 = max((sum * D1) * n1, 1e-12); vec2 m2 = max((sum * D2) * n2, 1e-12); vec4 g0 = sqrt(m1 * vec4(max(dot(sum, c0) * n1.x, 1e-12), m1.xyz)); vec3 g1 = sqrt(vec3(m1.w, m2) * vec3(m2, max(dot(sum, all - c6) * n2.y, 1e-12)));
+  vec4 e1 = vec4(g0.yzw, g1.x), K1 = (g0 - e1) / (g0 + e1); vec2 K2 = (g1.xy - g1.yz) / (g1.xy + g1.yz);
+  vec4 r1 = lean(clamp((t - k1) * n1, 0.0, 1.0), K1), x1 = 0.5 * area((t - te) * en); vec2 r2 = lean(clamp((t - k2.xy) * n2, 0.0, 1.0), K2); vec4 L = c0 + D1 * r1 + D2 * r2; if (heart) L.rgb += dot(eh, 0.5 + x1) * u_heart;
   // (each pixel's steps a little longer or shorter, by a lot spread evenly over its neighbours: with all alike a row of level rays has light and dark streaks)
   float lot = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec3 T = vec3(1.0), P = vec3(0.0), p = o + t * d; float tau = 0.0, w = plane(p.xy); vec4 before = vec4(0.0), between = before; vec2 ends; vec4 four = knots(o, d, ends), near = closer(four); Sheet a = sheet(p.xy, p.z); float e = p.z - a.z, e2 = p.z - a.z2;
 #ifdef LIFTED
@@ -330,7 +339,7 @@ void main() {
     const float fl = 1.0;
 #endif
 ${changed(cut(RAYS_FS, '    float s = 0.5 * (a.s + g.s); vec4 u = bell(', '    tau += rho * ds;'), ['vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, fl * u_deep.xyz));', 'vec4 u = vec4(bell(e, f, s));'], [THREADILY[0], '\n#ifdef THREADS\n    rho += raised(t + 0.5 * ds, over);\n#else\n    rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));\n#endif\n'])}
-    tau += rho * ds; before += rho * clamp(four - t, 0.0, ds); between += rho * clamp(near - t, 0.0, ds); vec3 k0 = exp(-max(tau, 0.0) * u_dust), W = 0.5 * (T + k0); t += ds; vec4 r = clamp((t - k1) * n1, 0.0, 1.0); vec2 r_ = clamp((t - k2.xy) * n2, 0.0, 1.0); L += grey(W) * (D1 * (r - r1) + D2 * (r_ - r2)); r1 = r; r2 = r_;
+    tau += rho * ds; before += rho * clamp(four - t, 0.0, ds); between += rho * clamp(near - t, 0.0, ds); vec3 k0 = exp(-max(tau, 0.0) * u_dust), W = 0.5 * (T + k0); t += ds; vec4 r = lean(clamp((t - k1) * n1, 0.0, 1.0), K1); vec2 r_ = lean(clamp((t - k2.xy) * n2, 0.0, 1.0), K2); L += grey(W) * (D1 * (r - r1) + D2 * (r_ - r2)); r1 = r; r2 = r_;
     if (heart) { vec4 x = 0.5 * area((t - te) * en); L.rgb += W * dot(eh, x - x1) * u_heart; x1 = x; }
 #ifdef TINTED
     W *= tinted(m.xy, A * B <= 0.0 ? 0.0 : min(abs(A), abs(B)), fl * u_old.x);
