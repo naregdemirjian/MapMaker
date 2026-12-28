@@ -11,7 +11,7 @@ import { lotOf, footOf, isSlab, guessHeight, roofFormOf, townRoof, sweepOf, insi
 import { buildingClass, ringArea } from '../src/domain/flat-things.ts';
 import { makeView, flatCamera } from '../src/render-engine/camera.ts';
 import { FlatPainter, planXform } from '../src/render-engine/flat-draw.ts';
-import { TownPainter, townStyle, rgbOf } from '../src/render-engine/flat-town-draw.ts';
+import { TownPainter, townStyle, rgbOf, drawSpecks } from '../src/render-engine/flat-town-draw.ts';
 import { PALETTES } from '../src/render-engine/flat-draw.ts';
 import { setPaintRegion } from '../src/render-engine/blocks.ts';
 
@@ -221,6 +221,32 @@ test('from far a town is a few pictures of how built it is, made again when a bu
     const again = made() - n0 - n;
     assert.ok(again >= 1 && again <= 4, `only those round it are made again (${again})`);
   }
+}));
+
+test('from 5 to 8 m a pixel every building of a far picture is drawn at its size, the high ones with a shadow', () => drawn(() => {
+  const st = townStyle(PALETTES.topographic, 'roofs'), rects: number[][] = [], n = noting(256, 256), a = 0.256, x = { a, e: 0, f: 256, R: 1 };
+  (n.c as unknown as { fillRect: unknown }).fillRect = (...r: number[]) => { rects.push(r); };
+  // Rows of houses 6 by 10 m, one of a metre, a tower 90 m high, one house outside the picture.
+  const at: number[] = []; for (let i = 0; i < 100; i++) at.push(20 + 8 * i, 500, 6, 10);
+  drawSpecks(n.c, [{ layer: 'b', props: { cls: 'house', height: 7 }, at: Float32Array.from([...at, 50, 50, 1, 1, -200, 500, 6, 10]) }, { layer: 'b', props: { cls: 'hall', height: 90 }, at: Float32Array.of(500, 800, 40, 40) }], st, x, [0, 0, 1000, 1000], [0.44, -0.44]);
+  assert.equal(rects.length, 102, 'each building in the picture once, the one outside it not');
+  const near = (r: number[], w: number[]) => r.every((v, i) => Math.abs(v - w[i]) < 0.01);
+  assert.ok(near(rects.find((r) => r[2] > 5)!, [480 * a, 256 - 820 * a, 40 * a, 40 * a]), 'the tower at its place and size');
+  assert.ok(rects.every((r) => r[2] >= 1.29 && r[3] >= 1.29), 'the smallest enlarged, none dropped');
+  assert.equal(n.pictures.length, 1, 'the shadows laid on once');
+  // (On the plan: no shadows.)
+  const p = noting(256, 256); (p.c as unknown as { fillRect: unknown }).fillRect = () => undefined;
+  drawSpecks(p.c, [{ layer: 'b', props: { cls: 'hall', height: 90 }, at: Float32Array.of(500, 800, 40, 40) }], townStyle(PALETTES.topographic, 'plan'), x, [0, 0, 1000, 1000], [0.44, -0.44]);
+  assert.equal(p.pictures.length, 0);
+}));
+
+test('with the heights seen, a town keeps the heights\' colours from any distance', () => drawn(async () => {
+  const { w, id, at } = town(false), p = new FlatPainter(), t = thingsIn(w, id, [-100, -100, 100, 100]).find((q) => q.kind === 'building')!;
+  updateThing(w, t.id, { props: { ...t.props, height: 90 } });
+  const colours = () => { const n = noting(640, 480); p.overShapes(n.c, at(16, 640, 480), w, id, passes); return new Set(n.filled.map((r) => r.colour)); };
+  assert.equal(colours().size, 0, 'how built it is, as pictures');
+  setFlatView(w, id, { heights: true });
+  assert.ok(colours().size > 2, 'its buildings, in colours');
 }));
 
 test('no two alike, none loud: the tones of a row of houses are many and near each other', () => {

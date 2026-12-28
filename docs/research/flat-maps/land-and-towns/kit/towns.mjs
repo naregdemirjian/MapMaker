@@ -1,15 +1,15 @@
 // The towns the look is judged on (step T3): a modern city made with the app's own Fill templates and a skyline, and an
 // old town inside a wall, each on a map of its own; and their pictures at five sizes on screen.
 //   node towns.mjs make  <app folder (holds dist/)> <projects folder> <port>
-//   node towns.mjs shots <app folder> <projects folder> <port> <out folder> [modern|old|both] [sizes, m a pixel] [look]
+//   node towns.mjs shots <app folder> <projects folder> <port> <out folder> [modern|old|both] [sizes, m a pixel] [look] [theme]
 // `look`: leave out for the map as it is kept; 'roofs', 'plan', 'heights' (roofs in the colours of their heights) or 'old'
-// to choose a town drawing first.
+// to choose a town drawing first. `theme`: the map's colours (topographic, old, blueprint, film, plain).
 import { launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-const [what, app, projects, port, out, which = 'both', sizes = '0.3,1,4,12,40', look = ''] = process.argv.slice(2);
+const [what, app, projects, port, out, which = 'both', sizes = '0.3,1,4,12,40', look = '', theme = ''] = process.argv.slice(2);
 mkdirSync(projects, { recursive: true });
 
 async function serve() {
@@ -88,6 +88,7 @@ try {
       await page.evaluate((name) => { const s = window.__mapmaker.store, sp = s.world.all('map_space').find((x) => x.name === name); s.openMap(sp.id); s.jumpTo('map'); s.set({ home: null, dialog: null }); }, name);
       await wait(page, 700); await page.keyboard.press('v');
       if (look && (await page.evaluate(() => !!window.__mapmaker.bench.flat.setFlatView))) { await page.evaluate((look) => { const m = window.__mapmaker, s = m.store; s.execute((w) => m.bench.flat.setFlatView(w, s.spaceId, look === 'old' ? { town: 0 } : { town: 1, townLook: look === 'plan' ? 'plan' : 'roofs', heights: look === 'heights' }, 'The town drawing')); }, look); await wait(page, 300); }
+      if (theme) { await page.evaluate((theme) => { const m = window.__mapmaker, s = m.store; s.execute((w) => m.bench.flat.setFlat(w, s.spaceId, { look: theme }, 'The theme')); }, theme); await wait(page, 300); }
       const b = await page.getByTestId('map-canvas').boundingBox(); await page.mouse.move(b.x + 14, b.y + 14);
       for (const m of sizes.split(',').map(Number)) { await see(at[0], at[1], m); await settle(); await page.getByTestId('map-canvas').screenshot({ path: join(out, `${id}-${m}.png`) }); }
     }

@@ -54,7 +54,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `src/render-engine/flat-town-draw.ts` (drawing), `test/flat-town-look.test.ts`; the judging towns:
   `docs/research/flat-maps/land-and-towns/kit/towns.mjs`. The View menu's "Buildings"
   picks Lit roofs, Plan or Simple blocks (as before); the sliver and the bar mended; `e2e/city-maps.e2e.ts` passes.
-  **Still to do**: a look at the other themes and the plan, the last speed run, pictures, decision entries, the join.
+  All themes, the plan and the heights looked at; pictures before and after in `trials/T3/`.
+  **Still to do**: the last speed run and kept-map comparison, the join.
 
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
@@ -62,8 +63,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   houses).
 - **Faults found on 28 December, not mended** (each belongs to a step of the plan; sooner if the user says):
   changing a map's size slides the ground under the things and cannot pass the first longer side; a project of
-  about 11 million buildings cannot be reopened; a house drawn near a slanting street becomes a sliver; the bar
-  that appears after each building swallows the next drag and the wheel; the downhill river runs straight
+  about 11 million buildings cannot be reopened; the downhill river runs straight
   diagonals through lakes and off the map.
 - Open besides: textures of woods, rock and water; valleys carved by water in a built range; city maps' own
   overhaul; the four other colour themes and city maps not yet looked at with the new drawing. The user has not

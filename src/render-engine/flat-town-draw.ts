@@ -5,8 +5,9 @@
 import type { Thing } from '../domain/flat.ts';
 import type { FlatPalette, PlanXform } from './flat-draw.ts';
 import { bboxOf, type BBox } from '../domain/flat-things.ts';
-import { buildingClass, heightOf } from '../domain/flat-kinds.ts';
+import { buildingClass, heightOf, type BuildingClass } from '../domain/flat-kinds.ts';
 import { BUILT_N } from '../domain/flat-built.ts';
+import type { ChunkFar } from '../domain/flat-chunks.ts';
 import { footOf, guessHeight, insetBy, insideOf, lotOf, roofFormOf, sweepOf, townRoof, type Foot, type RoofForm, type TownLook, type TownRoof } from '../domain/flat-town-look.ts';
 import type { Roof } from '../domain/flat-close.ts';
 
@@ -53,7 +54,7 @@ export function townStyle(pal: FlatPalette, look: TownLook): TownStyle {
       built: [mix(house, land, 0.45), house, mix(house, pal.buildingEdge, 0.45)] };
   } else if (B === '#8f7b69' && !dark) {
     s = { key, plan: false, dark, ridge: ['#ad7d66', '#a08573', '#94897f', '#a5745f'], flat: ['#c6bba9', '#b7b5b0', '#ccb698', '#a7b2b6', '#c1a48f', '#adaba6'], shed: ['#b7babb', '#a9b0b3', '#c0bbb2'], mark: '#7d7f86', edge: 'rgba(52,38,30,0.72)', shade: '#272634', shadeAlpha: 0.32,
-      built: ['#d3c7b3', '#b39f8e', '#776a68'] };
+      built: ['#d3c7b3', '#ae9a85', '#857d76'] };
   } else {
     // (A look with a building colour of its own: every family is that colour, warmer, plainer, paler.)
     const pale = dark ? mix(B, '#ffffff', 0.12) : mix(B, P, 0.42);
@@ -88,9 +89,23 @@ function slopeOf(base: string, q: number): string {
   return c;
 }
 
+/**
+ * A building's tone: by its kind, its roof and its height, inside a family of colours. `part`, `one` and `two` are lots:
+ * a part of a town, what was made in one go, keeps to a family; a few of its buildings take the next one.
+ */
+function baseOf(st: TownStyle, k: BuildingClass, form: RoofForm, h: number, part: number, one: number, two: number): string {
+  const pick = (list: string[]) => list[(Math.floor(part * list.length) + (one < 0.2 ? 1 : 0)) % list.length];
+  const from = k.colour ?? (k.landmark ? st.mark : k.id === 'warehouse' || k.id === 'barn' ? pick(st.shed) : form !== 'flat' ? pick(st.ridge) : h > 24 ? st.flat[Math.floor(one * st.flat.length)] : pick(st.flat));
+  if (st.plan) return from;
+  const base = toneOf(from, Math.floor(two * TONES));
+  // (The higher a flat roof, the paler: it stands in the light, clear of the haze and the shade of the streets.)
+  return form === 'flat' && h > 24 ? mix(base, st.dark ? '#d8dade' : '#f4f1ea', Math.round(Math.min(1, (h - 24) / 120) * 6) / 6 * 0.5) : base;
+}
+const partLot = (props: Record<string, unknown>) => lotOf(String(props.part ?? props.fill ?? 'one'), 2);
+
 // ---------------------------------------------------------------------------------------------- a building as drawn
 
-interface Rec { /** Its height, m (guessed where nobody has said it: `known` false). */ h: number; known: boolean; foot: Foot; form: RoofForm; way: Roof; base: string; roof?: TownRoof | null }
+interface Rec { /** Its height, m (guessed where nobody has said it: `known` false). */ h: number; known: boolean; mark: boolean; foot: Foot; form: RoofForm; way: Roof; base: string; roof?: TownRoof | null }
 
 export interface TownDraw {
   c: CanvasRenderingContext2D; x: PlanXform; vb: BBox; pal: FlatPalette; look: TownLook;
@@ -116,17 +131,8 @@ export class TownPainter {
     let r = this.recs.get(t);
     if (r) return r;
     const k = buildingClass(t.props.cls), foot = footOf(t.geom), lot = lotOf(t.id), said = heightOf(t), h = said ?? guessHeight(k, foot, lot), { form, way } = roofFormOf(k, foot, h, lotOf(t.id, 1));
-    const own = typeof t.props.colour === 'string' ? t.props.colour : '';
-    let base = own;
-    if (!base) {
-      // (A part of a town, what was made in one go, keeps to a family; a few of its buildings take the next one.)
-      const part = lotOf(String(t.props.part ?? t.props.fill ?? 'one'), 2), pick = (list: string[]) => list[(Math.floor(part * list.length) + (lotOf(t.id, 3) < 0.2 ? 1 : 0)) % list.length];
-      const from = k.colour ?? (k.landmark ? st.mark : k.id === 'warehouse' || k.id === 'barn' ? pick(st.shed) : form !== 'flat' ? pick(st.ridge) : h > 24 ? st.flat[Math.floor(lotOf(t.id, 3) * st.flat.length)] : pick(st.flat));
-      base = st.plan ? from : toneOf(from, Math.floor(lotOf(t.id, 4) * TONES));
-      // (The higher a flat roof, the paler: it stands in the light, clear of the haze and the shade of the streets.)
-      if (!st.plan && form === 'flat' && h > 24) base = mix(base, st.dark ? '#d8dade' : '#f4f1ea', Math.round(Math.min(1, (h - 24) / 120) * 6) / 6 * 0.5);
-    }
-    this.recs.set(t, (r = { h, known: said !== null && said > 0, foot, form, way, base }));
+    const base = typeof t.props.colour === 'string' && t.props.colour ? t.props.colour : baseOf(st, k, form, h, partLot(t.props), lotOf(t.id, 3), lotOf(t.id, 4));
+    this.recs.set(t, (r = { h, known: said !== null && said > 0, mark: !!k.landmark, foot, form, way, base }));
     return r;
   }
   /** A building's own colour in this drawing (for the tilted map's walls). */
@@ -262,7 +268,7 @@ export class TownPainter {
         if (Math.abs(q) < 0.15) continue;
         ringTo(q > 0 ? light : dim, x, [g[k], g[k + 1], g[j], g[j + 1], inner[j], inner[j + 1], inner[k], inner[k + 1]]);
       }
-      if (f.area < 220 || r.h < 9 || !f.four) continue;
+      if (f.area < 220 || r.h < 9 || !f.four || r.mark) continue;
       const id = list[i].id, whole = f.turn > 0 ? g : turned(g);
       // What stands on the roof: lighter than it, its shadow beside it on the roof (what lies under it left out).
       const stand = (r2: number[], high: number, turn: 1 | -1) => {
@@ -331,6 +337,44 @@ function ringTo(p: Path2D | CanvasRenderingContext2D, x: PlanXform, g: readonly 
 }
 
 // ---------------------------------------------------------------------------------------------- from far
+
+/**
+ * (D8053) The buildings of a far picture from 5 to 8 m a pixel: each still drawn, a box of its true size in its tone (its
+ * lots by where it stands: its id and outline are not read), the shadows of the high ones on the ground beside them.
+ */
+export function drawSpecks(c: CanvasRenderingContext2D, lists: ChunkFar['specks'], st: TownStyle, x: PlanXform, vb: BBox, cast: readonly [number, number]): void {
+  const a = x.a, sl = st.plan ? 0 : Math.hypot(cast[0], cast[1]), least = 2.2 / a, small = 1.3 / a, high: number[] = [], fills = new Map<string, number[]>();
+  for (const s of lists) {
+    const k = buildingClass(s.props.cls), said = heightOf({ kind: 'building', props: s.props }), own = typeof s.props.colour === 'string' ? s.props.colour : '', part = partLot(s.props);
+    for (let i = 0, at = s.at; i < at.length; i += 4) {
+      const E = at[i], N = at[i + 1], w = at[i + 2], d = at[i + 3], long = Math.max(w, d), short = Math.min(w, d), area = w * d;
+      let q = Math.imul(Math.round(E * 4) | 0, 73856093) ^ Math.imul(Math.round(N * 4) | 0, 19349663);
+      q = Math.imul(q ^ (q >>> 15), 2246822519); q ^= q >>> 13;
+      const one = (q & 1023) / 1024, two = ((q >>> 10) & 1023) / 1024, lot = ((q >>> 20) & 1023) / 1024;
+      const foot = { area, long, short }, h = said ?? guessHeight(k, foot, lot);
+      if (sl * h >= least) high.push(E, N, w, d, h);
+      if (E + w / 2 < vb[0] || E - w / 2 > vb[2] || N + d / 2 < vb[1] || N - d / 2 > vb[3]) continue;
+      const tone = own || baseOf(st, k, roofFormOf(k, { ...foot, deep: short, ux: 1, uy: 0, cx: E, cy: N, turn: 1, four: true }, h, 0.5).form, h, part, one, two);
+      let l = fills.get(tone);
+      if (!l) fills.set(tone, (l = []));
+      const W = Math.max(w, small) * a, D = Math.max(d, small) * a;
+      l.push(x.e + E * a - W / 2, x.f - N * a - D / 2, W, D);
+    }
+  }
+  if (high.length && typeof OffscreenCanvas !== 'undefined') {
+    // (On a sheet of their own, laid on once: none is darker where two cross.)
+    const cv = new OffscreenCanvas(c.canvas.width, c.canvas.height), g = cv.getContext('2d') as unknown as CanvasRenderingContext2D;
+    g.fillStyle = st.shade; g.beginPath();
+    for (let i = 0; i < high.length; i += 5) {
+      const [E, N, w, d, h] = [high[i], high[i + 1], high[i + 2] / 2, high[i + 3] / 2, high[i + 4]];
+      ringTo(g, x, sweepOf([E - w, N - d, E + w, N - d, E + w, N + d, E - w, N + d], cast[0] * h, cast[1] * h, 1));
+      if (i % 120 === 115) { g.fill(); g.beginPath(); }
+    }
+    g.fill();
+    c.save(); c.globalAlpha *= st.shadeAlpha; c.drawImage(cv, 0, 0); c.restore();
+  }
+  for (const [tone, l] of fills) { c.fillStyle = tone; for (let i = 0; i < l.length; i += 4) c.fillRect(l[i], l[i + 1], l[i + 2], l[i + 3]); }
+}
 
 /** How built a box of so many square kilometres is, cell by cell with a margin round it, to be laid on a far picture. */
 export interface BuiltField { n: number; margin: number; v: Float32Array }

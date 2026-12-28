@@ -12,7 +12,7 @@ import { FLAT_TILE, flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYe
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId, builtOf, builtFrom, mainsOf, mainsFrom, wholeIn, type ChunkFar } from '../domain/flat-chunks.ts';
 import { BUILT_CELL } from '../domain/flat-built.ts';
 import type { TownLook } from '../domain/flat-town-look.ts';
-import { TownPainter, townStyle, builtField, layField, drawBuilt, mix as mixTown, TOWN_FAR, TOWN_FAR_GREAT } from './flat-town-draw.ts';
+import { TownPainter, townStyle, builtField, layField, drawBuilt, drawSpecks, mix as mixTown, TOWN_FAR, TOWN_FAR_GREAT } from './flat-town-draw.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, strokeKept, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
@@ -42,6 +42,8 @@ export const FLAT_OVER: FlatPass[] = ['flat-roads', 'flat-buildings', 'flat-symb
 const FAR_PX = 200, FAR_COUNT = 20_000;
 /** (D8051) How long a building's shadow is drawn for each metre of its height, by the map's light. */
 const TOWN_SHADOW = 0.62;
+/** (D8053) How far outside a far picture buildings are looked for whose shadows may fall into it, m. */
+const TOWN_REACH = 120;
 /** A kept picture of a city from far (D391): of `rows`, right while they and `sig` (the look, what is shown) are the same. */
 interface FarTile { /** (D8053) The buildings kept singly that are in it, as a number: another, and it is made again. */ ones?: number; sig: string; rev: number; rows: FlatChunkRow[]; years: number[]; band: number; canvas: HTMLCanvasElement | OffscreenCanvas | null; used: number }
 /** One thing of each sort the squares hold, for the legend (which lists what the map shows). */
@@ -112,6 +114,7 @@ export function viewBox(x: PlanXform, view: View, pad = 0): BBox {
   const cx = r ? view.cx : view.width / 2, cy = r ? view.cy : view.height / 2, hw = (r || view.width / 2) + pad, hh = (r || view.height / 2) + pad;
   return [(cx - hw - x.e) / x.a, (x.f - (cy + hh)) / x.a, (cx + hw - x.e) / x.a, (x.f - (cy - hh)) / x.a];
 }
+const grownBy = (b: BBox, m: number): BBox => (m ? [b[0] - m, b[1] - m, b[2] + m, b[3] + m] : b);
 const meets = (a: BBox, b: BBox) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 
 /**
@@ -428,15 +431,16 @@ export class FlatPainter {
     const rows = this.shownOf(world, spaceId, f).filter((t) => this.draws(t));
     // (Far or near is said by the whole view, so a strip of it is drawn as the rest was.)
     const inView = chunksIn(world, spaceId, whole), squares = whole === vb && !town ? inView : chunksIn(world, spaceId, town ? this.lightward(world, spaceId, vb) : vb);
-    // (D8053) A town drawn by its size on screen: from far how built it is, whatever number of buildings it has.
-    if (town && this.farOff(inView, x)) { this.lastCity.mode = !inView.length ? '' : this.mediaChannel === 'export' && !this.sketch ? 'exact' : 'far'; return { far: true, one: true, lists: () => [rows] }; }
+    // (D8053) A town drawn by its size on screen: from far how built it is, whatever number of buildings it has. (With the
+    // heights seen: its buildings in the heights' colours from any distance, as before.)
+    if (town && !this.heights && this.farOff(inView, x)) { this.lastCity.mode = !inView.length ? '' : this.mediaChannel === 'export' && !this.sketch ? 'exact' : 'far'; return { far: true, one: true, lists: () => [rows] }; }
     if (!inView.length && !squares.length) { this.lastCity.mode = ''; return { far: false, one: true, lists: () => [rows] }; }
     const exact = !!this.only || (this.mediaChannel === 'export' && !this.sketch);
     let n = 0;
     for (const r of inView) n += headOf(r).n;
-    const far = !town && !exact && CHUNK_M * x.a < FAR_PX && n > FAR_COUNT;
+    const far = (!town || this.heights) && !exact && CHUNK_M * x.a < FAR_PX && n > FAR_COUNT;
     // (Near in, the far pictures asked for and not yet made are no longer wanted.)
-    if (!far && !exact && !paintRegionNow() && this.wanted.size && !(f.town && this.farOff(inView, x))) { this.wanted.clear(); this.lastCity.pending = 0; }
+    if (!far && !exact && !paintRegionNow() && this.wanted.size && !(f.town && !f.heights && this.farOff(inView, x))) { this.wanted.clear(); this.lastCity.pending = 0; }
     this.lastCity.mode = far ? 'far' : exact ? 'exact' : 'near';
     if (far) return { far, one: true, lists: () => [rows] };
     const shown = (t: Thing) => (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.draws(t) && this.seen(f, t);
@@ -501,17 +505,34 @@ export class FlatPainter {
    * (its buildings are not read), and its main lines over it. Only where something of a square is hidden, of another
    * level or not there in the year shown are its things read.
    */
-  private farTown(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, box: BBox, rows: readonly FlatChunkRow[], level: number, passes: Set<string>): HTMLCanvasElement | OffscreenCanvas | null {
+  private farTown(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, R: number, box: BBox, rows: readonly FlatChunkRow[], level: number, passes: Set<string>, cast: readonly [number, number]): HTMLCanvasElement | OffscreenCanvas | null {
     const N = 256, side = box[2] - box[0], a = N / side;
     if (typeof OffscreenCanvas === 'undefined') return null;
     const cv = new OffscreenCanvas(N, N), cc = cv.getContext('2d') as unknown as CanvasRenderingContext2D | null;
     if (!cc) return null;
-    const i0 = Math.round(box[0] / CHUNK_M), j0 = Math.round(box[1] / CHUNK_M), st = townStyle(pal, this.townLook);
+    const i0 = Math.round(box[0] / CHUNK_M), j0 = Math.round(box[1] / CHUNK_M), st = townStyle(pal, f.townLook);
     const hidden = new Map<string, boolean>();
     const shows = (layer: string) => { let h = hidden.get(layer); if (h === undefined) { const l = f.layers.find((q) => q.id === layer); hidden.set(layer, (h = !l || !!l.hidden || f.hidden.includes(l.group))); } return !h; };
     const faint = f.levels.length > 0 && f.others === 'faint', front = (t: { kind: string; props: Record<string, unknown> }) => levelOf(f, t) === f.front;
     const whole = (r: FlatChunkRow) => !f.levels.length && wholeIn(r, this.year) && Object.keys(headOf(r).layers).every(shows);
+    // (The buildings kept singly in one square, as specks.)
+    const single = (things: readonly Thing[]): ChunkFar['specks'] => things.map((t) => { const b = bboxOf(t), w = b[2] - b[0], h = b[3] - b[1], k = w > 0 && h > 0 ? Math.sqrt(Math.min(1, Math.abs(ringArea(t.geom)) / (w * h))) : 1; return { layer: t.layer, props: t.props, at: Float32Array.of((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, w * k, h * k) }; });
     let any = false;
+    if (!level) {
+      // From 5 to 8 m a pixel every building is still drawn, and the streets as from near: how built a part is would be a blur.
+      const x: PlanXform = { a, e: -box[0] * a, f: box[3] * a, R }, wide = grownBy(box, TOWN_REACH);
+      for (const near of faint ? [false, true] : [true]) {
+        cc.globalAlpha = near ? 1 : 0.28;
+        const mine = (t: { layer: string; props: Record<string, unknown> }, kind: string) => shows(t.layer) && this.seen(f, { kind, props: t.props }) && (!faint || front({ kind, props: t.props }) === near);
+        if (passes.has('flat-roads')) for (const r of rows) { const lines = chunkFar(r).rest.filter((t) => mine(t, t.kind)); if (lines.length) { any = true; this.drawRoads(cc, world, spaceId, lines, pal, x, grownBy(box, 4 / a)); } }
+        if (!passes.has('flat-buildings')) continue;
+        const specks: ChunkFar['specks'] = [];
+        for (const r of chunksIn(world, spaceId, wide)) for (const s of chunkFar(r).specks) if (mine(s, 'building')) specks.push(s);
+        for (const o of this.onesOf(world, spaceId).values()) if (meets([o.i * CHUNK_M, o.j * CHUNK_M, (o.i + 1) * CHUNK_M, (o.j + 1) * CHUNK_M], wide)) for (const s of single(o.things)) if (mine(s, 'building')) specks.push(s);
+        if (specks.length) { any = true; drawSpecks(cc, specks, st, x, box, cast); }
+      }
+      return any ? cv : null;
+    }
     if (passes.has('flat-buildings')) {
       const field = builtField(side / CHUNK_M, N), edge = field.margin * field.pool * BUILT_CELL, wide: BBox = [box[0] - edge, box[1] - edge, box[2] + edge, box[3] + edge];
       const lay = (specks: ChunkFar['specks'], i: number, j: number) => {
@@ -525,7 +546,7 @@ export class FlatPainter {
       }
       for (const o of this.onesOf(world, spaceId).values()) {
         if (!meets([o.i * CHUNK_M, o.j * CHUNK_M, (o.i + 1) * CHUNK_M, (o.j + 1) * CHUNK_M], wide)) continue;
-        lay(o.things.map((t) => { const b = bboxOf(t), w = b[2] - b[0], h = b[3] - b[1], k = w > 0 && h > 0 ? Math.sqrt(Math.min(1, Math.abs(ringArea(t.geom)) / (w * h))) : 1; return { layer: t.layer, props: t.props, at: Float32Array.of((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, w * k, h * k) }; }), o.i, o.j);
+        lay(single(o.things), o.i, o.j);
       }
       if (any) drawBuilt(cc, field, st, N, level <= 1 ? 0 : level === 2 ? 0.5 : 1);
     }
@@ -549,7 +570,7 @@ export class FlatPainter {
     }
     return any ? cv : null;
   }
-  /** (D8052) The colours of lines in the town drawing: the look's, their edges softer, so that the buildings carry the picture. */
+  /** (D8050) The colours of lines in the town drawing: the look's, their edges softer, so that the buildings carry the picture. */
   private roadTones(pal: FlatPalette) {
     type K = ReturnType<typeof roadClass>;
     const fill = (k: K) => (k.own ? undefined : k.main ? pal.mainRoad : k.style === 'road' ? pal.roadFill : k.style === 'dash' ? pal.track : k.style === 'rail' ? pal.rail : undefined) ?? k.fill;
@@ -565,9 +586,9 @@ export class FlatPainter {
     const fine = this.sketch ? Math.max(0, Math.ceil(Math.log2(Math.max(vb[2] - vb[0], vb[3] - vb[1]) / 12 / CHUNK_M))) : 8;
     const level = Math.max(0, Math.min(8, fine, Math.ceil(Math.log2(128 / (CHUNK_M * x.a))))), S = CHUNK_M * 2 ** level;
     const sorts = group === 'under' ? ['area', 'river', 'lake'] : ['road', 'building'];
-    const town = group === 'over' && this.townFar, exact = town && this.mediaChannel === 'export' && !this.sketch, ones = town ? this.onesOf(world, spaceId) : null;
+    const town = group === 'over' && this.townFar, exact = town && this.mediaChannel === 'export' && !this.sketch, ones = town ? this.onesOf(world, spaceId) : null, cast = this.townCast, reach = town && !level ? TOWN_REACH : 0;
     // (The year is not in it: each picture says for itself whether the year shown changes it, by its own squares' years.)
-    const sig = `${world.tableRevision('flat_kind')}|${this.stillKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.heights ? 'h' : ''}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}${town ? `|town${this.town}${this.townLook}` : ''}`;
+    const sig = `${world.tableRevision('flat_kind')}|${this.stillKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.heights ? 'h' : ''}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}${town ? `|town${this.town}${this.townLook}${reach ? cast.map((v) => v.toFixed(2)).join() : ''}` : ''}`;
     const rev = world.tableRevision('flat_chunk');
     // The pictures that hold something of this group in the view.
     const need = new Map<string, [number, number]>();
@@ -594,9 +615,9 @@ export class FlatPainter {
       let tile = this.tiles.get(id);
       const make = () => {
         const m0 = performance.now();
-        const rows = chunksIn(world, spaceId, box);
-        const years = [...new Set([...rows.flatMap((r) => chunkYears(r) as number[]), ...(ones ? [...ones.values()].filter((o) => o.years.length && meets([o.i * CHUNK_M, o.j * CHUNK_M, (o.i + 1) * CHUNK_M, (o.j + 1) * CHUNK_M], box)).flatMap((o) => o.years) : [])])].sort((p, q) => p - q);
-        const made: FarTile = { sig, rev, rows, years, band: yearBand(years, this.year), canvas: town ? this.farTown(world, spaceId, f, pal, box, rows, level, passes) : this.farPicture(world, spaceId, f, pal, x.R, box, rows, group, passes), used: stamp, ones: onesIn(box) };
+        const rows = chunksIn(world, spaceId, box), round = reach ? chunksIn(world, spaceId, grownBy(box, reach)) : rows;
+        const years = [...new Set([...round.flatMap((r) => chunkYears(r) as number[]), ...(ones ? [...ones.values()].filter((o) => o.years.length && meets([o.i * CHUNK_M, o.j * CHUNK_M, (o.i + 1) * CHUNK_M, (o.j + 1) * CHUNK_M], box)).flatMap((o) => o.years) : [])])].sort((p, q) => p - q);
+        const made: FarTile = { sig, rev, rows: round, years, band: yearBand(years, this.year), canvas: town ? this.farTown(world, spaceId, f, pal, x.R, box, rows, level, passes, cast) : this.farPicture(world, spaceId, f, pal, x.R, box, rows, group, passes), used: stamp, ones: onesIn(box) };
         // (For a picture made of the map, a poster say, each is made, laid and let go.)
         if (!exact) this.tiles.set(id, made);
         this.lastCity.made++;
@@ -605,7 +626,7 @@ export class FlatPainter {
       };
       // (A picture is right while its squares are the same rows and the look and what is shown are the same.)
       let fresh = !!tile && !exact && tile.sig === sig && tile.band === yearBand(tile.years, this.year) && (!town || tile.ones === onesIn(box));
-      if (fresh && tile!.rev !== rev) { const rows = chunksIn(world, spaceId, box); fresh = rows.length === tile!.rows.length && rows.every((r, k) => r === tile!.rows[k]); if (fresh) tile!.rev = rev; }
+      if (fresh && tile!.rev !== rev) { const rows = chunksIn(world, spaceId, grownBy(box, reach)); fresh = rows.length === tile!.rows.length && rows.every((r, k) => r === tile!.rows[k]); if (fresh) tile!.rev = rev; }
       if (!fresh) { if (exact || performance.now() - t0 < 8) { tile = make(); this.wanted.delete(id); } else this.wanted.set(id, make); }
       if (!tile) continue;
       tile.used = stamp;
@@ -1581,7 +1602,7 @@ export class FlatPainter {
       const up = Math.hypot(this.sun[0], this.sun[1]), ang = ((f.ground?.light ?? 315) * Math.PI) / 180, lx = Math.sin(ang), ly = Math.cos(ang);
       this.townLight = up ? [-this.sun[0] / up, -this.sun[1] / up] : [lx, ly];
       this.townCast = this.heights ? this.sun : [-lx * TOWN_SHADOW, -ly * TOWN_SHADOW];
-      this.townFar = this.farOff(chunksIn(world, spaceId, whole), x);
+      this.townFar = !this.heights && this.farOff(chunksIn(world, spaceId, whole), x);
       this.towns.begin(this.highsRev, townStyle(pal, f.townLook));
     }
     c.save();

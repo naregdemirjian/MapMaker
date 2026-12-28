@@ -415,3 +415,40 @@ how road kinds meet, railways with stops, large sites, the store over 9 million,
 symmetry in the Town tool, covers that fit, the countryside. **Not relaxed**: kept maps never change by themselves.
 **Started**: T1 on the most able model at `xhigh`, T3 on the second model; briefs in `briefs/`.
 
+## D8050 to D8057: the look of towns and cities, step T3 (28 December 2026)
+
+**Why.** The user: "the actual city, like the buildings, the roads, how they look … so it doesn't just look like its
+repeating … the art, the aesthetic needs great improvement"; modern cities first, old towns second. The brief:
+`briefs/T3-the-look.md`. Pictures before and after, two towns at five sizes: `trials/T3/`; the towns:
+`kit/towns.mjs`. Code: `flat-town-look.ts`, `flat-built.ts` (pure), `flat-town-draw.ts` (drawing).
+
+- **D8050, a town drawn by its size on screen; the drawing has a version kept with the map.** Up to 2 m a pixel:
+  roofs in the map's one light, ridged on houses and rows, flat on towers, slabs and sheds (parapets, plant rooms,
+  towers that step in), each building's tone, roof and small parts by lot from its id. 2 to 5 m: outlines, the
+  smallest enlarged. A map keeps `flat.town`: 0 for maps made before (the old drawing, untouched: ten pictures
+  compared point by point, none differs), 1 for new ones. The View menu's "Buildings": Lit roofs, Plan (plain
+  outlines), Simple blocks (as before). A height nobody has said is guessed for the shadow only.
+- **D8051, shadows as long as the building is high**, on the ground and on lower roofs, by how much the one stands
+  above the other: 0.62 of the height (at the full height a centre lay all in shade), laid on once so that none is
+  darker where two cross. With the heights seen: by their hour, as before.
+- **D8052, how built a square kilometre is, kept with it**: 64 × 64 cells of 16 steps, by ground covered and height,
+  and its main lines (some 4 % more on disk). Squares written before get it worked out when first seen from far.
+- **D8053, from far.** 5 to 8 m a pixel: every building still, as a box of its size in its tone, and the streets
+  (the kept cells looked blurred there). From 8 m: how built it is, as a tint under the main roads, no building
+  read. From 16 m the gaps close and it is an area, darker towards the centre.
+- **D8054, Skyline no longer switches the heights' colours on** where roofs are lit: the longer shadows show the
+  heights. On the plan and the old drawing it does, as before.
+- **D8055, speed.** The browser's `closePath` goes through the whole path at each call: over half of a drawing. Not
+  used any more in the new drawing (the start point is given again).
+- **D8056, the sliver mended**: a building dragged beside a slanting street turns with it and keeps the size drawn
+  (120 × 80 m stays so; before, 12 × 10 m became 2 × 15.6).
+- **D8057, the small bar mended**: a drag begun on it draws the next building, the wheel over it zooms, a click is
+  still the bar's.
+
+**Not kept**: shadows of the full height; a dark brown tint for the centre from far (a brown shade, not a city).
+**Speed** (`kit/big-city.cjs` of the city maps, 2,317,775 buildings, dragged; first run, to be measured again with the
+last build): see the area's page.
+**Faults seen, not mended**: a dense centre's streets lie mostly in shade; Fill's tower template leaves slices 3 to
+6 m wide between towers and lays every block alike (the builder's part, step T1); walls and trees are drawn as
+before; the tilted view takes the new tones but no roofs; from 8 m a pixel a town's colours are the tint's, not its
+roofs'.
