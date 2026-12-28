@@ -6,7 +6,8 @@
 //
 // What a composed cell says. Land is 1 m or more. Below 0 the number says itself what it is: ODD is water for certain;
 // EVEN is what the old tile has below the sea, water or low land (the Netherlands): there the coastline decides, as it
-// always did (terrain-gl.ts, u_closeCoast). A depth is a depth to the metre, no more. MISSING: could not be had.
+// always did (terrain-gl.ts, u_closeCoast). (Where the old tile dips a few metres and the floor lies far deeper it is
+// water.) A depth is a depth to the metre, no more. MISSING: could not be had.
 import type { ElevationGrid } from './grid.ts';
 import { BLOCK, BLOCKS_X, BLOCKS_Y, type SeaMends } from './sea-mends.ts';
 
@@ -334,6 +335,8 @@ function seaFloor(z: number, x: number, y: number, a: Heights | null, parts: Til
       }
       if (north) s = Math.min(s, -1) * (1 - n1) + polar(north, q, sin[i], cos[i]) * n1;
       if (south) s = Math.min(s, -1) * (1 - s1) + polar(south, q, sin[i], cos[i]) * s1;
+      // (A few metres below the sea where its floor lies far deeper is no low land: the old heights dip so beside steep shores, and over false shoals.)
+      if (a && a[o] > -10 && s < -25 && keep < 1) sure = true;
       const depth = Math.min(-1, whole(s));
       out[o] = sure ? depth | 1 : depth & ~1;
     }

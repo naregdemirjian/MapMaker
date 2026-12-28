@@ -108,6 +108,11 @@ test('the mends: their depth by their weight, and no land where they say so', ()
   assert.ok(every(make(t, parts(old), { ...none, mends: mends(-401, 15) }), (h, i) => (i < 128 ? h === 30 : h === -401)));
   assert.ok(every(make(t, parts(old), { ...none, mends: mends(-401, 31) }), (h) => h === -401), 'land that is none goes');
   assert.ok(every(make(t, parts(flat(-101)), { ...none, mends: mends(-401, 0) }), (h) => h === -102), 'weight nought: the tile\'s own (even: the old tile has it below the sea)');
+  // The old heights' dip beside steep land (-1.3 m) over a sea 182 m deep is water, a polder by a shallow one is a question still, and so is all round the dry basins.
+  const dip = field((i) => (i < 128 ? 14 : i < 131 ? -1.3 : 0)), by = (depth: number, low: number[] = []) => make(t, parts(dip), { ...none, mends: mends(depth, 15, [], low) });
+  assert.ok(every(by(-182), (h, i) => (i < 128 ? h === 14 : h < -170 && !even(h))));
+  assert.ok(every(by(-20), (h, i) => (i < 128 ? h === 14 : even(h) === i < 131)));
+  assert.ok(every(by(-182, [key8(t)]), (h, i) => (i < 128 ? h === 14 : even(h) === i < 131)));
 });
 
 test('every coarser tile the composer asks for is named beforehand', () => {

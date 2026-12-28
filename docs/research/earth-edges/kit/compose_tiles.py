@@ -4,7 +4,7 @@ usage: python3 -I compose_tiles.py <repository> <a folder for tiles> <views json
 draws each place twice, side by side: today's tiles, and the composed ones (the light of the app, one plain colour for the land).
   tile(z, x, y)   the 256 x 256 heights (whole metres) of a tile as the app numbers them; `beyond(lon, lat)` the same past the tiles' last row (85.05).
                   Land is 1 m or more. Below 0 the number says itself what it is: ODD is water for certain; EVEN is what the old tile has below the sea,
-                  water or low land (the Netherlands): there the coastline decides, as it always did (terrain-gl.ts, u_closeCoast).
+                  water or low land (the Netherlands): there the coastline decides, as it always did (terrain-gl.ts, u_closeCoast); a dip of a few metres over a floor deeper than 25 m is water.
   cells(m, y, x)  how a grid's cells are read between a tile's pixels: water counts as 0 m beside land, so that the land is to the cell what it was
                   before the sea had its depth; what is no land has the depth of the water around it."""
 import sys, os, json, math, io, time, threading, urllib.request, urllib.error
@@ -90,6 +90,7 @@ def tile(z, x, y):
         if k_.any(): s = np.minimum(s, -1) * (1 - k_) + deep(lon, lat) * k_
     # the land
     old_land = (mine >= 0.5) & ~none; low = (mine < -0.5) & ~none          # (as the app takes them today: under half a metre is water)
+    if a is not None and not (z >= 8 and (x >> k, y >> k) in mends().low): low = low & ~((mine > -10) & (s < -25))       # (a few metres below the sea where its floor lies far deeper is no low land: the old heights dip so beside steep shores, and over false shoals)
     whole = lambda land, h, low: np.where(land, np.maximum(1, np.floor(h + 0.5)), (lambda d: np.where(low, d & ~1, d | 1))(np.minimum(-1, np.floor(s + 0.5)).astype(np.int32))).astype(np.int16)
     if not true_land(z, x, y): return whole(old_land, mine, low)
     t = mapterhorn(z - 1, x >> 1, y >> 1); m = np.zeros((N, N)) if t is None else t[(y & 1) * N:(y & 1) * N + N, (x & 1) * N:(x & 1) * N + N]
