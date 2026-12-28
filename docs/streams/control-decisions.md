@@ -378,3 +378,11 @@ the Globe's main session. Everything else passed; all 56 pictures looked at on t
 the galaxy and home, rings, two suns, eclipses from afar, the real Earth in an own system: as they should be). **Checked here** on the
 same code: type check clean, 2,868 tests pass. Not tried: the user's Mac, a real card, the new galaxies' speed through Metal
 (`mac.yml`'s `galaxy` run, started by nobody).
+
+### D12014. The Windows app with the solid galaxies and the globe's new camera (28 December 2026)
+
+The user, 27 December: "yeah, just the windows app for now". The same had been asked of Galaxy, whose run 52190079301 of the same commit
+(`af93e2b3`: globe to D1257, galaxies to D3032) was green first: its installer is the one given (artifact 18008596439, kept to 26 January).
+The control room's own run 52190174858 was a double and was stopped. **Checked**: that run's steps (city maps, desktop app, globe through
+Direct3D) all passed, its 82 pictures looked at on one sheet; here type check clean, 2,897 tests pass. Not run: the long Windows suites.
+Not tried: a real graphics card. Galaxy carries its step 9 on until 28 December, 06:57 UTC: not in this installer.
