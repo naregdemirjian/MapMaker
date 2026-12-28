@@ -117,6 +117,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `flat-town-lines.ts`, the closing of borders in `layingTown`; `test/flat-town-seams.test.ts`, count
   `kit/t5-hooks.mts`). **Next in the step**: a small empty map opens on the Town tool; the checks; the join. **After it
   in the plan's order**: T7 (begun beside this step; T4, the ground under a city, is built: D8080 to D8084).
+- **Templates of cities (T7)** (28 December, D8086 to D8090), under way. **Works, in the code alone**: a plan for a whole
+  city proposed on the user's land from eight templates (modern: round a centre, port, grid, several centres, along a
+  river; old: village, port town, hill town): named parts with their ways, main roads, a centre; no part in the sea, a
+  harbour at the nearest water, another roll another city. Code `src/domain/flat-town-template.ts`, test
+  `test/flat-town-template.test.ts`, pictures of many at once `kit/t7-node.mts`. **Next**: "From a template" in the Town
+  tool (list, click, drag, Another one), then "Save this city as a template", the check in the browser, the pictures.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's
