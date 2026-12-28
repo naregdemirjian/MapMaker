@@ -26,7 +26,7 @@ export interface TerrainCover {
 }
 
 export const EARTH_COVER_KEY = 'earth-cover-4096';
-export const EARTH_MAPCOLOUR_KEY = 'earth-mapcolour-8192:1';
+export const EARTH_MAPCOLOUR_KEY = 'earth-mapcolour-8192:2';
 let earth: Promise<TerrainCover> | null = null;
 
 /** Earth's land cover, loaded once (in the browser: the picture is decoded as it is, no colour management). */

@@ -7,17 +7,20 @@
 // open land's colour), woods.rgb (the woods' colour) and woods.u8 (the woods' share), which kit/pack_tiles.py packs
 // with the plants' density, the lasting ice and the snow line into data/terrain/mapcolour/.
 //   node --disable-warning=ExperimentalWarning scripts/build-mapcolour-earth.ts <scratch folder>/l1/world8192 <out.rgb> [<parts folder>]
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { join } from 'node:path';
 import { decodeTerrain } from '../src/terrain/grid.ts';
 import { mapColour, openColour, woodsColour, woodsShare, noLand, roughTemp } from '../src/terrain/mapcolour.ts';
+import { iceAlone, iceFar, iceTone } from '../src/terrain/ice.ts';
 
 const dir = process.argv[2], out = process.argv[3];
 const W = 8192, H = 4096;
 const f = (name: string) => new Uint8Array(readFileSync(join(dir, name)));
 const kinds = ['rain', 'mixed', 'conif', 'woodsav', 'sav', 'shrub', 'grass', 'wet', 'crop', 'mosaic'] as const;
 const K = kinds.map((k) => f(`${k}.u8`)), plants = f('plants.u8'), year = f('year.u8'), ice = f('ice.u8'), glnear = f('glnear.u8'), bare = f('bare.rgb');
+// (D2000) The lasting ice as it is mapped (docs/research/earth-edges/kit/ice_tiles.py), where the folder has it: its share and how bare it lies.
+const mapped = existsSync(join(dir, 'ice-share.u8')) ? { share: f('ice-share.u8'), bare: f('ice-bare.u8') } : null, tone = [0, 0, 0];
 const grid = await decodeTerrain(new Uint8Array(readFileSync('data/terrain/earth-4096.bin')), (z) => new Uint8Array(inflateSync(z)));
 const ss = (x: number, lo: number, hi: number) => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 const px = new Uint8Array(W * H * 3), l = noLand(), c = [0, 0, 0];
@@ -33,7 +36,9 @@ for (let y = 0; y < H; y++) {
     // Lasting ice: shown from a small share on, so that the high ranges' glaciers read from afar; not where it is warm (salt pans).
     // (D4008) Ice counts only near mapped glaciers (and in the far north and south): salt lakes and lake ice classed as ice are none.
     l.snow = ss((ice[i] / 255) * (glnear[i] / 255), 0.06, 0.38) * (1 - ss(l.temp, 4, 10));
+    if (mapped) l.snow *= 1 - iceAlone(lat);
     mapColour(l, c);
+    if (mapped && mapped.share[i]) { const a = iceFar(mapped.share[i] / 255, lat); iceTone(mapped.bare[i] / 255, tone); for (let q = 0; q < 3; q++) c[q] += (tone[q] - c[q]) * a; }
     px[3 * i] = Math.round(c[0] * 255); px[3 * i + 1] = Math.round(c[1] * 255); px[3 * i + 2] = Math.round(c[2] * 255);
     if (openPx && woodsPx && sharePx) {
       openColour(l, c); for (let q = 0; q < 3; q++) openPx[3 * i + q] = Math.round(Math.min(1, Math.max(0, c[q])) * 255);
