@@ -9,7 +9,7 @@ import { writePsd, type Psd, type Layer as PsdLayer } from 'ag-psd';
 import type { World } from '../world-model/world.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
-import { flatOf, thingsOf, shownThing, radiusOf, groupName, unitOf, sheetBox, lonLatOfPlan, type FlatGroup, type FlatSettings } from '../domain/flat.ts';
+import { flatOf, thingsOf, shownThing, radiusOf, groupName, unitOf, sheetBox, frameOf, lonLatOfPlan, type FlatGroup, type FlatSettings } from '../domain/flat.ts';
 import { FlatPainter, FLAT_PASSES, type FlatOnly } from '../render-engine/flat-draw.ts';
 import { packedCounts } from '../domain/flat-chunks.ts';
 import { preloadImages, prepareVideos } from '../render-engine/assets.ts';
@@ -80,8 +80,8 @@ export function sendLayers(world: World, spaceId: string): SendLayer[] {
   return out;
 }
 
-type Sized = Pick<FlatSettings, 'width' | 'height'> & Partial<Pick<FlatSettings, 'look' | 'sheet'>>;
-const boxOf = (f: Sized) => sheetBox(f as Pick<FlatSettings, 'width' | 'height' | 'look' | 'sheet'>);
+type Sized = Pick<FlatSettings, 'width' | 'height' | 'at'> & Partial<Pick<FlatSettings, 'look' | 'sheet'>>;
+const boxOf = (f: Sized) => sheetBox(f as Pick<FlatSettings, 'width' | 'height' | 'at' | 'look' | 'sheet'>);
 
 /** The picture's size for `across` pixels along its longer side: the map, with its sheet when that is on (D386). */
 export function sendSize(f: Sized, across: number): [number, number] {
@@ -109,7 +109,7 @@ export function whereFile(world: World, spaceId: string, w: number, h: number, l
     unit: { name: u.name, metres: u.metres },
     pixels: [w, h],
     metres_per_pixel: mpp,
-    how: 'Plan metres are east (x) and north (y) of the map\'s middle. A pixel\'s middle at column c, row r (from the top left, from 0) is at x = top_left_corner_m[0] + (c + 0.5) * metres_per_pixel, y = top_left_corner_m[1] - (r + 0.5) * metres_per_pixel.' + (f.sheet.on ? ' The picture shows the sheet round the map too.' : ''),
+    how: `Plan metres are east (x) and north (y) of ${f.at ? 'the place the map\'s middle was at when it was made' : 'the map\'s middle'}.` + ' A pixel\'s middle at column c, row r (from the top left, from 0) is at x = top_left_corner_m[0] + (c + 0.5) * metres_per_pixel, y = top_left_corner_m[1] - (r + 0.5) * metres_per_pixel.' + (f.sheet.on ? ' The picture shows the sheet round the map too.' : ''),
     top_left_corner_m: [b[0], b[3]],
     layers: layers.map((l) => ({ group: l.group, name: l.name, blend: l.blend, hidden: l.hidden, ...(l.file ? { file: l.file } : {}) })),
     ...extra,
@@ -395,7 +395,7 @@ export async function sendFiles(job: SendJob, target: SendTarget, progress: (don
  */
 async function gameFiles(job: SendJob, name: string, layers: SendLayer[], tell: (i: number) => Promise<unknown>): Promise<SendFile[]> {
   const sp = job.world.get('map_space', job.spaceId)!, f = flatOf(sp)!, files: SendFile[] = [];
-  const [W, H] = sendSize(gameFlat(f), Math.max(job.width, job.height)), k = W / f.width;
+  const [W, H] = sendSize(gameFlat(f), Math.max(job.width, job.height)), k = W / f.width, [fw, , , fn] = frameOf(f);
   const one = { ...job, width: W, height: H, noPins: true, noSheet: true };
   const year = calendarOfSpace(sp).toCivil(job.time).year;
   // The picture: every shown layer but the sheet, blended as in Photoshop.
@@ -419,12 +419,12 @@ async function gameFiles(job: SendJob, name: string, layers: SendLayer[], tell: 
     const cv = new OffscreenCanvas(W, H), c = cv.getContext('2d')!;
     c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
     c.fillStyle = '#fff'; c.strokeStyle = '#fff'; c.lineJoin = 'round'; c.lineCap = 'round';
-    const X = (x: number) => (x + f.width / 2) * k, Y = (y: number) => (f.height / 2 - y) * k;
+    const X = (x: number) => (x - fw) * k, Y = (y: number) => (fn - y) * k;
     for (const r of m.rings) { c.beginPath(); for (let i = 0; i + 1 < r.length; i += 2) c.lineTo(X(r[i]), Y(r[i + 1])); c.closePath(); c.fill(); }
     for (const l of m.lines) { c.beginPath(); for (let i = 0; i + 1 < l.geom.length; i += 2) c.lineTo(X(l.geom[i]), Y(l.geom[i + 1])); c.lineWidth = Math.max(1, l.width * k); c.stroke(); }
     const d = c.getImageData(0, 0, W, H).data, v = new Uint8Array(W * H);
     for (let i = 0; i < v.length; i++) v[i] = d[i * 4];
-    if (m.sea !== undefined && hs) for (let r = 0; r < H; r++) for (let q = 0; q < W; q++) if (heightAt(hs, (q + 0.5) / k - f.width / 2, f.height / 2 - (r + 0.5) / k) < m.sea) v[r * W + q] = 255;
+    if (m.sea !== undefined && hs) for (let r = 0; r < H; r++) for (let q = 0; q < W; q++) if (heightAt(hs, (q + 0.5) / k + fw, fn - (r + 0.5) / k) < m.sea) v[r * W + q] = 255;
     let file = `masks/${gameFile(m.name)}.png`;
     for (let n = 2; used.has(file); n++) file = `masks/${gameFile(m.name)} ${n}.png`;
     used.add(file);

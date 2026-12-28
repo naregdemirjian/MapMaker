@@ -12,7 +12,7 @@ import { planXform, symbolPx, paletteOf, heightColour } from '../render-engine/f
 import { skylineOf, skylineOnMap, heightStep, type SkylineMade } from '../domain/flat-skyline.ts';
 import { spreadOf, spreadOnMap, type SpreadMade } from '../domain/flat-spread.ts';
 import { builtIn, goneFrom, stoodIn } from '../domain/flat-years.ts';
-import { flatOf, flatIn, useYear, thingsOf, thingsIn, packedNear, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
+import { flatOf, flatIn, frameOf, useYear, thingsOf, thingsIn, packedNear, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
 import { heightsOf, heightAt, beginStroke, strokeTo, commitStroke, showStroke, type GroundStroke, downhill, lakeOutline, carveAlong, writeTiles, spillLevel, waterMisfits, FIT_ROUGH } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
@@ -1158,9 +1158,9 @@ export function startLayout(outline: number[]): void {
 export function layoutWholeMap(): void {
   const f = flatHere()?.f;
   if (!f) return;
-  const w = f.width / 2, h = f.height / 2;
+  const [w, s, e, n] = frameOf(f);
   store.set({ flatDraft: [] });
-  startLayout([-w, -h, w, -h, w, h, -w, h]);
+  startLayout([w, s, e, s, e, n, w, n]);
   redraw();
 }
 /** The place a layout is being tried in, on the map in view (one begun on another map is not this map's). */
@@ -1211,7 +1211,7 @@ export function connectTried(): ConnectWay | null {
   const c = store.flatTool.connect, hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
   const key = JSON.stringify([c, points, store.spaceId, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
   if (connected?.key !== key) {
-    const bounds: [number, number, number, number] = [-here.f.width / 2, -here.f.height / 2, here.f.width / 2, here.f.height / 2];
+    const bounds = frameOf(here.f);
     const g = connectGround(w, store.spaceId, connectBox(points, bounds), c.offBuilt);
     connected = { key, way: connectWay(g, points, { water: overWater(roadClass(c.cls)), steep: here.f.ground ? c.steep : 0, offBuilt: c.offBuilt, width: c.width, alt: c.alt }) };
   }
@@ -2009,7 +2009,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       // (Within the map's own rectangle: guides are for what is on it.)
       ctx.save();
       ctx.beginPath();
-      [[-f.width / 2, -f.height / 2], [f.width / 2, -f.height / 2], [f.width / 2, f.height / 2], [-f.width / 2, f.height / 2]].forEach(([x, y], i) => { const a = toScreen(view, x, y); if (i) ctx.lineTo(a[0], a[1]); else ctx.moveTo(a[0], a[1]); });
+      { const [w, s, e, n] = frameOf(f); [[w, s], [e, s], [e, n], [w, n]].forEach(([x, y], i) => { const a = toScreen(view, x, y); if (i) ctx.lineTo(a[0], a[1]); else ctx.moveTo(a[0], a[1]); }); }
       ctx.closePath(); ctx.clip();
       for (const g of drawn ? [...f.guides, drawn] : f.guides) {
         const on = !!sym && f.symmetry!.guide === g.id;

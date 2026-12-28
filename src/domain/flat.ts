@@ -29,7 +29,7 @@ export function planOf(lon: number, lat: number, radiusM: number): [number, numb
 }
 /** A place of a flat map in words, in the map's own lengths: "1.2 km east, 400 m north of the middle". */
 export function whereOnFlat(space: MapSpaceRow, lon: number, lat: number): string {
-  const [x, y] = planOf(lon, lat, radiusOf(space)), u = unitOf(flatOf(space)?.unit);
+  const f = flatOf(space), [px, py] = planOf(lon, lat, radiusOf(space)), [mx, my] = f ? middleOf(f) : [0, 0], x = px - mx, y = py - my, u = unitOf(f?.unit);
   return `${formatLength(Math.abs(x), u)} ${x >= 0 ? 'east' : 'west'}, ${formatLength(Math.abs(y), u)} ${y >= 0 ? 'north' : 'south'} of the middle`;
 }
 /** Plan metres back to the hidden sphere (degrees). */
@@ -186,7 +186,17 @@ export interface FlatGround {
   light: number;
   /** The sea by year (D424): from each year on the sea stands at its level; before the first of them, at `sea`. Sorted by year; left out when there is none. */
   seas?: Array<{ year: number; sea: number }>;
+  /** (D8064) The north-west corner of the lattice the cells are counted from, plan metres: written when the map's size is first changed (absent: the frame's own corner). */
+  origin?: [number, number];
+  /** (D8064) The parts of the lattice whose ground has been made, as cells [c0, r0, c1, r1] inclusive (absent: the frame's own): what lies outside a smaller frame is known by them. */
+  known?: CellRect[];
+  /** (D8066) How many times finer than the map's the cells are that its ground had before the cells became larger with the map, coarser first (absent: none). */
+  finer?: number[];
+  /** (D8064) The size of the map its land was made at, metres [width, height] (absent: the map's own): the heights its colours run to and the size of its hills go by it, so a change of size recolours nothing. */
+  made?: [number, number];
 }
+/** Cells of the ground's lattice, [c0, r0, c1, r1], inclusive. */
+export type CellRect = [number, number, number, number];
 export const DEFAULT_GROUND: FlatGround = { cell: 5, base: 20, sea: 0, interval: 0, colours: true, shading: true, contours: true, spots: true, light: 315 };
 /** The cell size for a map of this size: about a million cells (2 to 5 m for a town, coarser for a region). */
 export function groundCellFor(widthM: number, heightM: number): number {
@@ -209,6 +219,10 @@ export const CLOSE_VERSION = 2;
 export interface FlatSettings {
   /** Width and height, metres. */
   width: number; height: number;
+  /** (D8064) The grid of the painted density (D405) where the map's size was changed since: its corner, cell (metres), columns and rows (absent: by the map's size). */
+  dense?: [number, number, number, number, number];
+  /** (D8064) The middle of the map's frame, plan metres (absent: 0, 0, where every map begins): a size change moves the frame, never what lies on the map. Read it through `frameOf` and `middleOf`. */
+  at?: [number, number];
   unit: FlatUnit;
   layers: FlatLayer[];
   /** Whole groups hidden. */
@@ -271,6 +285,36 @@ const isGroup = (g: unknown): g is FlatGroup => GROUPS.some((x) => x.id === g);
 const isStep = (g: unknown): g is BuildStep => BUILD_STEPS.some((x) => x.id === g);
 const num = (v: unknown, d: number, lo = -Infinity, hi = Infinity) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
+const isPlace = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && Number.isFinite(x));
+const isRect = (v: unknown): v is CellRect => Array.isArray(v) && v.length === 4 && v.every(Number.isInteger) && v[2] >= v[0] && v[3] >= v[1];
+
+/**
+ * (D8064) The map's frame, plan metres [west, south, east, north]. The one place that says where the frame lies: since a
+ * map can grow or shrink at any side, its middle is no longer the plan's 0, 0. (Exactly half the size either side for
+ * a map whose size was never changed.)
+ */
+export function frameOf(f: Pick<FlatSettings, 'width' | 'height' | 'at'>): [number, number, number, number] {
+  const x = f.at?.[0] ?? 0, y = f.at?.[1] ?? 0;
+  return [x - f.width / 2, y - f.height / 2, x + f.width / 2, y + f.height / 2];
+}
+/** (D8064) The cells of the ground under the frame: how many, where the first lies on the lattice (`c0`, `r0`), and its north-west corner in plan metres. */
+export interface GroundGrid { cols: number; rows: number; c0: number; r0: number; x0: number; y0: number }
+export function groundGrid(f: Pick<FlatSettings, 'width' | 'height' | 'at'>, g: Pick<FlatGround, 'cell' | 'origin' | 'known'>): GroundGrid {
+  const cell = g.cell;
+  if (!g.origin) { const [w, , , n] = frameOf(f); return { cols: Math.max(2, Math.ceil(f.width / cell)), rows: Math.max(2, Math.ceil(f.height / cell)), c0: 0, r0: 0, x0: w, y0: n }; }
+  const [c0, r0, c1, r1] = groundCells(f, { cell, origin: g.origin, known: g.known });
+  return { cols: c1 - c0 + 1, rows: r1 - r0 + 1, c0, r0, x0: g.origin[0] + c0 * cell, y0: g.origin[1] - r0 * cell };
+}
+/** The cells of the lattice under a frame, and two more each way where there is ground: so the ground inside a smaller frame is joined at its edge as it was before, to the ground now outside. */
+export function groundCells(f: Pick<FlatSettings, 'width' | 'height' | 'at'>, g: { cell: number; origin: [number, number]; known?: CellRect[] }): CellRect {
+  const [w, s, e, n] = frameOf(f), { cell, origin: [ox, oy] } = g, k = g.known ?? [], PAD = 2;
+  // (A millionth of a cell of play: sums of round lengths are not quite round.)
+  const c0 = Math.floor((w - ox) / cell + 1e-6), r0 = Math.floor((oy - n) / cell + 1e-6), c1 = Math.max(c0 + 1, Math.ceil((e - ox) / cell - 1e-6) - 1), r1 = Math.max(r0 + 1, Math.ceil((oy - s) / cell - 1e-6) - 1);
+  return [Math.max(c0 - PAD, Math.min(c0, ...k.map((q) => q[0]))), Math.max(r0 - PAD, Math.min(r0, ...k.map((q) => q[1]))), Math.min(c1 + PAD, Math.max(c1, ...k.map((q) => q[2]))), Math.min(r1 + PAD, Math.max(r1, ...k.map((q) => q[3])))];
+}
+/** The middle of the map's frame, plan metres. */
+export const middleOf = (f: Pick<FlatSettings, 'at'>): [number, number] => [f.at?.[0] ?? 0, f.at?.[1] ?? 0];
+
 /** A flat map's settings, cleaned (a flat map made before D381: its width, square, the plain look, no ground). */
 export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | null | undefined): FlatSettings | null {
   // (A star map with borders is flat too, in light-years, but none of this is its: D482.)
@@ -288,6 +332,10 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
     interval: num(gr.interval, 0, 0, 5000), colours: gr.colours !== false, shading: gr.shading !== false, contours: gr.contours !== false, spots: gr.spots !== false,
     light: num(gr.light, 315, 0, 360),
     ...(Array.isArray(gr.seas) && gr.seas.length ? { seas: cleanSeas(gr.seas) } : {}),
+    ...(isPlace(gr.origin) ? { origin: [gr.origin[0], gr.origin[1]] as [number, number] } : {}),
+    ...(Array.isArray(gr.known) && gr.known.some(isRect) ? { known: gr.known.filter(isRect).map((r) => [...r] as CellRect) } : {}),
+    ...(Array.isArray(gr.finer) && gr.finer.length && gr.finer.every((q) => Number.isInteger(q) && q > 1) ? { finer: [...gr.finer].sort((a, b) => a - b) } : {}),
+    ...(isPlace(gr.made) && gr.made[0] > 0 && gr.made[1] > 0 ? { made: [gr.made[0], gr.made[1]] as [number, number] } : {}),
   } : null;
   const looks: FlatLookId[] = ['plain', 'topographic', 'old', 'blueprint', 'film'];
   const sh: Partial<FlatSheet> = f.sheet ?? {};
@@ -295,7 +343,7 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
   const sy = f.symmetry, symGuide = sy && typeof sy.guide === 'string' && typeof sy.run === 'string' ? guides.find((g) => g.id === sy.guide) : null;
   const levels: FlatLevel[] = Array.isArray(f.levels) ? f.levels.filter((l) => l && typeof l.id === 'string' && l.id !== GROUND_LEVEL).map((l) => ({ id: l.id, name: String(l.name ?? '').slice(0, 80) || 'Level', z: num(l.z, 0, -1e6, 1e6) })) : [];
   return {
-    width, height, unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
+    width, height, ...(isPlace(f.at) && (f.at[0] || f.at[1]) ? { at: [f.at[0], f.at[1]] as [number, number] } : {}), ...(Array.isArray(f.dense) && f.dense.length === 5 && f.dense.every((v) => Number.isFinite(v)) && f.dense[2] > 0 ? { dense: [...f.dense] as [number, number, number, number, number] } : {}), unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
     look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, marks: marksOf(f.marks), view: f.view === 'flat' || f.view === 'light' ? f.view : 'terrain', heights: f.heights === true, hour: num(f.hour, 13, 5, 19), tilt: f.tilt === true, town: Number.isInteger(f.town) && (f.town as number) > 0 ? Math.min(99, f.town as number) : 0, townLook: f.townLook === 'plan' ? 'plan' : 'roofs', step: isStep(f.step) ? f.step : 'ground',
     levels, front: levels.some((l) => l.id === f.front) ? String(f.front) : GROUND_LEVEL, others: f.others === 'full' || f.others === 'hidden' ? f.others : 'faint',
     guides, guidesShown: f.guidesShown !== false, snap: f.snap !== false, symmetry: symGuide && (symGuide.kind === 'line' || symGuide.kind === 'ways') ? { guide: sy!.guide, run: sy!.run } : null,
@@ -317,14 +365,20 @@ export function flatSizeText(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'nam
 
 /**
  * The zoom that shows the whole rectangle in a view of `w` × `h` pixels (D381; zoom 0 shows the longer side across
- * 96% of the view's width, D44). With a box (plan metres), the zoom that shows that box (the sheet, D386).
+ * 96% of the view's width, D44). With a box (plan metres), the zoom that shows that box (the sheet, D386). (D8064)
+ * `radiusM`: the hidden sphere's radius, which says what zoom 0 shows where the map's size was changed since.
  */
-export function flatFitZoom(f: Pick<FlatSettings, 'width' | 'height'>, w: number, h: number, box?: readonly [number, number, number, number]): number {
-  const long = Math.max(f.width, f.height), across = 0.96 * w;
+export function flatFitZoom(f: Pick<FlatSettings, 'width' | 'height'>, w: number, h: number, box?: readonly [number, number, number, number], radiusM?: number): number {
+  const long = acrossAtZero(f, radiusM), across = 0.96 * w;
   const bw = box ? box[2] - box[0] : f.width, bh = box ? box[3] - box[1] : f.height;
   // (flatcity-81) Clear of the zoom buttons at the map's lower left: at least some 46 px at either side.
-  const k = Math.min(box ? Infinity : 1, Math.min(0.94 * w, w - 92) / (across * (bw / long)), (0.9 * h) / (across * (bh / long)));
+  const k = Math.min(box || long !== Math.max(f.width, f.height) ? Infinity : 1, Math.min(0.94 * w, w - 92) / (across * (bw / long)), (0.9 * h) / (across * (bh / long)));
   return Math.log2(k);
+}
+/** The metres zoom 0 shows across 96% of a view's width: the map's longer side, for the sphere it was made with. */
+function acrossAtZero(f: Pick<FlatSettings, 'width' | 'height'>, radiusM?: number): number {
+  const long = Math.max(f.width, f.height), made = radiusM ? 2 * radiusM * 5 * RAD : long;
+  return Math.abs(made - long) < 1e-6 * long ? long : made;
 }
 
 /** The sheet's margins, as shares of the map's longer side: at the sides; above (the title) and below (scale, legend). */
@@ -336,18 +390,18 @@ export const indexWidth = (f: Pick<FlatSettings, 'width' | 'height' | 'sheet'>) 
  * What the whole of a flat map shows, plan metres [west, south, east, north]: its rectangle, and with the sheet on,
  * the paper round it with the title, the scale bar and the legend (D386).
  */
-export function sheetBox(f: Pick<FlatSettings, 'width' | 'height' | 'look' | 'sheet'>): [number, number, number, number] {
-  const W = f.width / 2, H = f.height / 2;
-  if (!f.sheet?.on) return [-W, -H, W, H];
+export function sheetBox(f: Pick<FlatSettings, 'width' | 'height' | 'look' | 'sheet' | 'at'>): [number, number, number, number] {
+  const [w, s, e, n] = frameOf(f);
+  if (!f.sheet?.on) return [w, s, e, n];
   const m = SHEET_MARGIN * Math.max(f.width, f.height);
-  return [-W - m, -H - SHEET_BOTTOM * m, W + m + indexWidth(f), H + SHEET_TOP * m];
+  return [w - m, s - SHEET_BOTTOM * m, e + m + indexWidth(f), n + SHEET_TOP * m];
 }
 /** The camera's middle and zoom that show the whole map (and its sheet) in a view of `w` × `h` pixels. */
 export function flatFit(f: FlatSettings, radiusM: number, w: number, h: number): { lon: number; lat: number; zoom: number } {
   // (A square map without its sheet keeps the view it always had.)
-  if (!f.sheet.on && f.width === f.height) return { lon: 0, lat: 0, zoom: 0 };
+  if (!f.sheet.on && f.width === f.height && !f.at && acrossAtZero(f, radiusM) === f.width) return { lon: 0, lat: 0, zoom: 0 };
   const box = sheetBox(f), [lon, lat] = lonLatOfPlan((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, radiusM);
-  return { lon, lat, zoom: flatFitZoom(f, w, h, f.sheet.on ? box : undefined) };
+  return { lon, lat, zoom: flatFitZoom(f, w, h, f.sheet.on ? box : undefined, radiusM) };
 }
 
 /** The radius of the hidden sphere of a flat map, metres. */
