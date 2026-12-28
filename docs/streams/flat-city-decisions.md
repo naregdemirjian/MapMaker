@@ -439,15 +439,18 @@ repeating … the art, the aesthetic needs great improvement"; modern cities fir
 - **D8054, Skyline no longer switches the heights' colours on** where roofs are lit: the longer shadows show the
   heights. On the plan and the old drawing it does, as before.
 - **D8055, speed.** The browser's `closePath` goes through the whole path at each call: over half of a drawing. Not
-  used any more in the new drawing (the start point is given again).
+  used any more in the new drawing (the start point is given again). Buildings and shadows are looked for 4 pixels
+  round a strip and not 60 (54 → 60 frames a second at 3 m a pixel); the shadows' sheet is as large as the strip.
 - **D8056, the sliver mended**: a building dragged beside a slanting street turns with it and keeps the size drawn
   (120 × 80 m stays so; before, 12 × 10 m became 2 × 15.6).
 - **D8057, the small bar mended**: a drag begun on it draws the next building, the wheel over it zooms, a click is
   still the bar's.
 
 **Not kept**: shadows of the full height; a dark brown tint for the centre from far (a brown shade, not a city).
-**Speed** (`kit/big-city.cjs` of the city maps, 2,317,775 buildings, dragged; first run, to be measured again with the
-last build): see the area's page.
+**Speed** (`docs/research/city-maps/kit/big-city.cjs`, 2,317,775 buildings, dragged at its six sizes, frames a
+second): before 56, 56, 61, 61, 61, 61; now 56, 55, 60, 61, 61, 61. The far pictures of the first look take 0.7 s in
+place of 2.6; to zoom in to 3 m a pixel takes 2.9 s in place of 1.6 (each building is read only then); the project
+is 195 MB in place of 184.
 **Faults seen, not mended**: a dense centre's streets lie mostly in shade; Fill's tower template leaves slices 3 to
 6 m wide between towers and lays every block alike (the builder's part, step T1); walls and trees are drawn as
 before; the tilted view takes the new tones but no roofs; from 8 m a pixel a town's colours are the tint's, not its

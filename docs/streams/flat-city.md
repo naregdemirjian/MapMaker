@@ -56,8 +56,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `src/render-engine/flat-town-draw.ts` (drawing), `test/flat-town-look.test.ts`; the judging towns:
   `docs/research/flat-maps/land-and-towns/kit/towns.mjs`. The View menu's "Buildings"
   picks Lit roofs, Plan or Simple blocks (as before); the sliver and the bar mended; `e2e/city-maps.e2e.ts` passes.
-  All themes, the plan and the heights looked at; pictures before and after in `trials/T3/`.
-  **Still to do**: the last speed run and kept-map comparison, the join.
+  All themes, the plan, the heights and a poster looked at; pictures before and after in `trials/T3/`; as fast as
+  before on 2.3 million buildings; maps kept before draw the same, point by point. Entries D8050 to D8057 (next free
+  D8058). **Still to do**: the join.
 
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a

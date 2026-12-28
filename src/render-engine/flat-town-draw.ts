@@ -176,10 +176,13 @@ export class TownPainter {
     if (sheet && !(dev[2] > 0 && dev[3] > 0)) return;
     c.save();
     if (sheet) {
-      if (!this.sheet || this.sheet.width !== cv!.width || this.sheet.height !== cv!.height) this.sheet = new OffscreenCanvas(cv!.width!, cv!.height!);
-      g = this.sheet.getContext('2d') as unknown as CanvasRenderingContext2D;
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(dev[0], dev[1], dev[2], dev[3]);
-      g.setTransform(c.getTransform());
+      // (No larger than what is drawn: the browser copies the whole of a sheet each time it was laid on and is drawn on again.)
+      const old = this.sheet;
+      if (!old || old.width < dev[2] || old.height < dev[3] || old.width * old.height > 2 * dev[2] * dev[3]) this.sheet = new OffscreenCanvas(dev[2], dev[3]);
+      const m = c.getTransform();
+      g = this.sheet!.getContext('2d') as unknown as CanvasRenderingContext2D;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, dev[2], dev[3]);
+      g.setTransform(m.a, m.b, m.c, m.d, m.e - dev[0], m.f - dev[1]);
     } else c.globalAlpha *= st.shadeAlpha;
     g.fillStyle = st.shade;
     let n = 0;
@@ -190,7 +193,7 @@ export class TownPainter {
       if (++n >= 24) { g.fill(); g.beginPath(); n = 0; }
     }
     if (n) g.fill();
-    if (sheet) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= st.shadeAlpha; c.drawImage(this.sheet!, dev[0], dev[1], dev[2], dev[3], dev[0], dev[1], dev[2], dev[3]); }
+    if (sheet) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= st.shadeAlpha; c.drawImage(this.sheet!, 0, 0, dev[2], dev[3], dev[0], dev[1], dev[2], dev[3]); }
     c.restore();
   }
 
