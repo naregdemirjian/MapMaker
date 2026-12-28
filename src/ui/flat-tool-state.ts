@@ -5,6 +5,7 @@ import type { Question } from '../domain/flat-find.ts';
 import type { LotsAsk } from '../domain/flat-divide.ts';
 import type { BuildStep } from '../domain/flat.ts';
 import type { GroundBrush, GroundRecipe } from '../domain/flat-ground.ts';
+import { FIT_BRUSHES, FIT_ONLY } from '../domain/flat-fit.ts';
 import { brushFor, niceStep } from '../domain/flat.ts';
 import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutNumbers } from '../domain/flat-layout.ts';
 import { REPEAT_DEFAULTS, type RepeatAsk } from '../domain/flat-repeat.ts';
@@ -13,7 +14,7 @@ import { townDefaults, type TownNumbers } from '../domain/flat-town.ts';
 
 export interface FlatToolState {
   step: BuildStep;
-  ground: { mode: 'brush' | 'make'; brush: GroundBrush; radius: number; strength: number; /** (D8005) The map size the brush's size was set on by the user ('': never; it then fits what is seen of the map). */ sizedFor?: string; /** (D8063) The metres a pixel showed then. */ sizedAt?: number; /** (D8063) The same for its strength, and the brush's size it was set with. */ strengthFor?: string; strengthAt?: number; /** (D8007, D8008) 0 to 1. */ rough?: number; detail?: number; /** (D8058) Land and Sea fitted to the land around (absent: yes). */ fit?: boolean; recipe: GroundRecipe; seed: number; relief: number; /** (flatcity-79) Typed by the user: else it follows the map's size. */ reliefSet?: boolean };
+  ground: { mode: 'brush' | 'make'; brush: GroundBrush; radius: number; strength: number; /** (D8005) The map size the brush's size was set on by the user ('': never; it then fits what is seen of the map). */ sizedFor?: string; /** (D8063) The metres a pixel showed then. */ sizedAt?: number; /** (D8063) The same for its strength, and the brush's size it was set with. */ strengthFor?: string; strengthAt?: number; /** (D8072) And the brush it was set for, where that has a height of its own (`OWN_HEIGHT`; '': any other). */ strengthOf?: string; /** (D8007, D8008) 0 to 1. */ rough?: number; detail?: number; /** (D8058, D8072) The brushes of `FIT_BRUSHES` fitted to the land around (absent: yes). */ fit?: boolean; recipe: GroundRecipe; seed: number; relief: number; /** (flatcity-79) Typed by the user: else it follows the map's size. */ reliefSet?: boolean };
   water: { mode: 'river' | 'stream' | 'lake' | 'draw-lake'; follow: 'downhill' | 'line'; source: number; mouth: number; carve: number; rise: number; /** (D8006) A clicked lake's sides curved (absent: yes). */ curved?: boolean };
   land: { cover: string; /** (D8006) A clicked area's sides curved. */ curved?: boolean };
   roads: { mode: 'road' | 'grid'; cls: string; width: number; straight: boolean; join: boolean; bridges: boolean; spacing: number; angle: number; /** (D635) The road pen's tick "Find the way round hills": the points clicked go through Connect. */ findWay?: boolean; /** (citybuild-26) The street grid's own kind (Street at first). */ gridCls?: string };
@@ -123,6 +124,12 @@ export function homeStep(step: BuildStep): BuildStep {
   return step;
 }
 
+/** (D8072) How high the fitted brushes open, beside what a stroke of Raise adds on a map of the size; those not named here open as Land and Sea do. */
+const OWN_HEIGHT: Partial<Record<GroundBrush, number>> = { ridge: 4, hills: 1.6, valley: 1.5, plain: 0.2 };
+/** Whether the ground's brush fits what it makes to the land around. */
+export const groundFits = (g: Pick<FlatToolState['ground'], 'brush' | 'fit'>): boolean => FIT_BRUSHES.includes(g.brush) && (g.fit !== false || FIT_ONLY.includes(g.brush));
+/** Whose own height a number typed now is (`strengthOf`). */
+export const heightOf = (g: Pick<FlatToolState['ground'], 'brush' | 'fit'>): string => (groundFits(g) && OWN_HEIGHT[g.brush] ? g.brush : '');
 /** (D8063) What a view shows: its width and height in metres, the metres of a pixel, and the box of the plan it lies on (west, south, east, north). */
 export interface Seen { w: number; h: number; mpp: number; box?: [number, number, number, number] }
 /**
@@ -132,14 +139,14 @@ export interface Seen { w: number; h: number; mpp: number; box?: [number, number
  * size, on the whole map as before and with a smaller brush as much lower as small hills are; Land's and Sea's that fit
  * the land around open at the nearest round number, not the next one up: steeper hills stand out from the land.
  */
-export function groundBrushNow(g: Pick<FlatToolState['ground'], 'brush' | 'fit' | 'radius' | 'strength' | 'sizedFor' | 'sizedAt' | 'strengthFor' | 'strengthAt'>, f: { width: number; height: number; ground?: { cell: number } | null }, seen?: Seen | null): { radius: number; strength: number; key: string; own: boolean } {
+export function groundBrushNow(g: Pick<FlatToolState['ground'], 'brush' | 'fit' | 'radius' | 'strength' | 'sizedFor' | 'sizedAt' | 'strengthFor' | 'strengthAt' | 'strengthOf'>, f: { width: number; height: number; ground?: { cell: number } | null }, seen?: Seen | null): { radius: number; strength: number; key: string; own: boolean } {
   const key = `${Math.round(f.width)}x${Math.round(f.height)}`, whole = brushFor(f.width, f.height);
   const ring = seen ? g.radius / seen.mpp : 0, there = !seen || (!!g.sizedAt && seen.mpp < 1.5 * g.sizedAt && seen.mpp > g.sizedAt / 1.5);
   const inView = brushFor(Math.min(f.width, seen?.w ?? Infinity), Math.min(f.height, seen?.h ?? Infinity)).radius;
   const radius = g.sizedFor === key && (there || (ring >= 3 && ring <= 0.5 * Math.min(seen.w, seen.h) / seen.mpp)) ? g.radius
     // (Not smaller than the finer heights can hold, D8017.)
     : Math.min(whole.radius, Math.max(inView, niceStep(0.3 * (f.ground?.cell ?? 0) || 1)));
-  const own = g.strengthFor === key && g.strengthAt === radius, fits = (g.brush === 'land' || g.brush === 'sea') && g.fit !== false;
-  const fitted = niceStep(0.7 * (fits ? whole.exact : whole.strength) * Math.pow(Math.min(1, radius / whole.radius), 0.75));
+  const own = g.strengthFor === key && g.strengthAt === radius && (g.strengthOf ?? '') === heightOf(g), fits = groundFits(g);
+  const fitted = niceStep((fits ? OWN_HEIGHT[g.brush] ?? 0.7 : 0.7) * (fits ? whole.exact : whole.strength) * Math.pow(Math.min(1, radius / whole.radius), 0.75));
   return { radius, strength: own ? g.strength : !fits && radius >= whole.radius ? whole.strength : fitted, key, own };
 }

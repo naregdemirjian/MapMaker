@@ -719,6 +719,29 @@ stands on the map; the app is still for 3 to 5 of them); Undo under 1 s. 500 × 
 - An empty small map opens on Layout, not on the new Town tool: for the towns track to choose.
 - The long browser suite `workflows` was not run; its one line about the gallery's cards was changed to the new cards.
 
+## D8070 to D8075: more land and water, step L3 (28 December 2026)
+
+**Why.** The user, of trial land: "They look absolutely horrible, they look lumpy … if you are going to make something
+that is so pronounced in the map like that, atleast make it look realistic"; of brushes: "just paint on the land, and it
+almost makes it look like it was originally [there]". The brief: `briefs/L3-more-land-and-water.md`; pictures from the app
+`trials/L3/`, made with `kit/l3.mjs` (all under `docs/research/flat-maps/land-and-towns/`).
+
+- **D8070, a river that finds its way downhill** (`flat-river.ts`). Before, it stepped from cell to cell in eight
+  directions and drew long diagonals. Now the ground is filled from every end (sea, lake, river, the map's edge), the way
+  follows the true fall between the cells, bends more the more level the land is, joins the river it meets, never crosses a
+  lake, and is found once more on the finest ground there is under it. A click in a lake makes the river out of it.
+- **D8071, its bed**: where such a river would have to climb (a hollow with no way out) its bed is cut just there, in the
+  same Undo; also at Valley depth 0. Rivers drawn by hand are as they were.
+- **D8072, Mountain range and Hills on L1's engine** (`flat-forms.ts`): added to the land there was, so the land stays under
+  them. A range has a crest that rises and dips and sways off the drawn line, spurs with gullies that run down the way the
+  slope falls, valleys between them, and feet that run out at different lengths. Hills are the land's own kind under a wide
+  soft cover. Height, Roughness, Another one on the last stroke, one Undo; each has a height of its own (a range four times
+  Land's, hills 1.6 times). "Fit to the land around" off: as before, to the millimetre.
+- **D8073, Valley and Plain**, two new brushes; they always fit. *Valley*: the floor is worked out along the whole way: it
+  never rises towards the lower end, lies under the lowest ground it crosses, and the deeper under the land the higher that
+  stands over the end; the sides are the land beside it drawn down to the floor, with ravines; nothing is raised. *Plain*:
+  the relief about the land's broad level is made as small as asked; that level stays, the sea and the shore too.
+
 ## D8038 to D8043: whole modern cities, step T6 (28 December 2026)
 
 **Why.** The user: "massive cities that are as big as the entirety of the tokyo metropolitan area"; "the priority is

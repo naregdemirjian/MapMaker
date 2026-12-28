@@ -1,4 +1,4 @@
-// The last stroke of Land or Sea stays live (step L1, D8061): its roughness, its height or depth and its lot form it
+// The last stroke of a brush that fits (Land, Sea; D8072, D8073: Range, Hills, Valley, Plain) stays live (step L1, D8061): its roughness, its height or depth and its lot form it
 // again, from the ground as it was before it, until the next stroke or another tool. Nothing of this is saved with the
 // project: a form is ground like any other, one step of Undo each. What is kept here, for this visit, is the stroke
 // (the ground it began on and its way) and the rows of ground its forms left, so that after Undo and Redo it is known
@@ -6,7 +6,7 @@
 import { World, Tx } from '../world-model/world.ts';
 import type { FlatTileRow, RowDiff } from '../world-model/schema.ts';
 import { heightsOf, showStroke, writeStroke, type GroundStroke, type Water } from './flat-ground.ts';
-import { refit, type CellBox, type FitAsk } from './flat-fit.ts';
+import { refit, type CellBox, type FitAsk, type FitBrush } from './flat-fit.ts';
 import { FLAT_TILE } from './flat.ts';
 
 export type FormAsk = Pick<FitAsk, 'height' | 'rough' | 'seed'>;
@@ -19,6 +19,8 @@ export interface KeptStroke {
   seen?: { world: World; rev: number; form: number };
 }
 const askOf = (st: GroundStroke): FormAsk => { const { height, rough, seed } = st.fit!.o; return { height, rough, seed }; };
+/** What a stroke of each brush made, for the step's name. */
+const FORMED: Record<FitBrush, string> = { land: 'painted land', sea: 'painted sea', ridge: 'mountain range', hills: 'hills', valley: 'valley', plain: 'plain' };
 /** How many forms are told apart after Undo (their rows are kept in memory). */
 const FORMS = 24;
 
@@ -86,7 +88,7 @@ export function reshape(k: KeptStroke, to: Partial<FormAsk>): CellBox | null {
 
 /** The stroke as it is formed now, kept in place of the form before: one step of Undo. */
 export function keepForm(world: World, k: KeptStroke, waters: readonly Water[] = []): { label: string; diffs: RowDiff[]; result: undefined } {
-  const name = k.st.o.brush === 'land' ? 'Form the painted land again' : 'Form the painted sea again';
+  const name = `Form the ${FORMED[k.st.fit!.o.brush]} again`;
   // (What was shown of it while a slider moved goes: from here on the ground is asked as it is kept.)
   showStroke(world, k.spaceId, null);
   if (!k.st.box || !standing(world, k)) return { label: name, diffs: [], result: undefined };

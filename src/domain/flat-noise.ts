@@ -71,3 +71,22 @@ export class NoiseField {
     return Math.max(0, Math.min(1, 0.5 + 0.75 * ((a + (b - a) * su) * (1 - sv) + (c + (d - c) * su) * sv)));
   }
 }
+/** Land as the starts make it (ridges, bent, on broad waves), at any size. */
+export class Field {
+  private readonly waves: NoiseField[] = []; private readonly bend: NoiseField[]; private readonly ridges: Array<{ a: NoiseField; b: NoiseField; e: number; amp: number }> = []; private readonly size: number; private norm = 0;
+  constructor(size: number, seed: number, unit: number, octaves: number) {
+    this.size = size;
+    // (No wave shorter than four of the cells it is asked at.)
+    for (let k = 0, sz = size; k < 2 && sz >= 4 * unit; k++, sz /= 2) this.waves.push(new NoiseField(sz, seed + k * 31));
+    this.bend = [new NoiseField(size * 0.5, seed + 91), new NoiseField(size * 0.25, seed + 122), new NoiseField(size * 0.5, seed + 92), new NoiseField(size * 0.25, seed + 123)];
+    for (let k = 0, sz = size * 0.55, amp = 1; k < octaves && (k === 0 || sz >= 4 * unit); k++, sz /= 2.1, amp *= 0.5) { this.ridges.push({ a: new NoiseField(sz, seed + 5 + k * 17), b: new NoiseField(sz * 1.2, seed + 5 + k * 17 + 7001), e: Math.min(0.5, (1.5 * unit) / sz), amp }); this.norm += amp; }
+  }
+  at(x: number, y: number): number {
+    let m = 0, k = 1, q = 0;
+    for (const w of this.waves) { m += k * (2 * w.at(x, y) - 1); q += k; k *= 0.5; }
+    const b = this.bend, f = this.size * 0.18, bx = x + ((2 * b[0].at(x, y) - 1 + 0.5 * (2 * b[1].at(x, y) - 1)) / 1.5) * f, by = y + ((2 * b[2].at(x, y) - 1 + 0.5 * (2 * b[3].at(x, y) - 1)) / 1.5) * f;
+    let sum = 0;
+    for (const r of this.ridges) { const d = (r.a.at(bx, by) + r.b.at(bx, by) - 1) * Math.SQRT2, v = Math.max(0, 1 + r.e - Math.sqrt(d * d + r.e * r.e)); sum += r.amp * v * v; }
+    return 0.3 * (0.5 + 0.5 * (q ? m / q : 0)) + 0.7 * (sum / this.norm);
+  }
+}

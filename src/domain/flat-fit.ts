@@ -9,12 +9,18 @@
 // fitted piece by piece while it is drawn (`fitTo`), and formed again from the same start with other numbers (`refit`).
 // When it ends, hollows the sea does not reach are filled (`endFit`).
 // Plain functions on arrays: nothing here knows the project. The trial it comes from: `trials/coast/NOTES.md`.
-import { NoiseField } from './flat-noise.ts';
+import { hillsOn, levelsOf, plain, ridge, valley, type Levels } from './flat-forms.ts';
+import { Field, NoiseField } from './flat-noise.ts';
 import { coarseField } from './flat-surface.ts';
 
 export type CellBox = [number, number, number, number];
+/** (D8072, D8073) The brushes that fit: Sea and Land, and those of `flat-forms.ts`. */
+export type FitBrush = 'sea' | 'land' | 'ridge' | 'hills' | 'valley' | 'plain';
+export const FIT_BRUSHES: readonly string[] = ['sea', 'land', 'ridge', 'hills', 'valley', 'plain'];
+/** Of them, those there is no plain brush of: they always fit. */
+export const FIT_ONLY: readonly string[] = ['valley', 'plain'];
 /** What a stroke is fitted with: its half width and its height (Sea: how deep) in metres, how far its shape wanders (0 to 1, by the brush's size), its lot. */
-export interface FitAsk { brush: 'sea' | 'land'; radius: number; height: number; rough: number; seed: number }
+export interface FitAsk { brush: FitBrush; radius: number; height: number; rough: number; seed: number }
 /**
  * The ground a stroke is fitted into: the map's cells, or a window of finer ones. `at`: where its first cell lies and how
  * wide its cells are, in the map's own cells ([0, 0, 1]: the whole map), so that a stroke makes the same land on either.
@@ -24,11 +30,11 @@ export interface FitGround { cols: number; rows: number; cell: number; h: Float3
 
 const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** How far from the stroke's line each kind reaches, in brushes, before the wander. */
-const OUT = { sea: 3.5, land: 2.2 };
+export const OUT: Record<FitBrush, number> = { sea: 3.5, land: 2.2, ridge: 2.3, hills: 2.4, valley: 2, plain: 2.4 };
 /** How far the shape wanders at the most, in brushes, at a roughness of 1. */
-const WANDER = 1.5;
+export const WANDER = 1.5;
 /** How far a stroke can change the ground at the most, in brushes, at any roughness. */
-export const fitReach = (brush: 'sea' | 'land'): number => OUT[brush] + WANDER;
+export const fitReach = (brush: FitBrush): number => OUT[brush] + WANDER;
 /** How far the shore wanders for a roughness (0 to 1) and a brush's half width, metres: a middle figure, to show beside the slider. */
 export const roughMetres = (rough: number, radius: number): number => 0.7 * clamp(rough) * radius;
 
@@ -40,8 +46,12 @@ export interface Fit {
   near: Float32Array;
   /** Each cell's own wander (2 added) and, for land, its hills (1 added); 0: not asked yet. */
   wx: Float32Array; wy: Float32Array; hill: Float32Array | null;
+  /** The way from the stroke's line to each cell, one long (Range, Valley: spurs and ravines run along it). */
+  ux: Float32Array | null; uy: Float32Array | null;
   /** The broad highest and mean ground round each place, on a coarse grid (Sea). */
   broad: Broad | null;
+  /** The land's broad level (Valley, Plain). */
+  levels: Levels | null;
   /** The new heights. */
   h: Float32Array;
   /** The cells changed so far, and the line so far (cells). */
@@ -49,12 +59,12 @@ export interface Fit {
 }
 interface Broad { step: number; cols: number; rows: number; top: Float32Array; mean: Float32Array }
 
-const S = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
+export const S = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
 const join = (a: CellBox | null, b: CellBox | null): CellBox | null => (!a ? b : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
 
 export function beginFit(g: FitGround, o: FitAsk, h: Float32Array = new Float32Array(g.h)): Fit {
-  const n = g.cols * g.rows, R = Math.max(0.75, o.radius / g.cell);
-  return { g, o, R, near: new Float32Array(n), wx: new Float32Array(n), wy: new Float32Array(n), hill: o.brush === 'land' ? new Float32Array(n) : null, broad: o.brush === 'sea' ? broadOf(g, R) : null, h, box: null, pts: [] };
+  const n = g.cols * g.rows, R = Math.max(0.75, o.radius / g.cell), b = o.brush, falls = b === 'ridge' || b === 'valley';
+  return { g, o, R, near: new Float32Array(n), wx: new Float32Array(n), wy: new Float32Array(n), hill: b === 'land' || b === 'hills' ? new Float32Array(n) : null, ux: falls ? new Float32Array(n) : null, uy: falls ? new Float32Array(n) : null, levels: b === 'valley' || b === 'plain' ? levelsOf(g, R, b) : null, broad: o.brush === 'sea' ? broadOf(g, R) : null, h, box: null, pts: [] };
 }
 
 /** The stroke carried on to a place (cells). Gives the cells whose heights it changed (null: none). */
@@ -62,8 +72,10 @@ export function fitTo(fit: Fit, q: [number, number]): CellBox | null {
   const a = fit.pts[fit.pts.length - 1] ?? q;
   fit.pts.push(q);
   const box = reach(fit, a, q);
-  if (box) shape(fit, box);
   fit.box = join(fit.box, box);
+  // (A valley's floor goes by the whole of its way: each piece may change it all along.)
+  if (fit.o.brush === 'valley') return fit.box ? valley(fit, fit.box) : null;
+  if (box) shape(fit, box);
   return box;
 }
 
@@ -75,6 +87,9 @@ export function fitTo(fit: Fit, q: [number, number]): CellBox | null {
 export function endFit(fit: Fit): CellBox | null {
   const b = fit.box;
   if (!b) return null;
+  // (What goes by the whole way, D8072, D8073, once more now that it is whole: so the ground is the same however the stroke came about.)
+  if (fit.o.brush === 'ridge' || fit.o.brush === 'valley') { shape(fit, b); return b; }
+  if (fit.o.brush !== 'sea' && fit.o.brush !== 'land') return null;
   const { g, o, R, near, h } = fit, w = b[2] - b[0] + 1, n = b[3] - b[1] + 1, sea = g.sea, isSea = o.brush === 'sea', few = 0.6 * R * R, over = Math.max(0.02, 0.002 * o.height);
   // 1: water not reached yet; 2: joined to open water (at the box's edge it goes on outside).
   const kind = new Uint8Array(w * n), q = new Int32Array(w * n);
@@ -140,18 +155,27 @@ function thin(p: Array<[number, number]>, tol: number): Array<[number, number]> 
 /** How far the ground at a cell is the stroke's own, 0 to 1: what was worked there finer goes by as much. */
 export function fitHold(fit: Fit, i: number): number {
   const v = fit.near[i];
-  return v === 0 ? 0 : fit.o.brush === 'sea' ? 1 - S((OUT.sea - v - 0.3) / 1.6) : 1 - S((OUT.land - v - 0.8) / 1);
+  if (v === 0) return 0;
+  switch (fit.o.brush) {
+    case 'sea': return 1 - S((OUT.sea - v - 0.3) / 1.6);
+    case 'land': return 1 - S((OUT.land - v - 0.8) / 1);
+    case 'valley': return 1 - S((OUT.valley - v - 0.1) / 1.3);
+    case 'plain': return 1 - S((OUT.plain - v - 0.3) / 2.1);
+    default: return 0;
+  }
 }
 
 /** The cells a piece of the stroke comes nearer to than any before it. */
 function reach(fit: Fit, a: [number, number], b: [number, number]): CellBox | null {
-  const { g, o, R, near, wx, wy } = fit, out = OUT[o.brush], amp = WANDER * clamp(o.rough) * R, far = out * R + amp + 1, [m0, m1, unit] = g.at;
+  const { g, o, R, near, wx, wy, ux, uy } = fit, out = OUT[o.brush], amp = WANDER * clamp(o.rough) * R, far = out * R + (ux ? 1.26 : 1) * amp + 1, [m0, m1, unit] = g.at;
   const c0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - far)), c1 = Math.min(g.cols - 1, Math.ceil(Math.max(a[0], b[0]) + far));
   const r0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - far)), r1 = Math.min(g.rows - 1, Math.ceil(Math.max(a[1], b[1]) + far));
   if (c0 > c1 || r0 > r1) return null;
   const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, inv = L2 > 0 ? 1 / L2 : 0, lim = far * Math.SQRT2 * far * Math.SQRT2, out2 = out * R * out * R;
   // The wander: two long waves, sized to the brush, so the whole shape bends and its rim stays smooth.
   const Rm = R * unit, x1 = new NoiseField(2.2 * Rm, o.seed + 301), x2 = new NoiseField(1.1 * Rm, o.seed + 332), y1 = new NoiseField(2.2 * Rm, o.seed + 302), y2 = new NoiseField(1.1 * Rm, o.seed + 333);
+  // (Range: a shorter one too, so that its crest zigzags.)
+  const x3 = o.brush === 'ridge' ? new NoiseField(0.6 * Rm, o.seed + 341) : null, y3 = o.brush === 'ridge' ? new NoiseField(0.6 * Rm, o.seed + 342) : null;
   let ca = Infinity, cb = -1, ra = Infinity, rb = -1;
   for (let r = r0; r <= r1; r++) for (let c = c0, i = r * g.cols + c0; c <= c1; c++, i++) {
     let t = ((c - a[0]) * dx + (r - a[1]) * dy) * inv; t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -161,8 +185,8 @@ function reach(fit: Fit, a: [number, number], b: [number, number]): CellBox | nu
       let u = wx[i], v = wy[i];
       if (u === 0) {
         const x = m0 + (c + 0.5) * unit - 0.5, y = m1 + (r + 0.5) * unit - 0.5;
-        wx[i] = 2 + (2 * x1.at(x, y) - 1 + 0.5 * (2 * x2.at(x, y) - 1)) / 1.5;
-        wy[i] = 2 + (2 * y1.at(x, y) - 1 + 0.5 * (2 * y2.at(x, y) - 1)) / 1.5;
+        wx[i] = 2 + (2 * x1.at(x, y) - 1 + 0.5 * (2 * x2.at(x, y) - 1)) / 1.5 + (x3 ? 0.26 * (2 * x3.at(x, y) - 1) : 0);
+        wy[i] = 2 + (2 * y1.at(x, y) - 1 + 0.5 * (2 * y2.at(x, y) - 1)) / 1.5 + (y3 ? 0.26 * (2 * y3.at(x, y) - 1) : 0);
         // (Read back as they are kept, so that the first piece to ask and a later one have the same to the last bit.)
         u = wx[i]; v = wy[i];
       }
@@ -173,13 +197,13 @@ function reach(fit: Fit, a: [number, number], b: [number, number]): CellBox | nu
     const d2 = ex * ex + ey * ey;
     if (d2 >= out2) continue;
     const v = out - Math.sqrt(d2) / R;
-    if (v > near[i]) { near[i] = v; if (c < ca) ca = c; if (c > cb) cb = c; if (r < ra) ra = r; if (r > rb) rb = r; }
+    if (v > near[i]) { near[i] = v; if (ux) { const d = Math.sqrt(d2) || 1; ux[i] = ex / d; uy![i] = ey / d; } if (c < ca) ca = c; if (c > cb) cb = c; if (r < ra) ra = r; if (r > rb) rb = r; }
   }
   return cb < 0 ? null : [ca, ra, cb, rb];
 }
 
 /** The new heights of the cells in a box. */
-function shape(fit: Fit, box: CellBox): void { if (fit.o.brush === 'sea') sink(fit, box); else rise(fit, box); }
+function shape(fit: Fit, box: CellBox): void { ({ sea: sink, land: rise, ridge, hills: hillsOn, valley, plain })[fit.o.brush](fit, box); }
 
 // ---------------------------------------------------------------------------------------------------------- the sea
 
@@ -213,7 +237,7 @@ function widest(a: Float32Array, cols: number, rows: number, d: number): void {
   for (let c = 0; c < cols; c++) line(c, cols, rows, src, q);
 }
 /** The mean within `d` places along rows and columns. */
-function blur(a: Float32Array, cols: number, rows: number, d: number): void {
+export function blur(a: Float32Array, cols: number, rows: number, d: number): void {
   if (d < 1) return;
   const line = (o: number, st: number, n: number, src: Float32Array) => {
     for (let i = 0; i < n; i++) src[i] = a[o + i * st];
@@ -250,25 +274,6 @@ class Hills {
   private readonly a: Field; private readonly b: Field;
   constructor(long: number, R: number, unit: number, seed: number) { this.a = new Field(long / 4.5, seed, unit, 4); this.b = new Field(4 * R, seed + 4001, unit, 3); }
   at(x: number, y: number): number { return 0.5 * this.a.at(x, y) + 0.5 * this.b.at(x, y); }
-}
-/** Land as the starts make it (ridges, bent, on broad waves), at any size. */
-class Field {
-  private readonly waves: NoiseField[] = []; private readonly bend: NoiseField[]; private readonly ridges: Array<{ a: NoiseField; b: NoiseField; e: number; amp: number }> = []; private readonly size: number; private norm = 0;
-  constructor(size: number, seed: number, unit: number, octaves: number) {
-    this.size = size;
-    // (No wave shorter than four of the cells it is asked at.)
-    for (let k = 0, sz = size; k < 2 && sz >= 4 * unit; k++, sz /= 2) this.waves.push(new NoiseField(sz, seed + k * 31));
-    this.bend = [new NoiseField(size * 0.5, seed + 91), new NoiseField(size * 0.25, seed + 122), new NoiseField(size * 0.5, seed + 92), new NoiseField(size * 0.25, seed + 123)];
-    for (let k = 0, sz = size * 0.55, amp = 1; k < octaves && (k === 0 || sz >= 4 * unit); k++, sz /= 2.1, amp *= 0.5) { this.ridges.push({ a: new NoiseField(sz, seed + 5 + k * 17), b: new NoiseField(sz * 1.2, seed + 5 + k * 17 + 7001), e: Math.min(0.5, (1.5 * unit) / sz), amp }); this.norm += amp; }
-  }
-  at(x: number, y: number): number {
-    let m = 0, k = 1, q = 0;
-    for (const w of this.waves) { m += k * (2 * w.at(x, y) - 1); q += k; k *= 0.5; }
-    const b = this.bend, f = this.size * 0.18, bx = x + ((2 * b[0].at(x, y) - 1 + 0.5 * (2 * b[1].at(x, y) - 1)) / 1.5) * f, by = y + ((2 * b[2].at(x, y) - 1 + 0.5 * (2 * b[3].at(x, y) - 1)) / 1.5) * f;
-    let sum = 0;
-    for (const r of this.ridges) { const d = (r.a.at(bx, by) + r.b.at(bx, by) - 1) * Math.SQRT2, v = Math.max(0, 1 + r.e - Math.sqrt(d * d + r.e * r.e)); sum += r.amp * v * v; }
-    return 0.3 * (0.5 + 0.5 * (q ? m / q : 0)) + 0.7 * (sum / this.norm);
-  }
 }
 function rise(fit: Fit, box: CellBox): void {
   const { g, o, near, h } = fit, H = g.h, sea = g.sea, [m0, m1, unit] = g.at, hill = fit.hill!, hills = new Hills(g.long, fit.R * unit, unit, o.seed), high = Math.max(0.5, o.height), fillet = 0.12 * high;
