@@ -17,10 +17,12 @@ import { buildCity, cityBuilding, cityGuess, cityNow, cityState, FULL, pauseCity
 import { jobFor, progressWords, timeWords, useJobs } from '../jobs.ts';
 import { useTick } from './Jobs.tsx';
 import { anotherOne, bringThemBack, buildNow, makePart, changePlan, dropPart, dropTown, keepIt, keptAt, makeItYours, namePart, NEW_TOWN, partName, partNow, partsShown, pickWay, setTownTool, sketchDone, takenFrom, townBuilding, townNow, townStates, townTodo, wish, wishOfPart } from '../flat-town-tool.ts';
+import { proposalOf, templateNow } from '../flat-template-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { Help } from './Help.tsx';
 import { RefitLine } from './FlatRefit.tsx';
 import { GroundUnder } from './FlatTownGround.tsx';
+import { ProposalLine, TemplateHand, TemplateList, SaveTemplate } from './FlatTownTemplate.tsx';
 import { Icon } from './Icon.tsx';
 import { kindOptions, KindChooser } from './FlatKinds.tsx';
 import { LenField, UnitShort } from './LenInput.tsx';
@@ -37,10 +39,10 @@ const HANDS: Array<{ id: Hand; name: string; hint: string }> = [
 const MAINS: Array<{ id: Town['mains']; name: string }> = [{ id: 'auto', name: 'To the centre, if any' }, { id: 'middle', name: 'To the middle' }, { id: 'grid', name: 'Crossing each other' }, { id: 'none', name: 'None' }];
 const NONE = 'none', /** "Crossing each other" in the list (a layout is called `grid` too). */ CROSS = 'crossing';
 
-export function TownOptions({ f: _f }: { f: FlatSettings }) {
+export function TownOptions({ f }: { f: FlatSettings }) {
   const s = useStore(), o = s.flatTool.town, t = townNow(), w = s.world;
   if (!w) return null;
-  const all = townsOf(w, s.spaceId), part = partNow(t), great = !!t && inQuarters(t), city = great ? cityNow(t) : null, todo = t && !great ? townTodo(t) : { ids: [], anew: false, much: false }, busy = townBuilding(), never = !!t && !t.laid;
+  const all = townsOf(w, s.spaceId), part = partNow(t), great = !!t && inQuarters(t), city = great ? cityNow(t) : null, todo = t && !great ? townTodo(t) : { ids: [], anew: false, much: false }, busy = townBuilding(), never = !!t && !t.laid, byTemplate = !!templateNow();
   const foot = t && (city ? <CityFoot c={city} /> : <div className="maker-foot" data-testid="town-foot">
     <button className="small primary" onClick={() => void buildNow()} disabled={!todo.ids.length || todo.much || busy} data-testid="town-build" title="Put the streets and buildings on the map (Enter): what is not built yet, and what you changed since. What you changed by hand stays. One Undo takes it back">
       {busy ? 'Building…' : !todo.ids.length ? 'All built' : never ? 'Build the city' : todo.anew ? 'Build the city again' : todo.ids.length === 1 ? `Build ${partName(t, todo.ids[0])}` : `Build ${todo.ids.length} parts`} {todo.ids.length > 0 && !busy && <kbd>Enter</kbd>}
@@ -53,6 +55,7 @@ export function TownOptions({ f: _f }: { f: FlatSettings }) {
         <button className="small link" onClick={() => setTownTool({ id: NEW_TOWN, part: REST, hand: 'city' })} data-testid="town-new">Begin another city</button>
         {t?.laid && <button className="small link" onClick={() => void buildNow('all')} data-testid="town-build-all" title="Its main streets and every part again; what you changed by hand stays">Build the whole city again</button>}
         {t && <KeepWay t={t} part={part} />}
+        {t && <SaveTemplate t={t} />}
         {t && part !== REST && <KeepPart t={t} part={part} />}
         {t && part !== REST && <button className="small link" onClick={() => dropPart(part)} title="Take this part away, with what it built; its ground is the city's again" data-testid="town-part-out">Take {partName(t, part)} out</button>}
         {t && <button className="small link" onClick={() => dropTown(true)} data-testid="town-out" title="Its plan and what it built; what you changed by hand or locked stays">Take the city out</button>}
@@ -64,15 +67,17 @@ export function TownOptions({ f: _f }: { f: FlatSettings }) {
       </span>
       {o.hand !== 'centre' && o.hand !== 'quarter' && <>
         <span className="seg" data-testid="town-with">
-          <button className={`small ${o.pen ? '' : 'on'}`} onClick={() => { s.set({ flatDraft: [] }); setTownTool({ pen: false }); }} title="Paint with a brush" data-testid="town-brush">Brush</button>
-          <button className={`small ${o.pen ? 'on' : ''}`} onClick={() => setTownTool({ pen: true })} title="Draw round it, free hand or by clicks (double-click the last)" data-testid="town-pen">Pen</button>
+          <button className={`small ${o.pen || byTemplate ? '' : 'on'}`} onClick={() => { s.set({ flatDraft: [] }); setTownTool({ pen: false, from: '' }); }} title="Paint with a brush" data-testid="town-brush">Brush</button>
+          <button className={`small ${o.pen ? 'on' : ''}`} onClick={() => setTownTool({ pen: true, from: '' })} title="Draw round it, free hand or by clicks (double-click the last)" data-testid="town-pen">Pen</button>
+          {!t && <TemplateHand />}
         </span>
-        {!o.pen && <label className="town-line" title="The brush's size on the screen: the same at every zoom"><span>Size</span><input type="range" min={6} max={200} step={2} value={o.size[o.hand]} onChange={(e) => setTownTool({ size: { ...o.size, [o.hand]: Number(e.target.value) } })} data-testid="town-size" /></label>}
-        <label className="check inline" title="What you paint is taken away (or hold Shift)"><input type="checkbox" checked={o.away} onChange={(e) => setTownTool({ away: e.target.checked })} data-testid="town-away" /> Take away</label>
+        {!o.pen && !byTemplate && <label className="town-line" title="The brush's size on the screen: the same at every zoom"><span>Size</span><input type="range" min={6} max={200} step={2} value={o.size[o.hand]} onChange={(e) => setTownTool({ size: { ...o.size, [o.hand]: Number(e.target.value) } })} data-testid="town-size" /></label>}
+        {!byTemplate && <label className="check inline" title="What you paint is taken away (or hold Shift)"><input type="checkbox" checked={o.away} onChange={(e) => setTownTool({ away: e.target.checked })} data-testid="town-away" /> Take away</label>}
       </>}
       {o.hand === 'centre' && t?.centre && <button className="small" onClick={() => changePlan({ centre: null }, 'Take the centre away')} data-testid="town-centre-off">Take the centre away</button>}
-      {!t ? <span className="muted" data-testid="town-hint">Paint where the city is.{'\u00a0'}<Help text="Paint where the city is. Then paint its parts and name them: downtown, blocks, row houses, gardens, closes, lanes, estate, old town. The streets show as a sketch. Enter builds it." /></span> : <>
+      {byTemplate ? <TemplateList f={f} /> : !t ? <span className="muted" data-testid="town-hint">Paint where the city is.{'\u00a0'}<Help text="Paint where the city is. Then paint its parts and name them: downtown, blocks, row houses, gardens, closes, lanes, estate, old town. The streets show as a sketch. Enter builds it." /></span> : <>
         <RefitLine />
+        <ProposalLine t={t} />
         <Parts t={t} part={part} />
         {city && o.hand === 'quarter' ? <OneQuarter c={city} /> : <Chosen t={t} part={part} />}
         {city ? <CityLine c={city} /> : todo.ids.length > 0 && <span className="muted" data-testid="town-sketch" title="In orange on the map: the streets as Build will lay them">{busy ? 'Building…' : todo.much ? 'More than 200 km²: build it part by part.' : !sketchDone() ? 'Sketching the streets…' : never && !t.parts.length ? 'Now its parts, or Build.' : 'Orange: a sketch.'}</span>}
@@ -128,7 +133,7 @@ function Chosen({ t, part }: { t: Town; part: string }) {
     {(rest || o.page === 'more') && <GroundUnder t={t} part={part} />}
     <div className="town-buttons">
       {(!rest || t.parts.length > 0) && <button className="small" disabled={busy || !state || (great && !!cityBuilding())} onClick={() => void buildNow(part)} title="Build this part alone, or again; everything outside it stays the very same" data-testid="town-build-part">Build it</button>}
-      <button className="small" disabled={busy || !state} onClick={() => anotherOne(part)} title="The same way with another roll: other sizes, other empty plots, other bends" data-testid="town-another">Another one</button>
+      {!(rest && proposalOf(t)) && <button className="small" disabled={busy || !state} onClick={() => anotherOne(part)} title="The same way with another roll: other sizes, other empty plots, other bends" data-testid="town-another">Another one</button>}
     </div>
     {gone > 0 && <span className="muted" data-testid="town-gone" title="Buildings and streets you took away: their places stay empty, however often it is built again">{gone.toLocaleString('en')} taken away by hand. <button type="button" className="small link" disabled={busy || (great && !!cityBuilding())} onClick={() => bringThemBack(part)} title="Put them back where they stood" data-testid="town-bring-back">Bring {gone === 1 ? 'it' : 'them'} back</button></span>}
     <span className="town-folds">

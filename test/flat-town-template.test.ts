@@ -41,7 +41,7 @@ test('every template gives a plan as if painted by hand: named parts whose names
     const g = t.old ? few : great, across = usualAcross(t, g.frame)!, p = made(propose(g, t, [0.03 * 60000 * (t.old ? 0.1 : 1), 1000], across, 1));
     assert.ok(p.rings.length >= 1 && p.parts.length >= 1, t.name);
     assert.ok(Math.abs(p.across / across - 1) < 0.05, `${t.name}: ${p.across} m across for ${across}`);
-    assert.ok(inRings(p.rings, p.centre[0], p.centre[1]), `${t.name}: its centre lies in it`);
+    assert.ok(inRings(p.rings, p.centre![0], p.centre![1]), `${t.name}: its centre lies in it`);
     assert.equal(new Set(p.parts.map((q) => q.name)).size, p.parts.length, `${t.name}: no name twice`);
     for (const q of p.parts) { assert.ok(wayById(null, q.way), q.way); if (q.name !== 'Harbour') assert.equal(wayCalled(null, q.name)?.way.id, q.way, `${t.name}: "${q.name}" calls its way`); }
     if (t.old) assert.equal(p.mains, 'middle'); else { assert.equal(p.mains, 'layout'); assert.ok(p.layout); }
@@ -55,7 +55,7 @@ test('a harbour lies on the water nearest, the centre behind it, and no part lie
     assert.ok(h, `${id}, ${r}: it has a harbour`);
     // The harbour's own ground reaches the shore: some of its edge lies in the water, all but little of its ground on land.
     assert.ok(h.rings[0].some((_, i) => i % 2 === 0 && heightAt(g.hs!, h.rings[0][i], h.rings[0][i + 1]) < 0), `${id}, ${r}: the harbour is at the water`);
-    assert.ok(heightAt(g.hs!, p.centre[0], p.centre[1]) > 0, `${id}, ${r}: the centre is on land`);
+    assert.ok(heightAt(g.hs!, p.centre![0], p.centre![1]) > 0, `${id}, ${r}: the centre is on land`);
     assert.deepEqual(atSea(g, p, (2 * t.usual) / 170), [], `${id}, ${r}: parts in the sea`);
   }
   const no = propose(land('hills', 60000), templateById('port')!, [0, 0], 20000, 1);

@@ -118,12 +118,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `kit/t5-hooks.mts`). An empty map up to 50 km opens on
   Town. **Next in the step**: a built city painted larger moves some old houses at its old edge (under way: that edge
   stays a border); the checks; the join. **After it in the plan's order**: T7 (begun beside this step; T4, the ground under a city, is built: D8080 to D8084).
-- **Templates of cities (T7)** (28 December, D8086 to D8090), under way. **Works, in the code alone**: a plan for a whole
-  city proposed on the user's land from eight templates (modern: round a centre, port, grid, several centres, along a
-  river; old: village, port town, hill town): named parts with their ways, main roads, a centre; no part in the sea, a
-  harbour at the nearest water, another roll another city. Code `src/domain/flat-town-template.ts`, test
-  `test/flat-town-template.test.ts`, pictures of many at once `kit/t7-node.mts`. **Next**: "From a template" in the Town
-  tool (list, click, drag, Another one), then "Save this city as a template", the check in the browser, the pictures.
+- **Templates of cities (T7)** (28 December, D8086 to D8090), under way. **In the app**: "From a template" in the Town
+  tool, beside Brush and Pen while no city is in hand: eight templates (modern: round a centre, port, grid, several
+  centres, along a river; old: village, port town, hill town). Click a place, or drag from its middle: a whole city is
+  proposed there on the user's land, as a plan like any other (named parts, ways, main roads, a centre); its width can be
+  typed, "Another one" gives another, Esc takes it away, Enter builds it. A city of several centres, 40 km across:
+  5 actions, 90 s to 1.65 million buildings. **"Save this city as a template"** (the city's menu): the user's own, first in
+  the same list; laid out again it is turned so that the water lies on the side it did, at any size. Code
+  `src/domain/flat-town-template.ts` (the plan, pure), `flat-town-own.ts` (the user's own), `src/ui/flat-template-tool.ts`
+  (the hand), `src/ui/components/FlatTownTemplate.tsx` (the panel); tests `flat-town-template.test.ts`,
+  `flat-town-own.test.ts`; scripts `kit/t7-node.mts` (many plans on one sheet), `kit/t7.mjs` (in the app). **Next**: the
+  checks in the app, the pictures, the joining.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's

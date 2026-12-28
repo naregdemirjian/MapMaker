@@ -28,10 +28,10 @@ export interface TownTemplate {
 }
 /** The app's own: common real kinds, as starting points (D387, D388); the modern ones first (the user, 28 December). */
 export const TEMPLATES: ReadonlyArray<TownTemplate & { id: TemplateId }> = [
-  { id: 'round', name: 'City round a centre', hint: 'Towers, then blocks round courtyards, row houses, gardens', usual: 24000, least: 3000, most: 100000 },
-  { id: 'port', name: 'Port city', hint: 'A harbour on the nearest water, the centre behind it', usual: 20000, least: 3000, most: 100000 },
-  { id: 'grid', name: 'City on a grid', hint: 'Straight main roads both ways, towers in the middle', usual: 24000, least: 3000, most: 100000 },
-  { id: 'centres', name: 'City of several centres', hint: 'One great centre, four to six small ones, motorways between', usual: 40000, least: 25000, most: 120000 },
+  { id: 'round', name: 'City round a centre', hint: 'Towers, courtyard blocks, row houses, gardens', usual: 24000, least: 3000, most: 100000 },
+  { id: 'port', name: 'Port city', hint: 'A harbour on the nearest water, the centre behind', usual: 20000, least: 3000, most: 100000 },
+  { id: 'grid', name: 'City on a grid', hint: 'Straight main roads, towers in the middle', usual: 24000, least: 3000, most: 100000 },
+  { id: 'centres', name: 'City of several centres', hint: 'One great, four to six small, motorways between', usual: 40000, least: 25000, most: 120000 },
   { id: 'river', name: 'City along a river', hint: 'Long, on both banks of the nearest river', usual: 20000, least: 3000, most: 100000 },
   { id: 'village', name: 'Village', hint: 'Small houses on lanes, gardens round them', usual: 700, least: 250, most: 3000, old: true },
   { id: 'port-town', name: 'Port town', hint: 'An old town at the water\'s edge', usual: 1800, least: 600, most: 8000, old: true },
@@ -62,7 +62,7 @@ export function usualAcross(t: TownTemplate, frame: Box): number | null {
 
 /** A plan proposed: what a town is asked to be. */
 export interface Proposal {
-  name: string; rings: Rings; rest: TownWish; parts: TownPart[]; centre: [number, number]; clear: Rings;
+  name: string; rings: Rings; rest: TownWish; parts: TownPart[]; centre: [number, number] | null; clear: Rings;
   mains: Town['mains']; layout?: CityLayout; every: number; edge: boolean;
   /** How wide it came out (metres). */
   across: number;
@@ -184,7 +184,7 @@ for (const s of [[0, 1], [0, -1]] as const) STEPS.push([s[0], s[1], 1, null, nul
 // ------------------------------------------------------------------------------------------------ where it goes
 
 /** Water a harbour can lie on: the sea or a lake at least so many square metres; the land beside it nearest a place (null: there is none). A wide river does where there is no other. */
-function shoreNear(land: TemplateLand, at: Pt, least: number): [number, number] | null {
+export function shoreNear(land: TemplateLand, at: Pt, least: number): [number, number] | null {
   const [x0, y0, x1, y1] = land.frame, half = Math.max(x1 - x0, y1 - y0) / 2, cell = half / 150, L = new Lay({ ...land, rivers: [], taken: [] }, [(x0 + x1) / 2, (y0 + y1) / 2], half, cell), { n, N } = L;
   const inside = (i: number) => { const x = L.x(i), y = L.y(i); return x > x0 && y > y0 && x < x1 && y < y1; }, p = L.patches((i) => L.wet[i] === 1 && inside(i));
   let best = Infinity, out: [number, number] | null = null;
@@ -219,7 +219,7 @@ const CALLED: Record<Exclude<Kind, 'rest'>, [string, string]> = {
   towers: ['Downtown', 'centre'], courts: ['Inner city', 'blocks'], rows: ['Row houses', 'row houses'], slabs: ['Estate', 'estate'], closes: ['Closes', 'closes'], lanes: ['Lanes', 'lanes'],
   old: ['Old quarter', 'old quarter'], walled: ['Old town', 'old town'], lots: ['Gardens', 'gardens'], harbour: ['Harbour', 'harbour'],
 };
-const WHERE = ['East', 'North-east', 'North', 'North-west', 'West', 'South-west', 'South', 'South-east'];
+export const DIRECTIONS = ['East', 'North-east', 'North', 'North-west', 'West', 'South-west', 'South', 'South-east'];
 /** A harbour's sheds: large flat buildings of one to three storeys standing free, as the way for estates has them stand. */
 function sheds(): TownWish['own'] {
   const w = APP_WAYS.find((x) => x.id === 'slabs')!;
@@ -343,6 +343,8 @@ export function propose(land: TemplateLand, t: TownTemplate, at: Pt, across: num
   ways(id, list, rnd, across, cores, L, shore, own.map((d) => d), T);
   const kind = new Uint8Array(N);
   for (let i = 0; i < N; i++) if (city[i]) kind[i] = KINDS.indexOf(list[of[i]].kind);
+  // (A village has too few houses for districts: its middle has one smooth edge.)
+  if (id === 'village') { const w = wave(rnd); for (let i = 0; i < N; i++) if (city[i]) kind[i] = KINDS.indexOf(U[i] < 0.56 + 0.1 * w(Math.atan2(L.y(i) - cy, L.x(i) - cx)) ? 'lanes' : 'rest'); }
   if (port) {
     // The harbour: along the water both ways from the quay, some way inland.
     const along = L.spread([[quay, 0]], cost), town = new Set([KINDS.indexOf('towers'), KINDS.indexOf('old')]);
@@ -382,7 +384,7 @@ export function propose(land: TemplateLand, t: TownTemplate, at: Pt, across: num
     rings, centre: [Math.round(cx), Math.round(cy)], clear: biggest(traced(clear, n, n, L.x0, L.y0, cell)),
     rest: { ...wish(hill ? 'lanes' : 'lots'), ground: hill ? { way: 'ease', steep: 18 } : { way: 'ease' } },
     parts: parts.map((p, k) => ({ id: `p${k + 1}`, name: names[k], rings: p.rings, ...wish(p.kind === 'harbour' ? (old ? 'rows' : 'slabs') : p.kind, p.kind) })),
-    mains: numbers ? 'layout' : 'middle', ...(numbers ? { layout: { id: numbers.id, numbers: numbers.numbers, seed: 1 + Math.floor(rnd() * 900) } } : {}), every: old ? Math.max(200, Math.min(600, Math.round(across / 40) * 10)) : 800, edge: false, across: long, said,
+    mains: numbers ? 'layout' : 'middle', ...(numbers ? { layout: { id: numbers.id, numbers: numbers.numbers, seed: 1 + Math.floor(rnd() * 900) } } : {}), every: id === 'village' ? Math.max(300, Math.min(900, Math.round(across / 18) * 10)) : old ? Math.max(200, Math.min(600, Math.round(across / 40) * 10)) : 800, edge: false, across: long, said,
   };
 }
 const COS = Array.from({ length: 8 }, (_, k) => Math.cos((k * Math.PI) / 8)), SIN = Array.from({ length: 8 }, (_, k) => Math.sin((k * Math.PI) / 8));
@@ -426,7 +428,7 @@ function ways(id: TemplateId, list: District[], rnd: Rnd, across: number, cores:
   // (How far each reaches is moved by the roll, by the side, and a little by each district's own lot.)
   const k1 = 0.33 + 0.08 * rnd(), k2 = 0.6 + 0.1 * rnd(), side = (d: District, w: (th: number) => number, by: number, lot = 0.1) => by * w(d.th) + lot * (d.lot - 0.5);
   if (id === 'village' || id === 'port-town' || id === 'hill-town') {
-    const in1 = id === 'village' ? 0.3 : id === 'hill-town' ? 0.5 : 0.42;
+    const in1 = id === 'village' ? 0.52 : id === 'hill-town' ? 0.5 : 0.42;
     for (const d of list) {
       const u = d.u;
       if (id === 'village') d.kind = d === first || u < in1 + side(d, A, 0.12) ? 'lanes' : 'rest';
@@ -477,7 +479,8 @@ function roads(id: TemplateId, long: number, rnd: Rnd, L: Lay, cx: number, cy: n
     for (let i = 0; i < L.N; i++) if (city[i]) far.push(shore[i]);
     far.sort((a, b) => a - b);
     const deep = far[Math.floor(0.9 * far.length)] ?? 0;
-    if (deep < 1e8) { const apart = near(Math.max(n.apart, deep / 9), 0.1); return { id: 'shore', numbers: { ...n, apart, follow: Math.max(3, Math.min(10, Math.round(deep / apart))), wideAt: whole(2, 3), cross: near(n.cross, 0.15) } }; }
+    // (All of them main roads, farther apart: with one wide one alone the borders of the centre and the harbour, wide too, were what was seen from afar.)
+    if (deep < 1e8) { const apart = near(Math.max(1.7 * n.apart, deep / 7), 0.1); return { id: 'shore', numbers: { ...n, apart, follow: Math.max(2, Math.min(8, Math.round(deep / apart))), wideAt: 0, cross: near(1.25 * apart, 0.15) } }; }
   }
   if (rnd() < 0.65 && id === 'round') { const n = layoutForCity('rings', long); return { id: 'rings', numbers: { ...n, spokes: whole(6, 10), apart: near(n.apart, 0.12), turn: turn(180), bends: 10 * whole(3, 8) } }; }
   const n = layoutForCity('grown', long);
@@ -495,7 +498,7 @@ function called(parts: ReadonlyArray<{ kind: Kind; x: number; y: number; /** How
   return parts.map((p, k) => {
     if (p.kind === 'rest') return '';
     const [one, more] = CALLED[p.kind], main = first.get(p.kind) === k && (many.get(p.kind) === 1 || p.kind === 'towers' || p.kind === 'courts');
-    const where = WHERE[((Math.round(Math.atan2(p.y - cy, p.x - cx) / (Math.PI / 4)) % 8) + 8) % 8], base = main ? one : `${where} ${more}`;
+    const where = DIRECTIONS[((Math.round(Math.atan2(p.y - cy, p.x - cx) / (Math.PI / 4)) % 8) + 8) % 8], base = main ? one : `${where} ${more}`;
     let name = base;
     for (let i = 2; used.has(name); i++) name = `${base} ${i}`;
     used.add(name);

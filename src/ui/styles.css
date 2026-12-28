@@ -2526,12 +2526,19 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .town-options .corner-menu-list > button { height: auto; padding: 0; text-align: left; white-space: normal; line-height: 16px; }
 .town-parts { display: flex; flex-direction: column; gap: 2px; max-height: 222px; overflow-y: auto; scrollbar-width: thin; }
 .town-parts.few { max-height: 146px; }
+/* (D8087) From a template: the list whole (each line of it may run over two), and what is said of a proposal. */
+.town-templates { display: flex; flex-direction: column; gap: 1px; }
+.town-templates > .muted { padding: 6px 8px 0; font-size: 11px; line-height: 14px; }
+.town-proposal { display: flex; flex-direction: column; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.town-proposal > button { margin: 0; }
 .flat-options.side > .town-options { gap: 4px; }
 .town-part { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; height: auto; padding: 2px 8px; text-align: left; line-height: 15px; background: none; border-color: transparent; }
 .town-part:hover:not(:disabled) { background: var(--hover-bg); }
 .town-part.on, .town-part.on:hover:not(:disabled) { background: var(--sel); border-color: var(--accent); }
 .town-part b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .town-part .muted { grid-column: 1 / -1; font-size: 11px; line-height: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.town-part.town-template { grid-template-columns: minmax(0, 1fr); }
+.town-part.town-template > b, .town-part.town-template > .muted { white-space: normal; }
 .town-state { font-style: normal; font-size: 11px; color: var(--muted); }
 .town-state.todo { color: var(--accent2); }
 .town-buttons { display: flex; flex-wrap: wrap; gap: 4px; }

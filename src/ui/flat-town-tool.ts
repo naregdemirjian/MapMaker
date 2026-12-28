@@ -17,6 +17,7 @@ import type { FlatToolState } from './flat-tool-state.ts';
 import { inQuarters } from '../domain/flat-town-city.ts';
 import { buildCity, cityBuilding, cityNow, cityState, drawCity, quarterAt } from './flat-city-tool.ts';
 import { fixedLayers, lockedFor, metresPerPx, ontoHere, redrawFlat, tell, toScreen } from './flat-tool.ts';
+import { drawTemplate, templateDown, templateEscape, templateMove, templateNow, templateUp } from './flat-template-tool.ts';
 import { uiFont } from './ui-font.ts';
 
 type Pt = readonly [number, number];
@@ -54,12 +55,12 @@ let waiting: Rings | null = null;
 
 export function townDown(q: Pt, mpp: number, shift: boolean): void {
   const o = store.flatTool.town;
-  if (waiting) return;
+  if (waiting || templateDown(q)) return;
   stroke = { hand: o.hand, pts: [[q[0], q[1]]], r: o.hand === 'centre' || o.hand === 'quarter' ? 0 : o.size[o.hand] * mpp, away: o.away !== shift, moved: 0 };
   redrawFlat();
 }
 export function townMove(q: Pt, mpp: number): void {
-  if (!stroke) return;
+  if (templateMove(q, mpp) || !stroke) return;
   const first = stroke.pts[0], last = stroke.pts[stroke.pts.length - 1];
   stroke.moved = Math.max(stroke.moved, Math.hypot(q[0] - first[0], q[1] - first[1]) / mpp);
   if (stroke.hand === 'centre' || stroke.hand === 'quarter') stroke.pts = [first, [q[0], q[1]]];
@@ -67,6 +68,7 @@ export function townMove(q: Pt, mpp: number): void {
   redrawFlat();
 }
 export function townUp(): void {
+  if (templateUp()) return;
   const s = stroke;
   stroke = null;
   if (!s || !store.world) return;
@@ -399,6 +401,7 @@ export async function working(f: () => void): Promise<void> {
 /** Esc: the part in hand is let go. */
 export function townEscape(): boolean {
   if (stroke) { stroke = null; redrawFlat(); return true; }
+  if (templateEscape()) return true;
   if (store.flatTool.town.page === 'all') { setTownTool({ page: '' }); return true; }
   if (store.flatTool.town.quarter) { setTownTool({ quarter: '' }); return true; }
   if (partNow() !== REST) { setTownTool({ part: REST }); return true; }
@@ -448,7 +451,18 @@ export function drawTown(ctx: CanvasRenderingContext2D, view: View, cursor: Pt |
       if (rings.length && (b[2] - b[0]) / mpp > 60) kit.label(said, m[0] - 16, m[1], true);
     }
     // Each part's name on it (small parts: when there is room), the one in hand always.
-    for (const p of partsShown(t)) { const at = parted.parts.get(p.id); if (!at || (Math.sqrt(at.area) / mpp < 46 && p.id !== hand)) continue; const m = toScreen(view, at.middle[0], at.middle[1]), text = `${partName(t, p.id)}${p.keep ? ', kept' : ''}`; ctx.font = uiFont(12, 600); kit.label(text, m[0] - ctx.measureText(text).width / 2 - 6, m[1], p.id !== hand); }
+    // (D8087) The larger parts first; a name that would lie over another waits until there is room.
+    const named: Array<[number, number, number]> = [], first = (p: TownPart) => (p.id === hand ? Infinity : parted.parts.get(p.id)?.area ?? 0);
+    for (const p of [...partsShown(t)].sort((a, b) => first(b) - first(a))) {
+      const at = parted.parts.get(p.id);
+      if (!at || (Math.sqrt(at.area) / mpp < 46 && p.id !== hand)) continue;
+      const m = toScreen(view, at.middle[0], at.middle[1]), text = `${partName(t, p.id)}${p.keep ? ', kept' : ''}`;
+      ctx.font = uiFont(12, 600);
+      const half = ctx.measureText(text).width / 2 + 6;
+      if (named.some(([x, y, w]) => Math.abs(x - m[0]) < w + half && Math.abs(y - m[1]) < 21)) continue;
+      named.push([m[0], m[1], half]);
+      kit.label(text, m[0] - half, m[1], p.id !== hand);
+    }
     const c = stroke?.hand === 'centre' ? stroke.pts[stroke.pts.length - 1] : t.centre;
     if (c) { const m = toScreen(view, c[0], c[1]); for (const [colour, width] of [['rgba(255,255,255,0.95)', 5], [BLUE, 2]] as const) { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(m[0], m[1], 8, 0, Math.PI * 2); ctx.moveTo(m[0] - 13, m[1]); ctx.lineTo(m[0] + 13, m[1]); ctx.moveTo(m[0], m[1] - 13); ctx.lineTo(m[0], m[1] + 13); ctx.stroke(); } }
   }
@@ -458,7 +472,8 @@ export function drawTown(ctx: CanvasRenderingContext2D, view: View, cursor: Pt |
     ctx.beginPath(); path(stroke.pts.flatMap((p) => [p[0], p[1]])); if (stroke.pts.length === 1) path([stroke.pts[0][0] + 0.01 * mpp, stroke.pts[0][1]]);
     ctx.strokeStyle = stroke.away ? 'rgba(200,60,50,0.32)' : 'rgba(26,115,232,0.3)'; ctx.lineWidth = (2 * stroke.r) / mpp; ctx.stroke();
   }
-  if (cursor && !waiting && !o.pen && o.hand !== 'centre' && o.hand !== 'quarter') {
+  drawTemplate(ctx, view, cursor, kit);
+  if (cursor && !waiting && !o.pen && !templateNow() && o.hand !== 'centre' && o.hand !== 'quarter') {
     const m = toScreen(view, cursor[0], cursor[1]), r = stroke ? stroke.r / mpp : o.size[o.hand], away = stroke ? stroke.away : o.away;
     for (const [colour, width] of [['rgba(255,255,255,0.9)', 3], [away ? '#c83c32' : BLUE, 1.4]] as const) { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(m[0], m[1], r, 0, Math.PI * 2); ctx.stroke(); }
   }
