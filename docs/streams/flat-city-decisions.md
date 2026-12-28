@@ -1070,13 +1070,13 @@ point differs from the build before. Cost: 0.03 to 0.3 s once for a city, some 5
 | Port city, the sea in the east | 20 km | 5 | 2.4 s | 18 s | 343,818 |
 | Port town; Hill town; Village | 1.8; 1; 0.7 km | 5; 5; 4 | 1 s | 0.7 s | 2,914; 1,570; 542 |
 
-(Actions from the closed Town tool to Enter; on an empty map up to 50 km the tool is open and it is one fewer.)
-Checked in the app: Port city and Port town with the sea in the east, the south, the west and round an island: the
-harbour at the water each time, no part in the sea; what lies at the shore reaches one step past it, for the road along the
-water (1.3 to 2.3 % of the city). Three rolls, three cities. Before Build a part renamed, one taken away, one painted: every
-other part the same. After it one part built another way: 678 of 51,457 things changed, those outside it at its edge. A
-port of the user's own from a west coast on an east coast at half its size: 11 parts of 11, their names and ways, its
-docks at the water. `kit/t2.mjs` and `kit/t6-hand.mjs` pass. Pictures: `trials/T7/`.
+(Actions from the closed Town tool to Enter; on an empty map up to 50 km the tool is open and it is one fewer.) Checked
+in the app: Port city and Port town with the sea in the east, the south, the west and round an island: the harbour at
+the water each time, no part in the sea; what lies at the shore reaches one step past it, for the road along the water
+(1.3 to 2.3 % of the city). Three rolls, three cities. Before Build a part renamed, one taken away, one painted: every
+other part the same. After it one part built another way: 298 of 69,240 things changed, those outside it (11 gone, 11
+new) within 26 m of its edge. A port of the user's own from a west coast on an east coast at half its size: 11 parts of
+11, their names and ways, its docks at the water. `kit/t2.mjs` and `kit/t6-hand.mjs` pass. Pictures: `trials/T7/`.
 
 **Where it stands.** Its own files: `flat-town-template.ts`, `flat-town-own.ts`, `flat-template-tool.ts`,
 `FlatTownTemplate.tsx`; tests `flat-town-template`, `flat-town-own`; `kit/t7-node.mts` (many plans on one sheet). Changed in
@@ -1085,7 +1085,9 @@ hand asked first in `townDown`, `townMove`, `townUp`, `townEscape`, `drawTown`; 
 largest is written); `FlatTown.tsx` (the third button, the list, the proposal's line, a line in the menu); `styles.css`.
 
 **Faults seen, left.** Main roads run round a centre and a harbour by the town's own rule: loops from afar, with gaps
-where another road runs close, and on a grid a stray short piece. A kept port made very small (5 to 7 km): in 4 of 18 the
-docks got no quarter of their own, stay empty, and the list calls them built. A template of a city on a river is not turned
-to the new river. A city near the map's edge is cut straight by it. The centre's mark lies over "Downtown". Several
-centres make 17 to 24 parts, a long list. A project holds some 7.5 million buildings. Templates stay in their project.
+where another road runs close, and on a grid a stray short piece. In small cities (4 to 8 km) a part smaller than the
+ground between two main roads may get no quarter of its own: it is built as its neighbour and the list calls it built
+(3 of 340 parts in 36 cities of 6 km, 5 small centres of 162 parts; of a kept port at half its size the docks in 4 of
+18, once the Downtown). A template of a city on a river is not turned to the new river. A city near the map's edge is
+cut straight by it. The centre's mark lies over "Downtown". Several centres make 17 to 24 parts, a long list. A project
+holds some 7.5 million buildings. Templates stay in their project.

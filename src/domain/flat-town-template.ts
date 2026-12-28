@@ -517,7 +517,7 @@ export function proposeTown(world: World, spaceId: string, p: Proposal, instead 
   let name = p.name;
   for (let k = 2; others.has(name); k++) name = `${p.name} ${k}`;
   const planned = (t: Town): Town => {
-    const { layout: _l, laid: _a, laidAs: _s, quarters: _q, ...rest } = t;
+    const { layout: _l, laid: _a, laidAs: _s, quarters: _q, ...rest } = t as Town & { quarters?: unknown };
     void _l; void _a; void _s; void _q;
     return { ...rest, name, rings: p.rings, rest: p.rest, parts: p.parts, centre: p.centre, clear: p.clear, mains: p.mains, ...(p.layout ? { layout: p.layout } : {}), every: p.every, edge: p.edge };
   };
