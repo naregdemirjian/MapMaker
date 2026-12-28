@@ -162,6 +162,8 @@ export function stateOf(world: World, t: Town, part: string, parted: Parted): 'n
   const b = wishOf(t, part).built, a = parted.parts.get(part)?.area ?? 0;
   return keepOf(t, part) ? 'built' : !b ? 'new' : b.key !== askKey(world, t, part) || isLarger(a, b.area, !!t.was) ? 'changed' : 'built';
 }
+/** (D8049) Whether a built part is larger than it was and nothing else is asked of it: the next build adds to it, what stands stays. */
+export const onlyLarger = (world: World, t: Town, part: string): boolean => !!t.was?.some((s) => s.of.includes(part)) && !keepOf(t, part) && wishOf(t, part).built?.key === askKey(world, t, part);
 const partedKept = new WeakMap<Town, Parted>();
 let partedLast: { key: string; parted: Parted } | null = null;
 /** A town's parts as they divide it (worked out once for a plan; a change of other things of it leaves it). */

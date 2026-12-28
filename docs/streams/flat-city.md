@@ -116,8 +116,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   no longer swallows it, and main roads and borders join and cross without hooks (`goingOn`, `overTo` in
   `flat-town-lines.ts`, the closing of borders in `layingTown`; `test/flat-town-seams.test.ts`, count
   `kit/t5-hooks.mts`). An empty map up to 50 km opens on
-  Town. **Next in the step**: a built city painted larger moves some old houses at its old edge (under way: that edge
-  stays a border); the checks; the join. **After it in the plan's order**: T7 (begun beside this step; T4, the ground under a city, is built: D8080 to D8084).
+  Town. **A built city painted larger**: what stands stays the very same, a street runs along the old edge, only the new
+  ground is built (`flat-town-grow.ts`, `standing` in `flat-town-line.ts`; `test/flat-town-grow.test.ts`, count
+  `kit/t5-larger.mts`). **Next in the step**: the checks; the join. **After it in the plan's order**: T7 (under way
+  beside this step; T4, the ground under a city, is built: D8080 to D8084).
 - **Templates of cities (T7)** (28 December, D8086 to D8090), under way. **In the app**: "From a template" in the Town
   tool, beside Brush and Pen while no city is in hand: eight templates (modern: round a centre, port, grid, several
   centres, along a river; old: village, port town, hill town). Click a place, or drag from its middle: a whole city is

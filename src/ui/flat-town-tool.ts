@@ -10,7 +10,7 @@ import { flatOf, type NewThing } from '../domain/flat.ts';
 import { heightsOf } from '../domain/flat-ground.ts';
 import { roadClass } from '../domain/flat-things.ts';
 import { ringsArea, ringsBox, ringsWith, ringsWithout, strokeRings, inRings, REST, type Rings } from '../domain/flat-town-parts.ts';
-import { anyKept, buildTownOnMap, changeTown, keepAt, keepOf, keepPart, keepQuarter, layingTown, mainsChanged, makeYours, newTown, nextPart, outOfKept, partedOf, partsWithGround, stateOf, takeOutPart, takeOutTown, townsOf, type QuarterAt, type Town, type TownLaid, type TownPart, type TownWish } from '../domain/flat-town-plan.ts';
+import { anyKept, buildTownOnMap, changeTown, keepAt, keepOf, keepPart, keepQuarter, layingTown, mainsChanged, makeYours, newTown, nextPart, onlyLarger, outOfKept, partedOf, partsWithGround, stateOf, takeOutPart, takeOutTown, townsOf, type QuarterAt, type Town, type TownLaid, type TownPart, type TownWish } from '../domain/flat-town-plan.ts';
 import { MIDDLE, taughtWords, teachWord, wayById, wayCalled } from '../domain/flat-town-ways.ts';
 import { bringBack, middleOf, takenAway, type Gone } from '../domain/flat-town-hand.ts';
 import type { FlatToolState } from './flat-tool-state.ts';
@@ -422,9 +422,9 @@ export function drawTown(ctx: CanvasRenderingContext2D, view: View, cursor: Pt |
   for (const x of townsOf(w, store.spaceId)) if (x.id !== t?.id) for (const g of x.rings) kit.line(g, true, 'rgba(26,115,232,0.45)', 1, [6, 6]);
   if (t) {
     const city = cityNow(t), parted = partedOf(t), states = townStates(t), hand = partNow(t), s = townSketch(), again = !city && mainsChanged(t);
-    // What is built already pales where it is to be built otherwise.
+    // What is built already pales where it is to be built otherwise (not where a part is only larger: there it stays).
     if (city) drawCity(ctx, view, city, o.hand === 'quarter' ? o.quarter : '', INK);
-    else for (const [p, st] of states) if (st === 'changed' || (again && st === 'built')) area(parted.parts.get(p)?.rings ?? [], 'rgba(255,255,255,0.55)');
+    else for (const [p, st] of states) if ((st === 'changed' && (again || !onlyLarger(w, t, p))) || (again && st === 'built')) area(parted.parts.get(p)?.rings ?? [], 'rgba(255,255,255,0.55)');
     if (hand !== REST && parted.parts.has(hand)) area(parted.parts.get(hand)!.rings, 'rgba(26,115,232,0.13)');
     // The streets as a sketch: what is ready of the new one, the one before where it is not.
     if (s) {

@@ -49,8 +49,8 @@ export function standing(world: World, spaceId: string, town: string, frame: Cit
   const k = keptDone(world, spaceId, town), had = standKept.get(frame);
   if (had?.row === k) return had.by;
   const by = new Map<string, string>(), asked = (key: string) => key.slice(key.indexOf('.') + 1), old = (keptFrame(world, spaceId, town)?.quarters ?? []).filter((o) => k.done[o.id]).map((o) => ({ ...o, b: ringsBox([o.ring]) }));
-  // (Outlines are kept thinned: a place this near one may lie on either side of it.)
-  const within = (a: number[], b: number[]) => { const at = new Lines(closedRings([b])); let n = 0, on = 0, by = 0; for (const [x, y] of placesIn(a, 12)) { n++; if (pointInRing(b, x, y)) on++; else if (at.near(x, y, 16)) by++; } return on >= 0.6 * n && on + by >= 0.97 * n; };
+  // (Outlines are kept thinned: a place this near one may lie on either side of it. A wedge may reach a little farther now, to where the street meets a road.)
+  const within = (a: number[], b: number[]) => { const at = new Lines(closedRings([b])); let n = 0, on = 0, by = 0; for (const [x, y] of placesIn(a, 12)) { n++; if (pointInRing(b, x, y)) on++; else if (at.near(x, y, 16)) by++; } return on >= 0.6 * n && on + by >= Math.min(0.97, 1 - 1000 / ringsArea([a])) * n; };
   for (const q of frame.quarters) {
     if (!q.was || q.held || k.done[q.id] === keyOf(q, k.rolls)) continue;
     const b = ringsBox([q.ring]), as = asked(q.key), o = old.find((o) => o.part === q.part && o.b[0] <= b[2] && o.b[2] >= b[0] && o.b[1] <= b[3] && o.b[3] >= b[1] && asked(k.done[o.id]) === `${as}${k.rolls[o.id] ? `:${k.rolls[o.id]}` : ''}` && within(q.ring, o.ring) && within(o.ring, q.ring));
