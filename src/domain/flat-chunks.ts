@@ -135,6 +135,9 @@ export function chunkFar(row: FlatChunkRow): ChunkFar {
   return far;
 }
 
+/** Forget the things read (a side thread is given every square anew: it need keep none). */
+export const forgetThings = (): void => { read.clear(); };
+
 const noYears: readonly number[] = [];
 const yearsOf = new WeakMap<FlatChunkRow, readonly number[]>();
 /** The years in which something of a square is built or gone, each once, rising: between two of them it looks the same (D429). */

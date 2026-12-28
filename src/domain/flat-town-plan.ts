@@ -16,10 +16,12 @@ import { netOf } from './flat-net.ts';
 import { buildTown, clipLine, mainLattice, mainsFrom, townNumbersFrom, type TownAsk, type TownLine, type TownNotes, type TownNumbers } from './flat-town.ts';
 import { townAsk } from './flat-town-map.ts';
 import { partTown, ringsArea, ringsBox, inRings, REST, type Parted, type Rings } from './flat-town-parts.ts';
+import { LAYOUTS, type LayoutId, type LayoutNumbers } from './flat-layout.ts';
 import { dialled, dialsFrom, MIDDLE, plainWords, wayById, APP_WAYS, type Dials, type Way } from './flat-town-ways.ts';
 
 /** How a part is to be built: its way ('' for a part: the town's), its own numbers where they were changed one by one, the four plain controls, the roll. */
 export interface TownWish { way: string; own?: { recipe: Recipe; numbers: TownNumbers }; dials: Dials; seed: number; /** As it was last built: what was asked, how much ground, how many things. */ built?: { key: string; area: number; n: number } }
+export interface CityLayout { id: LayoutId; numbers: LayoutNumbers; seed: number; at?: [number, number] }
 export interface TownPart extends TownWish { id: string; name: string; rings: Rings }
 export interface Town {
   id: string; /** Its number among the map's towns. */ n: number; name: string;
@@ -31,7 +33,9 @@ export interface Town {
   centre: [number, number] | null;
   clear: Rings;
   /** Its main streets: by themselves (to the middle if there is one, else a lattice), to the middle, a lattice, none; so far apart (m). */
-  mains: 'auto' | 'middle' | 'grid' | 'none'; every: number;
+  mains: 'auto' | 'middle' | 'grid' | 'none' | 'layout'; every: number;
+  /** (D8038) Its main roads by one of the layouts (`flat-layout.ts`): which, its numbers, the roll; `at`: the middle it was laid round. Kept while another choice is in use. */
+  layout?: CityLayout;
   /** A street along its edge. */
   edge: boolean;
   /** Its main streets were laid: they stay until the whole town is built anew. `laidAs`: what was asked of them then. */
@@ -51,6 +55,11 @@ function wishFrom(j: unknown, way: string): TownWish {
     ...(b && typeof b === 'object' && typeof b.key === 'string' ? { built: { key: b.key, area: Number(b.area) || 0, n: Number(b.n) || 0 } } : {}),
   };
 }
+function layoutFrom(j: unknown): CityLayout | null {
+  const o = (j && typeof j === 'object' ? j : {}) as Record<string, unknown>, at = o.at;
+  if (!LAYOUTS.some((l) => l.id === o.id)) return null;
+  return { id: o.id as LayoutId, numbers: Object.fromEntries(Object.entries((o.numbers ?? {}) as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === 'number' && Number.isFinite(e[1]))), seed: Math.max(1, Math.round(Number(o.seed) || 1)), ...(Array.isArray(at) && at.length === 2 && at.every((v) => typeof v === 'number' && Number.isFinite(v)) ? { at: [at[0] as number, at[1] as number] as [number, number] } : {}) };
+}
 let kept: { world: World; rev: number; by: Map<string, Town[]> } | null = null;
 /** The towns kept with a map, in the order they were begun. */
 export function townsOf(world: World, spaceId: string): readonly Town[] {
@@ -67,7 +76,7 @@ export function townsOf(world: World, spaceId: string): readonly Town[] {
         const town: Town = {
           id: row.id.slice(row.id.lastIndexOf('#') + 1), n: row.i, name: typeof j.name === 'string' && j.name ? j.name.slice(0, 80) : 'City', rings, rest: wishFrom(j.rest, 'courts'), parts,
           centre: Array.isArray(c) && c.length === 2 && c.every((v) => typeof v === 'number' && Number.isFinite(v)) ? [c[0] as number, c[1] as number] : null, clear: ringsFrom(j.clear),
-          mains: j.mains === 'middle' || j.mains === 'grid' || j.mains === 'none' ? j.mains : 'auto', every: Math.max(200, Math.min(5000, Number(j.every) || 800)), edge: j.edge === true, ...(j.laid === true ? { laid: true } : {}), ...(typeof j.laidAs === 'string' ? { laidAs: j.laidAs } : {}),
+          mains: j.mains === 'middle' || j.mains === 'grid' || j.mains === 'none' || (j.mains === 'layout' && layoutFrom(j.layout)) ? j.mains as Town['mains'] : 'auto', ...(layoutFrom(j.layout) ? { layout: layoutFrom(j.layout)! } : {}), every: Math.max(200, Math.min(5000, Number(j.every) || 800)), edge: j.edge === true, ...(j.laid === true ? { laid: true } : {}), ...(typeof j.laidAs === 'string' ? { laidAs: j.laidAs } : {}),
         };
         (by.get(space) ?? by.set(space, []).get(space)!).push(town);
       } catch { /* (a row that cannot be read is no town) */ }
@@ -101,7 +110,7 @@ export const nextPart = (t: Town): string => `p${t.parts.reduce((m, p) => Math.m
 /** What the things a part made carry (`fill`), until one is changed by hand. The town's own streets: `frame`. */
 export const markOf = (town: string, part: string) => `${town}.${part}`;
 export const FRAME = 'frame';
-const wishOf = (t: Town, part: string): TownWish => (part === REST ? t.rest : t.parts.find((p) => p.id === part) ?? t.rest);
+export const wishOf = (t: Town, part: string): TownWish => (part === REST ? t.rest : t.parts.find((p) => p.id === part) ?? t.rest);
 /** A part's way and its numbers as they stand, its four controls set. */
 export function wishNow(world: World, t: Town, part: string): { way: Way | null; recipe: Recipe; numbers: TownNumbers } {
   const w = wishOf(t, part), way = wayById(world, w.way) ?? (part === REST ? APP_WAYS.find((x) => x.id === 'courts')! : null);
@@ -109,14 +118,15 @@ export function wishNow(world: World, t: Town, part: string): { way: Way | null;
   const base = w.own ?? (way ? { recipe: way.recipe, numbers: way.numbers } : wishNow(world, t, REST));
   return { way: way ?? wishNow(world, t, REST).way, ...dialled(base.recipe, base.numbers, w.dials) };
 }
-const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+export const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 const askKey = (world: World, t: Town, part: string) => {
   const w = wishNow(world, t, part), parted = t.clear.length ? partedOf(t) : null;
   // (Places kept clear count where they lie in the part.)
   const clear = parted ? t.clear.filter((g) => { const b = ringsBox([g]); if (parted.at((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) === part) return true; for (let i = 0; i < g.length; i += 2) if (parted.at(g[i], g[i + 1]) === part) return true; return false; }) : [];
   return hash(JSON.stringify([w.recipe, w.numbers, wishOf(t, part).seed, ...(clear.length ? [clear] : [])]));
 };
-const mainsKey = (t: Town) => hash(JSON.stringify([t.centre, t.mains, t.every, t.edge]));
+/** What is asked of the main roads, as one word (the layout only where one is in use: every other city's is as it was). */
+export const mainsKey = (t: Town) => hash(JSON.stringify([t.centre, t.mains, t.every, t.edge, ...(t.mains === 'layout' && t.layout ? [t.layout.id, Object.entries(t.layout.numbers).sort((a, b) => (a[0] < b[0] ? -1 : 1)), t.layout.seed] : [])]));
 /** Whether the main streets are asked for otherwise than they were laid (they change when the whole town is built again). */
 export const mainsChanged = (t: Town): boolean => t.laid === true && t.laidAs !== undefined && t.laidAs !== mainsKey(t);
 /** Not built yet; built as it is asked for; asked for otherwise since (or grown). */
@@ -141,10 +151,10 @@ export const partsWithGround = (t: Town, parted: Parted): string[] => [...t.part
 // ------------------------------------------------------------------------------------------------ small tools
 
 const r2 = (v: number) => Math.round(v * 100) / 100 + 0;
-const lineLen = (g: readonly number[]) => { let L = 0; for (let i = 2; i < g.length; i += 2) L += Math.hypot(g[i] - g[i - 2], g[i + 1] - g[i - 1]); return L; };
+export const lineLen = (g: readonly number[]) => { let L = 0; for (let i = 2; i < g.length; i += 2) L += Math.hypot(g[i] - g[i - 2], g[i + 1] - g[i - 1]); return L; };
 /** The nearest place on some lines: its distance, which line, the place, the way the line runs there. */
-interface Near { d: number; line: number; x: number; y: number; ux: number; uy: number }
-class Lines {
+export interface Near { d: number; line: number; x: number; y: number; ux: number; uy: number }
+export class Lines {
   private readonly cells = new Map<number, number[]>();
   private readonly segs: number[] = [];
   private static readonly C = 60;
@@ -171,7 +181,7 @@ class Lines {
   }
 }
 /** A line's end put on another line: cut back to where it has crossed it already, else carried on to it if that is no farther than `reach`. */
-function endOn(at: Lines, g: number[], end: boolean, reach: number, ok: (line: number) => boolean): void {
+export function endOn(at: Lines, g: number[], end: boolean, reach: number, ok: (line: number) => boolean): void {
   if (!end) { const b = flipped(g); endOn(at, b, true, reach, ok); g.splice(0, g.length, ...flipped(b)); return; }
   let left = Math.min(40, 0.4 * lineLen(g));
   for (let i = g.length - 4; i >= 0 && left > 0; i -= 2) {
@@ -189,7 +199,7 @@ function endOn(at: Lines, g: number[], end: boolean, reach: number, ok: (line: n
   g.push(n.x, n.y);
 }
 /** A way that ends on the town's edge goes out straight: where its last metres run along the edge, they are cut and it goes on as it came. */
-function outStraight(edge: Lines, g: readonly number[]): number[] {
+export function outStraight(edge: Lines, g: readonly number[]): number[] {
   const b = flipped(g), pts: number[] = [];
   if (!edge.near(b[0], b[1], 2)) return g.slice();
   for (let i = 0, far = 0; i + 3 < b.length && far < 220; i += 2) { const L = Math.hypot(b[i + 2] - b[i], b[i + 3] - b[i + 1]), n = Math.max(1, Math.ceil(L / 2)); for (let k = 0; k < n; k++) pts.push(b[i] + ((b[i + 2] - b[i]) * k) / n, b[i + 1] + ((b[i + 3] - b[i + 1]) * k) / n, far + (L * k) / n, i + 2); far += L; }
@@ -203,9 +213,9 @@ function outStraight(edge: Lines, g: readonly number[]): number[] {
   const m = edge.near(x, y, 40);
   return m ? [...rest, x, y, m.x, m.y] : g.slice();
 }
-const flipped = (g: readonly number[]) => { const o: number[] = []; for (let i = g.length - 2; i >= 0; i -= 2) o.push(g[i], g[i + 1]); return o; };
+export const flipped = (g: readonly number[]) => { const o: number[] = []; for (let i = g.length - 2; i >= 0; i -= 2) o.push(g[i], g[i + 1]); return o; };
 /** A line in runs by what is said of each place along it (looked at every `step` metres; a run shorter than `least` goes with the one before). */
-function runsOf(g: readonly number[], step: number, least: number, say: (x: number, y: number, ux: number, uy: number) => number): Array<{ said: number; geom: number[] }> {
+export function runsOf(g: readonly number[], step: number, least: number, say: (x: number, y: number, ux: number, uy: number) => number): Array<{ said: number; geom: number[] }> {
   const pts: Array<{ x: number; y: number; said: number; own: boolean }> = [];
   for (let i = 0; i + 3 < g.length; i += 2) {
     const dx = g[i + 2] - g[i], dy = g[i + 3] - g[i + 1], L = Math.hypot(dx, dy);
@@ -503,7 +513,7 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
   out.done = true;
   return out;
 }
-const hashNumber = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+export const hashNumber = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 /** A town laid out in one go. */
 export function layTown(world: World, spaceId: string, t: Town, ids: readonly string[], o: { stage: 'streets' | 'all'; anew?: boolean; ok?: (t: Thing) => boolean }): TownLaid {
   const g = layingTown(world, spaceId, t, ids, o);
