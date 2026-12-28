@@ -98,9 +98,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   the map, in the bar of what is chosen, in the Town panel) builds only those again, by their part's way; nothing by
   itself; small cities and great ones. Code: `src/domain/flat-town-hand.ts` (the memory and the marks),
   `flat-town-refit.ts`, `flat-town-lines.ts` (tools for lines, moved out of the plan), `src/ui/flat-refit-tool.ts`,
-  `components/FlatRefit.tsx`; tests `test/flat-town-hand.test.ts`, `test/flat-town-refit.test.ts`. **Half done**: the
-  refit not yet looked at in the browser nor timed on the city of 1.3 million. **Next in the step**: streets that go
-  straight on across a main road; keep a part, make it yours; the brief's two faults; a small empty map opens on the
+  `components/FlatRefit.tsx`; tests `test/flat-town-hand.test.ts`, `test/flat-town-refit.test.ts`. **Streets go straight
+  on across a main road** (cities built from now on): where they may meet it is worked out from the road alone; on a grid
+  83 of 100 ends go straight on (52 before), between two ways 59 (41); streets of the tangled ways reach the main roads
+  again. Code: `placesOn`, `latticeStreets` in `flat-town.ts`, `bayFor` in `flat-town-plan.ts`; test
+  `test/flat-town-straight.test.ts`; count `kit/t5-straight.mts`. **Half done**: the refit not yet timed on the city of
+  1.3 million. **Next in the step**: keep a part, make it yours; the brief's two faults; a small empty map opens on the
   Town tool. **After it in the plan's order**: T4 (the ground made fit; under way beside this step), T7.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as

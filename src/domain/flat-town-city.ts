@@ -18,12 +18,12 @@ import { buildingClass } from './flat-kinds.ts';
 import { connectWay, type ConnectGround } from './flat-connect.ts';
 import { layoutDefaults, layoutLines, ringCentre, type LayoutGround, type LayoutId, type LayoutNumbers } from './flat-layout.ts';
 import { netOf } from './flat-net.ts';
-import { clipLine, mainLattice, mainsFrom, type TownAsk, type TownGround, type TownLine, type TownNumbers } from './flat-town.ts';
+import { clipLine, fromMark, mainLattice, mainsFrom, streetMark, type TownAsk, type TownGround, type TownLine, type TownNumbers } from './flat-town.ts';
 import { inRings, partTown, REST, ringsArea, ringsBox, type Rings } from './flat-town-parts.ts';
 import type { Recipe } from './flat-fill.ts';
 import { bornInTown, placesShut, TOWN_AT_ONCE } from './flat-town-hand.ts';
 import type { Paint } from './flat-paint.ts';
-import { centrePart, endOn, FRAME, hash, hashNumber, joinFor, lineLen, Lines, mainsKey, markOf, runsOf, wishNow, wishOf, type CityLayout, type Town } from './flat-town-plan.ts';
+import { bayFor, centrePart, endOn, FRAME, hash, hashNumber, joinFor, lineLen, Lines, mainsKey, markOf, runsOf, wishNow, wishOf, type CityLayout, type Town } from './flat-town-plan.ts';
 
 export { TOWN_AT_ONCE };
 /** Whether a city is built quarter by quarter. */
@@ -128,7 +128,7 @@ export function cityAsk(world: World, spaceId: string, t: Town, o: { anew?: bool
       const own = th.props.fill === frame && th.props.locked !== true;
       if ((own && anew) || !near(bboxOf(th))) continue;
       const l = lineOf(th);
-      if (own) ask.lines.push({ ...l, join: Number(l.pk?.split(':')[2]) || undefined, id: th.id });
+      if (own) ask.lines.push({ ...l, ...fromMark(l.pk), id: th.id });
       else if (bounds(l, anew)) ask.lines.push(l);
     }
   }
@@ -295,13 +295,15 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
   const wet = wetOf(ask), shore = shoreFor(ask), shoreAt = Math.max(SHORE_ROAD, 1.8 * shore.cell);
   yield out;
   const W = (id: string) => ask.wishes[id] ?? ask.wishes[REST], all = [REST, ...ask.parts.map((p) => p.id)], base = joinFor(all.map((id) => W(id).recipe));
-  for (const l of ask.lines) if (l.main && !l.join) l.join = base;
+  /** The ways of the parts a line runs through. */
+  const waysAt = (g: readonly number[]) => { const at = new Set<string>(); for (let i = 0; i < g.length; i += 2) { const p = parted.at(g[i], g[i + 1]); if (p) at.add(p); } return [...at].map((p) => W(p).recipe); }, bayAt = (g: readonly number[]) => { const r = waysAt(g); return bayFor(r.length ? r : all.map((id) => W(id).recipe)); };
+  for (const l of ask.lines) if (l.main && !l.join) { l.join = base; l.bay = bayAt(l.geom); }
   const laid = ask.laid?.rings ?? null, whole = !laid || !same(laid, ask.rings), moved = !ask.laid || whole || JSON.stringify(ask.laid.parts) !== JSON.stringify(ask.parts);
   if (!moved) out.lines.push(...ask.lines);
   else {
     const seams = parted.seams, before = ask.laid ? new Lines(partTown(ask.laid.rings, ask.laid.parts).seams) : null;
-    const lines: CityLine[] = ask.lines.slice(), joinAt = (g: readonly number[]) => { const at = new Set<string>(); for (let i = 0; i < g.length; i += 2) { const p = parted.at(g[i], g[i + 1]); if (p) at.add(p); } return joinFor([...at].map((p) => W(p).recipe)); };
-    const fresh = (geom: number[], cls: string, kind: string): number => { const join = joinAt(geom); return lines.push({ geom, cls, width: ask.widths[cls] ?? 8, main: true, join, pk: `m:${kind}:${r2(join)}` }) - 1; };
+    const lines: CityLine[] = ask.lines.slice(), joinAt = (g: readonly number[]) => joinFor(waysAt(g));
+    const fresh = (geom: number[], cls: string, kind: string): number => { const join = joinAt(geom), bay = bayAt(geom); return lines.push({ geom, cls, width: ask.widths[cls] ?? 8, main: true, join, bay, pk: streetMark(kind, join, bay) }) - 1; };
     const apart = ask.layout ? Math.max(200, Math.min(4000, ask.layout.numbers.apart ?? 1600)) : ask.every, room = Math.max(50, Math.min(260, 0.17 * apart)), seamAt = new Lines(seams);
     for (const l of ask.lines) if (l.id && l.pk?.startsWith('m:s')) {
       // (A street on a border that is no more goes, once the ground there is built again.)

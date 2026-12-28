@@ -13,7 +13,7 @@ import { roadClass, pointInRing, ringsOverlap } from './flat-things.ts';
 import { buildingClass } from './flat-kinds.ts';
 import { joinEnds, recipeFrom, type Recipe } from './flat-fill.ts';
 import { netOf } from './flat-net.ts';
-import { buildTown, clipLine, mainLattice, mainsFrom, townNumbersFrom, type TownAsk, type TownLine, type TownNotes, type TownNumbers } from './flat-town.ts';
+import { buildTown, clipLine, fromMark, mainLattice, mainsFrom, streetMark, townNumbersFrom, type TownAsk, type TownLine, type TownNotes, type TownNumbers } from './flat-town.ts';
 import { townAsk } from './flat-town-map.ts';
 import { bornInTown, cutMarks, forgetHand, keepMarks, marksOf, placesShut } from './flat-town-hand.ts';
 import { partTown, ringsArea, ringsBox, inRings, REST, type Parted, type Rings } from './flat-town-parts.ts';
@@ -181,6 +181,19 @@ export function joinFor(recipes: readonly Recipe[]): number {
   return best;
 }
 
+/**
+ * (D8047) The blocks that go along a street of the town's, for the ways of both its sides: how far apart rows meet it,
+ * and how far apart cross streets. (A way whose blocks are about twice as deep as the other's takes every second place.)
+ */
+export function bayFor(recipes: readonly Recipe[]): [number, number] {
+  const sizes = [...new Map(recipes.map((r) => [`${r.long}|${r.short}`, r])).values()], r1 = (v: number) => Math.round(v * 10) / 10;
+  if (!sizes.length) return [80, 160];
+  const least = Math.min(...sizes.map((r) => Math.max(20, r.short)));
+  let deep = 0, long = 0;
+  for (const r of sizes) { const s = Math.max(20, r.short); deep += Math.log(s / 2 ** Math.round(Math.log2(s / least))); long += Math.log(Math.max(20, r.long)); }
+  return [r1(Math.exp(deep / sizes.length)), r1(Math.exp(long / sizes.length))];
+}
+
 // ------------------------------------------------------------------------------------------------ the town laid out
 
 /** The ground of a part between the town's streets: its ring, the line each side lies on. */
@@ -239,11 +252,14 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
   const all = townAsk(world, spaceId, [box[0], box[1], box[2], box[1], box[2], box[3], box[0], box[3]], wishes.get(REST)!.recipe, wishes.get(REST)!.numbers, 1, { not: (th) => gone.has(th.id), born });
   if (hand.gone.length) all.gone = hand.gone;
   if (hand.cut.length) all.cut = hand.cut;
-  for (const l of out.left) { const k = roadClass(l.thing.props.cls), pk = String(l.thing.props.pk ?? ''); all.lines.push({ geom: l.geom, cls: k.id, width: Number(l.thing.props.width ?? k.width), main: pk.startsWith('m:'), join: Number(pk.split(':')[2]) || undefined }); }
+  for (const l of out.left) { const k = roadClass(l.thing.props.cls), pk = String(l.thing.props.pk ?? ''); all.lines.push({ geom: l.geom, cls: k.id, width: Number(l.thing.props.width ?? k.width), main: pk.startsWith('m:'), ...fromMark(pk) }); }
   all.solids = [...(all.solids ?? []), ...t.clear];
   for (const w of wishes.values()) for (const id of [w.recipe.street, w.numbers.main, 'main', 'road', 'street']) all.widths![id] = roadClass(id).width;
   all.tall = [...new Set([...wishes.values()].flatMap((w) => (w.numbers.mix ?? []).map((m) => m.kind)))].filter((k) => { const b = buildingClass(k); return b.floors !== undefined || b.height !== undefined; });
   const base = joinFor([...wishes.values()].map((w) => w.recipe));
+  /** How side streets meet a street between or through these parts; through the parts a line runs through. */
+  const numbersOf = (parts: Iterable<string>) => { const r = [...parts].map((p) => wishes.get(p)!.recipe); return { join: joinFor(r), bay: bayFor(r.length ? r : [...wishes.values()].map((w) => w.recipe)) }; };
+  const numbersAt = (g: readonly number[]) => { const at = new Set<string>(); for (let i = 0; i < g.length; i += 2) { const p = parted.at(g[i], g[i + 1]); if (p) at.add(p); } return numbersOf(at); };
   // The lines that bound the parts: those on the map, then the new ones.
   const lines: FrameLine[] = [], outlineAt = new Lines(t.rings.map((g) => ({ geom: [...g, g[0], g[1]] })));
   const G = all.ground, height = (x: number, y: number) => { if (!G.h || G.cols < 2) return G.sea + 10; const c = Math.max(0, Math.min(G.cols - 1, Math.round((x - G.x0) / G.cell - 0.5))), r = Math.max(0, Math.min(G.rows - 1, Math.round((G.y0 - y) / G.cell - 0.5))); return G.h[r * G.cols + c]; };
@@ -254,7 +270,7 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
   const bounds: Bound[] = [];
   for (const l of all.lines) {
     if (!l.main || l.barrier) continue;
-    if (!l.join) l.join = base;
+    if (!l.join) { l.join = base; l.bay = numbersAt(l.geom).bay; }
     const at = lines.push(l) - 1;
     for (const r of runsOf(l.geom, 6, 0, (x, y) => (inRings(t.rings, x, y) || (outlineAt.near(x, y, beside(l) + 2) !== null) ? 1 : 0))) if (r.said && lineLen(r.geom) > 15) bounds.push({ geom: r.geom, line: at });
   }
@@ -263,7 +279,7 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
   const along = (x: number, y: number, ux: number, uy: number): number => { const n = mainAt.near(x, y, 36, (b) => bounds[b].line >= 0); return n && n.d <= beside(lines[bounds[n.line].line]) && Math.abs(n.ux * ux + n.uy * uy) > 0.8 ? n.line : -1; };
   /** An end carried on to the line it gives way to. */
   const carried = (g: number[], end: boolean, b: number) => { const i = end ? g.length - 2 : 0, n = mainAt.near(g[i], g[i + 1], 60, (k) => k === b); if (!n || n.d < 0.05) return; if (end) g.push(n.x, n.y); else g.unshift(n.x, n.y); };
-  const fresh = (geom: number[], cls: string, join: number, kind: string): number => lines.push({ geom, cls, width: roadClass(cls).width, main: true, join, pk: `m:${kind}:${r2(join)}` }) - 1;
+  const fresh = (geom: number[], cls: string, o: { join: number; bay: [number, number] }, kind: string): number => lines.push({ geom, cls, width: roadClass(cls).width, main: true, ...o, pk: streetMark(kind, o.join, o.bay) }) - 1;
   const strong = (id: string) => { const s = wishes.get(id)!.recipe.street; return s === 'lane' || s === 'path' ? 0 : s === 'road' || s === 'main' ? 2 : 1; };
   const OUT = -3, SHUT = -2, OPEN = -1;
   /** (D8045) Where one of the town's main streets was that the user took away or moved. */
@@ -282,10 +298,10 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
   for (const g of t.rings) {
     // (The outline begins where it is a corner of nothing: at its first point; its first and last run are one line in the net.)
     const all2 = [...g, g[0], g[1]], runs = bounds.length;
-    divide(all2, t.edge ? (geom) => fresh(geom, 'road', base, 'e') : null, true);
+    divide(all2, t.edge ? (geom) => fresh(geom, 'road', { ...numbersAt(geom), join: base }, 'e') : null, true);
     if (bounds.length === runs && !bounds.some((b) => b.line >= 0)) bounds.push({ geom: all2, line: -1, outline: true });
   }
-  for (const s of parted.seams) divide(s.geom, (geom) => fresh(geom, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', joinFor([wishes.get(s.a)!.recipe, wishes.get(s.b)!.recipe]), 's'), false);
+  for (const s of parted.seams) divide(s.geom, (geom) => fresh(geom, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', numbersOf([s.a, s.b]), 's'), false);
   yield out;
   // Its main streets, where they were not laid before.
   const taken = new Lines(bounds.map((b) => ({ geom: b.geom })));
@@ -301,9 +317,7 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
         const geom = r.geom.slice();
         // (An end goes on to the line it gives way to; where it leaves a part that has none, to the line that bounds that part.)
         for (const [j, end] of [[k - 1, false], [k + 1, true]] as const) { const b = runs[j]?.said; if (b !== undefined) endOn(taken, geom, end, b >= 0 ? 90 : 45, b >= 0 ? (q) => q === b : (q) => bounds[q].line >= 0); }
-        const at = new Set<string>();
-        for (let i = 0; i < geom.length; i += 2) { const p = parted.at(geom[i], geom[i + 1]); if (p) at.add(p); }
-        const b = bounds.push({ geom, line: fresh(geom.map(r2), m.cls, joinFor([...at].map((p) => wishes.get(p)!.recipe)), 'r') }) - 1;
+        const b = bounds.push({ geom, line: fresh(geom.map(r2), m.cls, numbersAt(geom), 'r') }) - 1;
         taken.add(geom, b);
       });
     }

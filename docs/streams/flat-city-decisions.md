@@ -859,3 +859,24 @@ is taken still draws its lot, so that no house beside it changes. For that each 
 on; those that stand stay as they are. Measured on a city in two parts and on one in quarters: a house changed, one
 moved, one taken away, one locked, a street changed and one taken away, all so still after ten builds of the quarter, the
 part and the whole city; every thing farther than 75 m from the street taken away is the very same.
+
+**D8047: side streets go straight on across a main road.** Each quarter divided its own ground evenly, so its long
+streets met the neighbour's by chance only. Now a main road says where streets may meet it: each stretch from one
+junction to the next is divided evenly by the blocks that go along it (the road carries their two numbers in its mark,
+for the ways of both its sides), and a street runs straight from its place on the one side to its place on the other. So
+two quarters agree without knowing each other, in any order, by any side thread; a road that ends on another goes on as
+a street behind it. Streets turned one way by the user are one lattice through the whole part. One try was enough.
+
+| Ends of side streets at main roads that go straight on, per cent (`kit/t5-straight.mts`) | before | now |
+|---|---|---|
+| Small city, one way; two ways | 90; 56 | 99; 67 |
+| In quarters, a grid: blocks round courtyards; row houses | 52; 42 | 83; 61 |
+| In quarters, two ways, main roads on a grid; as a mesh | 41; 37 | 59; 53 |
+| In quarters, the old centre on both sides (tangled) | 0 | 37 |
+
+None is staggered by 3 to 18 m, but for a few; the rest end in a T (cross streets come at every second or third long
+street) or meet and turn there (slanting quarters). **Found on the way**: streets of the tangled ways had stopped 30 m
+short of every main road since T2, each being drawn on to a second place when it stood on one already: mended. A long
+hall could stand across a bend of a street (6 buildings in 48 hilly towns): the block now looks at its own corners too.
+Cities that stand stay as they are; a quarter built again in one keeps the old roads' marks and meets its old
+neighbours' streets less often than theirs met each other.

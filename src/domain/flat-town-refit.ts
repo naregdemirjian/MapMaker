@@ -14,7 +14,7 @@ import { heightsOf } from './flat-ground.ts';
 import { netOf } from './flat-net.ts';
 import { paintOf } from './flat-paint.ts';
 import { bboxOf, buildingClass, pointInRing, ringsOverlap, riverOutline, roadClass, smoothRoad } from './flat-things.ts';
-import { BESIDE, buildTown, type TownAsk, type TownGround, type TownLine } from './flat-town.ts';
+import { BESIDE, buildTown, fromMark, lineDist, type TownAsk, type TownGround, type TownLine } from './flat-town.ts';
 import { REST, ringsArea, ringsBox } from './flat-town-parts.ts';
 import { clearOf, endOn, lineLen, Lines, runsOf } from './flat-town-lines.ts';
 import { bornInTown, keepMarks, marksOf, middleOf, placesShut, type HandMark } from './flat-town-hand.ts';
@@ -35,7 +35,7 @@ export interface Refit {
   cutM: number; ms: number;
 }
 /** A line that stands, as the net sees it. */
-interface Stand { geom: number[]; cls: string; width: number; barrier: boolean; /** One of the city's main roads: fronts stand back from it a little more. */ main: boolean; join?: number; /** A side street of the city's own: it may give way. */ own: Thing | null; q: string }
+interface Stand { geom: number[]; cls: string; width: number; barrier: boolean; /** One of the city's main roads: fronts stand back from it a little more. */ main: boolean; join?: number; bay?: [number, number]; /** A side street of the city's own: it may give way. */ own: Thing | null; q: string }
 
 const cellOf = (x: number, y: number) => (Math.floor(x / CELL) + 32768) * 65536 + (Math.floor(y / CELL) + 32768);
 const hits = (a: readonly number[], b: readonly number[], pad = 0) => a[0] <= b[2] + pad && a[2] >= b[0] - pad && a[1] <= b[3] + pad && a[3] >= b[1] - pad;
@@ -84,7 +84,7 @@ function fit(world: World, spaceId: string, t: Town, marks: readonly HandMark[],
     if (th.kind !== 'road' || th.geom.length < 4 || !inZone(th.geom)) return;
     const k = roadClass(th.props.cls), pk = typeof th.props.pk === 'string' ? th.props.pk : '', main = pk.startsWith('m:');
     if (k.id === 'hedge' || k.id === 'trees') return;
-    lines.push({ geom: smoothRoad(th), cls: k.id, width: Number(th.props.width ?? k.width), barrier: k.style !== 'road' && k.style !== 'dash', main, ...(main && Number(pk.split(':')[2]) ? { join: Number(pk.split(':')[2]) } : {}), own: !main && free(th) ? th : null, q: typeof th.props.q === 'string' ? th.props.q : pk.startsWith('s:') ? pk.split(':')[1] : '' });
+    lines.push({ geom: smoothRoad(th), cls: k.id, width: Number(th.props.width ?? k.width), barrier: k.style !== 'road' && k.style !== 'dash', main, ...(main ? fromMark(pk) : {}), own: !main && free(th) ? th : null, q: typeof th.props.q === 'string' ? th.props.q : pk.startsWith('s:') ? pk.split(':')[1] : '' });
   };
   for (const r of rows.values()) for (const th of chunkThings(r)) take(th);
   for (const th of thingsOf(world, spaceId)) take(th);
@@ -138,7 +138,8 @@ function fit(world: World, spaceId: string, t: Town, marks: readonly HandMark[],
   /** The blocks touched; whether something went there, so that a block may have become larger. */
   const touched = new Map<number, boolean>(), touch = (x: number, y: number, grew: boolean) => { const i = blockAt(x, y); if (i >= 0) touched.set(i, grew || touched.get(i) === true); };
   marks.forEach((m, k) => { if (m.kind === 'building') return; const off = m.half + 3; walk(lineMarks[k], 8, (x, y, ux, uy) => { touch(x - uy * off, y + ux * off, m.kind === 'gone'); touch(x + uy * off, y - ux * off, m.kind === 'gone'); }); });
-  for (const l of cutLines) walk(l.geom, 8, (x, y, ux, uy) => { if (!inArea(x, y)) { touch(x - uy * 2, y + ux * 2, true); touch(x + uy * 2, y - ux * 2, true); } });
+  // (Of a street that gave way, only along what is gone of it.)
+  if (cutLines.length) { const left = new Lines([...pieces.values()].flat().map((geom) => ({ geom }))); for (const l of cutLines) walk(l.geom, 8, (x, y, ux, uy) => { if (!inArea(x, y) && !left.near(x, y, 1)) { touch(x - uy * 2, y + ux * 2, true); touch(x + uy * 2, y - ux * 2, true); } }); }
   // (A block that runs out of the ground looked at may be cut by a street farther off: looked at again, wider.)
   if (!last && [...touched.keys()].some((i) => !blocks[i].ring.every((v, k) => k % 2 === 1 || zone.has(cellOf(v, blocks[i].ring[k + 1]))))) return false;
   if (o.blocks) { out.blocks = [...touched.keys()].map((i) => blocks[i].ring); return true; }
@@ -177,7 +178,9 @@ function fit(world: World, spaceId: string, t: Town, marks: readonly HandMark[],
   // (Streets that end inside a block stay in it.)
   const inner = new Map<number, Set<number>>();
   for (const s of all.stretches) { if (!s.loose || s.line >= edge) continue; const m = Math.floor(s.geom.length / 4) * 2, a = s.geom.length > 4 ? [s.geom[m], s.geom[m + 1]] : [(s.geom[0] + s.geom[2]) / 2, (s.geom[1] + s.geom[3]) / 2], b = blockAt(a[0], a[1]); if (b >= 0 && touched.has(b)) (inner.get(b) ?? inner.set(b, new Set()).get(b)!).add(s.line); }
-  const props = new Map<string, Map<unknown, Record<string, unknown>>>(), key = (kind: string, p: Record<string, unknown>, g: readonly number[]) => `${kind}|${String(p.cls)}|${String(p.floors ?? '')}|${g.map((v) => Math.round(v * 100)).join()}`;
+  const props = new Map<string, Map<unknown, Record<string, unknown>>>(), sort = (p: Record<string, unknown>, g: readonly number[]) => `${String(p.cls)}|${String(p.floors ?? '')}|${g.length}`;
+  /** Where other streets end on a block's edge: one laid in the block goes on from them. */
+  const endsAt = (ring: readonly number[], box: readonly number[], not: ReadonlySet<number>): number[] => { const out: number[] = [], closed = [...ring, ring[0], ring[1]]; net.forEach((l, i) => { if (l.main || l.barrier || not.has(i) || l.geom.length < 4) return; for (const e of [0, l.geom.length - 2]) { const x = l.geom[e], y = l.geom[e + 1]; if (x > box[0] - 1 && x < box[2] + 1 && y > box[1] - 1 && y < box[3] + 1 && lineDist(closed, x, y) < 1) out.push(x, y); } }); return out; };
   let streets = 0, buildings = 0;
   for (const [i, grew] of touched) {
     const b = blocks[i], box = boxes[i], votes = new Map<string, number>(), step = Math.max(2, Math.sqrt(b.area / 25));
@@ -195,18 +198,21 @@ function fit(world: World, spaceId: string, t: Town, marks: readonly HandMark[],
       outline: b.ring, recipe: large ? r : { ...r, streets: false }, numbers: { ...w.numbers, mainEvery: 0, centre: w.numbers.centre ?? null, ...(large && w.numbers.pattern === 'rings' ? { pattern: 'grid' as const } : {}) },
       seed: great ? hashNumber(`${t.id}|${part}|${w.seed}|${q}|${rolls[q] ?? 0}`) % 1_000_000_007 : w.seed * 7919 + Number(hashNumber(`${t.id}|${part}`)) % 100000, as: great ? `q${q}` : q,
       ground: groundOf(box as Box), sides: b.lines.map((l) => number.get(l) ?? -1), trim: 40, paint, widths, tall: [...tall], stage: 'all',
-      lines: [...bound.map((l): TownLine => { const x = net[l]; return { geom: x.geom, cls: x.cls, width: x.width, main: true, ...(x.main ? {} : { side: true }), ...(x.join ? { join: x.join } : {}) }; }), ...[...(inner.get(i) ?? [])].filter((l) => !number.has(l)).map((l): TownLine => ({ geom: net[l].geom, cls: net[l].cls, width: net[l].width, main: false })), ...barrierIn(box)],
-      solids: near, born: bornIn(box), gone: goneIn(box), cut: cutIn(box),
+      lines: [...bound.map((l): TownLine => { const x = net[l]; return { geom: x.geom, cls: x.cls, width: x.width, main: true, ...(x.main ? {} : { side: true }), ...(x.join ? { join: x.join } : {}), ...(x.bay ? { bay: x.bay } : {}) }; }), ...[...(inner.get(i) ?? [])].filter((l) => !number.has(l)).map((l): TownLine => ({ geom: net[l].geom, cls: net[l].cls, width: net[l].width, main: false })), ...barrierIn(box)],
+      solids: near, born: bornIn(box), gone: goneIn(box), cut: cutIn(box), ...(large ? { meets: endsAt(b.ring, box, new Set(bound)) } : {}),
     });
     out.blocks.push(b.ring);
     const mark = markOf(t.id, part), pk = `${mark}|${q}`, by = props.get(pk) ?? props.set(pk, new Map()).get(pk)!;
     const own = (th: NewThing): NewThing => { let p = by.get(th.props); if (!p) by.set(th.props, (p = { ...th.props, ...(th.kind === 'building' || great ? { q } : {}), fill: mark })); return { ...th, props: p }; };
-    // (What comes out as it stood is left as it is.)
-    const stood = new Map<string, Thing>();
-    for (const h of had) stood.set(key('building', h.props, h.geom), h);
+    // (What comes out as it stood, to a few centimetres, is left as it is.)
+    const stood = new Map<string, Thing[]>();
+    for (const h of had) { const k = sort(h.props, h.geom), l = stood.get(k); if (l) l.push(h); else stood.set(k, [h]); }
     for (const s of made.streets) { comes.push(own(s)); streets++; }
-    for (const h of made.buildings) { const k = key('building', h.props!, h.geom), as = stood.get(k); if (as) { stood.delete(k); gone.delete(as); } else { comes.push(own(h)); buildings++; } }
-    for (const h of stood.values()) gone.add(h);
+    for (const h of made.buildings) {
+      const l = stood.get(sort(h.props!, h.geom)), as = l ? l.findIndex((o) => o.geom.every((v, k) => Math.abs(v - h.geom[k]) < 0.035)) : -1;
+      if (as >= 0) gone.delete(l!.splice(as, 1)[0]); else { comes.push(own(h)); buildings++; }
+    }
+    for (const l of stood.values()) for (const h of l) gone.add(h);
   }
   out.goes = [...goes, ...gone]; out.things = comes; out.streets = streets; out.buildings = buildings; out.cutM = cutM;
   return true;

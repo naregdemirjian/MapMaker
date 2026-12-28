@@ -26,6 +26,8 @@ export function refitWaits(): Waits | null {
   for (const t of all) { const x = t.id === now?.id ? null : of(t); if (x) return x; }
   return null;
 }
+/** Only buildings of the user's own wait: the city's that they stand on give way, no block is built again. */
+export const onlyRoom = (h: Waits): boolean => h.marks.every((m) => m.kind === 'building');
 /** Whether a chosen thing is what the blocks wait for (then its bar has the button). */
 export const isMarked = (h: Waits, t: Thing): boolean => { const g = asDrawn(t); return h.marks.some((m) => m.kind !== 'gone' && m.geom.length === g.length && m.geom.every((v, i) => Math.abs(v - g[i]) < 0.02)); };
 
@@ -54,7 +56,14 @@ export function refitAt(view: View): { x: number; y: number } | null {
   if (at && at.things.length === 1 && isMarked(h, at.things[0])) return null;
   const cx = view.width / 2, cy = view.height / 2;
   for (let k = h.marks.length - 1; k >= 0; k--) {
-    const g = h.marks[k].geom;
+    const m = h.marks[k], g = m.geom;
+    // (Under a building or a park, not on it, where that is in view.)
+    if (m.kind === 'building' || m.kind === 'area') {
+      let x0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < g.length; i += 2) { const a = toScreen(view, g[i], g[i + 1]); x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y1 = Math.max(y1, a[1]); }
+      const x = (x0 + x1) / 2;
+      if (x >= 0 && x <= view.width && y1 >= 0 && y1 < view.height - 50) return { x, y: y1 - 10 };
+    }
     let best: { x: number; y: number } | null = null, bd = Infinity;
     for (let i = 0; i + 3 < g.length; i += 2) {
       const a = toScreen(view, g[i], g[i + 1]), b = toScreen(view, g[i + 2], g[i + 3]);
