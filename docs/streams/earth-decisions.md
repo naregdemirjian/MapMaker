@@ -26,7 +26,7 @@ land. These faults were left; most are older than D2000, in every Earth map.
 **Every Earth map shows it, kept ones too**, as D2000's.
 
 **Checked.** With the reference: 97 tiles, 99.9993 % of 6.4 million cells the same to the metre, none more than 2 m off. The open sea within two tiles of all coasts (10,506 tiles), 1,314 coast tiles
-at zoom 11, the borders of the Nordic surveys: clean. `npm test` with the joined copy taken in: 3,112 of 3,112. Before and after,
+at zoom 11, the borders of the Nordic surveys: clean. `npm test` with the joined copy taken in: 3,115 of 3,115. Before and after,
 and beside NASA's pictures of the same views (`last-4-real.jpg`): `docs/research/earth-edges/pictures/last-*.jpg`.
 
 **Tried and not kept.** The planets' rule for slopes by the poles (D621): it blurred the Transantarctic Mountains and left the rays. Mapterhorn's land for the whole Earth: inland it is the wrong
