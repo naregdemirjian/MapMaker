@@ -3,6 +3,30 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4036. Land sculpted out of a simulated planet's sea has the colours of its climate (28 December 2026)
+
+**Why.** Met while looking at the city lights, mended on the user's word ("yeah ok go ahead"): an island sculpted far from any shore
+of a simulated planet was sea-blue in the look from space, on the map and on the globe. The picture of the land's colours held the
+sea's blue wherever no land was near. (Quick planets' colours are worked out from the sculpted land: right already.)
+
+**What** (`src/planet/life/raised.ts`, the `cover` stage's version 4, Planet Studio's file). The climate is known over the sea too, so
+each cell of sea is asked what it would be as low land, by the rules the planet's own land goes by (kinds of land, the Earth's
+measured colours, the star's light on its plants, none where nothing grows); the picture has that colour where no land is near. The
+map and the globe draw the sea by its depth, never by this picture, so only ground is changed: islands sculpted, a floor the sea has
+left, straits narrower than a cell. At every moment of the history, and in exports, which take the same picture.
+
+**Measured**, four planets: of some 119,000 to 219,000 dots of land 15 to 25 changed, on the frozen one 162 (all in straits); where
+the sea is frozen is the same to the byte.
+
+**Seen**: `docs/research/map-studio/sculpted-islands/1-before-now.jpg`; on the globe; 100 million years ago; in the satellite colours
+(right before too, from the climate everywhere). **Still to look at**: a planet whose land is made in detail (its colours come from
+another picture, which carries the nearest land's colour out over the sea).
+
+**Not done**: planets of the first calculation (old ones; every new planet is of the second). The colour is that of low land: a high
+mountain sculpted there has no snow of its own in the look from space.
+
+**Tested**: `test/planet-map.test.ts` (far out at sea the colour of the planet's own land in that belt, no blue; frozen seas).
+
 ### D4035. The globe shows a planet's land as the user shaped it (28 December 2026)
 
 **Why.** Met while building the lights, then proved in the app: an island sculpted into the sea was on the flat map and in
