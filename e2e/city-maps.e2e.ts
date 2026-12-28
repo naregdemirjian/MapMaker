@@ -692,18 +692,18 @@ try {
     const one = await page.evaluate(([x, y]) => { const m = (window as any).__mapmaker, s = m.store; const t = m.bench.flat.thingsIn(s.world, s.spaceId, [x - 80, y - 80, x + 80, y + 80]).find((q: any) => q.kind === 'building'); return [(t.geom[0] + t.geom[4]) / 2, (t.geom[1] + t.geom[5]) / 2] as [number, number]; }, [mx, my] as const);
     const house = await colourAt(one[0], one[1]);
     assert.ok(apart(house, bare) > 40, `houses are drawn in a colour of their own (${house} on ${bare})`);
-    /** House-coloured pixels of a kept picture in the band at the left (in columns 20 pixels wide) and at the top (in rows). */
-    const bands = (name: string) => page.evaluate(([n, colour, wide, high]) => {
+    /** Pixels of roofs of a kept picture (much darker than the ground: each house has a tone of its own, D8050) in the band at the left (in columns 20 pixels wide) and at the top (in rows). */
+    const bands = (name: string) => page.evaluate(([n, ground, wide, high]) => {
       const im = (window as any).__cityPictures[n] as ImageData, cols = new Array(Math.floor(wide / 20)).fill(0) as number[], rows = new Array(Math.floor(high / 20)).fill(0) as number[];
       for (let y = 0; y < im.height; y++) for (let x = 0; x < im.width; x++) {
         if (x >= cols.length * 20 && y >= rows.length * 20) continue;
         const i = (y * im.width + x) * 4;
-        if (Math.abs(im.data[i] - colour[0]) + Math.abs(im.data[i + 1] - colour[1]) + Math.abs(im.data[i + 2] - colour[2]) >= 24) continue;
+        if (ground[0] + ground[1] + ground[2] - im.data[i] - im.data[i + 1] - im.data[i + 2] < 140) continue;
         if (x < cols.length * 20) cols[Math.floor(x / 20)]++;
         if (y < rows.length * 20) rows[Math.floor(y / 20)]++;
       }
       return { cols, rows, pixels: cols.length * 20 * im.height + rows.length * 20 * im.width };
-    }, [name, house, dx * k, dy * k] as const);
+    }, [name, bare, dx * k, dy * k] as const);
     const fresh = await bands('fresh'), sum = (a: number[]) => a.reduce((s, v) => s + v, 0);
     assert.ok(sum(fresh.cols) + sum(fresh.rows) > fresh.pixels * 0.05, `houses stand in the bands dragged into view (${sum(fresh.cols) + sum(fresh.rows)} of ${fresh.pixels} pixels)`);
     for (const name of ['held', 'after']) {

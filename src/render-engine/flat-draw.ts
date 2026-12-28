@@ -42,6 +42,8 @@ export const FLAT_OVER: FlatPass[] = ['flat-roads', 'flat-buildings', 'flat-symb
 const FAR_PX = 200, FAR_COUNT = 20_000;
 /** (D8051) How long a building's shadow is drawn for each metre of its height, by the map's light. */
 const TOWN_SHADOW = 0.62;
+/** The margin round a view, pixels, within which roads, buildings and symbols are looked for (wide lines, large symbols). */
+const SHAPES_PAD = 60;
 /** (D8053) How far outside a far picture buildings are looked for whose shadows may fall into it, m. */
 const TOWN_REACH = 120;
 /** A kept picture of a city from far (D391): of `rows`, right while they and `sig` (the look, what is shown) are the same. */
@@ -465,17 +467,22 @@ export class FlatPainter {
     return n > FAR_COUNT;
   }
   private tallest = new WeakMap<readonly Thing[], number>();
+  private litFrom: { vb: BBox; rev: number; sx: number; sy: number; box: BBox } | null = null;
   /** (D8051) A box grown towards the light by the longest shadow that may fall into it from there. */
   private lightward(world: World, spaceId: string, vb: BBox): BBox {
     const [sx, sy] = this.townLook === 'plan' && !this.heights ? [0, 0] : this.townCast;
     if (!sx && !sy) return vb;
+    const was = this.litFrom;
+    if (was && was.vb === vb && was.rev === world.revision && was.sx === sx && was.sy === sy) return was.box;
     const grown = (m: number): BBox => [Math.min(vb[0], vb[0] - sx * m), Math.min(vb[1], vb[1] - sy * m), Math.max(vb[2], vb[2] - sx * m), Math.max(vb[3], vb[3] - sy * m)];
     // (The tallest of the buildings kept singly, wherever they stand, and of the squares near.)
     const ones = thingsOf(world, spaceId);
     let tall = this.tallest.get(ones);
     if (tall === undefined) { tall = 30; for (const t of ones) if (t.kind === 'building') tall = Math.max(tall, heightOf(t) ?? 0); this.tallest.set(ones, tall = Math.min(1000, tall)); }
     for (const r of chunksIn(world, spaceId, grown(600))) { const h = headOf(r); tall = Math.max(tall, Math.min(600, h.b === undefined ? 250 : h.h ?? 0)); }
-    return grown(tall);
+    const box = grown(tall);
+    this.litFrom = { vb, rev: world.revision, sx, sy, box };
+    return box;
   }
   /** (D8053) The buildings kept singly, by the square kilometre, with a number that is another when any of them is. */
   private ones: { of: readonly Thing[]; by: Map<string, { i: number; j: number; sig: number; years: number[]; things: Thing[] }> } | null = null;
@@ -1587,7 +1594,7 @@ export class FlatPainter {
     const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), this.year);
     if (!sp || !f) return;
     const t0 = performance.now();
-    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), whole = viewBox(x, view, 60), boxes = drawnBoxes(c, x, view, 60);
+    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), whole = viewBox(x, view, SHAPES_PAD), boxes = drawnBoxes(c, x, view, SHAPES_PAD);
     const W = f.width / 2, H = f.height / 2;
     this.close = this.only ? 0 : f.close;
     this.heights = !this.only && f.heights;
@@ -1886,7 +1893,9 @@ export class FlatPainter {
     const mpp = 1 / x.a;
     if (this.town) {
       const tint = this.heights ? (h: number) => { const step = heightStep(h); return step ? heightColour(pal, step) : ''; } : undefined;
-      this.towns.draw({ c, x, vb, from, pal, look: this.townLook, light: this.townLight, cast: this.townCast, tint }, things);
+      // (Shapes drawn as they are need no margin round a view or a strip of it, but for the breadth of a line.)
+      const spare = -(SHAPES_PAD - 4) / x.a;
+      this.towns.draw({ c, x, vb: grownBy(vb, spare), from: grownBy(from, spare), pal, look: this.townLook, light: this.townLight, cast: this.townCast, tint }, things);
       if (this.tilt) this.drawRaised(c, things, pal, x, vb);
       return;
     }
