@@ -188,6 +188,21 @@ function endOn(at: Lines, g: number[], end: boolean, reach: number, ok: (line: n
   for (let s = 0; s <= Math.min(reach, 1.6 * n.d + 8); s += 0.5) { const m = at.near(x + ux * s, y + uy * s, 0.5, ok); if (m) { g.push(m.x, m.y); return; } }
   g.push(n.x, n.y);
 }
+/** A way that ends on the town's edge goes out straight: where its last metres run along the edge, they are cut and it goes on as it came. */
+function outStraight(edge: Lines, g: readonly number[]): number[] {
+  const b = flipped(g), pts: number[] = [];
+  if (!edge.near(b[0], b[1], 2)) return g.slice();
+  for (let i = 0, far = 0; i + 3 < b.length && far < 220; i += 2) { const L = Math.hypot(b[i + 2] - b[i], b[i + 3] - b[i + 1]), n = Math.max(1, Math.ceil(L / 2)); for (let k = 0; k < n; k++) pts.push(b[i] + ((b[i + 2] - b[i]) * k) / n, b[i + 1] + ((b[i + 3] - b[i + 1]) * k) / n, far + (L * k) / n, i + 2); far += L; }
+  let k = 0;
+  while (k < pts.length && edge.near(pts[k], pts[k + 1], 25)) k += 4;
+  if (k >= pts.length || pts[k + 2] < 36) return g.slice();
+  let j = k;
+  while (j + 4 < pts.length && pts[j + 2] < pts[k + 2] + 25) j += 4;
+  const x = pts[k], y = pts[k + 1], L = Math.hypot(x - pts[j], y - pts[j + 1]), rest = flipped(b.slice(pts[k + 3]));
+  if (L > 5) for (let s = 0; s <= 70; s += 0.5) { const m = edge.near(x + ((x - pts[j]) / L) * s, y + ((y - pts[j + 1]) / L) * s, 0.5); if (m) return [...rest, x, y, m.x, m.y]; }
+  const m = edge.near(x, y, 40);
+  return m ? [...rest, x, y, m.x, m.y] : g.slice();
+}
 const flipped = (g: readonly number[]) => { const o: number[] = []; for (let i = g.length - 2; i >= 0; i -= 2) o.push(g[i], g[i + 1]); return o; };
 /** A line in runs by what is said of each place along it (looked at every `step` metres; a run shorter than `least` goes with the one before). */
 function runsOf(g: readonly number[], step: number, least: number, say: (x: number, y: number, ux: number, uy: number) => number): Array<{ said: number; geom: number[] }> {
@@ -336,9 +351,12 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
   // Its main streets, where they were not laid before.
   const taken = new Lines(bounds.map((b) => ({ geom: b.geom })));
   /** New main streets put in: not inside `not`, not along another line of the town's. */
-  const lay = (made: readonly TownLine[], not: (x: number, y: number) => boolean) => {
+  const lay = (made: readonly TownLine[], not: (x: number, y: number) => boolean, gates: readonly number[] = []) => {
     for (const m of made) {
-      const runs = runsOf(m.geom, 10, 60, (x, y, ux, uy) => { if (not(x, y)) return OUT; const n = taken.near(x, y, 50, (b) => bounds[b].line >= 0 || !!bounds[b].outline); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : OPEN; });
+      const [ex, ey] = [m.geom[m.geom.length - 2], m.geom[m.geom.length - 1]], gate = gates.some((v, i) => i % 2 === 0 && Math.hypot(v - ex, gates[i + 1] - ey) < 3);
+      // (Never a step inside what it stays out of; along another line only where that goes on for a while.)
+      const free = runsOf(gate ? m.geom : outStraight(outlineAt, m.geom), 5, 0, (x, y) => (not(x, y) ? OUT : OPEN));
+      const runs = free.flatMap((f) => (f.said === OUT ? [f] : runsOf(f.geom, 10, 60, (x, y, ux, uy) => { const n = taken.near(x, y, 50, (b) => bounds[b].line >= 0 || !!bounds[b].outline); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : OPEN; })));
       runs.forEach((r, k) => {
         if (r.said !== OPEN || lineLen(r.geom) < 90) return;
         const geom = r.geom.slice();
@@ -359,8 +377,8 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
     const part = t.centre ? null : centrePart(t), aim: [number, number] | null = t.centre ?? (part ? parted.parts.get(part.id)?.middle ?? null : t.mains === 'middle' ? [...parted.parts.values()].reduce<[number, number, number]>((m, p) => [m[0] + p.middle[0] * p.area, m[1] + p.middle[1] * p.area, m[2] + p.area], [0, 0, 0]).map((v, _, a) => v / a[2]).slice(0, 2) as [number, number] : null);
     const ring = aim ? t.rings.find((g) => pointInRing(g, aim[0], aim[1])) : undefined;
     if (t.mains !== 'grid' && aim && ring) {
-      const made = mainsFrom(townAskFor(ring), aim, Math.max(2, Math.min(9, Math.round(around(ring) / (1.9 * t.every)))), comesIn(ring));
-      lay(made, (x, y) => inPattern(x, y) || (!!part && parted.at(x, y) === part.id));
+      const gates = comesIn(ring), made = mainsFrom(townAskFor(ring), aim, Math.max(2, Math.min(9, Math.round(around(ring) / (1.9 * t.every)))), gates);
+      lay(made, (x, y) => inPattern(x, y) || (!!part && parted.at(x, y) === part.id), gates);
     } else for (const g of t.rings) lay(mainLattice({ ...townAskFor(g), through: t.centre && pointInRing(g, t.centre[0], t.centre[1]) ? t.centre : null }), inPattern);
     yield out;
   }
@@ -385,6 +403,12 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
       // (From where it leaves the island for the last time.)
       const pts: number[] = [];
       for (const r of runsOf(w.geom, 4, 0, (x, y) => (own.near(x, y, 4) ? 1 : 0))) { if (r.said) { const m = Math.floor(r.geom.length / 4) * 2, n = own.near(r.geom[m], r.geom[m + 1], 6); pts.length = 0; if (n) pts.push(n.x, n.y); } else pts.push(...r.geom.slice(pts.length === 2 ? 0 : 2)); }
+      // (Out to the first street of the town's that it meets: from there on the town has its own.)
+      out: for (let i = 2, far = 0; i < pts.length; i += 2) {
+        const [x, y, dx, dy] = [pts[i - 2], pts[i - 1], pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]], L = Math.hypot(dx, dy);
+        for (let s = Math.max(0, 100 - far); s < L; s++) { const n = taken.near(x + (dx * s) / L, y + (dy * s) / L, 1, (q) => bounds[q].line >= 0 && !island.lines.has(q)); if (n) { pts.splice(i, pts.length, n.x, n.y); break out; } }
+        far += L;
+      }
       if (pts.length >= 4) lay([{ ...w, geom: pts }], (x, y) => inPattern(x, y));
     }
     if (bounds.length === had) break;

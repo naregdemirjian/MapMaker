@@ -307,9 +307,22 @@ function layMains(S: Site): TownLine[] {
     for (let j = 1; j < nV; j++) Vs.push(V0 + (j * (V1 - V0)) / nV);
   }
   const nodes = Us.map((u) => Vs.map((v) => { const p = at(u, v), d = dry(p[0], p[1]); return d ? ([r2(d[0]), r2(d[1])] as [number, number]) : null; }));
-  const out: TownLine[] = [], lay = layer(S, out);
-  Us.forEach((u, i) => { for (const p of clipLine(o, [...at(u, V0 - 10), ...at(u, V1 + 10)])) lay(p, nodes[i]); });
-  Vs.forEach((v, j) => { for (const p of clipLine(o, [...at(U0 - 10, v), ...at(U1 + 10, v)])) lay(p, nodes.map((col) => col[j])); });
+  const out: TownLine[] = [], lay = layer(S, out), sides = S.ask.sides ? S.ask.lines.filter((l) => l.main) : null;
+  /** In a town: a strip too narrow for a main street of its own gets none, and none runs close beside one of the town's. */
+  const worth = (p: number[]) => {
+    if (!sides) return true;
+    const L = lineLen(p), d = Math.hypot(p[p.length - 2] - p[0], p[p.length - 1] - p[1]) || 1, dx = (p[p.length - 2] - p[0]) / d, dy = (p[p.length - 1] - p[1]) / d;
+    if (L < 0.5 * E) return false;
+    let by = 0, n = 0;
+    for (let s = 20; s < L; s += 40) {
+      const [x, y] = pointAt(p, s);
+      n++;
+      if (sides.some(({ geom: g }) => { for (let i = 0; i + 3 < g.length; i += 2) { const l = Math.hypot(g[i + 2] - g[i], g[i + 3] - g[i + 1]) || 1; if (Math.abs(((g[i + 2] - g[i]) * dx + (g[i + 3] - g[i + 1]) * dy) / l) > 0.85 && segDist(x, y, g[i], g[i + 1], g[i + 2], g[i + 3]) < 0.3 * E) return true; } return false; })) by++;
+    }
+    return by < 0.4 * n;
+  };
+  Us.forEach((u, i) => { for (const p of clipLine(o, [...at(u, V0 - 10), ...at(u, V1 + 10)])) if (worth(p)) lay(p, nodes[i]); });
+  Vs.forEach((v, j) => { for (const p of clipLine(o, [...at(U0 - 10, v), ...at(U1 + 10, v)])) if (worth(p)) lay(p, nodes.map((col) => col[j])); });
   return out;
 }
 /** Lays a main street from one end of a straight line to the other, the cheapest way over the ground, through some places near it. */
@@ -340,7 +353,9 @@ function layer(S: Site, out: TownLine[]): (piece: number[], through: Array<[numb
       g.push(...(g.length ? part.slice(2) : part));
       from = k;
     }
-    out.push({ geom: g.map(r2), cls: S.N.main, width, main: true });
+    // (In a town: where its bends leave the ground it is asked for, only what lies inside; beyond is another part's.)
+    const inside = town ? clipLine(S.outline, g) : [g];
+    for (const p of inside.length === 1 && lineLen(inside[0]) > lineLen(g) - 6 ? [g] : inside) if (p === g || lineLen(p) > 60) out.push({ geom: p.map(r2), cls: S.N.main, width, main: true });
   };
 }
 /** (D8034) A town's main streets as a lattice (`through`: by way of its middle). */

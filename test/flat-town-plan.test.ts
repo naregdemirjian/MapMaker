@@ -138,6 +138,11 @@ test('five named parts on hills by the sea: built in one step, all streets one n
   const n = net(all);
   assert.equal(n.pieces, 1);
   for (const p of t.parts) assert.ok(all.filter((x) => x.props.fill === markOf(town, p.id) && x.kind === 'building').length > 100, p.name);
+  // Streets of a part stay in it: none of its main streets bends out into its neighbour.
+  for (const x of all) if (x.kind === 'road' && x.props.fill !== markOf(town, FRAME)) for (let i = 0; i < x.geom.length; i += 2) {
+    const own = String(x.props.fill).slice(town.length + 1), [a, b] = [x.geom[i], x.geom[i + 1]];
+    assert.ok([[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]].some(([u, v]) => { const p = parted.at(a + u, b + v); return p === own || p === null; }), `a street of ${own} at ${a}, ${b}`);
+  }
   const now = townById(w, id, town)!;
   assert.deepEqual([...now.parts.map((p) => p.id), REST].map((p) => stateOf(w, now, p, parted)), ['built', 'built', 'built', 'built', 'built', 'built']);
   // One undo takes it all back, once more brings it back.
