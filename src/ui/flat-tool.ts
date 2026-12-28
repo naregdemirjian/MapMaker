@@ -28,7 +28,7 @@ import { squaredBox } from '../domain/flat-town-look.ts';
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
 import { riverGround, riverWay } from '../domain/flat-river.ts';
-import { layoutNumbersFor, rememberStep, groundBrushNow, type Seen } from './flat-tool-state.ts';
+import { layoutNumbersFor, rememberStep, groundBrushNow, groundFits, type Seen } from './flat-tool-state.ts';
 import { keepLive, keepForm, reshape, standing, type KeptStroke, type FormAsk } from '../domain/flat-reform.ts';
 import type { BuildStep } from '../domain/flat.ts';
 import { thingsInBox, thingsByIds, transformThings, transformed, type Xf, copyThings, boxOfThings, stampById, stampThings, placeStamp, stampOf, type Stamp } from '../domain/flat-stamps.ts';
@@ -466,7 +466,7 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       if (tool.ground.mode === 'brush') {
         // (D8013) The stroke is applied as it is drawn, like paint; kept as one step when the button is let go.
         // (D8061) Its numbers are the ones the panel shows, and the stroke before is settled.
-        const g = tool.ground, gb = groundBrushNow(g, here.f, seenIn(view)), fit = g.fit !== false, form = lastForm();
+        const g = tool.ground, gb = groundBrushNow(g, here.f, seenIn(view)), fit = groundFits(g), form = lastForm();
         liveStroke = beginStroke(store.world!, store.spaceId, { brush: g.brush, radius: gb.radius, strength: gb.own && form ? form.height : gb.strength, rough: form?.rough ?? g.rough ?? (fit ? FIT_ROUGH : undefined), detail: g.detail, interval: here.f.ground?.interval || undefined, seed: form?.seed ?? g.seed, from: workYear(), fit }, nearOf(view));
         lastStroke = null;
         if (liveStroke) showStroke(store.world!, store.spaceId, liveStroke, strokeTo(liveStroke, q));
@@ -995,12 +995,12 @@ function groupOfStep(step: string) { return step === 'ground' || step === 'sheet
 let liveStroke: GroundStroke | null = null;
 const watersHere = (w: World) => thingsOf(w, store.spaceId).filter((t) => t.kind === 'lake' || t.kind === 'river');
 
-/** (D8061) The last fitted stroke of Land or Sea: the panel's numbers form it again until the next stroke or another tool. */
+/** (D8061) The last fitted stroke: the panel's numbers form it again until the next stroke or another tool. */
 let lastStroke: KeptStroke | null = null;
 /** The numbers of the last stroke as it stands on the map (null: none can be formed again; one out of view is left alone). */
 export function lastForm(): FormAsk | null {
   const k = lastStroke, g = store.flatTool.ground;
-  if (!k || !store.world || k.spaceId !== store.spaceId || store.tool !== 'build' || store.flatTool.step !== 'ground' || g.mode !== 'brush' || g.brush !== k.st.o.brush || g.fit === false) return null;
+  if (!k || !store.world || k.spaceId !== store.spaceId || store.tool !== 'build' || store.flatTool.step !== 'ground' || g.mode !== 'brush' || g.brush !== k.st.o.brush || !groundFits(g)) return null;
   const { hs, box: b } = k.st, v = seen?.box;
   if (v && b && (hs.x0 + b[0] * hs.cell > v[2] || hs.x0 + (b[2] + 1) * hs.cell < v[0] || hs.y0 - b[1] * hs.cell < v[1] || hs.y0 - (b[3] + 1) * hs.cell > v[3])) return null;
   return standing(store.world, k);

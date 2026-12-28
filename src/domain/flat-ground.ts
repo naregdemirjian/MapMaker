@@ -10,7 +10,7 @@ import { coarseField, surfaceField } from './flat-surface.ts';
 import { keptHeightAt } from './flat-grown.ts';
 import type { LandMaker, MadeLand } from './flat-more-land.ts';
 import { fbm, ridged } from './flat-noise.ts';
-import { beginFit, endFit, fitHold, fitReach, fitTo, type CellBox, type Fit } from './flat-fit.ts';
+import { beginFit, endFit, FIT_BRUSHES, fitHold, fitReach, fitTo, type CellBox, type Fit, type FitBrush } from './flat-fit.ts';
 export { noise, fbm } from './flat-noise.ts';
 
 /** The heights of a flat map: `cols` × `rows` cells of `cell` metres, row 0 along the top (north) edge. */
@@ -335,8 +335,8 @@ export const GROUND_BRUSHES: Array<{ id: GroundBrush; name: string; hint: string
   // (D8007, D8008) Brushes that build land along the stroke.
   { id: 'land', name: 'Land', hint: 'Paint land: it rises from the sea along your stroke, with hills and a shore that fit the land around' },
   { id: 'sea', name: 'Sea', hint: 'Paint sea: it comes in along your stroke, over the low land first, and the shore follows the land around' },
-  { id: 'ridge', name: 'Mountain range', hint: 'Draw its line: a range is built along it, as high as Strength and as wide as Size (Detail 0: a plain smooth range)' },
-  { id: 'hills', name: 'Hills', hint: 'Draw a line: rounded hills are built along it' },
+  { id: 'ridge', name: 'Mountain range', hint: 'Draw its line: a range rises along it, its crest as high as Height, its spurs running out into the land around' },
+  { id: 'hills', name: 'Hills', hint: 'Paint hills: they rise along your stroke and run out into the land around' },
   { id: 'raise', name: 'Raise', hint: 'Raise the ground under the brush' },
   { id: 'lower', name: 'Lower', hint: 'Lower the ground under the brush' },
   { id: 'smooth', name: 'Smooth', hint: 'Even out bumps and hollows' },
@@ -347,7 +347,7 @@ export const GROUND_BRUSHES: Array<{ id: GroundBrush; name: string; hint: string
 
 /** A smooth fall-off from the middle of a brush (1) to its edge (0). */
 const fall = (d: number) => (d >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d));
-export type StrokeAsk = { brush: GroundBrush; radius: number; strength: number; interval?: number; seed?: number; from?: number | null; rough?: number; detail?: number; /** (D8058) Land and Sea: fitted to the land around (`flat-fit.ts`); left out: the plain cut along the brush's edge, as before. */ fit?: boolean };
+export type StrokeAsk = { brush: GroundBrush; radius: number; strength: number; interval?: number; seed?: number; from?: number | null; rough?: number; detail?: number; /** (D8058, D8072) The brushes of `FIT_BRUSHES`: fitted to the land around (`flat-fit.ts`); left out: the plain cut along the brush's edge, as before. */ fit?: boolean };
 /** (D8058) The roughness a fitted stroke has when none is set. */
 export const FIT_ROUGH = 0.5;
 /**
@@ -394,7 +394,7 @@ export function beginStroke(world: World, spaceId: string, o: StrokeAsk, near?: 
   shown = null;
   const hs = heightsOf(world, spaceId);
   if (!hs) return null;
-  const f0 = flatOf(world.get('map_space', spaceId)), sea = f0?.ground?.sea ?? 0, kind = o.fit && (o.brush === 'land' || o.brush === 'sea') ? o.brush : null;
+  const f0 = flatOf(world.get('map_space', spaceId)), sea = f0?.ground?.sea ?? 0, kind = o.fit && FIT_BRUSHES.includes(o.brush) ? (o.brush as FitBrush) : null;
   // (Its hills as large as those of the land around: by the size of the map the land was made at, D8064.)
   const made = f0?.ground?.made, long = made ? Math.max(...made) / hs.cell : Math.max(hs.cols, hs.rows);
   // (D8058) A stroke that fits the land around: the same land on the map's cells and on finer ones (`at`: the window's place).
@@ -521,7 +521,7 @@ export function commitStroke(world: World, spaceId: string, st: GroundStroke, wa
   shown = null;
   keptLast = st;
   const o = st.o, paint = o.brush === 'land' || o.brush === 'sea';
-  if (!paint && !st.moved && st.first) {
+  if (!paint && !st.fit && !st.moved && st.first) {
     const { hs } = st, rc = Math.max(0.5, o.radius / hs.cell), [cx, cy] = st.first;
     const box: [number, number, number, number] = [Math.max(0, Math.floor(cx - rc)), Math.max(0, Math.floor(cy - rc)), Math.min(hs.cols - 1, Math.ceil(cx + rc)), Math.min(hs.rows - 1, Math.ceil(cy + rc))];
     if (box[0] <= box[2] && box[1] <= box[3]) { for (let r = box[1]; r <= box[3]; r++) for (let c = box[0]; c <= box[2]; c++) st.W[r * hs.cols + c] += fall(Math.hypot(c - cx, r - cy) / rc); strokeHeights(st, box); st.box = box; }

@@ -12,12 +12,12 @@ import { indexOfMap, indexCsv } from '../../domain/flat-index.ts';
 import { openEditIn, EDITABLE } from '../linked.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, contourIntervalOf, hasGroundTiles, groundYears, groundYearGone, waterMisfits, fitGroundToWater, FIT_ROUGH } from '../../domain/flat-ground.ts';
-import { roughMetres } from '../../domain/flat-fit.ts';
+import { FIT_BRUSHES, roughMetres } from '../../domain/flat-fit.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
-import { type FlatToolState, STEP_MAKERS, homeStep, groundBrushNow } from '../flat-tool-state.ts';
+import { type FlatToolState, STEP_MAKERS, homeStep, groundBrushNow, groundFits, heightOf } from '../flat-tool-state.ts';
 import { startRelief } from '../../domain/flat-starts.ts';
 import { useKeptFold, CornerMenu, FoldLine } from './MakerFoot.tsx';
 import { packedCounts } from '../../domain/flat-chunks.ts';
@@ -476,12 +476,15 @@ function WaterFit({ spaceId }: { spaceId: string }) {
 }
 
 /**
- * (D8058, D8061) Land and Sea fitted to the land around: the height or depth, the roughness and the shape's lot. They are
+ * (D8058, D8061, D8072) A brush that fits the land around: the height or depth, the roughness and the shape's lot. They are
  * the next stroke's, and form the last one again as long as the ground is as it left it (one step of Undo each).
  */
+const FIT_HEIGHT: Partial<Record<FlatToolState['ground']['brush'], [string, string]>> = {
+  sea: ['Depth', 'How deep the sea is along your stroke'], land: ['Height', 'How high the hills are'], ridge: ['Height', 'How high the crest stands over the land that was there'], hills: ['Height', 'How high the hills stand over the land that was there'],
+};
 function FitNumbers({ f, gb, set }: { f: FlatSettings; gb: ReturnType<typeof groundBrushNow>; set: (patch: Partial<FlatToolState['ground']>) => void }) {
   const s = useStore();
-  const t = s.flatTool.ground, sea = t.brush === 'sea', form = lastForm();
+  const t = s.flatTool.ground, [name, what] = FIT_HEIGHT[t.brush] ?? ['Height', ''], form = lastForm();
   const [held, setHeld] = useState<number | null>(null);
   const slider = useRef<HTMLInputElement>(null), moved = useRef(false), keep = useRef(() => {});
   const rough = held ?? form?.rough ?? t.rough ?? FIT_ROUGH, bend = roughMetres(rough, gb.radius);
@@ -489,17 +492,17 @@ function FitNumbers({ f, gb, set }: { f: FlatSettings; gb: ReturnType<typeof gro
   // (Kept when the slider is let go, wherever the pointer is by then, or left.)
   useEffect(() => { const el = slider.current!, done = () => keep.current(); el.addEventListener('change', done); return () => { el.removeEventListener('change', done); keepShaped(); }; }, []);
   return <>
-    <label className="inline" title={sea ? 'How deep the sea is along your stroke; the last stroke is made again with it' : 'How high the hills are; the last stroke is made again with it'}>{sea ? 'Depth' : 'Height'} <LenField min={0.1} max={9000} value={form?.height ?? gb.strength} onCommit={(v) => { set({ strength: v, strengthFor: gb.key, strengthAt: gb.radius }); shapeLast({ height: v }); keepShaped(); }} testId="ground-strength" /> <UnitShort /></label>
+    <label className="inline" title={`${what}; the last stroke is made again with it`}>{name} <LenField min={0.1} max={9000} value={form?.height ?? gb.strength} onCommit={(v) => { set({ strength: v, strengthFor: gb.key, strengthAt: gb.radius, strengthOf: heightOf(t) }); shapeLast({ height: v }); keepShaped(); }} testId="ground-strength" /> <UnitShort /></label>
     <label className="inline" title="How far the shape bends away from what you draw (0: as drawn). The last stroke is made again as you move it">Roughness <input ref={slider} type="range" min={0} max={1} step={0.05} value={rough} onChange={(e) => { const v = Number(e.target.value); moved.current = true; setHeld(v); shapeLast({ rough: v }); }} onPointerUp={() => keep.current()} onBlur={() => keep.current()} data-testid="ground-rough" /> <span className="muted" data-testid="ground-rough-size">{bend ? formatLength(bend, f.unit) : 'as drawn'}</span></label>
     <button className="small" disabled={!form} onClick={() => { const seed = 1 + Math.floor(Math.random() * 99999); set({ seed }); shapeLast({ seed }); keepShaped(); }} title={form ? 'Another shape for the last stroke, with the same numbers (one Undo takes it back)' : 'Paint first: this gives the last stroke another shape'} data-testid="ground-form-another">Another one</button>
   </>;
 }
-/** (D8058) Under More: whether Land and Sea fit the land around, or cut it plainly along the brush's edge as before. */
+/** (D8058, D8072) Under More: whether the brush fits what it makes to the land around, or works plainly within its edge as before. */
 function FitSwitch({ on, set }: { on: boolean; set: (patch: Partial<FlatToolState['ground']>) => void }) {
   const [more, setMore] = useKeptFold('ground-more');
   return <>
     <FoldLine open={more} onToggle={setMore} label="More" testId="ground-more" />
-    {more && <label className="check inline" title="The shore comes out of the land that is there. Off: a plain cut along the brush's edge"><input type="checkbox" checked={on} onChange={(e) => set({ fit: e.target.checked })} data-testid="ground-fit" /> Fit to the land around</label>}
+    {more && <label className="check inline" title="What you paint grows out of the land that is there. Off: the plain brush, up to its own edge"><input type="checkbox" checked={on} onChange={(e) => set({ fit: e.target.checked })} data-testid="ground-fit" /> Fit to the land around</label>}
   </>;
 }
 
@@ -507,7 +510,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const s = useStore();
   const t = s.flatTool.ground;
   const set = (patch: Partial<FlatToolState['ground']>) => s.set({ flatTool: { ...s.flatTool, ground: { ...t, ...patch } } });
-  const gb = groundBrushNow(t, f, groundSeen()), paints = t.brush === 'land' || t.brush === 'sea', fits = paints && t.fit !== false;
+  const gb = groundBrushNow(t, f, groundSeen()), paints = t.brush === 'land' || t.brush === 'sea', fits = groundFits(t);
   if (!f.ground) return <><span className="muted">This map has no ground yet.</span><button className="small primary" onClick={() => s.execute((w) => setFlat(w, spaceId, { ground: {}, look: f.look === 'plain' ? 'topographic' : f.look }, 'Give the map its ground'))} data-testid="ground-on">Give it ground</button></>;
   const g = f.ground, fu = fieldUnit(f.unit), hm = (m: number) => `${Math.round(toField(m, fu))} ${fu.short}`;
   const hs = heightsOf(s.world!, spaceId);
@@ -552,11 +555,11 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       {/* (D8005, D8063) Size and strength fit what is seen of the map until the user sets them. */}
       <label className="inline" title="How far the brush reaches from your stroke. Close in, a small brush makes shapes smaller than the ground&apos;s cells.">Size <LenInput min={1} max={1e6} value={gb.radius} onValue={(v) => set({ radius: v, sizedFor: gb.key, sizedAt: groundSeen()?.mpp, ...(gb.own ? { strengthAt: v } : {}) })} testId="ground-size" /></label>
       {fits && <FitNumbers f={f} gb={gb} set={set} />}
-      {!fits && <label className="inline" title={t.brush === 'land' || t.brush === 'ridge' || t.brush === 'hills' ? 'How high the land is built' : t.brush === 'sea' ? 'How deep the sea is dug' : 'How much a stroke changes the height'}>{t.brush === 'land' || t.brush === 'ridge' || t.brush === 'hills' ? 'Height' : t.brush === 'sea' ? 'Depth' : 'Strength'} <LenInput min={0.1} max={9000} value={gb.strength} onValue={(v) => set({ strength: v, strengthFor: gb.key, strengthAt: gb.radius })} testId="ground-strength" /></label>}
+      {!fits && <label className="inline" title={t.brush === 'land' || t.brush === 'ridge' || t.brush === 'hills' ? 'How high the land is built' : t.brush === 'sea' ? 'How deep the sea is dug' : 'How much a stroke changes the height'}>{t.brush === 'land' || t.brush === 'ridge' || t.brush === 'hills' ? 'Height' : t.brush === 'sea' ? 'Depth' : 'Strength'} <LenInput min={0.1} max={9000} value={gb.strength} onValue={(v) => set({ strength: v, strengthFor: gb.key, strengthAt: gb.radius, strengthOf: heightOf(t) })} testId="ground-strength" /></label>}
       {paints && !fits && <label className="inline" title="Small bays and points along the edge of your stroke (0: exactly as drawn)">Roughness <input type="range" min={0} max={1} step={0.05} value={t.rough ?? 0.3} onChange={(e) => set({ rough: Number(e.target.value) })} data-testid="ground-rough" /></label>}
-      {(t.brush === 'ridge' || t.brush === 'hills') && <label className="inline" title="Ridges and valleys of the software's own along your line (0: a plain smooth rise)">Detail <input type="range" min={0} max={1} step={0.05} value={t.detail ?? 0.7} onChange={(e) => set({ detail: Number(e.target.value) })} data-testid="ground-detail" /></label>}
-      {(t.brush === 'ridge' || t.brush === 'hills') && <button className="small" onClick={() => set({ seed: 1 + Math.floor(Math.random() * 99999) })} title="Other ridges and valleys for the next stroke" data-testid="ground-brush-seed">Another shape</button>}
-      {paints && <FitSwitch on={fits} set={set} />}
+      {!fits && (t.brush === 'ridge' || t.brush === 'hills') && <label className="inline" title="Ridges and valleys of the software's own along your line (0: a plain smooth rise)">Detail <input type="range" min={0} max={1} step={0.05} value={t.detail ?? 0.7} onChange={(e) => set({ detail: Number(e.target.value) })} data-testid="ground-detail" /></label>}
+      {!fits && (t.brush === 'ridge' || t.brush === 'hills') && <button className="small" onClick={() => set({ seed: 1 + Math.floor(Math.random() * 99999) })} title="Other ridges and valleys for the next stroke" data-testid="ground-brush-seed">Another shape</button>}
+      {FIT_BRUSHES.includes(t.brush) && <FitSwitch on={fits} set={set} />}
     </>}
     <SeaLevels g={g} spaceId={spaceId} />
     <GroundYears spaceId={spaceId} now={now} from={from} />
