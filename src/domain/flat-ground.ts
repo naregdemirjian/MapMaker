@@ -143,6 +143,59 @@ function fineGone(tx: Tx, spaceId: string): void {
   const start = `${spaceId}${FINER}`;
   for (const t of tx.world.all('flat_tile')) if (t.space_id.startsWith(start)) tx.remove('flat_tile', t.id);
 }
+
+// (D8080) The ground under a city, evened (`flat-ease.ts`): what it differs from the land by is kept with the city, in
+// rows of the same table under the map's name with this ending, how many times finer their cells are than the map's, and
+// the city's id. It lies on top of the land in every year and is never written into it: with its rows gone, the land is
+// as it was to the last bit. A change of the ground changes the land under it.
+const EASED = `${DATED}ease`;
+export const easeSpace = (spaceId: string, town: string, f = 1): string => `${spaceId}${EASED}${f}.${town}`;
+/** What one city adds to the ground, on cells `f` times finer than the map's. */
+export interface EaseLayer { town: string; f: number; tiles: Map<string, Float32Array> }
+const easeCache = new WeakMap<World, { rev: number; by: Map<string, EaseLayer[]> }>();
+/** The layers of a map's cities, in one order whatever came first. */
+export function easesOf(world: World, spaceId: string): readonly EaseLayer[] {
+  const rev = world.tableRevision('flat_tile');
+  let c = easeCache.get(world);
+  if (!c || c.rev !== rev) {
+    c = { rev, by: new Map() };
+    for (const t of world.rows('flat_tile')) {
+      const at = t.space_id.lastIndexOf(EASED), m = at < 0 ? null : /^(\d+)\.(.+)$/.exec(t.space_id.slice(at + EASED.length));
+      if (!m) continue;
+      const id = t.space_id.slice(0, at), f = Number(m[1]);
+      let of = c.by.get(id);
+      if (!of) c.by.set(id, (of = []));
+      let l = of.find((x) => x.town === m[2] && x.f === f);
+      if (!l) of.push((l = { town: m[2], f, tiles: new Map() }));
+      let d = fineRead.get(t);
+      if (!d) fineRead.set(t, (d = fromB64(t.data)));
+      l.tiles.set(`${t.i}:${t.j}`, d);
+    }
+    for (const of of c.by.values()) of.sort((a, b) => (a.town < b.town ? -1 : a.town > b.town ? 1 : a.f - b.f));
+    easeCache.set(world, c);
+  }
+  return c.by.get(spaceId) ?? [];
+}
+/** A tile of differences added to the grid's heights (nought leaves a height to the last bit). */
+function laySum(h: Float32Array, g: GroundGrid, i: number, j: number, d: Float32Array): void {
+  const T = FLAT_TILE, x = i * T - g.c0, y = j * T - g.r0, ca = Math.max(0, -x), cb = Math.min(T, g.cols - x), ra = Math.max(0, -y), rb = Math.min(T, g.rows - y);
+  for (let r = ra; r < rb; r++) for (let c = ca, o = (y + r) * g.cols + x + ca, q = r * T + ca; c < cb; c++, o++, q++) if (d[q] !== 0) h[o] += d[q];
+}
+/** Finer cells of the land with what the cities add on cells as fine; the land's own where none does. */
+function fineWith(own: Map<string, Float32Array> | undefined, over: readonly EaseLayer[]): Map<string, Float32Array> | undefined {
+  if (!over.length) return own;
+  const out = new Map(own ?? []);
+  for (const l of over) for (const [k, d] of l.tiles) { const had = out.get(k); out.set(k, had ? had.map((v, q) => v + d[q]) : d); }
+  return out;
+}
+/** A city's layer let go (`town` absent: every city's; the whole ground is made anew). Whether there was any. */
+export function easeGone(tx: Tx, spaceId: string, town?: string): boolean {
+  const start = `${spaceId}${EASED}`;
+  let any = false;
+  for (const t of tx.world.all('flat_tile')) if (t.space_id.startsWith(start) && (town === undefined || t.space_id.endsWith(`.${town}`))) { tx.remove('flat_tile', t.id); any = true; }
+  return any;
+}
+
 /** (D8066) How many times finer than the map's cells the worked heights are (D8017): eight times the finest the ground had before the map grew. */
 export const workedF = (g: Pick<FlatGround, 'finer'>): number => FINE_F * (g.finer?.length ? g.finer[g.finer.length - 1] : 1);
 
@@ -153,27 +206,34 @@ const cache = new WeakMap<World, Map<string, Heights>>();
  */
 export function heightsOf(world: World, spaceId: string, year: number | null = yearShown()): Heights | null {
   if (shown && shown.world === world && shown.spaceId === spaceId) return shown.hs;
+  return assembled(world, spaceId, year, null);
+}
+/** (D8080) The heights without what a city itself adds to them: the land its ground is evened from. */
+export function landUnder(world: World, spaceId: string, town: string, year: number | null = yearShown()): Heights | null { return assembled(world, spaceId, year, easesOf(world, spaceId).some((l) => l.town === town) ? town : null); }
+function assembled(world: World, spaceId: string, year: number | null, not: string | null): Heights | null {
   const sp = world.get('map_space', spaceId), f = flatOf(sp);
   if (!f?.ground) return null;
   const g = f.ground, grid = gridSize(f, g), { cols, rows } = grid;
   const dated = datedOf(world, spaceId), upTo = dated && year !== null ? dated.years.filter((y) => y <= year) : [];
   // (The key names the years in force, not the year asked: a year with no change of ground keeps the same heights.
   // It ends with them whole, so that no key is the beginning of another: what is kept by it is told apart.)
-  const key = `${spaceId}|${world.tableRevision('flat_tile')}|${cols}x${rows}|${g.cell}|${g.base}|${g.origin ? `${g.origin.join()}/${grid.c0},${grid.r0}${g.finer ? `/${g.finer.join()}` : ''}|` : ''}y${upTo.join(',')}`;
+  const key = `${spaceId}|${world.tableRevision('flat_tile')}|${cols}x${rows}|${g.cell}|${g.base}|${g.origin ? `${g.origin.join()}/${grid.c0},${grid.r0}${g.finer ? `/${g.finer.join()}` : ''}|` : ''}y${upTo.join(',')}${not === null ? '' : `|without ${not}`}`, at = not === null ? spaceId : `${spaceId}|under`;
   let m = cache.get(world);
   if (!m) cache.set(world, (m = new Map()));
-  const kept = m.get(spaceId);
+  const kept = m.get(at);
   if (kept && kept.key === key) { kept.year = year; return kept; }
   const h = new Float32Array(cols * rows).fill(g.base);
   for (const t of world.rows('flat_tile')) if (t.space_id === spaceId) lay(h, grid, t);
   for (const y of upTo) for (const t of dated!.by.get(y)!.values()) lay(h, grid, t);
+  const eases = easesOf(world, spaceId).filter((l) => l.town !== not), easesAt = (q: number) => eases.filter((l) => l.f === q);
+  for (const l of easesAt(1)) for (const [k, d] of l.tiles) { const [i, j] = k.split(':').map(Number); laySum(h, grid, i, j, d); }
   const hs: Heights = { cols, rows, cell: g.cell, x0: grid.x0, y0: grid.y0, h, key, min: 0, max: 0, year };
   if (g.origin) { hs.c0 = grid.c0; hs.r0 = grid.r0; }
-  const finer = fineOf(world, spaceId), worked = finer?.get(workedF(g));
+  const finer = fineOf(world, spaceId), worked = fineWith(finer?.get(workedF(g)), easesAt(workedF(g)));
   if (worked) hs.fine = { f: workedF(g), tiles: worked };
-  if (g.finer?.length) hs.kept = g.finer.map((q) => ({ f: q, tiles: finer?.get(q) ?? new Map<string, Float32Array>() }));
+  if (g.finer?.length) hs.kept = g.finer.map((q) => ({ f: q, tiles: fineWith(finer?.get(q), easesAt(q)) ?? new Map<string, Float32Array>() }));
   extent(hs);
-  m.set(spaceId, hs);
+  m.set(at, hs);
   return hs;
 }
 /**
@@ -229,6 +289,9 @@ export function writeTiles(tx: Tx, spaceId: string, hs: Heights, h: Float32Array
   const [c0, r0, c1, r1] = box, dated = datedOf(tx.world, spaceId), T = FLAT_TILE, C0 = hs.c0 ?? 0, R0 = hs.r0 ?? 0;
   if (from !== null) from = Math.round(from);
   const ground = flatOf(tx.world.get('map_space', spaceId))?.ground, base = ground?.base ?? 0;
+  // (D8080) What a city adds to the ground is in `hs` and in `h`, and not in what is kept: the land under it moves by the
+  // difference, and a cell that does not change keeps its height to the last bit.
+  const eases = easesOf(tx.world, spaceId).filter((l) => l.f === 1);
   for (let j = Math.floor((Math.max(0, r0) + R0) / T); j <= Math.floor((Math.min(hs.rows - 1, r1) + R0) / T); j++) {
     for (let i = Math.floor((Math.max(0, c0) + C0) / T); i <= Math.floor((Math.min(hs.cols - 1, c1) + C0) / T); i++) {
       const k = `${i}:${j}`, have = dated ? dated.years.filter((y) => dated.by.get(y)!.has(k)) : [];
@@ -242,14 +305,14 @@ export function writeTiles(tx: Tx, spaceId: string, hs: Heights, h: Float32Array
       };
       // (D8064) On a map whose size was changed, the cells of a tile that lie outside the frame stay as they are kept.
       const out = !!ground?.origin && (i * T < C0 || j * T < R0 || (i + 1) * T > C0 + hs.cols || (j + 1) * T > R0 + hs.rows), beyond = out ? kept(seen) : null;
-      const now = cut(hs, h, i, j, beyond);
-      if (from === null && !dated) { put(tx, spaceId, i, j, now); continue; }
+      const now = cut(hs, h, i, j, beyond), under = eases.some((l) => l.tiles.has(k));
+      if (from === null && !dated && !under) { put(tx, spaceId, i, j, now); continue; }
       const was = cut(hs, hs.h, i, j, beyond);
       if (now.every((v, q) => v === was[q])) continue;
       const moved = (year: number | null): Float32Array => {
-        if (year === seen) return now;
+        if (year === seen && !under) return now;
         const d = kept(year), o = new Float32Array(d.length);
-        for (let q = 0; q < d.length; q++) o[q] = d[q] + (now[q] - was[q]);
+        for (let q = 0; q < d.length; q++) o[q] = now[q] === was[q] ? d[q] : d[q] + (now[q] - was[q]);
         return o;
       };
       if (from === null) put(tx, spaceId, i, j, moved(null));
@@ -589,8 +652,8 @@ function keepFine(tx: Tx, spaceId: string, st: GroundStroke, beds: (was: Heights
   for (let r = box[1]; r <= box[3]; r++) { const o = r * win.cols, q = (r + (r0 - ma) * F) * fw + (c0 - la) * F; for (let c = box[0]; c <= box[2]; c++) rest[q + c] += st.h[o + c] - win.h[o + c]; }
   writeTiles(tx, spaceId, base, h, beds(base, h, [ca, ra, cb, rb]), null);
   // What is added to the finer cells `q` times finer than the map's (`d`: the region's cells, `w` a row).
-  const add = (q: number, d: Float32Array, w: number, k: number, tiles: Map<string, Float32Array> | undefined) => {
-    const fa = (la + C0) * q, fb = fa + w - 1, ga = (ma + R0) * q, gb = ga + k - 1;
+  const add = (q: number, d: Float32Array, w: number, k: number) => {
+    const tiles = fineOf(tx.world, spaceId)?.get(q), fa = (la + C0) * q, fb = fa + w - 1, ga = (ma + R0) * q, gb = ga + k - 1;
     for (let j = Math.floor(ga / T); j <= Math.floor(gb / T); j++) for (let i = Math.floor(fa / T); i <= Math.floor(fb / T); i++) {
       const was = tiles?.get(`${i}:${j}`);
       let t: Float32Array | null = null;
@@ -610,9 +673,9 @@ function keepFine(tx: Tx, spaceId: string, st: GroundStroke, beds: (was: Heights
     for (let r = 0; r < fh; r++) { const o = Math.floor(r / k) * w, q = r * fw; for (let c = 0; c < fw; c++) m[o + Math.floor(c / k)] += rest[q + c]; }
     for (let i = 0; i < m.length; i++) m[i] /= k * k;
     less(m, w, t, base.cell / l.f);
-    add(l.f, m, w, t, l.tiles);
+    add(l.f, m, w, t);
   }
-  add(F, rest, fw, fh, base.kept?.find((l) => l.f === F)?.tiles ?? (base.fine?.f === F ? base.fine.tiles : undefined));
+  add(F, rest, fw, fh);
   if (fades(st.o.brush)) fadeFine(tx, spaceId, st, base, F, c0, r0);
 }
 /** (D8017) The finer heights under a wide stroke that levels, smooths, terraces or paints: let go by as much as the stroke took hold. `hs`: the map's heights; the stroke's own cells are `F0` times finer than the map's (1: the map's), from its cell (`c0`, `r0`). */
@@ -625,10 +688,11 @@ function fadeFine(tx: Tx, spaceId: string, st: GroundStroke, hs: Heights, F0: nu
   };
   for (const l of [...(hs.kept ?? []), ...(hs.fine ? [hs.fine] : [])]) {
     if (l.f <= F0) continue;
+    const own = fineOf(tx.world, spaceId)?.get(l.f);
     // (`ox`, `oy`: the stroke's first cell on the finer cells' lattice.)
     const F = l.f / F0, ox = ((hs.c0 ?? 0) + c0) * l.f, oy = ((hs.r0 ?? 0) + r0) * l.f, fa = ox + box[0] * F, fb = ox + box[2] * F + F - 1, ga = oy + box[1] * F, gb = oy + box[3] * F + F - 1;
     for (let j = Math.floor(ga / T); j <= Math.floor(gb / T); j++) for (let i = Math.floor(fa / T); i <= Math.floor(fb / T); i++) {
-      const was = l.tiles.get(`${i}:${j}`);
+      const was = own?.get(`${i}:${j}`);
       if (!was) continue;
       let d: Float32Array | null = null;
       for (let r = Math.max(ga, j * T); r <= Math.min(gb, j * T + T - 1); r++) for (let c = Math.max(fa, i * T); c <= Math.min(fb, i * T + T - 1); c++) {
@@ -724,9 +788,10 @@ export function applyRecipe(world: World, spaceId: string, recipe: GroundRecipe,
   const h = recipeHeights(hs, recipe, seed, relief, f.ground.base, f.ground.sea);
   const name = GROUND_RECIPES.find((x) => x.id === recipe)?.name ?? recipe;
   return run(world, `Ground: ${name}${fromText(from)}`, (tx) => {
+    const now = from === null && easeGone(tx, spaceId) ? heightsOf(world, spaceId)! : hs;
     if (from === null) { fineGone(tx, spaceId); wholeLand(tx, spaceId, hs, recipe === 'even' ? { v: 1, recipe } : { v: 1, recipe, seed, relief, base: f.ground!.base, sea: f.ground!.sea, ...gridAt(hs) }); }
     if (recipe === 'even' && from === null && !datedOf(tx.world, spaceId)) { for (const t of tx.world.all('flat_tile')) if (t.space_id === spaceId) tx.remove('flat_tile', t.id); return; }
-    writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], from);
+    writeTiles(tx, spaceId, now, h, [0, 0, hs.cols - 1, hs.rows - 1], from);
   });
 }
 
@@ -753,7 +818,7 @@ export function heightsFromPicture(world: World, spaceId: string, grey: Float32A
     const g = (grey[y * w + x] * (1 - u) + grey[y * w + x + 1] * u) * (1 - v) + (grey[(y + 1) * w + x] * (1 - u) + grey[(y + 1) * w + x + 1] * u) * v;
     h[r * hs.cols + c] = low + (high - low) * g;
   }
-  return run(world, `Ground from a height picture${fromText(from)}`, (tx) => { if (from === null) { fineGone(tx, spaceId); wholeLand(tx, spaceId, hs, null); } writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], from); });
+  return run(world, `Ground from a height picture${fromText(from)}`, (tx) => { const now = from === null && easeGone(tx, spaceId) ? heightsOf(world, spaceId)! : hs; if (from === null) { fineGone(tx, spaceId); wholeLand(tx, spaceId, hs, null); } writeTiles(tx, spaceId, now, h, [0, 0, hs.cols - 1, hs.rows - 1], from); });
 }
 
 // ------------------------------------------------------------------------------------------------ contours

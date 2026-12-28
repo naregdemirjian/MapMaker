@@ -132,7 +132,8 @@ test('five named parts on hills by the sea: built in one step, all streets one n
   assert.equal(thingCount(w, id), before);
   assert.ok(sketch.frame.length > 8 && [...sketch.parts.values()].every((p) => p.streets.length > 5 && p.buildings.length === 0));
   const built = buildTownOnMap(w, id, town, 'all'), all = thingsIn(w, id, ALL);
-  assert.ok(built.result.buildings > 5000 && built.result.streets > 300, built.result.said);
+  // (D8080: on ground eased for them the streets run on where hills cut them up: fewer, longer ones.)
+  assert.ok(built.result.buildings > 5000 && built.result.streets > 200, built.result.said);
   const lines = (l: Array<{ geom: number[] }>) => l.map((x) => x.geom.map((v) => v.toFixed(2)).join(' ')).sort();
   assert.deepEqual(lines(all.filter((x) => x.kind === 'road' && x.props.fill === markOf(town, 'p3'))), lines(sketch.parts.get('p3')!.streets));
   const n = net(all);

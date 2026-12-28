@@ -13,7 +13,7 @@ import { chunkThings, chunksOf, headOf, removePackedWhere } from './flat-chunks.
 import { fillsOf } from './flat-fill.ts';
 import { townsOf } from './flat-town-plan.ts';
 import { paintKept } from './flat-paint.ts';
-import { fineSpace, keepTile, tileOf, workedF, yearSpaces } from './flat-ground.ts';
+import { easeGone, fineSpace, keepTile, tileOf, workedF, yearSpaces } from './flat-ground.ts';
 import { growCells, madeOf, type Maker } from './flat-grown.ts';
 import { moreLand } from './flat-more-land.ts';
 
@@ -155,7 +155,7 @@ export function trimFlat(world: World, spaceId: string): CommandResult<number> {
     for (const t of thingsOf(world, spaceId)) if (t.props.locked !== true && outside(t.geom, box)) { tx.remove('flat_thing', t.id); gone++; }
     gone += removePackedWhere(tx, spaceId, (t) => t.props.locked !== true && outside(t.geom, box), (h) => h.box[0] < box[0] || h.box[1] < box[1] || h.box[2] > box[2] || h.box[3] > box[3]);
     for (const x of fillsOf(world, spaceId)) if (outside(x.outline, box)) tx.remove('flat_tile', `${spaceId}#fill#${x.id}`);
-    for (const x of townsOf(world, spaceId)) if ([...x.rings, ...x.parts.flatMap((p) => p.rings)].every((r) => outside(r, box))) tx.remove('flat_tile', `${spaceId}#town#${x.id}`);
+    for (const x of townsOf(world, spaceId)) if ([...x.rings, ...x.parts.flatMap((p) => p.rings)].every((r) => outside(r, box))) { tx.remove('flat_tile', `${spaceId}#town#${x.id}`); easeGone(tx, spaceId, x.id); }
     const g = f.ground;
     if (!g?.origin || !g.known) return gone;
     const cells = groundCells(f, g as FlatGround & { origin: [number, number] }), T = FLAT_TILE, rows = tx.world.all('flat_tile');

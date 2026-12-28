@@ -4,7 +4,7 @@
 // larger ones. The surface drawn from near is then the one drawn before, and a height read at a place (`keptHeightAt`)
 // the one read before: a house stays on its hilltop. The layers are those of the worked ground (D8017), read alike.
 import type { Tx } from '../world-model/world.ts';
-import { fineSpace, heightsIn, keepTile, tileOf, workedF, yearSpaces, type Heights } from './flat-ground.ts';
+import { easesOf, easeSpace, fineSpace, heightsIn, keepTile, tileOf, workedF, yearSpaces, type Heights } from './flat-ground.ts';
 import { coarseField, surfaceField } from './flat-surface.ts';
 import { FLAT_TILE, groundCells, groundGrid, type CellRect, type FlatGround, type FlatSettings } from './flat.ts';
 
@@ -91,6 +91,57 @@ export function fineWindow(hs: Heights, box: readonly [number, number, number, n
     return { cols, rows, cell, x0, y0, h, min, max, year: hs.year, key: `${hs.key}|${l.f}:${w.c0},${w.r0},${cols}x${rows}` };
   }
   return hs;
+}
+
+/**
+ * (D8080) Differences on cells `f` times finer than cells of `cell` metres (a block of whole larger cells, its first the
+ * finer lattice's (`c0`, `r0`)), shared out as the ground's own finer cells are: the larger cells take the means, the
+ * finer ones what the smooth surface through those leaves over. As tiles of both, by "i:j".
+ */
+export function sharedOut(cell: number, f: number, c0: number, r0: number, cols: number, rows: number, d: Float32Array): { larger: Map<string, Float32Array>; finer: Map<string, Float32Array> } {
+  const T = FLAT_TILE, PAD = 4, C = cols / f, R = rows / f, w = C + 2 * PAD, ca = c0 / f - PAD, ra = r0 / f - PAD, mean = new Float32Array(w * (R + 2 * PAD));
+  for (let r = 0; r < rows; r++) for (let c = 0, o = (Math.floor(r / f) + PAD) * w + PAD; c < cols; c++) mean[o + Math.floor(c / f)] += d[r * cols + c] / (f * f);
+  const as: Heights = { cols: w, rows: R + 2 * PAD, cell, x0: ca * cell, y0: -ra * cell, c0: ca, r0: ra, h: mean, key: '', min: 0, max: 0, year: null };
+  const larger = tilesOf(ca, ra, w, R + 2 * PAD, mean), finer = new Map<string, Float32Array>(), a0 = ca * f, b0 = ra * f, a1 = a0 + w * f - 1, b1 = b0 + (R + 2 * PAD) * f - 1;
+  for (let j = Math.floor(b0 / T); j <= Math.floor(b1 / T); j++) for (let i = Math.floor(a0 / T); i <= Math.floor(a1 / T); i++) {
+    const out = plainCells(as, f, i * T, j * T, T, T);
+    let any = false;
+    for (let r = 0; r < T; r++) for (let c = 0; c < T; c++) {
+      const x = i * T + c - c0, y = j * T + r - r0, v = (x >= 0 && y >= 0 && x < cols && y < rows ? d[y * cols + x] : 0) - out[r * T + c];
+      // (Under a millimetre: nothing to keep.)
+      out[r * T + c] = v > -1e-3 && v < 1e-3 ? 0 : v;
+      if (out[r * T + c] !== 0) any = true;
+    }
+    if (any) finer.set(`${i}:${j}`, out);
+  }
+  return { larger, finer };
+}
+/** A block of cells as tiles of its lattice; none where all is nought. */
+export function tilesOf(c0: number, r0: number, cols: number, rows: number, d: Float32Array): Map<string, Float32Array> {
+  const T = FLAT_TILE, out = new Map<string, Float32Array>();
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const v = d[r * cols + c];
+    if (v === 0) continue;
+    const x = c0 + c, y = r0 + r, i = Math.floor(x / T), j = Math.floor(y / T), k = `${i}:${j}`;
+    let t = out.get(k);
+    if (!t) out.set(k, (t = new Float32Array(T * T)));
+    t[(y - j * T) * T + x - i * T] = v;
+  }
+  return out;
+}
+/** (D8080) What the cities add to the ground of a map whose cells become `k` times larger: the same ground on its new cells. */
+function growEases(tx: Tx, spaceId: string, cell: number, k: number): void {
+  const T = FLAT_TILE, gone = easesOf(tx.world, spaceId).map((l) => ({ ...l, tiles: new Map(l.tiles) }));
+  for (const l of gone) for (const key of l.tiles.keys()) tx.remove('flat_tile', `${easeSpace(spaceId, l.town, l.f)}:${key}`);
+  const keep = (town: string, f: number, tiles: Map<string, Float32Array>) => { for (const [key, d] of tiles) { const [i, j] = key.split(':').map(Number); keepTile(tx, easeSpace(spaceId, town, f), i, j, d); } };
+  for (const l of gone) {
+    if (l.f > 1) { keep(l.town, l.f * k, l.tiles); continue; }
+    const at = [...l.tiles.keys()].map((key) => key.split(':').map(Number)), c0 = Math.floor((Math.min(...at.map((p) => p[0])) * T) / k) * k, r0 = Math.floor((Math.min(...at.map((p) => p[1])) * T) / k) * k;
+    const cols = Math.ceil(((Math.max(...at.map((p) => p[0])) + 1) * T - c0) / k) * k, rows = Math.ceil(((Math.max(...at.map((p) => p[1])) + 1) * T - r0) / k) * k, d = new Float32Array(cols * rows);
+    for (const [key, t] of l.tiles) { const [i, j] = key.split(':').map(Number); for (let r = 0; r < T; r++) d.set(t.subarray(r * T, r * T + T), (j * T + r - r0) * cols + i * T - c0); }
+    const s = sharedOut(cell * k, k, c0, r0, cols, rows, d);
+    keep(l.town, 1, s.larger); keep(l.town, k, s.finer);
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ growing
@@ -197,6 +248,7 @@ export function growCells(tx: Tx, spaceId: string, was: FlatSettings, now: Pick<
       }
     });
   }
+  growEases(tx, spaceId, g.cell, k);
   const finer = [...steps, ...(g.finer ?? []).map((f) => f * k)];
   return {
     ground: { ...g, cell, origin, known: [frame, ...larger], finer },

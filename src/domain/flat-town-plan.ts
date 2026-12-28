@@ -16,6 +16,8 @@ import { netOf } from './flat-net.ts';
 import { buildTown, clipLine, mainLattice, mainsFrom, townNumbersFrom, type TownAsk, type TownLine, type TownNotes, type TownNumbers } from './flat-town.ts';
 import { townAsk } from './flat-town-map.ts';
 import { bornInTown, forgetHand, placesShut } from './flat-town-hand.ts';
+import { easingFor, groundFor, groundFrom, groundSaid, layEase, type GroundWish } from './flat-town-ground.ts';
+import { easeGone } from './flat-ground.ts';
 import { partTown, ringsArea, ringsBox, inRings, REST, type Parted, type Rings } from './flat-town-parts.ts';
 import { clearOf, endOn, flipped, lineLen, Lines, outStraight, runsOf } from './flat-town-lines.ts';
 export { clearOf, endOn, flipped, lineLen, Lines, outStraight, runsOf, type Near } from './flat-town-lines.ts';
@@ -23,7 +25,7 @@ import { LAYOUTS, type LayoutId, type LayoutNumbers } from './flat-layout.ts';
 import { dialled, dialsFrom, MIDDLE, plainWords, wayById, APP_WAYS, type Dials, type Way } from './flat-town-ways.ts';
 
 /** How a part is to be built: its way ('' for a part: the town's), its own numbers where they were changed one by one, the four plain controls, the roll. */
-export interface TownWish { way: string; own?: { recipe: Recipe; numbers: TownNumbers }; dials: Dials; seed: number; /** As it was last built: what was asked, how much ground, how many things. */ built?: { key: string; area: number; n: number } }
+export interface TownWish { way: string; own?: { recipe: Recipe; numbers: TownNumbers }; dials: Dials; seed: number; /** (D8080) What is done to the ground under it (absent: the city's own choice; for a city: nothing). */ ground?: GroundWish; /** As it was last built: what was asked, how much ground, how many things. */ built?: { key: string; area: number; n: number } }
 export interface CityLayout { id: LayoutId; numbers: LayoutNumbers; seed: number; at?: [number, number] }
 export interface TownPart extends TownWish { id: string; name: string; rings: Rings }
 export interface Town {
@@ -43,6 +45,8 @@ export interface Town {
   edge: boolean;
   /** Its main streets were laid: they stay until the whole town is built anew. `laidAs`: what was asked of them then. */
   laid?: boolean; laidAs?: string;
+  /** (D8080) What the layer that evens its ground was made from (absent: it has none). */
+  eased?: string;
 }
 
 // ------------------------------------------------------------------------------------------------ kept
@@ -52,9 +56,9 @@ const rowOf = (spaceId: string, id: string) => `${spaceId}#town#${id}`;
 const isRing = (g: unknown): g is number[] => Array.isArray(g) && g.length >= 6 && g.length % 2 === 0 && g.every((v) => typeof v === 'number' && Number.isFinite(v));
 const ringsFrom = (j: unknown): Rings => (Array.isArray(j) ? j.filter(isRing) : []);
 function wishFrom(j: unknown, way: string): TownWish {
-  const o = (j && typeof j === 'object' ? j : {}) as Record<string, unknown>, own = o.own as { recipe?: unknown; numbers?: unknown } | undefined, recipe = own && typeof own === 'object' ? recipeFrom(own.recipe) : null, b = o.built as TownWish['built'] | undefined;
+  const o = (j && typeof j === 'object' ? j : {}) as Record<string, unknown>, own = o.own as { recipe?: unknown; numbers?: unknown } | undefined, recipe = own && typeof own === 'object' ? recipeFrom(own.recipe) : null, b = o.built as TownWish['built'] | undefined, ground = groundFrom(o.ground);
   return {
-    way: typeof o.way === 'string' ? o.way : way, dials: dialsFrom(o.dials), seed: Math.max(1, Math.round(Number(o.seed) || 1)), ...(recipe ? { own: { recipe, numbers: townNumbersFrom(own!.numbers) } } : {}),
+    way: typeof o.way === 'string' ? o.way : way, dials: dialsFrom(o.dials), seed: Math.max(1, Math.round(Number(o.seed) || 1)), ...(recipe ? { own: { recipe, numbers: townNumbersFrom(own!.numbers) } } : {}), ...(ground ? { ground } : {}),
     ...(b && typeof b === 'object' && typeof b.key === 'string' ? { built: { key: b.key, area: Number(b.area) || 0, n: Number(b.n) || 0 } } : {}),
   };
 }
@@ -79,7 +83,7 @@ export function townsOf(world: World, spaceId: string): readonly Town[] {
         const town: Town = {
           id: row.id.slice(row.id.lastIndexOf('#') + 1), n: row.i, name: typeof j.name === 'string' && j.name ? j.name.slice(0, 80) : 'City', rings, rest: wishFrom(j.rest, 'courts'), parts,
           centre: Array.isArray(c) && c.length === 2 && c.every((v) => typeof v === 'number' && Number.isFinite(v)) ? [c[0] as number, c[1] as number] : null, clear: ringsFrom(j.clear),
-          mains: j.mains === 'middle' || j.mains === 'grid' || j.mains === 'none' || (j.mains === 'layout' && layoutFrom(j.layout)) ? j.mains as Town['mains'] : 'auto', ...(layoutFrom(j.layout) ? { layout: layoutFrom(j.layout)! } : {}), every: Math.max(200, Math.min(5000, Number(j.every) || 800)), edge: j.edge === true, ...(j.laid === true ? { laid: true } : {}), ...(typeof j.laidAs === 'string' ? { laidAs: j.laidAs } : {}),
+          mains: j.mains === 'middle' || j.mains === 'grid' || j.mains === 'none' || (j.mains === 'layout' && layoutFrom(j.layout)) ? j.mains as Town['mains'] : 'auto', ...(layoutFrom(j.layout) ? { layout: layoutFrom(j.layout)! } : {}), every: Math.max(200, Math.min(5000, Number(j.every) || 800)), edge: j.edge === true, ...(j.laid === true ? { laid: true } : {}), ...(typeof j.laidAs === 'string' ? { laidAs: j.laidAs } : {}), ...(typeof j.eased === 'string' ? { eased: j.eased } : {}),
         };
         (by.get(space) ?? by.set(space, []).get(space)!).push(town);
       } catch { /* (a row that cannot be read is no town) */ }
@@ -95,7 +99,7 @@ const dataOf = (t: Town) => { const { id: _i, n: _n, ...rest } = t; void _i; voi
 export function newTown(world: World, spaceId: string, rings: Rings, way = 'courts'): CommandResult<string> {
   if (!rings.length) throw new Error('A town needs its place: paint it, or draw round it.');
   const all = townsOf(world, spaceId), n = all.reduce((m, t) => Math.max(m, t.n), 0) + 1, id = newId('tn').replace(/[^\w-]/g, '');
-  const town: Town = { id, n, name: all.length ? `City ${n}` : 'City', rings, rest: { way, dials: { ...MIDDLE }, seed: 1 }, parts: [], centre: null, clear: [], mains: 'auto', every: 800, edge: false };
+  const town: Town = { id, n, name: all.length ? `City ${n}` : 'City', rings, rest: { way, dials: { ...MIDDLE }, seed: 1, ground: { way: 'ease' } }, parts: [], centre: null, clear: [], mains: 'auto', every: 800, edge: false };
   return run(world, 'Paint where the city is', (tx) => { tx.insert('flat_tile', { id: rowOf(spaceId, id), space_id: spaceOf(spaceId), i: n, j: 0, data: dataOf(town) }); return id; });
 }
 /** The plan of a town changed: one step. */
@@ -135,10 +139,11 @@ const askKey = (world: World, t: Town, part: string) => {
   const w = wishNow(world, t, part), parted = t.clear.length ? partedOf(t) : null;
   // (Places kept clear count where they lie in the part.)
   const clear = parted ? t.clear.filter((g) => { const b = ringsBox([g]); if (parted.at((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) === part) return true; for (let i = 0; i < g.length; i += 2) if (parted.at(g[i], g[i + 1]) === part) return true; return false; }) : [];
-  return hash(JSON.stringify([w.recipe, w.numbers, wishOf(t, part).seed, ...(clear.length ? [clear] : [])]));
+  const ground = groundSaid(t, part);
+  return hash(JSON.stringify([w.recipe, w.numbers, wishOf(t, part).seed, ...(clear.length ? [clear] : []), ...(ground.length ? [ground] : [])]));
 };
 /** What is asked of the main roads, as one word (the layout only where one is in use: every other city's is as it was). */
-export const mainsKey = (t: Town) => hash(JSON.stringify([t.centre, t.mains, t.every, t.edge, ...(t.mains === 'layout' && t.layout ? [t.layout.id, Object.entries(t.layout.numbers).sort((a, b) => (a[0] < b[0] ? -1 : 1)), t.layout.seed] : [])]));
+export const mainsKey = (t: Town) => hash(JSON.stringify([t.centre, t.mains, t.every, t.edge, ...(t.mains === 'layout' && t.layout ? [t.layout.id, Object.entries(t.layout.numbers).sort((a, b) => (a[0] < b[0] ? -1 : 1)), t.layout.seed] : []), ...(groundSaid(t, REST).length ? [groundSaid(t, REST)] : [])]));
 /** Whether the main streets are asked for otherwise than they were laid (they change when the whole town is built again). */
 export const mainsChanged = (t: Town): boolean => t.laid === true && t.laidAs !== undefined && t.laidAs !== mainsKey(t);
 /** Not built yet; built as it is asked for; asked for otherwise since (or grown). */
@@ -234,9 +239,12 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
     } else if (want.has(part) || !(part === REST || t.parts.some((p) => p.id === part))) { gone.add(th.id); out.goes.push(th); }
     else cuts.push(th);
   }
+  // (D8080) The ground as the plan asks for it, worked out first where it is not known yet.
+  const lie = groundFor(world, spaceId, t);
+  if (lie?.todo) for (const _ of easingFor(world, lie.todo)) { void _; yield out; }
   // The ground and what stands there and stays; and (D8045) what the user took away, moved or changed of the town's own.
   const hand = placesShut(world, spaceId, t.id, wide), born = (th: Thing) => bornInTown(th) && (typeof th.props.fill !== 'string' || (th.props.fill.startsWith(mine) && th.props.locked === true));
-  const all = townAsk(world, spaceId, [box[0], box[1], box[2], box[1], box[2], box[3], box[0], box[3]], wishes.get(REST)!.recipe, wishes.get(REST)!.numbers, 1, { not: (th) => gone.has(th.id), born });
+  const all = townAsk(world, spaceId, [box[0], box[1], box[2], box[1], box[2], box[3], box[0], box[3]], wishes.get(REST)!.recipe, wishes.get(REST)!.numbers, 1, { not: (th) => gone.has(th.id), born, hs: groundFor(world, spaceId, t)?.hs });
   if (hand.gone.length) all.gone = hand.gone;
   if (hand.cut.length) all.cut = hand.cut;
   for (const l of out.left) { const k = roadClass(l.thing.props.cls), pk = String(l.thing.props.pk ?? ''); all.lines.push({ geom: l.geom, cls: k.id, width: Number(l.thing.props.width ?? k.width), main: pk.startsWith('m:'), join: Number(pk.split(':')[2]) || undefined }); }
@@ -470,6 +478,9 @@ export function buildTownOnMap(world: World, spaceId: string, id: string, ids: r
   if (things.length === kept) throw new Error('Nothing would be built there: it is under water, too small, or taken.');
   const name = (p: string) => (p === REST ? (t.parts.length ? 'the rest' : t.name) : t.parts.find((x) => x.id === p)?.name || 'a part'), label = want.length === ground.length ? `Build ${t.name}` : `Build ${want.map(name).join(', ')}`;
   const gone = new Set(laid.goes.map((x) => x.id)), diffs: CommandResult['diffs'] = [];
+  // (D8080) The ground first: what it is laid out on is there from here on.
+  let eased: string | undefined;
+  diffs.push(...run(world, label, (tx) => { eased = layEase(tx, spaceId, t); }).diffs);
   if (world.get('flat_chunk', quartersRow(spaceId, id, 'done'))) diffs.push(...run(world, label, (tx) => forgetQuarters(tx, spaceId, id, false)).diffs);
   if (gone.size) diffs.push(...run(world, label, (tx) => { removePackedWhere(tx, spaceId, (x) => gone.has(x.id)); for (const x of gone) if (!isPackedId(x)) tx.remove('flat_thing', x); }).diffs);
   // (What was cut keeps the year and the level it had; what is new takes those worked on.)
@@ -483,7 +494,9 @@ export function buildTownOnMap(world: World, spaceId: string, id: string, ids: r
       if (want.includes(p)) return { ...w, built: { key: askKey(world, x, p), area, n: (laid.parts.get(p)?.streets.length ?? 0) + (laid.parts.get(p)?.buildings.length ?? 0) } };
       return w.built ? { ...w, built: { ...w.built, area: Math.min(area, w.built.area), n: w.built.n - lost(p) } } : w;
     };
-    return { ...x, rest: mark(x.rest, REST), parts: x.parts.map((p) => ({ ...p, ...mark(p, p.id) })), laid: true, ...(!t.laid || o.anew ? { laidAs: mainsKey(x) } : {}) };
+    const { eased: _e, ...plan } = x;
+    void _e;
+    return { ...plan, ...(eased ? { eased } : {}), rest: mark(x.rest, REST), parts: x.parts.map((p) => ({ ...p, ...mark(p, p.id) })), laid: true, ...(!t.laid || o.anew ? { laidAs: mainsKey(x) } : {}) };
   }, label).diffs);
   const km = (m: number) => (m >= 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`), steep = [notes.stepsM > 0.5 ? `${km(notes.stepsM)} made steps` : '', notes.droppedM > 0.5 ? `${km(notes.droppedM)} left out` : '', notes.overM > 0.5 ? `${km(notes.overM)} steeper than such streets like (the steepest ${Math.round(notes.steepest)} %)` : ''].filter(Boolean);
   return { label, diffs, result: { parts: want, streets, buildings, metres, said: `${buildings.toLocaleString('en')} building${buildings === 1 ? '' : 's'}, ${km(metres)} of street.${steep.length ? ` The land is too steep for some of it: ${steep.join(', ')}.` : ''}` } };
@@ -498,6 +511,8 @@ export function takeOutTown(world: World, spaceId: string, id: string, things: b
     if (things) { const goes = (x: Thing) => typeof x.props.fill === 'string' && x.props.fill.startsWith(`${id}.`) && x.props.locked !== true && ok(x); n = removePackedWhere(tx, spaceId, goes, (h) => h.own === undefined || h.own === id); }
     n += forgetQuarters(tx, spaceId, id, things, ok);
     forgetHand(tx, spaceId, id);
+    // (D8080) What it did to the ground goes with it; where its streets and houses stay, so does the ground they stand on.
+    if (things) easeGone(tx, spaceId, id);
     tx.remove('flat_tile', rowOf(spaceId, id));
     return n;
   });
