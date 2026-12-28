@@ -405,8 +405,8 @@ export function shoal(data: Int16Array, width: number, height: number, from = 0,
   for (let k = 0; k < near.length; k++) { const v = near[k], h = data[o0 + k]; if (v && h < 0 && h !== MISSING && (h & 1) === 1) data[o0 + k] = Math.min(-1, whole(h * SHOAL[v - 1])) | 1; }
 }
 
-/** Cells from land within which the light knows a shore (markShores): all of it up to the first, then less from cell to cell to nothing at the second; of cells finer than FINE metres so many more. */
-const NEAR = [5, 12], FINE = 38;
+/** Cells from land to where the light no longer knows a shore (markShores): from a speck of land, from a coast; it fades over the last so many. Of cells finer than FINE metres so many more. */
+const NEAR = { speck: 7, coast: 12, fade: 5 }, FINE = 38;
 /**
  * How near the shore is, for the light on the water (terrain-gl.ts, "near"): the floor's rise in the last cells before
  * it is made (shoal) and is not to be lit as its shape. In the heights of a finished grid's texture (`level`, metres as
@@ -414,21 +414,34 @@ const NEAR = [5, 12], FINE = 38;
  * less and less, and only that is no whole number: the depth is the whole number below it. `cell`: how tall a cell is, in metres.
  */
 export function markShores(level: Float32Array, data: Int16Array, width: number, height: number, cell = FINE): void {
-  const [full, far] = NEAR.map((n) => Math.min(250, Math.round(n * Math.max(1, FINE / cell)))), d = new Uint8Array(width * height).fill(far);
-  // (How many cells to the nearest of land, across corners too: down the grid, then up it.)
+  // (Distances in fifths of a cell: five to the next one, seven to the one across a corner.)
+  const more = Math.min(20, Math.max(1, FINE / cell)), half = Math.round(6 * more), full = 0.25 * (2 * half + 1) ** 2, fade = 5 * more * NEAR.fade;
+  const left = new Uint16Array(width * height), under = new Uint16Array(width);
+  // (How far each cell of land reaches: by how much land lies within six cells of it, all the way from a quarter up.)
+  const row = (j: number, by: number) => { if (j >= 0 && j < height) for (let i = 0, o = j * width; i < width; i++, o++) if (data[o] >= 1) under[i] += by; };
+  for (let j = 0; j < half; j++) row(j, 1);
+  for (let j = 0, o = 0; j < height; j++) {
+    row(j + half, 1); row(j - half - 1, -1);
+    let n = 0;
+    for (let i = 0; i < Math.min(half, width); i++) n += under[i];
+    for (let i = 0; i < width; i++, o++) {
+      if (i + half < width) n += under[i + half];
+      if (i > half) n -= under[i - half - 1];
+      if (data[o] >= 1) left[o] = Math.round(5 * more * (NEAR.speck + (NEAR.coast - NEAR.speck) * Math.min(1, n / full)));
+    }
+  }
+  // (What is left of it at each cell of water: down the grid, then up it.)
   for (let j = 0, o = 0; j < height; j++) for (let i = 0; i < width; i++, o++) {
-    if (data[o] >= 1) { d[o] = 0; continue; }
-    let v = i > 0 ? d[o - 1] : far;
-    if (j > 0) { const u = o - width; if (d[u] < v) v = d[u]; if (i > 0 && d[u - 1] < v) v = d[u - 1]; if (i < width - 1 && d[u + 1] < v) v = d[u + 1]; }
-    if (v < far - 1) d[o] = v + 1;
+    let v = i > 0 ? left[o - 1] - 5 : 0;
+    if (j > 0) { const u = o - width; if (left[u] - 5 > v) v = left[u] - 5; if (i > 0 && left[u - 1] - 7 > v) v = left[u - 1] - 7; if (i < width - 1 && left[u + 1] - 7 > v) v = left[u + 1] - 7; }
+    if (v > left[o]) left[o] = v;
   }
   for (let j = height - 1, o = width * height - 1; j >= 0; j--) for (let i = width - 1; i >= 0; i--, o--) {
-    if (d[o] === 0) continue;
-    let v = i < width - 1 ? d[o + 1] : far;
-    if (j < height - 1) { const u = o + width; if (d[u] < v) v = d[u]; if (i > 0 && d[u - 1] < v) v = d[u - 1]; if (i < width - 1 && d[u + 1] < v) v = d[u + 1]; }
-    if (v + 1 < d[o]) d[o] = v + 1;
-    const h = data[o], n = d[o];
-    if (n < far && h < 0 && (h & 1) === 1) level[o] = h + 0.75 * Math.min(1, (far - n) / (far - full));
+    let v = i < width - 1 ? left[o + 1] - 5 : 0;
+    if (j < height - 1) { const u = o + width; if (left[u] - 5 > v) v = left[u] - 5; if (i > 0 && left[u - 1] - 7 > v) v = left[u - 1] - 7; if (i < width - 1 && left[u + 1] - 7 > v) v = left[u + 1] - 7; }
+    if (v > left[o]) left[o] = v;
+    const h = data[o];
+    if (left[o] > 0 && h < 0 && (h & 1) === 1) level[o] = h + 0.75 * Math.min(1, left[o] / fade);
   }
 }
 

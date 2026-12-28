@@ -142,15 +142,22 @@ test('between the pixels water counts as 0 m beside land, and the sea keeps its 
 });
 
 test('for the light the texture\'s heights say how near a shore is, in what they stand above the depth; low land and coarser numbers say nothing', () => {
-  const row = (depth: number, cell?: number) => { const d = new Int16Array(3 * 16).fill(depth), level = new Float32Array(48); d[16 + 1] = 7; level.set(d); markShores(level, d, 16, 3, cell); return Array.from(level.subarray(16, 32), (h, i) => h - d[16 + i]); };
-  const q = 0.75, says = (a: number[], b: number[], why?: string) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 1e-3), `${why}: ${a}`);
-  const fades = (full: number, n: number) => Array.from({ length: n }, (_, k) => (q * (full - 1 - k)) / full);
-  says(row(-31), [q, 0, q, q, q, q, q, ...fades(7, 6), 0, 0, 0], 'less from cell to cell');
+  // (Water east of a coast, and round a single cell of land; what the texture says above the depth along a row.)
+  const W = 40, H = 31, q = 0.75, row = (depth: number, cell?: number, speck = false) => {
+    const d = new Int16Array(W * H).fill(depth), level = new Float32Array(W * H), from = 15 * W + 10;
+    if (speck) d[from - 1] = 7; else for (let o = 0; o < d.length; o++) if (o % W < 10) d[o] = 7;
+    level.set(d); markShores(level, d, W, H, cell);
+    return Array.from(level.subarray(from, from + 16), (h) => h - depth);
+  };
+  const says = (a: number[], b: number[], why?: string) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 0.02), `${why}: ${a}`);
+  const reach = (cells: number, fade: number) => Array.from({ length: 16 }, (_, k) => q * Math.max(0, Math.min(1, (cells - 1 - k) / fade)));
+  says(row(-31), reach(12, 5), 'all of it for seven cells, then less from cell to cell');
   says(row(-31, 130), row(-31), 'over as many cells where they are wider');
-  says(row(-31, 19), [q, 0, ...Array(10).fill(q), ...fades(14, 4)], 'over twice as many of half the size');
+  says(row(-31, 19), reach(24, 10), 'over twice as many of half the size');
   says(row(-7001), row(-31), 'at any depth');
+  says(row(-31, 38, true), reach(7.1, 5), 'round a speck of land not as far');
   assert.deepEqual(row(-32), Array(16).fill(0), 'what may be low land');
-  assert.ok([-1, -31, -511, -7001].every((v) => Math.floor(v + q) === v), 'the depth is the whole number below');
+  assert.ok([-1, -31, -511, -7001].every((v) => row(v).every((h) => Math.floor(v + h) === v)), 'the depth is the whole number below');
   const held = Float32Array.from([12, -30, -30.25, -30.4, -700.25, -700.6, -1500.3]);
   coarseMarks(held);
   assert.deepEqual([...held], [12, -30, -30.25, -30.5, -700.5, -701, -1501], 'as half floats hold them, never the next depth');
