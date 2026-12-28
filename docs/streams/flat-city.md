@@ -47,7 +47,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   check and the whole of `npm test` on what was joined (c8c3c557): 2,982 of 2,982.
 - **28 December 2026, 16:43 UTC**: L2 (a map of any size) judged from its pictures and accepted; **step L3 (more land
   and water), the last of the look and land track, started in its own session** (brief `briefs/L3-more-land-and-water.md`).
-  For the towns track, from L2: an empty small map opens on Layout, not on the Town tool (to settle in T5 or T7).
+  An empty map up to 50 km opens on the Town tool since T5 (D8049).
 - **28 December 2026, 17:57 UTC**: T6 (big cities) judged from its pictures and accepted; **step T5 (changing a built
   city) started in its own session** (brief `briefs/T5-changing-a-built-city.md`, decisions D8045 to D8049). After L3:
   T4 (the ground made fit), beside T5 (decisions from D8080).
@@ -58,6 +58,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - **28 December 2026, 20:09 UTC**: T4 (the ground under a city) judged from its pictures and accepted. **Step T7 (a whole
   city from a template), the plan's last, started in its own session** beside T5 (brief
   `briefs/T7-a-city-from-a-template.md`, decisions D8086 to D8090).
+- **28 December 2026, 21:35 UTC**: T5 (changing a built city) judged from its pictures and accepted; joined. Of the plan's
+  ten steps only T7 (a whole city from a template) is left: built, being joined.
 - **On Windows 15 of 3,030 tests fail** (a build started by mistake on 06ed8626, 28 December): files still held open when a
   test tidies up, line ends, and two tests of ours that start a shell script (`flat-linked.test.ts`). No fault of the app
   was seen in them, but the installer is not made while they fail. To mend before the next Windows version.
