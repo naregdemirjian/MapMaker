@@ -901,3 +901,60 @@ short of every main road since T2, each being drawn on to a second place when it
 hall could stand across a bend of a street (6 buildings in 48 hilly towns): the block now looks at its own corners too.
 Cities that stand stay as they are; a quarter built again in one keeps the old roads' marks and meets its old
 neighbours' streets less often than theirs met each other.
+
+## D8080 to D8084: the ground under a city, step T4 (28 December 2026)
+
+The user: "sometimes also maybe I'd want to make some areas flat just for the city, but that's also too manual for me
+... some parts need to just be a bit flattened out in major cities." A city built on hills had 40 % of its streets too
+steep, main roads that wound like mountain passes, and holes where nothing fitted.
+
+**D8080: a city evens its own ground.** Inside the outline every slope steeper than its streets can climb is made
+gentler, and the land nearest to those slopes is worked out as one whole, so a long slope still climbs and a hill stays
+a hill, only softer. Sea, lakes and rivers hold their level and their banks; outside the city the change runs out over a
+band as wide as the change needs. Two tries. The first (sheets between the lowest and the highest ground allowed) gave
+facets, lost the land's forms and left a wall along the river: not kept. The second is kept: ground steeper than 8 %
+under the great city 53 % before, 6.5 % after; steeper than 15 %, 16 % and 0.1 %; at most 106 m up or down.
+
+**D8081: kept as a layer, never written into the land.** The differences are kept with the city and added at the one
+place where heights are read, so shading, height lines, streets and houses all read the same ground. Leave, Undo, or the
+city taken out: the land is as it was to the last bit. A ground brush over it changes the land under it.
+
+**D8082: before the roads.** The sketch and the build of main roads, quarters and side streets read the evened ground; a
+great city's is worked out on the side threads (0.7 s). All is in the one Undo of Build.
+
+**D8083: one control, "Ground under it": Leave, Ease, Level.** New cities start on Ease (8 %; Level 2 %); a part may
+have its own, under More; the steepest slope is under All numbers. Cities already built stay on Leave and are not marked
+as changed.
+
+| In the app, 1,916 x 1,118 (`kit/t4.mjs`) | City of 42 km: Leave | Ease | Town: Leave | Ease |
+|---|---|---|---|---|
+| Streets too steep for their kind | 5,457 km (40 %) | **60 km (0.5 %)** | 48 km (30 %) | **none** |
+| Made steps; left out | 103; 563 km | 2.4; 1.1 km | 2.5; 3.4 km | none |
+| Steepest street | 30 % | 22 % | 18 % | in its limit |
+| Sharp turns of the main roads | 329 | 75 | 4 | 2 |
+| Buildings; km of street | 1,081,148; 13,576 | 1,121,102; 12,701 | 11,644; 160 | 11,710; 165 |
+| Built in (the app before this step) | 87 s (84) | 70 s | 0.8 s (0.7) | 0.8 s |
+| Project file | 143 MB | 139 MB | 16 MB | 16 MB |
+
+Checked: of the great city's 105,381 cells of sea and 968 of river none moved or changed height; no house or street in
+water. Cities built by the app before open the same in every point of the picture; cities on Leave come out the same,
+thing by thing (`kit/t6-same.mts`). Tests: `flat-ease`, `flat-town-ground`. Pictures side by side: `trials/T4/`.
+
+**D8084: streets level across and houses on terraces, close in: tried twice, left out.** Banks round street ends and
+lumps in the gardens, softer the second time but still seen, for 20 MB more in a town of 1,900 houses. "If it's something
+insignificant then why is it so pronounced in the map": without it the close view is clean
+(`trials/T4/close-in-terraces-not-kept.jpg`). A new try would need the houses drawn on their own floor, not the land cut.
+
+**Where it stands.** Its own files: `flat-ease.ts`, `flat-town-ground.ts`, `FlatTownGround.tsx`; the layer in
+`flat-ground.ts` (with `flat-grown`, `flat-size`, `flat-pack`). Changed in the town's files: `flat-town-plan.ts` (the wish
+and `eased` in the plan, their part in a part's key, `newTown` on Ease, `layingTown` and `buildTownOnMap` read and lay the
+ground, `takeOutTown` lets it go); `flat-town-map.ts` (`townAsk` takes heights); `flat-town-city.ts` (`cityAsk`,
+`layingCity`); `flat-town-line.ts` (`beginCity`); `flat-city-tool.ts` (the evened ground taken from the side thread);
+`FlatTown.tsx` (the control). `flat-town-plan.test.ts` asks for 200 streets, not 300: a town on Ease has fewer, longer ones.
+
+**Faults seen, left**: beside the river and the shore, where the ground is held, some streets stay too steep (the 0.5 %).
+A small bright or dark spot where a river drawn over a hill crosses it. The sketch lies on the evened ground, but the map
+shows that ground only once it is built. Land brushed, or a river moved, under a built city: its layer follows at the next
+Build. The land made anew lets the layers go until the city is built again, and nothing says so. A "flatten" brush over the
+layer leaves its difference in the land when the city is taken out. One layer for all years. The quarters' own main streets
+still wiggle where the map's cells are 50 m.

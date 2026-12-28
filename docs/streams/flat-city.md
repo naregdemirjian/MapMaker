@@ -138,13 +138,16 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   tests `test/flat-river.test.ts`, `flat-forms.test.ts`, `flat-lake.test.ts`, `flat-carry.test.ts`; pictures before and
   after `trials/L3/`, made by `kit/l3.mjs` (kept maps compared: `kit/l3-kept.mjs`). **Faults seen, not mended**: the list
   at the end of D8070 to D8075. With L3 this track's steps are all built.
-  **Step T4 (the ground under a city) under way on 28 December** (D8080 to D8085, the entry not written yet). **Works**:
-  "Ground under it" in the Town tool (Leave, Ease, Level; a part of its own under More; the steepest slope under All
-  numbers); new cities start on Ease; the ground is evened before the sketch and the roads, kept as a layer with the
-  city (rows `<map>#ground@ease<f>.<city>`), added where heights are read, never written into the land; taken out with the
-  city. Code: `src/domain/flat-ease.ts` (the evening, pure), `flat-town-ground.ts` (what the plan asks of the ground),
-  the layer in `flat-ground.ts`, `components/FlatTownGround.tsx`. **Not done yet**: the layer's own tests, the look in the
-  app and the numbers, pictures, streets level across close in (piece 5), the entry.
+  **Step T4 (the ground under a city) built on 28 December** (D8080 to D8084; next free D8085). **In the app**: "Ground
+  under it" in the Town tool: Leave, Ease, Level (a part's own under More; the steepest slope under All numbers). New
+  cities start on Ease, those already built stay as they are. The ground is evened before the sketch and the roads and
+  kept as a layer with the city (rows `<map>#ground@ease<f>.<city>`), added where heights are read, never written into
+  the land: Leave, Undo or the city taken out gives the land back to the last bit. On the city of 42 km the streets too
+  steep went from 5,457 km to 60 km. Code: `src/domain/flat-ease.ts` (the evening, pure), `flat-town-ground.ts` (what
+  the plan asks of the ground), the layer in `flat-ground.ts`, `components/FlatTownGround.tsx`; tests
+  `test/flat-ease.test.ts`, `test/flat-town-ground.test.ts`; pictures side by side `trials/T4/`, made by `kit/t4.mjs`.
+  **Left out after two tries**: streets level across and houses on terraces, close in. **Faults seen, not mended**: the
+  list at the end of D8080 to D8084.
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
   warning and cannot be opened again** (the project is read as one text; the edge is about 10.9 million plain
