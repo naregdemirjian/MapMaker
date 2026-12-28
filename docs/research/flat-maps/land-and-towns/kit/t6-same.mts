@@ -16,6 +16,8 @@ function city(seed: number, change: (t: any) => any) {
   flat.addThings(w, id, [{ kind: 'road', props: { cls: 'main' }, geom: [-600, 2400, -500, 900, -200, -1800] }, { kind: 'river', props: { source: 12, mouth: 34 }, geom: [900, 2900, 200, 1400, -900, 500, -2600, 200] }], 'Drawn');
   const rings = P.ringsWith(P.strokeRings([[-2600, 300], [-1700, 500], [-700, 300], [100, -100]], 650), P.strokeRings([[-2300, -500], [-1400, -700], [-400, -600]], 550));
   town = T.newTown(w, id, rings).result;
+  // (Since step T4 a new city starts on eased ground: left as it lies here, as cities before it were.)
+  T.changeTown(w, id, town, (t: any) => { const { ground: _g, ...rest } = t.rest; return { ...t, rest }; }, 'the ground left');
   const parts: any[] = [['Downtown', P.strokeRings([[-1750, 100], [-1350, 60]], 330)], ['Harbour blocks', P.strokeRings([[-2650, 700], [-2700, 100], [-2450, -500]], 420)], ['North terraces', [[-2050, 520, -1200, 1300, -700, 1200, -800, 420, -1200, 480]]], ['Hill houses', P.strokeRings([[-300, 200], [200, 0]], 430)], ['Round suburb', P.strokeRings([[-800, -700], [-300, -750]], 430)]];
   for (const [name, r] of parts) T.changeTown(w, id, town, (t: any) => ({ ...t, parts: [...t.parts, { id: T.nextPart(t), name, rings: r, way: W.wayCalled(w, name)?.way.id ?? '', dials: { ...W.MIDDLE }, seed: 1 }] }), 'a part');
   T.changeTown(w, id, town, (t: any) => change({ ...t, parts: t.parts.map((p: any) => { const n = T.wishNow(w, t, p.id), pattern = p.name === 'Round suburb' ? 'rings' : p.name === 'Hill houses' ? 'slope' : p.name === 'North terraces' ? 'closes' : null; return pattern ? { ...p, own: { recipe: n.recipe, numbers: { ...n.numbers, pattern } } } : p; }) }), 'patterns');
