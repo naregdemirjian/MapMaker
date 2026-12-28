@@ -220,12 +220,13 @@ export function growCells(tx: Tx, spaceId: string, was: FlatSettings, now: Pick<
           if (any) keepTile(tx, fineSpace(spaceId, f), i, j, d);
         }
       }
-      // The layers kept before say what they have more than the surface under them, and that is now another by a hair: the same heights again.
+      // The layers kept before say what they have more than the surface under them, and that is now another by a hair: the
+      // same heights again. Where nothing was made they say nothing.
       for (const l of before?.kept ?? []) {
         const hs = under();
         for (const [key, had] of l.tiles) {
           const [i, j] = key.split(':').map(Number), a = plainCells(before!, l.f, i * T, j * T, T, T), b = plainCells(hs, l.f * k, i * T, j * T, T, T);
-          keepTile(tx, fineSpace(spaceId, l.f * k), i, j, had.map((v, o) => v + a[o] - b[o]));
+          keepTile(tx, fineSpace(spaceId, l.f * k), i, j, had.map((v, o) => (isKnown(Math.floor((i * T + (o % T)) / l.f), Math.floor((j * T + Math.floor(o / T)) / l.f)) ? v + a[o] - b[o] : 0)));
         }
       }
     },

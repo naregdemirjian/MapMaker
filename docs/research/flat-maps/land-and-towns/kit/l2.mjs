@@ -1,9 +1,9 @@
 // Step L2's checks in the app: maps made larger and smaller by the user's own controls, everything on them compared by
 // program, and pictures.
-//   node l2.mjs <app folder (holds dist/)> <projects folder> <port> <out folder> steps|town|region|uses
+//   node l2.mjs <app folder (holds dist/)> <projects folder> <port> <out folder> steps|far|town|region|uses
 // `steps`: a town and a house on a hilltop on a 6 × 4 km map: a side dragged, each side in turn, smaller, past the
-// first size and back; after each the height under every thing and every thing itself, Undo and Redo. `town`: the same
-// map grown to 60 × 40 km, from afar and near. `region`: a 500 × 350 km region grown to 900 × 630. `uses`: on a grown
+// first size and back; after each the height under every thing and every thing itself, Undo and Redo. `far`: the same with
+// ten times the first size. `town`: the same map grown to 60 × 40 km, the width first and then the height, from afar and near. `region`: a 500 × 350 km region grown to 900 × 630. `uses`: on a grown
 // map a brush over the old edge, a remembered fill changed, a guide, a linked map, the sheet, a layered drawing and picture.
 import { launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
 import { spawn } from 'node:child_process';
@@ -55,11 +55,18 @@ async function newMap(size, name, w, h, ground) {
   await step('ground'); await page.evaluate((g) => { const s = window.__mapmaker.store; s.set({ flatTool: { ...s.flatTool, ground: { ...s.flatTool.ground, mode: 'make', reliefSet: true, ...g } } }); }, ground);
   await wait(page, 200); await id('ground-make').click(); await saved(); await wait(page, 1500);
 }
-/** A size typed, with what stays put: how many steps it was (one for each number that is another). */
-async function type(w, h, keep = [0, 0]) {
+/** A size typed, with what stays put: both numbers and Enter, one change; `apart`: Enter after each, two changes. How many it was. */
+async function type(w, h, keep = [0, 0], apart = false) {
   await id(`flat-keep-${keep[0]}-${keep[1]}`).click();
+  const other = []; for (const [t, v] of [['flat-width', w], ['flat-height', h]]) if (Number(await id(t).inputValue()) !== v) other.push([t, v]);
   let steps = 0;
-  for (const [t, v] of [['flat-width', w], ['flat-height', h]]) if (Number(await id(t).inputValue()) !== v) { const f = JSON.stringify((await map()).frame); await id(t).fill(String(v)); await page.keyboard.press('Enter'); for (let k = 0; k < 150 && JSON.stringify((await map()).frame) === f; k++) await wait(page, 100); await saved(); await wait(page, 200); steps++; }
+  for (const [k, [t, v]] of other.entries()) {
+    await id(t).click(); await page.keyboard.press('Control+a'); await page.keyboard.type(String(v), { delay: 40 });
+    if (!apart && k < other.length - 1) continue;
+    const f = JSON.stringify((await map()).frame); await page.keyboard.press('Enter');
+    for (let n = 0; n < 250 && JSON.stringify((await map()).frame) === f; n++) await wait(page, 100);
+    await saved(); await wait(page, 200); steps++;
+  }
   return steps;
 }
 /** The Town tool: a city painted about the middle and built. */
@@ -81,7 +88,7 @@ const CITY = [[-700, -250], [500, -300], [600, 200], [-650, 250], [-600, 550], [
 try {
   await page.goto(base); await page.waitForFunction(() => !!window.__mapmaker);
   await id('project-new').click(); await id('project-name').fill(`L2 ${what}`); await id('project-create').click();
-  if (what === 'steps') {
+  if (what === 'steps' || what === 'far') {
     await newMap('town', 'A town and a hill', 6, 4, { recipe: 'mountains', seed: 7, relief: 160 });
     await see(0, 100, 2.6); await settle(); await town(CITY);
     const top = await house([-2500, -1700, 2500, 1700]); await saved(); await page.keyboard.press('v');
@@ -105,22 +112,24 @@ try {
     let p = await pageAt(before.frame[2], 0); await page.mouse.move(...p); await page.mouse.down(); await page.mouse.move(p[0] + 90, p[1], { steps: 6 }); await jpeg('2-a-side-dragged'); await page.mouse.up(); await wait(page, 600); await saved(); await tell('the right side dragged out');
     p = await pageAt(before.frame[0], before.frame[1]); await page.mouse.move(...p); await page.mouse.down(); await page.mouse.move(p[0] + 70, p[1] - 60, { steps: 6 }); await page.mouse.up(); await wait(page, 600); await saved(); await tell('a corner dragged in');
     await id('flat-size-on-map').click(); await wait(page, 200);
-    for (const [name, w, h, keep] of [['grown at the left', 8, 4, [1, 0]], ['grown at the top', 8, 5.5, [0, -1]], ['grown at the bottom', 8, 7, [0, 1]], ['grown at the right', 9.5, 7, [-1, 0]], ['smaller, a part of the town outside', 2, 1, [0, 0]], ['past the first size', 25, 18, [0, 0]], ['ten times the first size', 60, 40, [0, 0]], ['brought back', 6, 4, [0, 0]]]) {
+    for (const [name, w, h, keep] of [['grown at the left', 8, 4, [1, 0]], ['grown at the top', 8, 5.5, [0, -1]], ['grown at the bottom', 8, 7, [0, 1]], ['grown at the right', 9.5, 7, [-1, 0]], ['smaller, a part of the town outside', 2, 1, [0, 0]], ['past the first size', 25, 18, [0, 0]], ['brought back', 6, 4, [0, 0]]].filter(() => what === 'steps').concat(what === 'far' ? [['ten times the first size', 60, 40, [0, 0]], ['brought back', 6, 4, [0, 0]]] : [])) {
       await tell(name, await type(w, h, keep));
       if (/smaller/.test(name)) { console.log('   said:', (await id('flat-outside').innerText()).replace(/\s+/g, ' ')); await see(0, 0, 3); await jpeg('3-smaller-nothing-deleted'); }
     }
     console.log('against the very first:', same(first, await all()).toExponential(1), 'm');
-    await see(top[0], top[1], 0.7); await off(); await jpeg('4-the-house-after-ten-changes');
+    await see(top[0], top[1], 0.7); await off(); await jpeg(what === 'far' ? '5-the-house-after-ten-times-the-size-and-back' : '4-the-house-after-nine-changes');
   } else if (what === 'town' || what === 'region') {
     const region = what === 'region', [w0, h0, w1, h1] = region ? [500, 350, 900, 630] : [6, 4, 60, 40], k = region ? 500000 / 6000 : 1;
     await newMap(region ? 'region' : 'town', region ? 'A region' : 'A town', w0, h0, region ? { recipe: 'coast-west', seed: 11, relief: 900 } : { recipe: 'mountains', seed: 7, relief: 160 });
     if (!region) { await see(0, 100, 2.6); await settle(); await town(CITY); await house([-2500, -1700, 2500, 1700]); await saved(); }
     await page.keyboard.press('v');
     await see(0, 0, 5.4 * k); await off(); await jpeg(`${what}-0-before`);
+    if (!region) { await see(-100, 100, 1.6); await jpeg(`${what}-0c-the-town-near-before`); }
     await page.evaluate(() => { window.__long = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push(Math.round(e.duration)); }).observe({ entryTypes: ['longtask'] }); });
-    await type(w1, h1); await wait(page, 3500);
+    console.log('changes:', await type(w1, h1, [0, 0], !region)); await wait(page, 3500);
     console.log('grown:', JSON.stringify(await map()), 'the longest stand still:', await page.evaluate(() => Math.max(0, ...window.__long)), 'ms');
     await see(0, 0, (w1 * 1000) / 1130); await off(); await jpeg(`${what}-1-from-afar`);
+    if (!region) { await see(0, 0, 5.4); await jpeg(`${what}-1b-the-old-map-as-before`); await see(-100, 100, 1.6); await jpeg(`${what}-1c-the-town-near`); }
     await see(region ? 200000 : 2400, region ? 100000 : 1500, region ? 330 : 14); await jpeg(`${what}-2-nearer`);
     await see(region ? 250000 : 3000, region ? 60000 : 300, region ? 60 : 2.2); await jpeg(`${what}-3-at-the-old-edge`);
   } else {
@@ -129,16 +138,16 @@ try {
     await see(0, 0, 3); await settle(); await step('fill'); await wait(page, 300); await id('fill-template-courts').click(); await wait(page, 150);
     await page.evaluate(() => { const s = window.__mapmaker.store; s.set({ flatFill: { space: s.spaceId, outline: [-900, -500, 300, -520, 340, 420, -880, 460], inset: 0 } }); });
     await id('fill-made').waitFor(); await id('fill-keep').click(); await saved(); await wait(page, 300);
-    const mine = await page.evaluate(() => { const m = window.__mapmaker, s = m.store, F = m.bench.flat, me = s.spaceId; s.execute((w) => F.setFlat(w, me, { guides: [{ kind: 'line', a: [-2500, 900], b: [2800, 1100] }] }, 'A guide')); return me; });
+    const mine = await page.evaluate(() => { const m = window.__mapmaker, s = m.store, F = m.bench.flat, me = s.spaceId; s.execute((w) => F.setFlat(w, me, { guides: [{ id: 'guide_1', kind: 'line', a: [-2500, 900], b: [2800, 1100] }] }, 'A guide')); return me; });
     const other = await page.evaluate((me) => { const m = window.__mapmaker, s = m.store, F = m.bench.flat; const o = s.execute((w) => F.createFlatPlan(w, { name: 'The land round it', width: 200000, height: 140000, ground: true })); s.execute((w) => m.bench.links.linkMap(w, { spaceId: me, on: o, link: { kind: 'part' } })); s.execute((w) => m.bench.links.placeMap(w, me, { x: 20000, y: -10000 })); return o; }, mine).catch((e) => { faults++; console.log('LINK FAULT', e.message.slice(0, 200)); return null; });
-    const placed = () => page.evaluate(([me]) => { const m = window.__mapmaker, s = m.store; try { return JSON.stringify(m.bench.links.placeOf(s.world, me)); } catch (e) { return String(e.message); } }, [mine]);
+    const placed = () => page.evaluate(([me]) => { const m = window.__mapmaker, s = m.store; try { return JSON.stringify(m.bench.links.placeOf(s.world, s.world.get('map_space', me))); } catch (e) { return String(e.message); } }, [mine]);
     console.log('its place on the other map:', (await placed())?.slice(0, 300));
     await type(60, 40); await wait(page, 3500); console.log('grown:', JSON.stringify(await map())); console.log('its place on the other map:', (await placed())?.slice(0, 300));
     // The remembered fill again, by its own button.
     const n = () => page.evaluate(() => { const m = window.__mapmaker, s = m.store; return m.bench.flat.thingCount(s.world, s.spaceId); }), n0 = await n();
     await step('fill'); await see(-300, 0, 2.4); await settle(); await page.mouse.click(...(await pageAt(-300, 0))); await wait(page, 600);
     console.log('the fill in hand:', (await id('fill-old').innerText().catch(() => 'NOT FOUND')).replace(/\s+/g, ' ').slice(0, 160));
-    await id('fill-template-rows').click().catch(() => {}); await wait(page, 500); await id('fill-old-change').click().catch(() => { faults++; console.log('NO CHANGE BUTTON'); }); await saved(); await wait(page, 700); console.log(`things ${n0} before, ${await n()} after the fill is row houses`);
+    await id('fill-old-change').click().catch(() => { faults++; console.log('NO CHANGE BUTTON'); }); await wait(page, 400); await id('fill-template-rows').click(); await wait(page, 800); await id('fill-keep').click(); await saved(); await wait(page, 700); const n1 = await n(); console.log(`things ${n0} before, ${n1} after the fill is row houses`); if (n1 === n0) { faults++; console.log('   THE FILL DID NOT CHANGE'); }
     await jpeg('uses-1-a-remembered-fill-changed-and-a-guide');
     // A brush across the old edge.
     await step('ground'); await id('ground-mode-brush').click(); await see(3000, 0, 3); await settle(); await page.evaluate(() => { const s = window.__mapmaker.store; s.set({ flatTool: { ...s.flatTool, ground: { ...s.flatTool.ground, brush: 'raise', radius: 260, strength: 40, sizedFor: '' } } }); });
