@@ -4,10 +4,12 @@ in the Philippines, off Kamchatka; shelves, fjords), and false land: a second co
 Found by laying them beside GEBCO_2026, the shipped coast and Mapterhorn's land, on cells of one minute of arc:
   flat   sea by the coast, over -8 m in the tiles, its colour more than 8 (of 255) off GEBCO's; three cells and more together; grown by up to
          ten cells over sea whose colour is more than 6 off
-  false  sea by the coast, no land in Mapterhorn, more than three tenths of the cell land in the tiles
+  false  sea by the coast, no land in Mapterhorn, land in the tiles: a body of its own, a cell and more away from all true land (what touches true
+         land stays as the tiles have it: the shores of river deltas move, and a cut along cells would show as steps)
   beside an island (tiles that hold islands only): more than a tenth of the cell false land
 Each such cell gets GEBCO's depth (the mean of its sea; carried on where GEBCO has none), blended out over five cells.
-Also: the zoom-8 tiles whose land is islands only (each under LIMIT km2) and better drawn by Mapterhorn: close in their land is taken from it.
+Also two lists of zoom-8 tiles: those whose land is islands only (each under LIMIT km2) and better drawn by Mapterhorn (close in their land is taken
+from it), and those with land lower than -15 m in forty cells and more together, seven and more from any sea (the Dead Sea, Qattara, Turfan, Death Valley, the Caspian's shores: their depths are no sea floor).
 usage: python3 -I sea_mends.py <repository> <work folder: gebco-mid.i16 from gebco.py, z7/ z8/ mh7/ from sea_tiles.py> <out .i16> [LIMIT, 12000]
 then:  node mmt1.mts <out .i16> 2000 <the height it names> 1 data/terrain/sea-mends.bin        The layout: README.md."""
 import sys, json, math, time, os
@@ -61,6 +63,7 @@ def main():
             s = np.maximum(1, np.ceil(np.abs(np.diff(a, axis=0)).max(axis=1) / 0.05).astype(int)); r = np.repeat(np.arange(len(s)), s); f = (np.arange(len(r)) - np.repeat(np.cumsum(s) - s, s)) / np.repeat(s, s); b = a[r] + (a[r + 1] - a[r]) * f[:, None]; b = b[np.abs(b[:, 1]) < 62]
             for t in set(zip((np.floor((b[:, 0] + 180) / 360 * n8).astype(int) % n8).tolist(), np.floor(row(b[:, 1]) * n8).astype(int).tolist())): big[t] = max(big.get(t, 0), km2)
     m = np.asarray(im).reshape(H, 2, W, 2); some, whole = m.max(axis=(1, 3)) > 0, m.min(axis=(1, 3)) > 0; del im, m; say('the coast')
+    lb, k = label((distance_transform_edt(whole) > 6) & (A < -15), structure=eight); j, i = np.nonzero((np.bincount(lb.ravel()) >= 40)[lb] & (lb > 0)); del lb; dry = sorted({(min(255, max(0, x + a)), y + b) for x, y in set(zip((i * n8 // W).tolist(), np.floor(row(lat[j]) * n8).astype(int).tolist())) for a in (-1, 0, 1) for b in (-1, 0, 1)}, key=lambda t: t[::-1]); say('tiles by land lower than -15 m', len(dry))          # (and their neighbours)
     n, false, true = (np.zeros(W * H, dtype=np.int32) for _ in range(3)); isle = np.zeros((n8, n8), dtype=bool); err = np.zeros(3)
     with Pool(4, init) as pool:
         for x, y, u, c, f, t, land, ea, em in pool.imap_unordered(pixels, [tuple(t) for t in json.load(open(w8 + '/z8.json'))], chunksize=16):
@@ -70,11 +73,13 @@ def main():
     st = [(-11000, '071624'), (-6000, '0c2335'), (-3000, '14324a'), (-1000, '1a3f5b'), (-200, '22506f'), (0, '2d6283')]; xs = [a for a, _ in st]; cs = np.array([[int(c[k:k + 2], 16) for k in (0, 2, 4)] for _, c in st])
     sea = ~some & (GS == 16); D = np.zeros((H, W), dtype=np.float32); D[sea] = np.sqrt(sum((np.interp(np.minimum(A[sea], 0), xs, cs[:, q]) - np.interp(G[sea], xs, cs[:, q])) ** 2 for q in range(3)))
     f = sea & (D > 8) & (A > -8); lb, k = label(f, structure=eight); size = np.bincount(lb.ravel()); size[0] = 0; f1 = (size >= 3)[lb]; del lb
-    f2 = ~some & (true == 0) & (false > 0.3 * n) & (n > 0); it = isle[np.floor(row(lat) * n8).astype(int)][:, np.floor((np.arange(W) + 0.5) / W * n8).astype(int)]; f3 = it & (false > 0.1 * n)
+    
+    lb, k = label((false > 0) | (true > 0) | some, structure=eight); own = np.ones(k + 1, dtype=bool); own[np.unique(lb[(true > 0) | some])] = False; own[0] = False; apart = own[lb]; del lb          # (land in the tiles that hangs together with no true land)
+    f2 = apart & (false > 0); it = isle[np.floor(row(lat) * n8).astype(int)][:, np.floor((np.arange(W) + 0.5) / W * n8).astype(int)]; f3 = it & (false > 0.1 * n)
     km2 = (1.8532 ** 2 * np.cos(np.radians(lat)))[:, None]; print('flat %.0f km2, false land %.0f km2, beside islands %.0f km2' % tuple((q * km2).sum() for q in (f1, f2, f3)))
     full = f1 | f2 | f3 | binary_propagation(f1, mask=sea & (D > 6) & (distance_transform_edt(~f1) <= 10), structure=eight) | (binary_dilation(f2 | f3, structure=eight) & ~some & (GS > 0))
     full |= binary_dilation(full, structure=eight) & ~whole          # (a cell more: the tiles' own cells run over a square's edge)
-    v = np.clip(1 - (distance_transform_edt(~full) - 0.5) / 5, 0, 1); w = np.round(v * v * (3 - 2 * v) * 15).astype(np.int16); w[whole] = 0; none = ~some & (true == 0) & (binary_dilation(f2, structure=eight) | (f1 & (A > 0.5)))
+    v = np.clip(1 - (distance_transform_edt(~full) - 0.5) / 5, 0, 1); w = np.round(v * v * (3 - 2 * v) * 15).astype(np.int16); w[whole] = 0; none = ~some & (true == 0) & (binary_dilation(f2, structure=eight) | (f1 & (A > 0.5) & ((false == 0) | apart)))
     # GEBCO's depth; where it has no sea (or hardly any) carried on from around
     ok = GS >= 4; q, k = np.where(ok, G, 0).astype(np.float32), ok.astype(np.float32); z = np.where(ok, G, 0).astype(np.float32)
     for sig in (1, 2, 4, 8, 16):
@@ -86,7 +91,7 @@ def main():
         r, c = i // ACROSS * B, i % ACROSS * B; s = np.s_[by[i] * B:by[i] * B + B, bx[i] * B:bx[i] * B + B]; q = zi[s].copy(); e = np.pad(w[s] > 0, 1); read = np.any([e[1 + a:11 + a, 1 + b:11 + b] for a in (-1, 0, 1) for b in (-1, 0, 1)], axis=0)
         for x in range(1, B): q[:, x] = np.where(read[:, x], q[:, x], q[:, x - 1])
         depth[r:r + B, c:c + B] = q; weight[r:r + B, c:c + B] = wi[s]
-    iy, ix = np.nonzero(isle); top = np.concatenate([[k & 0x7fff, k >> 15, len(iy), 0], np.stack([bx, by + (90 - TOP) * 60 // B], axis=1).ravel(), np.stack([ix, iy], axis=1).ravel()]).astype(np.int16)
+    iy, ix = np.nonzero(isle); top = np.concatenate([[k & 0x7fff, k >> 15, len(iy), 0], np.stack([bx, by + (90 - TOP) * 60 // B], axis=1).ravel(), np.stack([ix, iy], axis=1).ravel(), [len(dry)], np.array(dry, dtype=np.int32).ravel()]).astype(np.int16)
     top = np.concatenate([top, np.zeros(-len(top) % (ACROSS * B), dtype=np.int16)]).reshape(-1, ACROSS * B); top[0, 3] = len(top); m = np.concatenate([top, depth, weight]); m.astype('<i2').tofile(out); say(out, 'blocks', k, 'width', m.shape[1], 'height', m.shape[0])
     np.savez(out + '.npz', w=w, z=zi, none=none, A=A, isle=isle, sea=sea)
 if __name__ == '__main__': main()

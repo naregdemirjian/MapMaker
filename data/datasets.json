@@ -270,9 +270,9 @@
     "source": "https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa (https://www.gebco.net)",
     "licence": "Public domain, to be named",
     "credit": "GEBCO Compilation Group (2026): GEBCO_2026 Grid, doi:10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa",
-    "usedFor": "Close in on maps of the Earth with terrain: the sea's true depth where the terrain tiles have it flat at 0 m or have land where there is none (some 463,000 km² by the coasts and around small islands; data/terrain/sea-mends.bin), and 1,801 cells of the sea floor from afar (data/terrain/earth-4096.bin) (D2000)",
+    "usedFor": "Close in on maps of the Earth with terrain: the sea's true depth where the terrain tiles have it flat at 0 m or have land where there is none (some 380,000 km² by the coasts and around small islands; data/terrain/sea-mends.bin), and 1,801 cells of the sea floor from afar (data/terrain/earth-4096.bin) (D2000)",
     "retrieved": "2026-12-28",
-    "converted": "Means of the sea's depth over cells of one minute, kept only where the terrain tiles are wrong, with a weight that fades out over five cells; and the list of the 750 tiles that hold small islands only, whose land comes from Mapterhorn (docs/research/earth-edges/kit)."
+    "converted": "Means of the sea's depth over cells of one minute, kept only where the terrain tiles are wrong, with a weight that fades out over five cells; and the lists of the 750 tiles that hold small islands only, whose land comes from Mapterhorn, and of the 518 by dry basins (docs/research/earth-edges/kit)."
   },
   {
     "id": "mapterhorn",

@@ -69,7 +69,8 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
 - **`pole-s-inner.bin`**: 2,500 × 2,500 (500 m), the same but with `tan(5.6° / 2)`: from 84.4° S to the pole. All of it is land or shelf.
 - **`sea-mends.bin`**: 2,000 wide, whole metres. Its first numbers, read along the rows: `n mod 32768`, `n div 32768`, `t`, `r`; then `n` pairs (column, row): the
   blocks of ten by ten cells of one minute of arc that are kept, counted in blocks from 180° W and 90° N; then `t` pairs (x, y): the tiles of zoom 8 whose
-  land comes from Mapterhorn (small islands only). From row `r` on `⌈n / 200⌉ × 10` rows of the blocks' depths, 200 blocks to a row of blocks; then as many
+  land comes from Mapterhorn (small islands only); then a number and as many pairs more: the tiles of zoom 8 by dry basins (the Dead Sea, Qattara, the Caspian's
+  shores: their depths are land, no sea floor). From row `r` on `⌈n / 200⌉ × 10` rows of the blocks' depths, 200 blocks to a row of blocks; then as many
   rows of their weights: 0 (as the tile has it) to 15 (all from here), and 16 more where there is no land, whatever the tile says.
 - **`mapcolour/ice-<x>-<y>.webp`** (45° × 45°, `x` from 180° W, `y` from the north; none where there is no ice): grey, 2,048 wide: 4,096 rows of
   the ice's share of the land (0 to 255); under them, 1,024 × 2,048 at the left, how bare the ice is (0 snow, about 100 a glacier's bare grey
@@ -86,7 +87,9 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
 ## Close in: the reference for the app's tiles
 
 `python3 -I $K/compose_tiles.py . <a folder for tiles> $K/views.json <folder> <place> ...` puts the close-in heights together tile by tile by the rules the app
-follows (`src/terrain/edge-tiles.ts`; `PLAN.md`), and draws each place twice: today's tiles, the new ones. `seas.json` holds 14 more places, all at sea.
+follows (`src/terrain/edge-tiles.ts`; `PLAN.md`), and draws each place twice: today's tiles, the new ones (`SCALE=1`: as large as the app draws it). It says how
+much land each place has before and after: on ordinary coasts (`coasts.json`: Croatia, the Netherlands, Venice, the Nile, Louisiana, Bangladesh ...) the same
+to a few cells in a million. `seas.json` holds 14 more places, all at sea.
 
 ## The sketch
 

@@ -23,8 +23,8 @@ def view(v, scale):
     return Box(lon - w / 2 / k, top, 1 / k, w, int(min(h, (top - max(-90, lat - h / 2 / k)) * k)))
 def ramp(st, e): xs = [s[0] for s in st]; cs = np.stack([hexc(s[1]) for s in st]); return np.stack([np.interp(e, xs, cs[:, q]) for q in range(3)], axis=-1).astype(np.float32)
 def grid(name):                                        # one of the app's height files, as metres
-    f = f'{work}/{name}.i16'
-    if not os.path.exists(f): subprocess.run(['node', '--disable-warning=ExperimentalWarning', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mmt1.mts'), 'back', f'{repo}/data/terrain/{name}.bin', f], check=True)
+    f = f'{work}/{name}.i16'; new = lambda: os.path.getmtime(f'{repo}/data/terrain/{name}.bin') > os.path.getmtime(f)
+    if not os.path.exists(f) or new(): subprocess.run(['node', '--disable-warning=ExperimentalWarning', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mmt1.mts'), 'back', f'{repo}/data/terrain/{name}.bin', f], check=True)
     return np.fromfile(f, dtype='<i2')
 _g = {}
 def polar(b, what):                                    # README: how the pole files are laid; NaN where they do not reach
