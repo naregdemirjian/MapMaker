@@ -26,7 +26,12 @@ jobs:
   # (D3031, D3033) How the new galaxies move, on the Mac's own graphics (Metal), with one pixel and with two to a point: a quarter of an hour.
   galaxy:
     if: github.event_name == 'workflow_dispatch' && inputs.check == 'galaxy'
-    runs-on: macos-latest
+    # (Two kinds of machine, each with a line of its own: GitHub is short of them. Whichever comes first tells.)
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [macos-latest, macos-15]
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +69,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: The new galaxies moving, through Metal (Mac)
+          name: The new galaxies moving, through Metal (${{ matrix.on }})
           path: e2e/output/
           if-no-files-found: ignore
           retention-days: 14
