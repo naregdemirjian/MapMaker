@@ -11,7 +11,7 @@ import { heightsOf } from '../domain/flat-ground.ts';
 import { roadClass } from '../domain/flat-things.ts';
 import { ringsArea, ringsBox, ringsWith, ringsWithout, strokeRings, inRings, REST, type Rings } from '../domain/flat-town-parts.ts';
 import { buildTownOnMap, changeTown, layingTown, mainsChanged, newTown, nextPart, partedOf, partsWithGround, stateOf, takeOutPart, takeOutTown, townsOf, type Town, type TownLaid, type TownPart, type TownWish } from '../domain/flat-town-plan.ts';
-import { MIDDLE, teachWord, wayById, wayCalled } from '../domain/flat-town-ways.ts';
+import { MIDDLE, taughtWords, teachWord, wayById, wayCalled } from '../domain/flat-town-ways.ts';
 import type { FlatToolState } from './flat-tool-state.ts';
 import { fixedLayers, lockedFor, metresPerPx, ontoHere, redrawFlat, tell, toScreen } from './flat-tool.ts';
 import { uiFont } from './ui-font.ts';
@@ -194,12 +194,12 @@ export function namePart(part: string, name: string): void {
   const was = p.name ? wayCalled(w, p.name)?.way.id ?? '' : '', now = n ? wayCalled(w, n)?.way.id ?? '' : '', follows = !p.own && (p.way === '' || p.way === was) && !!now;
   run((x) => changeTown(x, store.spaceId, t.id, (c) => ({ ...c, parts: c.parts.map((q) => (q.id === part ? { ...q, name: n, ...(follows ? { way: now } : {}) } : q)) }), `Name a part ${n || '(no name)'}`));
 }
-/** A way picked for a part: its own numbers and controls go; a name that called no such way is remembered with it. */
+/** A way picked for a part: its own numbers and controls go; a name that called no way (or was taught before) is remembered with it. */
 export function pickWay(part: string, way: string): void {
   const t = townNow(), w = store.world;
   if (!t || !w) return;
-  const name = t.parts.find((p) => p.id === part)?.name ?? '', called = name ? wayCalled(w, name)?.way.id ?? '' : '', label = `Build ${partName(t, part)} as ${way ? wayById(w, way)?.name ?? 'another way' : 'the city'}`;
-  run((x) => together(setWish(x, t, part, (q) => ({ way, dials: { ...MIDDLE }, seed: q.seed, own: undefined }), label), name && way && called !== way ? teachWord(x, name, way) : null));
+  const name = t.parts.find((p) => p.id === part)?.name ?? '', called = name ? wayCalled(w, name) : null, learn = !!name && !!way && (!called || called.word in taughtWords(w)), label = `Build ${partName(t, part)} as ${way ? wayById(w, way)?.name ?? 'another way' : 'the city'}`;
+  run((x) => together(setWish(x, t, part, (q) => ({ way, dials: { ...MIDDLE }, seed: q.seed, own: undefined }), label), learn ? teachWord(x, name, way) : null));
 }
 function setWish(w: World, t: Town, part: string, patch: (q: TownWish) => Partial<TownWish>, label: string): CommandResult<Town> {
   const with1 = <A extends TownWish>(q: A): A => { const n = { ...q, ...patch(q) }; if (!n.own) delete n.own; return n; };
@@ -232,10 +232,13 @@ export function townStates(t: Town): Map<string, 'new' | 'built' | 'changed'> {
   if (statesKept?.t !== t || statesKept.kinds !== kinds) { const parted = partedOf(t); statesKept = { t, kinds, by: new Map(partsWithGround(t, parted).map((p) => [p, stateOf(w, t, p, parted)])) }; }
   return statesKept.by;
 }
-/** What Build builds: the parts not built yet or changed since; the whole city where its main streets are asked for otherwise. */
-export function townTodo(t: Town): { ids: string[]; anew: boolean } {
-  const all = [...townStates(t)], anew = mainsChanged(t);
-  return { ids: all.filter(([, s]) => anew || s !== 'built').map(([p]) => p), anew };
+/** The most ground built in one go (m²): some ten seconds and 250,000 buildings; more is built part by part. */
+export const TOWN_MOST = 200e6;
+const tooMuch = (t: Town, ids: readonly string[]) => ids.reduce((n, p) => n + (partedOf(t).parts.get(p)?.area ?? 0), 0) > TOWN_MOST;
+/** What Build builds: the parts not built yet or changed since; the whole city where its main streets are asked for otherwise. `much`: more ground than one go builds. */
+export function townTodo(t: Town): { ids: string[]; anew: boolean; much: boolean } {
+  const anew = mainsChanged(t), ids = [...townStates(t)].filter(([, s]) => anew || s !== 'built').map(([p]) => p);
+  return { ids, anew, much: tooMuch(t, ids) };
 }
 interface Sketch { t: Town; world: World; key: string; gen: Generator<TownLaid, TownLaid> | null; laid: TownLaid | null; before: TownLaid | null; error: string }
 let sketch: Sketch | null = null, frame = 0;
@@ -243,8 +246,8 @@ let sketch: Sketch | null = null, frame = 0;
 export function townSketch(): Sketch | null {
   const w = store.world, t = townNow();
   if (!w || !t || store.tool !== 'build' || store.flatTool.step !== 'town') return null;
-  const { ids, anew } = townTodo(t);
-  if (!ids.length) { sketch = null; return null; }
+  const { ids, anew, much } = townTodo(t);
+  if (!ids.length || much) { sketch = null; return null; }
   const f = flatOf(w.get('map_space', store.spaceId))!, key = [store.spaceId, ids.join(), anew, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), f.ground ? heightsOf(w, store.spaceId)?.key : '', f.ground?.sea ?? 0].join('|');
   if (sketch?.t !== t || sketch.key !== key) {
     const fixed = fixedLayers();
@@ -278,6 +281,7 @@ export async function buildNow(which: 'changed' | 'all' | string = 'changed'): P
   if (!t || building || lockedFor(['road', 'building'])) return;
   const todo = townTodo(t), anew = which === 'all' || (which === 'changed' && todo.anew), ids = which === 'all' ? 'all' as const : which === 'changed' ? todo.ids : [which];
   if (ids !== 'all' && !ids.length) return;
+  if (tooMuch(t, ids === 'all' ? [...townStates(t).keys()] : ids)) { tell('More than 200 km² in one go: build it part by part (choose a part, then Build it).'); return; }
   await working(() => {
     const fixed = fixedLayers(), whole = ids === 'all' || ids.length === townStates(t).size;
     const r = store.execute((x) => buildTownOnMap(x, store.spaceId, t.id, ids, { onto: (things: NewThing[]) => ontoHere(x, things), ok: (th) => !fixed.has(th.layer), anew }));

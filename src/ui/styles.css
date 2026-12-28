@@ -2512,7 +2512,10 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .town-box { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .town-box input[type=number] { width: 52px; height: 22px; padding: 2px 4px; margin: 0; appearance: textfield; -moz-appearance: textfield; }
 .town-box input[type=number]::-webkit-inner-spin-button { display: none; }
+.town-box.pair input[type=number] { width: 36px; }
 .town-options > input { width: 100%; }
+.flat-options.side .town-options .corner-menu-list { width: 152px; }
+.town-options .corner-menu-list > button { height: auto; padding: 0; text-align: left; white-space: normal; line-height: 16px; }
 .town-parts { display: flex; flex-direction: column; gap: 2px; max-height: 222px; overflow-y: auto; scrollbar-width: thin; }
 .town-parts.few { max-height: 146px; }
 .flat-options.side > .town-options { gap: 6px 4px; }

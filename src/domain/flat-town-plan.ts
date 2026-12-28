@@ -179,8 +179,14 @@ function endOn(at: Lines, g: number[], end: boolean, reach: number, ok: (line: n
     for (let s = 0; s < Math.min(L, left); s += 0.5) { const n = at.near(g[i + 2] + (dx * s) / L, g[i + 3] + (dy * s) / L, 0.5, ok); if (n) { g.splice(i + 2, g.length, n.x, n.y); return; } }
     left -= L;
   }
-  const n = at.near(g[g.length - 2], g[g.length - 1], reach, ok);
-  if (n) g.push(n.x, n.y);
+  const x = g[g.length - 2], y = g[g.length - 1], n = at.near(x, y, reach, ok);
+  if (!n) return;
+  // (On in its own direction where that meets the line soon: a street does not turn in its last metres.)
+  let i = g.length - 4, back = 0;
+  for (; i > 0 && (back += Math.hypot(g[i + 2] - g[i], g[i + 3] - g[i + 1])) < 25; i -= 2);
+  const L = Math.hypot(x - g[i], y - g[i + 1]) || 1, ux = (x - g[i]) / L, uy = (y - g[i + 1]) / L;
+  for (let s = 0; s <= Math.min(reach, 1.6 * n.d + 8); s += 0.5) { const m = at.near(x + ux * s, y + uy * s, 0.5, ok); if (m) { g.push(m.x, m.y); return; } }
+  g.push(n.x, n.y);
 }
 const flipped = (g: readonly number[]) => { const o: number[] = []; for (let i = g.length - 2; i >= 0; i -= 2) o.push(g[i], g[i + 1]); return o; };
 /** A line in runs by what is said of each place along it (looked at every `step` metres; a run shorter than `least` goes with the one before). */

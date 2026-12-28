@@ -13,7 +13,7 @@ import { partTown, REST, ringsArea, ringsWith, ringsWithout, strokeRings, type R
 import { copyMap, deleteMap } from '../src/domain/map-ops.ts';
 import { createFromStart, startFrom, startOf } from '../src/domain/flat-pack.ts';
 import { importPack, packOf } from '../src/domain/flat-kinds.ts';
-import { buildTownOnMap, byHand, changeTown, FRAME, joinFor, layTown, markOf, newTown, nextPart, partedOf, partsWithGround, stateOf, takeOutPart, takeOutTown, townById, townsOf, wishNow, type Town } from '../src/domain/flat-town-plan.ts';
+import { buildTownOnMap, byHand, changeTown, FRAME, joinFor, layTown, mainsChanged, markOf, newTown, nextPart, partedOf, partsWithGround, stateOf, takeOutPart, takeOutTown, townById, townsOf, wishNow, type Town } from '../src/domain/flat-town-plan.ts';
 
 function project(ground = true) {
   const w = new World();
@@ -77,6 +77,9 @@ test('painting: a stroke covers what the brush passed, strokes join, a stroke ta
   assert.equal(cut.length, 2);
   assert.ok(ringsArea(cut) < ringsArea(one) - 40_000);
   assert.deepEqual(ringsWithout(one, strokeRings([[-300, 0], [1300, 0]], 400)), []);
+  // To and fro: a thin gap between two passes is filled, a wide one stays.
+  const thin = strokeRings([[0, 0], [1000, 0], [1000, 260], [0, 260]], 100), wide = strokeRings([[0, 0], [1000, 0], [1000, 340], [0, 340]], 100), at = (g: Rings, x: number, y: number) => partTown(g, []).at(x, y) !== null;
+  assert.deepEqual([thin.length, at(thin, 400, 130), at(thin, 0, 130), at(wide, 400, 170)], [1, true, true, false]);
 });
 
 test('parts drawn by hand share their borders: slivers go to a neighbour, the later lies over the earlier, all ground is someone\'s', () => {
@@ -172,6 +175,8 @@ test('five named parts on hills by the sea: built in one step, all streets one n
   assert.deepEqual(away(), then);
   assert.ok(thingsIn(w, id, ALL).filter((x) => x.props.fill === markOf(town, 'p6') && x.kind === 'building').length > 5);
   assert.equal(net(thingsIn(w, id, ALL)).pieces, 1);
+  // (What the others lost to it is no change by hand, and they stand as they were asked for.)
+  { const x = townById(w, id, town)!, all2 = partsWithGround(x, partedOf(x)); assert.deepEqual(all2.map((p) => [p, byHand(w, id, x, p), stateOf(w, x, p, partedOf(x))]), all2.map((p) => [p, 0, 'built'])); }
 
   // A part taken away, then the whole town: what is the user's own stays.
   takeOutPart(w, id, town, 'p6');
@@ -195,6 +200,27 @@ test('a town round what stands: roads of the map are its streets, a place kept c
   // Built again whole: the hand-drawn road and church are still what they were.
   buildTownOnMap(w, id, town, 'all', { anew: true });
   assert.deepEqual(thingsIn(w, id, ALL).filter((x) => x.props.fill === undefined).map(line).sort(), own);
+});
+
+test('what asks for more building: the centre moved, the whole town; a place kept clear, the part it lies in', () => {
+  const { w, id } = project(false), town = newTown(w, id, strokeRings([[-600, 0], [600, 0]], 700), 'courts').result, now = () => townById(w, id, town)!;
+  changeTown(w, id, town, (t) => ({ ...t, parts: [{ id: 'p1', name: 'Downtown', rings: strokeRings([[700, 0]], 380), way: 'towers', dials: { ...MIDDLE }, seed: 1 }] }), 'a part');
+  assert.equal(mainsChanged(now()), false);
+  buildTownOnMap(w, id, town, 'all');
+  const states = () => ['p1', REST].map((p) => stateOf(w, now(), p, partedOf(now())));
+  assert.deepEqual([mainsChanged(now()), ...states()], [false, 'built', 'built']);
+  changeTown(w, id, town, (t) => ({ ...t, clear: [[600, -80, 800, -80, 800, 80, 600, 80]] }), 'keep a place clear');
+  assert.deepEqual([mainsChanged(now()), ...states()], [false, 'changed', 'built']);
+  buildTownOnMap(w, id, town, ['p1']);
+  assert.deepEqual(states(), ['built', 'built']);
+  assert.equal(thingsIn(w, id, [610, -70, 790, 70]).filter((x) => x.kind === 'building' && x.geom.every((v, i) => (i % 2 ? Math.abs(v) < 80 : v > 600 && v < 800))).length, 0);
+  changeTown(w, id, town, (t) => ({ ...t, centre: [-500, 0] }), 'the centre');
+  assert.equal(mainsChanged(now()), true);
+  // (One part alone leaves the main streets, and what is asked of them.)
+  buildTownOnMap(w, id, town, ['p1']);
+  assert.equal(mainsChanged(now()), true);
+  buildTownOnMap(w, id, town, 'all', { anew: true });
+  assert.equal(mainsChanged(now()), false);
 });
 
 test('a town\'s plan is kept with its map and read back whole; what cannot be read is no town', () => {
