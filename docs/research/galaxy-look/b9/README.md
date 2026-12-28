@@ -11,7 +11,7 @@ that very camera is taken: the true one.
 |---|---|
 | Frames in the middle of a movement beside the finished picture of the same camera | `N/moving.ts <folder> <galaxies> <movements> <tiny or whole> <WxH>` (its page: `moving-page.ts`), then `python3 .../b9/moving.py <folder>`: the numbers, and sheets (seen, true, four times the difference); before, now and true side by side: `sheets.py` |
 | ... with the code before this step | in a copy of `44ae1a2f`, `moving-page.ts` as in commit `7fe676bf` laid at the same place, and `B9_PAGE=<that file>` |
-| ... at one pace, which this machine would never take by itself | `B9_QUICK=-1` (the finest) to `-9` (the coarsest); `3`: the way before, and without a card. It forces the light's pace alone: the faint stars are laid for the pace the page itself stands at (the coarsest here), so fewer of the young are drawn one by one than in the app |
+| ... at one pace, which this machine would never take by itself | `B9_QUICK=-1` (the finest) to `-9` (the coarsest); `3`: the way before, and without a card (until 28 December the faint stars were laid as for the coarsest pace whatever was asked) |
 | ... how alike they are by how fine a thing is (some 0.7, 1.4, 2.8 and 5.6 pixels), and the light (D3033) | `python3 .../b9/like.py <folder>`: also for the frames `page.ts` keeps |
 | A film of a galaxy moved by a hand, sixty frames a second | `N/film.ts <film.mp4> <galaxy> <tiny or whole> <WxH>` |
 | The app itself, moved with the mouse: pictures a second, how late after the hand, how soon sharp after letting go; frames of a drag beside the finished ones | after a build: `N/page.ts <folder> above,low,side,close,moved,wheel,studio,shots`; `B9_TRACE=1`: what the browser itself was busy with meanwhile (`trace.ts`); `frames.txt`: each picture of a movement, how long the card took over it and at which pace; `B9_PROFILE=1`: what the page's own time went to (`profile.txt`) |
@@ -85,7 +85,7 @@ the angle of a point). A moving view is safe from it now; the finished picture s
 **The mark** is the user's: a moving frame looks exactly as the finished picture of its camera; the look before the pace, as long as a card makes some 30 pictures a second; none of less than full size as long as that can be had.
 By numbers: fine structure (`moving.py`) as much as finished (0.95 to 1.05) and alike 0.95 from above, 0.85 from low down and the side: there two *finished* pictures whose rays only fall otherwise are alike 0.84 and 0.76.
 
-**What came of it**, the whole Milky Way at 1,916 x 1,118, the finest pace; how much there is of a thing as fine as that, and how alike it is (`like.py`). **These are stills**: the moving view's making for a camera where all was laid beforehand (finer pieces, stars, the faint stars' picture), the best a frame can be; not frames out of a turn. Out of the movement `close` at the same pace: third frame 1.01, 0.72 | 1.05, 0.79 | 1.05, 0.89 | 0.99, 0.95; sixteenth 1.01, 0.62 | 1.05, 0.67 | 1.05, 0.77 | 1.00, 0.90 (the faintest stars come from the picture laid before the turn). Out of real drags: the Mac's four pairs below.
+**What came of it**, the whole Milky Way at 1,916 x 1,118, the finest pace; how much there is of a thing as fine as that, and how alike it is (`like.py`). **These are stills**: the moving view's making for a camera where all was laid beforehand (finer pieces, stars, the faint stars' picture), the best a frame can be:
 
 | | some 0.7 pixels | 1.4 | 2.8 | 5.6 |
 |---|---|---|---|---|
@@ -96,6 +96,15 @@ By numbers: fine structure (`moving.py`) as much as finished (0.95 to 1.05) and 
 | from above at the coarsest pace of full size (5) | 1.05, 0.95 | 1.03, 0.93 | 0.98, 0.91 | 0.95, 0.94 |
 | low, 14 degrees, at pace 3; 4; 5 | 0.82, 0.79; 0.82, 0.77; 0.76, 0.75 | 0.89, 0.84; 0.89, 0.79; 0.75, 0.71 | 0.95, 0.93; 0.90, 0.89; 0.81, 0.80 | 0.96, 0.98; 0.90, 0.95; 0.88, 0.92 |
 | from the side at pace 1; 2; 3; 4 | 0.97, 0.87; 0.92, 0.84; 0.98, 0.74; 0.99, 0.74 | 0.96, 0.90; 0.91, 0.87; 0.90, 0.80; 1.01, 0.70 | 0.96, 0.94; 0.92, 0.94; 0.88, 0.90; 0.93, 0.80 | 0.97, 0.97; 0.95, 0.98; 0.93, 0.97; 0.93, 0.93 |
+
+Out of *movements* (the same galaxy, size and pace; the 16th and 31st frame, their mean):
+
+| | some 0.7 pixels | 1.4 | 2.8 | 5.6 | `moving.py`, first part (the middle pace) → now |
+|---|---|---|---|---|---|
+| `turn` | 1.01, 0.92 | 1.00, 0.97 | 1.01, 0.99 | 1.01, 1.00 | 0.84, 0.87 → 1.01, 0.95 |
+| `low` | 0.99, 0.88 | 0.95, 0.92 | 0.94, 0.96 | 0.95, 0.98 | 0.73, 0.44 → 0.97, 0.90 |
+| `side` | 0.93, 0.88 | 0.94, 0.89 | 0.96, 0.92 | 0.98, 0.96 | 0.70, 0.44 → 0.94, 0.89 |
+| `close` | 1.00, 0.74 | 1.03, 0.77 | 1.03, 0.83 | 0.99, 0.92 | 0.78, 0.77 → 1.02, 0.76 |
 
 **On GitHub's machines** (28 December). *The Mac* (a share of a small card, where the page itself takes 10 to 20 ms of every frame; run 52239389407; a galaxy of *Make one now*, whole). A usual movement of the mouse, then the fastest; Retina: four times the pixels, drawn as the finished picture is. The paces go from 0, the finest, to 5, all of full size, and 6 to 8, smaller:
 
