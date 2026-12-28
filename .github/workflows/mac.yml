@@ -80,8 +80,8 @@ jobs:
       matrix:
         include:
           # (more of them: dpr 1 or 2, `alone: 1` the views once more without a moving view's work, `from:` an older version. GitHub has two Macs for us at a time, and takes a job off that waits a quarter of an hour)
-          - { name: now-1, of: milkyway, dpr: 1, see: 'above,side,nearer,close,side,close,nearer,close', alone: 0, again: 1 }
-          - { name: own-2, of: 1234, dpr: 2, see: 'above,side,nearer,close,side,close', alone: 0, again: 1 }
+          - { name: thick-1, of: 861635, dpr: 1, see: 'aslant,low,close,side,above', alone: 0, again: 0 }
+          - { name: milkyway-2, of: milkyway, dpr: 2, see: 'aslant,low,close,side,above', alone: 0, again: 0 }
     steps:
       - uses: actions/checkout@v4
         with:

@@ -3,6 +3,20 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3039 (28 December 2026): no hard white flecks in thick dust: a gap seen aslant closes, the more, the more dust lies on the way
+
+**Why.** Seen while judging the moving view on GitHub's Mac (the user's wish of 28 December: the look above all, D3034): in the *finished* picture hard-edged white flecks, dotted white lines and squiggles stood in thick dust, seen from 10 to 50 degrees over the disc; plainest at 28, as a new map opens. So before step 9 too.
+
+**Cause.** The finest dust is told in two parts (D3016): a broad one, as deep as the layer (54 parsecs), and what its threads have more or less than that, as thin as a thread (9). From above the two make a gap. But a ray aslant through that thin "less than nothing" lost the dust before and behind the gap as well. Proved by leaving out in turn the dust (not a fleck left), the young light, the gas (all left).
+
+**What** (`along`, `both`, `galaxy6-photo-glsl.ts`). A gap is as deep as the broad part, so that a slanting ray leaves it again: wholly below 15 degrees, and above that the more, the more dust lies on the ray's way: through thick dust hardly a gap goes from end to end. At 28 degrees 60 % of a thick lane's dust stands before what lies in a gap 100 parsecs wide (before: none), 31 % where the dust is thin; from straight above nothing changes. The moving view's rays have it by the same text. Its shortcut from above (`columns`, `galaxy6-live-light.ts`) looks a gap up only where the ray crosses the threads; how much of it the ray sees all through the layer was measured in the finest gas of two galaxies at eight places (44 % at 14 degrees, 47 at 28, 60 at 50, 94 at 80: the same everywhere), the rest is told as gaps are in the mean: a formula, no look-up more.
+
+**Judged** (`d3039-1-gaps-in-the-dust.jpg`) by eye, before and now: in the app itself, close in, the galaxy with the thickest dust (variation 861635) at 14 and 28 degrees: no hard fleck left low down, few and soft ones at 28; quick pictures of the Milky Way, two bold arms and that galaxy at 14, 28, 50 and 90 degrees: better low down, and the crisp dust of thin places stays. **Measured**: moving beside finished (958 x 560, the middle pace), how alike the fine structure is, before → now: 14 degrees 0.67 → 0.70 (the Milky Way), 0.64 → 0.69 (thick dust); 28 degrees 0.82 → 0.83, 0.75 → 0.76; 55 degrees 0.89 → 0.89, 0.85 → 0.84.
+
+**Tried, not kept.** Every gap as deep as the broad part whatever the dust: the same cure, but the Milky Way's crisp threads at 28 degrees went soft. By the angle alone, fading out from 15 to 37 degrees: half of the flecks stayed at 28.
+
+**Checked.** Types, a test (`test/galaxy6-gaps.test.ts`), all 2,918 Node tests, the build. `MADE` stays 4: no program that makes a galaxy has this part (it stands under `CLOSE`), so finished galaxies kept on a computer stay; only the pinned text is new. The starts' small pictures stay: six drawn again differ by 0.0 to 0.4 of 255 in the mean.
+
 ## D3038 (28 December 2026): a galaxy's star systems are points of light where they crowd, no grey specks
 
 **Why.** Seen while judging the round heart (D3037): over the bright parts of a galaxy the map's small dots for star systems stood as grey rings, like dirt (known since 6c for round galaxies; plainest on a Retina screen). **Cause.** Where they crowd they are drawn half seen through (`systemsPlain`, D3015): a pale blue dot of 13 % over a shadow of 4 % is *darker* than a bright heart. **What** (`placeMark`, `galaxy-marks.ts`). A quiet one only adds its light to what lies behind it; from half strength on the dot with its shadow comes in, and at full strength (close in, the Star systems tool in hand, one that is chosen or belongs to a realm) it is what it was, to the letter; on a light sky too, where added light would not be seen. Every galaxy of the new look, moving and at rest, in the app and in what it exports.

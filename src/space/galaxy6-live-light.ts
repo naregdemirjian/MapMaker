@@ -136,8 +136,9 @@ vec4 columns(vec2 at, out float deep, out float lies, out vec2 over, out vec3 d)
   // (its looks lie as far apart as the ray is long in the threads' layer, and no less than one pixel reaches along the disc)
   { vec2 f = stands(p), q = s.xy + (f.x - s.z) * z * d.xy; way *= length(vec2(f.y, 0.38 * u_least)); for (int i = 0; i < ${looks}; i++) { vec2 v = finest(q + ${looks === 3 ? '1.1 * (float(i) - 1.0)' : '(i == 2 ? 0.0 : i < 2 ? -1.3 + 0.7756 * float(i) : 0.5244 + 0.7756 * float(i - 3))'} * way); more += max(v, 0.0); less += min(v, 0.0); } more *= ${(1 / looks).toFixed(6)}; less *= ${(1 / looks).toFixed(6)};
 #ifdef CLOSE
-    // (as both() has it for a ray nearly along the disc)
-    lies = 0.5 - (d.z < 0.0 ? 0.5 : -0.5) * area(0.70710678 * (f.x - b.y) / max(b.z, 1e-3)); vec2 al = along(d.z); return one * vec4(mix(more + less, more * (1.0 - al.y), al.x), mix(broad, max(broad + less, 0.0) + more * al.y, al.x));
+    // (as both() has it: so much of a gap (on) a ray aslant has all through the broad part, and else the gaps as they are in the mean: measured, D3039)
+    lies = 0.5 - (d.z < 0.0 ? 0.5 : -0.5) * area(0.70710678 * (f.x - b.y) / max(b.z, 1e-3)); vec2 al = along(along(d.z), broad.x); float a2 = d.z * d.z, on = 0.42 + 0.58 * a2 / (3.2 - 2.2 * a2);
+    return one * vec4(mix(more + less, more * (1.0 - al.y), al.x), mix(broad, max(broad + on * less - (1.0 - on) * vec2(0.12, 0.27) * broad, 0.0) + more * al.y, al.x));
 #else
     return one * vec4(0.0, 0.0, max(more + less, 0.0));
 #endif
@@ -322,7 +323,7 @@ void main() {
 #endif
 #endif
 #ifdef CLOSE
-  vec2 al = along(d.z);
+  vec3 way = along(d.z);
 #endif
   for (int n = 0; n < 160; n++) {
     float ds = min(min(stride(a, e, e2, d.z), 0.25 * length(vec3(p.xy, p.z / 0.75)) + 0.03) * (n == 0 ? 0.3 + 0.7 * lot : 0.8 + 0.4 * fract(lot + 0.61803399 * float(n))), t1 - t + 1e-3);
