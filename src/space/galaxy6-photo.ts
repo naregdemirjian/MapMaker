@@ -9,6 +9,7 @@ import type { Bare6, Made6 } from './galaxy6-making.ts';
 import type { Close6 } from './galaxy6-near.ts';
 import * as GLSL from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
+import { done6, mark6 } from './galaxy6-marks.ts';
 import { bendMost, type Own6 } from './galaxy6-own.ts';
 import { farther, looseUnit, poorIn, slight, small6 } from './galaxy6-light.ts';
 import { AGED_STARS, BIN, drawnShare, faintestOld, FROM_AFAR, LAWS_HIGH, LAWS_WIDE, lawTables, nearness, OLD_STARS, strayedShare, youngShare } from './galaxy6-photo-stars.ts';
@@ -231,12 +232,12 @@ function backJobs(card: Card6, p: () => Pic, at: () => readonly [number, number,
     once(() => {
       const [x, y, w, h] = at(); n = w * h * 4; card.into(p());
       buf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, n * 4, gl.STREAM_READ);
-      gl.readPixels(x, y, w, h, whole ? gl.RGBA_INTEGER : gl.RGBA, whole ? gl.UNSIGNED_INT : gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+      gl.readPixels(x, y, w, h, whole ? gl.RGBA_INTEGER : gl.RGBA, whole ? gl.UNSIGNED_INT : gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); sync = mark6(gl); gl.flush();
     }),
     once(() => {
       const a = whole ? new Uint32Array(n) : new Float32Array(n);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf); gl.deleteSync(sync); then(a);
-    }, () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED || gl.isContextLost()),
+    }, () => done6(gl, sync)),
   ];
 }
 /** Counts in a square of cells, summed up two by two to one number (galaxy6-photo-glsl.ts, SUMS_FS): all the sums side by side in one picture, by which each point finds its own cell. */

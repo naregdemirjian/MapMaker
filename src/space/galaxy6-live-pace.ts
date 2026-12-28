@@ -2,6 +2,7 @@
 // due, sixty times a second. What a frame costs is counted beforehand (its rays, its stars, its pixels), and set right by how
 // long the card took over the last ones. Too dear it is at once; dearer only after a while without a late frame, for a card
 // that has little to do runs slowly, and seems slower than it is.
+import { lost6, mark6, told6 } from './galaxy6-marks.ts';
 import type { Eye6 } from './galaxy6-photo.ts';
 
 /** How many pixels lie from one ray to the next: across, and up and down. */
@@ -131,7 +132,7 @@ export class Way6 {
    * A frame was given to the card (below 0: frames to learn from, `whole` of a finished galaxy; `now`: since when it has them). A card is learned from only when it is known to have done all it had: a browser may tell so late when
    * the work before the frames was done that they seem to have taken no time (a Windows computer without a card, once taken for a quick one so).
    */
-  sent(counted: number, now = performance.now(), whole = false): void { const { gl } = this; this.on.push({ f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!, at: now, counted, whole }); if (counted) this.frames++; gl.flush(); this.look(); }
+  sent(counted: number, now = performance.now(), whole = false): void { const { gl } = this; this.on.push({ f: mark6(gl), at: now, counted, whole }); if (counted) this.frames++; gl.flush(); this.look(); }
   /** Something else was given to it after a frame: the next one is not to be taken for the slower by that. */
   beside(): void { this.sent(0); }
   /** (Asked every other ms: a browser tells of what the card has done only between two of the page's tasks.) */
@@ -140,7 +141,8 @@ export class Way6 {
   many(now = performance.now()): number {
     const { gl, on } = this; if (gl.isContextLost()) { on.length = this.frames = 0; return 0; }
     // (those found done at one look share the time since the last: nobody saw when each was)
-    const did: Array<{ at: number; counted: number; whole: boolean }> = []; while (on.length && gl.getSyncParameter(on[0].f, gl.SYNC_STATUS) === gl.SIGNALED) { const { f, ...one } = on.shift()!; gl.deleteSync(f); did.push(one); if (one.counted) this.frames--; }
+    // (one the card will never tell of, galaxy6-marks.ts, teaches nothing: or no frame would be drawn ever after)
+    const did: Array<{ at: number; counted: number; whole: boolean }> = []; while (on.length && (told6(gl, on[0].f) || lost6(on[0].f))) { const { f, ...one } = on.shift()!; if (one.counted) this.frames--; did.push(one.counted > 0 && !told6(gl, f) ? { ...one, counted: 0 } : one); gl.deleteSync(f); }
     const from = did.length ? Math.max(did[0].at, this.done) : 0, all = did.reduce((a, d) => a + Math.abs(d.counted), 0); if (did.length) this.done = now;
     for (const { at, counted, whole } of did) {
       if (!counted) continue;

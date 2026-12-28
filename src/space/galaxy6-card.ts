@@ -2,6 +2,8 @@
 // its programs, and the work cut into jobs that can be done a slice at a time (D900: no long stretch on the card, or
 // Windows resets it). Every slice sets all the state it needs, so that anything else may be drawn between two slices.
 
+import { done6, lost6, mark6 } from './galaxy6-marks.ts';
+
 /** The kinds of work, each with its own cost a unit: a parcel through one size of flow; a cell of a light pass; a cell of
  * the gas picture; a young cluster's spot; a cluster's undrawn light strewn; a cell of the maps read back and worked on
  * the processor. */
@@ -27,6 +29,8 @@ export type Value = number | boolean | readonly number[] | Float32Array | Pic;
 interface Uniform { at: WebGLUniformLocation; type: number }
 export interface Program { p: WebGLProgram; u: Map<string, Uniform> }
 
+/** A program begun so long ago (ms) and still not told of as ready is asked for all the same, and waited for (D3033: nothing waits for ever). */
+const MAKING_MS = 300e3;
 /** From so many bytes on a picture is a large one. */
 const LARGE = 4e6;
 /** Bytes a cell of the formats used here. */
@@ -49,7 +53,7 @@ export class Card6 {
   }
 
   /** Programs begun and not yet asked for: the browser makes them ready beside us. */
-  private begun = new Map<string, { p: WebGLProgram; parts: WebGLShader[] }>();
+  private begun = new Map<string, { p: WebGLProgram; parts: WebGLShader[]; /** Since when (ms). */ at: number }>();
   private beside: { COMPLETION_STATUS_KHR: number } | null;
   /** Begins a program (a card takes up to a second over one), and tells whether it can be used without waiting. */
   ahead(vs: string, fs: string): boolean {
@@ -58,9 +62,9 @@ export class Card6 {
     let b = this.begun.get(key);
     if (!b) {
       const p = gl.createProgram()!, parts = ([[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const).map(([type, src]) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s; });
-      gl.linkProgram(p); this.begun.set(key, b = { p, parts });
+      gl.linkProgram(p); this.begun.set(key, b = { p, parts, at: performance.now() });
     }
-    return !this.beside || gl.isContextLost() || !!gl.getProgramParameter(b.p, this.beside.COMPLETION_STATUS_KHR);
+    return !this.beside || gl.isContextLost() || !!gl.getProgramParameter(b.p, this.beside.COMPLETION_STATUS_KHR) || performance.now() - b.at > MAKING_MS;
   }
   /** (D3030) Whether any program begun is not ready yet: asked by the computer test, once a frame. */
   get making(): boolean { return !!this.beside && !this.gl.isContextLost() && [...this.begun.values()].some((b) => !this.gl.getProgramParameter(b.p, this.beside!.COMPLETION_STATUS_KHR)); }
@@ -157,9 +161,9 @@ export class Card6 {
   /** After large pictures: whether the card had room for them. It says so only when asked, and the page stands still until it has come that far: asked once it has (D3030); `stop` tells. */
   private check(): void {
     const gl = this.gl; if (this.asking || gl.isContextLost()) return;
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), look = (): void => {
+    const sync = mark6(gl), look = (): void => {
       if (gl.isContextLost()) { this.asking = false; return; }
-      if (sync && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED) { setTimeout(look, 8); return; }
+      if (sync && !lost6(sync) && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED) { setTimeout(look, 8); return; }
       gl.deleteSync(sync); this.asking = false; if (gl.getError() === gl.OUT_OF_MEMORY) this.short = true;
     };
     this.asking = true; gl.flush(); setTimeout(look, 8);
@@ -259,7 +263,7 @@ export class Card6 {
         this.into(p, layer);
         buf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, p.w * rows * 16, gl.STREAM_READ);
         gl.readPixels(0, from, p.w, rows, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-        sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+        sync = mark6(gl); gl.flush();
       }),
       {
         ...this.once(() => {
@@ -268,7 +272,7 @@ export class Card6 {
           gl.deleteBuffer(buf); gl.deleteSync(sync);
           then(a);
         }),
-        ready: () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED || gl.isContextLost(),
+        ready: () => done6(gl, sync),
       },
     ];
   }
@@ -276,8 +280,8 @@ export class Card6 {
   room(make: () => void, then: (had: boolean) => void): MakeJob<'cells'>[] {
     const gl = this.gl; let sync: WebGLSync | null = null;
     return [
-      this.once(() => { make(); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }),
-      { ...this.once(() => { gl.deleteSync(sync); const no = this.short; this.short = false; then(gl.isContextLost() || (gl.getError() !== gl.OUT_OF_MEMORY && !no)); }), ready: () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED || gl.isContextLost() },
+      this.once(() => { make(); sync = mark6(gl); gl.flush(); }),
+      { ...this.once(() => { gl.deleteSync(sync); const no = this.short; this.short = false; then(gl.isContextLost() || (gl.getError() !== gl.OUT_OF_MEMORY && !no)); }), ready: () => done6(gl, sync) },
     ];
   }
   /** Something the processor does meanwhile (in a worker): the jobs after it wait for what it brings. */

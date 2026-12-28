@@ -7,6 +7,7 @@
 // taken up again. A much smaller one (a small film's frame, a map's card) is the map's picture made small: drawn as large
 // as a map shows it, then each of its pixels the mean of what it covers.
 import { type Card6, doJobs, type Pic } from './galaxy6-card.ts';
+import { done6, mark6 } from './galaxy6-marks.ts';
 import { DEVELOP, Part6, type Wide6 } from './galaxy6-photo-tone.ts';
 import { type Eye6, type Look6, middleOf, partOf, perPixel, type PhotoJob, showsLifted } from './galaxy6-photo.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
@@ -189,7 +190,7 @@ export class Final6 {
     return [
       once(() => {
         card.into(p); buf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, 4 * w * h, gl.STREAM_READ);
-        gl.readPixels(edge, edge, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+        gl.readPixels(edge, edge, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); sync = mark6(gl); gl.flush();
       }),
       {
         ...once(() => {
@@ -197,7 +198,7 @@ export class Final6 {
           gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf); gl.deleteSync(sync);
           for (let y = 0; y < h; y++) out.set(a.subarray(4 * (h - 1 - y) * w, 4 * (h - y) * w), 4 * y * w); then(out);
         }),
-        ready: () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED || gl.isContextLost(),
+        ready: () => done6(gl, sync),
       },
     ];
   }
