@@ -7,6 +7,7 @@ import { NEG_INF } from '../src/core-time/index.ts';
 import { flatOf, frameOf, createFlatPlan, addThings, thingsOf, planOf, lonLatOfPlan, radiusOf, type FlatSettings } from '../src/domain/flat.ts';
 import { heightsOf, heightAt, sculptGround } from '../src/domain/flat-ground.ts';
 import { resizeFlat, frameSized, withRect, carriedCamera, type Frame } from '../src/domain/flat-size.ts';
+import { surfaceField } from '../src/domain/flat-surface.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { ring } from './helpers.ts';
 
@@ -79,10 +80,11 @@ test('past the first size: the hidden globe grows, the plan stays: places, distr
   const were = places();
   assert.ok(were.length > 10, 'something of each kind is there');
   const first = under(w, id);
+  resizeFlat(w, id, [-9000, -9000, 9000, 30000]);
   resizeFlat(w, id, [-30000, -30000, 30000, 30000]);
   const R2 = radiusOf(w.get('map_space', id));
   assert.ok(R2 > R * 9.9 && R2 < R * 10.1, 'ten times larger');
-  same(under(w, id), first, 0, 'the heights under the things');
+  same(under(w, id), first, 0.001, 'the heights under the things');
   const now = places();
   now.forEach((p, i) => assert.ok(Math.hypot(p[0] - were[i][0], p[1] - were[i][1]) < 0.02, `place ${i} of the plan: ${p} and ${were[i]}`));
   assert.deepEqual(w.arrangement(id).validate(), [], 'the districts are sound');
@@ -92,7 +94,42 @@ test('past the first size: the hidden globe grows, the plan stays: places, distr
   assert.ok(Math.abs(2 ** 1.5 / R - 2 ** c.zoom / R2) < 1e-9, 'as near as before');
   resizeFlat(w, id, [-3000, -3000, 3000, 3000]);
   assert.equal(radiusOf(w.get('map_space', id)), R2, 'never smaller again');
-  same(under(w, id), first, 0, 'brought back');
+  same(under(w, id), first, 0.001, 'brought back');
+});
+
+test('grown past what its cells can hold: the cells become larger, the ground made before keeps its heights and its look; one Undo', () => {
+  const { w, id } = map(6000, 6000), first = under(w, id), tiles = kept(w), cell = f(w, id).ground!.cell, hs0 = heightsOf(w, id)!;
+  // The surface as it is drawn from near, at places a third of a cell apart, over the hill and near the old map's edge.
+  const drawn = (x: number, y: number) => { const n = 120, v = new Float32Array(n * n); surfaceField(heightsOf(w, id)!, x, y, cell / 3, n, n, { v, sx: null, sy: null }); return [...v]; };
+  const hill = drawn(600, 600), corner = drawn(2500, -1300);
+  const top = hs0.max;
+  const t0 = performance.now(), r = resizeFlat(w, id, [-30000, -30000, 30000, 30000]);
+  assert.ok(performance.now() - t0 < 20000);
+  const g = f(w, id).ground!, k = g.cell / cell;
+  assert.ok(k >= 2 && (60000 / g.cell) ** 2 <= 4e6, `cells of ${g.cell} m`);
+  assert.deepEqual(g.finer, k > 8 ? [8, k] : [k]);
+  same(under(w, id), first, 0.001, 'the heights under the things');
+  same(drawn(600, 600), hill, 0.02, 'the hill as drawn');
+  same(drawn(2500, -1300), corner, 0.05, 'the corner as drawn');
+  assert.ok(heightsOf(w, id)!.max < top + 1);
+  assert.equal(heightAt(heightsOf(w, id)!, 20000, -20000), g.base, 'new ground far off');
+  // Smaller, larger, past it again, and all the way back by Undo.
+  const two = resizeFlat(w, id, [-1000, -1000, 2000, 2000]), three = resizeFlat(w, id, [-3000, -3000, 3000, 3000]);
+  same(under(w, id), first, 0.001, 'brought back to its first size');
+  const four = resizeFlat(w, id, [-3000, -200000, 397000, 200000]);
+  same(under(w, id), first, 0.001, 'and grown again, far past it');
+  for (const d of [four, three, two, r]) w.applyDiffs(invertDiffs(d.diffs));
+  assert.ok(kept(w) === tiles, 'four Undos bring back the ground as it was');
+});
+
+test('the ground of years and the ground worked from near go with a map that grows past its cells', () => {
+  const { w, id } = map(6000, 6000), at = (year: number | null, x: number, y: number) => heightAt(heightsOf(w, id, year)!, x, y);
+  sculptGround(w, id, { brush: 'raise', radius: 600, strength: 30, points: [[-1500, -1500]], from: 1900 });
+  const before = [at(null, -1500, -1500), at(1950, -1500, -1500), at(1950, 800, 400)];
+  assert.ok(before[1] > before[0] + 20);
+  resizeFlat(w, id, [-30000, -30000, 30000, 30000]);
+  const after = [at(null, -1500, -1500), at(1950, -1500, -1500), at(1950, 800, 400)];
+  assert.ok(Math.abs(after[0] - before[0]) < 0.001 && Math.abs(after[1] - before[1]) < 1.5 && Math.abs(after[2] - before[2]) < 0.001, `${before} and ${after}`);
 });
 
 test('which side stays put; sizes refused; rectangles of ground joined', () => {

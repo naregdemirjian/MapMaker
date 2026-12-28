@@ -8,14 +8,15 @@ import type { EventRow } from '../world-model/schema.ts';
 import { worldSettings } from '../world-model/world-settings.ts';
 import { flatRadiusKm, type Camera } from '../render-engine/camera.ts';
 import { lonLatToVec, vecToLonLat } from '../geo-kernel/vec.ts';
-import { FLAT_TILE, flatOf, frameOf, groundCells, groundGrid, lonLatOfPlan, planOf, sizeWords, type CellRect, type CommandResult, type FlatGround, type FlatSettings } from './flat.ts';
+import { FLAT_TILE, flatOf, frameOf, groundCells, lonLatOfPlan, planOf, sizeWords, type CellRect, type CommandResult, type FlatSettings } from './flat.ts';
 import { paintKept } from './flat-paint.ts';
 import { keepTile, tileOf, yearSpaces } from './flat-ground.ts';
+import { growCells, madeOf, type Maker } from './flat-grown.ts';
 
 const RAD = Math.PI / 180;
 /** The most a flat map can be across, and the least, metres. */
 export const MOST_ACROSS = 5_000_000, LEAST_ACROSS = 10;
-/** The most cells the ground is kept in. */
+/** The most cells the ground is kept in: a map grown past them gets larger ones, and keeps what was made as fine as it was (D8066). */
 export const MOST_CELLS = 4_000_000;
 
 /** A frame in plan metres: [west, south, east, north]. */
@@ -70,11 +71,22 @@ export function resizeFlat(world: World, spaceId: string, box: Frame, o: { land?
     const R = sp.radius_m ?? flatRadiusKm(Math.max(was.width, was.height) / 1000) * 1000, reach = Math.max(...to.map(Math.abs));
     const larger = reach > R * Math.tan(5 * RAD) * 1.0001 ? flatRadiusKm((2 * reach) / 1000) * 1000 : R;
     if (larger !== R) carryAll(tx, spaceId, R, larger);
-    if (was.ground) { now.ground = groundFor(was, now); newGround(tx, spaceId, was, now, null); }
+    let finish: (() => void) | null = null;
+    if (was.ground) {
+      const cells = (width / was.ground.cell) * (height / was.ground.cell), make: Maker | null = null, made: [number, number] = was.ground.made ?? [was.width, was.height];
+      let k = 1;
+      while (cells / (k * k) > MOST_CELLS) k *= 2;
+      if (k > 1) { const grown = growCells(tx, spaceId, was, now, k, make); now.ground = { ...grown.ground, known: rectsOf(grown.ground.known!), made }; finish = grown.finish; } else {
+        const { origin, known } = madeOf(was);
+        now.ground = { ...was.ground, origin, known: withRect(known, groundCells(now, { cell: was.ground.cell, origin, known })), made };
+        newGround(tx, spaceId, was, now, make);
+      }
+    }
     const dense = paintKept(tx, spaceId, was, now);
     if (dense) now.dense = dense;
     const row = tx.world.get('map_space', spaceId)!;
     tx.update('map_space', { ...row, radius_m: larger, settings: JSON.stringify({ ...worldSettings(row), flat: now }) });
+    finish?.();
   });
 }
 
@@ -83,12 +95,6 @@ function run<T>(world: World, label: string, fn: (tx: Tx) => T): CommandResult<T
   try { const result = fn(tx); return { label, diffs: tx.finish(), result }; } catch (e) { tx.rollback(); throw e; }
 }
 
-/** What the ground's settings say after a size change: the corner its cells are counted from, what of it has been made, and the size its land was made at. */
-function groundFor(was: FlatSettings, now: FlatSettings): FlatGround {
-  const g = was.ground!, first = groundGrid(was, g), origin = g.origin ?? [first.x0, first.y0] as [number, number];
-  const known: CellRect[] = g.origin ? g.known ?? [] : [[0, 0, first.cols - 1, first.rows - 1]], made: [number, number] = g.made ?? [was.width, was.height];
-  return { ...g, origin, known: withRect(known, groundCells({ width: now.width, height: now.height, at: now.at }, { cell: g.cell, origin, known })), made };
-}
 /** The parts of the lattice that are made, with one more: those that lie wholly in another left out, two side by side taken as one. */
 export function withRect(list: readonly CellRect[], r: CellRect): CellRect[] {
   let all: CellRect[] = [...list, r];
@@ -106,18 +112,16 @@ export function withRect(list: readonly CellRect[], r: CellRect): CellRect[] {
   return all;
 }
 
-/** Heights for a block of the lattice's cells, row by row from its north-west one. */
-type Maker = (c0: number, r0: number, cols: number, rows: number) => Float32Array;
+const rectsOf = (list: readonly CellRect[]): CellRect[] => list.reduce<CellRect[]>((all, r) => withRect(all, r), []);
 /** The ground of the cells that come into the frame for the first time: as `make` gives it, or even (null). What was made before keeps its heights. */
 function newGround(tx: Tx, spaceId: string, was: FlatSettings, now: FlatSettings, make: Maker | null): void {
-  const T = FLAT_TILE, g = now.ground!, first = groundGrid(was, was.ground!), known: CellRect[] = was.ground!.origin ? was.ground!.known ?? [] : [[0, 0, first.cols - 1, first.rows - 1]];
-  const [c0, r0, c1, r1] = groundCells(now, { cell: g.cell, origin: g.origin!, known }), years = yearSpaces(tx.world, spaceId);
+  const T = FLAT_TILE, g = now.ground!, { origin, known } = madeOf(was), [c0, r0, c1, r1] = groundCells(now, { cell: g.cell, origin, known }), years = yearSpaces(tx.world, spaceId);
   for (let j = Math.floor(r0 / T); j <= Math.floor(r1 / T); j++) for (let i = Math.floor(c0 / T); i <= Math.floor(c1 / T); i++) {
     const ca = Math.max(c0, i * T), cb = Math.min(c1, (i + 1) * T - 1), ra = Math.max(r0, j * T), rb = Math.min(r1, (j + 1) * T - 1), near = known.filter((k) => k[0] <= cb && k[2] >= ca && k[1] <= rb && k[3] >= ra);
     if (near.some((k) => k[0] <= ca && k[2] >= cb && k[1] <= ra && k[3] >= rb)) continue;
     const had = tileOf(tx.world, spaceId, i, j), dated = years.map((y) => ({ ...y, d: tileOf(tx.world, y.space, i, j) })).filter((y) => y.d);
     if (!make && !had && !dated.length) continue;
-    const fresh = make?.(ca, ra, cb - ca + 1, rb - ra + 1) ?? null, own = had ?? new Float32Array(T * T).fill(g.base);
+    const fresh = make?.(origin[0] + ca * g.cell, origin[1] - ra * g.cell, g.cell, cb - ca + 1, rb - ra + 1) ?? null, own = had ?? new Float32Array(T * T).fill(g.base);
     for (let r = ra; r <= rb; r++) for (let c = ca; c <= cb; c++) {
       if (near.some((k) => c >= k[0] && c <= k[2] && r >= k[1] && r <= k[3])) continue;
       const v = fresh ? fresh[(r - ra) * (cb - ca + 1) + c - ca] : g.base, q = (r - j * T) * T + c - i * T;

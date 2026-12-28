@@ -6,6 +6,7 @@ import { World, Tx } from '../world-model/world.ts';
 import type { FlatTileRow, RowDiff } from '../world-model/schema.ts';
 import { FLAT_TILE, flatOf, groundGrid, yearShown, type FlatGround, type FlatSettings, type GroundGrid } from './flat.ts';
 import { coarseField, surfaceField } from './flat-surface.ts';
+import { keptHeightAt } from './flat-grown.ts';
 import { fbm, ridged } from './flat-noise.ts';
 import { beginFit, endFit, fitHold, fitReach, fitTo, type CellBox, type Fit } from './flat-fit.ts';
 export { noise, fbm } from './flat-noise.ts';
@@ -299,6 +300,7 @@ export const planX = (hs: Heights, c: number) => hs.x0 + (c + 0.5) * hs.cell;
 export const planY = (hs: Heights, r: number) => hs.y0 - (r + 0.5) * hs.cell;
 /** The height at a place (bilinear), metres. */
 export function heightAt(hs: Heights, x: number, y: number): number {
+  if (hs.kept) return keptHeightAt(hs, x, y);
   const fx = Math.max(0, Math.min(hs.cols - 1, cellX(hs, x))), fy = Math.max(0, Math.min(hs.rows - 1, cellY(hs, y)));
   const c = Math.min(hs.cols - 2, Math.floor(fx)), r = Math.min(hs.rows - 2, Math.floor(fy)), u = fx - c, v = fy - r, n = hs.cols;
   const a = hs.h[r * n + c], b = hs.h[r * n + c + 1], d = hs.h[(r + 1) * n + c], e = hs.h[(r + 1) * n + c + 1];

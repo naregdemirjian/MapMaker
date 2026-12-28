@@ -307,7 +307,7 @@ export function groundGrid(f: Pick<FlatSettings, 'width' | 'height' | 'at'>, g: 
 }
 /** The cells of the lattice under a frame, and two more each way where there is ground: so the ground inside a smaller frame is joined at its edge as it was before, to the ground now outside. */
 export function groundCells(f: Pick<FlatSettings, 'width' | 'height' | 'at'>, g: { cell: number; origin: [number, number]; known?: CellRect[] }): CellRect {
-  const [w, s, e, n] = frameOf(f), { cell, origin: [ox, oy] } = g, k = g.known ?? [], PAD = 2;
+  const [w, s, e, n] = frameOf(f), { cell, origin: [ox, oy] } = g, k = g.known ?? [], PAD = 6;
   // (A millionth of a cell of play: sums of round lengths are not quite round.)
   const c0 = Math.floor((w - ox) / cell + 1e-6), r0 = Math.floor((oy - n) / cell + 1e-6), c1 = Math.max(c0 + 1, Math.ceil((e - ox) / cell - 1e-6) - 1), r1 = Math.max(r0 + 1, Math.ceil((oy - s) / cell - 1e-6) - 1);
   return [Math.max(c0 - PAD, Math.min(c0, ...k.map((q) => q[0]))), Math.max(r0 - PAD, Math.min(r0, ...k.map((q) => q[1]))), Math.min(c1 + PAD, Math.max(c1, ...k.map((q) => q[2]))), Math.min(r1 + PAD, Math.max(r1, ...k.map((q) => q[3])))];
