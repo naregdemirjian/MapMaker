@@ -786,6 +786,7 @@ try {
     const ready = () => until('the main roads laid', () => page.getByTestId('town-sketch').innerText(), (v) => /quarters? to build/.test(v), 30000);
     const built = () => until('all of it built', () => page.getByTestId('town-build').innerText().catch(() => ''), (v) => /All built/.test(v), 60000);
     const outside = (q: string) => page.evaluate((k) => { const m = (window as any).__mapmaker, s = m.store, l: string[] = []; m.bench.flat.eachThing(s.world, s.spaceId, (t: any) => { if (t.props.q !== k) l.push(JSON.stringify([t.kind, t.props, t.geom])); }); return l.sort().join('\n'); }, q);
+    await page.getByTestId('town-hand-city').click();
     await page.getByTestId('town-size').fill('150');
     await drag(-1200, 0, 1200, 0);
     await page.getByTestId('town-mains').selectOption('rings');

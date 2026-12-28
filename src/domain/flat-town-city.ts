@@ -193,6 +193,8 @@ class Shore {
 const r2 = (v: number) => Math.round(v * 100) / 100 + 0;
 /** How far from the water's edge the road along it runs, metres. */
 const SHORE_ROAD = 60;
+/** Two bridges land at least so far from each other, metres. */
+const BRIDGES_APART = 150;
 /** The steepest a main road is laid where a way round is to be found (as `flat-town.ts` has it). */
 const STEEP = 0.08;
 
@@ -353,6 +355,26 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
       }
       if (any) { net = netOf(B.list, { reach: 1 }); yield out; }
     }
+    // Of two bridges that land on one spot, or cross, one is laid: the user's own, then the wider, then the shorter.
+    if (shore.any) {
+      const spans: Array<{ k: number; geom: number[]; stays: boolean; width: number; len: number }> = [], over = (x: number, y: number) => (shore.at(x, y) < shoreAt && wet(x, y) ? 1 : 0);
+      B.list.forEach((b, k) => { const l = lines[b.line]; if (l && !b.outline) for (const r of runsOf(b.geom, 8, 0, over)) if (r.said && lineLen(r.geom) > 40) spans.push({ k, geom: r.geom, stays: !l.pk || !!l.id, width: l.width, len: lineLen(r.geom) }); });
+      spans.sort((a, b) => Number(b.stays) - Number(a.stays) || b.width - a.width || a.len - b.len);
+      const ends = (g: number[]) => [[g[0], g[1]], [g[g.length - 2], g[g.length - 1]]], side = (a: number[], b: number[], p: number[]) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+      const stay: typeof spans = [], gone = new Map<number, number[][]>();
+      for (const s of spans) {
+        const [a, b] = ends(s.geom);
+        const twin = !s.stays && stay.some((t) => { const [c, d] = ends(t.geom); return [a, b].some((p) => [c, d].some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < BRIDGES_APART)) || (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0); });
+        if (twin) (gone.get(s.k) ?? gone.set(s.k, []).get(s.k)!).push([a[0], a[1]]); else stay.push(s);
+      }
+      for (const [k, at] of gone) {
+        const b = B.list[k], pieces: number[][] = [[]];
+        for (const r of runsOf(b.geom, 8, 0, over)) { if (r.said && at.some((p) => p[0] === r.geom[0] && p[1] === r.geom[1])) pieces.push([]); else { const last = pieces[pieces.length - 1]; last.push(...(last.length ? r.geom.slice(2) : r.geom)); } }
+        B.list[k] = { geom: [], line: -1 };
+        for (const geom of pieces) if (geom.length >= 4) B.add({ geom, line: b.line });
+      }
+      if (gone.size) { net = netOf(B.list, { reach: 1 }); yield out; }
+    }
     // Every ring of roads is tied to the rest: one that stands alone gets two streets out.
     for (let round = 0; round < 4; round++) {
       const up = net.junctions.map((_, i) => i), root = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
@@ -435,6 +457,12 @@ const latticeAsk = (ask: CityAsk, ring: number[], every: number, lines: readonly
 /** A road over the real ground: where it would be too steep, or go lengthwise through water, the cheapest way from before to after. */
 function overGround(ask: CityAsk, wet: (x: number, y: number) => boolean): (line: number[]) => number[] {
   const hs = ask.hs, ground: ConnectGround = { hs, wet, built: () => false, bounds: ask.bounds };
+  // (A bridge is straight, from bank to bank.)
+  const straight = (g: number[]): number[] => {
+    const res: number[] = [];
+    for (const { said, geom: k } of runsOf(g, 8, 0, (x, y) => (wet(x, y) ? 1 : 0))) { const p = said && lineLen(k) <= 600 ? [...k.slice(0, 2), ...k.slice(-2)] : k; for (let i = res.length ? 2 : 0; i < p.length; i++) res.push(p[i]); }
+    return res;
+  };
   return (line) => {
     if (!hs) return line;
     const st = Math.max(20, 0.8 * hs.cell), pts: number[] = [];
@@ -445,7 +473,7 @@ function overGround(ask: CityAsk, wet: (x: number, y: number) => boolean): (line
     const m = Math.max(1, Math.round(50 / st));
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - m), b = Math.min(n - 1, i + m), L = Math.hypot(pts[2 * b] - pts[2 * a], pts[2 * b + 1] - pts[2 * a + 1]) || 1; if (!w[a] && !w[b] && Math.abs(h[b] - h[a]) / L > 1.35 * STEEP) bad[i] = 1; }
     for (let i = 0; i < n; i++) if (w[i]) { let j = i; while (j < n && w[j]) j++; if ((j - i) * st > 420) bad.fill(1, i, j); i = j; }
-    if (!bad.includes(1)) return line;
+    if (!bad.includes(1)) return w.includes(1) ? straight(line) : line;
     // (Steep places closer than 300 m are one; from 200 m before to 200 m after, no longer than 3 km a piece.)
     const gap = Math.round(300 / st), pad = Math.round(200 / st), most = Math.max(4, Math.round(3000 / st)), res: number[] = [];
     let at = 0;
@@ -453,8 +481,8 @@ function overGround(ask: CityAsk, wet: (x: number, y: number) => boolean): (line
       if (!bad[i]) continue;
       let j = i, last = i;
       while (j < n && j - last <= gap) { if (bad[j]) last = j; j++; }
-      const a = Math.max(at, i - pad);
-      let b = Math.min(n - 1, last + pad);
+      let a = Math.max(at, i - pad), b = Math.min(n - 1, last + pad);
+      while (a > at && w[a]) a--;
       while (b < n - 1 && w[b]) b++;
       if (b - a < 2) continue;
       const k = Math.max(1, Math.ceil((b - a) / most)), stops = [a];
@@ -469,7 +497,7 @@ function overGround(ask: CityAsk, wet: (x: number, y: number) => boolean): (line
       at = b; i = b;
     }
     for (let q = at; q < n; q++) res.push(pts[2 * q], pts[2 * q + 1]);
-    return eased(res);
+    return straight(eased(res));
   };
 }
 /** A city's frame in one go. */
