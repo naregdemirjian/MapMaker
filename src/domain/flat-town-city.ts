@@ -340,14 +340,14 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
     yield out;
     let net = netOf(B.list, { reach: 1 });
     yield out;
-    // What is left too large between them gets main streets of its own.
-    if (whole && ask.mains !== 'none') {
+    // What is left too large between them gets main streets of its own (with no main roads asked for: ordinary streets).
+    if (whole && (ask.mains !== 'none' || ringsArea(ask.rings) > TOWN_AT_ONCE)) {
       let any = false;
       const every = Math.max(1000, Math.min(2000, ask.layout ? apart : ask.every));
       for (const b of net.blocks) {
         const mid = ringCentre(b.ring);
         if (b.area < QUARTER_MOST || (laid && inRings(laid, mid[0], mid[1])) || kept(mid[0], mid[1])) continue;
-        for (const l of mainLattice(latticeAsk(ask, b.ring, every, lines, 'road'))) lay(l.geom, 'road');
+        for (const l of mainLattice(latticeAsk(ask, b.ring, every, lines, 'road'))) lay(l.geom, ask.mains === 'none' ? 'street' : 'road');
         any = true;
         yield out;
       }
