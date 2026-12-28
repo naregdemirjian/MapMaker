@@ -4,7 +4,7 @@
 // downhill, lakes that fill to a level.
 import { World, Tx } from '../world-model/world.ts';
 import type { FlatTileRow, RowDiff } from '../world-model/schema.ts';
-import { FLAT_TILE, flatOf, groundGrid, yearShown, type FlatGround, type FlatSettings, type GroundGrid } from './flat.ts';
+import { FLAT_TILE, flatOf, groundGrid, yearShown, type CellRect, type FlatGround, type FlatSettings, type GroundGrid } from './flat.ts';
 import { worldSettings } from '../world-model/world-settings.ts';
 import { coarseField, surfaceField } from './flat-surface.ts';
 import { keptHeightAt } from './flat-grown.ts';
@@ -175,6 +175,12 @@ export function heightsOf(world: World, spaceId: string, year: number | null = y
   extent(hs);
   m.set(spaceId, hs);
   return hs;
+}
+/** (D8066) The map's own ground, without its years, over any cells of its lattice, in the frame or not: for what goes on with it where it lies outside. */
+export function heightsIn(world: World, spaceId: string, [c0, r0, c1, r1]: CellRect): Heights {
+  const g = flatOf(world.get('map_space', spaceId))!.ground!, [ox, oy] = g.origin!, cols = c1 - c0 + 1, rows = r1 - r0 + 1, grid: GroundGrid = { cols, rows, c0, r0, x0: ox + c0 * g.cell, y0: oy - r0 * g.cell }, h = new Float32Array(cols * rows).fill(g.base), finer = fineOf(world, spaceId);
+  for (const t of world.rows('flat_tile')) if (t.space_id === spaceId) lay(h, grid, t);
+  return { ...grid, cell: g.cell, h, key: `${spaceId}|${world.tableRevision('flat_tile')}|cells ${c0},${r0},${c1},${r1}`, min: 0, max: 0, year: null, ...(g.finer?.length ? { kept: g.finer.map((q) => ({ f: q, tiles: finer?.get(q) ?? new Map<string, Float32Array>() })) } : {}) };
 }
 function extent(hs: Heights) { let lo = Infinity, hi = -Infinity; for (const v of hs.h) { if (v < lo) lo = v; if (v > hi) hi = v; } hs.min = lo; hs.max = hi; }
 

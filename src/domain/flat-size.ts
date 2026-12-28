@@ -21,7 +21,7 @@ const RAD = Math.PI / 180;
 /** The most a flat map can be across, and the least, metres. */
 export const MOST_ACROSS = 5_000_000, LEAST_ACROSS = 10;
 /** The most cells the ground is kept in: a map grown past them gets larger ones, and keeps what was made as fine as it was (D8066). */
-export const MOST_CELLS = 4_000_000;
+export const MOST_CELLS = 2_500_000;
 
 /** A frame in plan metres: [west, south, east, north]. */
 export type Frame = [number, number, number, number];

@@ -4,7 +4,7 @@
 // larger ones. The surface drawn from near is then the one drawn before, and a height read at a place (`keptHeightAt`)
 // the one read before: a house stays on its hilltop. The layers are those of the worked ground (D8017), read alike.
 import type { Tx } from '../world-model/world.ts';
-import { fineSpace, heightsOf, keepTile, tileOf, workedF, yearSpaces, type Heights } from './flat-ground.ts';
+import { fineSpace, heightsIn, keepTile, tileOf, workedF, yearSpaces, type Heights } from './flat-ground.ts';
 import { coarseField, surfaceField } from './flat-surface.ts';
 import { FLAT_TILE, groundCells, groundGrid, type CellRect, type FlatGround, type FlatSettings } from './flat.ts';
 
@@ -117,13 +117,19 @@ export function growCells(tx: Tx, spaceId: string, was: FlatSettings, now: Pick<
   // Each finer layer at most eight times finer than the one before.
   const steps: number[] = [];
   for (let left = k, f = 1; left > 1;) { const by = Math.min(8, left); f *= by; left /= by; steps.push(f); }
-  // What is made finely: all that was made, and a stretch round it.
-  const band = Math.max(100, 4 * k), parts: CellRect[] = known.map(([a, b, c, d]) => [Math.floor((a - band) / k) * k, Math.floor((b - band) / k) * k, Math.ceil((c + 1 + band) / k) * k - 1, Math.ceil((d + 1 + band) / k) * k - 1]);
+  // What is made finely: all that was made, and a stretch round it as far as the frame goes (beyond it nothing is made).
+  const band = Math.max(100, 4 * k), whole = ([a, b, c, d]: CellRect): CellRect => [Math.floor(a / k) * k, Math.floor(b / k) * k, Math.ceil((c + 1) / k) * k - 1, Math.ceil((d + 1) / k) * k - 1], F = groundCells(now, { cell: g.cell, origin }), parts: CellRect[] = [];
+  for (const [a, b, c, d] of known) {
+    parts.push(whole([a, b, c, d]));
+    const round: CellRect = [Math.max(F[0], a - band), Math.max(F[1], b - band), Math.min(F[2], c + band), Math.min(F[3], d + band)];
+    if (round[0] <= round[2] && round[1] <= round[3]) parts.push(whole(round));
+  }
   const inParts = (c: number, r: number) => { for (const p of parts) if (c >= p[0] && c <= p[2] && r >= p[1] && r <= p[3]) return true; return false; };
   const isKnown = (c: number, r: number) => { for (const p of known) if (c >= p[0] && c <= p[2] && r >= p[1] && r <= p[3]) return true; return false; };
   const away = (c: number, r: number) => { let d = Infinity; for (const p of known) d = Math.min(d, Math.hypot(Math.max(0, p[0] - c, c - p[2]), Math.max(0, p[1] - r, r - p[3]))); return d; };
   // The ground as it is, read before any of it is written anew.
-  const before = g.finer?.length ? heightsOf(world, spaceId, null)! : null;
+  const about = (rects: CellRect[], by: number): CellRect => [Math.min(...rects.map((q) => q[0])) - by, Math.min(...rects.map((q) => q[1])) - by, Math.max(...rects.map((q) => q[2])) + by, Math.max(...rects.map((q) => q[3])) + by];
+  const before = g.finer?.length ? heightsIn(world, spaceId, about(known, T)) : null;
   const own = new Map<string, Float32Array>(), old = world.all('flat_tile').filter((t) => t.space_id === spaceId);
   for (const t of old) own.set(`${t.i}:${t.j}`, tileOf(world, spaceId, t.i, t.j)!);
   const fine = new Map<string, Float32Array>();
@@ -195,8 +201,10 @@ export function growCells(tx: Tx, spaceId: string, was: FlatSettings, now: Pick<
   return {
     ground: { ...g, cell, origin, known: [frame, ...larger], finer },
     finish: () => {
+      // (The heights under all of it, also where it lies outside the frame: what the frame alone holds ends at its edge.)
+      const under = () => heightsIn(world, spaceId, about(larger, T));
       for (const f of steps) {
-        const q = k / f, hs = heightsOf(world, spaceId, null)!, seen = new Set<string>();
+        const q = k / f, hs = under(), seen = new Set<string>();
         for (const p of parts) for (let j = Math.floor(p[1] / q / T); j <= Math.floor(p[3] / q / T); j++) for (let i = Math.floor(p[0] / q / T); i <= Math.floor(p[2] / q / T); i++) {
           if (seen.has(`${i}:${j}`)) continue;
           seen.add(`${i}:${j}`);
@@ -214,7 +222,7 @@ export function growCells(tx: Tx, spaceId: string, was: FlatSettings, now: Pick<
       }
       // The layers kept before say what they have more than the surface under them, and that is now another by a hair: the same heights again.
       for (const l of before?.kept ?? []) {
-        const hs = heightsOf(world, spaceId, null)!;
+        const hs = under();
         for (const [key, had] of l.tiles) {
           const [i, j] = key.split(':').map(Number), a = plainCells(before!, l.f, i * T, j * T, T, T), b = plainCells(hs, l.f * k, i * T, j * T, T, T);
           keepTile(tx, fineSpace(spaceId, l.f * k), i, j, had.map((v, o) => v + a[o] - b[o]));

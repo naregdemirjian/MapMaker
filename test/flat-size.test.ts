@@ -129,6 +129,30 @@ test('grown past what its cells can hold: the cells become larger, the ground ma
   assert.ok(kept(w) === tiles, 'four Undos bring back the ground as it was');
 });
 
+test('grown past its cells one side at a time: the same land as grown at once, no ground beyond the frame, the land outside a small frame as it was', () => {
+  const make = () => { const w = new World(); cmd.seedProject(w, 'Flat'); return { w, id: createFlatStart(w, { name: 'Hills', width: 6000, height: 4000 }, 'landscape', 7).result }; };
+  const a = make(), b = make(), high = (m: { w: World; id: string }, x: number, y: number) => heightAt(heightsOf(m.w, m.id)!, x, y);
+  // The width typed first, then the height.
+  resizeFlat(a.w, a.id, [-9000, -2000, 9000, 2000], { land: 'same' });
+  assert.ok(f(a.w, a.id).ground!.finer, 'its cells are larger');
+  assert.deepEqual(outsideOf(a.w, a.id), { things: 0, land: false }, 'nothing was made beyond the frame');
+  resizeFlat(a.w, a.id, [-9000, -8000, 9000, 8000], { land: 'same' });
+  assert.deepEqual(outsideOf(a.w, a.id), { things: 0, land: false });
+  resizeFlat(b.w, b.id, [-9000, -8000, 9000, 8000], { land: 'same' });
+  let most = 0;
+  for (let x = -3400; x <= 3400; x += 85) for (let y = 1900; y <= 3000; y += 55) for (const q of [y, -y]) most = Math.max(most, Math.abs(high(a, x, q) - high(b, x, q)));
+  assert.ok(most < 3, `past the old edge the same land either way (within ${most.toFixed(1)} m)`);
+  // A frame made small, then long and thin past its cells, then large: the land that lay outside all the while.
+  const { w, id } = make(), places: Array<[number, number]> = [];
+  for (let x = -2900; x <= 2900; x += 145) for (let y = -1900; y <= 1900; y += 95) places.push([x, y]);
+  const read = () => { const hs = heightsOf(w, id)!; return places.map(([x, y]) => heightAt(hs, x, y)); }, first = read();
+  resizeFlat(w, id, [-1000, -500, 1000, 500]);
+  resizeFlat(w, id, [-20000, -1000, 20000, 1000]);
+  assert.ok(f(w, id).ground!.finer, 'its cells are larger');
+  resizeFlat(w, id, [-20000, -20000, 20000, 20000]);
+  same(read(), first, 0.002, 'the first land');
+});
+
 test('the ground of years and the ground worked from near go with a map that grows past its cells', () => {
   const { w, id } = map(6000, 6000), at = (year: number | null, x: number, y: number) => heightAt(heightsOf(w, id, year)!, x, y);
   sculptGround(w, id, { brush: 'raise', radius: 600, strength: 30, points: [[-1500, -1500]], from: 1900 });
