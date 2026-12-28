@@ -8,7 +8,7 @@
 // What is worked out here is asked for in plain numbers and texts (`CityAsk`), so that it can be done on a side
 // thread as well; `cityAsk` reads them from the map.
 import type { World } from '../world-model/world.ts';
-import { flatOf, seaNow, thingsOf, type Thing } from './flat.ts';
+import { flatOf, frameOf, seaNow, thingsOf, type Thing } from './flat.ts';
 import { chunkThings, chunksIn } from './flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { contourLines, heightAt, heightsOf, simplify, smoothLine, type Heights } from './flat-ground.ts';
@@ -20,8 +20,8 @@ import { netOf } from './flat-net.ts';
 import { clipLine, mainLattice, mainsFrom, type TownAsk, type TownGround, type TownLine, type TownNumbers } from './flat-town.ts';
 import { inRings, partTown, REST, ringsArea, ringsBox, type Rings } from './flat-town-parts.ts';
 import type { Recipe } from './flat-fill.ts';
-import { paintOf, type Paint } from './flat-paint.ts';
-import { centrePart, endOn, flipped, FRAME, hash, hashNumber, joinFor, lineLen, Lines, mainsKey, markOf, runsOf, townById, wishNow, wishOf, type CityLayout, type Town } from './flat-town-plan.ts';
+import type { Paint } from './flat-paint.ts';
+import { centrePart, endOn, FRAME, hash, hashNumber, joinFor, lineLen, Lines, mainsKey, markOf, runsOf, wishNow, wishOf, type CityLayout, type Town } from './flat-town-plan.ts';
 
 /** Past this much ground a city without a layout is built in quarters too (up to it: in one go, as ever), m². */
 export const TOWN_AT_ONCE = 200e6;
@@ -111,7 +111,7 @@ export function cityAsk(world: World, spaceId: string, t: Town, o: { anew?: bool
   for (const c of ['main', 'road', 'street', 'lane', 'path']) widths[c] = roadClass(c).width;
   const ask: CityAsk = {
     id: t.id, rings: t.rings, clear: t.clear, parts: t.parts.map((p) => ({ id: p.id, rings: p.rings })), wishes, mains: t.mains, layout: t.mains === 'layout' ? t.layout ?? null : null, every: t.every, edge: t.edge, centre: layoutMiddle(t),
-    hs: f.ground ? heightsOf(world, spaceId) : null, sea: f.ground ? seaNow(f.ground) : 0, lakes: [], rivers: [], bounds: [-f.width / 2, -f.height / 2, f.width / 2, f.height / 2],
+    hs: f.ground ? heightsOf(world, spaceId) : null, sea: f.ground ? seaNow(f.ground) : 0, lakes: [], rivers: [], bounds: frameOf(f),
     lines: [], widths, tall: [...tall], laid: anew ? null : o.laid ?? { rings: t.rings, parts: t.parts.map((p) => ({ id: p.id, rings: p.rings })) },
   };
   const near = (b: BBox) => b[0] <= wide[2] && b[2] >= wide[0] && b[1] <= wide[3] && b[3] >= wide[1];
@@ -517,4 +517,3 @@ export function foreignIn(world: World, spaceId: string, town: string, b: BBox):
   }
   return out;
 }
-export { flipped, paintOf, townById };
