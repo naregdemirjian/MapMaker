@@ -4,7 +4,7 @@
 // behind it; and the dust, from above, is looked up for every pixel where its ray goes through that layer. From the side,
 // where a ray lies long in the layer, it goes step by step, and the finer pieces are read from one flat map.
 import { THREADS } from './galaxy6-lifted.ts';
-import { changed, KNOTS } from './galaxy6-live-glsl.ts';
+import { changed, KNOTS, NOUGHT } from './galaxy6-live-glsl.ts';
 import { WISPS } from './galaxy6-wisps.ts';
 import { PHOTO_HEAD, RAYS_FS, SPACE } from './galaxy6-photo-glsl.ts';
 
@@ -43,14 +43,16 @@ const BARE = `Sheet made(vec2 p, float h) {
   return Sheet(0.0, b.x, b.y, 0.0, b.x, b.y AND(0.0, 0.0));
 }
 Sheet dusty(vec2 p, float h) {`;
+/** Where in the dust's layer a step lies (from 0, before it, to 1, behind it), and what light it brings, added up as it is, by that and by its square. */
+const PLACED = (light: string): string => `{ vec3 J = ${light}; float S = 0.70710678 / max(0.5 * (a.s2 + g.s2), 1e-3), c0 = 0.5 - 0.5 * on * area(e2 * S), c1 = 0.5 - 0.5 * on * area(f2 * S); m0 += J; m1 += J * (0.5 * (c0 + c1)); m2 += J * ((c0 * c0 + c0 * c1 + c1 * c1) / 3.0); }`;
 /**
  * The smooth light alone, all the galaxy's but the pink clouds', as if there were no dust: how much of it a ray meets; that by where in the dust's layer it lies (from 0, before it, to 1, behind it: so much of
  * the layer's own dust is before it), and by the square of that.
  */
-export const SMOOTH_FS = changed(RAYS_FS, ['layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;', 'layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_first; layout(location = 2) out vec4 o_second; uniform float u_long;'], ['Sheet made(vec2 p, float h) {', BARE], LONGER,
-  ['o_light = vec4(0.0); o_through = vec4(1.0);', 'o_light = o_first = o_second = vec4(0.0); vec3 m1 = vec3(0.0), m2 = vec3(0.0);'], ['  float b = dot(o, d), c = b * b', '  float on = d.z < 0.0 ? 1.0 : -1.0, b = dot(o, d), c = b * b'],
+export const SMOOTH_FS = changed(RAYS_FS, ['layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;', 'layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_first; layout(location = 2) out vec4 o_second; uniform float u_long;'], ['  float lot = fract(float(h & 0xffffu) / 65536.0 + u_shift);', '  const float lot = 0.5;'], ['Sheet made(vec2 p, float h) {', BARE], LONGER,
+  ['o_light = vec4(0.0); o_through = vec4(1.0);', 'o_light = o_first = o_second = vec4(0.0); vec3 m0 = vec3(0.0), m1 = m0, m2 = m0;'], ['  float b = dot(o, d), c = b * b', '  float on = d.z < 0.0 ? 1.0 : -1.0, b = dot(o, d), c = b * b'],
   ['    L += W * j;', '    vec3 had = L + Y; L += W * j;'],
-  ['    T = k0; t += ds; p = q;', '    { vec3 J = L + Y - had; float S = 0.70710678 / max(0.5 * (a.s2 + g.s2), 1e-3), c0 = 0.5 - 0.5 * on * area(e2 * S), c1 = 0.5 - 0.5 * on * area(f2 * S); m1 += J * (0.5 * (c0 + c1)); m2 += J * ((c0 * c0 + c0 * c1 + c1 * c1) / 3.0); }\n    T = k0; t += ds; p = q;'],
+  ['    T = k0; t += ds; p = q;', '    ' + PLACED('L + Y - had') + '\n    T = k0; t += ds; p = q;'],
   ['  L += T * ((0.5 - b0)', '  vec3 last = L; L += T * ((0.5 - b0)'], ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);', '#ifdef OWN\n  m1 += L - last; m2 += L - last;\n#endif\n  o_light = vec4(L + Y, 1.0); o_first = vec4(m1, 1.0); o_second = vec4(m2, 1.0);'],
 );
 
@@ -60,12 +62,11 @@ vec3 parts_(vec3 x) { return mix((1.0 - exp(-x)) / max(x, vec3(1e-4)), 1.0 - 0.5
 vec3 seen(vec3 m0, vec3 m1, vec3 m2, vec3 x) { vec3 jm = 6.0 * (m1 - m2), jb = 3.0 * m2 - 2.0 * m1; return max(m0 - jm - jb + jm * parts_(x) + jb * exp(-x), 0.0); }
 `;
 /**
- * From above, every pixel: where its ray goes through the dust's layer, how much dust and glow it meets there (FINE: so many looks at the finer pieces along its way through them, BROAD: at the broad part's
- * wisps, at so many heights in the layer); and what the few rays saw of the smooth light, through that. u_few: the place of the first of them, how far apart they are.
+ * Where the ray of a pixel goes through the dust's layer, and how much dust and glow it meets there: three looks at the finer pieces along its way through them, five at the broad part's wisps, each at a height with
+ * as much of the layer over it as the last had under it.
  */
-export const FACE_FS = (fine: 1 | 2 | 3, broad: 3 | 5, spread = 0.35): string => `${PHOTO_HEAD}
-layout(location = 0) out vec4 o; layout(location = 1) out vec4 o_through;
-uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target, u_dust, u_rose, u_salmon; uniform float u_focal, u_scale; uniform sampler2D u_m0, u_m1, u_m2; uniform vec4 u_few;
+const COLUMNS = (looks: 3 | 5): string => `
+uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target, u_dust, u_rose, u_salmon; uniform float u_focal, u_scale;
 #define GLOWS
 ${SPACE}${SEEN}
 // a height and a depth as the bent edges have them
@@ -86,37 +87,85 @@ vec4 wideAt(vec2 p) { vec4 b = textureLod(u_gas, onMap(p), 0.0); b.yz = rides(p,
 vec2 finest(vec2 p) { return textureLod(u_gas, onMap(p), 0.0).xw; }
 #define stands(p) wideAt(p).yz
 #endif
-void main() {
-  vec2 px = gl_FragCoord.xy - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = normalize(u_forward * u_focal + v), s = u_target + v * u_scale;
-  vec2 k = ((gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_m0, 0)); vec3 m0 = textureLod(u_m0, k, 0.0).rgb; o = vec4(m0, 0.0); o_through = vec4(1.0);
-  float z = 1.0 / d.z, t = -s.z * z, one = abs(z); vec2 p = s.xy + t * d.xy; t += plane(p) * z; p = s.xy + t * d.xy; if (off(p)) return;
-  vec4 b = wideAt(p); t = (b.y - s.z) * z; p = s.xy + t * d.xy; vec2 way = one * d.xy; vec2 all = vec2(0.0);
+// (nought: it goes past all of it); deep: how deep the layer is there
+vec2 columns(vec2 at, out float deep) {
+  vec2 px = at - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = normalize(u_forward * u_focal + v), s = u_target + v * u_scale;
+  float z = 1.0 / d.z, one = abs(z), t = -s.z * z; vec2 p = s.xy + t * d.xy; deep = 1.0; for (int i = 0; i < 2; i++) { t = (plane(p) - s.z) * z; p = s.xy + t * d.xy; } if (off(p)) return vec2(0.0);
+  vec4 b = wideAt(p); t = (b.y - s.z) * z; p = s.xy + t * d.xy; vec2 way = one * d.xy, all = vec2(0.0); deep = b.z;
 #ifdef CLOSE
-  { float up = d.z < 0.0 ? -1.0 : 1.0;
-    ${broad === 3 ? 'for (int i = -1; i < 2; i++) { float u = float(i); vec2 q = p + b.z * u * way; all += wispAt(q, up * u); } all *= b.xw / 3.0;' : 'for (int i = -2; i < 3; i++) { float u = i == 0 ? 0.0 : i * i == 1 ? 0.5244 * float(i) : 0.65 * float(i); vec2 q = p + b.z * u * way; all += textureLod(u_wide, onMap(q), 0.0).xw * wispAt(q, up * u); } all *= 0.2;'} }
+  { float up = d.z < 0.0 ? -1.0 : 1.0; for (int i = -2; i < 3; i++) { float u = i == 0 ? 0.0 : i * i == 1 ? 0.5244 * float(i) : 0.65 * float(i); vec2 q = p + b.z * u * way; all += textureLod(u_wide, onMap(q), 0.0).xw * wispAt(q, up * u); } all *= 0.2; }
 #endif
   // (its looks lie as far apart as the ray is long in the threads' layer, and no less than one pixel reaches along the disc)
-  { vec2 f = stands(p), q = s.xy + (f.x - s.z) * z * d.xy; ${fine === 1 ? 'all += finest(q);' : `way *= length(vec2(${fine === 2 ? '0.8' : '1.1'} * f.y, ${fine === 2 ? spread.toFixed(3) : (1.2 * spread).toFixed(3)} * u_least)); all += ${fine === 2 ? '0.5 * (finest(q - way) + finest(q + way))' : '(finest(q - way) + finest(q) + finest(q + way)) / 3.0'};`} }
-  float g = max(all.y, 0.0), dense = 0.395 * g / max(b.z, 1e-3); vec3 x = max(all.x * one, 0.0) * u_dust;
-  o.rgb = seen(m0, textureLod(u_m1, k, 0.0).rgb, textureLod(u_m2, k, 0.0).rgb, x) + g * one * mix(u_rose, u_salmon, dense / (dense + 25.0)) * parts_(x); o_through = vec4(exp(-x), 1.0);
-}`;
-
-/** The light of rays some pixels apart, read smoothly between them (Catmull and Rom's curve through four by four of them, by five looks). */
-export const BETWEEN_FS = `${PHOTO_HEAD}
-uniform sampler2D u_light; uniform vec4 u_few; out vec4 o;
+  { vec2 f = stands(p), q = s.xy + (f.x - s.z) * z * d.xy; way *= length(vec2(f.y, 0.38 * u_least)); all += ${looks === 3 ? '(finest(q - 1.1 * way) + finest(q) + finest(q + 1.1 * way)) / 3.0' : '0.2 * (finest(q - 1.3 * way) + finest(q - 0.5244 * way) + finest(q) + finest(q + 0.5244 * way) + finest(q + 1.3 * way))'}; }
+  return max(all, 0.0) * one;
+}
+// what is seen of the smooth light and of the glowing gas through so much dust
+vec3 faced(vec2 c, float deep, vec3 x, vec3 m0, vec3 m1, vec3 m2, float slant) { float dense = 0.395 * c.y * slant / max(deep, 1e-3); return seen(m0, m1, m2, x) + c.y * mix(u_rose, u_salmon, dense / (dense + 25.0)) * parts_(x); }
+`;
+/** From above, every pixel: what the few rays saw of the smooth light, through the dust it meets, and the glow. u_few: the place of the first of them, how far apart they are. */
+export const FACE_FS = `${PHOTO_HEAD}
+layout(location = 0) out vec4 o; layout(location = 1) out vec4 o_through; uniform sampler2D u_m0, u_m1, u_m2; uniform vec4 u_few;${COLUMNS(3)}
 void main() {
-  vec2 z = vec2(textureSize(u_light, 0)), y = (gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5, c = floor(y - 0.5) + 0.5, f = y - c, a = f * (f * (1.0 - 0.5 * f) - 0.5), d = f * f * (0.5 * f - 0.5), b = f * (0.5 + f * (2.0 - 1.5 * f)), m = 1.0 - a - d, s = 1.0 / z, p = (c - 1.0) * s, q = (c + 2.0) * s, n = (c + b / m) * s;
-  vec4 v = m.x * m.y * textureLod(u_light, n, 0.0) + m.x * a.y * textureLod(u_light, vec2(n.x, p.y), 0.0) + a.x * m.y * textureLod(u_light, vec2(p.x, n.y), 0.0) + d.x * m.y * textureLod(u_light, vec2(q.x, n.y), 0.0) + m.x * d.y * textureLod(u_light, vec2(n.x, q.y), 0.0);
-  o = max(v / (m.x * m.y + m.x * (a.y + d.y) + m.y * (a.x + d.x)), 0.0);
+  vec2 k = ((gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_m0, 0)); float deep; vec2 c = columns(gl_FragCoord.xy, deep); vec3 x = c.x * u_dust;
+  o = vec4(faced(c, deep, x, textureLod(u_m0, k, 0.0).rgb, textureLod(u_m1, k, 0.0).rgb, textureLod(u_m2, k, 0.0).rgb, abs(u_forward.z)), 0.0); o_through = vec4(exp(-x), 1.0);
+}`;
+/**
+ * From aslant and the side the light is gathered by rays through the dust itself; what they are too far apart to show of the finest dust is told as from above, by what each pixel's ray meets of it at the layer. First what
+ * each of the few rays saw more than that tells of it (LESS; its last number: how much of it is told so, u_much at the most, the less the more the two differ); then for every pixel that, read smoothly between them, and
+ * what its own dust tells (MORE), but no light far from all the rays' about it.
+ */
+export const LESS_FS = `${PHOTO_HEAD}
+out vec4 o; uniform sampler2D u_light, u_m0, u_m1, u_m2; uniform float u_much;${COLUMNS(5)}${NOUGHT}
+void main() {
+  ivec2 i = ivec2(gl_FragCoord.xy); vec4 l = texelFetch(u_light, i, 0), m = texelFetch(u_m0, i, 0); if (nought(l) || nought(m)) { o = vec4(0.0); return; } float deep; vec2 c = columns(gl_FragCoord.xy, deep);
+  vec3 f = faced(c, deep, (c.x + m.a) * u_dust, m.rgb, texelFetch(u_m1, i, 0).rgb, texelFetch(u_m2, i, 0).rgb, abs(u_forward.z)), a = min(f, l.rgb) + 1e-5, b = max(f, l.rgb) + 1e-5; float k = min(a.r / b.r, min(a.g / b.g, a.b / b.b)); k *= u_much * k; o = vec4(l.rgb - k * f, k);
+}`;
+/** (Catmull and Rom's curve through four by four of them, by five looks.) */
+const SMOOTHLY = `
+vec4 smoothly(sampler2D from, vec2 y) {
+  vec2 s = 1.0 / vec2(textureSize(from, 0)), c = floor(y - 0.5) + 0.5, f = y - c, a = f * (f * (1.0 - 0.5 * f) - 0.5), d = f * f * (0.5 * f - 0.5), b = f * (0.5 + f * (2.0 - 1.5 * f)), m = 1.0 - a - d, p = (c - 1.0) * s, q = (c + 2.0) * s, n = (c + b / m) * s;
+  vec4 v = m.x * m.y * textureLod(from, n, 0.0) + m.x * a.y * textureLod(from, vec2(n.x, p.y), 0.0) + a.x * m.y * textureLod(from, vec2(p.x, n.y), 0.0) + d.x * m.y * textureLod(from, vec2(q.x, n.y), 0.0) + m.x * d.y * textureLod(from, vec2(n.x, q.y), 0.0);
+  return v / (m.x * m.y + m.x * (a.y + d.y) + m.y * (a.x + d.x));
+}
+`;
+export const MORE_FS = `${PHOTO_HEAD}
+out vec4 o; uniform sampler2D u_light, u_less, u_m0, u_m1, u_m2; uniform vec4 u_few;${COLUMNS(5)}${SMOOTHLY}
+void main() {
+  vec2 y = (gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5, k = y / vec2(textureSize(u_m0, 0)); vec4 m = textureLod(u_m0, k, 0.0); float deep; vec2 c = columns(gl_FragCoord.xy, deep);
+  ivec2 n = textureSize(u_light, 0) - 1, i = ivec2(floor(y - 0.5)); vec3 a = vec3(1e6), b = vec3(0.0); for (int q = 0; q < 4; q++) { vec3 l = texelFetch(u_light, clamp(i + ivec2(q & 1, q >> 1), ivec2(0), n), 0).rgb; a = min(a, l); b = max(b, l); }
+  vec4 l = smoothly(u_less, y); o = vec4(clamp(l.rgb + clamp(l.a, 0.0, 1.0) * faced(c, deep, (c.x + m.a) * u_dust, m.rgb, textureLod(u_m1, k, 0.0).rgb, textureLod(u_m2, k, 0.0).rgb, abs(u_forward.z)), 0.5 * a, 1.6 * b), 0.0);
+}`;
+/** The light of the few rays alone, read smoothly between them. */
+export const BETWEEN_FS = `${PHOTO_HEAD}
+out vec4 o; uniform sampler2D u_light; uniform vec4 u_few;${SMOOTHLY}
+void main() { o = max(smoothly(u_light, (gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5), 0.0); }`;
+
+/**
+ * The stars too faint to be drawn one by one (galaxy6-live-stars.ts, Faint6): what they are more or less than the haze has of them, where the disc lies under each pixel (u_to: to that picture, shares of its sides), what is
+ * behind the dust through as much of it as the frame has there. u_much: how much of it, as the view's pixels grow or shrink.
+ */
+export const FAINT_FS = (side: boolean): string => `${PHOTO_HEAD}
+out vec4 o; uniform sampler2D u_faint, u_mean; uniform mat3 u_to; uniform float u_much; uniform bool u_below;${side ? ' uniform sampler2D u_light; uniform vec4 u_few; uniform vec3 u_dust;' : ' uniform sampler2D u_through;'}${SMOOTHLY}
+vec3 whole(vec2 a) { return vec3(a.x, sqrt(max(a.x, 0.0) * max(a.y, 0.0)), a.y); }
+void main() {
+  vec3 m = u_to * vec3(gl_FragCoord.xy, 1.0); vec2 n = vec2(textureSize(u_faint, 0)), k = m.xy / m.z, y = min(k, 1.0 - k) * n; float in_ = clamp(min(y.x, y.y) / 24.0, 0.0, 1.0); if (!(in_ > 0.0)) discard;
+  vec4 s = smoothly(u_faint, k * n), a = textureLod(u_mean, k, 0.0); if (u_below) { s = s.zwxy; a = a.zwxy; }
+  vec3 T = ${side ? 'exp(-textureLod(u_light, ((gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_light, 0)), 0.0).a * u_dust)' : 'texelFetch(u_through, ivec2(gl_FragCoord.xy), 0).rgb'}; o = vec4((u_much * in_) * (whole(s.xy) - whole(a.xy) + T * (whole(s.zw) - whole(a.zw))), 0.0);
 }`;
 
 /** (THREADS: the raised gas is looked up thread by thread along each step, galaxy6-lifted.ts.) */
 const SHEET = 'struct Sheet { float c, z, s, c2, z2, s2;';
 export const THREADED: readonly [string, string] = [SHEET, `#ifdef THREADS\n${THREADS}#endif\n${SHEET}`];
 export const THREADILY: readonly [string, string] = ['rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));', '\n#ifdef THREADS\n    rho += threads(p, q - p, ds, t, over, A, B, fract(lot + 0.618034 * float(n)));\n#else\n    rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));\n#endif\n'];
-/** From the side: a ray's light (its last number: all the dust on its way), what is left of the light behind it all, and how much dust it had met by four places (KNOTS). It goes as a picture's at rest does, but begins with every ray and in every frame alike, and reads the finer pieces from the flat map. */
-export const LOW_FS = (flat: boolean): string => changed(RAYS_FS, ['layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;', `layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through; layout(location = 2) out vec4 o_before; uniform float u_long;\n${KNOTS}`],
-  ['o_light = vec4(0.0); o_through = vec4(1.0);', 'o_light = vec4(0.0); o_through = vec4(1.0); vec4 before = vec4(0.0); o_before = before;'], ['  for (int n = 0; n < MOST; n++) {', '  vec2 ends; vec4 four = knots(o, d, ends);\n  for (int n = 0; n < MOST; n++) {'],
-  ['    T = k0; t += ds; p = q;', '    before += rho * clamp(four - t, 0.0, ds); T = k0; t += ds; p = q;'], ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0)));', '  Y += max(P, 0.0); o_before = before; o_light = vec4(L + Y, tau);'],
-  THREADED, LONGER, THREADILY,
+/**
+ * (Apple's cards bring no number for a step of the raised gas now and then, D3031: it is left out, or a patch about that ray would be black.)
+ * From the side: a ray's light (its last number: all the dust on its way), what is left of the light behind it all, how much dust it had met by four places (KNOTS); and the smooth light as SMOOTH_FS tells it (its last
+ * number: the dust above the layer). It goes as a picture's at rest does, but begins with every ray and in every frame alike, and reads the finer pieces from the flat map.
+ */
+export const LOW_FS = (flat: boolean): string => changed(RAYS_FS, ['layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;', `layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through; layout(location = 2) out vec4 o_before; layout(location = 3) out vec4 o_m0; layout(location = 4) out vec4 o_m1; layout(location = 5) out vec4 o_m2; uniform float u_long;\n${KNOTS}`],
+  ['o_light = vec4(0.0); o_through = vec4(1.0);', 'o_light = vec4(0.0); o_through = vec4(1.0); vec4 before = vec4(0.0); o_before = o_m0 = o_m1 = o_m2 = before; vec3 m0 = vec3(0.0), m1 = m0, m2 = m0; float high = 0.0;'], ['  for (int n = 0; n < MOST; n++) {', '  float on = d.z < 0.0 ? 1.0 : -1.0; vec2 ends; vec4 four = knots(o, d, ends);\n  for (int n = 0; n < MOST; n++) {'],
+  ['    L += W * j;', '    vec3 had = L + Y; L += W * j;'],
+  ['    T = k0; t += ds; p = q;', `    before += rho * clamp(four - t, 0.0, ds); ${PLACED('(L + Y - had) / max(0.5 * (T + k0), 1e-3)')} T = k0; t += ds; p = q;`], ['  L += T * ((0.5 - b0)', '  vec3 last = L; L += T * ((0.5 - b0)'],
+  ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0)));', '#ifdef OWN\n  { vec3 J = (L - last) / max(T, 1e-3); m0 += J; m1 += J; m2 += J; }\n#endif\n  Y += max(P, 0.0); o_before = before; o_light = vec4(L + Y, tau); o_m0 = vec4(m0, high); o_m1 = vec4(m1, 1.0); o_m2 = vec4(m2, 1.0);\n  if (isnan(dot(o_light, o_light) + dot(before, before) + dot(o_m0, o_m0) + dot(m1, m1) + dot(m2, m2))) { o_light = o_before = o_m0 = o_m1 = o_m2 = vec4(0.0); o_through = vec4(1.0); }'],
+  THREADED, LONGER, [THREADILY[0], `float bare = rho;${THREADILY[1]}if (isnan(rho)) rho = bare; high += (rho - bare) * ds;`],
   ['  float lot = fract(float(h & 0xffffu) / 65536.0 + u_shift);', '  const float lot = 0.5;'], ...(flat ? FLATLY : []));

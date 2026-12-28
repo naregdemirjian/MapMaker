@@ -285,7 +285,7 @@ export function cellsJob(card: Card6, target: Pic | (() => Pic), w: number, h: n
   };
 }
 /** Points without data, added up in a picture. */
-function pointsJob(card: Card6, target: Pic, vs: string, fs: string, units: () => number, values: () => Values, weight = 1): PhotoJob {
+export function pointsJob(card: Card6, target: Pic, vs: string, fs: string, units: () => number, values: () => Values, weight = 1): PhotoJob {
   const gl = card.gl;
   return {
     kind: 'stars', get units() { return units(); }, step: 1, weight, ready: () => card.ahead(vs, fs),

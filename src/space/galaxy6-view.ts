@@ -13,7 +13,7 @@ import { AROUND_PROGRAM } from './galaxy6-around.ts';
 import type { Going6 } from './galaxy6-live-stars.ts';
 import { aroundJobs, deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf, type Left6, longLens, type Look6, palePrograms, perPixel, type PhotoJob, type PhotoKind, photoPrograms, raysJob, showsLifted } from './galaxy6-photo.ts';
 import { SAME_FS, WHOLE_VS } from './galaxy6-photo-glsl.ts';
-import { aheadOf, Live6, liveKind, livePrograms } from './galaxy6-live.ts';
+import { aheadOf, Live6, liveKind, livePrograms, starsOf } from './galaxy6-live.ts';
 import { AIM_MS, costOf, type Pace6, PACES, Pacer6, Way6 } from './galaxy6-live-pace.ts';
 import { allOf, between6, hasAll, netPrograms, Nets6, sameView, within } from './galaxy6-net.ts';
 import { FROM_AFAR, youngShare } from './galaxy6-photo-stars.ts';
@@ -314,7 +314,7 @@ export class View6 {
     const u = this.host.unit, n = e.width * e.height, stars = along(nearer(e), ...QUICK_STARS);
     return ways.find((q) => n * q.scale ** 2 * (u(rays) / q.by ** 2 + TONE_UNITS * u('tone')) + stars * 4 ** -q.fewer * u('stars') + u('sky') < QUICK_MS) ?? ways[ways.length - 1];
   }
-  private settled(now: number): boolean { const g = this.galaxy, w = this.wish; return !!g && g.whole && !g.next && !!w && !this.job && (!this.lists || !!g.now && this.listing(g.now, w)) && this.is?.key === w.key && this.is.samples >= SAMPLES.length && this.is.far >= ALL && this.is.tone === w.tone && this.is.of === g.now && now - this.since >= this.lasts; }
+  private settled(now: number): boolean { const g = this.galaxy, w = this.wish; return !!g && g.whole && !g.next && !!w && !this.job && (!this.lists || !!g.now && this.listing(g.now, w)) && this.is?.key === w.key && this.is.samples >= SAMPLES.length && this.is.far >= ALL && this.is.tone === w.tone && this.is.of === g.now && now - this.since >= this.lasts && !(g.now && this.fainter(g.now, w)); }
 
   /** A slice of the work. What goes wrong is told by the galaxy: it is drawn as before look 6. */
   private work(now: number, held = false): number {
@@ -364,7 +364,9 @@ export class View6 {
     if (this.lists) { const l = this.listed(r, w); if (l) return this.jobOf('lists', w, l.list, l.at); } if (this.solid && !r.h.lifted) { const l = r.lift(); return this.jobOf('lift', w, l.list, l.at); }
     const far = r.far(w.eye), all = is.samples >= SAMPLES.length; if (far > is.far && far >= 2) return this.restJob(r, w, FINISH_MS, all);
     if (far < ALL && (all || !r.whole(w.eye))) { const n = r.nearer(w.eye); if (n) return this.jobOf('near', w, n.list, n.at); is.far = ALL; }
-    return is.samples < SAMPLES.length && g.whole ? this.finerJob(g.now, w) : null;
+    if (is.samples < SAMPLES.length && g.whole) return this.finerJob(g.now, w);
+    // (D3033: last the stars too faint for a moving frame to draw one by one, as this view has them)
+    const l = this.fainter(r, w); return l && this.jobOf('lists', w, l.list, l.at);
   }
 
   private frame(w: number, h: number): Frame6 {
@@ -439,6 +441,8 @@ export class View6 {
   }
   /** (D3031) Its stars in lists: what is still to be done for this view. */
   private listed(r: Ready6, w: Wish6): Going6 | null { return r.faint || !(w.look.stars > 0) ? null : r.lists.next(r.h, r.heldFor(w.eye, perPixel(w.eye), r.h), w.eye); }
+  /** (D3033) Its faintest stars, laid for the frames of the next movement: what is still to be done for this view. */
+  private fainter(r: Ready6, w: Wish6): Going6 | null { const e = w.eye; if (!this.solid || r.faint || !(w.look.stars > 0) || !this.listing(r, w)) return null; const h = r.heldFor(e, perPixel(e), r.h); return r.lists.nextFaint(h, e, w.look, starsOf(r, h, e, w.look, PACES[this.pacer.at]).to); }
   /** Whether the view at rest is to have its stars in lists: for its next movement; or for a card found too slow for that to be judged again, by all there is to draw. */
   private get lists(): boolean { return this.solid || (!this.soft && !this.asked6 && this.pacer.barred && this.pacer.asksIn <= 0); }
   /** Whether a view of it has a list of stars, all of it laid (they are let go of when the map is not looked at for a while). */
