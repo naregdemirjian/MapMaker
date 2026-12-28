@@ -961,8 +961,15 @@ In the four others one corner of 13 to 99 things at the old edge was built again
 way: a strip of 100 things where the new outline ran into the old one in a notch; mended). In the app (`kit/t5.mjs`,
 case `larger`): 4,934 of 4,934 and 5,833 of 5,833 the very same, 0.3 and 0.4 s; before 3,443 of 4,916 and 5,435 of 5,841.
 Tests: `test/flat-town-grow.test.ts`; code: `src/domain/flat-town-grow.ts`; picture: `trials/T5/painted-larger.jpg`.
-**Left**: the street along the old edge follows every wave of the brush; main roads of a layout (great cities) are laid
-new over the new ground and do not always go on from an old one's end.
+A part painted larger in a small city keeps its houses too; what stood on its new ground goes, and beside its new border
+some 30 houses of the neighbour. **Left**: the street along the old edge follows every wave of the brush; main roads of a
+layout (great cities) are laid new over the new ground and do not always go on from an old one's end; a part painted
+larger in a city in quarters: its quarters and those beside it are built again.
+
+**The step's checks**, on what is joined (this step alone on the joined copy, the templates of T7 not in it): type check
+and build clean, 3,062 tests pass, `e2e/city-maps.e2e.ts` 14 of 14; T2's script (16 actions, 24 s; one part again leaves
+8,818 things outside it identical), T6's two (stopped, opened again in the middle, taken back; a main road dragged and one
+taken away stay so) as before.
 
 ## D8080 to D8084: the ground under a city, step T4 (28 December 2026)
 
