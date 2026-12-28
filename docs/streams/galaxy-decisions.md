@@ -3,6 +3,20 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3037 (28 December 2026): from the side the heart is one round body, no dark notch over it
+
+**Why.** The user, 28 December: "You need to bring it back, and if it's quick, then improve it even more ... the appearance is the number 1 priority" (D3034). The plainest fault left in a whole galaxy, seen from low down: with the bar pointing at the viewer a dark notch stood over and under the heart, light to both sides of it; in *Big middle* from every side, like a butterfly.
+
+**Cause.** The middle is drawn from a map that tells for each place how much light stands there and how deep, one depth for all of it: the mean. A thin bar (180 parsecs) lies in a round body (900): along the bar's bright line, and at the heart's bright point, the mean is nearly the thin one's, so the round body was gone just where it is thickest.
+
+**What** (`layersOf`, `galaxy6-photo-glsl.ts`). From the mean depth it is worked out how much of the light is in the thin layer and how much in the round one, and each is drawn at its own depth: in the rays, in the stars drawn one by one, and by the same text in the moving view. The *Boxy* dial goes from this law to the one before (its bright body raised off the plane needs it: without, the peanut was a plain dome). Nothing is added: the same light, at the right height. From above nothing changes that one could see.
+
+**Judged** by eye, before and now (`d3037-1-round-heart.jpg`): an own galaxy from five sides, the Milky Way from two, eight kinds of the studio from two or three: better or the same everywhere.
+
+**Tried, not kept.** The round layer raised as the bright one is, by the *Boxy* dial (a thin upright spike over the peanut's heart, seen along its bar); the raising left out where there is a bar (no peanut). The heart's own light at its own depth in the mean: a faint darker line over the middle of *Big middle*, 4 % deep.
+
+**Checked.** Types, the galaxies' tests (`test/galaxy6-heart.test.ts`: along the bar the light only falls away from the heart; by the one mean depth it does not), the build; in the app itself an own galaxy along its bar and from above, finished, 1,916 x 1,118. `MADE` is 4: finished galaxies kept on a computer are made anew once.
+
 ## D3036 (28 December 2026): no galaxy stays coarse for ever: one hiccup no longer cuts the finishing into millions of slices
 
 **Why.** Found while proving D3035 on GitHub's Mac: 3 of 27 views at rest were not finished after five minutes. To the user such a galaxy simply looks worse than it should, and stays so (D3034).
@@ -24,7 +38,7 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 
 **Tried, not kept**: letting go of a price that the next slice proves wrong (never stuck, but minutes on a busy card); a slice cut smaller that takes as long was waiting (no better); a longer memory of the dearest rays (hiccups last longer).
 
-**Proof.** `test/galaxy6-costs.test.ts` plays those cards (the rule before fails it). On the Mac: under way.
+**Proof.** `test/galaxy6-costs.test.ts` plays those cards (the rule before fails it). On GitHub's Mac (run 52213900414, an own galaxy, 3,832 x 2,236): 12 views, all finished; 2 to 11 s after the hand let go (far 2.3 to 6.4, close in 4.7 to 11.4); eight of them were seen a second time, six of those after the map was opened again: the same to the last bit.
 
 ## D3035 (28 December 2026): close in, on a graphics card, the finished picture took its finest gas from other places
 
@@ -34,7 +48,7 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 
 **What.** Every set of pieces has a table for itself, written once (`Near6.close`; twelve are kept, the longest unused one is written anew). Nothing else of a picture changes.
 
-**Proof.** Here, with that asking played by hand between all frames of a close-up (958 x 560): the old code makes the same cracks and squiggles; the new one the same picture, to the last byte, as left alone. A test holds it (it fails with the code before). On the Mac: under way (`mac.yml`, `galaxy-rest`: the same views with a moving view's work beside them and without, seen twice, and opened again).
+**Proof.** Here, with that asking played by hand between all frames of a close-up (958 x 560): the old code makes the same cracks and squiggles; the new one the same picture, to the last byte, as left alone. A test holds it (it fails with the code before). On GitHub's Mac (run 52209728495, the Milky Way, 3,832 x 2,236), against the picture of the version before step 9: close in 0.66 % of the points more than 8 of 255 off, 78 at most (finer threads: always 32 pieces now, D3034), with the fault 13.06 %, 189 at most; a little nearer than whole 0.08 %; from above and the side the same (1 and 13 at most, on hardly a point).
 
 **From it.** What is judged at rest is to be drawn on a real card too, not only here.
 
@@ -56,7 +70,7 @@ Judged at full size, finished, before and now: four galaxies by lot, Barred, Fle
 
 **Weighed, not done.** The finished picture at a Retina screen's full size (it is drawn at 0.7 of it, before the speed steps too): twice the time for what the eye hardly sees. More pieces than 32: memory. The oval that is left beside the bar of *Barred* is a true cloud of stars: softened, not gone.
 
-**Checked.** Types, the galaxies' tests, the build. In the app itself, in the test browser: an own galaxy (90210) at 1,916 x 1,118: finished, no blue patch, no error, opened again the same to the byte. The pictures judged are those the final code draws, to the byte. On the Mac: with D3035.
+**Checked.** Types, all tests (2,885 of 2,887; the two are step 9's, under way), the build. In the app itself, in the test browser: an own galaxy (90210) at 1,916 x 1,118: finished, no blue patch, no error, opened again the same to the byte. The pictures judged are those the final code draws, to the byte. On the Mac: with D3035.
 
 ## D3032 (27 December 2026): no white dots in a galaxy's heart on Apple's cards
 

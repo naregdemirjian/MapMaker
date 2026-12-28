@@ -91,7 +91,7 @@ test('what a finished galaxy is worked out by is what it was when MADE was given
 });
 /** What it was when MADE was last raised. */
 const PINNED = {
-  made: 3, fine: '{"ground":1024,"gas":3072,"warm":1536,"past":1024,"lights":1536,"pieces":32,"wides":true}',
-  'milky way': [195, '4ce471a747fc74c37911c7e1c5d40dc8', '7d0be5bc33d561205b9d72125be8298f', '682528b2a4e0ba34daed29a2bc6e86f4'], m51: [195, '3916eeaaae741531f82700e4591c63af', '0d7d17ddf7afd430a2e6a1d0a40da3aa', '91ddb864c5ab7ee8d4379eac187abb9f'],
-  ngc1300: [195, 'e640d1bfe53cc2cfd5c992641b8733a3', 'e3b33541584479b350c11d0c65b3f4ca', '494aeb28eb9ce1cb8bbb627d6872c81a'], ragged: [195, '06164c52178ccb6e3f046e4dcb9dc2ee', 'e09928d99b23219e33a5938dcd09f2de', 'f5a227567bb6ab6b426b9a0c6958b72e'],
+  made: 4, fine: '{"ground":1024,"gas":3072,"warm":1536,"past":1024,"lights":1536,"pieces":32,"wides":true}',
+  'milky way': [195, '970a2ea860120c11d43ee055005fe116', '7d0be5bc33d561205b9d72125be8298f', '682528b2a4e0ba34daed29a2bc6e86f4'], m51: [195, '121ef005dbcd07348496f78713f05107', '0d7d17ddf7afd430a2e6a1d0a40da3aa', '91ddb864c5ab7ee8d4379eac187abb9f'],
+  ngc1300: [195, '751806c97679bb10a6af3fd76ecd2f39', 'e3b33541584479b350c11d0c65b3f4ca', '494aeb28eb9ce1cb8bbb627d6872c81a'], ragged: [195, 'cddcdef1cc101d63550c15a6d5b96bab', 'e09928d99b23219e33a5938dcd09f2de', 'f5a227567bb6ab6b426b9a0c6958b72e'],
 };
