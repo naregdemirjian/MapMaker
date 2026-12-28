@@ -156,6 +156,14 @@ function layOwn(land: TemplateLand, t: OwnTemplate, at: Pt, across: number, roll
     const p = parted.at(x, y);
     if (p) label[i] = p === REST ? 0 : ids.indexOf(p) + 1;
   }
+  // (Bent to another shore a part can end in a thin wedge, that no street would close: such an end is its neighbour's.)
+  for (let v = 1; v <= K.parts.length; v++) {
+    const d = L.from((i) => label[i] !== v); let deep = 0; for (let i = 0; i < N; i++) deep = Math.max(deep, d[i]);
+    if (!deep) continue;
+    const r = Math.min(2.6 * cell, 0.6 * deep), heart = L.from((i) => d[i] > r), off: number[] = [];
+    for (let i = 0; i < N; i++) if (label[i] === v && heart[i] > r + 1.2 * cell) off.push(i);
+    for (let left = off, s = 0; left.length && s < 40; s++) { const take = left.map((i) => { const q = i % n; for (const j of [q > 0 ? i - 1 : -1, q < n - 1 ? i + 1 : -1, i - n, i + n]) if (j >= 0 && j < N && label[j] >= 0 && label[j] !== v) return label[j]; return -1; }); left.forEach((i, m) => { if (take[m] >= 0) label[i] = take[m]; }); left = left.filter((_, m) => take[m] < 0); }
+  }
   // What hangs on the centre, and other pieces of some size; ground it runs round is its own, steep hills in it are kept clear.
   const inner = L.from((i) => label[i] < 0), core = L.from((i) => inner[i] > 1.6 * cell);
   for (let i = 0; i < N; i++) if (label[i] >= 0 && core[i] > 1.8 * cell) label[i] = -1;
@@ -190,15 +198,16 @@ function layOwn(land: TemplateLand, t: OwnTemplate, at: Pt, across: number, roll
     mains: K.mains, ...(K.layout ? { layout: { id: K.layout.id, numbers: sized(K.layout, k, turn), seed: K.layout.seed + again } } : {}), every: Math.max(200, Math.min(5000, Math.round(roadsApart(K.every, k)))), edge: K.edge, across: widest(rings), said: notes.join(' '),
   };
 }
-/** A distance between roads in a city `k` times as wide: no nearer than roads of a town are. */
-const roadsApart = (v: number, k: number): number => (k < 1 ? Math.max(Math.min(v, 500), v * k) : v * k);
-/** A layout's numbers in a city `k` times as wide, turned. */
+/** How far apart roads are in a city `k` times as wide: nearer in a smaller one (no nearer than a town's), in a larger one by the root of it. */
+const roadsApart = (v: number, k: number): number => (k < 1 ? Math.max(Math.min(v, 500), v * k) : v * Math.sqrt(k));
+/** A layout's numbers in a city `k` times as wide, turned: its distances, and as many roads along the water and rings as then fill the city as before. */
 function sized(l: CityLayout, k: number, turn: number): LayoutNumbers {
   const out: LayoutNumbers = { ...l.numbers };
   for (const f of layoutKind(l.id).fields) {
     const v = out[f.key];
     if (typeof v !== 'number') continue;
     if (f.key === 'turn') { const a = v + (turn * 180) / Math.PI; out.turn = Math.max(f.min, Math.min(f.max, Math.round(((((a + 180) % 360) + 360) % 360) - 180))); }
+    else if ((f.key === 'follow' || f.key === 'rings') && v > 0 && l.numbers.apart > 0) out[f.key] = Math.max(1, Math.min(f.max, Math.round((v * k * l.numbers.apart) / roadsApart(l.numbers.apart, k))));
     else if (f.unit === 'm' && v > 0) { const s = roadsApart(v, k), p = s >= 1000 ? 100 : 10; out[f.key] = Math.max(f.min, Math.min(f.max, Math.round(s / p) * p)); }
   }
   return out;
