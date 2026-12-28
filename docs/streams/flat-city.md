@@ -28,17 +28,20 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   seed and how much detail a cell has; the near pictures work its finer ridges out where looked at). About as much
   work as D8017 again; the maker's detail carried finer, so it touches the rule against made-up detail. Without it
   close-ups are clean but soft except where brushed close in.
-- **28 December 2026, D8021 and D8022: the overhaul of making land and cities is planned, not built; it awaits
-  the user's go and seven decisions** (the order after rounds A and B; the land's small shapes; the future
-  without a kit of the software's own; large sites as templates; a whole city proposed from a template; the first
-  looks; when to start and on which model). **The whole plan in one paper:
-  `docs/research/flat-maps/land-and-towns/BUILD-PLAN.md` (and `.pdf`): 40 steps in 8 rounds** (A land that fits and
-  any size, B the town builder, C ground and water, D depth, F the modern city, G the metropolis, H the future,
-  E more worlds). Beside it: `PLAN.md` (the morning's plan, with the trials), `DESIGN.md` (how the systems are
-  programmed), eight sheets, `trials/`. "Way 3" above is folded into decision 2. **Named beforehand for `max`**
-  (the Effort rule): step A4 (towns drawn by their size on screen) and step B2 (the builder's core). Until 31
-  December 08:00 UTC no new session on the most able model (`docs/STREAMS.md`, "Effort"); the first steps (A1 to
-  A3) may run on the second.
+- **28 December 2026, D8024: the overhaul is being built to the one-week plan: ten steps**
+  (`docs/research/flat-maps/land-and-towns/BUILD-PLAN.md`, part 4, "The plan for one week"; the full list of 40
+  steps is the store for later). **The user's priorities: modern and future cities first, old towns second, land
+  third.** Good enough is the mark; nothing put back from "Left for later". **Two sessions side by side**, each
+  step a fresh session with a brief in `docs/research/flat-maps/land-and-towns/briefs/`: the towns track (T1, T2,
+  T6, T5, T4, T7; decisions D8030 to D8049) and the look and land track (T3, L1, L2, L3; D8050 to D8069). The
+  user allowed the most able model for the hardest step (T1) on 28 December; it runs at `xhigh`, not the `max`
+  named before, because usage is short and the mark is "good enough". The other track runs on the second model.
+  **If usage ends, carry on from the two bullets below.**
+
+- **Towns track**: step T1 (the builder) started on 28 December; nothing built yet.
+
+- **Look and land track**: step T3 (the look) started on 28 December; nothing built yet.
+
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
   warning and cannot be opened again** (the project is read as one text; the edge is about 10.9 million plain
@@ -137,6 +140,18 @@ In the user's words, added to as they give the tasks.
   pronounced in the map like that, atleast make it look realistic, sharp. If it's something insignificant then
   why is it so pronounced in the map as well. Go ahead and fix that in the plan, and then estimate how long it
   will take to complete this plan."
+- 28 December 2026, evening (D8024): "go over every single step. See if all of it is absolutely necessary.
+  Because there is no way on earth I'm taking four to six weeks to build this. At most it should take a week, but
+  even then that is too much. Since I know this isn't going to be perfect when it's done and I will still want a
+  lot of things edited. Try to understand what the priorities are, ask me if you want, and spend more time on the
+  priorities instead of spending so much time on things that are pretty much irrelevant … it doesn't need to be
+  perfect, it just needs to work according to the plan." Asked, the user answered: "Cities first, I don't know if
+  you are thinking I'm prioritising stuff like medieval small towns, but the priority is modern and future
+  cities, not medieval towns. But those are a second priority. And then land"; two sessions side by side: yes;
+  nothing put back from "later": "keep it lean"; "start today on the second model, and the hardest step with the
+  most able model. However I am running out of usage, but I still want you to work on it now. So do what you
+  can, save periodically just incase we run out of usage. If we do run out of usage then we will just continue
+  where we left off".
 
 ## What is yours
 
