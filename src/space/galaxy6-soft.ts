@@ -4,7 +4,7 @@
 // they fall, how old they are, how far the turning has carried them since), without a single cluster. What comes out is a
 // `Made6` as the draft's and the finished galaxy's, so that the same camera, lens and developing take its pictures.
 import type { Card6, MakeJob, MakeKind, Pic, Value } from './galaxy6-card.ts';
-import { AGES, manyIn, ringOf, freed, STAYED, usually } from './galaxy6-births.ts';
+import { AGES, freed, manyIn, mixedIn, ringOf, STAYED, usually } from './galaxy6-births.ts';
 import { keptFields, several, soften } from './galaxy6-fields.ts';
 import { flowsOf, SPIN } from './galaxy6-flow.ts';
 import type { Foundation6 } from './galaxy6-foundation.ts';
@@ -58,10 +58,11 @@ export function softTop(s: Make6, f: Pick<Foundation6, 'plan' | 'more'>): number
 const TIMES = 28;
 /** How freely births are to be expected, four groups of ages at a time. */
 const EXPECT_FS = `${HEAD}
-uniform sampler2D u_col, u_more, u_uneven, u_broad; uniform float u_power, u_top; uniform vec2 u_freed; uniform vec4 u_apart; out vec4 o;
+uniform sampler2D u_col, u_more, u_uneven, u_broad; uniform float u_power, u_top; uniform vec2 u_freed; uniform vec4 u_apart, u_mixed; out vec4 o;
 void main() {
   vec2 k = gl_FragCoord.xy / vec2(textureSize(u_uneven, 0)), x = k * 40.0 - 20.0; float p = pow(max(textureLod(u_col, k, 0.0).x, 0.0), u_power) * max(textureLod(u_more, k, 0.0).z, 0.0) / u_top, b = textureLod(u_broad, k, 0.0).x / (1.0 + u_freed.x * exp(-dot(x, x) / u_freed.y));
-  o = p / sqrt(1.0 + b * b) * exp(u_apart * texelFetch(u_uneven, ivec2(gl_FragCoord.xy), 0));
+  vec4 v = u_apart * texelFetch(u_uneven, ivec2(gl_FragCoord.xy), 0);          // (how much chance alone heaps up; of the older no more than so much: galaxy6-births.ts, mixedIn)
+  o = p / sqrt(1.0 + b * b) * exp(mix(v, 2.0 - 1.0 / max(v, vec4(1.0)), u_mixed * step(1.0, v)));
 }`;
 /** That before anything holds it in: to be blurred. */
 const FREE_FS = `${HEAD}
@@ -228,7 +229,7 @@ export class Soft6 extends Staged6 {
         };
         return [
           pass(free, FREE_FS, () => ({ ...births, u_size: [few, few] })), ...M.blurJobs(card, free, tmp, broad, [0.45 / cellOf(few), 0, 0, 0]),
-          ...[0, 1, 2].map((l) => pass(expect, EXPECT_FS, () => ({ ...births, u_freed: freed(s), u_uneven: uneven[l], u_broad: broad, u_apart: [0, 1, 2, 3].map((c) => apart(l * 4 + c)) }), 2, l)), ...(born ? [pass(expect, RINGED_FS, () => ({ u_born: born, u_size: [L, L] }), 1, 3)] : []),
+          ...[0, 1, 2].map((l) => pass(expect, EXPECT_FS, () => ({ ...births, u_freed: freed(s), u_uneven: uneven[l], u_broad: broad, u_apart: [0, 1, 2, 3].map((c) => apart(l * 4 + c)), u_mixed: [0, 1, 2, 3].map((c) => Number(mixedIn(s, l * 4 + c))) }), 2, l)), ...(born ? [pass(expect, RINGED_FS, () => ({ u_born: born, u_size: [L, L] }), 1, 3)] : []),
           ...squaresJob(card, expect, STARRY_FS, starry, 'add', undefined, 3), card.once(() => { card.meaned(expect); card.free(free, tmp, born); }),
           ...(alone ? [...shine({ ...alone, gas: bare!.gas!, haze: bare!.haze! }, alone.given, !!f.born, M.handIn(s)), card.once(() => this.letGo(alone.young, alone.thin))] : []),
           // (what is painted of gas, once the galaxy's own births have been told from its own)

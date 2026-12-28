@@ -3,6 +3,38 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3035 (28 December 2026): close in, on a graphics card, the finished picture took its finest gas from other places
+
+**Why.** The user, 28 December: since the speed step the look "has gone down a bit. You need to bring it back" (D3034). So the finished pictures of the app before step 9 and of this one were drawn on GitHub's Mac and laid side by side. **Close in the new one was wrong** (`d3035-1-close-in.jpg`): thin dark cracks and red squiggles where nothing is, the true dust lanes smeared: 12 % of the points more than 8 of 255 off, 189 at most.
+
+**Cause.** Close in the gas is read from up to 32 finer pieces; one small table on the card told the rays which piece lies where. A finished picture is drawn in many parts, over many frames. Since step 9 (D3031) the app looks at two other views meanwhile, on a graphics card, to have their programs ready for the next movement (`rehearse`), and asked which pieces those would have: that wrote their table over the one in use. The parts drawn after it had the threads of other places. Every real card was hit, in every view close in, the Windows installer of D12014 too; not the Mac app of D12013. **Nobody saw it because without a card, as here and in all tests, that code never runs**; and on the Mac only moving pictures had been judged.
+
+**What.** Every set of pieces has a table for itself, written once (`Near6.close`; twelve are kept, the longest unused one is written anew). Nothing else of a picture changes.
+
+**Proof.** Here, with that asking played by hand between all frames of a close-up (958 x 560): the old code makes the same cracks and squiggles; the new one the same picture, to the last byte, as left alone. A test holds it (it fails with the code before). On the Mac: under way (`mac.yml`, `galaxy-rest`: the same views with a moving view's work beside them and without, seen twice, and opened again).
+
+**From it.** What is judged at rest is to be drawn on a real card too, not only here.
+
+## D3034 (28 December 2026): the look before and after the speed steps: one loss found and mended; no smooth blue patches
+
+**Why.** The user, 28 December: with the speed step "the appearance, aesthetic, beauty, and quality of the galaxies has gone down a bit. You need to bring it back, and if it's quick, then improve it even more ... the appearance is the number 1 priority above all else". (How a galaxy looks while it moves and just after: D3033.)
+
+**Compared.** Finished pictures of whole galaxies, 1,916 x 1,118, without a card: the Milky Way from three sides before step 9 (`c8b8186a`) and after it: the same to the byte; a galaxy by lot before both speed steps (`89604345`) and now: at most 2 of 255 apart, on 0.03 % of the points. The largest picture drawn was the same all along. On GitHub's Mac, through Metal, the Milky Way of `c8b8186a` beside this one: from above and from the side the same (at most 1 and 14 of 255, on hardly a point), a little nearer too. **Close in it was wrong: D3035.** (That was the loss the user saw; the one below is small.)
+
+**A smaller loss.** Close in, the gas is laid anew in finer pieces, 32 at most. On a card their number hung on how quick the card was held to be at the moment the galaxy was got ready. A galaxy that lies on this computer (every map opened a second time, D3030) is ready before anything is known of the card: 8 pieces, so its finished dust was half as fine in every view nearer than the first (at zoom 1.5 cells of a whole pixel for half of one; on a Retina screen two pixels for one). A newly made one hung on chance: GitHub's Mac came to 32 or 16. Now a card always lays all it has room for (without one 8, as before). Seen: little; the mean 1 of 255 at zoom 2.4, the finest detail 2.5 % weaker at one pixel a point.
+
+**Better than before: no smooth blue patches** (`d3034-1-blue-patches.jpg`; a fault known since D3030). Two causes, both among stars too old to be seen one by one:
+- *A lucky stretch.* Where stars are born is left to chance in stretches; one held a tenth of all that were born 35 to 55 million years ago, eleven times its share: a patch with an edge, as if laid on with a brush. Those older than 35 million years have mixed: no stretch gets more than some seven times the usual (`mixedIn`; the studio's quick picture alike).
+- *Beside a long bar* nothing was drawn apart by the pattern (D3030), so a patch of gas kept its births of 300 million years in one place: a smooth egg. They drift apart along their own orbits now, for as long as they are old, not for 20 million years.
+
+Judged at full size, finished, before and now: four galaxies by lot, Barred, Fleecy, Ragged dwarf, Starburst, Two bold arms: patches gone or torn, nothing else the worse. The default Milky Way is untouched. `MADE` is 3: finished galaxies kept on a computer are made anew once. The starts' small pictures are made again.
+
+**A test that did not see it.** What tells when `MADE` must be raised never looked at the clusters, which go to the card as lists: it does now.
+
+**Weighed, not done.** The finished picture at a Retina screen's full size (it is drawn at 0.7 of it, before the speed steps too): twice the time for what the eye hardly sees. More pieces than 32: memory. The oval that is left beside the bar of *Barred* is a true cloud of stars: softened, not gone.
+
+**Checked.** Types, the galaxies' tests, the build. In the app itself, in the test browser: an own galaxy (90210) at 1,916 x 1,118: finished, no blue patch, no error, opened again the same to the byte. The pictures judged are those the final code draws, to the byte. On the Mac: with D3035.
+
 ## D3032 (27 December 2026): no white dots in a galaxy's heart on Apple's cards
 
 **Why.** Found by step 9 on GitHub's Mac: the finished picture from the side had a few white dots in the very middle, before that step too. **Cause.** The disc's warp asks for the angle of every place, and the exact middle has none: Apple's
