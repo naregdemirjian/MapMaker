@@ -1,0 +1,112 @@
+{
+ "metres of street": {
+  "main": 1409,
+  "road": 8516,
+  "quay": 673,
+  "wall": 2447,
+  "side": 543,
+  "lane": 12084,
+  "contour": 2027,
+  "stairs": 1657,
+  "track": 6055
+ },
+ "buildings by part": {
+  "Harbour": {
+   "all": 35
+  },
+  "Old town": {
+   "all": 2102,
+   "L-shaped": 258,
+   "outbuildings": 188,
+   "with a court": 24
+  },
+  "Hill quarter": {
+   "all": 312,
+   "L-shaped": 39
+  },
+  "Outskirts": {
+   "all": 155,
+   "outbuildings": 102
+  }
+ },
+ "farmsteads": 53,
+ "landmarks": [
+  "church",
+  "hall",
+  "castle"
+ ],
+ "gates": 2,
+ "wall metres": 2555,
+ "towers": 41,
+ "piers": 10,
+ "trees": 1392,
+ "side street ends": 440,
+ "of them loose": 0,
+ "ground works": {
+  "cut, cubic metres": 172235,
+  "filled, cubic metres": 214269,
+  "filled in the sea for the quay, cubic metres": 28514,
+  "streets over their steepest (metres of all, over, worst grade)": {
+   "main": [
+    10597,
+    300,
+    0.37
+   ],
+   "side": [
+    17077,
+    361,
+    0.64
+   ],
+   "stairs": [
+    1653,
+    0,
+    0.5
+   ]
+  },
+  "deepest cut, m": 7,
+  "highest fill, m": 5.5,
+  "middle change where changed, m": 0.52,
+  "hectares changed over 0.1 m": 57
+ },
+ "milliseconds by stage": {
+  "S1 site": 530,
+  "S7 wall and quay lines": 29,
+  "S2 main streets": 511,
+  "S5 landmarks": 0,
+  "S3 side streets": 159,
+  "S4 S5 plots and buildings": 765,
+  "S6 ground works": 124
+ },
+ "built twice, the same town": true,
+ "variant: everything outside the Hill quarter the same": true,
+ "variant counts": {
+  "metres of street": {
+   "main": 1409,
+   "road": 8516,
+   "quay": 673,
+   "wall": 2447,
+   "side": 543,
+   "lane": 11972,
+   "grid": 3336,
+   "track": 6055
+  },
+  "buildings by part": {
+   "Harbour": {
+    "all": 35
+   },
+   "Old town": {
+    "all": 2102,
+    "L-shaped": 258,
+    "outbuildings": 188,
+    "with a court": 24
+   },
+   "Hill quarter": {
+    "all": 693
+   },
+   "Outskirts": {
+    "all": 155,
+    "outbuildings": 102
+   }
+  }
+ }
+}

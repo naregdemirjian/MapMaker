@@ -87,3 +87,14 @@ What happened:
 - `t4-city-*` and `t4-region-*`: `a` before; `b` lake drawn; `b2` fitted; `c`, `c2` rivers, before and after fitting; `d` lake close; `e`, `e2` bay and island with brushes as they stood; `f` shore before; `g`, `h`, `i` bay and island with small brushes (close, near, whole).
 - `t5-long-street`, `t5-walled-fill-window`, `t5-walled-fill`, `t5-walled-fill-close`: the 3 km street; Fill's walled town.
 - `t5-chosen-bar`: the floating bar over the map just after a house is placed.
+
+## T6. Changing a map's size
+A new Region of 4 x 3 km, "Hills and ridges" (cells of 5 m). One 40 m building on a hilltop 810 m east, 80 m north of the middle, a road of 3 points to it. (`t6.mjs`, `t6b.mjs`; no console error.)
+- **Height 3 to 4 km: the ground slides 500 m north under the things** (half of what was added). Found by laying the heights before over those after: they match exactly at 500 m north. Ground under the building: 72.3 m before, **49.6 m after**; building and road keep their places on the plan. No message.
+- The added land is all at the south: a strip of about 200 m with the old edge's heights drawn out in straight stripes, then 800 m of dead level ground at 20 m, with a straight step between them (`t6-2-after-whole`).
+- **Undo brings everything back exactly** (greatest difference in height 0.000 m).
+- **Width 4 to 5 km: refused without a word.** The field turns 5 into 4.01 and the map becomes 4.01 km wide. Only the field's tooltip says "At most 4.01 km". The same for the height: 5 becomes 4.01. So a map cannot outgrow its first longer side (10 m more here). Shrinking the width to 3.5 km works.
+- Ctrl+Z straight after typing a size did not undo it in this run (the pointer had not left the field); the Undo button did.
+- **Height 3 to 2 km**: the ground slides 500 m south against the things (ground under the building 72.5 to 50.0 m). Two more houses 1,210 m north and south of the middle fall outside the frame: not shown, no message, but kept and still counted ("Buildings 3").
+- **Set back to 3 km: houses and ground return**, the building on its hilltop again (72.51 m, as before); what lies outside the frame is kept.
+- Pictures: `t6-1-before-window`, `-whole`, `-close`; `t6-2-after-window`, `-whole`, `-close`; `t6-3-undone`; `t6-4-width-5-message`, `t6-4-flat-width-5`, `t6-4-flat-height-5` (the fields saying 4.01); `t6-5-shrunk-window`, `t6-5-back-window`.
