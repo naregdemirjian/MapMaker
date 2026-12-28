@@ -11,7 +11,7 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 
 **What** (`layersOf`, `galaxy6-photo-glsl.ts`). From the mean depth it is worked out how much of the light is in the thin layer and how much in the round one, and each is drawn at its own depth: in the rays, in the stars drawn one by one, and by the same text in the moving view. The *Boxy* dial goes from this law to the one before (its bright body raised off the plane needs it: without, the peanut was a plain dome). Nothing is added: the same light, at the right height. From above nothing changes that one could see.
 
-**Judged** by eye, before and now (`d3037-1-round-heart.jpg`): an own galaxy from five sides, the Milky Way from two, eight kinds of the studio from two or three: better or the same everywhere.
+**Judged** by eye, before and now (`d3037-1-round-heart.jpg`): in the app, finished, 1,916 x 1,118, an own galaxy and the Milky Way along the bar; quick pictures of these and seven kinds of the studio from two sides and more: better or the same everywhere. From above the Milky Way is the same (0.07 of 255 apart in the mean, 14 at most), so its own picture from above stays. The starts' small pictures are made again, each looked at large.
 
 **Tried, not kept.** The round layer raised as the bright one is, by the *Boxy* dial (a thin upright spike over the peanut's heart, seen along its bar); the raising left out where there is a bar (no peanut). The heart's own light at its own depth in the mean: a faint darker line over the middle of *Big middle*, 4 % deep.
 
