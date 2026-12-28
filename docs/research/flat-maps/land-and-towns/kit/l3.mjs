@@ -2,7 +2,7 @@
 // the map). Any build of the app can be photographed, so that "before" and "after" are the same strokes.
 //   node l3.mjs <app folder (holds dist/)> <projects folder> <port> <out folder> <map> <what> [name before each picture]
 // Map: `region` (500 × 350 km), `coast` (the same size by the sea), `town` (6 × 4 km), `grown` (6 × 4 km grown to 60 × 40).
-// What: `rivers`; `carry` ("Carry it on" on a map made wider); or strokes, one after another with commas, each with a picture: `range`, `hills`, `valley`, `plain`, `lake`.
+// What: `rivers`; `carry` ("Carry it on" on a map made wider); or strokes, one after another with commas, each with a picture: `range`, `hills`, `valley`, `plain`, `lake`; `land` (step L1's) to compare the times.
 import { launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
@@ -83,7 +83,7 @@ try {
     log.open = [];
     const all = await page.evaluate(() => { const s = window.__mapmaker.store; return s.world.rows('flat_thing').filter((t) => t.kind === 'lake' || t.kind === 'river').map((t) => [t.id, t.kind]); });
     for (const [i, k] of all) { await page.evaluate((i) => { window.__mapmaker.store.set({ selection: { kind: 'flat', id: i } }); }, i); await wait(page, 400); const b = id('flat-carry-on'); if (!(await b.count())) { log.open.push(`${k}: no button`); continue; } if (k === 'lake') await page.screenshot({ path: join(out, `${kind}-carry-the-button-${tag}.png`) }); const ms = await still(() => b.click()); log.open.push(`${k}: carried on, ${ms} ms still, button after: ${await b.count()}`); }
-    await look('2-now');
+    await page.evaluate(() => window.__mapmaker.store.set({ selection: null })); await wait(page, 300); await look('2-now');
   } else if (what === 'rivers') {
     await step('water'); await tool({ water: { mode: 'river', follow: 'downhill', source: kind === 'town' ? 2 : kind === 'grown' ? 8 : 120, mouth: kind === 'town' ? 12 : kind === 'grown' ? 60 : 900 } });
     // (Escape, pressed for the picture, puts the tool away.)
@@ -94,13 +94,16 @@ try {
     for (const [k, [x, y]] of [[-0.45, 0.25], [0.45, 0.1]].entries()) { await near(x, y, 3.2); await shot(`rivers-${k + 2}-close`); }
   } else {
     await step('ground'); await id('ground-mode-brush').click(); await shot('0-before-painting');
-    const S = { range: [[-0.62, 0.3], [-0.4, 0.38], [-0.18, 0.28], [0.05, 0.34]], hills: [[0.3, 0.36], [0.45, 0.22], [0.62, 0.3], [0.5, 0.42]], valley: [[-0.75, -0.02], [-0.45, -0.12], [-0.2, -0.05], [0.02, -0.16]], plain: [[0.25, -0.2], [0.45, -0.3], [0.62, -0.18], [0.4, -0.12]], lake: [[-0.55, -0.42], [-0.35, -0.48], [-0.25, -0.4]] };
-    const R = { range: 0.085, hills: 0.085, valley: 0.055, plain: 0.11, lake: 0.06 };
+    const S = { range: [[-0.62, 0.3], [-0.4, 0.38], [-0.18, 0.28], [0.05, 0.34]], hills: [[0.3, 0.36], [0.45, 0.22], [0.62, 0.3], [0.5, 0.42]], valley: [[-0.75, -0.02], [-0.45, -0.12], [-0.2, -0.05], [0.02, -0.16]], plain: [[0.25, -0.2], [0.45, -0.3], [0.62, -0.18], [0.4, -0.12]], lake: [[-0.55, -0.42], [-0.35, -0.48], [-0.25, -0.4]], land: [[0.1, 0.05], [0.3, 0.1], [0.5, 0], [0.75, 0.05]] };
+    const R = { range: 0.085, hills: 0.085, valley: 0.055, plain: 0.11, lake: 0.06, land: 0.085 };
+    const mid = (b) => S[b].reduce((a, p) => [a[0] + p[0] / S[b].length, a[1] + p[1] / S[b].length], [0, 0]);
+    // (The same close views before any stroke.)
+    for (const b of what.split(',')) { await near(...mid(b), 3); await shot(`${b}-0-close`); }
     for (const b of what.split(',')) {
       await home(); await id('ground-brush').selectOption(b === 'range' ? 'ridge' : b); await wait(page, 200); await type('ground-size', Math.round(R[b] * U));
       const pts = S[b].map(([x, y]) => [x * U, y * U]); await paint(b, pts, 12);
       await shot(`${b}-1-whole`, b === what.split(',')[0]);
-      const m = S[b].reduce((a, p) => [a[0] + p[0] / S[b].length, a[1] + p[1] / S[b].length], [0, 0]); await near(m[0], m[1], 3); await shot(`${b}-2-close`);
+      await near(...mid(b), 3); await shot(`${b}-2-close`);
     }
     await home(); await shot('9-all');
   }
