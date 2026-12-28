@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
-import { createFlatPlan, addThings, flatOf, radiusOf, flatFit } from '../src/domain/flat.ts';
+import { createFlatPlan, addThings, flatOf, radiusOf, flatFit, setFlatView } from '../src/domain/flat.ts';
 import { makeView, flatCamera } from '../src/render-engine/camera.ts';
 import { FlatPainter, planXform } from '../src/render-engine/flat-draw.ts';
 import { setPaintRegion } from '../src/render-engine/blocks.ts';
@@ -30,6 +30,8 @@ function noting(W: number, H: number, shift: [number, number] = [0, 0]) {
 function town(packed: boolean) {
   const w = new World(); cmd.seedProject(w, 'Strips');
   const id = createFlatPlan(w, { name: 'Town', width: 12000, height: 10000 }).result;
+  // (The drawing of maps made before D8050, whose houses are rectangles; the town drawing's strips: flat-town-look.test.ts.)
+  setFlatView(w, id, { town: 0 });
   const houses = [];
   for (let y = -4800; y < 4800; y += 40) for (let x = -5800; x < 5800; x += 40) houses.push({ kind: 'building' as const, props: { cls: 'house' }, geom: [x, y, x + 24, y, x + 24, y + 24, x, y + 24] });
   addThings(w, id, houses, 'Houses', { packed });

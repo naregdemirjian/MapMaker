@@ -28,26 +28,151 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   seed and how much detail a cell has; the near pictures work its finer ridges out where looked at). About as much
   work as D8017 again; the maker's detail carried finer, so it touches the rule against made-up detail. Without it
   close-ups are clean but soft except where brushed close in.
-- **28 December 2026, D8021 and D8022: the overhaul of making land and cities is planned, not built; it awaits
-  the user's go and seven decisions** (the order after rounds A and B; the land's small shapes; the future
-  without a kit of the software's own; large sites as templates; a whole city proposed from a template; the first
-  looks; when to start and on which model). **The whole plan in one paper:
-  `docs/research/flat-maps/land-and-towns/BUILD-PLAN.md` (and `.pdf`): 40 steps in 8 rounds** (A land that fits and
-  any size, B the town builder, C ground and water, D depth, F the modern city, G the metropolis, H the future,
-  E more worlds). Beside it: `PLAN.md` (the morning's plan, with the trials), `DESIGN.md` (how the systems are
-  programmed), eight sheets, `trials/`. "Way 3" above is folded into decision 2. **Named beforehand for `max`**
-  (the Effort rule): step A4 (towns drawn by their size on screen) and step B2 (the builder's core). Until 31
-  December 08:00 UTC no new session on the most able model (`docs/STREAMS.md`, "Effort"); the first steps (A1 to
-  A3) may run on the second.
+- **28 December 2026, D8024: the overhaul is being built to the one-week plan: ten steps**
+  (`docs/research/flat-maps/land-and-towns/BUILD-PLAN.md`, part 4, "The plan for one week"; the full list of 40
+  steps is the store for later). **The user's priorities: modern and future cities first, old towns second, land
+  third.** Good enough is the mark; nothing put back from "Left for later". **Two sessions side by side**, each
+  step a fresh session with a brief in `docs/research/flat-maps/land-and-towns/briefs/`: the towns track (T1, T2,
+  T6, T5, T4, T7; decisions D8030 to D8049, then D8080 to D8119) and the look and land track (T3, L1, L2, L3; D8050 to D8079). The
+  user allowed the most able model for the hardest step (T1) on 28 December; it runs at `xhigh`, not the `max`
+  named before, because usage is short and the mark is "good enough". The other track runs on the second model.
+  **If usage ends, carry on from the two bullets below.**
+- **28 December 2026, D8025: six example cities made and sent** (`trials/examples/`, scripts in `kit/examples/`):
+  what a hand draws, what the builder makes, the moves counted, and four real edits of a built city. What they
+  taught steps T4 to T6 is the list in D8025: **put it in those steps' briefs.**
+- **28 December 2026, 14:23 UTC**: L1 judged from its pictures and accepted; **step L2 (a map of any size) started in
+  its own session** (brief `briefs/L2-any-size.md`); T2 (the Town tool) still under way in its own.
+- **28 December 2026, 14:43 UTC**: T2 (the Town tool) judged from its pictures and accepted; **step T6 (big cities)
+  started in its own session** (brief `briefs/T6-big-cities.md`, with D8025's list in it). The main session ran the type
+  check and the whole of `npm test` on what was joined (c8c3c557): 2,982 of 2,982.
+- **28 December 2026, 16:43 UTC**: L2 (a map of any size) judged from its pictures and accepted; **step L3 (more land
+  and water), the last of the look and land track, started in its own session** (brief `briefs/L3-more-land-and-water.md`).
+  For the towns track, from L2: an empty small map opens on Layout, not on the Town tool (to settle in T5 or T7).
+- **28 December 2026, 17:57 UTC**: T6 (big cities) judged from its pictures and accepted; **step T5 (changing a built
+  city) started in its own session** (brief `briefs/T5-changing-a-built-city.md`, decisions D8045 to D8049). After L3:
+  T4 (the ground made fit), beside T5 (decisions from D8080).
+
+- **28 December 2026, 18:45 UTC**: L3 (more land and water) judged from its pictures and accepted: the land track's three
+  steps are done. **Step T4 (the ground under a city) started in its own session** beside T5 (brief
+  `briefs/T4-the-ground-under-a-city.md`, decisions D8080 to D8085). Left after these two: T7, a settlement from a template.
+- **28 December 2026, 20:09 UTC**: T4 (the ground under a city) judged from its pictures and accepted. **Step T7 (a whole
+  city from a template), the plan's last, started in its own session** beside T5 (brief
+  `briefs/T7-a-city-from-a-template.md`, decisions D8086 to D8090).
+- **On Windows 15 of 3,030 tests fail** (a build started by mistake on 06ed8626, 28 December): files still held open when a
+  test tidies up, line ends, and two tests of ours that start a shell script (`flat-linked.test.ts`). No fault of the app
+  was seen in them, but the installer is not made while they fail. To mend before the next Windows version.
+- **Towns track**: step T1 (the builder) built on 28 December (D8030 to D8032). **In the app**: Fill's panel
+  has "On the land": the area is built by the town builder on the real ground (main streets found over the
+  ground, quarters each from its own seed, five patterns: grid, rings and spokes, closes, tangled, along the
+  slope; buildings by Fill's nine recipes), kept as a remembered fill with the builder's numbers, its things
+  packed. Code: `src/domain/flat-net.ts`, `flat-town.ts`, `flat-town-map.ts`; the door in `FlatFill.tsx` and
+  `flat-tool.ts`; tests `test/flat-net.test.ts`, `test/flat-town.test.ts`. Pictures of four parts of 2 km² on a
+  city map with hills and sea: `docs/research/flat-maps/land-and-towns/trials/T1/` (made by `kit/t1.mjs`).
+  2 km² are shown in 0.1 s and kept in 0.5 s. **Faults seen, not mended**: the list at the end of D8030 to
+  D8032 (much of a net over its kind's steepness on hills, said not avoided; rings broken on steep ground; two
+  parts side by side in open land do not meet; no wall, gates or square on the land; no villages).
+  **Step T2 (the Town tool) built on 28 December** (D8033 to D8037; next free D8038). **In the app**: "Town", the
+  first of the tools "Made for you": the city is painted or outlined, its parts painted and named (the name calls a
+  way of building), the streets show as a sketch, Enter builds (one Undo); a list of the parts with their state, four
+  plain controls, More, All numbers, a centre, places kept clear, another roll, one part built again alone, a second
+  city. A city of five parts takes 16 actions and 24 seconds; a part built again leaves all else identical; 91 km² are
+  built in 4 s, 200 km² are the most in one go. Code: `src/ui/flat-town-tool.ts` (the hand, the sketch, building),
+  `src/ui/components/FlatTown.tsx` (the panel), small hooks in `flat-tool.ts`; the plan, without the interface, in
+  `src/domain/flat-town-ways.ts`, `flat-town-parts.ts`, `flat-town-plan.ts`; tests `test/flat-town-plan.test.ts`; the
+  script of the user's actions `kit/t2.mjs`, its pictures `trials/T2/`. **Faults seen, not mended**: the list at the
+  end of D8033 to D8037 (steep streets on hills, T-ends across parts, stubs at the open edge, no quay).
+  **Step T6 (whole modern cities) built on 28 December** (D8038 to D8043; next free D8045). **In the app**: "Main roads"
+  in the Town tool: to the centre, crossing, none, or one of Layout's six with its own numbers, laid over the real ground
+  with straight bridges and sketched before Build; they cut the city into quarters, each built from its own seed. With a
+  layout, or over 200 km², the quarters are built in the background by side threads, nearest the middle of the view first,
+  while the map stays in use (Pause, Stop, "Build the rest"); the whole build is one Undo; the hand "Quarter" builds one
+  again alone; what is to come shows from afar as a tint; before a large build it says about how many buildings, how long,
+  how large the project; it stops short of a project too large to open. A city 42 km across, 1.3 million buildings: 23
+  actions, a minute to build; 88 km across, 5.9 million: 6 min, opened again in 5 s. Code: `src/domain/flat-town-city.ts`
+  (roads and quarters), `flat-town-job.ts` (one quarter), `flat-town-line.ts` (the line, what is remembered),
+  `flat-town-far.ts` (the tint), `flat-town-worker.ts` (the side thread, built to `dist/ui/town-worker.js`),
+  `src/ui/flat-city-tool.ts`, the panel in `FlatTown.tsx`; the step of Undo that grows in `store.ts` and `db.ts` (D8041);
+  tests `test/flat-town-city.test.ts`, `test/growing-step.test.ts`, the last step of `e2e/city-maps.e2e.ts`; scripts
+  `kit/t6.mjs`, `t6-stops.mjs`, `t6-hand.mjs`, `t6-node.mts`, `t6-same.mts`; pictures `trials/T6/`. **Faults seen, not
+  mended**: the list at the end of D8038 to D8043 (streets that do not go straight on across main roads, steep streets on
+  hills, single slow frames, at most some 7.5 million buildings a project).
+  **Step T5 (changing a built city) built on 28 December** (D8045 to D8049; joined alone, T7 being under way beside it).
+  **In the app**: what the user took away by hand stays away when its part, its quarter or the whole city is built again,
+  with "3 taken away by hand. Bring them back" in the part's panel; what was moved leaves its old place empty; one such
+  change alters no other house. **Refit**: a street drawn, moved or taken away in a built city, a park, a square or a
+  building put there marks the blocks beside it (orange); "Refit the blocks beside it" (beside the change on the map, in
+  the bar of what is chosen, in the Town panel) builds only those again; an avenue of 4.6 km through a city of 1.1
+  million things: 8 actions, 1.7 s, all else the very same. **Keep a part or a quarter as it is, or make it yours**: in
+  the part's menu and the quarter's panel. **Streets go straight on across a main road** (cities built from now on): on a
+  grid 83 of 100 ends (52 before), between two ways 59 (41). **A built city painted larger**: what stands stays, a street
+  runs along the old edge, only the new ground is built. A road drawn along a part no longer swallows it; main roads join
+  without hooks. An empty map up to 50 km opens on Town. Code: `src/domain/flat-town-hand.ts` (the memory and the marks),
+  `flat-town-refit.ts`, `flat-town-keep.ts`, `flat-town-grow.ts` and `standing` in `flat-town-line.ts` (painted larger),
+  `flat-town-lines.ts` (tools for lines), `placesOn` and `latticeStreets` in `flat-town.ts`; `src/ui/flat-refit-tool.ts`,
+  `components/FlatRefit.tsx`; tests `test/flat-town-hand`, `-refit`, `-keep`, `-straight`, `-seams`, `-grow`; scripts
+  `kit/t5.mjs` (each change by the user's own actions), `t5-great.mjs`, `t5-straight.mts`, `t5-hooks.mts`,
+  `t5-larger.mts`; pictures `trials/T5/`. **Faults seen, not mended**: under "Left" in D8045 to D8049 (no street along a
+  new park's edge; T-ends between two ways; small stubs of main roads at the outline).
+- **Templates of cities (T7)** (28 December, D8086 to D8089), built. **In the app**: "From a template" in the Town
+  tool, beside Brush and Pen while no city is in hand: eight templates (modern: round a centre, port, grid, several
+  centres, along a river; old: village, port town, hill town). Click a place, or drag from its middle: a whole city is
+  proposed there on the user's land, as a plan like any other (named parts, ways, main roads, a centre); its width can be
+  typed, "Another one" gives another, Esc takes it away, Enter builds it. A city of several centres, 40 km across:
+  5 actions, a minute or so to some 2 million buildings. **"Save this city as a template"** (the city's menu): the user's own, first in
+  the same list; laid out again it is turned so that the water lies on the side it did, at any size. Code
+  `src/domain/flat-town-template.ts` (the plan, pure), `flat-town-own.ts` (the user's own), `src/ui/flat-template-tool.ts`
+  (the hand), `src/ui/components/FlatTownTemplate.tsx` (the panel); tests `flat-town-template.test.ts`,
+  `flat-town-own.test.ts`; scripts `kit/t7-node.mts` (many plans on one sheet), `kit/t7.mjs` (in the app). Checked in
+  the app, pictures `trials/T7/`. **From afar each part has the quiet tone of its way of building** (D8089, new maps only:
+  version 2 of the town drawing; `src/domain/flat-town-tone.ts`). **Faults seen, not mended**: the list at the end of D8086 to D8089.
+- **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
+  app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
+  the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's
+  "Buildings" picks Lit roofs, Plan or Simple blocks (as before); a kept map keeps the old drawing (`flat.town` 0;
+  ten pictures compared, not a point differs) until the user picks another. The sliver and the small bar mended. As
+  fast as before on 2.3 million buildings. Code: `src/domain/flat-town-look.ts` and `flat-built.ts` (pure),
+  `src/render-engine/flat-town-draw.ts` (drawing); tests `test/flat-town-look.test.ts`, `e2e/city-maps.e2e.ts`; the
+  towns it is judged on: `kit/towns.mjs`; pictures before and after: `trials/T3/` (both under
+  `docs/research/flat-maps/land-and-towns/`). **Faults seen, not mended**: the list at the end of D8050 to D8057.
+  **Step L1 (sea and land brushes that fit the land around) built on 28 December** (D8058 to D8063; next free D8064).
+  **In the app**: Sea sinks the land so that the shore is a height line of it, Land raises hills first; the last
+  stroke is formed again by Height or Depth, Roughness and Another one, one Undo each; rivers and lakes it crossed
+  are fitted in the same step; every ground brush opens at a size that fits the view; under More the plain cut as
+  before. Code: `src/domain/flat-fit.ts`, `flat-noise.ts`, `flat-reform.ts` (pure), the strokes in `flat-ground.ts`,
+  the panel in `FlatBuild.tsx`; tests `test/flat-fit.test.ts`; pictures before and after `trials/L1/`, made by
+  `kit/l1*.mjs`. **Faults seen, not mended**: the list at the end of D8058 to D8063.
+  **Step L2 (a map of any size) built on 28 December** (D8064 to D8069; next free D8070). **In the app**: "Change the
+  size" in Properties, This map: handles on the frame, any side or corner, one Undo; nothing on the map moves; past the
+  first size too; grown ten times the old ground stays as fine as it was; a smaller frame deletes nothing ("N things
+  and some land lie outside", Trim); new ground is More of the same land or Sea; one "Flat map" in the gallery with its
+  sizes beside it. Code: `src/domain/flat-size.ts`, `flat-grown.ts`, `flat-more-land.ts` (pure),
+  `src/ui/flat-size-tool.ts`, `src/ui/components/FlatSize.tsx`; tests `test/flat-size.test.ts`,
+  `test/flat-more-land.test.ts`; pictures `trials/L2/`, made by `kit/l2.mjs`. **Faults seen, not mended**: the list at
+  the end of D8064 to D8069. **Step L3 (more land and water) built on 28 December** (D8070 to D8075; next free D8076).
+  **In the app**: a river that finds its way downhill (no diagonals, joins, ends at sea, lake, river or edge), Mountain range
+  and Hills that fit the land around, Valley and Plain as new brushes, each with its last stroke live and one Undo, and
+  Lake (the shore a height line, a river out of it, one Undo; its last stroke not live), and "Carry it on" for a river or
+  lake cut by a map's old edge. Code: `src/domain/flat-river.ts`, `flat-forms.ts`, `flat-lake.ts`, `flat-carry.ts` (pure);
+  tests `test/flat-river.test.ts`, `flat-forms.test.ts`, `flat-lake.test.ts`, `flat-carry.test.ts`; pictures before and
+  after `trials/L3/`, made by `kit/l3.mjs` (kept maps compared: `kit/l3-kept.mjs`). **Faults seen, not mended**: the list
+  at the end of D8070 to D8075. With L3 this track's steps are all built.
+  **Step T4 (the ground under a city) built on 28 December** (D8080 to D8084; next free D8085). **In the app**: "Ground
+  under it" in the Town tool: Leave, Ease, Level (a part's own under More; the steepest slope under All numbers). New
+  cities start on Ease, those already built stay as they are. The ground is evened before the sketch and the roads and
+  kept as a layer with the city (rows `<map>#ground@ease<f>.<city>`), added where heights are read, never written into
+  the land: Leave, Undo or the city taken out gives the land back to the last bit. On the city of 42 km the streets too
+  steep went from 5,457 km to 60 km. Code: `src/domain/flat-ease.ts` (the evening, pure), `flat-town-ground.ts` (what
+  the plan asks of the ground), the layer in `flat-ground.ts`, `components/FlatTownGround.tsx`; tests
+  `test/flat-ease.test.ts`, `test/flat-town-ground.test.ts`; pictures side by side `trials/T4/`, made by `kit/t4.mjs`.
+  **Left out after two tries**: streets level across and houses on terraces, close in. **Joined alone** (T5's pieces were
+  under way and are on this branch only). **Faults seen, not mended**: the list at the end of D8080 to D8084.
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
   warning and cannot be opened again** (the project is read as one text; the edge is about 10.9 million plain
   houses).
 - **Faults found on 28 December, not mended** (each belongs to a step of the plan; sooner if the user says):
-  changing a map's size slides the ground under the things and cannot pass the first longer side; a project of
-  about 11 million buildings cannot be reopened; a house drawn near a slanting street becomes a sliver; the bar
-  that appears after each building swallows the next drag and the wheel; the downhill river runs straight
-  diagonals through lakes and off the map.
+  a project of about 11 million buildings cannot be reopened (since T6 a build stops short of that and says so). The
+  size change that slid the land and the downhill river's diagonals are mended (L2, L3).
 - Open besides: textures of woods, rock and water; valleys carved by water in a built range; city maps' own
   overhaul; the four other colour themes and city maps not yet looked at with the new drawing. The user has not
   yet seen the result in their own app.
@@ -131,6 +256,28 @@ In the user's words, added to as they give the tasks.
   everything by making it into a quick pdf. Don't worry about stylisation or anything like that. Just
   instructions, everything planned out. For everythign I said and more. The exact plan to achieve the dream city
   and landscape map building tool"
+- 28 December 2026, later still (D8023): "the plan is looking good so far, but one thing that caught my eye is the
+  hills/valleys with the water engine. They look absolutely horrible, they look lumpy and not realistic at all.
+  And they look way to harsh. I know it is just a terrain map but if you are going to make something that is so
+  pronounced in the map like that, atleast make it look realistic, sharp. If it's something insignificant then
+  why is it so pronounced in the map as well. Go ahead and fix that in the plan, and then estimate how long it
+  will take to complete this plan."
+- 28 December 2026, evening (D8024): "go over every single step. See if all of it is absolutely necessary.
+  Because there is no way on earth I'm taking four to six weeks to build this. At most it should take a week, but
+  even then that is too much. Since I know this isn't going to be perfect when it's done and I will still want a
+  lot of things edited. Try to understand what the priorities are, ask me if you want, and spend more time on the
+  priorities instead of spending so much time on things that are pretty much irrelevant … it doesn't need to be
+  perfect, it just needs to work according to the plan." Asked, the user answered: "Cities first, I don't know if
+  you are thinking I'm prioritising stuff like medieval small towns, but the priority is modern and future
+  cities, not medieval towns. But those are a second priority. And then land"; two sessions side by side: yes;
+  nothing put back from "later": "keep it lean"; "start today on the second model, and the hardest step with the
+  most able model. However I am running out of usage, but I still want you to work on it now. So do what you
+  can, save periodically just incase we run out of usage. If we do run out of usage then we will just continue
+  where we left off".
+- 28 December 2026, afternoon (D8025): "I don't know if you've worked too much already, but I want you to make me some
+  example city designs that the tool will make possible to make quickly, and how many clicks it will take for each
+  of them, and how editable they are. Just so I know what direction you are going towards for major modern/future
+  cities."
 
 ## What is yours
 

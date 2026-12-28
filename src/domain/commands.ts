@@ -83,7 +83,9 @@ import {
 import { FIELD, type LookValue } from '../star-look/fields.ts';
 import { PALETTES, paletteColours } from '../star-look/colour.ts';
 
-export interface CommandResult<T = unknown> { label: string; diffs: RowDiff[]; result: T }
+/** (D8041) A step that goes on being made for a while (a city built in the background): its pieces are saved as parts of it, so one Undo takes all of it back. `seq`: its number, once it is saved. */
+export interface GrowingStep { seq: number | null }
+export interface CommandResult<T = unknown> { label: string; diffs: RowDiff[]; result: T; /** (D8041) The step it begins, or is a piece of. */ grows?: GrowingStep }
 
 export function run<T>(world: World, label: string, fn: (tx: Tx) => T): CommandResult<T> {
   const tx = new Tx(world);

@@ -12,6 +12,7 @@ import { Help } from './Help.tsx';
 import { KindChooser } from './FlatKinds.tsx';
 import { paintOf, clearPaint } from '../../domain/flat-paint.ts';
 import { MakerFoot, useKeptFold, FoldLine, CornerMenu } from './MakerFoot.tsx';
+import { TOWN_PATTERNS, townDefaults, type TownNumbers, type TownPattern } from '../../domain/flat-town.ts';
 import { Icon } from './Icon.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
@@ -25,7 +26,8 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
   const tpl = templateOf(s.world, t.template), asIs = !!tpl && sameRecipe(tpl.recipe, r), mine = s.world ? myRecipes(s.world) : [];
   // Pointing at a template shows it on the map in the area chosen; leaving it shows the panel's recipe again.
   const peek = (id: string) => ({ onPointerEnter: () => { if (place) s.set({ flatFillPeek: id }); }, onPointerLeave: () => { if (s.flatFillPeek) s.set({ flatFillPeek: null }); } });
-  const choose = (id: string, recipe: Recipe) => { s.set({ flatFillPeek: null }); set({ template: id, recipe: { ...recipe }, seed: 1 }); };
+  const choose = (id: string, recipe: Recipe) => { s.set({ flatFillPeek: null }); set({ template: id, recipe: { ...recipe }, seed: 1, town: townDefaults(id) }); };
+  const town = (patch: Partial<TownNumbers>) => set({ town: { ...t.town, ...patch } });
   const save = async () => {
     const name = await s.askText('Save as my template', 'Name (kept in this project)', tpl?.mine ? tpl.name : `My ${(tpl?.name ?? 'template').toLowerCase()}`, 'Save');
     if (!name?.trim()) return;
@@ -69,6 +71,16 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         <button className={`small ${t.pick ? 'on' : ''}`} onClick={() => { s.set({ flatDraft: [] }); set({ pick: true }); }} data-testid="fill-pick" title="Click a block or an area of land to fill it">Click a block</button>
         <button className={`small ${t.pick ? '' : 'on'}`} onClick={() => set({ pick: false })} data-testid="fill-draw" title="Click round the area to fill; double-click the last point">Draw round it</button>
       </span>
+      {/* (D8031) The town builder's door: the same area and recipe, built on the real ground. */}
+      <label className="check inline" title="Built on the real ground: main streets find their way over it, side streets join them and bend with the slopes, nothing stands in water, and what is too steep is said"><input type="checkbox" checked={t.land} onChange={(e) => set({ land: e.target.checked })} data-testid="fill-land" /> On the land</label>
+      {t.land && <>
+        <label className="inline" title={TOWN_PATTERNS.find((x) => x.id === t.town.pattern)?.hint}>Streets <select value={t.town.pattern} onChange={(e) => town({ pattern: e.target.value as TownPattern })} data-testid="fill-town-pattern">{TOWN_PATTERNS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+        {t.town.pattern === 'rings' && <label className="inline" title="How many streets leave the middle">Spokes <input type="number" min={3} max={64} value={t.town.spokes} onChange={(e) => town({ spokes: Math.round(num(e.target.value, 3, 64, t.town.spokes)) })} data-testid="fill-town-spokes" /></label>}
+        {t.town.pattern !== 'rings' && <label className="inline" title="Main streets are laid so far apart where the area has none (0: none)">Main streets every <LenInput min={0} max={5000} step={50} value={t.town.mainEvery} onValue={(v) => town({ mainEvery: v })} testId="fill-town-main-every" /></label>}
+        <label className="inline" title="How far streets give way to follow the ground (0: straight as drawn)">Bent with the ground <input type="number" min={0} max={100} step={10} value={t.town.bend} onChange={(e) => town({ bend: num(e.target.value, 0, 100, t.town.bend) })} data-testid="fill-town-bend" /> %</label>
+        <label className="inline" title="Storeys of the buildings, the fewest and the most (0 and 0: none set)">Storeys <input type="number" min={0} max={400} value={t.town.floors[0]} onChange={(e) => town({ floors: [Math.round(num(e.target.value, 0, 400, t.town.floors[0])), t.town.floors[1]] })} data-testid="fill-town-floors-lo" /> to <input type="number" min={0} max={400} value={t.town.floors[1]} onChange={(e) => town({ floors: [t.town.floors[0], Math.round(num(e.target.value, 0, 400, t.town.floors[1]))] })} data-testid="fill-town-floors-hi" /></label>
+        {made?.said && <span className="muted" data-testid="fill-town-said">{made.said}</span>}
+      </>}
       {t.paint && <>
         <label className="inline" title="Share of lots built where you paint (100: all, 0: none)">Built <input type="number" min={0} max={100} step={5} value={t.dense} onChange={(e) => set({ dense: num(e.target.value, 0, 100, t.dense) })} data-testid="fill-dense" /> %</label>
         <label className="inline" title={`The brush's radius. The paint is in broad strokes: its cells are ${paint ? Math.round(paint.cell).toLocaleString('en') : '?'} m on this map`}>Brush <LenInput min={1} max={20000} step={10} value={t.brush} onValue={(v) => set({ brush: v })} testId="fill-brush" /></label>

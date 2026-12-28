@@ -173,7 +173,7 @@ export function mapGeoJSON(world: World, engine: Engine, spaceId: string, t: Ins
       for (const f of features) if (f.geometry) f.geometry = { type: f.geometry.type, coordinates: toLL(f.geometry.coordinates) };
       return { type: 'FeatureCollection', features, properties: { map: space.name, date: isoDate(t), units: `degrees (longitude, latitude) on ${real.planet}`, placed_on: real.planet, middle: real.centre.map(deg7), turn_degrees: real.turn, size_m: [flat.width, flat.height], unit: flat.unit.name, unit_metres: flat.unit.metres, made_by: 'Map Maker' } };
     }
-    return { type: 'FeatureCollection', features, properties: { map: space.name, date: isoDate(t), units: 'metres (x east, y north of the map\'s middle)', width_m: flat.width, height_m: flat.height, unit: flat.unit.name, unit_metres: flat.unit.metres, made_by: 'Map Maker' } };
+    return { type: 'FeatureCollection', features, properties: { map: space.name, date: isoDate(t), units: flat.at ? 'metres (x east, y north of where the map\'s middle was when it was made)' : 'metres (x east, y north of the map\'s middle)', width_m: flat.width, height_m: flat.height, ...(flat.at ? { middle_m: flat.at } : {}), unit: flat.unit.name, unit_metres: flat.unit.metres, made_by: 'Map Maker' } };
   }
   return { type: 'FeatureCollection', features, properties: { map: space?.name ?? '', date: isoDate(t), radius_km: space?.radius_m ? space.radius_m / 1000 : null, made_by: 'Map Maker' } };
 }

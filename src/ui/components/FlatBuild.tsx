@@ -1,24 +1,26 @@
 // The flat maps' workspace (D381, D390): the building tools in a column at the left of Map Studio (the steps in
 // making order) with each step's options beside it, the look and Send to… along the top, the layers grouped by kind, and the properties of the map and of the thing chosen.
 import { savePicture } from '../../domain/flat-pack.ts';
-import { LenInput, LenField, useFieldUnit } from './LenInput.tsx';
+import { LenInput, LenField, UnitShort, useFieldUnit } from './LenInput.tsx';
 import { sideAlong } from '../flat-views.ts';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { canPlace, placeOf } from '../../domain/map-place.ts';
 import { linkOf } from '../../domain/links.ts';
 import { Api } from '../api.ts';
 import { indexOfMap, indexCsv } from '../../domain/flat-index.ts';
 import { openEditIn, EDITABLE } from '../linked.ts';
-import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
-import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, contourIntervalOf, hasGroundTiles, groundYears, groundYearGone, waterMisfits, fitGroundToWater } from '../../domain/flat-ground.ts';
+import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId, type Thing } from '../../domain/flat.ts';
+import { openEnd } from '../../domain/flat-carry.ts';
+import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, contourIntervalOf, hasGroundTiles, groundYears, groundYearGone, waterMisfits, fitGroundToWater, FIT_ROUGH } from '../../domain/flat-ground.ts';
+import { FIT_BRUSHES, FIT_ONLY, roughMetres } from '../../domain/flat-fit.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
-import { type FlatToolState, STEP_MAKERS, homeStep, groundBrushNow } from '../flat-tool-state.ts';
+import { type FlatToolState, STEP_MAKERS, homeStep, groundBrushNow, groundFits, heightOf } from '../flat-tool-state.ts';
 import { startRelief } from '../../domain/flat-starts.ts';
-import { useKeptFold, CornerMenu } from './MakerFoot.tsx';
+import { useKeptFold, CornerMenu, FoldLine } from './MakerFoot.tsx';
 import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
 import { LevelsSection, ThingStanding, ThingLevel } from './FlatLevels.tsx';
@@ -37,12 +39,14 @@ import { myStamps } from '../../domain/flat-stamps.ts';
 import { RepeatOptions } from './FlatRepeat.tsx';
 import { ConnectOptions } from './FlatConnect.tsx';
 import { FillOptions } from './FlatFill.tsx';
+import { TownOptions } from './FlatTown.tsx';
 import { GuideOptions, SymmetryNote } from './FlatGuides.tsx';
 import { FlatLibraryDialog } from './FlatLibrary.tsx';
 import { InlineDialog } from '../shell/DialogFrame.tsx';
-import { enterRepeat, deleteFlat, pasteCopied, takeStep, STEP_KEYS } from '../flat-tool.ts';
+import { enterRepeat, deleteFlat, pasteCopied, takeStep, STEP_KEYS, groundSeen, lastForm, shapeLast, keepShaped, carryWaterOn } from '../flat-tool.ts';
 import { PropGroup } from '../shell/Group.tsx';
 import { NumberField } from '../inputs.tsx';
+import { FlatSize } from './FlatSize.tsx';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
@@ -99,6 +103,7 @@ const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Obj
   strip: '<path d="M3 7c5-3 9 3 18 0"/><path d="M3 12c5-3 9 3 18 0" stroke-width="1.2"/><path d="M3 17c5-3 9 3 18 0" stroke-width="1.2" stroke-dasharray="3 2"/>',
   site: '<path d="M4 5h16v14H4z"/><path d="M4 12c4-3 8 3 16 0" stroke-width="1.2"/><circle cx="9" cy="8.5" r="1.6"/><circle cx="15.5" cy="16" r="1.6"/>',
   skyline: '<path d="M3 20h18"/><path d="M5 20v-6h3v6M10 20V5h4v15M16 20v-9h3v9"/>',
+  town: '<path d="M3 20c0-3 1.500-4 3-5s1-4 4-5 3-4 6-4 5 3 5 7-1 7-4 7z" stroke-dasharray="3 2"/><path d="M8.500 17v-3h2.500v3M13 17v-6h3v6"/>',
   years: '<circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="6" stroke-width="1.3"/><circle cx="12" cy="12" r="9.5" stroke-width="1.1" stroke-dasharray="3 2"/>',
   divide: '<path d="M3 4h18v16H3z"/><path d="M3 12h18M8 4v8M13 4v8M17 12v8M10 12v8" stroke-width="1.2"/>',
   guides: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v20M2 12h20" stroke-dasharray="2.2 2.2"/>',
@@ -119,7 +124,6 @@ function useSteps() {
  * has something of it, and beside the column the chosen tool's choices. Any tool can be taken at any time.
  */
 const RARE_TOOLS: BuildStep[] = ['pictures', 'guides'];
-const CITY_MAKERS = new Set<BuildStep>(['layout', 'fill', 'strip', 'site', 'skyline', 'divide', 'years']);
 /** (flatcity-11, D573) The makers with no step of their own (Stamp, Repeat, Years): the others are chosen inside their step. */
 // (D619, flatcity-21) Repeat is a way of Copies (the stamp's button), not a button of its own.
 const OWN_MAKERS = MAKE_STEPS.filter((st) => homeStep(st.id) === st.id && st.id !== 'repeat');
@@ -145,15 +149,12 @@ function CopiesWays() {
 }
 export function BuildTools() {
   const { s, here, go } = useSteps();
-  // (flatcity-45) On a large region (50 km or more across) the city-sized makers fold under "More makers".
-  const [moreMakers, setMoreMakers] = useKeptFold('more-makers');
   const [moreTools, setMoreTools] = useKeptFold('more-tools');
   const [lib, setLib] = useState(false);
   const [pins, setPinsNow] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('mapmaker.pinnedTools') ?? '[]') as string[]; } catch { return []; } });
   const setPins = (v: string[]) => { setPinsNow(v); try { localStorage.setItem('mapmaker.pinnedTools', JSON.stringify(v)); } catch { /* (not kept) */ } };
   if (!here) return null;
   const folded = (id: BuildStep) => RARE_TOOLS.includes(id) && !pins.includes(id) && !(s.tool === 'build' && s.flatTool.step === id) && !(id === 'guides' ? here.f.guides.length > 0 : stepDone(id, here.f, here.spaceId));
-  const region = Math.max(here.f.width, here.f.height) >= 50000;
   const { f, spaceId } = here;
   return (
     <div className="build-tools" data-testid="tool-strip">
@@ -182,8 +183,8 @@ export function BuildTools() {
           );
         })}
         <span className="build-title">Made for you</span>
-        {[...OWN_MAKERS.filter((st) => !region || !CITY_MAKERS.has(st.id)), ...(region ? [null] : []), ...(region && (moreMakers || CITY_MAKERS.has(s.flatTool.step)) ? OWN_MAKERS.filter((st) => CITY_MAKERS.has(st.id)) : [])].map((st) => {
-          if (!st) return <button key="more" className="build-step build-more" aria-expanded={moreMakers} onClick={() => setMoreMakers(!moreMakers)} title="Sized for a city: Years (Layout and Connect are under Roads; Fill, Divide and Skyline under Buildings; Strip and Site under Land)" data-testid="build-more-makers"><span className="build-name"><Fold open={moreMakers} /> More makers</span></button>;
+        {/* (D8069) Every maker at every size (before, those of a city folded away on a map over 50 km, flatcity-45). */}
+        {OWN_MAKERS.map((st) => {
           const on = s.tool === 'build' && (s.flatTool.step === st.id || (st.id === 'stamp' && isCopies(s.flatTool.step)));
           // (flatcity-53) Copies is dim until a stamp exists or something is chosen (still open on a click).
           const stamps = s.world ? myStamps(s.world).length > 0 : false;
@@ -325,6 +326,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       {t.step === 'ground' && <GroundOptions f={f} spaceId={spaceId} />}
       {t.step === 'layout' && <LayoutOptions f={f} />}
       {t.step === 'fill' && <FillOptions f={f} />}
+      {t.step === 'town' && <TownOptions f={f} />}
       {t.step === 'connect' && <ConnectOptions f={f} />}
       {t.step === 'stamp' && <StampOptions f={f} />}
       {t.step === 'repeat' && <RepeatOptions f={f} />}
@@ -342,8 +344,8 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
           <label className="inline">Its way <select value={t.water.follow} onChange={(e) => set('water', { follow: e.target.value as 'downhill' | 'line' })} data-testid="water-follow"><option value="downhill">Finds its way downhill</option><option value="line">Follows my line</option></select></label>
           {t.water.mode === 'river' && <><label className="inline" title="How wide it is at its source">Width at source <LenInput min={0.5} max={5000} value={t.water.source} onValue={(v) => set('water', { source: v })} /></label>
           <label className="inline" title="How wide it is at its mouth (it widens on the way)">At mouth <LenInput min={0.5} max={20000} value={t.water.mouth} onValue={(v) => set('water', { mouth: v })} testId="water-mouth" /></label></>}
-          <label className="inline" title="How deep it cuts its valley into the ground (0: not at all)">Valley depth <LenInput min={0} max={500} value={t.water.carve} onValue={(v) => set('water', { carve: v })} testId="water-carve" /></label>
-          <span className="muted">{t.water.follow === 'downhill' ? 'Click where it rises.' : 'Drag it free hand from source to mouth, or click its points.'}</span>
+          <label className="inline" title="How deep it cuts its valley into the ground (0: none; a river that finds its way still gets a bed where it would have to climb)">Valley depth <LenInput min={0} max={500} value={t.water.carve} onValue={(v) => set('water', { carve: v })} testId="water-carve" /></label>
+          <span className="muted">{t.water.follow === 'downhill' ? 'Click where it rises; in a lake, it runs out of it.' : 'Drag it free hand from source to mouth, or click its points.'}</span>
         </>}
         {t.water.mode === 'lake' && <><label className="inline" title="How far the water rises above the place clicked">Rises <LenInput min={0.1} max={1000} step={0.5} value={t.water.rise} onValue={(v) => set('water', { rise: v })} testId="water-rise" /></label><span className="muted">Click in a hollow.</span></>}
         {t.water.mode === 'draw-lake' && <><label className="inline" title="A clicked lake's shore is rounded (a lake dragged free hand follows your hand)"><input type="checkbox" checked={t.water.curved !== false} onChange={(e) => set('water', { curved: e.target.checked })} data-testid="water-curved" /> Curved</label><span className="muted">Drag round the shore free hand, or click round it.</span></>}
@@ -474,11 +476,44 @@ function WaterFit({ spaceId }: { spaceId: string }) {
     <button className="small" onClick={() => s.execute((w) => fitGroundToWater(w, spaceId, waters, s.flatFromYear ? (s.renderer?.flatPainter.year ?? null) : null))} title="Levels the ground under each such lake and gives each such river a bed that never climbs. The waters themselves stay as you drew them. One Undo takes it back." data-testid="water-fit">Fit the ground</button></span>;
 }
 
+/**
+ * (D8058, D8061, D8072) A brush that fits the land around: the height or depth, the roughness and the shape's lot. They are
+ * the next stroke's, and form the last one again as long as the ground is as it left it (one step of Undo each).
+ */
+const FIT_HEIGHT: Partial<Record<FlatToolState['ground']['brush'], [string, string]>> = {
+  sea: ['Depth', 'How deep the sea is along your stroke'], land: ['Height', 'How high the hills are'], ridge: ['Height', 'How high the crest stands over the land that was there'], hills: ['Height', 'How high the hills stand over the land that was there'],
+  lake: ['Depth', 'How deep the lake is'],
+  valley: ['Depth', 'How deep the valley lies under the land beside it, where that is high'], plain: ['Relief left', 'How high the hills left on the plain are'],
+};
+function FitNumbers({ f, gb, set }: { f: FlatSettings; gb: ReturnType<typeof groundBrushNow>; set: (patch: Partial<FlatToolState['ground']>) => void }) {
+  const s = useStore();
+  const t = s.flatTool.ground, [name, what] = FIT_HEIGHT[t.brush] ?? ['Height', ''], form = lastForm();
+  const [held, setHeld] = useState<number | null>(null);
+  const slider = useRef<HTMLInputElement>(null), moved = useRef(false), keep = useRef(() => {});
+  const rough = held ?? form?.rough ?? t.rough ?? FIT_ROUGH, bend = roughMetres(rough, gb.radius);
+  keep.current = () => { if (!moved.current) return; moved.current = false; set({ rough: Number(slider.current?.value ?? rough) }); setHeld(null); keepShaped(); };
+  // (Kept when the slider is let go, wherever the pointer is by then, or left.)
+  useEffect(() => { const el = slider.current!, done = () => keep.current(); el.addEventListener('change', done); return () => { el.removeEventListener('change', done); keepShaped(); }; }, []);
+  return <>
+    <label className="inline" title={`${what}; the last stroke is made again with it`}>{name} <LenField min={0.1} max={9000} value={form?.height ?? gb.strength} onCommit={(v) => { set({ strength: v, strengthFor: gb.key, strengthAt: gb.radius, strengthOf: heightOf(t) }); shapeLast({ height: v }); keepShaped(); }} testId="ground-strength" /> <UnitShort /></label>
+    <label className="inline" title="How far the shape bends away from what you draw (0: as drawn). The last stroke is made again as you move it">Roughness <input ref={slider} type="range" min={0} max={1} step={0.05} value={rough} onChange={(e) => { const v = Number(e.target.value); moved.current = true; setHeld(v); shapeLast({ rough: v }); }} onPointerUp={() => keep.current()} onBlur={() => keep.current()} data-testid="ground-rough" /> <span className="muted" data-testid="ground-rough-size">{bend ? formatLength(bend, f.unit) : 'as drawn'}</span></label>
+    <button className="small" disabled={!form} onClick={() => { const seed = 1 + Math.floor(Math.random() * 99999); set({ seed }); shapeLast({ seed }); keepShaped(); }} title={form ? 'Another shape for the last stroke, with the same numbers (one Undo takes it back)' : 'Paint first: this gives the last stroke another shape'} data-testid="ground-form-another">Another one</button>
+  </>;
+}
+/** (D8058, D8072) Under More: whether the brush fits what it makes to the land around, or works plainly within its edge as before. */
+function FitSwitch({ on, set }: { on: boolean; set: (patch: Partial<FlatToolState['ground']>) => void }) {
+  const [more, setMore] = useKeptFold('ground-more');
+  return <>
+    <FoldLine open={more} onToggle={setMore} label="More" testId="ground-more" />
+    {more && <label className="check inline" title="What you paint grows out of the land that is there. Off: the plain brush, up to its own edge"><input type="checkbox" checked={on} onChange={(e) => set({ fit: e.target.checked })} data-testid="ground-fit" /> Fit to the land around</label>}
+  </>;
+}
+
 function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const s = useStore();
   const t = s.flatTool.ground;
   const set = (patch: Partial<FlatToolState['ground']>) => s.set({ flatTool: { ...s.flatTool, ground: { ...t, ...patch } } });
-  const gb = groundBrushNow(t, f);
+  const gb = groundBrushNow(t, f, groundSeen()), paints = t.brush === 'land' || t.brush === 'sea', fits = groundFits(t);
   if (!f.ground) return <><span className="muted">This map has no ground yet.</span><button className="small primary" onClick={() => s.execute((w) => setFlat(w, spaceId, { ground: {}, look: f.look === 'plain' ? 'topographic' : f.look }, 'Give the map its ground'))} data-testid="ground-on">Give it ground</button></>;
   const g = f.ground, fu = fieldUnit(f.unit), hm = (m: number) => `${Math.round(toField(m, fu))} ${fu.short}`;
   const hs = heightsOf(s.world!, spaceId);
@@ -520,12 +555,14 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       </div>}
     </> : <>
       <label className="inline">Brush <select value={t.brush} onChange={(e) => set({ brush: e.target.value as FlatToolState['ground']['brush'] })} data-testid="ground-brush" title={GROUND_BRUSHES.find((b) => b.id === t.brush)?.hint}>{GROUND_BRUSHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-      {/* (D8005) Size and strength fit the map until the user sets them. */}
-      <label className="inline" title="How far the brush reaches from your stroke. Close in, a small brush makes shapes smaller than the ground&apos;s cells.">Size <LenInput min={1} max={1e6} value={gb.radius} onValue={(v) => set({ radius: v, strength: gb.strength, sizedFor: gb.key })} testId="ground-size" /></label>
-      <label className="inline" title={t.brush === 'land' || t.brush === 'ridge' || t.brush === 'hills' ? 'How high the land is built' : t.brush === 'sea' ? 'How deep the sea is dug' : 'How much a stroke changes the height'}>{t.brush === 'land' || t.brush === 'ridge' || t.brush === 'hills' ? 'Height' : t.brush === 'sea' ? 'Depth' : 'Strength'} <LenInput min={0.1} max={9000} value={gb.strength} onValue={(v) => set({ strength: v, radius: gb.radius, sizedFor: gb.key })} testId="ground-strength" /></label>
-      {(t.brush === 'land' || t.brush === 'sea') && <label className="inline" title="Small bays and points along the edge of your stroke (0: exactly as drawn)">Roughness <input type="range" min={0} max={1} step={0.05} value={t.rough ?? 0.3} onChange={(e) => set({ rough: Number(e.target.value) })} data-testid="ground-rough" /></label>}
-      {(t.brush === 'ridge' || t.brush === 'hills') && <label className="inline" title="Ridges and valleys of the software's own along your line (0: a plain smooth rise)">Detail <input type="range" min={0} max={1} step={0.05} value={t.detail ?? 0.7} onChange={(e) => set({ detail: Number(e.target.value) })} data-testid="ground-detail" /></label>}
-      {(t.brush === 'ridge' || t.brush === 'hills') && <button className="small" onClick={() => set({ seed: 1 + Math.floor(Math.random() * 99999) })} title="Other ridges and valleys for the next stroke" data-testid="ground-brush-seed">Another shape</button>}
+      {/* (D8005, D8063) Size and strength fit what is seen of the map until the user sets them. */}
+      <label className="inline" title="How far the brush reaches from your stroke. Close in, a small brush makes shapes smaller than the ground&apos;s cells.">Size <LenInput min={1} max={1e6} value={gb.radius} onValue={(v) => set({ radius: v, sizedFor: gb.key, sizedAt: groundSeen()?.mpp, ...(gb.own ? { strengthAt: v } : {}) })} testId="ground-size" /></label>
+      {fits && <FitNumbers f={f} gb={gb} set={set} />}
+      {!fits && <label className="inline" title={t.brush === 'land' || t.brush === 'ridge' || t.brush === 'hills' ? 'How high the land is built' : t.brush === 'sea' ? 'How deep the sea is dug' : 'How much a stroke changes the height'}>{t.brush === 'land' || t.brush === 'ridge' || t.brush === 'hills' ? 'Height' : t.brush === 'sea' ? 'Depth' : 'Strength'} <LenInput min={0.1} max={9000} value={gb.strength} onValue={(v) => set({ strength: v, strengthFor: gb.key, strengthAt: gb.radius, strengthOf: heightOf(t) })} testId="ground-strength" /></label>}
+      {paints && !fits && <label className="inline" title="Small bays and points along the edge of your stroke (0: exactly as drawn)">Roughness <input type="range" min={0} max={1} step={0.05} value={t.rough ?? 0.3} onChange={(e) => set({ rough: Number(e.target.value) })} data-testid="ground-rough" /></label>}
+      {!fits && (t.brush === 'ridge' || t.brush === 'hills') && <label className="inline" title="Ridges and valleys of the software's own along your line (0: a plain smooth rise)">Detail <input type="range" min={0} max={1} step={0.05} value={t.detail ?? 0.7} onChange={(e) => set({ detail: Number(e.target.value) })} data-testid="ground-detail" /></label>}
+      {!fits && (t.brush === 'ridge' || t.brush === 'hills') && <button className="small" onClick={() => set({ seed: 1 + Math.floor(Math.random() * 99999) })} title="Other ridges and valleys for the next stroke" data-testid="ground-brush-seed">Another shape</button>}
+      {FIT_BRUSHES.includes(t.brush) && !FIT_ONLY.includes(t.brush) && <FitSwitch on={fits} set={set} />}
     </>}
     <SeaLevels g={g} spaceId={spaceId} />
     <GroundYears spaceId={spaceId} now={now} from={from} />
@@ -763,15 +800,6 @@ export function FlatMapProperties() {
   const { f, spaceId } = here;
   const u = f.unit;
   const things = { length: thingCount(s.world!, spaceId) };
-  // (flatcity-91) The size in the map's own unit, written beside the boxes, in km or miles once that large; the
-  // boxes stop at the largest the map can be (its hidden sphere, D44), so a refused number never stays in them.
-  const big = Math.max(f.width, f.height);
-  const shown = u.id === 'm' && big >= 1000 ? { metres: 1000, short: 'km' } : u.id === 'ft' && big >= 1609.344 ? { metres: 1609.344, short: 'mi' } : { metres: u.metres, short: u.short };
-  const sp = s.world!.get('map_space', spaceId);
-  const most = Math.floor((2 * Math.tan(5 * Math.PI / 180) * (sp?.radius_m ?? 0)) / shown.metres * 100) / 100;
-  const size = (key: 'width' | 'height', label: string) => (
-    <label>{label}<span className="with-unit"><NumberField min={0.01} max={most > 0 ? most : undefined} value={Math.round(f[key] / shown.metres * 100) / 100} onCommit={(n) => { const v = n * shown.metres; if (v > 0) s.execute((w) => setFlat(w, spaceId, { [key]: v }, key === 'width' ? 'Change the width' : 'Change the height')); }} testId={`flat-${key}`} title={most > 0 ? `At most ${most.toLocaleString('en')} ${shown.short}` : undefined} /> {shown.short}</span></label>
-  );
   return (
     <div className="flat-map-props" data-testid="flat-map-props">
       <LookChooser spaceId={spaceId} />
@@ -780,10 +808,7 @@ export function FlatMapProperties() {
         <option value="own">{u.id === 'own' ? `${u.name} (${formatLength(u.metres, UNITS[0])})` : 'A unit of my own…'}</option>
       </select></label>
       {own && <OwnUnit value={own} onChange={setOwn} onDone={(unit) => { setOwn(null); if (unit) s.execute((w) => setFlat(w, spaceId, { unit }, `Measure in ${unit.name}`)); }} />}
-      <div className="two">
-        {size('width', 'Width')}
-        {size('height', 'Height')}
-      </div>
+      <FlatSize f={f} spaceId={spaceId} />
       <div className="muted" data-testid="flat-map-info">{f.ground ? `Ground detail: ${f.ground.cell} m · ` : ''}<span className="nowrap">{things.length ? `${things.length.toLocaleString('en')} ${things.length === 1 ? 'thing' : 'things'}` : 'nothing drawn yet'}</span></div>
     </div>
   );
@@ -837,6 +862,7 @@ export function FlatThingProperties({ id }: { id: string }) {
         <label>At its source ({fu.short})<LenField min={0.5} def={2} value={Number(t.props.source ?? 2)} onCommit={(n) => up({ source: num(String(n), 0.5, 20000, 2) }, 'Change the river')} /></label>
         <label>At its mouth ({fu.short})<LenField min={0.5} def={12} value={Number(t.props.mouth ?? 12)} onCommit={(n) => up({ mouth: num(String(n), 0.5, 20000, 12) }, 'Change the river')} testId="flat-river-mouth" /></label>
       </div>}
+      {(t.kind === 'river' || t.kind === 'lake') && t.props.locked !== true && <CarryOn t={t} />}
       {t.kind === 'area' && <>
         <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')} data-testid="flat-area-cover">{kindOptions(s.world!, 'area', t.props.cover)}</select></label>
         <label>Spacing ({fu.short}){'\u00a0'}<Help text="How far apart its trees or pattern marks are." /><LenField min={1} def={coverOf(t.props.cover).spacing} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onCommit={(n) => up({ spacing: num(String(n), 1, 10000, 10) }, 'Change the spacing')} /></label>
@@ -941,6 +967,13 @@ export function FlatThingLooks({ id }: { id: string }) {
   );
 }
 
+/** (D8075) Only where a river ends on the land, or an old edge of the map cut a lake: one click, and it goes on. */
+function CarryOn({ t }: { t: Thing }) {
+  const s = useStore();
+  if (!openEnd(s.world!, s.spaceId, t)) return null;
+  return <button className="small" onClick={() => carryWaterOn(t.id)} title={t.kind === 'river' ? 'It ends on the land. Let it run on downhill to the sea, a lake, a river or the map\'s edge' : 'An old edge of the map cut it. Give it an end in the land beyond'} data-testid="flat-carry-on">Carry it on</button>;
+}
+
 /** (D646) A picture kept in the library under a name (its size on the ground with it). */
 async function keepPicture(t: { name: string; props: Record<string, unknown> }): Promise<void> {
   const name = await store.askText('Keep in the library', 'Name of the picture', t.name || 'Picture', 'Keep');
@@ -984,6 +1017,28 @@ export function NewFlatForm({ value, onChange }: { value: { width: string; heigh
       <p className="muted"><Help said label="About this map" text="Drawn like a topographic map; exports in layers to Photoshop, Illustrator, Inkscape, After Effects." /></p>
     </div>
   );
+}
+/**
+ * (D8069) The sizes a flat map may begin at: one kind of map, seen from nearer or from farther. Any other size is typed,
+ * and a map is made larger or smaller at any time (Properties › This map › Change the size).
+ */
+const FLAT_SIZES: Array<{ id: string; name: string; hint: string; km: [number, number] }> = [
+  { id: 'village', name: 'Village', hint: 'A village, or one quarter of a city', km: [2, 1.4] },
+  { id: 'town', name: 'Town', hint: 'A town and the land round it', km: [6, 4] },
+  { id: 'city', name: 'City', hint: 'A city and its outskirts', km: [20, 14] },
+  { id: 'region', name: 'Region', hint: 'A province or a country, with its towns', km: [500, 350] },
+];
+/** The sizes beside the gallery's Flat map card: a click takes that size (`value`: the form's, null while another map is chosen). */
+export function NewFlatSizes({ value, onPick }: { value: { width: string; height: string; unit: string } | null; onPick: (v: { width: string; height: string; unit: string }) => void }) {
+  return <div className="flat-sizes" role="radiogroup" aria-label="The size of a flat map to begin with">
+    {FLAT_SIZES.map((z) => {
+      const on = !!value && value.unit === 'm' && Number(value.width) === z.km[0] && Number(value.height) === z.km[1];
+      return <label key={z.id} className={on ? 'on' : ''} title={`${z.hint}. Any other size can be typed, and a map made larger or smaller later`}>
+        <input type="radio" name="flat-size" checked={on} onChange={() => onPick({ width: String(z.km[0]), height: String(z.km[1]), unit: 'm' })} data-testid={`new-map-${z.id}`} />
+        <b>{z.name}</b><span className="muted">{z.km[0]} × {z.km[1]} km</span>
+      </label>;
+    })}
+  </div>;
 }
 /** The size in metres and the unit of a new flat map from the gallery's form (null: not a size). */
 export function newFlatSize(v: { width: string; height: string; unit: string; ownName: string; ownMetres: string }): { width: number; height: number; unit: FlatUnit } | null {

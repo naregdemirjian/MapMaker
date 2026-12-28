@@ -2492,6 +2492,14 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (D513) Flat maps, city maps and building a city: stage 3h of the interface plan. */
 .flat-map-props .with-unit { display: flex; align-items: center; gap: 4px; }
 .flat-map-props .with-unit input { min-width: 0; flex: 1; }
+/* (D8064) The map's size: its two boxes, and beside them what stays put when one is typed. */
+.flat-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0 12px; align-items: end; }
+.flat-keep { display: grid; grid-template-columns: repeat(3, 10px); grid-template-rows: repeat(3, 10px); gap: 0; padding: 2px; border: 1px solid var(--line); border-radius: 3px; }
+.flat-keep button { width: 10px; height: 10px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: none; background: none; display: grid; place-items: center; }
+.flat-keep button::after { content: ''; width: 3px; height: 3px; border-radius: 50%; background: var(--muted); }
+.flat-keep button:hover::after { width: 6px; height: 6px; }
+.flat-keep button.on::after { width: 7px; height: 7px; border-radius: 0; background: var(--accent); }
+.flat-outside { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
 .nowrap { white-space: nowrap; }
 /* (flatcity-6) A maker's Keep, Try another and Cancel: at the foot of its panel, held in view while tuning. */
 .maker-foot { order: 99; position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 0 4px; margin-top: 2px; background: var(--panel); border-top: 1px solid var(--line); }
@@ -2501,6 +2509,57 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .maker-foot .maker-back { flex: none; padding: 0 8px; }
 .maker-foot kbd { font: inherit; font-size: 11px; opacity: .65; margin-left: 4px; }
 .flat-options:not(.side) .maker-foot { position: static; border: 0; padding: 0; background: none; }
+/* (D8037) The Town tool: one line a number (its name, its box, its unit), the list of the city's parts, the four controls. */
+.flat-options .town-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin: 0; line-height: 14px; }
+.flat-options .town-line > span:first-child { flex: 1 1 0; min-width: 0; }
+.flat-options .town-line > input[type=range] { flex: 0 0 60%; min-width: 0; width: 0; }
+.flat-options .town-line:not(.wide) > select { flex: 0 0 68%; width: 0; min-width: 0; margin: 0; }
+.flat-options .town-line.wide { flex-wrap: wrap; gap: 4px; }
+.flat-options .town-line.wide > span:first-child { flex: 1 1 100%; }
+.flat-options .town-line.wide > select { flex: 1 1 100%; width: 100%; min-width: 0; margin: 0; }
+.town-box { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.town-box input[type=number] { width: 52px; height: 22px; padding: 2px 4px; margin: 0; appearance: textfield; -moz-appearance: textfield; }
+.town-box input[type=number]::-webkit-inner-spin-button { display: none; }
+.town-box.pair input[type=number] { width: 36px; }
+.town-options > input { width: 100%; }
+.flat-options.side .town-options .corner-menu-list { width: 152px; }
+.town-options .corner-menu-list > button { height: auto; padding: 0; text-align: left; white-space: normal; line-height: 16px; }
+.town-parts { display: flex; flex-direction: column; gap: 2px; max-height: 222px; overflow-y: auto; scrollbar-width: thin; }
+.town-parts.few { max-height: 146px; }
+/* (D8087) From a template: the list whole (each line of it may run over two), and what is said of a proposal. */
+.town-templates { display: flex; flex-direction: column; gap: 2px; }
+.town-templates > .muted { padding: 8px 8px 0; font-size: 11px; line-height: 14px; }
+.town-proposal { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.town-proposal > button { margin: 0; }
+.flat-options.side > .town-options { gap: 4px; }
+.town-part { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; height: auto; padding: 2px 8px; text-align: left; line-height: 15px; background: none; border-color: transparent; }
+.town-part:hover:not(:disabled) { background: var(--hover-bg); }
+.town-part.on, .town-part.on:hover:not(:disabled) { background: var(--sel); border-color: var(--accent); }
+.town-part b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.town-part .muted { grid-column: 1 / -1; font-size: 11px; line-height: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.town-part.town-template { grid-template-columns: minmax(0, 1fr); }
+.town-part.town-template > b, .town-part.town-template > .muted { white-space: normal; }
+.town-state { font-style: normal; font-size: 11px; color: var(--muted); }
+.town-state.todo { color: var(--accent2); }
+.town-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
+.town-buttons > button { flex: 1 1 auto; margin: 0; }
+.town-progress .job-track { flex: 1 1 100%; }
+.town-progress > .muted { flex: 1 1 100%; }
+.town-warning { color: var(--accent2); }
+.town-folds { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.town-folds > button { margin: 0; padding: 0; }
+.town-group { display: flex; flex-direction: column; gap: 4px; }
+.town-group > .fold-line { align-self: flex-start; padding: 0; margin: 0; }
+.town-group label.check.inline { display: flex; margin: 0; }
+.town-group .kind-chooser label.inline { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+.town-group .kind-chooser label.inline > select { flex: 1 1 100%; width: 100%; min-width: 0; margin: 0; }
+.town-back { align-self: flex-start; text-align: left; }
+.town-mix { display: flex; align-items: center; gap: 4px; }
+.town-mix > select { flex: 1 1 0; min-width: 0; width: 0; }
+/* (A part's name typed where it was painted, and what the name builds.) */
+.flat-town-name { position: fixed; z-index: 60; width: 236px; padding: 4px; border-radius: 3px; background: var(--panel); border: 1px solid var(--accent); box-shadow: var(--shadow); }
+.flat-town-name > .flat-type-here { position: static; width: 100%; border-color: var(--line); box-shadow: none; }
+.flat-town-name > div { padding: 4px 4px 0; font-size: 11px; line-height: 14px; color: var(--muted); }
 /* (flatcity-30) A tool's rarer actions behind a ☰ at its panel's corner. */
 .flat-options.side .corner-menu { position: absolute; top: 6px; right: 8px; width: auto; z-index: 3; }
 .corner-menu-list { position: absolute; right: 0; top: 22px; width: 200px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; box-shadow: var(--shadow); }
@@ -3105,6 +3164,13 @@ button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: va
 .flat-starts-own { display: contents; }
 .flat-starts-own > .muted { margin: 0 4px 0 8px; }
 .flat-size-row { display: flex; align-items: flex-end; gap: 8px; }
+/* (D8069) A flat map's sizes, beside its card. */
+.flat-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+.flat-sizes label { position: relative; display: flex; flex-direction: column; justify-content: center; margin: 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; font-size: 12px; line-height: 16px; color: var(--text); cursor: pointer; }
+.flat-sizes label:hover { background: var(--hover-bg); }
+.flat-sizes label.on { border-color: var(--accent); background: var(--sel); }
+.flat-sizes b { font-weight: 600; }
+.flat-sizes input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .flat-size-row label { flex: 1; min-width: 0; }
 .flat-size-row label:last-child { flex: 0 0 auto; }
 .flat-size-x { padding-bottom: 4px; color: var(--muted); }

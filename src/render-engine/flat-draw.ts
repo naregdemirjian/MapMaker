@@ -8,10 +8,15 @@ import { linkOf } from '../domain/links.ts';
 import type { World } from '../world-model/world.ts';
 import { cornerReach, type View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
-import { FLAT_TILE, flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
-import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
+import { FLAT_TILE, flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, frameOf, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId, builtOf, builtFrom, mainsOf, mainsFrom, wholeIn, type ChunkFar } from '../domain/flat-chunks.ts';
+import { BUILT_CELL } from '../domain/flat-built.ts';
+import type { TownLook } from '../domain/flat-town-look.ts';
+import { unbuiltOf } from '../domain/flat-town-far.ts';
+import { TONES_FROM, toneOf, tonedParts, tonesKey } from '../domain/flat-town-tone.ts';
+import { TownPainter, townStyle, builtField, layField, toneField, rgbOf, drawBuilt, drawSpecks, mix as mixTown, TOWN_FAR, TOWN_FAR_GREAT } from './flat-town-draw.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
-import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, strokeKept, type Heights } from '../domain/flat-ground.ts';
+import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, strokeKept, type Heights, type FineLayer } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
 import { surfaceField, surfaceAt, gridLines, type SurfaceField } from '../domain/flat-surface.ts';
@@ -37,8 +42,14 @@ export const FLAT_OVER: FlatPass[] = ['flat-roads', 'flat-buildings', 'flat-symb
 
 /** A square is drawn from far pictures when it is under this many pixels a side and the view holds more things than this. */
 const FAR_PX = 200, FAR_COUNT = 20_000;
+/** (D8051) How long a building's shadow is drawn for each metre of its height, by the map's light. */
+const TOWN_SHADOW = 0.62;
+/** The margin round a view, pixels, within which roads, buildings and symbols are looked for (wide lines, large symbols). */
+const SHAPES_PAD = 60;
+/** (D8053) How far outside a far picture buildings are looked for whose shadows may fall into it, m. */
+const TOWN_REACH = 120;
 /** A kept picture of a city from far (D391): of `rows`, right while they and `sig` (the look, what is shown) are the same. */
-interface FarTile { sig: string; rev: number; rows: FlatChunkRow[]; years: number[]; band: number; canvas: HTMLCanvasElement | OffscreenCanvas | null; used: number }
+interface FarTile { /** (D8053) The buildings kept singly that are in it, as a number: another, and it is made again. */ ones?: number; sig: string; rev: number; rows: FlatChunkRow[]; years: number[]; band: number; canvas: HTMLCanvasElement | OffscreenCanvas | null; used: number }
 /** One thing of each sort the squares hold, for the legend (which lists what the map shows). */
 function sortsAsThings(world: World, spaceId: string, f: FlatSettings): Thing[] {
   const out: Thing[] = [];
@@ -107,6 +118,7 @@ export function viewBox(x: PlanXform, view: View, pad = 0): BBox {
   const cx = r ? view.cx : view.width / 2, cy = r ? view.cy : view.height / 2, hw = (r || view.width / 2) + pad, hh = (r || view.height / 2) + pad;
   return [(cx - hw - x.e) / x.a, (x.f - (cy + hh)) / x.a, (cx + hw - x.e) / x.a, (x.f - (cy - hh)) / x.a];
 }
+const grownBy = (b: BBox, m: number): BBox => (m ? [b[0] - m, b[1] - m, b[2] + m, b[3] + m] : b);
 const meets = (a: BBox, b: BBox) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 
 /**
@@ -194,7 +206,13 @@ interface FineLine { level: number; path: Path2D; index: boolean }
 /** A part of the ground for the screen's pixels: `L` its fineness (2^(L/2) pixels a cell), `I`, `J` its place from the map's north-west corner. */
 interface FineTile { L: number; I: number; J: number; canvas: HTMLCanvasElement | OffscreenCanvas | null; made: boolean; /** Pixels of it to draw again. */ dirty: CellBox | null; nodes: Float32Array | null; nodesOld: boolean; lines: Map<number, FineLine[]>; used: number }
 /** The near pictures of one map's ground in one look, kept while the look stays: where the heights change they are drawn again in part. */
-interface FineSet { rest: string; gp: GroundPicture; h: Float32Array; /** (D8017) The finer heights it was drawn from. */ finer: Map<string, Float32Array> | null; liveN: number; wasLive: boolean; interval: number; sea: number; tiles: Map<string, FineTile>; wanted: Set<string>; /** Those just outside the view: made when the view rests. */ ring: Set<string>; drawn: number; timer: ReturnType<typeof setTimeout> | null; L: number; before: number; clock: number; work: ((t: FineTile) => void) | null; told: number }
+interface FineSet { rest: string; gp: GroundPicture; h: Float32Array; /** (D8017, D8066) The finer heights it was drawn from. */ finer: readonly FineLayer[]; liveN: number; wasLive: boolean; interval: number; sea: number; tiles: Map<string, FineTile>; wanted: Set<string>; /** Those just outside the view: made when the view rests. */ ring: Set<string>; drawn: number; timer: ReturnType<typeof setTimeout> | null; L: number; before: number; clock: number; work: ((t: FineTile) => void) | null; told: number }
+/** (D8064) The map's frame on the screen: its left, top, right and bottom edges, pixels. */
+const frameEdges = (f: FlatSettings, x: PlanXform): [number, number, number, number] => { const [w, s, e, n] = frameOf(f); return [x.e + w * x.a, x.f - n * x.a, x.e + e * x.a, x.f - s * x.a]; };
+/** (D8064) The same as a rectangle: left, top, width, height. */
+const frameRect = (f: FlatSettings, x: PlanXform): [number, number, number, number] => { const [w, s, e, n] = frameOf(f); return [x.e + w * x.a, x.f - n * x.a, (e - w) * x.a, (n - s) * x.a]; };
+/** The finer heights of a ground, coarser first (D8017, D8066). */
+const finerOf = (hs: Heights): FineLayer[] => [...(hs.kept ?? []), ...(hs.fine ? [hs.fine] : [])];
 const boxJoin = (a: CellBox | null, b: CellBox | null): CellBox | null => (!a || a[0] > a[2] || a[1] > a[3] ? b : !b || b[0] > b[2] || b[1] > b[3] ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
 /** The cells in which two grounds of the same size differ (null: none). */
 function differing(a: Float32Array, b: Float32Array, cols: number): CellBox | null {
@@ -214,7 +232,7 @@ function differing(a: Float32Array, b: Float32Array, cols: number): CellBox | nu
 }
 
 /** What the painter keeps between frames, per map. */
-interface GroundPicture { /** (D8013) A part of it drawn again (a stroke under way). */ repaint?: (box: [number, number, number, number]) => void; liveN?: number; /** (D8015) A part of it for the screen's pixels, seen from near. */ fine?: (dd: Uint8ClampedArray, n: number, X0: number, Y0: number, res: number, sub?: [number, number, number, number] | null) => void; /** The key without the heights': the same look on other heights. */ rest: string; /** How far a changed height changes the picture round it, cells. */ reach: number; /** What it was painted from, kept to hand it on to the next heights in the same look. */ h?: Float32Array; live?: boolean; img?: ImageData; sky?: Float32Array | null; off?: Float32Array | null; key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
+interface GroundPicture { /** (D8013) A part of it drawn again (a stroke under way). */ repaint?: (box: [number, number, number, number]) => void; liveN?: number; /** (D8015) A part of it for the screen's pixels, seen from near. */ fine?: (dd: Uint8ClampedArray, n: number, X0: number, Y0: number, res: number, sub?: [number, number, number, number] | null, /** (D8066) Metres to a pixel of the view it is for: what a grown map's shading goes by. */ seen?: number) => void; /** The key without the heights': the same look on other heights. */ rest: string; /** How far a changed height changes the picture round it, cells. */ reach: number; /** What it was painted from, kept to hand it on to the next heights in the same look. */ h?: Float32Array; live?: boolean; img?: ImageData; sky?: Float32Array | null; off?: Float32Array | null; key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
 
 /** The content of a flat map that its pictures depend on (kept pictures are drawn again when it changes). */
 export function flatContentKey(world: World, spaceId: string): string {
@@ -291,6 +309,13 @@ export class FlatPainter {
   /** The map tilted (D421), and where the light comes from for the walls. */
   private tilt = false;
   private light: [number, number] = [-0.6, -0.8];
+  /** (D8050) The version of the town drawing the map being drawn keeps (0: as before) and its look; where its light is and how its shadows fall; whether this drawing shows towns from far. */
+  private town = 0;
+  private townLook: TownLook = 'roofs';
+  private townLight: [number, number] = [-Math.SQRT1_2, Math.SQRT1_2];
+  private townCast: [number, number] = [Math.SQRT1_2, -Math.SQRT1_2];
+  private townFar = false;
+  private towns = new TownPainter();
   private highs = new WeakMap<Thing, number>();
   private highsRev = -1;
   private shadowLayer: OffscreenCanvas | null = null;
@@ -412,17 +437,20 @@ export class FlatPainter {
    * draw one after another (one list, but for a picture of a great part of a city: then some squares at a time, the
    * things kept singly last).
    */
-  private scene(world: World, spaceId: string, f: FlatSettings, x: PlanXform, vb: BBox, whole: BBox = vb): { far: boolean; lists: () => Iterable<Thing[]>; one: boolean } {
+  private scene(world: World, spaceId: string, f: FlatSettings, x: PlanXform, vb: BBox, whole: BBox = vb, town = false): { far: boolean; lists: () => Iterable<Thing[]>; one: boolean } {
     const rows = this.shownOf(world, spaceId, f).filter((t) => this.draws(t));
     // (Far or near is said by the whole view, so a strip of it is drawn as the rest was.)
-    const inView = chunksIn(world, spaceId, whole), squares = whole === vb ? inView : chunksIn(world, spaceId, vb);
+    const inView = chunksIn(world, spaceId, whole), squares = whole === vb && !town ? inView : chunksIn(world, spaceId, town ? this.lightward(world, spaceId, vb) : vb);
+    // (D8053) A town drawn by its size on screen: from far how built it is, whatever number of buildings it has. (With the
+    // heights seen: its buildings in the heights' colours from any distance, as before.)
+    if (town && !this.heights && this.farOff(inView, x)) { this.lastCity.mode = !inView.length ? '' : this.mediaChannel === 'export' && !this.sketch ? 'exact' : 'far'; return { far: true, one: true, lists: () => [rows] }; }
     if (!inView.length && !squares.length) { this.lastCity.mode = ''; return { far: false, one: true, lists: () => [rows] }; }
     const exact = !!this.only || (this.mediaChannel === 'export' && !this.sketch);
     let n = 0;
     for (const r of inView) n += headOf(r).n;
-    const far = !exact && CHUNK_M * x.a < FAR_PX && n > FAR_COUNT;
+    const far = (!town || this.heights) && !exact && CHUNK_M * x.a < FAR_PX && n > FAR_COUNT;
     // (Near in, the far pictures asked for and not yet made are no longer wanted.)
-    if (!far && !exact && !paintRegionNow() && this.wanted.size) { this.wanted.clear(); this.lastCity.pending = 0; }
+    if (!far && !exact && !paintRegionNow() && this.wanted.size && !(f.town && !f.heights && this.farOff(inView, x))) { this.wanted.clear(); this.lastCity.pending = 0; }
     this.lastCity.mode = far ? 'far' : exact ? 'exact' : 'near';
     if (far) return { far, one: true, lists: () => [rows] };
     const shown = (t: Thing) => (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.draws(t) && this.seen(f, t);
@@ -438,6 +466,151 @@ export class FlatPainter {
     } };
   }
 
+  /** (D8053) Whether towns are so small on the screen that they are drawn as how built they are: from 6 m a pixel, a great city from 5. */
+  private farOff(inView: readonly FlatChunkRow[], x: PlanXform): boolean {
+    if (x.a < 1 / TOWN_FAR) return true;
+    if (x.a >= 1 / TOWN_FAR_GREAT) return false;
+    let n = 0;
+    for (const r of inView) n += headOf(r).n;
+    return n > FAR_COUNT;
+  }
+  private tallest = new WeakMap<readonly Thing[], number>();
+  private litFrom: { vb: BBox; rev: number; sx: number; sy: number; box: BBox } | null = null;
+  /** (D8051) A box grown towards the light by the longest shadow that may fall into it from there. */
+  private lightward(world: World, spaceId: string, vb: BBox): BBox {
+    const [sx, sy] = this.townLook === 'plan' && !this.heights ? [0, 0] : this.townCast;
+    if (!sx && !sy) return vb;
+    const was = this.litFrom;
+    if (was && was.vb === vb && was.rev === world.revision && was.sx === sx && was.sy === sy) return was.box;
+    const grown = (m: number): BBox => [Math.min(vb[0], vb[0] - sx * m), Math.min(vb[1], vb[1] - sy * m), Math.max(vb[2], vb[2] - sx * m), Math.max(vb[3], vb[3] - sy * m)];
+    // (The tallest of the buildings kept singly, wherever they stand, and of the squares near.)
+    const ones = thingsOf(world, spaceId);
+    let tall = this.tallest.get(ones);
+    if (tall === undefined) { tall = 30; for (const t of ones) if (t.kind === 'building') tall = Math.max(tall, heightOf(t) ?? 0); this.tallest.set(ones, tall = Math.min(1000, tall)); }
+    for (const r of chunksIn(world, spaceId, grown(600))) { const h = headOf(r); tall = Math.max(tall, Math.min(600, h.b === undefined ? 250 : h.h ?? 0)); }
+    const box = grown(tall);
+    this.litFrom = { vb, rev: world.revision, sx, sy, box };
+    return box;
+  }
+  /** (D8053) The buildings kept singly, by the square kilometre, with a number that is another when any of them is. */
+  private ones: { of: readonly Thing[]; by: Map<string, { i: number; j: number; sig: number; years: number[]; things: Thing[] }> } | null = null;
+  private onesOf(world: World, spaceId: string) {
+    const all = thingsOf(world, spaceId);
+    if (this.ones?.of === all) return this.ones.by;
+    const by = new Map<string, { i: number; j: number; sig: number; years: number[]; things: Thing[] }>();
+    for (const t of all) {
+      if (t.kind !== 'building' || t.geom.length < 6) continue;
+      const b = bboxOf(t), i = Math.floor((b[0] + b[2]) / 2 / CHUNK_M), j = Math.floor((b[1] + b[3]) / 2 / CHUNK_M), key = `${i}:${j}`;
+      let e = by.get(key);
+      if (!e) by.set(key, (e = { i, j, sig: 17, years: [], things: [] }));
+      let n = this.serials.get(t);
+      if (n === undefined) this.serials.set(t, (n = ++this.serial));
+      e.sig = (Math.imul(e.sig, 31) + n) | 0;
+      for (const y of [t.props.built, t.props.gone]) if (typeof y === 'number' && !e.years.includes(y)) e.years.push(y);
+      e.things.push(t);
+    }
+    this.ones = { of: all, by };
+    return by;
+  }
+  private serials = new WeakMap<Thing, number>();
+  private serial = 0;
+
+  /**
+   * (D8053) A far picture of a town: how built each part of it is, as a tint, from the small pictures its squares keep
+   * (its buildings are not read), and its main lines over it. Only where something of a square is hidden, of another
+   * level or not there in the year shown are its things read.
+   */
+  private farTown(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, R: number, box: BBox, rows: readonly FlatChunkRow[], level: number, passes: Set<string>, cast: readonly [number, number]): HTMLCanvasElement | OffscreenCanvas | null {
+    const N = 256, side = box[2] - box[0], a = N / side;
+    if (typeof OffscreenCanvas === 'undefined') return null;
+    const cv = new OffscreenCanvas(N, N), cc = cv.getContext('2d') as unknown as CanvasRenderingContext2D | null;
+    if (!cc) return null;
+    const i0 = Math.round(box[0] / CHUNK_M), j0 = Math.round(box[1] / CHUNK_M), st = townStyle(pal, f.townLook);
+    const hidden = new Map<string, boolean>();
+    const shows = (layer: string) => { let h = hidden.get(layer); if (h === undefined) { const l = f.layers.find((q) => q.id === layer); hidden.set(layer, (h = !l || !!l.hidden || f.hidden.includes(l.group))); } return !h; };
+    const faint = f.levels.length > 0 && f.others === 'faint', front = (t: { kind: string; props: Record<string, unknown> }) => levelOf(f, t) === f.front;
+    const whole = (r: FlatChunkRow) => !f.levels.length && wholeIn(r, this.year) && Object.keys(headOf(r).layers).every(shows);
+    // (The buildings kept singly in one square, as specks.)
+    const single = (things: readonly Thing[]): ChunkFar['specks'] => things.map((t) => { const b = bboxOf(t), w = b[2] - b[0], h = b[3] - b[1], k = w > 0 && h > 0 ? Math.sqrt(Math.min(1, Math.abs(ringArea(t.geom)) / (w * h))) : 1; return { layer: t.layer, props: t.props, at: Float32Array.of((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, w * k, h * k) }; });
+    let any = false;
+    if (!level) {
+      // From 5 to 8 m a pixel every building is still drawn, and the streets as from near: how built a part is would be a blur.
+      const x: PlanXform = { a, e: -box[0] * a, f: box[3] * a, R }, wide = grownBy(box, TOWN_REACH);
+      for (const near of faint ? [false, true] : [true]) {
+        cc.globalAlpha = near ? 1 : 0.28;
+        const mine = (t: { layer: string; props: Record<string, unknown> }, kind: string) => shows(t.layer) && this.seen(f, { kind, props: t.props }) && (!faint || front({ kind, props: t.props }) === near);
+        if (passes.has('flat-roads')) for (const r of rows) { const lines = chunkFar(r).rest.filter((t) => mine(t, t.kind)); if (lines.length) { any = true; this.drawRoads(cc, world, spaceId, lines, pal, x, grownBy(box, 4 / a)); } }
+        if (!passes.has('flat-buildings')) continue;
+        const specks: ChunkFar['specks'] = [];
+        for (const r of chunksIn(world, spaceId, wide)) for (const s of chunkFar(r).specks) if (mine(s, 'building')) specks.push(s);
+        for (const o of this.onesOf(world, spaceId).values()) if (meets([o.i * CHUNK_M, o.j * CHUNK_M, (o.i + 1) * CHUNK_M, (o.j + 1) * CHUNK_M], wide)) for (const s of single(o.things)) if (mine(s, 'building')) specks.push(s);
+        if (specks.length) { any = true; drawSpecks(cc, specks, st, x, box, cast); }
+      }
+      return any ? cv : null;
+    }
+    if (passes.has('flat-buildings')) {
+      const field = builtField(side / CHUNK_M, N), edge = field.margin * field.pool * BUILT_CELL, wide: BBox = [box[0] - edge, box[1] - edge, box[2] + edge, box[3] + edge];
+      const lay = (specks: ChunkFar['specks'], i: number, j: number) => {
+        const seen = specks.filter((s) => shows(s.layer) && this.seen(f, { kind: 'building', props: s.props }));
+        for (const near of faint ? [true, false] : [true]) { const part = faint ? seen.filter((s) => front({ kind: 'building', props: s.props }) === near) : seen; if (part.length) { layField(field, builtFrom(part, i, j), i - i0, j - j0, near ? 1 : 0.28); any = true; } }
+      };
+      for (const r of chunksIn(world, spaceId, wide)) {
+        const h = headOf(r);
+        if (!Object.keys(h.sorts).some((s) => s.startsWith('building'))) continue;
+        if (whole(r)) { layField(field, builtOf(r), r.i - i0, r.j - j0); any = true; } else lay(chunkFar(r).specks, r.i, r.j);
+      }
+      for (const o of this.onesOf(world, spaceId).values()) {
+        if (!meets([o.i * CHUNK_M, o.j * CHUNK_M, (o.i + 1) * CHUNK_M, (o.j + 1) * CHUNK_M], wide)) continue;
+        lay(single(o.things), o.i, o.j);
+      }
+      if (any) drawBuilt(cc, field, st, N, level <= 1 ? 0 : level === 2 ? 0.5 : 1, { whole: f.town >= TONES_FROM, tones: this.toned(f, st) ? toneField(field, box, tonedParts(world, spaceId)) : null });
+    }
+    if (passes.has('flat-roads')) {
+      const by = new Map<string, Path2D>();
+      for (const r of rows) {
+        const mains = whole(r) ? mainsOf(r) : mainsFrom(chunkFar(r).rest.filter((t) => shows(t.layer) && this.seen(f, t) && (!faint || front(t))), r.i, r.j);
+        for (const cls of Object.keys(mains)) {
+          let p = by.get(cls);
+          if (!p) by.set(cls, (p = new Path2D()));
+          for (const g of mains[cls]) for (let k = 0; k < g.length; k += 2) { const px = (r.i * CHUNK_M + g[k] - box[0]) * a, py = (box[3] - r.j * CHUNK_M - g[k + 1]) * a; if (k) p.lineTo(px, py); else p.moveTo(px, py); }
+        }
+      }
+      // (A picture is shown at half to the whole of its size, so its lines are drawn somewhat wider.)
+      const lines = [...by].map(([cls, p]) => ({ k: roadClass(cls), p })).filter((l) => l.k.main || l.k.style === 'rail' || (l.k.style === 'road' && level <= (l.k.width >= 10 ? 2 : 1))).sort((p, q) => p.k.rank - q.k.rank);
+      if (lines.length) any = true;
+      cc.lineJoin = 'round'; cc.lineCap = 'round';
+      const thin = level >= 3 ? 0.75 : 1, tone = this.roadTones(pal);
+      for (const { k, p } of lines) if (k.main) { cc.strokeStyle = tone.casing(k); cc.lineWidth = 4 * thin; cc.stroke(p); }
+      for (const { k, p } of lines) { cc.strokeStyle = tone.fill(k); cc.lineWidth = (k.main ? 2.4 : k.style === 'rail' ? 1.5 : 1.3) * thin; cc.stroke(p); }
+    }
+    return any ? cv : null;
+  }
+  /** (D8089) Whether a map's cities have the tones of their parts from afar. */
+  private toned(f: FlatSettings, st: { tones: boolean }): boolean { return f.town >= TONES_FROM && st.tones; }
+  /** (D8042) From afar the quarters of a great city that are not built yet, as a tint by how built up they will be. */
+  private drawUnbuilt(c: CanvasRenderingContext2D, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform): void {
+    const seen = Math.min(1, (0.4 - x.a) / 0.2);
+    if (seen <= 0 || this.only || f.layers.some((l) => l.id === 'buildings' && l.hidden) || f.hidden.includes('buildings')) return;
+    const list = unbuiltOf(world, spaceId);
+    if (!list.length) return;
+    const st = townStyle(pal, f.townLook);
+    c.save();
+    for (const u of list) {
+      const t = Math.min(1, u.cover / 0.5), col = t < 0.45 ? mixTown(st.built[0], st.built[1], t / 0.45) : mixTown(st.built[1], st.built[2], (t - 0.45) / 0.55);
+      c.beginPath();
+      for (const g of u.rings) { for (let i = 0; i < g.length; i += 2) { const px = x.e + g[i] * x.a, py = x.f - g[i + 1] * x.a; if (i) c.lineTo(px, py); else c.moveTo(px, py); } c.closePath(); }
+      const tone = this.toned(f, st) ? toneOf(u.way) : null, q = tone ? rgbOf(col).map((v, k) => Math.max(0, Math.min(255, Math.round(v + tone[k])))) : null;
+      c.globalAlpha = 0.5 * seen; c.fillStyle = q ? `rgb(${q.join()})` : col; c.fill();
+    }
+    c.restore();
+  }
+  /** (D8050) The colours of lines in the town drawing: the look's, their edges softer, so that the buildings carry the picture. */
+  private roadTones(pal: FlatPalette) {
+    type K = ReturnType<typeof roadClass>;
+    const fill = (k: K) => (k.own ? undefined : k.main ? pal.mainRoad : k.style === 'road' ? pal.roadFill : k.style === 'dash' ? pal.track : k.style === 'rail' ? pal.rail : undefined) ?? k.fill;
+    return { fill, casing: (k: K) => mixTown(pal.mainRoad && !k.own ? pal.roadCasing : k.casing ?? pal.roadCasing, sheetPaper(pal), 0.35) };
+  }
+
   /**
    * Lay the far pictures of a view: `group` 'under' (water and land) or 'over' (roads and buildings). A picture not
    * made yet is made now if there is time left in this drawing (8 ms), else soon after: `onTiles` then says so.
@@ -447,8 +620,9 @@ export class FlatPainter {
     const fine = this.sketch ? Math.max(0, Math.ceil(Math.log2(Math.max(vb[2] - vb[0], vb[3] - vb[1]) / 12 / CHUNK_M))) : 8;
     const level = Math.max(0, Math.min(8, fine, Math.ceil(Math.log2(128 / (CHUNK_M * x.a))))), S = CHUNK_M * 2 ** level;
     const sorts = group === 'under' ? ['area', 'river', 'lake'] : ['road', 'building'];
+    const town = group === 'over' && this.townFar, exact = town && this.mediaChannel === 'export' && !this.sketch, ones = town ? this.onesOf(world, spaceId) : null, cast = this.townCast, reach = town && !level ? TOWN_REACH : 0;
     // (The year is not in it: each picture says for itself whether the year shown changes it, by its own squares' years.)
-    const sig = `${world.tableRevision('flat_kind')}|${this.stillKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.heights ? 'h' : ''}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}`;
+    const sig = `${world.tableRevision('flat_kind')}|${this.stillKey(world, spaceId)}|${f.levels.length ? `${f.front}|${f.others}|${f.levels.map((l) => l.id).join(',')}` : ''}|${lookKey(world, f)}|${f.heights ? 'h' : ''}|${f.hidden.join(',')}|${f.layers.filter((l) => l.hidden).map((l) => l.id).join(',')}|${(group === 'under' ? ['flat-water', 'flat-land'] : ['flat-roads', 'flat-buildings']).filter((p) => passes.has(p)).join(',')}${town ? `|town${this.town}${this.townLook}${reach ? cast.map((v) => v.toFixed(2)).join() : ''}` : ''}` + (town && this.toned(f, townStyle(pal, f.townLook)) ? `|${tonesKey(world, spaceId)}` : '');
     const rev = world.tableRevision('flat_chunk');
     // The pictures that hold something of this group in the view.
     const need = new Map<string, [number, number]>();
@@ -457,10 +631,17 @@ export class FlatPainter {
       if (!Object.keys(h.sorts).some((s) => sorts.includes(s.split('/')[0]))) continue;
       for (let I = Math.floor(Math.max(h.box[0], vb[0]) / S); I <= Math.floor(Math.min(h.box[2], vb[2]) / S); I++) for (let J = Math.floor(Math.max(h.box[1], vb[1]) / S); J <= Math.floor(Math.min(h.box[3], vb[3]) / S); J++) need.set(`${I}:${J}`, [I, J]);
     }
+    if (ones && passes.has('flat-buildings')) for (const o of ones.values()) {
+      const q: BBox = [o.i * CHUNK_M, o.j * CHUNK_M, (o.i + 1) * CHUNK_M, (o.j + 1) * CHUNK_M];
+      if (meets(q, vb)) { const I = Math.floor(o.i * CHUNK_M / S), J = Math.floor(o.j * CHUNK_M / S); need.set(`${I}:${J}`, [I, J]); }
+    }
+    // (The buildings kept singly in a picture, as a number.)
+    const onesIn = (b: BBox) => { let s = 0; if (ones) for (const o of ones.values()) if (o.i * CHUNK_M >= b[0] - CHUNK_M && o.i * CHUNK_M < b[2] + CHUNK_M && o.j * CHUNK_M >= b[1] - CHUNK_M && o.j * CHUNK_M < b[3] + CHUNK_M) s = (Math.imul(s, 31) + o.sig + o.i * 7 + o.j) | 0; return s; };
     const t0 = performance.now();
     const stamp = ++this.tileClock;
     // (Pictures asked for before and not made yet are let go when the whole view is drawn anew, not for a strip of it.)
     if (group === 'under' && !paintRegionNow()) { this.wanted.clear(); this.lastCity.made = 0; }
+    if (town && !paintRegionNow()) for (const id of [...this.wanted.keys()]) if (id.includes('|over|')) this.wanted.delete(id);
     c.save();
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
     for (const [key, [I, J]] of need) {
@@ -468,18 +649,19 @@ export class FlatPainter {
       let tile = this.tiles.get(id);
       const make = () => {
         const m0 = performance.now();
-        const rows = chunksIn(world, spaceId, box);
-        const years = [...new Set(rows.flatMap((r) => chunkYears(r) as number[]))].sort((p, q) => p - q);
-        const made: FarTile = { sig, rev, rows, years, band: yearBand(years, this.year), canvas: this.farPicture(world, spaceId, f, pal, x.R, box, rows, group, passes), used: stamp };
-        this.tiles.set(id, made);
+        const rows = chunksIn(world, spaceId, box), round = reach ? chunksIn(world, spaceId, grownBy(box, reach)) : rows;
+        const years = [...new Set([...round.flatMap((r) => chunkYears(r) as number[]), ...(ones ? [...ones.values()].filter((o) => o.years.length && meets([o.i * CHUNK_M, o.j * CHUNK_M, (o.i + 1) * CHUNK_M, (o.j + 1) * CHUNK_M], box)).flatMap((o) => o.years) : [])])].sort((p, q) => p - q);
+        const made: FarTile = { sig, rev, rows: round, years, band: yearBand(years, this.year), canvas: town ? this.farTown(world, spaceId, f, pal, x.R, box, rows, level, passes, cast) : this.farPicture(world, spaceId, f, pal, x.R, box, rows, group, passes), used: stamp, ones: onesIn(box) };
+        // (For a picture made of the map, a poster say, each is made, laid and let go.)
+        if (!exact) this.tiles.set(id, made);
         this.lastCity.made++;
         this.lastCity.makeMs += performance.now() - m0;
         return made;
       };
       // (A picture is right while its squares are the same rows and the look and what is shown are the same.)
-      let fresh = !!tile && tile.sig === sig && tile.band === yearBand(tile.years, this.year);
-      if (fresh && tile!.rev !== rev) { const rows = chunksIn(world, spaceId, box); fresh = rows.length === tile!.rows.length && rows.every((r, k) => r === tile!.rows[k]); if (fresh) tile!.rev = rev; }
-      if (!fresh) { if (performance.now() - t0 < 8) { tile = make(); this.wanted.delete(id); } else this.wanted.set(id, make); }
+      let fresh = !!tile && !exact && tile.sig === sig && tile.band === yearBand(tile.years, this.year) && (!town || tile.ones === onesIn(box));
+      if (fresh && tile!.rev !== rev) { const rows = chunksIn(world, spaceId, grownBy(box, reach)); fresh = rows.length === tile!.rows.length && rows.every((r, k) => r === tile!.rows[k]); if (fresh) tile!.rev = rev; }
+      if (!fresh) { if (exact || performance.now() - t0 < 8) { tile = make(); this.wanted.delete(id); } else this.wanted.set(id, make); }
       if (!tile) continue;
       tile.used = stamp;
       if (!tile.canvas) continue;
@@ -572,7 +754,7 @@ export class FlatPainter {
     const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), whole = viewBox(x, view, 40), boxes = drawnBoxes(c, x, view, 40);
     // (The ground is one picture and its lines: drawn for all that is being drawn, at once.)
     const vb: BBox = boxes.reduce<BBox>((u, b) => [Math.min(u[0], b.vb[0]), Math.min(u[1], b.vb[1]), Math.max(u[2], b.vb[2]), Math.max(u[3], b.vb[3])], boxes[0].cut ? boxes[0].vb : whole);
-    const W = f.width / 2, H = f.height / 2;
+    const paper = frameRect(f, x);
     c.save();
     if (passes.has('flat-ground')) {
       if (background && f.look !== 'plain' && !this.only) {
@@ -581,14 +763,14 @@ export class FlatPainter {
         c.fillStyle = this.mediaChannel === 'export' ? (f.sheet.on ? sheetPaper(pal) : pal.paper) : pal.desk;
         c.fillRect(-view.width, -view.height, view.width * 3, view.height * 3);
         c.fillStyle = pal.paper;
-        c.fillRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a);
+        c.fillRect(...paper);
       }
-      if (this.only?.part === 'paper') { c.fillStyle = pal.paper; c.fillRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); }
+      if (this.only?.part === 'paper') { c.fillStyle = pal.paper; c.fillRect(...paper); }
       if (!this.only || (this.only.part && ['colours', 'shading', 'contours', 'heights'].includes(this.only.part))) this.drawGround(c, view, world, spaceId, f, pal, x, vb);
       if (f.marks.grid && !this.only) this.drawGrid(c, f, pal, x, view);
     }
     // (Everything on the map is cut at its edge.)
-    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    c.beginPath(); c.rect(...paper); c.clip();
     eachBox(c, boxes, (vb) => {
       const scene = this.scene(world, spaceId, f, x, vb, boxes[0].cut ? whole : vb);
       if (scene.far && (passes.has('flat-water') || passes.has('flat-land'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'under', passes);
@@ -607,7 +789,7 @@ export class FlatPainter {
    */
   private groundPicture(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, hs: Heights, part: 'both' | 'colours' | 'shading' = 'both'): GroundPicture {
     const g = f.ground!;
-    const rest = `${lookKey(world, f)}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}|${f.view}|${f.width * f.height}`, key = `${hs.key}|${rest}`;
+    const rest = `${lookKey(world, f)}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}|${f.view}|${heightScale(f)}`, key = `${hs.key}|${rest}`;
     const slot = part === 'both' ? spaceId : `${spaceId}|${part}`;
     let gp = this.ground.get(slot);
     if (gp && gp.key === key) {
@@ -623,7 +805,7 @@ export class FlatPainter {
     if (back) { this.groundKept.delete(key); this.ground.set(slot, back); return back; }
     // (Contours and tops depend on the heights alone: kept when only the colours change.)
     const same = gp && (gp.key.startsWith(`${hs.key}|`) || (!!hs.live && gp.key.startsWith(`${hs.key.replace(/\|live$/, '')}|`)));
-    gp = { key, rest: `${rest}|${hs.cols}x${hs.rows}|${hs.cell}`, reach: 2, h: hs.h, live: !!hs.live, canvas: null, contours: same ? gp!.contours : new Map(), spots: same ? gp!.spots : null };
+    gp = { key, rest: `${rest}|${hs.cols}x${hs.rows}|${hs.cell}|${hs.x0},${hs.y0}`, reach: 2, h: hs.h, live: !!hs.live, canvas: null, contours: same ? gp!.contours : new Map(), spots: same ? gp!.spots : null };
     this.ground.set(slot, gp);
     if (!g.colours && (!g.shading || f.view === 'flat') && hs.min >= g.sea && part === 'both') return gp;
     const { cols, rows } = hs;
@@ -661,7 +843,10 @@ export class FlatPainter {
     const az = (g.light * Math.PI) / 180, lz = Math.SQRT1_2, lx = Math.sin(az) * lz * 0.88, ly = Math.cos(az) * lz * 0.88;
     // (D8014) No less than 1.5 times (it was 4: on cells of 5 m, where slopes are steep as they are, a start of 60 m of
     // relief was crumpled badlands with near-black shade).
-    const ex = Math.max(1.5, Math.min(16, 0.6 * Math.sqrt(hs.cell)));
+    // (D8066) On a map grown past its cells, seen from near: as for cells no wider than what is seen, down to the finest
+    // kept. So the ground round a town looks as it did before its map became a region, and the region's own as a region's.
+    const steep = (cell: number) => Math.max(1.5, Math.min(16, 0.6 * Math.sqrt(cell))), exFar = steep(hs.cell), finest = hs.kept?.length ? hs.cell / hs.kept[hs.kept.length - 1].f : hs.cell;
+    let ex = exFar;
     const shadeOn = (g.shading || part === 'shading') && (view !== 'flat');
     const strength = Math.min(1.4, pal.shade / 0.55) * (view === 'light' ? 0.45 : 1);
     const H = hs.h, n = cols * rows;
@@ -674,7 +859,7 @@ export class FlatPainter {
       for (let r = 0; r < rows; r++) { let sum = 0; const o = r * cols; for (let q = -R; q <= R; q++) sum += H[o + Math.max(0, Math.min(cols - 1, q))]; for (let q = 0; q < cols; q++) { tmp[o + q] = sum; sum += H[o + Math.min(cols - 1, q + R + 1)] - H[o + Math.max(0, q - R)]; } }
       for (let q = 0; q < cols; q++) { let sum = 0; for (let r = -R; r <= R; r++) sum += tmp[Math.max(0, Math.min(rows - 1, r)) * cols + q]; for (let r = 0; r < rows; r++) { sky[r * cols + q] = sum / ((2 * R + 1) * (2 * R + 1)); sum += tmp[Math.min(rows - 1, r + R + 1) * cols + q] - tmp[Math.max(0, r - R) * cols + q]; } }
     }
-    const skyScale = (7 * hs.cell * 0.6) / ex + 1;
+    const skyScale = (7 * hs.cell * 0.6) / exFar + 1;
     if (sky) gp.reach = 9;
     const seaDeep = top / 4;
     // (D8004) The sea lighter at the shore, fading out over some six cells.
@@ -728,7 +913,7 @@ export class FlatPainter {
     // (`flat-surface.ts`): `n` pixels a side into `dd`, the first's corner at plan (`X0`, `Y0`), each `res` metres; `sub`: only
     // these pixels of it. Outside the map nothing.
     const xE = hs.x0 + cols * hs.cell, yS = hs.y0 - rows * hs.cell;
-    gp.fine = (dd, n, X0, Y0, res, sub) => {
+    gp.fine = (dd, n, X0, Y0, res, sub, seen = hs.cell) => {
       const pa = sub ? sub[0] : 0, qa = sub ? sub[1] : 0, w = (sub ? sub[2] : n - 1) - pa + 1, h = (sub ? sub[3] : n - 1) - qa + 1;
       if (w <= 0 || h <= 0) return;
       if (!fineField || fineField.v.length < w * h) fineField = { v: new Float32Array(w * h), sx: new Float32Array(w * h), sy: new Float32Array(w * h) };
@@ -738,6 +923,7 @@ export class FlatPainter {
       // (The pixels whose middles lie on the map.)
       const ia = Math.max(0, Math.ceil((hs.x0 - fx0) / res)), ib = Math.min(w - 1, Math.floor((xE - fx0) / res)), ja = Math.max(0, Math.ceil((fy0 - hs.y0) / res)), jb = Math.min(h - 1, Math.floor((fy0 - yS) / res));
       const wantSky = !!sky && shadeOn, cellPx = res / hs.cell, cx0 = (fx0 - hs.x0) / hs.cell - 0.5;
+      ex = steep(Math.max(finest, Math.min(hs.cell, seen)));
       for (let j = 0; j < h; j++) {
         const o0 = ((qa + j) * n + pa) * 4;
         if (j < ja || j > jb) { for (let i = 0; i < w; i++) dd[o0 + i * 4 + 3] = 0; continue; }
@@ -755,6 +941,7 @@ export class FlatPainter {
           pix(dd, o0 + i * 4, v, SX[k], SY[k], skyV, offV);
         }
       }
+      ex = exFar;
     };
     if (handed) {
       if (again) {
@@ -846,25 +1033,25 @@ export class FlatPainter {
 
   /** (D631) The drawing grid: fine lines at round lengths, every fifth stronger, over the map's rectangle. */
   private drawGrid(c: CanvasRenderingContext2D, f: FlatSettings, pal: FlatPalette, x: PlanXform, view: View): void {
-    const W = f.width / 2, H = f.height / 2, step = gridStep(1 / x.a, 56, f.unit);
+    const [gw, gs, ge, gn] = frameOf(f), [L, T, Rr, B] = frameEdges(f, x), step = gridStep(1 / x.a, 56, f.unit);
     c.save();
-    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    c.beginPath(); c.rect(...frameRect(f, x)); c.clip();
     c.strokeStyle = pal.frame; c.lineCap = 'butt';
     const r = view.rotation ? cornerReach(view) : 0, cx = r ? view.cx : view.width / 2, cy = r ? view.cy : view.height / 2, hw = r || cx, hh = r || cy;
     const x0 = (cx - hw - x.e) / x.a, x1 = (cx + hw - x.e) / x.a, y0 = (x.f - (cy + hh)) / x.a, y1 = (x.f - (cy - hh)) / x.a;
-    const lines = (lo: number, hi: number, lim: number, vertical: boolean) => {
-      const a = Math.max(lo, -lim), b = Math.min(hi, lim), n0 = Math.ceil(a / step - 1e-9), n1 = Math.floor(b / step + 1e-9);
+    const lines = (lo: number, hi: number, from: number, to: number, vertical: boolean) => {
+      const a = Math.max(lo, from), b = Math.min(hi, to), n0 = Math.ceil(a / step - 1e-9), n1 = Math.floor(b / step + 1e-9);
       if (n1 - n0 > 600) return;
       for (const major of [false, true]) {
         const p = new Path2D();
         for (let n = n0; n <= n1; n++) {
           if ((n % 5 === 0) !== major) continue;
-          if (vertical) { const px = x.e + n * step * x.a; p.moveTo(px, x.f - H * x.a); p.lineTo(px, x.f + H * x.a); } else { const py = x.f - n * step * x.a; p.moveTo(x.e - W * x.a, py); p.lineTo(x.e + W * x.a, py); }
+          if (vertical) { const px = x.e + n * step * x.a; p.moveTo(px, T); p.lineTo(px, B); } else { const py = x.f - n * step * x.a; p.moveTo(L, py); p.lineTo(Rr, py); }
         }
         c.globalAlpha = major ? 0.34 : 0.16; c.lineWidth = major ? 1 : 0.6; c.stroke(p);
       }
     };
-    lines(x0, x1, W, true); lines(y0, y1, H, false);
+    lines(x0, x1, gw, ge, true); lines(y0, y1, gs, gn, false);
     c.restore();
   }
 
@@ -914,7 +1101,7 @@ export class FlatPainter {
     const Ls = Math.max(3, Math.ceil(2 * Math.log2(ppc) - 1e-6)), L = Ls <= 4 ? Ls : Math.max(4, Ls - 2);
     if (!fs || fs.rest !== gp.rest) {
       if (fs?.timer) clearTimeout(fs.timer);
-      fs = { rest: gp.rest, gp, h: hs.h, finer: hs.fine?.tiles ?? null, liveN: -1, wasLive: !!hs.live, interval: 0, sea: 0, tiles: new Map(), wanted: new Set(), ring: new Set(), drawn: 0, timer: null, L, before: L, clock: 0, work: null, told: 0 };
+      fs = { rest: gp.rest, gp, h: hs.h, finer: finerOf(hs), liveN: -1, wasLive: !!hs.live, interval: 0, sea: 0, tiles: new Map(), wanted: new Set(), ring: new Set(), drawn: 0, timer: null, L, before: L, clock: 0, work: null, told: 0 };
       this.fineSets.set(slot, fs);
     } else if (fs.gp !== gp) {
       // Other heights in the same look (a stroke begun or kept, Undo, another year): only where they differ, and where
@@ -923,17 +1110,20 @@ export class FlatPainter {
       if (d && (d[2] - d[0] + 1) * (d[3] - d[1] + 1) > 0.6 * hs.cols * hs.rows) fs.tiles.clear();
       else { const kept = strokeKept(); this.fineDirty(fs, hs, d, hs.live ? 2 : gp.reach); if (fs.wasLive && !hs.live && kept && kept.h === fs.h) this.fineDirty(fs, hs, kept.box, gp.reach); }
       // (D8017) And where the finer heights differ: within each of their tiles, the part that changed.
-      const fa = fs.finer, fb = hs.fine?.tiles ?? null;
-      if (fa !== fb && fs.tiles.size) {
-        const F = hs.fine?.f ?? 8, T = FLAT_TILE, none = new Float32Array(T * T);
+      const la = fs.finer, lb = finerOf(hs);
+      if (fs.tiles.size) for (const F of new Set([...la, ...lb].map((l) => l.f))) {
+        const fa = la.find((l) => l.f === F)?.tiles, fb = lb.find((l) => l.f === F)?.tiles;
+        if (fa === fb) continue;
+        // (Their tiles are counted from the lattice's corner, the cells here from the frame's.)
+        const T = FLAT_TILE, none = new Float32Array(T * T), oc = hs.c0 ?? 0, or = hs.r0 ?? 0;
         for (const k of new Set([...(fa?.keys() ?? []), ...(fb?.keys() ?? [])])) {
           const a = fa?.get(k) ?? none, b = fb?.get(k) ?? none, df = differing(a, b, T);
           if (!df) continue;
           const [i, j] = k.split(':').map(Number);
-          this.fineDirty(fs, hs, [(i * T + df[0]) / F, (j * T + df[1]) / F, (i * T + df[2] + 1) / F - 1, (j * T + df[3] + 1) / F - 1], 0.5);
+          this.fineDirty(fs, hs, [(i * T + df[0]) / F - oc, (j * T + df[1]) / F - or, (i * T + df[2] + 1) / F - 1 - oc, (j * T + df[3] + 1) / F - 1 - or], 0.5);
         }
       }
-      fs.gp = gp; fs.h = hs.h; fs.finer = fb; fs.wasLive = !!hs.live; fs.liveN = -1;
+      fs.gp = gp; fs.h = hs.h; fs.finer = lb; fs.wasLive = !!hs.live; fs.liveN = -1;
     }
     if (hs.live && fs.liveN !== hs.live.n) {
       this.fineDirty(fs, hs, fs.liveN === hs.live.n - 1 ? hs.live.box : hs.live.all, 2);
@@ -947,7 +1137,8 @@ export class FlatPainter {
         const cc = t.canvas.getContext('2d') as CanvasRenderingContext2D | null;
         if (cc) {
           const im = (this.fineScratch ??= cc.createImageData(FINE, FINE)), sub = t.made ? t.dirty : null;
-          gp.fine(im.data, FINE, X0, Y0, res, sub);
+          // (Metres to a pixel of the view this fineness is for; a picture made of the map is shaded as its view is.)
+          gp.fine(im.data, FINE, X0, Y0, res, sub, cell / 2 ** (Math.max(0, t.L - Math.round(2 * Math.log2(dev))) / 2));
           if (sub) cc.putImageData(im, 0, 0, sub[0], sub[1], sub[2] - sub[0] + 1, sub[3] - sub[1] + 1); else cc.putImageData(im, 0, 0);
         }
       }
@@ -1076,7 +1267,11 @@ export class FlatPainter {
     if (!g) return;
     const hs = heightsOf(world, spaceId);
     if (!hs) return;
-    const part = this.only?.part;
+    // (D8064) Where the size was changed the frame need not end where a cell does: cut there.
+    if (g.origin) { c.save(); c.beginPath(); c.rect(...frameRect(f, x)); c.clip(); try { this.drawGroundIn(c, view, world, spaceId, f, pal, x, vb, hs); } finally { c.restore(); } } else this.drawGroundIn(c, view, world, spaceId, f, pal, x, vb, hs);
+  }
+  private drawGroundIn(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox, hs: Heights): void {
+    const g = f.ground!, part = this.only?.part;
     const gp = this.groundPicture(world, spaceId, f, pal, hs, part === 'colours' || part === 'shading' ? part : 'both');
     // (D8015) Seen from near: pictures for the screen's pixels over it, and the height lines from the same surface.
     const slot = part === 'colours' || part === 'shading' ? `${spaceId}|${part}` : spaceId;
@@ -1439,8 +1634,7 @@ export class FlatPainter {
     const sp = world.get('map_space', spaceId), f = flatIn(flatOf(sp), this.year);
     if (!sp || !f) return;
     const t0 = performance.now();
-    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), whole = viewBox(x, view, 60), boxes = drawnBoxes(c, x, view, 60);
-    const W = f.width / 2, H = f.height / 2;
+    const pal = this.look(world, f), x = planXform(view, radiusOf(sp)), whole = viewBox(x, view, SHAPES_PAD), boxes = drawnBoxes(c, x, view, SHAPES_PAD);
     this.close = this.only ? 0 : f.close;
     this.heights = !this.only && f.heights;
     this.glow = !this.only && f.marks.glow;
@@ -1448,13 +1642,24 @@ export class FlatPainter {
     this.tilt = !this.only && f.tilt;
     this.light = lightFrom(this.heights ? f.hour : null);
     { const rev = world.tableRevision('flat_kind'); if (rev !== this.highsRev) { this.highs = new WeakMap(); this.highsRev = rev; } }
+    this.town = this.only ? 0 : f.town; this.townLook = f.townLook; this.townFar = false;
+    if (this.town) {
+      // (The map's one light: its hill shading's; with the heights seen, the sun at their hour.)
+      const up = Math.hypot(this.sun[0], this.sun[1]), ang = ((f.ground?.light ?? 315) * Math.PI) / 180, lx = Math.sin(ang), ly = Math.cos(ang);
+      this.townLight = up ? [-this.sun[0] / up, -this.sun[1] / up] : [lx, ly];
+      this.townCast = this.heights ? this.sun : [-lx * TOWN_SHADOW, -ly * TOWN_SHADOW];
+      this.townFar = !this.heights && this.farOff(chunksIn(world, spaceId, whole), x);
+      this.towns.begin(this.highsRev, townStyle(pal, f.townLook));
+    }
     c.save();
-    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    c.beginPath(); c.rect(...frameRect(f, x)); c.clip();
     eachBox(c, boxes, (vb) => {
-      const scene = this.scene(world, spaceId, f, x, vb, boxes[0].cut ? whole : vb);
+      const scene = this.scene(world, spaceId, f, x, vb, boxes[0].cut ? whole : vb, this.town > 0);
+      if (passes.has('flat-buildings')) this.drawUnbuilt(c, world, spaceId, f, pal, x);
       if (scene.far && (passes.has('flat-roads') || passes.has('flat-buildings'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'over', passes);
       if (passes.has('flat-roads')) this.eachLevel(c, f, scene.lists, (things) => this.drawRoads(c, world, spaceId, things, pal, x, vb));
-      if (passes.has('flat-buildings')) this.eachLevel(c, f, scene.lists, (things) => this.drawBuildings(c, things, pal, x, vb));
+      // (D8053) A town from far has its buildings in the pictures laid under its roads.
+      if (passes.has('flat-buildings') && !this.townFar) { const from = this.town ? this.lightward(world, spaceId, vb) : vb; this.eachLevel(c, f, scene.lists, (things) => this.drawBuildings(c, things, pal, x, vb, from)); }
       if (passes.has('flat-symbols')) { const syms = this.shownOf(world, spaceId, f).filter((t) => this.draws(t)); this.eachLevel(c, f, () => [syms], (things) => this.drawSymbols(c, things, pal, x, vb)); }
     });
     c.restore();
@@ -1477,16 +1682,16 @@ export class FlatPainter {
       for (const r of squares) for (const t of chunkThings(r)) if (t.name && (shownThing(f, t) || (!!this.only?.layer && t.layer === this.only.layer)) && this.seen(f, t)) all.push(t);
       things = [...all, ...things];
     }
-    const W = f.width / 2, H = f.height / 2;
+    const edge = frameRect(f, x);
     c.save();
-    c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
+    c.beginPath(); c.rect(...edge); c.clip();
     // (Names of the level in front only, where the others are faint: a faint name is only in the way.)
     if (passes.has('flat-names') && (!this.only || this.only.layer || this.only.part === 'along')) this.drawNames(c, view, world, spaceId, f.levels.length ? things.filter((t) => this.inFront(f, t)) : things, pal, x, vb);
     c.restore();
     if (passes.has('flat-sheet') && f.sheet.on) { if (this.drawsPart('sheet')) this.drawSheet(c, view, world, spaceId, f, chunksOf(world, spaceId).length ? [...things, ...sortsAsThings(world, spaceId, f)] : things, pal, x); }
     else if (passes.has('flat-ground') && f.look !== 'plain' && this.drawsPart('sheet')) {
       // The map's edge.
-      c.save(); c.strokeStyle = pal.frame; c.lineWidth = 1.2; c.strokeRect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.restore();
+      c.save(); c.strokeStyle = pal.frame; c.lineWidth = 1.2; c.strokeRect(...edge); c.restore();
     }
     if (!this.only && passes.has('flat-ground') && this.drawsPart('sheet')) { if (f.marks.measures) this.drawMeasures(c, view, f, pal, x); if (f.marks.rose) this.drawRose(c, view, f, pal, x); }
     // Pictures on the screen: over everything, the sheet too, and not cut at the map's edge (D386).
@@ -1496,7 +1701,7 @@ export class FlatPainter {
 
   /** (D631) The map's width and height as measuring lines just inside its edges, with ticks at the grid's lengths and the length said. */
   private drawMeasures(c: CanvasRenderingContext2D, view: View, f: FlatSettings, pal: FlatPalette, x: PlanXform): void {
-    const W = f.width / 2, H = f.height / 2, L = x.e - W * x.a, Rr = x.e + W * x.a, T = x.f - H * x.a, B = x.f + H * x.a, off = 14;
+    const [L, T, Rr, B] = frameEdges(f, x), off = 14;
     if (Rr - L < 60 || B - T < 60 || Rr < 0 || L > view.width || B < 0 || T > view.height) return;
     c.save();
     c.beginPath(); c.rect(L, T, Rr - L, B - T); c.clip();
@@ -1519,7 +1724,7 @@ export class FlatPainter {
 
   /** (D631) A compass rose in the map's upper left (kept in view when the map is zoomed in), north up: eight points, a ring, an N. */
   private drawRose(c: CanvasRenderingContext2D, view: View, f: FlatSettings, pal: FlatPalette, x: PlanXform): void {
-    const W = f.width / 2, H = f.height / 2, L = x.e - W * x.a, Rr = x.e + W * x.a, T = x.f - H * x.a, B = x.f + H * x.a;
+    const [L, T, Rr, B] = frameEdges(f, x);
     if (Rr < 0 || L > view.width || B < 0 || T > view.height) return;
     const size = Math.max(26, Math.min(64, Math.min(Rr - L, B - T) * 0.09)), pad = size * 0.5 + 22;
     const cx = Math.min(Math.max(L, 0) + pad + size * 0.3, Rr - pad), cy = Math.min(Math.max(T, 0) + size * 1.5 + 14, B - pad);
@@ -1568,7 +1773,8 @@ export class FlatPainter {
     const widthPx = (t: Thing) => { const k = roadClass(t.props.cls); return roadWidthPx(k, Number(t.props.width ?? k.width), x.a); };
     // (A look of its own recolours the roads: their fills, casings, tracks and railways.)
     const fillOf = (k: ReturnType<typeof roadClass>) => (k.own ? undefined : k.main ? pal.mainRoad : k.style === 'road' ? pal.roadFill : k.style === 'dash' ? pal.track : k.style === 'rail' ? pal.rail : undefined) ?? k.fill;
-    const casingOf = (k: ReturnType<typeof roadClass>) => (pal.mainRoad && !k.own ? pal.roadCasing : k.casing ?? pal.roadCasing);
+    const soft = this.town ? this.roadTones(pal).casing : null;
+    const casingOf = (k: ReturnType<typeof roadClass>) => soft?.(k) ?? (pal.mainRoad && !k.own ? pal.roadCasing : k.casing ?? pal.roadCasing);
     // (A kind that tunnels under water, D395: its line is drawn on dry ground only, the tunnel as dashes.)
     const tunnels = (t: Thing, k: ReturnType<typeof roadClass>) => t.props.bridges !== false && overWater(k) === 'tunnel';
     const runsPath = (runs: number[][]) => { const p = new Path2D(); for (const r of runs) { p.moveTo(x.e + r[0] * x.a, x.f - r[1] * x.a); for (let i = 2; i < r.length; i += 2) p.lineTo(x.e + r[i] * x.a, x.f - r[i + 1] * x.a); } return p; };
@@ -1699,7 +1905,7 @@ export class FlatPainter {
     c.save();
     c.lineJoin = 'round'; c.lineWidth = 0.6; c.strokeStyle = pal.buildingEdge;
     for (const { t, h } of list) {
-      const k = buildingClass(t.props.cls), fill = this.buildingFill(t.props, k, pal, h), g = t.geom, m = g.length, ux = h * tx * x.a, uy = h * ty * x.a;
+      const k = buildingClass(t.props.cls), fill = this.town && !this.heights ? this.towns.colourOf(t, pal, this.townLook) : this.buildingFill(t.props, k, pal, h), g = t.geom, m = g.length, ux = h * tx * x.a, uy = h * ty * x.a;
       let area = 0;
       for (let i = 0; i < m; i += 2) { const j = (i + 2) % m; area += g[i] * g[j + 1] - g[j] * g[i + 1]; }
       const turn = area >= 0 ? 1 : -1;
@@ -1723,8 +1929,16 @@ export class FlatPainter {
     }
     c.restore();
   }
-  private drawBuildings(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+  private drawBuildings(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox, from: BBox = vb): void {
     const mpp = 1 / x.a;
+    if (this.town) {
+      const tint = this.heights ? (h: number) => { const step = heightStep(h); return step ? heightColour(pal, step) : ''; } : undefined;
+      // (Shapes drawn as they are need no margin round a view or a strip of it, but for the breadth of a line.)
+      const spare = -(SHAPES_PAD - 4) / x.a;
+      this.towns.draw({ c, x, vb: grownBy(vb, spare), from: grownBy(from, spare), pal, look: this.townLook, light: this.townLight, cast: this.townCast, tint }, things);
+      if (this.tilt) this.drawRaised(c, things, pal, x, vb);
+      return;
+    }
     if (this.heights) this.drawShadows(c, things, pal, x, vb);
     // Zoomed out (a house a few pixels across), houses merge into blocks as printed maps draw them: each one a
     // block a little larger than itself, drawn straight (one path of 30,000 overlapping shapes, stroked, took
@@ -1996,9 +2210,9 @@ export class FlatPainter {
   }
 
   private drawSheet(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, things: readonly Thing[], pal: FlatPalette, x: PlanXform): void {
-    const sh = f.sheet, W = f.width / 2, H = f.height / 2, long = Math.max(f.width, f.height);
+    const sh = f.sheet, [gw, gs, ge, gn] = frameOf(f), long = Math.max(f.width, f.height);
     const m = long * SHEET_MARGIN * x.a; // the margin, px
-    const L = x.e - W * x.a, T = x.f - H * x.a, Rr = x.e + W * x.a, B = x.f + H * x.a;
+    const [L, T, Rr, B] = frameEdges(f, x);
     c.save();
     // The margin of paper round the map (sheetBox), the neat line and the outer frame; the title above the map, the
     // scale bar and the legend below it, inside the frame (D386).
@@ -2017,9 +2231,9 @@ export class FlatPainter {
       c.strokeStyle = 'rgba(60,60,60,0.35)'; c.lineWidth = 0.8; c.fillStyle = ink;
       c.font = `${Math.max(8, m * 0.16)}px "Inter", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       let k = 0;
-      for (let gx = -W; gx < W - 1e-6; gx += step, k++) { const px = x.e + gx * x.a; if (k) { c.beginPath(); c.moveTo(px, T); c.lineTo(px, B); c.stroke(); } c.fillText(colLetter(k), px + (step * x.a) / 2, T - m * 0.25); }
+      for (let gx = gw; gx < ge - 1e-6; gx += step, k++) { const px = x.e + gx * x.a; if (k) { c.beginPath(); c.moveTo(px, T); c.lineTo(px, B); c.stroke(); } c.fillText(colLetter(k), px + (step * x.a) / 2, T - m * 0.25); }
       k = 0;
-      for (let gy = H; gy > -H + 1e-6; gy -= step, k++) { const py = x.f - gy * x.a; if (k) { c.beginPath(); c.moveTo(L, py); c.lineTo(Rr, py); c.stroke(); } c.fillText(String(k + 1), L - m * 0.25, py + (step * x.a) / 2); }
+      for (let gy = gn; gy > gs + 1e-6; gy -= step, k++) { const py = x.f - gy * x.a; if (k) { c.beginPath(); c.moveTo(L, py); c.lineTo(Rr, py); c.stroke(); } c.fillText(String(k + 1), L - m * 0.25, py + (step * x.a) / 2); }
     }
     // The title above the map, and the line under it.
     const title = sh.title || (world.get('map_space', spaceId)?.name ?? '');

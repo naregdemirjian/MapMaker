@@ -25,9 +25,11 @@ let scratch: { ci: Int32Array; wx: Float32Array; dwx: Float32Array; A: Float32Ar
  * row `step` metres farther south. `out.v` gets the heights; `out.sx` and `out.sy` (when given) the rise per metre
  * towards the east and towards the north. Beyond the outermost cells' middles the surface carries on level.
  */
-export function surfaceField(hs: Heights, x0: number, y0: number, step: number, w: number, h: number, out: SurfaceField): void {
+export function surfaceField(hs: Heights, x0: number, y0: number, step: number, w: number, h: number, out: SurfaceField, below = Infinity): void {
   coarseField(hs, x0, y0, step, w, h, out);
-  if (hs.fine) addFine(hs, hs.fine, x0, y0, step, w, h, out);
+  // (D8066) The finer cells the ground had before the map grew past what its cells can hold, then the worked ones. `below`: only cells less fine than so many to the map's.
+  if (hs.kept) for (const l of hs.kept) if (l.f < below) addFine(hs, l, x0, y0, step, w, h, out);
+  if (hs.fine && hs.fine.f < below) addFine(hs, hs.fine, x0, y0, step, w, h, out);
 }
 /** The same of the cells' heights alone (without the finer heights laid over them). */
 export function coarseField(hs: Pick<Heights, 'cols' | 'rows' | 'cell' | 'x0' | 'y0' | 'h'>, x0: number, y0: number, step: number, w: number, h: number, out: SurfaceField): void {
@@ -75,19 +77,22 @@ export function coarseField(hs: Pick<Heights, 'cols' | 'rows' | 'cell' | 'x0' | 
 // their own cells (an eighth of the map's). Only the finer cells in reach of the places asked are laid out.
 let fineOut: { v: Float32Array; sx: Float32Array; sy: Float32Array } | null = null, fineGrid = new Float32Array(0);
 function addFine(hs: Heights, fine: FineLayer, x0: number, y0: number, step: number, w: number, h: number, out: SurfaceField): void {
-  const F = fine.f, fc = hs.cell / F, fcols = hs.cols * F, frows = hs.rows * F, live = fine.live;
+  // (The finer cells' tiles are counted from the lattice's corner, the grid here from the frame's: `oc`, `or`.)
+  const F = fine.f, fc = hs.cell / F, fcols = hs.cols * F, frows = hs.rows * F, live = fine.live, oc = (hs.c0 ?? 0) * F, or = (hs.r0 ?? 0) * F;
   const ca = Math.max(0, Math.floor((x0 - hs.x0) / fc - 0.5) - 1), cb = Math.min(fcols - 1, Math.floor((x0 + (w - 1) * step - hs.x0) / fc - 0.5) + 2);
   const ra = Math.max(0, Math.floor((hs.y0 - y0) / fc - 0.5) - 1), rb = Math.min(frows - 1, Math.floor((hs.y0 - y0 + (h - 1) * step) / fc - 0.5) + 2);
   if (ca > cb || ra > rb) return;
   const lw = cb - ca + 1, lh = rb - ra + 1;
+  // (D8066) Far finer cells than the places asked can show (a map grown a hundredfold, seen from afar): not laid out.
+  if (F > 8 && lw * lh > 3e6 && w * h < lw * lh / 9) return;
   let any = false, laid = false;
   const grid = () => { if (!laid) { if (fineGrid.length < lw * lh) fineGrid = new Float32Array(lw * lh); else fineGrid.fill(0, 0, lw * lh); laid = true; } return fineGrid; };
-  if (fine.tiles.size) for (let j = Math.floor(ra / FLAT_TILE); j <= Math.floor(rb / FLAT_TILE); j++) for (let i = Math.floor(ca / FLAT_TILE); i <= Math.floor(cb / FLAT_TILE); i++) {
+  if (fine.tiles.size) for (let j = Math.floor((ra + or) / FLAT_TILE); j <= Math.floor((rb + or) / FLAT_TILE); j++) for (let i = Math.floor((ca + oc) / FLAT_TILE); i <= Math.floor((cb + oc) / FLAT_TILE); i++) {
     const d = fine.tiles.get(`${i}:${j}`);
     if (!d) continue;
-    const g = grid(), a = Math.max(ca, i * FLAT_TILE), b = Math.min(cb, i * FLAT_TILE + FLAT_TILE - 1);
-    for (let r = Math.max(ra, j * FLAT_TILE); r <= Math.min(rb, j * FLAT_TILE + FLAT_TILE - 1); r++) {
-      const o = (r - ra) * lw - ca, q = (r - j * FLAT_TILE) * FLAT_TILE - i * FLAT_TILE;
+    const g = grid(), tc = i * FLAT_TILE - oc, tr = j * FLAT_TILE - or, a = Math.max(ca, tc), b = Math.min(cb, tc + FLAT_TILE - 1);
+    for (let r = Math.max(ra, tr); r <= Math.min(rb, tr + FLAT_TILE - 1); r++) {
+      const o = (r - ra) * lw - ca, q = (r - tr) * FLAT_TILE - tc;
       for (let c = a; c <= b; c++) g[o + c] = d[q + c];
     }
     any = true;

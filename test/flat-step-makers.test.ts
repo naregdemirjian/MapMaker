@@ -14,5 +14,5 @@ test('the makers sit in their steps: roads, buildings, land; the rest stay tools
   // (No maker is lost: each is either in a step of drawing by hand or a tool of its own.)
   const steps = new Set(BUILD_STEPS.map((s) => s.id));
   for (const m of MAKE_STEPS) assert.ok(homeStep(m.id) === m.id || steps.has(homeStep(m.id)), m.id);
-  assert.deepEqual(MAKE_STEPS.filter((m) => homeStep(m.id) === m.id).map((m) => m.id), ['stamp', 'repeat', 'years']);
+  assert.deepEqual(MAKE_STEPS.filter((m) => homeStep(m.id) === m.id).map((m) => m.id), ['town', 'stamp', 'repeat', 'years']);
 });

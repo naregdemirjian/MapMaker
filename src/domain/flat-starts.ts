@@ -3,7 +3,8 @@
 // changed afterwards (the Ground tool, the river, the woods are ordinary things). No towns, roads or buildings.
 import { World, Tx } from '../world-model/world.ts';
 import { createFlatPlan, addThings, flatOf, type FlatUnit, type NewThing } from './flat.ts';
-import { heightsOf, recipeHeights, writeTiles, downhill, carveAlong, heightAt, type GroundRecipe } from './flat-ground.ts';
+import { worldSettings } from '../world-model/world-settings.ts';
+import { gridAt, heightsOf, recipeHeights, writeTiles, downhill, carveAlong, heightAt, type GroundRecipe } from './flat-ground.ts';
 import type { CommandResult } from './flat-kinds.ts';
 
 export type StartId = 'blank' | 'landscape' | 'island' | 'coast' | 'valley' | 'open';
@@ -49,8 +50,11 @@ export function createFlatStart(world: World, o: { name: string; width: number; 
   const h = recipeHeights(hs, startRecipe(start, seed), seed, relief, f.ground.base, f.ground.sea);
   // Open ground leans a little from one side to the other, so that a river crosses it.
   if (start === 'open') for (let r = 0; r < hs.rows; r++) for (let c = 0; c < hs.cols; c++) h[r * hs.cols + c] += relief * 2.2 * (1 - c / (hs.cols - 1));
-  const tx = new Tx(world);
+  const tx = new Tx(world), sp = tx.world.get('map_space', id)!, st = worldSettings(sp) as { flat: { ground: object } };
   writeTiles(tx, id, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], null);
+  // (D8068) How the land was made is kept with the map: when it grows, its land goes on.
+  const maker = { v: 1, recipe: startRecipe(start, seed), seed, relief, base: f.ground.base, sea: f.ground.sea, ...gridAt(hs), ...(start === 'open' ? { lean: relief * 2.2 } : {}) };
+  tx.update('map_space', { ...sp, settings: JSON.stringify({ ...st, flat: { ...st.flat, ground: { ...st.flat.ground, maker } } }) });
   diffs.push(...tx.finish());
   let label = `Create flat map "${o.name}": ${FLAT_STARTS.find((s) => s.id === start)!.name}`;
   if (start === 'open') {

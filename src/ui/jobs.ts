@@ -8,7 +8,7 @@
 // first. The rules (time left, words, the question) are kept apart from the screen, to be tested.
 import { useSyncExternalStore } from 'react';
 
-export type JobKind = 'film' | 'still' | 'relief' | 'history' | 'render' | 'heights' | 'send' | 'poster' | 'test' | 'example' | 'studio';
+export type JobKind = 'film' | 'still' | 'city' | 'relief' | 'history' | 'render' | 'heights' | 'send' | 'poster' | 'test' | 'example' | 'studio';
 
 export interface JobAction { label: string; run: () => void }
 
@@ -38,6 +38,8 @@ export interface JobInfo {
   projectId: string | null;
   /** (continuity-7) Whether closing the window would end it (false: it runs on in the service, as the heights do). */
   ownWindow?: boolean;
+  /** (D8040) What it has done is in the project already (a city built quarter by quarter): closing loses nothing and asks nothing. */
+  keeps?: boolean;
   /** Shown only once it has run this long (ms): one that ends sooner (read from what is kept) says nothing. */
   quietFor?: number;
   /**
@@ -314,7 +316,7 @@ export function holdJob(id: number, hold: boolean): void {
 
 /** The jobs that closing a project would end (those that can be stopped). */
 export function jobsOf(projectId: string | null): Job[] {
-  return projectId ? running.filter((j) => j.projectId === projectId && !!j.stop) : [];
+  return projectId ? running.filter((j) => j.projectId === projectId && !!j.stop && !j.keeps) : [];
 }
 
 /**
@@ -351,7 +353,7 @@ function notice(text: string): void {
 
 /** The jobs closing the window would end. `desktop`: the app's window, whose closing ends the service too. */
 export function windowJobs(desktop: boolean): Job[] {
-  return running.filter((j) => desktop || j.ownWindow !== false);
+  return running.filter((j) => !j.keeps && (desktop || j.ownWindow !== false));
 }
 
 /** For the desktop app's window (polled by it): how far the jobs are (the icon's bar) and what closing would end. */

@@ -3829,9 +3829,9 @@ export class MapRenderer {
     const f = flatOf(world.get('map_space', spaceId));
     const hs = heightsOf(world, spaceId), sea = f?.ground ? seaNow(f.ground) : 0;
     const lakes = thingsOf(world, spaceId).filter((t) => t.kind === 'lake' && t.geom.length >= 6 && standsIn(t, yearShown()));
-    const key = `${spaceId}|${hs?.key ?? 'even'}|${sea}|${radiusM}|${f?.width}x${f?.height}|${lakes.map((t) => t.id).join(',')}|${world.tableRevision('flat_thing')}`;
+    const key = `${spaceId}|${hs?.key ?? 'even'}|${sea}|${radiusM}|${f?.width}x${f?.height}${f?.at ? `@${f.at.join()}` : ''}|${lakes.map((t) => t.id).join(',')}|${world.tableRevision('flat_thing')}`;
     if (this.flatGroundKept?.key === key) return this.flatGroundKept;
-    this.flatGroundKept = flatFieldGround(key, radiusM, f?.width ?? 1, f?.height ?? 1, hs, sea, lakes.map((t) => t.geom));
+    this.flatGroundKept = flatFieldGround(key, radiusM, f?.width ?? 1, f?.height ?? 1, hs, sea, lakes.map((t) => t.geom), f?.at);
     return this.flatGroundKept;
   }
   /**

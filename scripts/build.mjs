@@ -80,6 +80,19 @@ await build({
   logLevel: 'warning',
 });
 
+// (Flat maps, D8040) The worker that lays a great city's main roads and builds its quarters in the background.
+await build({
+  entryPoints: [join(root, 'src/domain/flat-town-worker.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'chrome120',
+  outfile: join(out, 'ui/town-worker.js'),
+  sourcemap: true,
+  define,
+  logLevel: 'warning',
+});
+
 // (Globe, D1186) The worker that makes the sky a planet sees from its place in a galaxy of the user's own.
 await build({
   entryPoints: [join(root, 'src/globe3d/sky-worker.ts')],
