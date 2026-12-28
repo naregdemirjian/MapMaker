@@ -6,6 +6,7 @@
 import type { World, Tx } from '../world-model/world.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import type { Thing, FlatKind } from './flat.ts';
+import { BUILT_N, builtHeight, builtWeight, farLine, layBuilt, packBuilt, unpackBuilt } from './flat-built.ts';
 
 /** The side of a square of the plan whose things are kept together, metres. */
 export const CHUNK_M = 1000;
@@ -28,6 +29,8 @@ export interface ChunkHead {
   layers: Record<string, number>;
   /** Things of each sort ("building/house", "road/street", "area/wood"), for the legend and the lists. */
   sorts: Record<string, number>;
+  /** (D8052) How built it is, as a small picture (`flat-built.ts`); its main lines by kind, metres from its south-west corner; 1: something in it is gone in some year; the tallest height kept in it, m. A square written before has none of them: `builtOf` and `mainsOf` then read its things. */
+  b?: string; m?: Record<string, number[][]>; g?: 1; h?: number;
 }
 /** A square's things as written: the layers and the properties named once, then each thing in numbers. */
 interface ChunkData { L: string[]; P: string[]; t: Array<Array<number | string>> }
@@ -210,6 +213,67 @@ export function eachShape(row: FlatChunkRow, fn: (i: number, geom: number[]) => 
   }
 }
 
+/** A building laid over the square's picture of how built it is: its box and its true area. */
+function lay(v: Float32Array, g: readonly number[], ox: number, oy: number, props: Record<string, unknown>): void {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, area = 0;
+  for (let k = 0, n = g.length; k + 1 < n; k += 2) {
+    const q = (k + 2) % n; area += g[k] * g[q + 1] - g[q] * g[k + 1];
+    if (g[k] < x0) x0 = g[k]; if (g[k] > x1) x1 = g[k]; if (g[k + 1] < y0) y0 = g[k + 1]; if (g[k + 1] > y1) y1 = g[k + 1];
+  }
+  area = Math.abs(area) / 2;
+  layBuilt(v, x0 - ox, y0 - oy, x1 - ox, y1 - oy, area, builtWeight(builtHeight(props, area)));
+}
+/** A line's points for the far picture: whole metres from the square's corner, those nearer than 8 m to the last left out. */
+function farPoints(g: readonly number[], ox: number, oy: number): number[] {
+  const out: number[] = [];
+  for (let k = 0; k + 1 < g.length; k += 2) {
+    const x = Math.round(g[k] - ox), y = Math.round(g[k + 1] - oy), n = out.length;
+    if (n && k + 3 < g.length && Math.hypot(x - out[n - 2], y - out[n - 1]) < 8) continue;
+    out.push(x, y);
+  }
+  return out;
+}
+
+/** Whether a square's own pictures (`builtOf`, `mainsOf`) are what a year shows: nothing in it still to come, nothing gone. */
+export function wholeIn(row: FlatChunkRow, year: number | null): boolean {
+  const h = headOf(row);
+  if (!h.years || year === null) return true;
+  const ys = chunkYears(row);
+  return !h.g && !!h.b && year >= ys[ys.length - 1];
+}
+const builts = new WeakMap<FlatChunkRow, Uint8Array>();
+/** How built a square is, cell by cell (0 to 15): from its head, without its buildings being read; from them for a square written before. */
+export function builtOf(row: FlatChunkRow): Uint8Array {
+  const h = headOf(row), kept = h.b === undefined ? null : unpackBuilt(h.b);
+  if (kept) return kept;
+  let v = builts.get(row);
+  if (!v) builts.set(row, (v = builtFrom(chunkFar(row).specks, row.i, row.j)));
+  return v;
+}
+/** How built a square is by specks of buildings (their middles and true boxes), those `keep` says. */
+export function builtFrom(specks: ChunkFar['specks'], i: number, j: number): Uint8Array {
+  const v = new Float32Array(BUILT_N * BUILT_N), ox = i * CHUNK_M, oy = j * CHUNK_M;
+  for (const s of specks) for (let k = 0, at = s.at; k < at.length; k += 4) {
+    const w = at[k + 2], h = at[k + 3], x = at[k] - ox, y = at[k + 1] - oy, area = w * h;
+    layBuilt(v, x - w / 2, y - h / 2, x + w / 2, y + h / 2, area, builtWeight(builtHeight(s.props, area)));
+  }
+  return unpackBuilt(packBuilt(v))!;
+}
+/** A square's main lines by kind (metres from its south-west corner): from its head; from its things for a square written before. */
+export function mainsOf(row: FlatChunkRow): Record<string, number[][]> {
+  const h = headOf(row);
+  if (h.b !== undefined) return h.m ?? {};
+  let m = oldMains.get(row);
+  if (!m) oldMains.set(row, (m = mainsFrom(chunkFar(row).rest, row.i, row.j)));
+  return m;
+}
+const oldMains = new WeakMap<FlatChunkRow, Record<string, number[][]>>();
+export function mainsFrom(things: readonly Thing[], i: number, j: number): Record<string, number[][]> {
+  const m: Record<string, number[][]> = {};
+  for (const t of things) if (t.kind === 'road' && farLine(t.props.cls)) (m[String(t.props.cls ?? '')] ??= []).push(farPoints(t.geom, i * CHUNK_M, j * CHUNK_M));
+  return m;
+}
+
 /** A square's row from its things (null: none left). */
 function write(spaceId: string, i: number, j: number, things: readonly Thing[], next: number): FlatChunkRow | null {
   if (!things.length) return null;
@@ -219,6 +283,7 @@ function write(spaceId: string, i: number, j: number, things: readonly Thing[], 
   const head: ChunkHead = { n: things.length, next, box: [Infinity, Infinity, -Infinity, -Infinity], layers: {}, sorts: {} };
   const ys = new Set<number>();
   const ox = i * CHUNK_M, oy = j * CHUNK_M, t: Array<Array<number | string>> = [];
+  const built = new Float32Array(BUILT_N * BUILT_N), mains: Record<string, number[][]> = {};
   for (const th of things) {
     let l = li.get(th.layer);
     if (l === undefined) { li.set(th.layer, (l = L.length)); L.push(th.layer); }
@@ -242,8 +307,16 @@ function write(spaceId: string, i: number, j: number, things: readonly Thing[], 
     const s = sortOf(th);
     head.sorts[s] = (head.sorts[s] ?? 0) + 1;
     if (typeof th.props.built === 'number') { head.years = 1; ys.add(th.props.built); }
-    if (typeof th.props.gone === 'number') { head.years = 1; ys.add(th.props.gone); }
+    if (typeof th.props.gone === 'number') { head.years = 1; head.g = 1; ys.add(th.props.gone); }
+    if (th.kind === 'building') {
+      lay(built, g, ox, oy, th.props);
+      const high = typeof th.props.height === 'number' ? th.props.height : typeof th.props.floors === 'number' ? th.props.floors * 3 : 0;
+      if (high > (head.h ?? 0)) head.h = Math.round(high);
+    }
+    else if (th.kind === 'road' && farLine(th.props.cls)) (mains[String(th.props.cls ?? '')] ??= []).push(farPoints(g, ox, oy));
   }
+  head.b = packBuilt(built);
+  if (Object.keys(mains).length) head.m = mains;
   if (ys.size) head.ys = [...ys].sort((p, q) => p - q);
   head.box = head.box.map((v) => Math.round(v * 100) / 100) as ChunkHead['box'];
   return { id: chunkId(spaceId, i, j), space_id: spaceId, i, j, head: JSON.stringify(head), data: JSON.stringify({ L, P, t } satisfies ChunkData) };
