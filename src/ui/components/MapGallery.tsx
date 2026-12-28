@@ -231,8 +231,8 @@ export function MapGallery() {
     const fromStart = flat && start !== 'blank' && !ownStart;
     const startGround = fromStart ? { ...s.flatTool.ground, recipe: startRecipe(start, startSeed.current), seed: startSeed.current, ...(flatSize ? { relief: startRelief(flatSize.width, flatSize.height) } : {}) } : null;
     s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, ...(space ? { tool: 'select' as const } : {}),
-      // (D381) A new flat map opens on the build bar's first step; (flatcity-27) an empty one of a city's size on Layout, its streets first.
-      ...(flat ? { tool: 'build' as const, flatTool: { ...s.flatTool, ...(startGround ? { ground: startGround } : {}), step: town ? 'layout' as const : 'ground' as const, ...(town ? { names: { ...s.flatTool.names, nk: 'district' } } : {}) }, flatDraft: [] } : {}) });
+      // (D381) A new flat map opens on the build bar's first step; (D8049) an empty one of a city's size on Town.
+      ...(flat ? { tool: 'build' as const, flatTool: { ...s.flatTool, ...(startGround ? { ground: startGround } : {}), step: town ? 'town' as const : 'ground' as const, ...(town ? { names: { ...s.flatTool.names, nk: 'district' } } : {}) }, flatDraft: [] } : {}) });
     // A map of space opens looking down at its plane at an angle, all of it in view.
     if (space) s.setCamera(s.spaceHome());
     // The Earth through geological time (D134): its timeline from 540 million years ago to today, at Pangaea.
@@ -301,7 +301,7 @@ export function MapGallery() {
     if (k === 'earth') s.toast('Next: draw who holds what with the Territory brush (B), or add today’s countries (Events › Add today’s countries…).', 'info');
     else if (k === 'round') s.toast('A globe of plain sea: draw countries on it in History.', 'info', hist);
     else if (k === 'planet' || k === 'paleo') s.toast('Next: draw countries and their history in History.', 'info', hist);
-    else if (k === 'flat') s.toast(store.flatTool.step === 'layout' ? 'Start with Layout at the left: the streets first.' : 'Start with Ground at the left.', 'info');
+    else if (k === 'flat') s.toast(store.flatTool.step === 'town' ? 'Start with Town at the left: paint where the city is.' : 'Start with Ground at the left.', 'info');
   };
   // (mapstudio-79, D553) A double-click on a card, or Enter on it or in the Name box, makes the map with its usual settings.
   const createRef = useRef(create);

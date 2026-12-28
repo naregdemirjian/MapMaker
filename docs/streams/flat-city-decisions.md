@@ -938,6 +938,9 @@ ends of some 10,300 before, 101 now; the parts' ground stays theirs (99.7 %); th
 tenth longer to lay. One try. Cities that stand stay as they are. Test: `test/flat-town-seams.test.ts`; pictures:
 `trials/T5/` (`road-round-a-part`, `main-roads-without-hooks`). **Left**: some 125 main roads under 200 m in those 90 cities.
 
+An empty map up to 50 km opens with the Town tool in hand (Layout stays in its place); larger ones on Ground as before;
+"Getting started" names Town first.
+
 ## D8080 to D8084: the ground under a city, step T4 (28 December 2026)
 
 The user: "sometimes also maybe I'd want to make some areas flat just for the city, but that's also too manual for me
