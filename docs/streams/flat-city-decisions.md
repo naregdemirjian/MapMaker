@@ -754,6 +754,28 @@ almost makes it look like it was originally [there]". The brief: `briefs/L3-more
   dead straight where the edge was gets an end in the land beyond by a stroke of the Lake brush along that line: it stays
   that lake and its water stands as high as it did; land beyond that lies lower rises a little round it.
 
+**Measured** (the test browser, four processor cores, no graphics card, 1,916 × 1,118; made with `kit/l3.mjs`).
+
+| | 500 km map | 6 km map |
+|---|---|---|
+| A piece while painting: Range, Hills (before this step), ms | 46, 34 (51, 35) | 90, 46 (89, 48) |
+| Valley, Plain, Lake; beside them Land of step L1, ms | 48, 33, 37; 35 | 66, 47, 52; 46 |
+| On letting go: Range, Hills, Valley, Plain, Lake, s | 0.33, 0.24, 0.23, 0.24, 0.29 | 0.42, 0.28, 0.31, 0.27, 0.33 |
+| A river, from the click to its picture (before), s | 0.07 to 0.53 (0.06 to 0.23) | 0.20 to 0.63 (0.15 to 0.35) |
+
+Twenty springs on each of four maps (Landscape, Coast, one grown ten times, 6 km): all 80 rivers reach the sea, a lake, a
+river or the edge, none crosses a lake, the longest straight piece 8.3, 9.2, 9.0 and 10.5 cells. Five maps made by the
+build before (old ranges, hills, rivers, one grown), opened in both builds at three sizes: 0 of 847,500 points differ in
+each of the 15 pictures. The whole of `npm test` (3,027) and `e2e/city-maps.e2e.ts` pass on what was pushed.
+
+**Faults seen, not mended.** One straight piece of 10.5 cells on the 6 km map (the mark was ten). A river takes about twice
+as long to find as before, now and then over half a second. On a grown map nearly every river has to cut its bed somewhere.
+A river that runs into another is as wide at its mouth as the one it joins. A piece of Range on a 6 km map takes 0.09 s (as
+before), not 0.05. Painted over old hills, a range and the hills lie over each other; its spurs shift a little on letting
+go. A valley's floor is an even band. A lake's last stroke cannot be formed again by the numbers. "Carry it on": a lake's
+new end can look a little square, the ground raised round it smooth; it stands still up to a second; on level land a river
+may turn back beside its old course.
+
 ## D8038 to D8043: whole modern cities, step T6 (28 December 2026)
 
 **Why.** The user: "massive cities that are as big as the entirety of the tokyo metropolitan area"; "the priority is
