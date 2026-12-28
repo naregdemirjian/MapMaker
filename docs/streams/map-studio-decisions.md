@@ -3,6 +3,39 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4036. Land sculpted out of a simulated planet's sea has the colours of its climate (28 December 2026)
+
+**Why.** Met while looking at the city lights, mended on the user's word ("yeah ok go ahead"): an island sculpted far from any shore
+of a simulated planet was sea-blue in the look from space, on the map and on the globe. The picture of the land's colours held the
+sea's blue wherever no land was near. (Quick planets' colours are worked out from the sculpted land: right already.)
+
+**What** (`src/planet/life/raised.ts`, the `cover` stage's version 4, Planet Studio's file). The climate is known over the sea too, so
+each cell of sea is asked what it would be as low land, by the rules the planet's own land goes by (kinds of land, the Earth's
+measured colours, the star's light on its plants, none where nothing grows); the picture has that colour where no land is near. The
+map and the globe draw the sea by its depth, never by this picture, so only ground is changed: islands sculpted, a floor the sea has
+left, straits narrower than a cell. At every moment of the history, and in exports, which take the same picture.
+
+**Where the land is made in detail** (`climateAtSea` in `detail/relief-map.ts`) the sea carried the nearest land's colour (D291), so an
+island far out was a patchwork of the colours of whichever coasts lay nearest, with hard edges. Within 20 km of a shore it still does; from
+160 km out it has the colour above; between them one runs into the other. Done last, on the finished pictures (the whole one and
+close-ups), so that nothing of the land follows from it.
+
+**Measured**, four planets: of some 119,000 to 219,000 dots of land 15 to 25 changed, on the frozen one 162 (all in straits); where
+the sea is frozen is the same to the byte. In detail, one planet in the app: 4 of 732,000 dots of the screen changed outside the
+islands. It adds about 0.1 s to a close-up with sea in it (made once the map rests), 1 s to the making of the whole picture.
+
+**Seen**: `docs/research/map-studio/sculpted-islands/`; on the globe (the land not in detail); 100 million years ago; in the satellite
+colours (right before too, from the climate everywhere).
+
+**Not done**: planets of the first calculation (old ones; every new planet is of the second). The colour is that of low land: a high
+mountain sculpted there has no snow of its own in the look from space. Close in, sculpted ground has no fine pattern: plainer than the
+land beside it, as before.
+
+**Tested**: `test/planet-map.test.ts` (far out at sea the colour of the planet's own land in that belt, no blue; frozen seas),
+`test/planet-relief-map.test.ts` (the land and the alpha as they were, no hard edge, across the seam too). What
+`test/planet-closeup-map.test.ts` expected of the sea was changed knowingly: the coast's exact colour by the shore, no longer 29 km out.
+The whole suite: 2,930 of 2,931, the one being that test before its change.
+
 ### D4035. The globe shows a planet's land as the user shaped it (28 December 2026)
 
 **Why.** Met while building the lights, then proved in the app: an island sculpted into the sea was on the flat map and in

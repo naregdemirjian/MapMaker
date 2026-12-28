@@ -5,7 +5,7 @@ import { galaxyPainter, type GalaxyPictureSpec } from '../../space/galaxy-pictur
 import { GALAXY6_TASKS } from '../../space/galaxy6-view-work.ts';
 import { makeTile, makeTop, type DetailSource, type TileJob } from '../detail/levels.ts';
 import { reliefTile, reliefTop, type ReliefJob, type ReliefSource } from '../detail/relief.ts';
-import { reliefBase, groundBase, groundBaseRows, spreadColours, type CoverPicture } from '../detail/relief-map.ts';
+import { reliefBase, groundBase, groundBaseRows, spreadColours, climateAtSea, type CoverPicture } from '../detail/relief-map.ts';
 import { groundTile, frozenSea, type GroundJob, type FrozenSea } from '../detail/ground.ts';
 import { finePattern, type EarthPattern } from '../detail/pattern.ts';
 import { reliefWater, waterHeights, type ReliefWater } from '../detail/water.ts';
@@ -61,6 +61,12 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
     ({ pattern: finePattern(args.pixels, 4, args.heights, args.earth, args.seed, args.none ?? null) }),
   /** (D345) The land's colours carried out over the sea of a whole picture made in bands. */
   coloursSpread: (args: { pixels: Uint8Array; has: Uint8Array; width: number; height: number }) => { spreadColours(args.pixels, args.has, args.width, args.height, true); return { width: args.width, height: args.height, pixels: args.pixels }; },
+  /** (Map Studio, D4036) The sea of whole pictures of a planet's ground (one, or with its fine pattern too) in the colours its climate would give land there. */
+  climateAtSea: (args: { pictures: Uint8Array[]; heights: ArrayLike<number>; width: number; height: number; radiusKm: number; cover: CoverPicture }) => {
+    const { width, height, heights } = args;
+    for (const px of args.pictures) climateAtSea(px, (k) => heights[k] > 0, { width, height, west: -180, north: 90, dLon: 360 / width, dLat: 180 / height }, args.radiusKm, args.cover, true);
+    return { pictures: args.pictures };
+  },
   /**
    * (D293) The land a planet's rivers water: its rivers as its map draws them (down its relief's whole picture, by the water that runs off its land), and their belts.
    * (D346) Along the lines the map lays for them (D337: evenly through their cells; not from cell to cell, which drew a belt in steps), twice as fine as the heights.

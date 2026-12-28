@@ -2,7 +2,7 @@
 // the map's close-up heights (D101's layout: longitude and latitude cells from a region's north-west corner), with
 // their ground's colours and lakes where made, and the planet's relief (D277) wherever the close-up has no tile.
 import { T, faceCells, faceOf, faceAB, colOf, rowOf, dirOf, cellMetres, tileAt } from './cube.ts';
-import { reliefAt, groundAt, coverAt, rasterAt, spreadColours, reliefLevel, patternAdd, finerOn, reliefCellMetres, type ReliefMap, type CoverPicture } from './relief-map.ts';
+import { reliefAt, groundAt, coverAt, rasterAt, spreadColours, climateAtSea, reliefLevel, patternAdd, finerOn, reliefCellMetres, type ReliefMap, type CoverPicture } from './relief-map.ts';
 import { finerRuleOver, gridAdd } from './finer.ts';
 import { CLOSEST, type ReliefTileId } from './relief.ts';
 import type { DetailGrid } from '../../terrain/detail.ts';
@@ -117,7 +117,11 @@ function* closeUpSteps(c: CloseTiles, m: ReliefMap, r: Bounds, key: string, maxC
     finerOn(m.finer, colour!, has!, { west: r.west, north: r.north, dLon, dLat, width, height }, null, { add: (lon, lat, out) => gridAdd(t.grid, t.rgb, lon, lat, out) }, false);
     yield;
   }
-  if (colour) spreadColours(colour, has!, width, height, false);
+  if (colour) {
+    spreadColours(colour, has!, width, height, false);
+    yield;
+    climateAtSea(colour, (k) => !!has![k], { width, height, west: r.west, north: r.north, dLon, dLat }, m.radiusKm, cover!, false);
+  }
   return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: Math.max(c.level, reliefLevel(m)), key: `closeup:${key}:${c.level}:${colour ? 'ground:' : ''}${grain ? 'grain:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };
 }
 
