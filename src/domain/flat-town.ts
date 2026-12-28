@@ -65,7 +65,7 @@ type Box = [number, number, number, number];
 /** A window of the ground: heights as the map keeps them (row 0 along the north edge), the sea's level, lakes and rivers as rings. */
 export interface TownGround { x0: number; y0: number; cell: number; cols: number; rows: number; h: Float32Array | null; sea: number; waters: Array<{ ring: number[]; box: Box }> }
 /** A line that is on the map: as drawn. `main`: a main street (it bounds quarters, side streets join it at its own points). `barrier`: no street may cross it (a wall, a railway). */
-export interface TownLine { geom: number[]; cls: string; width: number; main: boolean; barrier?: boolean; /** (D8034) Side streets meet it every so many metres (a town's own streets keep theirs, so that both sides meet at the same places); absent: as the part has it. */ join?: number }
+export interface TownLine { geom: number[]; cls: string; width: number; main: boolean; barrier?: boolean; /** (D8046) It bounds the ground asked for and is an ordinary street: fronts stand from it as from one. */ side?: boolean; /** (D8034) Side streets meet it every so many metres (a town's own streets keep theirs, so that both sides meet at the same places); absent: as the part has it. */ join?: number }
 export interface TownAsk {
   outline: number[]; recipe: Recipe; numbers: TownNumbers; seed: number;
   ground: TownGround; lines: TownLine[];
@@ -94,6 +94,8 @@ export interface TownAsk {
   through?: [number, number] | null;
   /** Kinds of building with storeys of their own (those in a mix). */
   tall?: string[];
+  /** (D8046) The outline is one block of a quarter that stands, by the quarter's key: built with that quarter's roll. */
+  as?: string;
 }
 export interface TownQuarter { key: string; ring: number[]; area: number; streets: number; buildings: number }
 export interface TownNotes {
@@ -427,7 +429,7 @@ function quartersOf(S: Site, mains: TownLine[]): Quarter[] {
     let cx = 0, cy = 0;
     for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) { const w = ring[j] * ring[i + 1] - ring[i] * ring[j + 1]; cx += (ring[j] + ring[i]) * w; cy += (ring[j + 1] + ring[i + 1]) * w; }
     cx /= 6 * b.area; cy /= 6 * b.area;
-    let key = `q${Math.round(cx / 10)}_${Math.round(cy / 10)}`;
+    let key = S.ask.as ?? `q${Math.round(cx / 10)}_${Math.round(cy / 10)}`;
     while (keys.has(key)) key += 'x';
     keys.add(key);
     // (The joins of its main streets that lie on its own sides, clear of its corners.)
@@ -716,7 +718,7 @@ function tangledStreets(S: Site, Q: Quarter, rnd: () => number, taken: Set<Join>
 // ------------------------------------------------------------------------------------------------ a quarter
 
 /** (D8045) Beside a street that stands no other is laid nearer than this, kerb to kerb, metres. */
-const BESIDE = 8;
+export const BESIDE = 8;
 interface QuarterMade { streets: NewThing[]; buildings: NewThing[]; blocks: number[][]; covered: number; notes: TownNotes }
 const noNotes = (): TownNotes => ({ streetM: 0, mainM: 0, stepsM: 0, droppedM: 0, overM: 0, steepest: 0, closes: 0 });
 
@@ -848,7 +850,7 @@ function buildQuarter(S: Site, Q: Quarter, mains: TownLine[], all: boolean, time
     if (line >= first) return { half: front(S.widthOf(kept[line - first].cls)), front: true };
     if (line >= 1) return { half: front(fixed[line - 1].width), front: true };
     const at = sideAt(mx, my), m = at.main;
-    return m < 0 ? (S.ask.edgeHalf !== undefined ? { half: Math.max(0.5, S.ask.edgeHalf), front: true } : { half: 1, front: false }) : { half: Math.max(0.5, front(mains[m].width) + 1.5 - at.off), front: true };
+    return m < 0 ? (S.ask.edgeHalf !== undefined ? { half: Math.max(0.5, S.ask.edgeHalf), front: true } : { half: 1, front: false }) : { half: Math.max(0.5, front(mains[m].width) + (mains[m].side ? 0 : 1.5) - at.off), front: true };
   };
   const ghosts = new Set<NewThing>();
   for (const b of net.blocks) {

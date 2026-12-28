@@ -21,18 +21,17 @@ import { netOf } from './flat-net.ts';
 import { clipLine, mainLattice, mainsFrom, type TownAsk, type TownGround, type TownLine, type TownNumbers } from './flat-town.ts';
 import { inRings, partTown, REST, ringsArea, ringsBox, type Rings } from './flat-town-parts.ts';
 import type { Recipe } from './flat-fill.ts';
-import { bornInTown, placesShut } from './flat-town-hand.ts';
+import { bornInTown, placesShut, TOWN_AT_ONCE } from './flat-town-hand.ts';
 import type { Paint } from './flat-paint.ts';
 import { centrePart, endOn, FRAME, hash, hashNumber, joinFor, lineLen, Lines, mainsKey, markOf, runsOf, wishNow, wishOf, type CityLayout, type Town } from './flat-town-plan.ts';
 
-/** Past this much ground a city without a layout is built in quarters too (up to it: in one go, as ever), m². */
-export const TOWN_AT_ONCE = 200e6;
+export { TOWN_AT_ONCE };
 /** Whether a city is built quarter by quarter. */
 export const inQuarters = (t: Pick<Town, 'mains' | 'layout' | 'rings'>): boolean => (t.mains === 'layout' && !!t.layout) || ringsArea(t.rings) > TOWN_AT_ONCE;
 
 type Water = { ring: number[]; box: BBox };
 /** A line that bounds quarters, or may not be crossed. `id`: its row, for one of the city's own that is on the map. */
-export interface CityLine extends TownLine { id?: string; pk?: string }
+export interface CityLine extends TownLine { id?: string; pk?: string; /** (D8046) Drawn through the built city: the blocks beside it make room for it, the quarters stay as they are. */ fit?: boolean }
 export interface CityLaid { rings: Rings; parts: Array<{ id: string; rings: Rings }> }
 export interface CityWish { recipe: Recipe; numbers: TownNumbers; seed: number; key: string }
 export interface CityAsk {
@@ -63,7 +62,9 @@ export interface CityFrame {
 
 // ------------------------------------------------------------------------------------------------ read from the map
 
-const lineOf = (t: Thing): CityLine => { const k = roadClass(t.props.cls), pk = typeof t.props.pk === 'string' ? t.props.pk : ''; return { geom: smoothRoad(t), cls: k.id, width: Number(t.props.width ?? k.width), main: k.style === 'road' && (pk ? pk.startsWith('m:') : k.rank >= 5), barrier: k.style !== 'road' && k.style !== 'dash', ...(pk ? { pk } : {}) }; };
+const lineOf = (t: Thing): CityLine => { const k = roadClass(t.props.cls), pk = typeof t.props.pk === 'string' ? t.props.pk : ''; return { geom: smoothRoad(t), cls: k.id, width: Number(t.props.width ?? k.width), main: k.style === 'road' && (pk ? pk.startsWith('m:') : k.rank >= 5), barrier: k.style !== 'road' && k.style !== 'dash', ...(pk ? { pk } : {}), ...(t.props.fit === 1 ? { fit: true } : {}) }; };
+/** Whether a line bounds quarters (one drawn through the built city does once the whole city is laid anew). */
+const bounds = (l: CityLine, anew: boolean): boolean => (l.main || !!l.barrier) && (anew || !l.fit);
 /** What stands on a square that a town did not make itself, or that is its own no longer: its lines and its buildings (`born`: those the town made and the user changed or locked). `gone`, `cut`: places of buildings and side streets the user took away or moved (D8045). */
 export interface Foreign { lines: CityLine[]; solids: number[][]; born: number[][]; gone?: number[][]; cut?: number[][] }
 const NOTHING: Foreign = { lines: [], solids: [], born: [] };
@@ -74,6 +75,7 @@ const readForeign = (things: Iterable<Thing>, mine: string): Foreign => {
     const f = t.props.fill;
     if (typeof f === 'string' && f.startsWith(mine) && t.props.locked !== true) continue;
     if (t.kind === 'building' && t.geom.length >= 6) (out ??= { lines: [], solids: [], born: [] })[bornInTown(t) ? 'born' : 'solids'].push(t.geom);
+    else if (t.kind === 'area' && t.props.room === 1 && t.geom.length >= 6) (out ??= { lines: [], solids: [], born: [] }).solids.push(t.geom);
     else if (t.kind === 'road' && t.geom.length >= 4) (out ??= { lines: [], solids: [], born: [] }).lines.push(lineOf(t));
   }
   return out ?? NOTHING;
@@ -127,10 +129,10 @@ export function cityAsk(world: World, spaceId: string, t: Town, o: { anew?: bool
       if ((own && anew) || !near(bboxOf(th))) continue;
       const l = lineOf(th);
       if (own) ask.lines.push({ ...l, join: Number(l.pk?.split(':')[2]) || undefined, id: th.id });
-      else if (l.main || l.barrier) ask.lines.push(l);
+      else if (bounds(l, anew)) ask.lines.push(l);
     }
   }
-  for (const row of chunksIn(world, spaceId, wide)) for (const l of foreignOf(row, t.id).lines) if ((l.main || l.barrier) && near(ringsBox([l.geom]))) ask.lines.push(l);
+  for (const row of chunksIn(world, spaceId, wide)) for (const l of foreignOf(row, t.id).lines) if (bounds(l, false) && near(ringsBox([l.geom]))) ask.lines.push(l);
   const gone = placesShut(world, spaceId, t.id).roads;
   if (gone.length) ask.gone = gone;
   return ask;
@@ -564,7 +566,7 @@ export function quarterAsk(ask: CityAsk, frame: CityFrame, q: Quarter, near: For
   const middle = (): [number, number] => ask.centre && (q.part === REST ? inRings(ask.rings, ...ask.centre) : part && inRings(part.rings, ...ask.centre)) ? ask.centre : (ringCentre((part?.rings ?? ask.rings).reduce((a, b) => (ringsArea([b]) > ringsArea([a]) ? b : a))) as [number, number]);
   return {
     outline: q.ring, recipe: w.recipe, numbers: { ...w.numbers, centre: rings ? w.numbers.centre ?? middle() : null, ...(ask.mains !== 'none' && w.numbers.main === 'main' ? { main: 'road' } : {}) }, seed: hashNumber(`${ask.id}|${q.part}|${w.seed}|${q.id}|${o.roll ?? 0}`) % 1_000_000_007,
-    ground: windowOf(ask, fb), lines: [...idx.map((i) => { const { id: _i, ...l } = frame.lines[i]; void _i; return l; }), ...near.lines.filter((l) => !l.main && !l.barrier && hits(ringsBox([l.geom]), 30))],
+    ground: windowOf(ask, fb), lines: [...idx.map((i) => { const { id: _i, ...l } = frame.lines[i]; void _i; return l; }), ...near.lines.filter((l) => (l.fit || (!l.main && !l.barrier)) && hits(ringsBox([l.geom]), 30)).map((l) => (l.fit ? { ...l, main: false } : l))],
     solids: [...near.solids.filter((g) => hits(ringsBox([g]), 5)), ...ask.clear.filter((g) => hits(ringsBox([g]), 5))], born: near.born, gone: near.gone ?? [], cut: near.cut ?? [], paint: o.paint ?? null, widths: ask.widths, sides: q.sides.map((l) => (l < 0 ? -1 : at.get(l) ?? -1)), trim: 40, tall: ask.tall, stage: o.stage ?? 'all',
   };
 }
@@ -574,9 +576,10 @@ export function foreignIn(world: World, spaceId: string, town: string, b: BBox):
   for (const row of chunksIn(world, spaceId, w)) { const f = foreignOf(row, town); for (const l of f.lines) if (meets(l.geom)) out.lines.push(l); for (const g of f.solids) if (meets(g)) out.solids.push(g); for (const g of f.born) if (meets(g)) out.born.push(g); }
   const mine = `${town}.`;
   for (const t of thingsOf(world, spaceId)) {
-    if ((t.kind !== 'road' && t.kind !== 'building') || (typeof t.props.fill === 'string' && t.props.fill.startsWith(mine))) continue;
+    if ((t.kind !== 'road' && t.kind !== 'building' && !(t.kind === 'area' && t.props.room === 1)) || (typeof t.props.fill === 'string' && t.props.fill.startsWith(mine))) continue;
     if (!meets(t.geom)) continue;
-    if (t.kind === 'building') { if (t.geom.length >= 6) (bornInTown(t) ? out.born : out.solids).push(t.geom); } else if (t.geom.length >= 4) out.lines.push(lineOf(t));
+    // (D8046) Ground the user drew in the built city is kept free of it.
+    if (t.kind === 'area') { if (t.geom.length >= 6) out.solids.push(t.geom); } else if (t.kind === 'building') { if (t.geom.length >= 6) (bornInTown(t) ? out.born : out.solids).push(t.geom); } else if (t.geom.length >= 4) out.lines.push(lineOf(t));
   }
   return out;
 }

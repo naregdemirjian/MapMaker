@@ -90,10 +90,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **Step T5 (changing a built city) under way** (28 December, D8045 to D8049). **Works**: what the user took away by hand
   stays away when its part, its quarter or the whole city is built again, with "3 taken away by hand. Bring them back"
   in the part's panel; what was moved leaves its old place empty; what was changed, moved or locked stays, and one such
-  change alters no other house. Code: `src/domain/flat-town-hand.ts` (the memory), `flat-town-lines.ts` (tools for lines,
-  moved out of the plan); test `test/flat-town-hand.test.ts`. **Next in the step**: refit the blocks beside a changed
-  street; streets that go straight on across a main road; keep a part, make it yours; the brief's two faults; a small
-  empty map opens on the Town tool. **After it in the plan's order**: T4 (the ground made fit), T7.
+  change alters no other house. **Refit**: a street drawn, moved or taken away in a built city, a park, a square or a
+  building put there marks the blocks beside it (orange on the map); "Refit the blocks beside it" (beside the change on
+  the map, in the bar of what is chosen, in the Town panel) builds only those again, by their part's way; nothing by
+  itself; small cities and great ones. Code: `src/domain/flat-town-hand.ts` (the memory and the marks),
+  `flat-town-refit.ts`, `flat-town-lines.ts` (tools for lines, moved out of the plan), `src/ui/flat-refit-tool.ts`,
+  `components/FlatRefit.tsx`; tests `test/flat-town-hand.test.ts`, `test/flat-town-refit.test.ts`. **Half done**: the
+  refit not yet looked at in the browser nor timed on the city of 1.3 million. **Next in the step**: streets that go
+  straight on across a main road; keep a part, make it yours; the brief's two faults; a small empty map opens on the
+  Town tool. **After it in the plan's order**: T4 (the ground made fit; under way beside this step), T7.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's

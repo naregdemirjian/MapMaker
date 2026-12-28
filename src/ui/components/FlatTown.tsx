@@ -19,6 +19,7 @@ import { useTick } from './Jobs.tsx';
 import { anotherOne, bringThemBack, buildNow, makePart, changePlan, dropPart, dropTown, namePart, NEW_TOWN, partName, partNow, pickWay, setTownTool, sketchDone, takenFrom, townBuilding, townNow, townStates, townTodo, wish, wishOfPart } from '../flat-town-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { Help } from './Help.tsx';
+import { RefitLine } from './FlatRefit.tsx';
 import { Icon } from './Icon.tsx';
 import { kindOptions, KindChooser } from './FlatKinds.tsx';
 import { LenField, UnitShort } from './LenInput.tsx';
@@ -69,6 +70,7 @@ export function TownOptions({ f: _f }: { f: FlatSettings }) {
       </>}
       {o.hand === 'centre' && t?.centre && <button className="small" onClick={() => changePlan({ centre: null }, 'Take the centre away')} data-testid="town-centre-off">Take the centre away</button>}
       {!t ? <span className="muted" data-testid="town-hint">Paint where the city is.{'\u00a0'}<Help text="Paint where the city is. Then paint its parts and name them: downtown, blocks, row houses, gardens, closes, lanes, estate, old town. The streets show as a sketch. Enter builds it." /></span> : <>
+        <RefitLine />
         <Parts t={t} part={part} />
         {city && o.hand === 'quarter' ? <OneQuarter c={city} /> : <Chosen t={t} part={part} />}
         {city ? <CityLine c={city} /> : todo.ids.length > 0 && <span className="muted" data-testid="town-sketch" title="In orange on the map: the streets as Build will lay them">{busy ? 'Building…' : todo.much ? 'More than 200 km²: build it part by part.' : !sketchDone() ? 'Sketching the streets…' : never && !t.parts.length ? 'Now its parts, or Build.' : 'Orange: a sketch.'}</span>}

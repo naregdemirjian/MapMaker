@@ -66,7 +66,7 @@ export function cityNow(t: Town | null): CityNow | null {
   return mine;
 }
 /** (For what follows it.) The main roads worked out for the plan as it is now. */
-async function cityReady(t: Town): Promise<CityNow | null> { for (let k = 0; k < 20; k++) { const c = cityNow(t) as Kept | null; if (!c || c.frame || c.error) return c; await c.ready; if (store.world !== c.world || store.spaceId !== c.space) return null; } return null; }
+export async function cityReady(t: Town): Promise<CityNow | null> { for (let k = 0; k < 20; k++) { const c = cityNow(t) as Kept | null; if (!c || c.frame || c.error) return c; await c.ready; if (store.world !== c.world || store.spaceId !== c.space) return null; } return null; }
 
 /** The state of the city's quarters: how many there are, how many stand as asked for, and of each part. */
 export interface CityState { all: number; built: number; /** Built once, but asked for otherwise since. */ changed: number; /** The share of what stands that a build would take up again. */ goes: number; area: number; todo: Quarter[]; parts: Map<string, { all: number; built: number; ever: number }> }

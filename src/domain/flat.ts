@@ -12,7 +12,7 @@ import { TOWN_VERSION, type TownLook } from './flat-town-look.ts';
 import { cleanMaker, type LandMaker } from './flat-more-land.ts';
 import { cleanGuide, symmetryOf, expandSymmetry, siblingsOf, followed, type Sibling } from './flat-guides.ts';
 import { addPacked, changePacked, removePackedWhere, packedById, isPackedId, chunksOf, chunksIn, chunkThings, headOf, chunkYears } from './flat-chunks.ts';
-import { noteGone } from './flat-town-hand.ts';
+import { markHand, noteGone, putInCity } from './flat-town-hand.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: import('../world-model/schema.ts').RowDiff[]; result: T }
 function run<T>(world: World, label: string, fn: (tx: Tx) => T): CommandResult<T> {
@@ -546,6 +546,9 @@ export function addThings(world: World, spaceId: string, things: NewThing[], lab
       return addPacked(tx, spaceId, things.map((t) => ({ kind: t.kind, layer: layerOf(t), name: (t.name ?? '').slice(0, 200), props: t.props ?? {}, geom: t.geom }))).slice(0, asked);
     }
     let seq = tx.world.nextSeq('flat_thing');
+    // (D8046) In a built city what is put there by hand is marked: the blocks beside it are fitted to it when asked for.
+    things = things.map((t) => putInCity(world, spaceId, t));
+    markHand(tx, spaceId, [], things);
     return things.map((t) => {
       const id = newId('ft');
       tx.insert('flat_thing', { id, space_id: spaceId, layer: layerFor(f, t.kind, t.layer), kind: t.kind, name: (t.name ?? '').slice(0, 200), props: JSON.stringify(t.props ?? {}), geom: JSON.stringify(t.geom.map(round2)), created_seq: seq++ });
@@ -595,7 +598,9 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
     return run(world, label ?? `Change ${th.name || `the ${th.kind}`}`, (tx) => {
       const all = new Map<string, Partial<Pick<Thing, 'name' | 'layer' | 'props' | 'geom'>> | null>([[id, c]]);
       if (typeof th.props.twin === 'string') partsFollow(tx, world, spaceOfThing(world, id), th, { name: c.name ?? th.name, layer: c.layer ?? th.layer, props: c.props ?? th.props, geom: c.geom ?? th.geom }, all);
-      if (c.geom) noteGone(tx, spaceOfThing(world, id), [th], true);
+      const space = spaceOfThing(world, id);
+      if (c.geom) noteGone(tx, space, [th], true);
+      if (c.geom || (th.kind === 'road' && patch.props && ('cls' in patch.props || 'width' in patch.props))) markHand(tx, space, c.geom ? [th] : [], [{ ...th, props: c.props ?? th.props, geom: c.geom ?? th.geom }]);
       changePacked(tx, all);
     });
   }
@@ -612,6 +617,7 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
   const th = thingById(world, id);
   return run(world, label ?? `Change ${row.name || `the ${row.kind}`}`, (tx) => {
     if (th && patch.geom) noteGone(tx, row.space_id, [th], true);
+    if (th && (patch.geom || (th.kind === 'road' && patch.props && ('cls' in patch.props || 'width' in patch.props)))) markHand(tx, row.space_id, patch.geom ? [th] : [], [{ kind: th.kind, props: propsOf(next), geom: geomOf(next) }]);
     tx.update('flat_thing', next);
     if (!th || typeof th.props.twin !== 'string') return;
     const packed = new Map<string, Partial<Pick<Thing, 'name' | 'layer' | 'props' | 'geom'>> | null>();
@@ -632,7 +638,7 @@ export function removeThings(world: World, ids: string[], label?: string): Comma
   return run(world, label ?? (ids.length === 1 ? `Delete ${thingById(world, ids[0])?.name || 'a thing'}` : `Delete ${ids.length.toLocaleString('en')} things`), (tx) => {
     const packed = new Map<string, null>();
     // (D8045) What a city made and the user takes away stays away when its part is built again.
-    if (ids.length) noteGone(tx, spaceOfThing(world, ids[0]), ids.map((id) => found.get(id) ?? thingById(world, id)).filter((t): t is Thing => !!t));
+    if (ids.length) { const space = spaceOfThing(world, ids[0]), goes = ids.map((id) => found.get(id) ?? thingById(world, id)).filter((t): t is Thing => !!t); noteGone(tx, space, goes); markHand(tx, space, goes, []); }
     for (const id of ids) if (isPackedId(id)) packed.set(id, null); else tx.remove('flat_thing', id);
     if (packed.size) changePacked(tx, packed);
   });
