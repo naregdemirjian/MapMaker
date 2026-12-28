@@ -11,7 +11,7 @@ import type { Engine } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
 import type { MapLink } from '../world-model/world-settings.ts';
 import { linkOf, mapSort, mapsOn, writeLink } from './links.ts';
-import { flatOf, planOf, lonLatOfPlan, radiusOf } from './flat.ts';
+import { flatOf, frameOf, planOf, lonLatOfPlan, radiusOf } from './flat.ts';
 import { run, type CommandResult } from './commands.ts';
 
 const RAD = Math.PI / 180;
@@ -27,12 +27,14 @@ export interface Placed {
   on: MapSpaceRow;
   /** Whether the wider map is a flat map (`c` in its plan metres) rather than a planet map (`c` in degrees). */
   flatOn: boolean;
-  /** The middle: [lon, lat] on a planet map, [x, y] on a flat map. */
+  /** The middle: [lon, lat] on a planet map, [x, y] on a flat map. (D8064: where the flat map's plan has its 0, 0: its middle as it was made.) */
   c: [number, number];
   /** Degrees clockwise: where the flat map's north points on the wider map. */
   turn: number;
   /** The flat map's size, metres. */
   w: number; h: number;
+  /** (D8064) The middle of its frame in its own plan metres, where its size was changed (absent: 0, 0). */
+  at?: [number, number];
   /** The planet's radius (metres), or the wider flat map's hidden sphere's. */
   R: number;
   /** Whether the user placed it (kept in the link); else it stands at its city or area. */
@@ -95,7 +97,7 @@ export function placeOf(world: World, sp: MapSpaceRow | null | undefined, engine
   if (!sp || !canPlace(world, sp)) return null;
   const l = linkOf(world, sp)!, f = flatOf(sp)!, flatOn = mapSort(l.on) === 'flat';
   const R = flatOn ? radiusOf(l.on) : l.on.radius_m && l.on.radius_m > 0 ? l.on.radius_m : EARTH_RADIUS_M;
-  const base = { on: l.on, flatOn, w: f.width, h: f.height, R };
+  const base = { on: l.on, flatOn, w: f.width, h: f.height, ...(f.at ? { at: f.at } : {}), R };
   const at = atOf(l.link, flatOn);
   if (at) return { ...base, c: 'x' in at ? [at.x, at.y] : [at.lon, at.lat], turn: at.turn, kept: true };
   const ll = spot !== undefined ? spot : thingSpot(world, engine, l.link, l.on.id, t);
@@ -144,12 +146,19 @@ export function fromWider(p: Pick<Placed, 'flatOn' | 'c' | 'turn' | 'R'>, a: num
 
 /** The flat map's outline on the wider map, `per` points a side (corners first: top left, clockwise), wider coordinates. */
 export function frameRing(p: Placed, per = 12): Array<[number, number]> {
-  const W = p.w / 2, H = p.h / 2, corners: Array<[number, number]> = [[-W, H], [W, H], [W, -H], [-W, -H]], out: Array<[number, number]> = [];
+  const [w, s, e, n] = frameOf({ width: p.w, height: p.h, at: p.at }), corners: Array<[number, number]> = [[w, n], [e, n], [e, s], [w, s]], out: Array<[number, number]> = [];
   for (let k = 0; k < 4; k++) {
     const a = corners[k], b = corners[(k + 1) % 4];
     for (let i = 0; i < per; i++) { const f = i / per; out.push(toWider(p, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)); }
   }
   return out;
+}
+
+/** (D8064) A placed map turned to so many degrees about the middle of its frame (its plan's 0, 0 swings round it where the size was changed). */
+export function turnedAbout(p: Placed, turn: number): Placed {
+  if (!p.at) return { ...p, turn };
+  const mid = toWider(p, p.at[0], p.at[1]);
+  return { ...p, turn, c: toWider({ ...p, c: mid, turn }, -p.at[0], -p.at[1]) };
 }
 
 /** The kept place of a placed map, as written in its link. */

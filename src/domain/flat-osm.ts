@@ -4,7 +4,7 @@
 // importers know for what its kind counts as (a building, a road, water…), its own numbers (height, floors, width,
 // years), and its kind's name of the user's under `mapmaker:kind`. Only what stands in the year asked and is shown.
 import type { World } from '../world-model/world.ts';
-import { flatOf, eachThingIn, shownThing, standsIn, type Thing } from './flat.ts';
+import { flatOf, frameOf, eachThingIn, shownThing, standsIn, type Thing } from './flat.ts';
 import { useKinds, roadClass, coverOf, buildingClass, heightOf, levelOf, type RoadClass } from './flat-kinds.ts';
 
 const DEG = 111319.49079327357;
@@ -88,8 +88,8 @@ export function flatOsm(world: World, spaceId: string, year: number | null, box:
     }
   });
   if (!out.ways && !out.names) throw new Error('Nothing on this map to write: no building, line, area, water or name that is shown.');
-  const w = f.width / 2, h = f.height / 2;
-  const bx = box ? [Math.max(-w, box[0]), Math.max(-h, box[1]), Math.min(w, box[2]), Math.min(h, box[3])] : [-w, -h, w, h];
+  const fr = frameOf(f);
+  const bx = box ? [Math.max(fr[0], box[0]), Math.max(fr[1], box[1]), Math.min(fr[2], box[2]), Math.min(fr[3], box[3])] : fr;
   const corners = [ll(bx[0], bx[1]), ll(bx[2], bx[1]), ll(bx[2], bx[3]), ll(bx[0], bx[3])];
   const b = [Math.min(...corners.map((c) => c[0])), Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[0])), Math.max(...corners.map((c) => c[1]))].map((v) => v.toFixed(7));
   out.text = `<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6" generator="Map Maker">\n <bounds minlat="${b[1]}" minlon="${b[0]}" maxlat="${b[3]}" maxlon="${b[2]}"/>\n${nodes.join('\n')}\n${ways.join('\n')}\n</osm>\n`;

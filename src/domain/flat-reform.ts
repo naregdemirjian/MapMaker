@@ -60,12 +60,15 @@ function whichForm(world: World, k: KeptStroke): number {
   if (form < 0) return -1;
   // The ground elsewhere is as it was when the stroke began (else forming it again would bring the old ground back there).
   const base = k.st.fine?.base ?? k.st.hs, now = heightsOf(world, k.spaceId, base.year);
-  if (!now || now.cols !== base.cols || now.rows !== base.rows) return -1;
+  if (!now || now.cols !== base.cols || now.rows !== base.rows || now.cell !== base.cell || now.x0 !== base.x0 || now.y0 !== base.y0) return -1;
   const mine = new Set<string>();
   for (const id of k.before.keys()) { const p = id.split(':'); mine.add(`${p[p.length - 2]}:${p[p.length - 1]}`); }
-  for (let j = 0; j * FLAT_TILE < base.rows; j++) for (let i = 0; i * FLAT_TILE < base.cols; i++) {
+  // (The tiles by their place on the ground's lattice, which the frame need not begin at, D8064.)
+  const T = FLAT_TILE, C0 = base.c0 ?? 0, R0 = base.r0 ?? 0;
+  for (let j = Math.floor(R0 / T); j * T < R0 + base.rows; j++) for (let i = Math.floor(C0 / T); i * T < C0 + base.cols; i++) {
     if (mine.has(`${i}:${j}`)) continue;
-    for (let r = j * FLAT_TILE; r < Math.min(base.rows, (j + 1) * FLAT_TILE); r++) for (let q = r * base.cols + i * FLAT_TILE, e = r * base.cols + Math.min(base.cols, (i + 1) * FLAT_TILE); q < e; q++) if (base.h[q] !== now.h[q]) return -1;
+    const ca = Math.max(0, i * T - C0), cb = Math.min(base.cols, (i + 1) * T - C0);
+    for (let r = Math.max(0, j * T - R0); r < Math.min(base.rows, (j + 1) * T - R0); r++) for (let q = r * base.cols + ca, e = r * base.cols + cb; q < e; q++) if (base.h[q] !== now.h[q]) return -1;
   }
   return form;
 }

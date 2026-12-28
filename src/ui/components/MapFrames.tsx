@@ -8,8 +8,8 @@ import { useLive, store } from '../store.ts';
 import { lonLatToScreen, screenToLonLat, floorToScreen, screenToFloor, type View } from '../../render-engine/camera.ts';
 import { planXform } from '../../render-engine/flat-draw.ts';
 import { shown } from '../../world-model/world-settings.ts';
-import { radiusOf } from '../../domain/flat.ts';
-import { placedOn, frameRing, toWider, placeMap, atFor, bearing, type Placed } from '../../domain/map-place.ts';
+import { frameOf, radiusOf } from '../../domain/flat.ts';
+import { placedOn, frameRing, toWider, turnedAbout, placeMap, atFor, bearing, type Placed } from '../../domain/map-place.ts';
 import { placesCanHaveMaps } from '../own-map-signs.ts';
 import { openOwnMap } from '../own-maps.ts';
 import type { MapSpaceRow } from '../../world-model/schema.ts';
@@ -71,9 +71,10 @@ export function MapFrames({ view, frame }: { view: View; frame: { x: number; y: 
         : [((d.start.c[0] + q[0] - d.p0[0] + 540) % 360) - 180, Math.max(-89, Math.min(89, d.start.c[1] + q[1] - d.p0[1]))];
       cur = { ...d.start, c };
     } else {
-      const a = d.start.flatOn ? (Math.atan2(q[0] - d.start.c[0], q[1] - d.start.c[1]) * 180) / Math.PI : bearing(d.start.c, q);
+      const mid = d.start.at ? toWider(d.start, d.start.at[0], d.start.at[1]) : d.start.c;
+      const a = d.start.flatOn ? (Math.atan2(q[0] - mid[0], q[1] - mid[1]) * 180) / Math.PI : bearing(mid, q);
       const step = e.shiftKey ? 15 : 1;
-      cur = { ...d.start, turn: Math.round(a / step) * step };
+      cur = turnedAbout(d.start, Math.round(a / step) * step);
     }
     set({ ...d, cur, moved: true });
   };
@@ -102,7 +103,8 @@ export function MapFrames({ view, frame }: { view: View; frame: { x: number; y: 
         }
         // (Too small to see as a frame, or out of sight: the place's sign says it is there.)
         if (!d || Math.max(x1 - x0, y1 - y0) < 10 || x1 < -40 || y1 < -40 || x0 > frame.w + 40 || y0 > frame.h + 40) return null;
-        const mid = conv.to(...toWider(p, 0, 0)), top = conv.to(...toWider(p, 0, p.h / 2)), tl = conv.to(...toWider(p, -p.w / 2, p.h / 2)), tr = conv.to(...toWider(p, p.w / 2, p.h / 2));
+        const [fw, , fe, fn] = frameOf({ width: p.w, height: p.h, at: p.at }), mx = p.at?.[0] ?? 0, my = p.at?.[1] ?? 0;
+        const mid = conv.to(...toWider(p, mx, my)), top = conv.to(...toWider(p, mx, fn)), tl = conv.to(...toWider(p, fw, fn)), tr = conv.to(...toWider(p, fe, fn));
         const big = Math.max(x1 - x0, y1 - y0) >= 48;
         let label: ReactElement | null = null, handle: ReactElement | null = null;
         if (mid && top && tl && tr) {
@@ -112,7 +114,7 @@ export function MapFrames({ view, frame }: { view: View; frame: { x: number; y: 
           const flip = ang > 90 || ang < -90;
           if (flip) ang += 180;
           // (A quarter of the way along, clear of the turning handle in the middle.)
-          const at = conv.to(...toWider(p, (flip ? 1 : -1) * p.w / 4, p.h / 2)) ?? top;
+          const at = conv.to(...toWider(p, mx + ((flip ? 1 : -1) * p.w) / 4, fn)) ?? top;
           const lx = at[0] + (ux / ul) * 9, ly = at[1] + (uy / ul) * 9;
           label = (
             <text data-frame-name="1" x={lx} y={ly} transform={`rotate(${ang.toFixed(2)} ${lx.toFixed(1)} ${ly.toFixed(1)})`} textAnchor="middle" dominantBaseline="middle"

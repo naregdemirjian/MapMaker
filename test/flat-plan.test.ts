@@ -7,6 +7,7 @@ import * as cmd from '../src/domain/commands.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import { planOf, lonLatOfPlan, UNITS, unitOf, roundLength, formatLength, createFlatPlan, flatOf, flatSizeText, setFlat, addThings, updateThing, removeThings, thingsOf, addLayer, changeLayer, deleteLayer, groundCellFor, sheetBox, flatFit, radiusOf } from '../src/domain/flat.ts';
 import { heightsOf, sculptGround, applyRecipe, contourLines, downhill, lakeOutline, carveAlong, heightAt, autoInterval, contourIntervalOf, heightsFromPicture, spillLevel, spotHeights } from '../src/domain/flat-ground.ts';
+import { resizeFlat, frameSized } from '../src/domain/flat-size.ts';
 import { streetGrid, housesAlong, fillBlock, riverOutline, waterIndex, isWaterAt, scatterInArea, ringArea, snapToRoad, blockAt, ringsOverlap, lineUp } from '../src/domain/flat-things.ts';
 import { mapGeoJSON } from '../src/domain/data-export.ts';
 import { SYMBOLS, symbolPaths } from '../src/render-engine/flat-symbols.ts';
@@ -59,10 +60,11 @@ test('a new flat map: any rectangle, its unit, its look, its ground; an old one 
   assert.equal(of.look, 'plain');
   assert.equal(of.ground, null);
   assert.equal(flatSizeText(w.get('map_space', old)), '10 km wide');
-  // Its size and unit change; it cannot outgrow its sphere.
-  setFlat(w, id, { unit: UNITS.find((u) => u.id === 'mi')!, height: 4000 });
+  // Its size and unit change; (D8065) past its first size its sphere grows with it, up to 5,000 km.
+  setFlat(w, id, { unit: UNITS.find((u) => u.id === 'mi')! });
+  resizeFlat(w, id, frameSized(f, 6000, 4000));
   assert.equal(flatSizeText(w.get('map_space', id)), '3.7 × 2.5 mi');
-  assert.throws(() => setFlat(w, id, { width: 60000 }), /at most/);
+  assert.throws(() => resizeFlat(w, id, frameSized(f, 6_000_000, 4000)), /at most/);
 });
 
 test('things in plan metres: added, changed, removed, each one undo step; layers by kind', () => {

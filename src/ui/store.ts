@@ -4,6 +4,7 @@
 import { useKinds } from '../domain/flat-kinds.ts';
 import { DEFAULT_FLAT_TOOL, rememberedStep, type FlatToolState } from './flat-tool-state.ts';
 import { flatOf, flatFit, setFlatView as setFlatSeen, radiusOf, mapYears } from '../domain/flat.ts';
+import { carriedCamera } from '../domain/flat-size.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
 import { useSyncExternalStore } from 'react';
 import { WAIT_MOST, addMessage, keepInLog, openWindow, plainFailure, readingMs, groupText, quotedOnce, type Message, type MessageKind, type MessageAction, type MessageOptions } from './messages.ts';
@@ -1140,6 +1141,8 @@ export class AppStore {
   flatFromYear = false;
   /** The next drag on the map draws the side view's line. */
   flatSideDraw = false;
+  /** (D8064) The flat map whose frame has handles on the map, to change its size (flat-size-tool.ts). */
+  flatSizing: string | null = null;
   /** Skyline (D419): the peaks being tried: where, how high, how far the heights fall away. */
   flatSkyline: { space: string; peaks: Array<{ x: number; y: number; height: number; reach: number }> } | null = null;
   /** Years (D423): the outlines being tried, each the town's edge at a date. */
@@ -1515,6 +1518,7 @@ export class AppStore {
   private restoreView(id: string) {
     const w = this.world!;
     this.cameras = new Map();
+    this.globeOf = new Map();
     this.galaxyModes = new Map();
     this.atHome = new Set();
     this.chosenBefore = null;
@@ -2138,10 +2142,19 @@ export class AppStore {
     loadEarthTerrain().then((g) => { this.terrainLoading = false; this.set({ earthTerrain: g }); }, (e: Error) => { this.terrainLoading = false; this.toast(e.message, 'error'); });
   }
 
+  /** (D8065) A flat map grown past its first size lies on a larger hidden globe: its view stays on the same place, as near as before (after Undo and Redo too). */
+  private globeOf = new Map<string, number>();
+  private onItsGlobe(id: string, sp: { kind: string; radius_m: number | null } | undefined): void {
+    const R = sp?.kind === 'plane' ? sp.radius_m : null, was = this.globeOf.get(id), c = this.cameras.get(id);
+    if (!R || was === R) return;
+    if (was && c?.projection === 'flat') this.cameras.set(id, carriedCamera(c, was, R));
+    this.globeOf.set(id, R);
+  }
   get camera(): Camera {
     const key = this.cameraKey(), picture = key.endsWith('#picture');
-    let c = this.cameras.get(key);
     const here = this.world?.get('map_space', this.spaceId);
+    this.onItsGlobe(key, here);
+    let c = this.cameras.get(key);
     if (!picture && isStarMap(here)) {
       // A star map (D452 on) looks down at its plane, perhaps tilted; at first, all of it in view.
       if (c && c.projection !== 'starPlane') c = undefined;
@@ -2185,6 +2198,7 @@ export class AppStore {
   /** (D676) A map as it was last seen here; the whole of it where it was never open. */
   seenCamera(id: string): Camera {
     const sp = this.world?.get('map_space', id), picture = !!this.galaxyPicture(id), star = starMapSettings(sp), flat = picture || sp?.kind === 'plane', [w, h] = this.mapSize;
+    this.onItsGlobe(id, sp);
     const kept = this.cameras.get(picture ? `${id}#picture` : id), shape = star ? 'starPlane' : flat ? 'flat' : null;
     if (kept && (shape ? kept.projection === shape : kept.projection !== 'flat' && kept.projection !== 'starPlane')) return kept;
     if (picture) return pictureCamera();

@@ -3,7 +3,7 @@
 // water is (for bridges, and to keep trees off it); trees and patterns scattered in an area from a seed; and the
 // generators that save the slow part: a street grid, houses along a road, a block filled with houses.
 import type { World } from '../world-model/world.ts';
-import { flatOf, thingsOf, thingsIn, seaNow, type Thing, type NewThing } from './flat.ts';
+import { flatOf, frameOf, thingsOf, thingsIn, seaNow, type Thing, type NewThing } from './flat.ts';
 import { heightsOf, heightAt, lakeOutline, type Heights } from './flat-ground.ts';
 import { roadClass, coverOf, kindsEpoch } from './flat-kinds.ts';
 export { ROAD_CLASSES, COVERS, BUILDING_CLASSES, NAME_KINDS, roadClass, coverOf, buildingClass, nameKind, sizeForMap, type RoadClass, type Cover, type BuildingClass, type NameKind } from './flat-kinds.ts';
@@ -174,14 +174,15 @@ const obstacleCache = new WeakMap<World, Map<string, Obstacles>>();
 function obstaclesOf(world: World, spaceId: string): Obstacles | null {
   const f = flatOf(world.get('map_space', spaceId));
   if (!f) return null;
-  const key = `${world.tableRevision('flat_thing')}`;
+  // (D8064: and by the map's frame, which can be moved.)
+  const fr = frameOf(f), key = `${world.tableRevision('flat_thing')}${f.ground?.origin ? `|${fr.join()}` : ''}`;
   let m = obstacleCache.get(world);
   if (!m) obstacleCache.set(world, (m = new Map()));
   const kept = m.get(spaceId);
   if (kept && kept.key === key) return kept;
   const cell = Math.max(1, Math.sqrt((f.width * f.height) / 4_000_000));
   const cols = Math.ceil(f.width / cell), rows = Math.ceil(f.height / cell), mask = new Uint8Array(cols * rows);
-  const x0 = -f.width / 2, y0 = f.height / 2;
+  const x0 = fr[0], y0 = fr[3];
   const mark = (x: number, y: number) => { const c = Math.floor((x - x0) / cell), r = Math.floor((y0 - y) / cell); if (c >= 0 && r >= 0 && c < cols && r < rows) mask[r * cols + c] = 1; };
   for (const t of thingsOf(world, spaceId)) {
     if (t.kind === 'road') {

@@ -4,7 +4,7 @@
 // under the kind's name, in the kind's colour, so that Blender, Houdini, Unreal and Unity show the user's own
 // kinds. Metres; y is up, x east, north is -z (glTF's way). Only what stands in the year asked and is shown.
 import type { World } from '../world-model/world.ts';
-import { flatOf, flatIn, eachThingIn, shownThing, standsIn, type Thing } from './flat.ts';
+import { flatOf, frameOf, flatIn, eachThingIn, shownThing, standsIn, type Thing } from './flat.ts';
 import { heightsOf, heightAt, planX, planY, type Heights } from './flat-ground.ts';
 import { useKinds, roadClass, coverOf, buildingClass, heightOf, levelOf } from './flat-kinds.ts';
 import { riverOutline, densify } from './flat-things.ts';
@@ -203,8 +203,8 @@ export function flatGltf(world: World, spaceId: string, year: number | null, box
     // (Rows run from north to south, columns from west to east.)
     for (let j = 0; j + 1 < rs.length; j++) for (let i = 0; i + 1 < W; i++) { const p = at + j * W + i; m.tri(p, p + W, p + W + 1); m.tri(p, p + W + 1, p + 1); }
     if (hs.min < f.ground.sea) {
-      const s = mesh('Sea', '#7fb2de', true), w = f.width / 2, h = f.height / 2, lv = f.ground.sea;
-      const x0 = box ? Math.max(-w, box[0]) : -w, x1 = box ? Math.min(w, box[2]) : w, y0 = box ? Math.max(-h, box[1]) : -h, y1 = box ? Math.min(h, box[3]) : h;
+      const s = mesh('Sea', '#7fb2de', true), fr = frameOf(f), lv = f.ground.sea;
+      const x0 = box ? Math.max(fr[0], box[0]) : fr[0], x1 = box ? Math.min(fr[2], box[2]) : fr[2], y0 = box ? Math.max(fr[1], box[1]) : fr[1], y1 = box ? Math.min(fr[3], box[3]) : fr[3];
       const a = s.v(x0, lv, y0, 0, 1, 0), b = s.v(x1, lv, y0, 0, 1, 0), c = s.v(x1, lv, y1, 0, 1, 0), e = s.v(x0, lv, y1, 0, 1, 0);
       s.tri(a, b, c); s.tri(a, c, e);
     }

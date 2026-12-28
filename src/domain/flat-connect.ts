@@ -3,7 +3,7 @@
 // water is narrow or goes round), off buildings. What it lays is one ordinary line.
 import type { World } from '../world-model/world.ts';
 import type { CommandResult } from './commands.ts';
-import { flatOf, addThings, type NewThing } from './flat.ts';
+import { flatOf, frameOf, addThings, type NewThing } from './flat.ts';
 import { heightsOf, heightAt, type Heights } from './flat-ground.ts';
 import type { BBox } from './flat-things.ts';
 import { roadClass, overWater } from './flat-kinds.ts';
@@ -28,7 +28,7 @@ export function connectGround(world: World, spaceId: string, box: BBox, offBuilt
   const f = flatOf(world.get('map_space', spaceId));
   if (!f) throw new Error('That is not a flat map.');
   const g = repeatGround(world, spaceId, box, { water: true, built: offBuilt, lines: false });
-  return { hs: f.ground ? heightsOf(world, spaceId) : null, wet: g.water, built: (x, y) => g.built(x, y, 0.5), bounds: [-f.width / 2, -f.height / 2, f.width / 2, f.height / 2] };
+  return { hs: f.ground ? heightsOf(world, spaceId) : null, wet: g.water, built: (x, y) => g.built(x, y, 0.5), bounds: frameOf(f) };
 }
 /** The way found: its points, its length, the metres of it over water, its steepest slope (per cent), its climb (m). */
 export interface ConnectWay { line: number[]; length: number; over: number; steepest: number; climb: number; cell: number }
