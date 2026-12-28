@@ -236,6 +236,11 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
     let o = 0;
     for (; o < N * N; o++) { const v = a[o]; if (v < 0.5) break; out[o] = whole(v); }
     if (o === N * N) return out;
+    // (And with sea in it, but no finer than the zoom the sea floor is read from: its own depth, as it is.)
+    if (z < 9 && !(z === 8 && (x8 === 1 || x8 === 254))) {
+      for (; o < N * N; o++) { const v = a[o]; out[o] = v >= 0.5 ? Math.max(1, whole(v)) : v < -0.5 ? Math.min(-1, whole(v)) & ~1 : -1; }
+      return out;
+    }
   }
   const lat = F64(N), kn = F64(N), ks = F64(N), sin = F64(N), cos = F64(N);
   for (let i = 0; i < N; i++) {
@@ -364,7 +369,8 @@ export function beyondRow(data: EdgeData, lat: number, sin: ArrayLike<number>, c
 export function between(a: number, b: number, c: number, d: number, ax: number, ay: number): number {
   const wa = (1 - ax) * (1 - ay), wb = ax * (1 - ay), wc = (1 - ax) * ay, wd = ax * ay;
   if (a >= 1 && b >= 1 && c >= 1 && d >= 1) return whole(a * wa + b * wb + c * wc + d * wd);
-  if (a < 0 && b < 0 && c < 0 && d < 0 && (a & b & c & d & 1) === 1) return Math.min(-1, whole((a * wa + b * wb + c * wc + d * wd) / (wa + wb + wc + wd))) | 1;
+  const odd = (a & b & c & d) & 1;
+  if (a < 0 && b < 0 && c < 0 && d < 0 && odd === ((a | b | c | d) & 1)) { const s = Math.min(-1, whole((a * wa + b * wb + c * wc + d * wd) / (wa + wb + wc + wd))); return odd ? s | 1 : s & ~1; }
   return mixed(a, b, c, d, wa, wb, wc, wd);
 }
 /** The same where land, water and low land meet (apart from `between`, which is called for every cell and must stay small). */

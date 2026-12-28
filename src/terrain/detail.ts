@@ -188,6 +188,19 @@ export function detailCells(need: DetailNeed, maxCells = 2048): { west: number; 
 }
 
 /**
+ * (D2001) A run of a row's cells between the same two tiles (`t` and `u`, their rows from `p` and `q` on; `px`: each
+ * column's pixel, `fx`: how far past it), into `data` from `k` on; false where a pixel could not be had: then cell by cell.
+ */
+function readRun(t: TileHeights, p: number, u: TileHeights, q: number, px: Int32Array, fx: Float64Array, ay: number, from: number, to: number, data: Int16Array, k: number): boolean {
+  for (let i = from; i < to; i++) {
+    const x = px[i], a = t[p + x], b = t[p + x + 1], c = u[q + x], d = u[q + x + 1];
+    if (a === MISSING || b === MISSING || c === MISSING || d === MISSING) return false;
+    data[k + i] = between(a, b, c, d, fx[i], ay);
+  }
+  return true;
+}
+
+/**
  * The grid of a need's region, made row by row (so a large one need not hold the interface up: `rows` makes the
  * rows `from`..`to − 1`, each once; then `shore` goes over them in the same way, D2001: close in the sea by the land
  * is made shallow; `grid` is whole when all are made). `tile(x, y)` gives a composed tile's heights (edge-tiles.ts:
@@ -220,6 +233,9 @@ export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => 
     gi[i] = Math.floor(((lon + 180) / 360) * g.width - 0.5);
     casp[i] = caspian(lon) ? 1 : 0;
   }
+  // (D2001) Runs of columns whose two pixels lie in one tile, nearly all of them (from, to, the tile's column): read straight through.
+  const runs: number[] = [], caspianHere = casp.includes(1);
+  for (let i = 0, e: number; i < width; i = e) { e = i + 1; if (ca[i] !== cb[i]) continue; while (e < width && ca[e] === ca[i] && cb[e] === ca[i]) e++; runs.push(i, e, ca[i]); }
   // Whether sculpting changed the heights at a place or beside it (the cells whose heights reach it between cells).
   const sculptedAt = (i0: number, j0: number) => {
     for (let dj = 0; dj <= 1; dj++) for (let di = 0; di <= 1; di++) {
@@ -242,7 +258,13 @@ export function detailBuilder(need: DetailNeed, tile: (x: number, y: number) => 
       // (D2001) Past the tiles' end: the poles' own files (in their last rows the two are the same).
       const past = polar && Math.abs(lat) > 85;
       if (past && edge) beyondRow(edge, lat, sin, cos, data, j * width);
-      for (let i = 0, k = j * width; i < width; i++, k++) {
+      const plain = !past && touched === null && !(inCaspian && caspianHere);
+      for (let i = 0, k = j * width, r = 0; i < width; i++, k++) {
+        while (r < runs.length && runs[r] < i) r += 3;
+        if (plain && r < runs.length && runs[r] === i) {
+          const over = T[ra + runs[r + 2]], under = T[rb + runs[r + 2]];
+          if (over && under && readRun(over, oa, under, ob, pa, fx, ay, i, runs[r + 1], data, j * width)) { k += runs[r + 1] - 1 - i; i = runs[r + 1] - 1; continue; }
+        }
         let v = MISSING;
         if (past) { if (edge) v = data[k]; }
         else {
