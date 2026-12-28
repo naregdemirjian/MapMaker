@@ -15,7 +15,10 @@ import { joinEnds, recipeFrom, type Recipe } from './flat-fill.ts';
 import { netOf } from './flat-net.ts';
 import { buildTown, clipLine, mainLattice, mainsFrom, townNumbersFrom, type TownAsk, type TownLine, type TownNotes, type TownNumbers } from './flat-town.ts';
 import { townAsk } from './flat-town-map.ts';
+import { bornInTown, forgetHand, placesShut } from './flat-town-hand.ts';
 import { partTown, ringsArea, ringsBox, inRings, REST, type Parted, type Rings } from './flat-town-parts.ts';
+import { clearOf, endOn, flipped, lineLen, Lines, outStraight, runsOf } from './flat-town-lines.ts';
+export { clearOf, endOn, flipped, lineLen, Lines, outStraight, runsOf, type Near } from './flat-town-lines.ts';
 import { LAYOUTS, type LayoutId, type LayoutNumbers } from './flat-layout.ts';
 import { dialled, dialsFrom, MIDDLE, plainWords, wayById, APP_WAYS, type Dials, type Way } from './flat-town-ways.ts';
 
@@ -160,94 +163,6 @@ export const partsWithGround = (t: Town, parted: Parted): string[] => [...t.part
 // ------------------------------------------------------------------------------------------------ small tools
 
 const r2 = (v: number) => Math.round(v * 100) / 100 + 0;
-export const lineLen = (g: readonly number[]) => { let L = 0; for (let i = 2; i < g.length; i += 2) L += Math.hypot(g[i] - g[i - 2], g[i + 1] - g[i - 1]); return L; };
-/** The nearest place on some lines: its distance, which line, the place, the way the line runs there. */
-export interface Near { d: number; line: number; x: number; y: number; ux: number; uy: number }
-export class Lines {
-  private readonly cells = new Map<number, number[]>();
-  private readonly segs: number[] = [];
-  private static readonly C = 60;
-  private key(i: number, j: number) { return (i + 32768) * 65536 + (j + 32768); }
-  constructor(lines: ReadonlyArray<{ geom: readonly number[] }> = []) { lines.forEach((l, i) => this.add(l.geom, i)); }
-  add(g: readonly number[], line: number): void {
-    const C = Lines.C;
-    for (let k = 0; k + 3 < g.length; k += 2) {
-      const at = this.segs.push(g[k], g[k + 1], g[k + 2], g[k + 3], line) - 5;
-      // (Long sides by the squares they pass, step by step.)
-      const L = Math.hypot(g[k + 2] - g[k], g[k + 3] - g[k + 1]), n = Math.max(1, Math.ceil(L / C)), seen = new Set<number>();
-      for (let s = 0; s <= n; s++) { const c = this.key(Math.floor((g[k] + ((g[k + 2] - g[k]) * s) / n) / C), Math.floor((g[k + 1] + ((g[k + 3] - g[k + 1]) * s) / n) / C)); if (seen.has(c)) continue; seen.add(c); const l = this.cells.get(c); if (l) l.push(at); else this.cells.set(c, [at]); }
-    }
-  }
-  near(x: number, y: number, reach: number, ok: (line: number) => boolean = () => true): Near | null {
-    const C = Lines.C, R = Math.ceil((reach + C) / C), ci = Math.floor(x / C), cj = Math.floor(y / C), s = this.segs;
-    let best: Near | null = null, bd = reach;
-    for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) for (const at of this.cells.get(this.key(i, j)) ?? []) {
-      if (!ok(s[at + 4])) continue;
-      const dx = s[at + 2] - s[at], dy = s[at + 3] - s[at + 1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((x - s[at]) * dx + (y - s[at + 1]) * dy) / l2)) : 0, px = s[at] + dx * t, py = s[at + 1] + dy * t, d = Math.hypot(x - px, y - py);
-      if (d <= bd) { bd = d; const l = Math.sqrt(l2) || 1; best = { d, line: s[at + 4], x: px, y: py, ux: dx / l, uy: dy / l }; }
-    }
-    return best;
-  }
-}
-/** A line's end put on another line: cut back to where it has crossed it already, else carried on to it if that is no farther than `reach`. */
-export function endOn(at: Lines, g: number[], end: boolean, reach: number, ok: (line: number) => boolean): void {
-  if (!end) { const b = flipped(g); endOn(at, b, true, reach, ok); g.splice(0, g.length, ...flipped(b)); return; }
-  let left = Math.min(40, 0.4 * lineLen(g));
-  for (let i = g.length - 4; i >= 0 && left > 0; i -= 2) {
-    const dx = g[i] - g[i + 2], dy = g[i + 1] - g[i + 3], L = Math.hypot(dx, dy);
-    for (let s = 0; s < Math.min(L, left); s += 0.5) { const n = at.near(g[i + 2] + (dx * s) / L, g[i + 3] + (dy * s) / L, 0.5, ok); if (n) { g.splice(i + 2, g.length, n.x, n.y); return; } }
-    left -= L;
-  }
-  const x = g[g.length - 2], y = g[g.length - 1], n = at.near(x, y, reach, ok);
-  if (!n) return;
-  // (On in its own direction where that meets the line soon: a street does not turn in its last metres.)
-  let i = g.length - 4, back = 0;
-  for (; i > 0 && (back += Math.hypot(g[i + 2] - g[i], g[i + 3] - g[i + 1])) < 25; i -= 2);
-  const L = Math.hypot(x - g[i], y - g[i + 1]) || 1, ux = (x - g[i]) / L, uy = (y - g[i + 1]) / L;
-  for (let s = 0; s <= Math.min(reach, 1.6 * n.d + 8); s += 0.5) { const m = at.near(x + ux * s, y + uy * s, 0.5, ok); if (m) { g.push(m.x, m.y); return; } }
-  g.push(n.x, n.y);
-}
-/** A way that ends on the town's edge goes out straight: where its last metres run along the edge, they are cut and it goes on as it came. */
-export function outStraight(edge: Lines, g: readonly number[]): number[] {
-  const b = flipped(g), pts: number[] = [];
-  if (!edge.near(b[0], b[1], 2)) return g.slice();
-  for (let i = 0, far = 0; i + 3 < b.length && far < 220; i += 2) { const L = Math.hypot(b[i + 2] - b[i], b[i + 3] - b[i + 1]), n = Math.max(1, Math.ceil(L / 2)); for (let k = 0; k < n; k++) pts.push(b[i] + ((b[i + 2] - b[i]) * k) / n, b[i + 1] + ((b[i + 3] - b[i + 1]) * k) / n, far + (L * k) / n, i + 2); far += L; }
-  let k = 0;
-  while (k < pts.length && edge.near(pts[k], pts[k + 1], 25)) k += 4;
-  if (k >= pts.length || pts[k + 2] < 36) return g.slice();
-  let j = k;
-  while (j + 4 < pts.length && pts[j + 2] < pts[k + 2] + 25) j += 4;
-  const x = pts[k], y = pts[k + 1], L = Math.hypot(x - pts[j], y - pts[j + 1]), rest = flipped(b.slice(pts[k + 3]));
-  if (L > 5) for (let s = 0; s <= 70; s += 0.5) { const m = edge.near(x + ((x - pts[j]) / L) * s, y + ((y - pts[j + 1]) / L) * s, 0.5); if (m) return [...rest, x, y, m.x, m.y]; }
-  const m = edge.near(x, y, 40);
-  return m ? [...rest, x, y, m.x, m.y] : g.slice();
-}
-export const flipped = (g: readonly number[]) => { const o: number[] = []; for (let i = g.length - 2; i >= 0; i -= 2) o.push(g[i], g[i + 1]); return o; };
-/** A line in runs by what is said of each place along it (looked at every `step` metres; a run shorter than `least` goes with the one before). */
-export function runsOf(g: readonly number[], step: number, least: number, say: (x: number, y: number, ux: number, uy: number) => number): Array<{ said: number; geom: number[] }> {
-  const pts: Array<{ x: number; y: number; said: number; own: boolean }> = [];
-  for (let i = 0; i + 3 < g.length; i += 2) {
-    const dx = g[i + 2] - g[i], dy = g[i + 3] - g[i + 1], L = Math.hypot(dx, dy);
-    if (L < 1e-6) continue;
-    const n = Math.max(1, Math.ceil(L / step));
-    for (let k = 0; k < n; k++) pts.push({ x: g[i] + (dx * k) / n, y: g[i + 1] + (dy * k) / n, said: say(g[i] + (dx * (k + 0.5)) / n, g[i + 1] + (dy * (k + 0.5)) / n, dx / L, dy / L), own: k === 0 });
-  }
-  if (!pts.length) return [];
-  pts.push({ x: g[g.length - 2], y: g[g.length - 1], said: pts[pts.length - 1].said, own: true });
-  const runs: Array<{ said: number; from: number; to: number; len: number }> = [];
-  for (let k = 0; k + 1 < pts.length; k++) { const d = Math.hypot(pts[k + 1].x - pts[k].x, pts[k + 1].y - pts[k].y), last = runs[runs.length - 1]; if (last && last.said === pts[k].said) { last.to = k + 1; last.len += d; } else runs.push({ said: pts[k].said, from: k, to: k + 1, len: d }); }
-  for (let again = true; again && runs.length > 1; ) {
-    again = false;
-    const k = runs.reduce((m, r, i) => (r.len < runs[m].len ? i : m), 0);
-    if (runs[k].len >= least) break;
-    const into = k === 0 ? 1 : k === runs.length - 1 || runs[k - 1].len >= runs[k + 1].len ? k - 1 : k + 1, a = runs[Math.min(k, into)], b = runs[Math.max(k, into)];
-    a.said = runs[into].said; a.to = b.to; a.len += b.len;
-    runs.splice(Math.max(k, into), 1);
-    for (let i = runs.length - 1; i > 0; i--) if (runs[i].said === runs[i - 1].said) { runs[i - 1].to = runs[i].to; runs[i - 1].len += runs[i].len; runs.splice(i, 1); }
-    again = true;
-  }
-  return runs.map((r) => { const geom: number[] = []; for (let k = r.from; k <= r.to; k++) if (k === r.from || k === r.to || pts[k].own) geom.push(pts[k].x, pts[k].y); return { said: r.said, geom }; });
-}
 /**
  * How far apart side streets may end on a street of the town's, so that the ways of both its sides fit it: a
  * module that goes evenly, as nearly as may be, into the blocks of each.
@@ -319,8 +234,11 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
     } else if (want.has(part) || !(part === REST || t.parts.some((p) => p.id === part))) { gone.add(th.id); out.goes.push(th); }
     else cuts.push(th);
   }
-  // The ground and what stands there and stays.
-  const all = townAsk(world, spaceId, [box[0], box[1], box[2], box[1], box[2], box[3], box[0], box[3]], wishes.get(REST)!.recipe, wishes.get(REST)!.numbers, 1, { not: (th) => gone.has(th.id) });
+  // The ground and what stands there and stays; and (D8045) what the user took away, moved or changed of the town's own.
+  const hand = placesShut(world, spaceId, t.id, wide), born = (th: Thing) => bornInTown(th) && (typeof th.props.fill !== 'string' || (th.props.fill.startsWith(mine) && th.props.locked === true));
+  const all = townAsk(world, spaceId, [box[0], box[1], box[2], box[1], box[2], box[3], box[0], box[3]], wishes.get(REST)!.recipe, wishes.get(REST)!.numbers, 1, { not: (th) => gone.has(th.id), born });
+  if (hand.gone.length) all.gone = hand.gone;
+  if (hand.cut.length) all.cut = hand.cut;
   for (const l of out.left) { const k = roadClass(l.thing.props.cls), pk = String(l.thing.props.pk ?? ''); all.lines.push({ geom: l.geom, cls: k.id, width: Number(l.thing.props.width ?? k.width), main: pk.startsWith('m:'), join: Number(pk.split(':')[2]) || undefined }); }
   all.solids = [...(all.solids ?? []), ...t.clear];
   for (const w of wishes.values()) for (const id of [w.recipe.street, w.numbers.main, 'main', 'road', 'street']) all.widths![id] = roadClass(id).width;
@@ -348,9 +266,11 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
   const fresh = (geom: number[], cls: string, join: number, kind: string): number => lines.push({ geom, cls, width: roadClass(cls).width, main: true, join, pk: `m:${kind}:${r2(join)}` }) - 1;
   const strong = (id: string) => { const s = wishes.get(id)!.recipe.street; return s === 'lane' || s === 'path' ? 0 : s === 'road' || s === 'main' ? 2 : 1; };
   const OUT = -3, SHUT = -2, OPEN = -1;
+  /** (D8045) Where one of the town's main streets was that the user took away or moved. */
+  const goneAt = hand.roads.length ? new Lines(hand.roads.map((geom) => ({ geom }))) : null, roadGone = (x: number, y: number, ux: number, uy: number) => !!goneAt?.near(x, y, 4, undefined, ux, uy);
   /** A line that divides: a new street where it is open ground, nothing where a street of the map runs along it, else a bare edge. */
   const divide = (g: readonly number[], street: ((geom: number[]) => number) | null, outline: boolean) => {
-    const runs = runsOf(g, 8, 28, (x, y, ux, uy) => { if (!outline && !inRings(t.rings, x, y) && !outlineAt.near(x, y, 24)) return OUT; const m = along(x, y, ux, uy); return m >= 0 ? m : shut(x, y) ? SHUT : OPEN; });
+    const runs = runsOf(g, 8, 28, (x, y, ux, uy) => { if (!outline && !inRings(t.rings, x, y) && !outlineAt.near(x, y, 24)) return OUT; const m = along(x, y, ux, uy); return m >= 0 ? m : shut(x, y) || roadGone(x, y, ux, uy) ? SHUT : OPEN; });
     runs.forEach((r, k) => {
       if (r.said === OUT || r.said >= 0) return;
       const geom = r.geom.slice();
@@ -374,7 +294,7 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
     for (const m of made) {
       const [ex, ey] = [m.geom[m.geom.length - 2], m.geom[m.geom.length - 1]], gate = gates.some((v, i) => i % 2 === 0 && Math.hypot(v - ex, gates[i + 1] - ey) < 3);
       // (Never a step inside what it stays out of; along another line only where that goes on for a while.)
-      const free = runsOf(gate ? m.geom : outStraight(outlineAt, m.geom), 5, 0, (x, y) => (not(x, y) ? OUT : OPEN));
+      const free = runsOf(gate ? m.geom : outStraight(outlineAt, m.geom), 5, 0, (x, y, ux, uy) => (not(x, y) || roadGone(x, y, ux, uy) ? OUT : OPEN));
       const runs = free.flatMap((f) => (f.said === OUT ? [f] : runsOf(f.geom, 10, 60, (x, y, ux, uy) => { const n = taken.near(x, y, 50, (b) => bounds[b].line >= 0 || !!bounds[b].outline); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : OPEN; })));
       runs.forEach((r, k) => {
         if (r.said !== OPEN || lineLen(r.geom) < 90) return;
@@ -485,14 +405,14 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
   }
   if (fell.size) {
     // (Read again without them: what is built now stands on their ground.)
-    const again = townAsk(world, spaceId, all.outline, all.recipe, all.numbers, 1, { not: (th) => gone.has(th.id) || fell.has(th.id) });
+    const again = townAsk(world, spaceId, all.outline, all.recipe, all.numbers, 1, { not: (th) => gone.has(th.id) || fell.has(th.id), born });
     all.solids = [...(again.solids ?? []), ...t.clear];
     all.lines = [...again.lines.map((l) => (l.main ? lines.find((m) => !m.pk && m.geom.length === l.geom.length && m.geom[0] === l.geom[0] && m.geom[1] === l.geom[1]) ?? l : l)), ...stay];
   }
   yield out;
   // The parts, one after another, each face from its own edges and its own roll.
   const boxes = lines.map((l) => ringsBox([l.geom])), hits = (a: readonly number[], b: readonly number[], pad: number) => a[0] <= b[2] + pad && a[2] >= b[0] - pad && a[1] <= b[3] + pad && a[3] >= b[1] - pad;
-  const others = all.lines.filter((l) => !l.main || l.barrier).map((l) => ({ l, b: ringsBox([l.geom]) })), solids = (all.solids ?? []).map((g) => ({ g, b: ringsBox([g]) }));
+  const others = all.lines.filter((l) => !l.main || l.barrier).map((l) => ({ l, b: ringsBox([l.geom]) })), boxed = (l?: number[][]) => (l ?? []).map((g) => ({ g, b: ringsBox([g]) })), solids = boxed(all.solids), theirs = boxed(all.born), empty = boxed(all.gone), cut = boxed(all.cut);
   for (const id of partsWithGround(t, parted)) {
     if (!want.has(id)) continue;
     const w = wishes.get(id)!, part: LaidPart = { streets: [], buildings: [], faces: [], notes: { streetM: 0, mainM: 0, stepsM: 0, droppedM: 0, overM: 0, steepest: 0, closes: 0 } }, marked = new Map<unknown, Record<string, unknown>>(), mark = markOf(t.id, id);
@@ -505,6 +425,7 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
       const made = buildTown({
         ...all, outline: f.ring, recipe: w.recipe, numbers: { ...w.numbers, centre: w.numbers.pattern === 'rings' ? w.numbers.centre ?? middle : null }, seed: wishOf(t, id).seed * 7919 + Number(hashNumber(`${t.id}|${id}`)) % 100000,
         lines: [...idx.map((i) => lines[i]), ...others.filter((x) => hits(x.b, fb, 30)).map((x) => x.l)], solids: solids.filter((s) => hits(s.b, fb, 5)).map((s) => s.g),
+        born: theirs.filter((s) => hits(s.b, fb, 5)).map((s) => s.g), gone: empty.filter((s) => hits(s.b, fb, 5)).map((s) => s.g), cut: cut.filter((s) => hits(s.b, fb, 5)).map((s) => s.g),
         sides: f.sides.map((l) => (l < 0 ? -1 : at.get(l)!)), meets: near, trim: 40, stage: o.stage,
       });
       let streets = [...made.mains, ...made.streets];
@@ -576,6 +497,7 @@ export function takeOutTown(world: World, spaceId: string, id: string, things: b
     let n = 0;
     if (things) { const goes = (x: Thing) => typeof x.props.fill === 'string' && x.props.fill.startsWith(`${id}.`) && x.props.locked !== true && ok(x); n = removePackedWhere(tx, spaceId, goes, (h) => h.own === undefined || h.own === id); }
     n += forgetQuarters(tx, spaceId, id, things, ok);
+    forgetHand(tx, spaceId, id);
     tx.remove('flat_tile', rowOf(spaceId, id));
     return n;
   });

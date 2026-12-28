@@ -16,7 +16,7 @@ import { LAYOUTS, type LayoutId, type LayoutField } from '../../domain/flat-layo
 import { buildCity, cityBuilding, cityGuess, cityNow, cityState, FULL, pauseCity, quarterIs, stopCity, type CityNow } from '../flat-city-tool.ts';
 import { jobFor, progressWords, timeWords, useJobs } from '../jobs.ts';
 import { useTick } from './Jobs.tsx';
-import { anotherOne, buildNow, makePart, changePlan, dropPart, dropTown, namePart, NEW_TOWN, partName, partNow, pickWay, setTownTool, sketchDone, townBuilding, townNow, townStates, townTodo, wish, wishOfPart } from '../flat-town-tool.ts';
+import { anotherOne, bringThemBack, buildNow, makePart, changePlan, dropPart, dropTown, namePart, NEW_TOWN, partName, partNow, pickWay, setTownTool, sketchDone, takenFrom, townBuilding, townNow, townStates, townTodo, wish, wishOfPart } from '../flat-town-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { Help } from './Help.tsx';
 import { Icon } from './Icon.tsx';
@@ -105,7 +105,7 @@ const hectares = (m2: number) => (m2 >= 1e8 ? `${Math.round(m2 / 1e6).toLocaleSt
 /** The chosen part: its name, its way, four plain controls, and the ways further in. */
 function Chosen({ t, part }: { t: Town; part: string }) {
   const s = useStore(), w = s.world!, o = s.flatTool.town, q = wishOfPart(t, part), rest = part === REST, name = rest ? t.name : t.parts.find((p) => p.id === part)?.name ?? '', state = townStates(t).get(part), busy = townBuilding(), great = inQuarters(t);
-  const ways = waysOf(w), own = !!q.own;
+  const ways = waysOf(w), own = !!q.own, gone = takenFrom(t).get(part) ?? 0;
   return <>
     <TextBox value={name} placeholder={rest ? 'The city\'s name' : 'Name of this part'} onCommit={(v) => namePart(part, v)} title={rest ? 'The city\'s name' : 'Its name; a name such as downtown or gardens calls a way of building'} testId="town-name" />
     <label className="town-line wide" title="The way it is built"><select value={own ? 'own' : q.way} onChange={(e) => pickWay(part, e.target.value)} aria-label="Its way of building" data-testid="town-way">
@@ -120,6 +120,7 @@ function Chosen({ t, part }: { t: Town; part: string }) {
       {(!rest || t.parts.length > 0) && <button className="small" disabled={busy || !state || (great && !!cityBuilding())} onClick={() => void buildNow(part)} title="Build this part alone, or again; everything outside it stays the very same" data-testid="town-build-part">Build it</button>}
       <button className="small" disabled={busy || !state} onClick={() => anotherOne(part)} title="The same way with another roll: other sizes, other empty plots, other bends" data-testid="town-another">Another one</button>
     </div>
+    {gone > 0 && <span className="muted" data-testid="town-gone" title="Buildings and streets you took away: their places stay empty, however often it is built again">{gone.toLocaleString('en')} taken away by hand. <button type="button" className="small link" disabled={busy || (great && !!cityBuilding())} onClick={() => bringThemBack(part)} title="Put them back where they stood" data-testid="town-bring-back">Bring {gone === 1 ? 'it' : 'them'} back</button></span>}
     <span className="town-folds">
       <FoldLine open={o.page === 'more'} onToggle={(v) => setTownTool({ page: v ? 'more' : '' })} label="More" testId="town-more" />
       <button type="button" className="small link" onClick={() => setTownTool({ page: 'all' })} title="Every number of its streets and buildings" data-testid="town-all">All numbers…</button>

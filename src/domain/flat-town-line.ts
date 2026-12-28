@@ -205,7 +205,7 @@ export class CityLine {
     // (The build was taken back meanwhile: nothing more of it is put on the map.)
     if (!t || k.run !== this.run) return { label: '', diffs: [], result: 0 };
     for (const s of squares) this.checked(world, s);
-    const put = squares.filter((s) => this.held.has(s)), done = { ...k.done }, foreign = new Map(put.map((s) => { const r = world.get('flat_chunk', s); return [s, r ? foreignOf(r, this.town) : { lines: [], solids: [] }]; })), finished: string[] = [];
+    const put = squares.filter((s) => this.held.has(s)), done = { ...k.done }, foreign = new Map(put.map((s) => { const r = world.get('flat_chunk', s); return [s, r ? foreignOf(r, this.town) : { lines: [], solids: [], born: [] }]; })), finished: string[] = [];
     for (const [q, left] of this.left) { for (const s of put) left.delete(s); if (!left.size) { finished.push(q); done[q] = this.keys.get(q)!; } }
     const r = run(world, `Build ${t.name}`, (tx) => {
       for (const s of put) { const row = this.held.get(s)!.row, had = tx.world.get('flat_chunk', s); if (row && had) tx.update('flat_chunk', row); else if (row) tx.insert('flat_chunk', row); else if (had) tx.remove('flat_chunk', s); }

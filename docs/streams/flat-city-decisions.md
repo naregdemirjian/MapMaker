@@ -846,3 +846,16 @@ or ended in mid-stream, or met in a V; the tint that did not show, and with it o
 - Older, not of this step: in a small city with a main road drawn by hand a part sometimes cannot be built again alone
   ("Nothing would be built there").
 - D8044 was not needed.
+
+## D8045 to D8049: changing a built city, step T5 (28 December 2026)
+
+**D8045: the user's hand is never lost.** A house or street of a built city that the user took away came back with the
+next Build, and the old place of one moved was built upon. Now both are remembered as gone, by the square kilometre,
+beside the squares themselves and in the same step of Undo as the change; the builders leave the place empty. The panel
+of a part says "3 taken away by hand. Bring them back": one click, one step, and they stand where they stood. A street
+that is gone counts while the others are laid and goes last, so that no other street changes for it; a house's place that
+is taken still draws its lot, so that no house beside it changes. For that each block is rolled from its own ground alone
+(its outline without the points where a street of the other side ends), which changes the roll of cities built from now
+on; those that stand stay as they are. Measured on a city in two parts and on one in quarters: a house changed, one
+moved, one taken away, one locked, a street changed and one taken away, all so still after ten builds of the quarter, the
+part and the whole city; every thing farther than 75 m from the street taken away is the very same.
