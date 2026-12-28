@@ -636,14 +636,16 @@ the app, each move and the built city at three zooms: `trials/T2/`, made by `kit
   shut until opened. One go builds at most 200 km²; beyond that the tool says to build part by part.
 
 **Measured** (the test browser, 1,916 × 1,118, no graphics card). Five named parts on hills by the sea (towers, blocks,
-row houses, houses on plots, rings and spokes): **16 actions, 23 to 25 s from the first click to built** (typing
-included), the building itself 0.9 to 1.2 s: 11,700 buildings, 160 km of street. So 4 actions a city, 2 a part, 2 for a
-pattern by its numbers. One part again as slabs: 8,743 things outside it before and after, identical (every one
-compared); one Undo back. The tallest panel 890 of 936 pixels. A city of 91 km² with three parts: sketch in 1 to 2 s, built
+row houses, houses on plots, rings and spokes): **16 actions, 22 to 25 s from the first click to built** (typing
+included), the building itself 0.8 to 1.2 s: 11,600 buildings, 160 km of street. So 4 actions a city, 2 a part, 2 for a
+pattern by its numbers. One part again as slabs: 8,699 things outside it before and after, identical (every one
+compared); one Undo back. The tallest panel 856 of 936 pixels. A city of 91 km² with three parts: sketch in 1 to 2 s, built
 in 4.3 s, 107,344 buildings. In Node 143 km² took 10 s and 1.1 GB. Eight rolls of the trial town, 72,000 buildings: none in
 water, in a street or in another, all streets one net (a ninth roll had one hall that cuts the corner of a bent street);
 across the lines between parts some 46 streets go straight over, 172 end in a T, none staggered by under 15 m. No
-rebuild of one part (four tried) changed anything outside it.
+rebuild of one part (four tried) changed anything outside it. Type check and build clean; `npm test`, 2,982 tests in
+two halves: one failed (three distances off the interface's ruler of room), mended, its file run again clean;
+`e2e/city-maps.e2e.ts` 13 of 13 steps, the last one new: the Town tool.
 
 **Mended after looking**: houses in a street where a part's main street bent out into its neighbour (18 in eight rolls,
 now 0); two main streets side by side; ways that ran along the city's edge in their last metres; notches from two passes
@@ -651,7 +653,8 @@ of the brush.
 
 **Faults seen, not mended.**
 - On hills much of the net is steeper than its kind likes (48 of 160 km here, the steepest 18 %): said, not avoided
-  (step T4). There main streets wind, some streets are steps or left out, a centre has gaps, rings are broken in places.
+  (step T4). There main streets wind, some streets are steps or left out, a slope here and there stays open, rings are broken
+  in places.
 - Most streets across a line between two parts end in a T: two ways have two lengths of block.
 - Side streets end as stubs at the city's open edge; main streets towards the sea end at the shore, without a quay.
 - A part painted over built ground gets its own ring of streets, however small: two towers in a loop of main road.
