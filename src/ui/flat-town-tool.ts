@@ -113,7 +113,7 @@ function give(rings: Rings, at: Pt, away: boolean): void {
   if (o.hand === 'clear') { run((x) => changeTown(x, space, t.id, (c) => ({ ...c, clear: away ? ringsWithout(c.clear, rings) : ringsWith(c.clear, rings) }), away ? 'Keep less clear' : 'Keep a place clear')); return; }
   if (o.hand === 'city') {
     const next = away ? ringsWithout(t.rings, rings) : ringsWith(t.rings, rings);
-    if (!next.length) { tell('That would take the whole city: "Take it out" is in the ☰ menu.'); return; }
+    if (!next.length) { tell('That would take the whole city: "Take the city out" is in the ☰ menu.'); return; }
     run((x) => changeTown(x, space, t.id, (c) => ({ ...c, rings: next }), away ? 'Take ground from the city' : 'Add to where the city is'));
     return;
   }

@@ -1,7 +1,7 @@
 // City maps (flat maps with the city tools, D387 to D430), end to end in the interface: a city map made, a street
 // and a building drawn by hand, a layout, a fill, a strip and a site, undo, a skyline with the heights seen and the
-// map tilted, years, Find, the side view, the files for other software (whole and the part in view), and a city
-// kept by the square, seen from far and near and dragged. Run after building:
+// map tilted, years, Find, the side view, the files for other software (whole and the part in view), a city
+// kept by the square, seen from far and near and dragged, and a city painted with the Town tool. Run after building:
 //   node --disable-warning=ExperimentalWarning e2e/city-maps.e2e.ts
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -715,6 +715,59 @@ try {
       }
     }
     await h.screenshot('city-dragged');
+    await h.saved();
+  });
+
+  await step('Town: a city painted, two parts named, its streets sketched and built with Enter; one part again leaves everything else as it was', async () => {
+    await page.getByTestId('dock-tab-maps').click();
+    await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-city').check();
+    await page.getByTestId('new-map-name').fill('Painted city');
+    await page.getByTestId('new-map-width').fill('5');
+    await page.getByTestId('new-map-height').fill('3.5');
+    await page.getByTestId('new-map-create').click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId)?.name === 'Painted city'; });
+    await page.getByTestId('build-town').click();
+    await frames();
+    /** The things of the city's parts (their mark without the city's own), and everything outside one part as text. */
+    const marks = () => page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store, by: Record<string, number> = {}; m.bench.flat.eachThing(s.world, s.spaceId, (t: any) => { const k = String(t.props.fill ?? 'own').replace(/^.*\./, ''); by[k] = (by[k] ?? 0) + 1; }); return by; });
+    const outside = (part: string) => page.evaluate((p) => { const m = (window as any).__mapmaker, s = m.store, l: string[] = []; m.bench.flat.eachThing(s.world, s.spaceId, (t: any) => { if (!String(t.props.fill ?? '').endsWith(`.${p}`)) l.push(JSON.stringify([t.kind, t.layer, t.name, t.props, t.geom])); }); return l.sort().join('\n'); }, part);
+    const ready = () => until('the streets sketched', () => page.getByTestId('town-sketch').innerText(), (v) => !/Sketching|Building/.test(v));
+    const built = () => until('all of it built', () => page.getByTestId('town-build').innerText(), (v) => /All built/.test(v), 30000);
+    await drag(-900, 0, 900, 0);
+    await page.getByTestId('town-hand-part').click();
+    await drag(-600, 0, -400, 0);
+    await page.getByTestId('flat-type-here').fill('Downtown');
+    assert.match(await page.getByTestId('flat-type-way').innerText(), /Towers/, 'the name says what it will build');
+    await page.keyboard.press('Enter');
+    await drag(500, 0, 700, 0);
+    await page.getByTestId('flat-type-here').fill('Zorblax');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('town-way').selectOption('rows');
+    await ready();
+    assert.equal((await counts()).all, 0, 'nothing on the map before Build');
+    await h.screenshot('town-sketched');
+    await mouseOff();
+    await page.keyboard.press('Enter');
+    await built();
+    const whole = await marks();
+    assert.ok(whole.p1 > 20 && whole.p2 > 100 && whole.rest > 100 && whole.frame > 2, `every part and the city's own streets stand (${JSON.stringify(whole)})`);
+    await undoIs(/Build/);
+    // One part again: another way, then another roll; what lies outside it is the very same.
+    const was = await outside('p2');
+    await page.getByTestId('town-way').selectOption('slabs');
+    await page.getByTestId('town-build-part').click();
+    await built();
+    const again = await marks();
+    assert.ok(again.p2 > 3 && again.p2 < whole.p2 / 2, `slabs in place of row houses (${whole.p2} things, then ${again.p2})`);
+    assert.equal(await outside('p2') === was, true, 'everything outside the part is the very same');
+    await page.getByTestId('town-another').click();
+    await undoIs(/Another/);
+    await built();
+    assert.equal(await outside('p2') === was, true, 'the very same with another roll too');
+    await page.keyboard.press('Control+z');
+    await until('the roll before back', marks, (m) => m.p2 === again.p2);
+    await h.screenshot('town-built');
     await h.saved();
   });
 
