@@ -70,13 +70,17 @@ every town follows at once. They are drawn before the scene, into the picture of
 where it reads it for the sky: its programs need no picture more (16 at most, D437). Clouds dim them, the dusk's band takes them
 in slowly, and they are seen aslant at the rim, as the Earth's are. The land is faintly seen round them, blue as by moonlight.
 
-**Measured.** Direct3D's own compiler takes every program: the towns' 766 steps, the planet's scene 2,939 (2,904 before). **Not
+**Measured.** Direct3D's own compiler takes every program: the towns' 766 steps, the planet's scene 2,939 (2,904 before); also
+the programs that place the towns (324) and the roads (285). A great city whose middle has left the picture still shows its other
+half (seen in the test browser). **Not
 measured: the speed on a real graphics card** (the test browser draws by software). By count the lights are small beside the
 scene; if they should cost too much, the tiles where nobody lives can be left out.
 
 **Weighed, not built**: one picture of all the lights laid on the globe, as the Earth's (soft close in, and made anew at every
 stroke). **Tried and mended**: a single stroke looked like a caterpillar with a sharp edge (people now thin out well past the
-brush's ring, and fewer places shine where few live); a light set by hand was hardly seen from far out (it is never less than a dot).
+brush's ring, and fewer places shine where few live); a light set by hand was hardly seen from far out (it is never less than a
+dot); standing on the ground, roads along the horizon were thick bent bars (what is seen flat is now squeezed as the ground is:
+thin lines there, `8-on-the-ground.jpg`).
 
 **Seen** at 1,916 × 1,118, `docs/research/map-studio/city-lights/`: whole, a region, near (`3-` to `5-`), and beside NASA's Earth at
 night from the same heights, aslant and at dusk (`6-beside-the-earth.jpg`).

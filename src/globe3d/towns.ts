@@ -206,7 +206,7 @@ out vec2 v_p;                          // along it (km from its start) and acros
 out float v_c;                         // how squarely the ground is seen
 flat out vec4 v_r;                     // its light at both ends, how long it is (km), how wide it looks (dots)
 flat out vec4 v_b;                     // its bends: two swings (dots); a number of its own; km to a dot
-flat out float v_l;                    // how long it looks (dots)
+flat out float v_l;                    // how far its small bends may swing (dots, before their shares)
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
 float litBy(float D) { return smoothstep(u_road.z, u_road.w, D) * pow(max(D, 0.01) / u_road.w, 0.45); }
 void main() {
@@ -222,15 +222,18 @@ void main() {
   vec2 way = pb - pa; float len = length(way);
   if (len < 0.3) { gone(); return; }
   way /= len;
-  float wide = max(w, 0.5) * u_pix, own = lotOf(a + b, 5.0);
-  vec2 bend = vec2(own - 0.5, lotOf(a + b, 6.0) - 0.5) * vec2(0.17, 0.12) * len;
-  float half1 = 2.2 * wide + abs(bend.x) + abs(bend.y) + 0.035 * len + 1.0, s = float(gl_VertexID & 1), side = float(gl_VertexID >> 1) * 2.0 - 1.0;
+  // (Seen aslant the ground is squeezed toward the horizon: a road that runs along it looks thinner there, and swings less.)
+  vec3 n1 = na + nb; vec2 in1 = vec2(dot(n1, u_right), dot(n1, u_up)); in1 = length(in1) > 1e-4 ? normalize(in1) : vec2(0.0, 1.0);
+  float c1 = clamp(0.5 * (ca + cb), 0.01, 1.0), out1 = dot(way, in1), over1 = 1.0 - out1 * out1, swing = min(c1 * over1 + out1 * out1 / c1, 1.0) * len;
+  float wide = max(w * sqrt(c1 * c1 * over1 + out1 * out1), 0.5) * u_pix, own = lotOf(a + b, 5.0);
+  vec2 bend = vec2(own - 0.5, lotOf(a + b, 6.0) - 0.5) * vec2(0.17, 0.12) * swing;
+  float half1 = 2.2 * wide + abs(bend.x) + abs(bend.y) + 0.035 * swing + 1.0, s = float(gl_VertexID & 1), side = float(gl_VertexID >> 1) * 2.0 - 1.0;
   vec2 to = mix(pa, pb, s) + way * (s * 2.0 - 1.0) * wide + vec2(-way.y, way.x) * side * half1;
   float along = length(xa - xb);
   gl_Position = vec4(to / u_res * 2.0 - 1.0, 0.0, 1.0);
   v_p = vec2(mix(0.0, along, s) + (s * 2.0 - 1.0) * wide / len * along, side * half1);
   v_c = mix(ca, cb, s);
-  v_r = vec4(la, lb, along, wide); v_b = vec4(bend, own, km); v_l = len;
+  v_r = vec4(la, lb, along, wide); v_b = vec4(bend, own, km); v_l = swing;
 }`;
 const ROAD_FS = `#version 300 es
 precision highp float;
