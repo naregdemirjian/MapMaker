@@ -15,7 +15,7 @@ import { pointInRing, roadClass } from '../domain/flat-things.ts';
 import { ringsBox, type Rings } from '../domain/flat-town-parts.ts';
 import { townById, type Town } from '../domain/flat-town-plan.ts';
 import { easeCame } from '../domain/flat-town-ground.ts';
-import { asWished, cityAsk, inQuarters, quarterAsk, roadsKey, type CityAsk, type CityFrame, type Quarter } from '../domain/flat-town-city.ts';
+import { asHeld, asWished, cityAsk, inQuarters, quarterAsk, roadsKey, type CityAsk, type CityFrame, type Quarter } from '../domain/flat-town-city.ts';
 import { beginCity, CityLine, keptDone, keptFrame, keyOf, squaresOf, type KeptDone } from '../domain/flat-town-line.ts';
 import type { QuarterDone, QuarterJob } from '../domain/flat-town-job.ts';
 import type { QuarterSize } from '../domain/flat-town-worker.ts';
@@ -61,6 +61,9 @@ export function cityNow(t: Town | null): CityNow | null {
     lineFollows();
     return kept;
   }
+  // (D8048) Only what is kept has: at once too.
+  const same = was?.frame && asHeld(was.frame, ask, was.roads, roads);
+  if (was && same) { easeCame(w, ask, was.frame?.eased); kept = { ...was, t, key, ask, roads, frame: asWished(same, ask), stop: null, ready: Promise.resolve() }; lineFollows(); return kept; }
   was?.stop?.abort();
   const stop = new AbortController(), mine: Kept = { t, world: w, space, key, roads, ask, frame: null, before: was?.frame ?? was?.before ?? null, error: '', stop, ready: Promise.resolve() };
   mine.ready = help<CityFrame>('roads', ask, stop.signal).then((frame) => { easeCame(w, mine.ask, frame.eased); mine.frame = asWished(frame, mine.ask); mine.before = null; }, (e) => { if (!(e instanceof CancelledError)) mine.error = e instanceof Error ? e.message : String(e); }).then(() => { mine.stop = null; if (kept?.roads === roads) { lineFollows(); store.notify(); redrawFlat(); } });
@@ -81,8 +84,8 @@ export function cityState(c: CityNow): CityState | null {
   for (const q of c.frame.quarters) {
     const p = s.parts.get(q.part) ?? s.parts.set(q.part, { all: 0, built: 0, ever: 0 }).get(q.part)!, has = k.done[q.id];
     p.all++;
-    if (has) p.ever++;
-    if (has === keyOf(q, k.rolls)) { p.built++; s.built++; } else { s.todo.push(q); s.area += q.area; if (has) s.changed++; }
+    if (has || q.held) p.ever++;
+    if (q.held || has === keyOf(q, k.rolls)) { p.built++; s.built++; } else { s.todo.push(q); s.area += q.area; if (has) s.changed++; }
   }
   if (stand) s.goes = (stand - s.built) / stand;
   stateKept = { frame: c.frame, row: k, s };
@@ -234,7 +237,7 @@ function middleOf(b: Build): [number, number] {
 function lineFollows(): void {
   const b = build, c = kept;
   if (!b || !c?.frame || c.t.id !== b.town || c.world !== b.world || c.space !== b.space) return;
-  const now = new Map(c.frame.quarters.map((q) => [q.id, q.key]));
+  const now = new Map(c.frame.quarters.filter((q) => !q.held).map((q) => [q.id, q.key]));
   for (const q of b.line.frame.quarters) if (now.get(q.id) !== q.key) b.line.drop(q.id);
 }
 function pump(b: Build): void {

@@ -124,7 +124,8 @@ test('the same in a city built in quarters: ten builds of the quarter, of the pa
   // (The five of one quarter: all others of the part are taken as another's for the choice.)
   const hand = fiveByHand({ w, id }, markOf(TOWN, 'p1'));
   build(c, { redo: frame.quarters.map((x) => x.id) }); hand.check('every quarter again');
-  const s = new Lines([{ geom: hand.was.s }]), away = (t: Thing) => { const [x, y] = middleOf(t.geom); return !s.near(x, y, 75); }, before = new Set(whole.filter(away).map(said)), now = things(c).filter(away).map(said);
+  // (The two blocks beside the street taken away are one now: their far corners are up to 90 m from where it was.)
+  const s = new Lines([{ geom: hand.was.s }]), away = (t: Thing) => { const [x, y] = middleOf(t.geom); return !s.near(x, y, 95); }, before = new Set(whole.filter(away).map(said)), now = things(c).filter(away).map(said);
   assert.deepEqual(now.filter((x) => !before.has(x) && !hand.stay.includes(x)).slice(0, 3), []);
   for (let k = 0; k < 4; k++) { build(c, { redo: [q.id] }); hand.check(`the quarter again, ${k + 1}`); }
   for (let k = 0; k < 2; k++) { build(c, { redo: frame.quarters.filter((x) => x.part === 'p1').map((x) => x.id) }); hand.check(`the part again, ${k + 1}`); }

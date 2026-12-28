@@ -1,6 +1,7 @@
 // Step T5 in the app: a small city painted and built, then changed by hand as a user does it (mouse and keyboard):
 //   node t5.mjs <app folder (holds dist/)> <projects folder> <port> <out folder> [what,...]
-// what: avenue, park, own, gone (a street and houses taken away), keep. Each has its pictures: before, marked, after.
+// what: avenue, park, own, gone (a street and houses taken away), keep; seams (alone: a road drawn round a part before
+// anything is built). Each has its pictures: before, marked, after.
 // NOT RIGHT where something is not as it should be.
 import { launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
 import { spawn } from 'node:child_process';
@@ -53,8 +54,23 @@ try {
   await tool('town', { town: { size: { city: 150, part: 90, clear: 40 } } }); await wait(page, 300);
   await stroke([[-900, -100], [900, 100]]); await id('town-hand-part').click(); await stroke([[700, 60], [1000, 150]]); await id('flat-type-here').waitFor(); await page.keyboard.type('Row houses', { delay: 20 }); await page.keyboard.press('Enter'); await wait(page, 300);
   await page.waitForFunction(() => { const e = document.querySelector('[data-testid=town-sketch]'); return e && !/Sketching|Building/.test(e.textContent); }, null, { timeout: 30000 });
+  if (on('seams')) {
+    // A main road drawn round the part by hand, a few metres off its border, not quite closed.
+    const [ax, ay, bx, by] = [700, 60, 1000, 150], R = 280, a = Math.atan2(by - ay, bx - ax), round = [];
+    for (let k = 0; k <= 6; k++) round.push([bx + R * Math.cos(a - Math.PI / 2 + (k * Math.PI) / 6), by + R * Math.sin(a - Math.PI / 2 + (k * Math.PI) / 6)]);
+    for (let k = 0; k <= 6; k++) round.push([ax + R * Math.cos(a + Math.PI / 2 + (k * Math.PI) / 6), ay + R * Math.sin(a + Math.PI / 2 + (k * Math.PI) / 6)]);
+    round.push([round[13][0] + 0.88 * (round[0][0] - round[13][0]), round[13][1] + 0.88 * (round[0][1] - round[13][1])]);
+    await see(750, 60, 1.25); await tool('roads', { roads: { mode: 'road', cls: 'main', width: 14, straight: false } }); await wait(page, 200); await draw(round); await tool('town', { town: { hand: 'part', part: 'p1' } }); await wait(page, 600);
+  }
   await page.keyboard.press('Enter'); await page.waitForFunction(() => /All built/.test(document.querySelector('[data-testid=town-build]')?.textContent ?? ''), null, { timeout: 60000 }); await flush(); await away();
   say(`built: ${(await all()).length} things`);
+  if (on('seams')) {
+    const of = () => page.evaluate(() => { const m = window.__mapmaker, s = m.store, F = m.bench.flat; let n = 0; F.eachThing(s.world, s.spaceId, (t) => { if (t.kind === 'building' && t.props.fill?.endsWith('.p1')) n++; }); return n; });
+    const n = await of(); say(`the part with a road drawn round it has ${n} houses`, n > 500); await jpeg('seams-1-road-round-a-part');
+    await id('town-build-part').click(); await wait(page, 1500); await flush(); say(`built again alone: ${await of()} houses; said ${await told()}`, (await of()) > 500); await away();
+    await id('town-hand-city').click(); await id('town-part-rest').click(); await id('town-mains').selectOption('grown'); await wait(page, 400); await page.waitForFunction(() => { const e = document.querySelector('[data-testid=town-sketch]'); return !e || !/Sketching|Building|Laying/.test(e.textContent); }, null, { timeout: 60000 }); await wait(page, 300);
+    await page.keyboard.press('Enter'); await page.waitForFunction(() => /All built/.test(document.querySelector('[data-testid=town-build]')?.textContent ?? ''), null, { timeout: 120000 }); await flush(); await away(); await see(0, 0, 1.75); await jpeg('seams-2-main-roads');
+  }
   if (on('avenue')) {
     await page.keyboard.press('v'); await see(-150, 0, 1.15); await jpeg('avenue-1-before');
     await tool('roads', { roads: { mode: 'road', cls: 'main', width: 14, straight: false } }); await wait(page, 200);
@@ -86,6 +102,31 @@ try {
     await jpeg('gone-4-panel');
     await id('town-build-part').click(); await wait(page, 1500); await flush(); say(`built again: "${await id('town-gone').innerText().catch(() => '')}"`); await jpeg('gone-5-built-again');
     await id('town-bring-back').click(); await wait(page, 1500); await flush(); say(`brought back: the line is ${(await id('town-gone').count()) ? 'still there' : 'gone'}; said ${await told()}`, !(await id('town-gone').count())); await jpeg('gone-6-back');
+  }
+  if (on('keep')) {
+    // A part kept as it is while the rest is built another way, with other main roads, then in quarters; a quarter kept; the part made the user's own.
+    const ready = async () => { await page.waitForFunction(() => { const e = document.querySelector('[data-testid=town-sketch]'); return !e || !/Sketching|Building|Laying/.test(e.textContent); }, null, { timeout: 60000 }); await wait(page, 200); };
+    const built = async () => { await ready(); await page.waitForFunction(() => /All built/.test(document.querySelector('[data-testid=town-build]')?.textContent ?? ''), null, { timeout: 120000 }); await flush(); await wait(page, 300); await away(); };
+    const menu = async (w) => { await id('town-menu').click(); await wait(page, 150); await jpegOnce('keep-1-menu', w === 'town-keep'); await id(w).click(); await wait(page, 300); };
+    let shot = false; const jpegOnce = async (n, yes) => { if (yes && !shot) { shot = true; await jpeg(n); } };
+    const geoms = (test) => page.evaluate((test) => { const m = window.__mapmaker, s = m.store, F = m.bench.flat, l = [], ok = new Function('t', `return ${test}`); F.eachThing(s.world, s.spaceId, (t) => { if (ok(t)) l.push(JSON.stringify([t.kind, t.geom])); }); return l; }, test);
+    const still = async (name, was) => { const now = new Set(await geoms('true')), lost = was.filter((x) => !now.has(x)); say(`${name}: ${was.length - lost.length} of ${was.length} streets and houses of what is kept stand as they stood`, !lost.length); };
+    await see(250, 20, 1.25); await tool('town', { town: { part: 'p1', hand: 'part' } }); await wait(page, 300); await jpeg('keep-0-before');
+    const mine = await geoms("t.props.fill && t.props.fill.endsWith('.p1')");
+    await menu('town-keep'); say(`the panel says: "${await id('town-kept').innerText().catch(() => '')}"`, (await id('town-kept').count()) > 0);
+    await id('town-part-rest').click(); await id('town-way').selectOption('slabs'); await id('town-mains').selectOption('crossing'); await ready(); await page.keyboard.press('Enter'); await built();
+    await still('the rest another way, other main roads', mine); await jpeg('keep-2-rest-otherwise');
+    await id('town-mains').selectOption('rings'); await ready(); await page.keyboard.press('Enter'); await built(); await still('in quarters, rings and spokes', mine); await jpeg('keep-3-rings');
+    // A quarter.
+    await id('town-hand-quarter').click(); await page.mouse.click(...(await at(-520, -60))); await wait(page, 400);
+    const q = await page.evaluate(() => window.__mapmaker.store.flatTool.town.quarter), there = await geoms(`t.props.q === '${q}'`);
+    await id('town-quarter-keep').click(); await wait(page, 300); say(`the quarter: "${(await id('town-quarter').innerText()).replace(/\s+/g, ' ')}", ${there.length} things; "${await id('town-quarter-kept').innerText().catch(() => '')}"`, there.length > 5 && (await id('town-quarter-kept').count()) > 0); await jpeg('keep-4-quarter');
+    await id('town-menu').click(); await id('town-build-all').click(); await wait(page, 500); await built(); await still('the whole city again', [...mine, ...there]);
+    await id('town-hand-city').click(); await id('town-part-rest').click(); await id('town-mains').selectOption('grid'); await id('town-way').selectOption('lots'); await ready(); await page.keyboard.press('Enter'); await built(); await still('main roads crossing, the rest houses with gardens', [...mine, ...there]); await jpeg('keep-5-both');
+    // The user's own.
+    await id('town-part-p1').click(); await menu('town-yours'); await flush(); const plain = await geoms("!t.props.fill && !t.props.q && !t.props.pk");
+    say(`made theirs: ${plain.length} plain things of ${mine.length}; in the list: ${await id('town-part-p1').count()}; said ${await told()}`, plain.length === mine.length && !(await id('town-part-p1').count())); await away();
+    await id('town-way').selectOption('courts'); await ready(); await page.keyboard.press('Enter'); await built(); await still('built again round what is theirs', [...mine, ...there]); await jpeg('keep-6-yours');
   }
 } catch (e) { console.log('FAILED', String(e.stack ?? e).slice(0, 1500)); await page.screenshot({ path: join(resolve(out), 'failed.png') }).catch(() => {}); process.exitCode = 1; }
 finally { await browser.close(); server.kill(); }

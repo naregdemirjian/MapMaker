@@ -47,12 +47,12 @@ export function FoldLine({ open, onToggle, label, testId }: { open: boolean; onT
 }
 
 /** (flatcity-30) A small ☰ at the corner of a tool's panel, holding its rarer actions. */
-export function CornerMenu({ children, testId, title }: { children: React.ReactNode; testId: string; title: string }) {
+export function CornerMenu({ children, testId, title, shuts }: { children: React.ReactNode; testId: string; title: string; /** It shuts once something in it is chosen (it would lie over the panel's list). */ shuts?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="corner-menu">
       <button type="button" className="small link icon-only" aria-expanded={open} aria-label={title} title={title} onClick={() => setOpen(!open)} data-testid={testId}><Icon name="menu" /></button>
-      {open && <div className="corner-menu-list" data-testid={`${testId}-list`}>{children}</div>}
+      {open && <div className="corner-menu-list" data-testid={`${testId}-list`} onClick={shuts ? (e) => { if ((e.target as Element).closest('button')) setOpen(false); } : undefined}>{children}</div>}
     </div>
   );
 }

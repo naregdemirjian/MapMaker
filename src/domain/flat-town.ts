@@ -463,6 +463,13 @@ export function mainsFrom(ask: TownAsk, middle: readonly [number, number], count
   return out;
 }
 
+/** (D8048) Whether ground is an outline's own: what the outline goes round (another part, ground that is kept) is closed in by its lines too. */
+function lies(ring: number[], area: number, outline: number[]): boolean {
+  const [x0, y0, x1, y1] = boxOf(ring), step = Math.max(1, Math.sqrt(area / 60));
+  let all = 0, own = 0;
+  for (let x = x0 + step / 2; x < x1; x += step) for (let y = y0 + step / 2; y < y1; y += step) if (pointInRing(ring, x, y)) { all++; if (pointInRing(outline, x, y)) own++; }
+  return !all || own > 0.2 * all;
+}
 /** The quarters: the ground between the main streets inside the part. */
 function quartersOf(S: Site, mains: TownLine[]): Quarter[] {
   const o = S.outline, bound: Array<{ geom: number[]; main: number }> = [], given = S.ask.sides, on = new Set<number>();
@@ -479,7 +486,7 @@ function quartersOf(S: Site, mains: TownLine[]): Quarter[] {
   mains.forEach((m, i) => { if (!on.has(i)) for (const p of clipLine(o, m.geom)) if (lineLen(p) > 20) bound.push({ geom: p, main: i }); });
   const net = netOf(bound, { reach: 1 }), keys = new Set<string>(), out: Quarter[] = [];
   for (const b of net.blocks) {
-    if (b.area < 400) continue;
+    if (b.area < 400 || !lies(b.ring, b.area, o)) continue;
     const ring = b.ring, lines = b.lines.map((l) => bound[l].main), n = ring.length / 2, off = lines.map(() => 0);
     // (A side of the outline drawn along a main street that is on the map, within a street's width of it: that
     // street's side too, so what joins it joins at the street's own points.)
@@ -984,7 +991,7 @@ function buildQuarter(S: Site, Q: Quarter, mains: TownLine[], all: boolean, time
   };
   const ghosts = new Set<NewThing>();
   for (const b of net.blocks) {
-    if (b.area < 60) continue;
+    if (b.area < 60 || !lies(b.ring, b.area, ring)) continue;
     made.blocks.push(b.ring.map(r2));
     if (all && r.buildings) made.covered += buildBlock(S, Q, b.ring, b.lines, sideOf, made.buildings, ghosts);
   }

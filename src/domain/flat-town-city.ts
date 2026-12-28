@@ -24,7 +24,8 @@ import type { Recipe } from './flat-fill.ts';
 import { bornInTown, placesShut, TOWN_AT_ONCE } from './flat-town-hand.ts';
 import type { Paint } from './flat-paint.ts';
 import { easeFirst, groundFor, groundSaid, type Eased, type EaseTask } from './flat-town-ground.ts';
-import { alongHeld, anyKept, Ground, heldGround, heldRoads, isKept, keptFrame, type KeptMarks } from './flat-town-keep.ts';
+import { goingOn, offLines } from './flat-town-lines.ts';
+import { alongHeld, anyKept, Ground, heldGround, heldRoads, isKept, keptFrame, mostly, type KeptMarks } from './flat-town-keep.ts';
 import { bayFor, centrePart, endOn, FRAME, hash, hashNumber, joinFor, lineLen, Lines, mainsKey, markOf, partedOf, runsOf, wishNow, wishOf, type CityLayout, type Town } from './flat-town-plan.ts';
 
 export { TOWN_AT_ONCE };
@@ -348,11 +349,14 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
     const kept = (x: number, y: number) => { if (inRings(ask.clear, x, y) || held(x, y)) return true; const p = own.size ? parted.at(x, y) : null; return p !== null && own.has(p); };
     const OUT = -3, OPEN = -1, goneAt = ask.gone?.length ? new Lines(ask.gone.map((geom) => ({ geom }))) : null;
     /** A new road put in: cut to the city, out of what it stays out of, giving way to a line it runs along (nearer than `room`). */
+    const stays = ask.lines.filter((l) => l.id === STAYS), staysAt = stays.length ? new Lines(stays) : null;
     const lay = (line: readonly number[], cls: string, o: { room?: number; least?: number; not?: (x: number, y: number) => boolean; kind?: string } = {}) => {
       const near = o.room ?? 50, least = o.least ?? 90, not = o.not ?? ((x: number, y: number) => (laid !== null && inRings(laid, x, y)) || kept(x, y));
       for (const ring of ask.rings) for (const piece of clipLine(ring, line)) {
         if (lineLen(piece) < 20) continue;
-        const runs = runsOf(piece, 5, 0, (x, y, ux, uy) => (not(x, y) || goneAt?.near(x, y, 6, undefined, ux, uy) ? OUT : OPEN)).flatMap((f) => (f.said === OUT ? [f] : runsOf(f.geom, 10, Math.max(60, near), (x, y, ux, uy) => { const n = taken.near(x, y, near); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : OPEN; })));
+        // (Beside a line also where another crosses that one.)
+        const beside = (x: number, y: number, ux: number, uy: number) => { const n = taken.near(x, y, near); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : taken.near(x, y, near, undefined, ux, uy)?.line ?? OPEN; };
+        const runs = runsOf(piece, 5, 0, (x, y, ux, uy) => (not(x, y) || goneAt?.near(x, y, 6, undefined, ux, uy) ? OUT : OPEN)).flatMap((f) => (f.said === OUT ? [f] : goingOn(runsOf(f.geom, 10, Math.max(60, near), beside), taken, OPEN)));
         runs.forEach((r, k) => {
           if (r.said !== OPEN || lineLen(r.geom) < least) return;
           const geom = r.geom.slice();
@@ -361,7 +365,7 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
             // (To the line it gives way to; to the line that bounds what it stays out of; an end of its own to a road close by.)
             if (b !== undefined && b >= 0) endOn(taken, geom, end, near + 40, (q) => q === b); else endOn(taken, geom, end, b === OUT ? 45 : 30, B.road);
           }
-          if (geom.length >= 4) B.add({ geom, line: fresh(geom, cls, o.kind ?? 'r') });
+          if (geom.length >= 4) for (const g of staysAt ? offLines(geom, staysAt) : [geom]) B.add({ geom: g, line: fresh(g, cls, o.kind ?? 'r') });
         });
       }
     };
@@ -566,7 +570,13 @@ export function roadsKey(ask: CityAsk): string {
   let h = 0;
   if (ask.hs && ask.lie === undefined) { const b = new Int32Array(ask.hs.h.buffer, ask.hs.h.byteOffset, ask.hs.h.length); for (let i = 0; i < b.length; i++) h = (Math.imul(h, 31) + b[i]) | 0; }
   const wish = (id: string) => { const w = ask.wishes[id], r = w.recipe, n = w.numbers; return [r.long, r.short, r.bent, r.streets, r.street, n.pattern, n.turn, n.bend, n.main]; };
-  return hash(JSON.stringify([ask.rings.map(sum), ask.clear.map(sum), ask.parts.map((p) => [p.id, p.rings.map(sum)]), Object.keys(ask.wishes).map(wish), ask.mains, ask.layout && [ask.layout.id, ask.layout.numbers, ask.layout.seed], ask.every, ask.edge, ask.centre, h, ask.hs?.cols, ask.sea, ask.lakes.map((w) => sum(w.ring)), ask.rivers.map((w) => sum(w.ring)), ask.lines.map((l) => [l.cls, l.width, l.join, l.id, sum(l.geom)]), ask.laid && [ask.laid.rings.map(sum), ask.laid.parts.map((p) => [p.id, p.rings.map(sum)])], ...(ask.gone ? [ask.gone.map(sum)] : []), ...(ask.held ? [ask.held.map((r) => r.map(sum)), ask.named ?? []] : []), ...(ask.lie === undefined ? [] : [ask.lie])]));
+  return hash(JSON.stringify([ask.rings.map(sum), ask.clear.map(sum), ask.parts.map((p) => [p.id, p.rings.map(sum)]), Object.keys(ask.wishes).map(wish), ask.mains, ask.layout && [ask.layout.id, ask.layout.numbers, ask.layout.seed], ask.every, ask.edge, ask.centre, h, ask.hs?.cols, ask.sea, ask.lakes.map((w) => sum(w.ring)), ask.rivers.map((w) => sum(w.ring)), ask.lines.map((l) => [l.cls, l.width, l.join, l.id, sum(l.geom)]), ask.laid && [ask.laid.rings.map(sum), ask.laid.parts.map((p) => [p.id, p.rings.map(sum)])], ...(ask.gone ? [ask.gone.map(sum)] : []), ...(ask.lie === undefined ? [] : [ask.lie])])) + (ask.held ? `/${hash(JSON.stringify([ask.held.map((r) => r.map(sum)), ask.named ?? []]))}` : '');
+}
+/** (D8048) The same roads and quarters where only what is kept has changed (`was`, `now`: their keys). Null: something else has, or there are roads to lay, which go by it. */
+export function asHeld(frame: CityFrame, ask: CityAsk, was: string, now: string): CityFrame | null {
+  if (was.split('/')[0] !== now.split('/')[0] || frame.roads.length || frame.goes.length) return null;
+  const H = ask.held?.length ? new Ground(ask.held) : null;
+  return { ...frame, quarters: frame.quarters.map((q) => { const { held: _h, ...rest } = q; void _h; return H && mostly(q.ring, (x, y) => H.at(x, y)) ? { ...rest, held: true as const } : rest; }) };
 }
 /** The same frame with its quarters asked for as the parts are now. */
 export const asWished = (frame: CityFrame, ask: CityAsk): CityFrame => ({ ...frame, quarters: frame.quarters.map((q) => ({ ...q, key: `${q.geo}.${(ask.wishes[q.part] ?? ask.wishes[REST]).key}` })) });

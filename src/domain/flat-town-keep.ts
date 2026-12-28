@@ -7,7 +7,7 @@ import type { FlatChunkRow } from '../world-model/schema.ts';
 import type { Town } from './flat-town-plan.ts';
 import type { CityLaid } from './flat-town-city.ts';
 import { pointInRing } from './flat-things.ts';
-import { lineLen, Lines, runsOf } from './flat-town-lines.ts';
+import { lineLen, Lines, runsOf, spaced } from './flat-town-lines.ts';
 import { ringsBox, type Parted, type Rings } from './flat-town-parts.ts';
 
 export type Keep = 'kept' | 'yours';
@@ -121,6 +121,6 @@ export function heldRoads(roads: ReadonlyArray<readonly number[]>, others: Reado
     const a = p.a > 0 ? end(p.a, p.a0, 1) : { s: 0, on: null }, b = p.b < cut[k].L ? end(p.b, p.b0, -1) : { s: cut[k].L, on: null }, out = b.s - a.s > 8 ? between(g, a.s, b.s) : [];
     if (out.length && a.on) { out[0] = a.on.x; out[1] = a.on.y; }
     if (out.length && b.on) { out[out.length - 2] = b.on.x; out[out.length - 1] = b.on.y; }
-    return out.map((v) => Math.round(v * 100) / 100 + 0);
+    return out.length ? spaced(out).map((v) => Math.round(v * 100) / 100 + 0) : out;
   }).filter((o) => o.length >= 4));
 }

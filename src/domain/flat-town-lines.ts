@@ -49,6 +49,17 @@ export function endOn(at: Lines, g: number[], end: boolean, reach: number, ok: (
   for (; i > 0 && (back += Math.hypot(g[i + 2] - g[i], g[i + 3] - g[i + 1])) < 25; i -= 2);
   const L = Math.hypot(x - g[i], y - g[i + 1]) || 1, ux = (x - g[i]) / L, uy = (y - g[i + 1]) / L;
   for (let s = 0; s <= Math.min(reach, 1.6 * n.d + 8); s += 0.5) { const m = at.near(x + ux * s, y + uy * s, 0.5, ok); if (m) { g.push(m.x, m.y); return; } }
+  overTo(g, end, n);
+}
+/** (D8049) An end brought over to a line beside it: at a slant where that one runs the same way, not by a step to the side in the last metres. */
+export function overTo(g: number[], end: boolean, n: Near): void {
+  if (!end) { const b = flipped(g); overTo(b, true, n); g.splice(0, g.length, ...flipped(b)); return; }
+  const dx = g[g.length - 2] - g[g.length - 4], dy = g[g.length - 1] - g[g.length - 3];
+  if (n.d > 5 && Math.abs(dx * n.ux + dy * n.uy) > 0.7 * Math.hypot(dx, dy)) for (let left = Math.min(n.d, 0.45 * lineLen(g)); left > 0; ) {
+    const i = g.length - 4, l = Math.hypot(g[i + 2] - g[i], g[i + 3] - g[i + 1]);
+    if (l > left) { g[i + 2] += ((g[i] - g[i + 2]) * left) / l; g[i + 3] += ((g[i + 1] - g[i + 3]) * left) / l; break; }
+    left -= l; g.length -= 2;
+  }
   g.push(n.x, n.y);
 }
 /** A way that ends on the town's edge goes out straight: where its last metres run along the edge, they are cut and it goes on as it came. */
@@ -101,4 +112,59 @@ export function runsOf(g: readonly number[], step: number, least: number, say: (
 export function clearOf(g: readonly number[], lines: Lines, reach: (line: number) => number, most: number, least = 8, ok: (line: number) => boolean = () => true): number[][] {
   const runs = runsOf(g, 3, 0, (x, y, ux, uy) => { const n = lines.near(x, y, most, (k) => ok(k) && reach(k) > 0, ux, uy); return n && n.d <= reach(n.line) && Math.abs((x - n.x) * n.ux + (y - n.y) * n.uy) <= 0.7 * n.d + 0.3 ? 1 : 0; });
   return runs.some((r) => r.said) ? runs.filter((r) => !r.said && lineLen(r.geom) >= least).map((r) => r.geom) : [g as number[]];
+}
+/** A line without corners closer together than `least` metres (which way it leaves a crossing would be read from them); its ends stay where they are. */
+export function spaced(g: readonly number[], least = 0.5): number[] {
+  const out = [g[0], g[1]], ex = g[g.length - 2], ey = g[g.length - 1];
+  for (let i = 2; i + 3 < g.length; i += 2) if (Math.hypot(g[i] - out[out.length - 2], g[i + 1] - out[out.length - 1]) >= least) out.push(g[i], g[i + 1]);
+  while (out.length > 2 && Math.hypot(ex - out[out.length - 2], ey - out[out.length - 1]) < least) out.length -= 2;
+  out.push(ex, ey);
+  return out;
+}
+/** (D8048) What of a new line does not run on one that is there (within some metres of it, the same way): its pieces, each ended on that one. */
+export function offLines(g: number[], at: Lines): number[][] {
+  const runs = runsOf(g, 2, 0, (x, y, ux, uy) => (at.near(x, y, 3, undefined, ux, uy) ? 1 : 0));
+  if (!runs.some((r) => r.said)) return [g];
+  return runs.flatMap((r, k) => {
+    if (r.said || lineLen(r.geom) < 20) return [];
+    const h = r.geom.slice();
+    for (const end of [false, true]) { if (!runs[k + (end ? 1 : -1)]) continue; const i = end ? h.length - 2 : 0, n = at.near(h[i], h[i + 1], 5); if (n) { if (end) h.push(n.x, n.y); else h.unshift(n.x, n.y); } }
+    return [spaced(h)];
+  });
+}
+/** The first `s` metres of a line, and what is left of it. */
+function cutAt(g: readonly number[], s: number): [number[], number[]] {
+  for (let i = 0; i + 3 < g.length; i += 2) {
+    const l = Math.hypot(g[i + 2] - g[i], g[i + 3] - g[i + 1]);
+    if (s <= l) { const u = l ? s / l : 0, x = g[i] + (g[i + 2] - g[i]) * u, y = g[i + 1] + (g[i + 3] - g[i + 1]) * u; return [[...g.slice(0, i + 2), x, y], [x, y, ...g.slice(i + 2)]]; }
+    s -= l;
+  }
+  return [g.slice(), g.slice(-2)];
+}
+/**
+ * (D8049) The runs of a line that gives way to others where it runs beside them (`said` from 0 up: to which), set right:
+ * where it only crosses one at a slant it goes straight on, and where its own course soon meets one it keeps to it till
+ * there. `open`: what is said of a run that gives way to none.
+ */
+export function goingOn(runs: ReadonlyArray<{ said: number; geom: number[] }>, at: Lines, open: number): Array<{ said: number; geom: number[] }> {
+  const out: Array<{ said: number; geom: number[] }> = [];
+  for (let i = 0; i < runs.length; i++) {
+    const r = { said: runs[i].said, geom: runs[i].geom.slice() }, before = out[out.length - 1]?.said === open ? out[out.length - 1] : null, after = runs[i + 1]?.said === open;
+    if (r.said < 0 || (!before && !after)) { if (before && r.said === open) before.geom.push(...r.geom.slice(2)); else out.push(r); continue; }
+    // (How far it is from the other one, every few metres.)
+    const long = lineLen(r.geom), far: number[] = [], step = 3;
+    for (let s = 0, k = 0, done = 0; s <= long && k + 3 < r.geom.length; ) {
+      const l = Math.hypot(r.geom[k + 2] - r.geom[k], r.geom[k + 3] - r.geom[k + 1]);
+      if (s > done + l) { done += l; k += 2; continue; }
+      const u = l ? (s - done) / l : 0; far.push(at.near(r.geom[k] + (r.geom[k + 2] - r.geom[k]) * u, r.geom[k + 1] + (r.geom[k + 3] - r.geom[k + 1]) * u, 300, (q) => q === r.said)?.d ?? 300); s += step;
+    }
+    const first = far.findIndex((d) => d < step), last = far.length - 1 - far.slice().reverse().findIndex((d) => d < step);
+    if (first < 0) { out.push(r); continue; }
+    const head = !!before && first > 0 && first * step <= 4 * far[0] + 20, tail = after && last < far.length - 1 && long - last * step <= 4 * far[far.length - 1] + 20;
+    if (head && tail && (last - first) * step < 30) { before!.geom.push(...r.geom.slice(2)); continue; }
+    if (tail) { const [a, b] = cutAt(r.geom, last * step); r.geom = a; const n = runs[i + 1]; runs = runs.map((x) => (x === n ? { said: n.said, geom: [...b, ...n.geom.slice(2)] } : x)); }
+    if (head) { const [a, b] = cutAt(r.geom, Math.min(first * step, lineLen(r.geom))); before!.geom.push(...a.slice(2)); r.geom = b; }
+    if (r.geom.length >= 4) out.push(r);
+  }
+  return out;
 }
