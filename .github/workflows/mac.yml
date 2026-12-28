@@ -52,14 +52,13 @@ jobs:
           B9_ANGLE: metal
           B9_DPR: 2
           B9_KEEP: 40
-      - name: What a frame costs, pace by pace
+      - name: Where the page stands still as it moves
         if: ${{ !cancelled() }}
-        timeout-minutes: 5
-        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/cost.ts whole e2e/output/b9-cost/rays.txt
+        timeout-minutes: 4
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-why above,low,side,close
         env:
           B9_ANGLE: metal
-          B9_TRY: '[{"at":0},{"at":1},{"at":3},{"at":4}]'
-          B9_VIEWS: above,low,under
+          B9_PROFILE: 1
       - name: Keep the times and the pictures
         if: always()
         uses: actions/upload-artifact@v4
