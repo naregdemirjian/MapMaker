@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { DEFAULT_GALAXY, type GalaxySettings } from '../src/space/galaxy.ts';
 import { galaxyLens, galaxyOpens, setLook6 } from '../src/space/galaxy6-view-on.ts';
 import { homeCamera, makeSpaceView, spaceCamera } from '../src/space/space-view.ts';
+import { placeMark } from '../src/space/galaxy-marks.ts';
 import { systemsPlain } from '../src/space/space-renderer.ts';
 import { currentFace, FIRST_SIGHT, MILKY_WAY_FACE } from '../src/space/galaxy-pictures.ts';
 import { existsSync } from 'node:fs';
@@ -28,6 +29,16 @@ test('star systems show quietly where they crowd, from the side above all, and p
   const of = (lat: number, zoom: number, n = 600): number => systemsPlain(makeSpaceView({ ...spaceCamera(zoom), lat }, 1258, 830, R, false, 15), R, n);
   assert.ok(of(1, 0.45) < 0.2); assert.ok(of(28, 0.45) > 0.5 && of(28, 0.45) < 0.9); assert.ok(of(90, 0.45) > of(28, 0.45)); assert.equal(of(28, 2, 100), 1); assert.equal(of(28, 0.45, 20), 1);
   for (const lat of [0, 45, 90]) for (const n of [0, 1, 5000]) assert.ok(of(lat, 0, n) >= 0.15 && of(lat, 0, n) <= 1);
+});
+
+test('a quiet star system is a point of light, it darkens nothing; a plain one is the dot it was (D3038)', () => {
+  const laid = (strength: number): string[] => {
+    const said: string[] = [], c: Record<string, unknown> = { globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', save() {}, restore() {}, beginPath() {}, stroke() {}, r: 0, arc(_x: number, _y: number, r: number) { c.r = r; }, fill() { said.push([c.globalCompositeOperation, c.fillStyle, (c.globalAlpha as number).toFixed(3), (c.r as number).toFixed(2)].join(' ')); } };
+    placeMark(c as unknown as CanvasRenderingContext2D, 'star system', '', 5, 5, 2, '#dfe8ff', 1, strength); return said;
+  };
+  assert.deepEqual(laid(1), ['source-over rgba(0,0,0,0.28) 1.000 2.80', 'source-over #dfe8ff 0.850 2.00']);
+  for (const s of [0.15, 0.3, 0.5]) assert.deepEqual(laid(s), [`lighter #dfe8ff ${(0.6 * s).toFixed(3)} 1.70`]);
+  const between = laid(0.75); assert.equal(between.length, 3); assert.ok(between[0].startsWith('lighter') && between[1].includes('rgba(0,0,0,0.28) 0.375') && between[2].startsWith('source-over #dfe8ff 0.319'));
 });
 
 test('the default Milky Way of the new look brings its own picture from above, for computers without 3D graphics and for the globe', () => {

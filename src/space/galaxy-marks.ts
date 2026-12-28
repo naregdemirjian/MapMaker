@@ -289,9 +289,11 @@ export function placeMark(ctx: CanvasRenderingContext2D, kind: string, name: str
       ctx.globalAlpha = 0.2; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
       break;
     case 'star system':
-      // (Small and light, a faint shadow round it: hundreds of them must not cloud the galaxy.)
-      ctx.globalAlpha = strength; ctx.fillStyle = 'rgba(0,0,0,0.28)'; circle(r + Math.max(0.6, 0.8 * u)); ctx.fill();
-      ctx.globalAlpha = 0.85 * strength; ctx.fillStyle = colour; circle(r); ctx.fill();
+      // (Small and light, a faint shadow round it: hundreds of them must not cloud the galaxy. D3038: a quiet one is a point of light and only adds to what lies behind it: pale and half seen
+      // through, with its shadow, it was darker than a galaxy's bright heart, a grey speck. From half strength on the plain dot comes in, whole at full strength.)
+      { const k = Math.min(1, Math.max(0, 2 * strength - 1)), plain = k * k * (3 - 2 * k);
+        if (plain < 1) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * strength * (1 - plain); ctx.fillStyle = colour; circle(0.85 * r); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+        if (plain > 0) { ctx.globalAlpha = strength * plain; ctx.fillStyle = 'rgba(0,0,0,0.28)'; circle(r + Math.max(0.6, 0.8 * u)); ctx.fill(); ctx.globalAlpha = 0.85 * strength * plain; ctx.fillStyle = colour; circle(r); ctx.fill(); } }
       break;
     default:
       circle(r); ctx.stroke();

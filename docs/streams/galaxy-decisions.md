@@ -3,6 +3,12 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3038 (28 December 2026): a galaxy's star systems are points of light where they crowd, no grey specks
+
+**Why.** Seen while judging the round heart (D3037): over the bright parts of a galaxy the map's small dots for star systems stood as grey rings, like dirt (known since 6c for round galaxies; plainest on a Retina screen). **Cause.** Where they crowd they are drawn half seen through (`systemsPlain`, D3015): a pale blue dot of 13 % over a shadow of 4 % is *darker* than a bright heart. **What** (`placeMark`, `galaxy-marks.ts`). A quiet one only adds its light to what lies behind it; from half strength on the dot with its shadow comes in, and at full strength (close in, the Star systems tool in hand, one that is chosen or belongs to a realm) it is what it was, to the letter. Every galaxy of the new look, moving and at rest, in the app and in what it exports.
+
+**Judged** (`d3038-1-points-of-light.jpg`): over five finished galaxies at three strengths and both kinds of screen; in the app an own galaxy along its bar and from above, 1,916 x 1,118. **Tried, not kept**: smaller and brighter points (white specks everywhere). **Checked.** Types, a test (`galaxy6-first-view.test.ts`), the build.
+
 ## D3037 (28 December 2026): from the side the heart is one round body, no dark notch over it
 
 **Why.** The user, 28 December: "You need to bring it back, and if it's quick, then improve it even more ... the appearance is the number 1 priority" (D3034). The plainest fault left in a whole galaxy, seen from low down: with the bar pointing at the viewer a dark notch stood over and under the heart, light to both sides of it; in *Big middle* from every side, like a butterfly.
