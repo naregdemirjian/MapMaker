@@ -3,6 +3,29 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3036 (28 December 2026): no galaxy stays coarse for ever: one hiccup no longer cuts the finishing into millions of slices
+
+**Why.** Found while proving D3035 on GitHub's Mac: 3 of 27 views at rest were not finished after five minutes. To the user such a galaxy simply looks worse than it should, and stays so (D3034).
+
+**Cause.** A finished picture is drawn in slices, and the app learns from each how much the card can do in one. One slice of two stars, the last of a list, took a tenth of a second (a card busy elsewhere, a program's first use): so a star was held to cost 50 ms, thousands of times too much. From then on each slice drew a single star, and a single one teaches nothing: four million slices to go. The same way every slice that waits 30 ms and more on a busy computer was held to be work, and they shrank without end. Since D3031 (the Windows installer of D12014; not the Mac app of D12013) more often than before.
+
+**What** (`galaxy6-view-costs.ts`). On a card: a slice with next to nothing in it, by the first cautious guesses, tells how long a slice waits (up to 80 ms, for 20), and may show a kind of work cheaper than thought, never dearer; no kind is held to be dearer than twenty times its first guess; and until the galaxy's own rays were seen, a ray counts at least a quarter of it, so that the slice after the empty sky is not far too long.
+
+**Measured** in a model with the Mac's own times (seconds a picture: the middle of all, one in twenty; the longest work in one slice; before → now):
+
+| The card | before | now |
+|---|---|---|
+| calm | 1.7, 2.0; 342 ms | 1.9, 2.0; 107 ms |
+| a hiccup now and then | 6 s, 16 of 120 never | 3.6, 6.4; 104 ms |
+| busy a second in three | 5 s, 56 of 120 never | 1.9, 2.9; 258 ms |
+| every slice up to 30 ms longer | 29, 42 | 3.0, 4.3 |
+| every slice 30 to 90 ms longer | never | 11, 17 |
+| twenty times as slow | 27, 28; 1.5 s | 21, 21; 1.3 s |
+
+**Tried, not kept**: letting go of a price that the next slice proves wrong (never stuck, but minutes on a busy card); a slice cut smaller that takes as long was waiting (no better); a longer memory of the dearest rays (hiccups last longer).
+
+**Proof.** `test/galaxy6-costs.test.ts` plays those cards (the rule before fails it). On the Mac: under way.
+
 ## D3035 (28 December 2026): close in, on a graphics card, the finished picture took its finest gas from other places
 
 **Why.** The user, 28 December: since the speed step the look "has gone down a bit. You need to bring it back" (D3034). So the finished pictures of the app before step 9 and of this one were drawn on GitHub's Mac and laid side by side. **Close in the new one was wrong** (`d3035-1-close-in.jpg`): thin dark cracks and red squiggles where nothing is, the true dust lanes smeared: 12 % of the points more than 8 of 255 off, 189 at most.

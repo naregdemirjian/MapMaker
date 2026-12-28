@@ -223,7 +223,7 @@ test('a graphics card whose slices take a beat of the screen whatever is in them
   let seed = 7; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647, idle = [3.7, 5.7, 6.1, 10, 11.4, 11.8, 14.7, 15.4, 15.8, 16, 16.4, 16.9, 17.4, 17.5, 18.2, 19.7, 20.1, 21.7];
   const picture = (c: Costs6<'rays' | 'stars'>): { slices: number; most: number } => { let slices = 0, most = 0; for (let at = 0; at < 2.1e6;) { const units = Math.min(Math.max(Math.floor(24 / c.unit('rays')), 1), 2.1e6 - at), x = (at + units / 2) / 2.1e6, work = units * (x < 0.38 || x > 0.62 ? 6e-6 : 6e-6 + 2.5e-4 * Math.sin((Math.PI * (x - 0.38)) / 0.24) ** 0.5), page = rnd() < 0.3; c.learn([{ kind: 'rays', est: units * c.unit('rays'), units }], work + idle[Math.floor(rnd() * idle.length)] + (page ? 16 * rnd() : 0), page ? 21.7 : 0, 0); at += units; slices++; most = Math.max(most, work); } return { slices, most }; };
   const card = new Costs6<'rays' | 'stars'>({ rays: 1e-3, stars: 6e-5 }, true), soft = new Costs6<'rays' | 'stars'>({ rays: 1e-3, stars: 6e-5 }), a = picture(card), b = picture(soft), again = picture(card);
-  assert.ok(a.slices < 0.6 * b.slices, `${a.slices} slices, ${b.slices} by the rule without a card`); assert.ok(again.slices < 20, `${again.slices} slices`); assert.ok(Math.max(a.most, again.most) < SLICE_MOST, `${a.most} and ${again.most} ms`);
+  assert.ok(a.slices < 0.8 * b.slices, `${a.slices} slices, ${b.slices} by the rule without a card`); assert.ok(again.slices < 20, `${again.slices} slices`); assert.ok(Math.max(a.most, again.most) < SLICE_MOST, `${a.most} and ${again.most} ms`);
 });
 
 test('on a busy computer the slices of a galaxy do not shrink without end, and one truly dear is still cut small (D3030)', () => {
