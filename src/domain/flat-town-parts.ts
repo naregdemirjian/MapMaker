@@ -82,7 +82,7 @@ export function strokeRings(points: ReadonlyArray<Pt>, radius: number): Rings {
   return traced(on, cols, rows, x0, y0, cell);
 }
 /** The outer outlines of the cells that are on (row 0 the southernmost), anticlockwise, their stairs smoothed (`holes`: with the holes in them, clockwise). */
-function traced(on: Uint8Array, cols: number, rows: number, x0: number, y0: number, cell: number, holes = false): Rings {
+export function traced(on: Uint8Array, cols: number, rows: number, x0: number, y0: number, cell: number, holes = false): Rings {
   const at = (c: number, r: number) => c >= 0 && r >= 0 && c < cols && r < rows && on[r * cols + c] === 1, W = cols + 1, next = new Map<number, number[]>();
   const edge = (a: number, b: number) => { const l = next.get(a); if (l) l.push(b); else next.set(a, [b]); };
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
