@@ -32,11 +32,6 @@ SALT = ((76, 113), (76, 114))                          # (Haiti's salt flats by 
 BROKEN = ((163, 117), (164, 117), (153, 106), (154, 106), (41, 99)); CRACKS = ((50.0, 14.985, 51.02, 14.985), (-129.0, 51.99, -129.0, 52.23), (155.0, 55.03, 155.0, 56.02))
 # An island the fine heights have a hole for (Visokoi, South Sandwich Islands; bodies.py draws its outline): GEBCO's heights of it (west, south, east, north).
 LANDS = ((-27.36, -56.80, -27.04, -56.62),)
-# Water in Mapterhorn itself that stands over the sea as level ground, amid low land: tiles of zoom 8, and at which whole metres (where far more false land lies level at that height than true). By steep coasts,
-# and where waves lie on it, boxes do better: SEAS in shores.py.
-PLATES = ((78, 89, (1, 3)), (78, 88, (1, 3)), (76, 90, (1, 2)), (77, 90, (4,)), (77, 88, (1,)),                                                             # the Saint Lawrence's mouth and Lake Saint-Pierre, the Saguenay
-          (81, 76, (1, 2)), (79, 77, (1, 2)), (79, 76, (2, 4)), (85, 83, (1,)),                                                             # the firths of Ungava Bay, Lake Melville
-          (40, 90, (1,)), (15, 75, (1,)), (137, 132, (1,)), (218, 98, (1,)), (215, 140, (1,)))                                              # the Columbia, Bristol Bay, the Congo, Korea, King Sound
 # Flats at sea level far from it, not low enough to be found by the rule: Lake Eyre's, Sarykamysh. (Not the Rann of Kutch: beside it the marsh reaches the sea, and the list ended on a straight line.)
 FLATS = ((225, 148), (226, 148), (225, 149), (226, 149), (227, 149), (225, 150), (227, 150), (172, 94))
 W, H, TOP, n8 = 21600, 7320, 61, 256; t0 = time.time(); eight = np.ones((3, 3), dtype=bool); say = lambda *a: print(*a, round(time.time() - t0), 's', flush=True)
@@ -130,8 +125,8 @@ def main():
     # (Two places and a number, nine values: each place from 180 W and 90 N, as whole degrees and ten-thousandths. The seam of alaska.py: both ends of each piece,
     # and how far to go over it, in metres; the seas that stand too high: the corners of each box, and how many metres.)
     def two(rows): q = np.round((np.array([r[:4] for r in rows], float).reshape(-1, 2) * [1, -1] + [180, 90]) * 1e4).astype(np.int32); return np.concatenate([np.stack([q // 10000, q % 10000], axis=2).reshape(-1, 8), np.array([[r[4]] for r in rows], dtype=np.int32)], axis=1).ravel()
-    seam = json.load(open(w8 + '/seam.json')) + [NEEDLE]; high = [(w_, n_, e_, s_, q) for w_, s_, e_, n_, q in shores.SEAS]; say('plates', len(PLATES), 'pieces of the seam', len(seam), 'seas that stand too high', len(high))
-    lands += [[len(PLATES)], *[(x, y, sum(1 << h for h in hs)) for x, y, hs in PLATES], [len(seam)], two(seam), [len(high)], two(high)]
+    seam = json.load(open(w8 + '/seam.json')) + [NEEDLE]; high = [(w_, n_, e_, s_, q) for w_, s_, e_, n_, q in shores.SEAS]; say('plates', len(shores.PLATES), 'pieces of the seam', len(seam), 'seas that stand too high', len(high))
+    lands += [[len(shores.PLATES)], *[(x, y, sum(1 << h for h in hs)) for x, y, hs in shores.PLATES], [len(seam)], two(seam), [len(high)], two(high)]
     iy, ix = np.nonzero(isle); top = np.concatenate([[k & 0x7fff, k >> 15, len(iy), 0], np.stack([bx, by + (90 - TOP) * 60 // B], axis=1).ravel(), np.stack([ix, iy], axis=1).ravel(), [len(dry)], np.array(dry, dtype=np.int32).ravel(), [len(inland)], np.array(inland, dtype=np.int32).ravel(), [len(LANDS)], *lands]).astype(np.int16)
     top = np.concatenate([top, np.zeros(-len(top) % (ACROSS * B), dtype=np.int16)]).reshape(-1, ACROSS * B); top[0, 3] = len(top); m = np.concatenate([top, depth, weight]); m.astype('<i2').tofile(out); say(out, 'blocks', k, 'width', m.shape[1], 'height', m.shape[0])
     np.savez(out + '.npz', w=w, z=zi, none=none, A=A, isle=isle, sea=sea)

@@ -18,7 +18,7 @@ import { readKept, changeKept } from './kept-settings.ts';
 import { Presence } from './presence.ts';
 import { OnlineSaving, findDrives } from './online.ts';
 import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
-import { EdgeTiles, EDGE_MAX_ZOOM, MAPTERHORN, shippedMends } from './edge-tiles.ts';
+import { EdgeTiles, EDGE_MAX_ZOOM, MAPTERHORN, askTile, shippedMends } from './edge-tiles.ts';
 import { EXAMPLES } from '../examples/index.ts';
 import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
 import type { RowDiff } from '../world-model/schema.ts';
@@ -214,9 +214,9 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   const tilesComing = new Map<string, Promise<Buffer | null>>();
   const downloadTile = async (z: number, x: number, y: number, file: string): Promise<Buffer | null> => {
     try {
-      const r = await fetch(`${tileSource}/${z}/${x}/${y}.png`, { signal: AbortSignal.timeout(20000) });
-      if (!r.ok) return null;
-      const bytes = Buffer.from(await r.arrayBuffer());
+      const { r, bytes } = await askTile(`${tileSource}/${z}/${x}/${y}.png`);
+      // (D2002) A page that is no picture (a hotel's sign-in) is not kept for a tile.
+      if (!r.ok || !(r.headers.get('content-type') ?? 'image/png').startsWith('image/')) return null;
       mkdirSync(dirname(file), { recursive: true });
       const part = `${file}.${process.pid}.part`;
       writeFileSync(part, bytes);

@@ -6,7 +6,9 @@ Natural Earth has that the trace there (shores.py) is too coarse for; and Visoko
 outline from GEBCO.
 python3 -I bodies.py seeds <zoom-7 folder: mh7/ of sea_tiles.py> <repository, the coast put together in it> <Natural Earth's folder> <work>
   -> <work>/bodies-seeds.pkl, <work>/bodies-tiles.txt (the zoom-9 tiles wanted: fetch_heights.py … list)
-python3 -I bodies.py shape <tiles folder> <repository> <gebco-mid.i16> <work>  -> <work>/bodies.pkl; then compose.py once more on Natural Earth's files"""
+python3 -I bodies.py shape <tiles folder> <repository> <gebco-mid.i16> <work>  -> <work>/bodies.pkl; then compose.py once more on Natural Earth's files
+python3 -I bodies.py lacks <tiles folder> <repository, that coast in it> <gebco-mid.i16> <work>  -> what is missing after all that: every body of land closed in itself in the
+  heights of which the coast has less than a fifth, though the file's shore half touches it (Haoya in the Oslofjord); added to <work>/bodies.pkl; then compose.py a last time"""
 import sys, os, io, json, math, pickle, time
 import numpy as np, shapely
 from multiprocessing import Pool
@@ -17,6 +19,7 @@ from scipy.ndimage import label, find_objects, binary_dilation, binary_fill_hole
 from rasterio.features import rasterize, shapes
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shores
+from compose_tiles import plate
 T, R, ALL = 512, 6371.0088, np.ones((3, 3), bool); t0 = time.time(); say = lambda *a: print(round(time.time() - t0), 's', *a, flush=True)
 FAR, WIDE = 1.2, 8                                     # km: beyond the file's shore; the widest window's margin
 VISOKOI = (-27.45, -56.85, -26.95, -56.55)            # west, south, east, north
@@ -59,7 +62,7 @@ def seeds(folder, repo, ne, work):
         if not (no > 60 or so < -40) or so < -60 or a > 3000 or sum(g.intersection(new.geometries[k]).area for k in new.query(g, predicate='intersects')) > 0.02 * g.area: continue
         out.append(dict(km2=a, kind=2, lost=g, box=grown(g.bounds, max(3, 0.4 * math.sqrt(a)) - 2))); small += 1
     n = 512; want = set(); Y = lambda b: (1 - math.asinh(math.tan(math.radians(b))) / math.pi) / 2 * n; X = lambda l: (l + 180) / 360 * n
-    for q in out: w, so, e, no = grown(q['box'], 2 if q['kind'] == 2 else WIDE); want |= {(x, y) for y in range(int(Y(no)), int(Y(so)) + 1) for x in range(int(X(w)), int(X(e)) + 1)}
+    for q in out + [dict(box=b, kind=0) for b in boxes()]: w, so, e, no = grown(q['box'], 2 if q['kind'] == 2 else WIDE); want |= {(x, y) for y in range(int(Y(no)), int(Y(so)) + 1) for x in range(int(X(w)), int(X(e)) + 1)}
     pickle.dump(out, open(work + '/bodies-seeds.pkl', 'wb')); open(work + '/bodies-tiles.txt', 'w').write('\n'.join('9 %d %d' % q for q in sorted(want))); say('small islands lost in the far north and south', small, '| tiles', len(want))
 Z = 9; S_ = {}
 def setup(folder, repo, gebco): S_['at'] = lru_cache(maxsize=260)(lambda x, y: tile(f'{folder}/9-{x}-{y}.webp')); S_['P'] = [poly(r) for r in rings(repo + '/data/natural-earth/ne-10m.json')]; S_['tree'] = shapely.STRtree(S_['P']); S_['g'] = np.memmap(gebco, dtype='<i2', mode='r').reshape(-1, 86400)
@@ -71,9 +74,23 @@ def look(box):                                         # the window: heights, th
             if t is None: continue
             u, v = x * T - a0, y * T - b0; i0, j0, i1, j1 = max(0, u), max(0, v), min(ww, u + T), min(hh, v + T); H[j0:j1, i0:i1] = t[j0 - v:j1 - v, i0 - u:i1 - u]
     C = ras([shapely.clip_by_rect(S_['P'][k], w - 0.01, so - 0.01, e + 0.01, no + 0.01) for k in S_['tree'].query(G.box(w, so, e, no))], a0, b0, hh, ww); ll = shores.back(np.stack([np.arange(max(hh, ww)) + a0 + 0.5, np.arange(max(hh, ww)) + b0 + 0.5], axis=1).astype(float), Z, 0, 0)
-    H = shores.sunk(H, ll[:ww, 0], ll[:hh, 1])         # (a survey's sea that stands higher)
+    H = shores.sunk(H, ll[:ww, 0], ll[:hh, 1])         # (a survey's sea that stands higher; and level water over the sea)
+    for x, y, metres in shores.PLATES:
+        o = slice(max(0, 2 * y * T - b0), max(0, 2 * (y + 1) * T - b0)), slice(max(0, 2 * x * T - a0), max(0, 2 * (x + 1) * T - a0))
+        if H[o].size: H[o][plate(H[o], metres)] = 0
     rows, cols = np.clip(((61 - ll[:hh, 1]) * 240).astype(int), 0, S_['g'].shape[0] - 1), ((ll[:ww, 0] + 180) * 240).astype(int) % 86400; g = np.asarray(S_['g'][rows[0]:rows[-1] + 1])[rows - rows[0]][:, cols] > 0
     return a0, b0, H, C, g, size((b0 + b1) / 2 / T, Z)
+def boxes():                                           # the places with such a sea
+    square = lambda x, y: tuple(float(v) for v in shores.back(np.array([[x * T, (y + 1) * T], [(x + 1) * T, y * T]], float), 8, 0, 0).ravel()); return [b[:4] for b in shores.SEAS] + [square(x, y) for x, y, _ in shores.PLATES]
+def glued():                                           # the islands in them: in zoom 7's heights a sea that stands too high makes them one with their neighbours; here with that sea at 0 m
+    out = []
+    for w, so, e, no in boxes():
+        a0, b0, H, C, _, cell = look(grown((w, so, e, no), 2)); i, j = -a0 % 4, -b0 % 4; hh, ww = (H.shape[0] - j) // 4, (H.shape[1] - i) // 4; x0, y0 = (a0 + i) // 4, (b0 + j) // 4
+        K, _ = label(((H > 0.5) & ~binary_dilation(C, ALL))[j:j + 4 * hh, i:i + 4 * ww].reshape(hh, 4, ww, 4).sum(axis=(1, 3)) >= 8, ALL)
+        for k, o in enumerate(find_objects(K), 1):
+            s = tuple(slice(max(0, q.start - 1), q.stop + 1) for q in o); m = K[s] == k; a = float(m.sum() * (4 * cell) ** 2); x, y = x0 + s[1].start, y0 + s[0].start
+            if a >= 0.8: w_, s_, e_, n_ = [float(v) for v in shores.back(np.array([[x, y + m.shape[0]], [x + m.shape[1], y]], float), 7, 0, 0).ravel()]; out.append(dict(km2=a, kind=0, lost=None, box=(w_, s_, e_, n_), at=(x, y), mask=m.copy()))
+    return out
 def ras(gs, a0, b0, hh, ww):
     q = [(G.Polygon(shores.px(np.asarray(p.exterior.coords), Z, 0, 0) - [a0, b0], [shores.px(np.asarray(r.coords), Z, 0, 0) - [a0, b0] for r in p.interiors]), 1) for g in gs for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and not p.is_empty]
     return rasterize(q, out_shape=(hh, ww), dtype='uint8') > 0 if q else np.zeros((hh, ww), bool)
@@ -94,8 +111,8 @@ def shut(body, H, C, cell, island):
             if border[k] or (H[Q == k] <= 0.5).mean() > 0.1: return None
             fill |= Q == k
     return fill
-def made(s, body, H, C, a0, b0, cell, least, **more):  # a body's outline and the true strait beside it
-    M, W = H > 0.5, np.abs(H) <= 0.5; full = body | (binary_dilation(body, ALL, 3) & M & C); i0, j0 = (a0 - 1) / T, (b0 - 1) / T; one = np.ones((full.shape[0] + 2, full.shape[1] + 2), np.uint8)
+def made(s, body, H, C, a0, b0, cell, least, alone=False, **more):  # a body's outline and the true strait beside it (`alone`: an island whole, no part of one)
+    M, W = H > 0.5, np.abs(H) <= 0.5; full = body if alone else body | (binary_dilation(body, ALL, 3) & M & C); i0, j0 = (a0 - 1) / T, (b0 - 1) / T; one = np.ones((full.shape[0] + 2, full.shape[1] + 2), np.uint8)
     L = shores.trace(pad(full), one, Z, i0, j0, least * 0.8, metres=100 if s['lost'] is not None else 200, pool=1)
     if not L: return []
     cut, V = strait(body, H, C, cell), []
@@ -141,7 +158,7 @@ def one(s):
         out += made(s, e[q], H[q], C[q], a0 + q[1].start, b0 + q[0].start, cell, 1, band=band, seen=seen)
     return out or why
 def shape(folder, repo, gebco, work):
-    L = sorted(pickle.load(open(work + '/bodies-seeds.pkl', 'rb')), key=lambda s: -s['km2']); out = []; found = {}; st = {}
+    setup(folder, repo, gebco); more = glued(); L = sorted(pickle.load(open(work + '/bodies-seeds.pkl', 'rb')) + more, key=lambda s: -s['km2']); out = []; found = {}; st = {}; say('places where the sea stands too high', len(more))
     with Pool(4, setup, (folder, repo, gebco)) as pool:
         for num, r in enumerate(pool.imap(one, L, chunksize=8)):
             if num % 2000 == 1999: say(num + 1, 'of', len(L), 'places,', len(out), 'bodies')
@@ -160,4 +177,43 @@ def shape(folder, repo, gebco, work):
     pickle.dump(out, open(work + '/bodies.pkl', 'wb')); a = np.array([b['km2'] for b in out if not b['lost']]); band = np.array([b['band'] for b in out if not b['lost']])
     say('islands', int((~band).sum()), '%.0f km2' % a[~band].sum(), '| land beyond a shore', int(band.sum()), '%.0f km2' % a[band].sum(), '| of 20 km2 and more', int((a >= 20).sum()), '| with a strait cut', sum(len(b['water']) > 0 for b in out))
     say('lost ones given back', sum(b['lost'] for b in out), '%.0f km2' % sum(b['km2'] for b in out if b['lost']), '| passed over', st, '| points', sum(len(p.exterior.coords) for b in out for p in b['land']))
-if __name__ == '__main__': dict(seeds=seeds, shape=shape)[sys.argv[1]](*[a.rstrip('/') for a in sys.argv[2:]])
+def closed(q):                                         # a square of zoom 8: the bodies of land in the heights, closed in themselves or cut by its edge, of which the coast has less than a fifth
+    w, no, e, so = shores.back(np.array([[q[0] * T, q[1] * T], [(q[0] + 1) * T - 0.01, (q[1] + 1) * T - 0.01]], float), 8, 0, 0).ravel(); a0, b0, H, C, g, cell = look((w, so, e, no)); K, c = label(H > 0.5); a = np.bincount(K.ravel(), minlength=c + 1) * cell * cell; b = np.bincount(K[C], minlength=c + 1) * cell * cell; out = []
+    for k, o in enumerate(find_objects(K), 1):
+        if a[k] >= 1 and b[k] <= 0.2 * a[k]: j, i = np.argwhere(K[o] == k)[0]; p = shores.back(np.array([[a0 + o[1].start, b0 + o[0].stop], [a0 + o[1].stop, b0 + o[0].start]], float), Z, 0, 0).ravel(); out.append((tuple(float(v) for v in p), (a0 + o[1].start + int(i), b0 + o[0].start + int(j))))
+    return out
+def island(s):                                         # one of them, with its true outline, if it is an island: water all round it in the heights, and GEBCO has it or it is a hill (as in `one`)
+    box, (x, y) = s
+    for km in (1, 3, WIDE):
+        a0, b0, H, C, g, cell = look(grown(box, km)); K, _ = label(H > 0.5); k = K[min(max(0, y - b0), H.shape[0] - 1), min(max(0, x - a0), H.shape[1] - 1)]; e = K == k
+        if k and not (e[0].any() or e[-1].any() or e[:, 0].any() or e[:, -1].any()): break
+    else: return 'no island'
+    a = e.sum() * cell * cell; seen, high = float(g[e].mean()), float(np.percentile(H[e], 95)); hilly = float((maximum_filter(H, 5) - minimum_filter(H, 5) > 1.01)[e].mean())
+    if (e & C).sum() > 0.2 * e.sum(): return 'the coast has it'
+    if high < 2: return 'low'
+    if seen < 0.35 and (hilly < 0.4 or high < 6): return 'GEBCO has water'
+    if a > 400: return 'large'
+    fill = shut(e, H, C, cell, True)
+    if fill is None: return 'would shut water off'
+    # The same island as the file has it, off to the side by more than its own width: a piece of the file's land, of about its size, with next to no true land in it.
+    Q, _ = label(C, ALL); twin = np.zeros_like(e); near = binary_dilation(e, ALL, int(1.5 / cell))
+    for k, o in enumerate(find_objects(Q), 1):
+        v = Q[o] == k; size_ = v.sum() * cell * cell
+        if o[0].start and o[1].start and o[0].stop < e.shape[0] and o[1].stop < e.shape[1] and 0.2 * a < size_ < 4 * a and (near[o] & v).any() and (H[o][v] > 0.5).mean() < 0.3: twin[o] |= v
+    r = made(dict(kind=3, lost=None), e | (fill & ~C), H, C, a0, b0, cell, 1, alone=True, band=False, seen=seen)
+    if twin.any() and r: r[0]['water'] += shores.trace(pad(binary_dilation(twin, ALL)), np.zeros((e.shape[0] + 2, e.shape[1] + 2), np.uint8), Z, (a0 - 1) / T, (b0 - 1) / T, 0.03, metres=100, pool=9); r[0]['twin'] = True
+    return r or 'small'
+def lacks(folder, repo, gebco, work):                  # what the coast put together with all that still lacks between 60 N and 40 S: added to <work>/bodies.pkl
+    setup(folder, repo, gebco); squares = sorted({(int(a) % 256, int(b)) for p in rings(repo + '/data/natural-earth/ne-10m.json') for a, b in np.floor(shores.px(p[0], 8, 0, 0) / T)}); lat = lambda y: math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / 256)))); squares = [q for q in squares if lat(q[1]) < 60.5 and lat(q[1] + 1) > -40.5]
+    want = [(2 * x + i, 2 * y + j) for x, y in squares for i in (0, 1) for j in (0, 1)]; miss = [q for q in want if not os.path.exists(f'{folder}/9-{q[0]}-{q[1]}.webp')]; open(work + '/lacks-tiles.txt', 'w').write('\n'.join('9 %d %d' % q for q in want))
+    if miss: say(len(squares), 'squares;', len(miss), 'tiles wanted: fetch_heights.py', folder, 'list', work + '/lacks-tiles.txt'); return
+    out, st, seen_ = [], {}, set()
+    with Pool(4, setup, (folder, repo, gebco)) as pool:
+        S = [s for r in pool.imap(closed, squares, chunksize=8) for s in r]; say(len(squares), 'squares;', len(S), 'bodies the coast has not')
+        for r in pool.imap(island, S, chunksize=4):
+            if isinstance(r, str): st[r] = st.get(r, 0) + 1; continue
+            key = tuple(round(v, 3) for v in r[0]['land'][0].bounds)
+            if key in seen_: st['twice'] = st.get('twice', 0) + 1; continue          # (one that lies over the edge of two squares)
+            seen_.add(key); out += r
+    old = [b for b in pickle.load(open(work + '/bodies.pkl', 'rb')) if b['kind'] != 3]; pickle.dump(old + out, open(work + '/bodies.pkl', 'wb')); say('islands more', len(out), '%.0f km2' % sum(b['km2'] for b in out), '| with a strait cut', sum(len(b['water']) > 0 for b in out), '| where the file has it to the side', sum('twin' in b for b in out), '| passed over', st)
+if __name__ == '__main__': dict(seeds=seeds, shape=shape, lacks=lacks)[sys.argv[1]](*[a.rstrip('/') for a in sys.argv[2:]])

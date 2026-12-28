@@ -61,7 +61,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **The finer heights are put together tile by tile** (`edge-tiles.ts`) by the rules of `docs/research/earth-edges/kit/compose_tiles.py`: change both alike, then `python3 -I docs/research/earth-edges/kit/check_tiles.py
   <this folder> <a scratch folder>` (97 tiles, seconds once they are fetched), and `FIXTURES=<folder>` before it to make the test's tiles again. **Below 0 a height says what it is: odd is water for certain, even is for the coastline to say** (land below the sea, as in
   Holland). Whatever writes heights into a finer grid keeps that.
-- **Whose land a tile has** (`trueLand`): Mapterhorn's north of 60.5° N, south of 39.9° S, by the date line, and in the 1,869 tiles of zoom 8 that `data/terrain/sea-mends.bin` names; the old tiles' elsewhere
+- **Whose land a tile has** (`trueLand`): Mapterhorn's north of 60.5° N, south of 39.9° S, by the date line, and in the 1,871 tiles of zoom 8 that `data/terrain/sea-mends.bin` names; the old tiles' elsewhere
   (they are no worse inland, and Mapterhorn has whole polders and old lake beds as water). A coast that looks wrong close in: draw both sources beside each other first, coloured by the metre; most often one of them is right.
 - **In several surveys the sea stands a metre or more too high**, in rectangular sheets: the table `SEAS` (kit `shores.py`) names the 43 places, for the coast, the sea floor and the app alike. After new
   tiles look for such sheets again (the kit's README says how); a new row means: the coast's steps, `sea_mends.py`, `mmt1.mts`, the counts in `test/edge-tiles.test.ts`.

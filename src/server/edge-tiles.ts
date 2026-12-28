@@ -17,6 +17,19 @@ const MONTH_MS = 30 * 86_400_000;
 const NOTHING_THERE = 0xffffffff;
 const isWebp = (b: Buffer) => b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP';
 
+/**
+ * (D2002) A tile asked for at its home: the answer, and its bytes where it is a good one. A connection that breaks within
+ * some seconds is tried once more: a view made while one tile was missing keeps that hole until the map is moved.
+ */
+export async function askTile(url: string): Promise<{ r: Response; bytes: Buffer }> {
+  const from = Date.now();
+  const ask = async () => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    return { r, bytes: r.ok ? Buffer.from(await r.arrayBuffer()) : Buffer.alloc(0) };
+  };
+  try { return await ask(); } catch (e) { if (Date.now() - from > 5000) throw e; return ask(); }
+}
+
 export class EdgeTiles {
   readonly source: string;
   private readonly dir: string;
@@ -51,9 +64,8 @@ export class EdgeTiles {
 
   private async download(key: string, file: string): Promise<Buffer | null> {
     try {
-      const r = await fetch(`${this.source}/${key}.webp`, { signal: AbortSignal.timeout(20000) });
-      const none = r.status === 404 || r.status === 204, bytes = none ? Buffer.alloc(0) : r.ok ? Buffer.from(await r.arrayBuffer()) : null;
-      if (!bytes || !(none || isWebp(bytes))) return null;
+      const { r, bytes } = await askTile(`${this.source}/${key}.webp`);
+      if (!(r.status === 404 || r.status === 204 || (r.ok && isWebp(bytes)))) return null;
       mkdirSync(dirname(file), { recursive: true });
       const part = `${file}.${process.pid}.part`;
       writeFileSync(part, bytes);

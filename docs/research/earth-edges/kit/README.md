@@ -46,6 +46,7 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
 | The islands | `python3 -I $K/isles.py list $P $S/shore`; `python3 $K/fetch_heights.py $S/tiles list $S/shore/isles-tiles.txt`; `python3 -I $K/isles.py check $S/tiles $P $S/shore` | `isles-checked.pkl` | 7 min |
 | The coast put together | `python3 -I $K/compose.py $P $S/shore $S/out/antarctica`, then the three files into the repository | **`data/natural-earth/ne-{110m,50m,10m}.json`** | 20 s |
 | Land it still lacks | `python3 -I $K/bodies.py seeds $S/mid/mh7 . $P $S/shore`; `python3 $K/fetch_heights.py $S/tiles9 list $S/shore/bodies-tiles.txt`; `python3 -I $K/bodies.py shape $S/tiles9 . $S/mid/gebco-mid.i16 $S/shore` (after the rows "The sea floor of the middle" and "The app's tiles by the coasts"); then the row above once more, on Natural Earth's files again: it takes `bodies.pkl` in | `bodies.pkl` | 15 min |
+| What that still lacks | `python3 -I $K/bodies.py lacks $S/tiles9 . $S/mid/gebco-mid.i16 $S/shore` on the coast so put together (it names the tiles it wants the first time: `fetch_heights.py $S/tiles9 list $S/shore/lacks-tiles.txt`, and again); then the coast put together a last time, from Natural Earth's files | `bodies.pkl`, 830 islands more: closed in themselves in the heights, though Natural Earth's shore half touches them | 2 min |
 | Ice close in | `python3 -I $K/ice_tiles.py $S/work $S/out/ice .` | **`mapcolour/ice-<x>-<y>.webp`** | 3 min |
 | Ice from afar | `python3 -I $K/ice_far.py $S/work . $S/out/earth-ice-4096.webp` | **`earth-ice-4096.webp`** | 10 s |
 | The country Antarctica | `python3 -I $K/country.py . $S/out/antarctica` | **`countries-50m.json`**, **`regions-10m.json`** (its outline only) | 5 s |
@@ -96,7 +97,7 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
   inside Natural Earth's land is a lake or river, not sea, unless GEBCO has it deep or ice reaches it: north Greenland's fjords, the bays of its
   glaciers drawn back since Natural Earth was made, San Rafael; `fjords()` in `shores.py`, D2002); between them 4,031 islands by their true outline (Natural Earth has them 0.2 to 2 km
   to the side; 1,013 stay as they were: no land there in the heights, or low land that lies under half a metre), and 2,486 real islands of a
-  square kilometre and more that Natural Earth lacks; and (`bodies.py`) 2,867 more, close by shores, and 601 pieces of land that reach more than 1.2 km beyond Natural
+  square kilometre and more that Natural Earth lacks; and (`bodies.py`) 3,720 more, close by shores, and 601 pieces of land that reach more than 1.2 km beyond Natural
   Earth's shore, with the strait beside them. Where the two coasts meet, the true one goes on to where they next cross. The coastline
   of the 1:10m file is not written: it is the land's own edge (`edgesOf`, `src/render-engine/basemap.ts`).
 
@@ -105,9 +106,10 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
 Some national surveys joined in Mapterhorn have their sea not at 0 m but level at 1 or 2 m (4 at most), in rectangular sheets kilometres wide, here and there with waves on it: round all the
 Canaries, the San Juan Islands, Haida Gwaii, Lewis, Oléron, the Solent, by Santa Barbara. Taken as land they stand round the islands as boxes. `SEAS` names 43 such places (west, south, east, north, metres): there land is only what lies
 higher, or is shut in by such land (a marsh behind its dykes). One list for all: the coast's steps (`shores.py`, `isles.py`, `bodies.py`), the sea's (`sea_mends.py`, which hands it on to the
-app in `sea-mends.bin`) and the reference. (Four of them hold the false hills, 4 to 7 m high, that stand in the Saint Lawrence off Kamouraska.) Boxes are for steep coasts; amid low land only level ground at the height named is water (`PLATES` in `sea_mends.py`). **After a new download of the
-tiles look for such sheets again**: level ground at a whole metre where GEBCO has the sea deeper than 2 m and the app's older tiles have sea; at Mapterhorn's zoom 10 (zoom 8 says whole pairs of
-metres only and hides or invents them).
+app in `sea-mends.bin`) and the reference. (Four of them hold the false hills, 4 to 7 m high, that stand in the Saint Lawrence off Kamouraska.) Boxes are for steep coasts; amid low land only level ground at the height named is water (`PLATES`, beside them). **After a new download of the
+tiles look for such sheets again**, with `python3 -I $K/false_seas.py search . <folder> $S/mid/gebco-mid.i16 $S/work/gebco-n.i16 <out.json>` (all of the Earth 30 minutes; most of what it finds is
+true: skerries, tidal flats), then the largest with `… look . <folder> <out.jpg> <columns> <lon,lat,half> …`: both sources beside each other, each metre in its own colour, the app's shore on them. At zoom
+10 or finer: zoom 8 says whole pairs of metres. Such a sheet also makes islands one with their neighbours, and then they are not found as lost: `bodies.py` looks again in all these places (`glued`; Blakely in the San Juans, 17 km²).
 
 ## Close in: the reference for the app's tiles
 

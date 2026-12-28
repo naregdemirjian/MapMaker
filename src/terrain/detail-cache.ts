@@ -136,6 +136,19 @@ const roomy = (v: Bounds, more = 0.2): Bounds => {
 let making: { key: string; wish: Wish } | null = null;
 let wished: Wish | null = null;
 const nothing = new Map<string, number>();
+/** (D2002) The last need whose own tiles could not be had (offline), and the coarser grid it got: not made again within the minute (each one made has the view drawn, which would ask for it anew). */
+let instead: { key: string; at: number; grid: DetailGrid } | null = null;
+const insteadOf = (key: string): DetailGrid | null => (instead?.key === key && Date.now() - instead.at < RETRY_MS ? instead.grid : null);
+/** (D2002) A view something was missing for is drawn again by itself once that may be asked for anew; three times at most (offline it stays as it is until it is moved). */
+let lackingView = '', drawnAgain = 0, again: ReturnType<typeof setTimeout> | undefined;
+function askAgain(key: string, onReady: () => void): void {
+  if (key !== lackingView) { lackingView = key; drawnAgain = 0; }
+  clearTimeout(again);
+  if (++drawnAgain > 3) return;
+  again = setTimeout(onReady, RETRY_MS + 1000);
+  // (Node, for the tests: it need not wait for it.)
+  (again as { unref?: () => void }).unref?.();
+}
 
 /**
  * (D357) What the working view draws: its grids, the uppermost first, each laid over those after it (and those over
@@ -205,7 +218,7 @@ function stackFor(view: Bounds, need: DetailNeed, baseKey: string, maxCells: num
 export function detailStack(view: Bounds, need: DetailNeed, base: Base, onReady: () => void, start = true, maxCells = 4096, ahead: () => DetailNeed[] = () => [], now = performance.now()): DetailStack | null {
   const best = finest(view, base.key), key = keyOf(need, maxCells, base);
   const stale = (k: Kept) => k.holes && Date.now() - k.at > RETRY_MS;
-  const enough = (best && fineFor(best.grid, need, maxCells) && covers(best.grid, roomy(view)) && !stale(best)) || built.some((k) => k.grid.key === key && !stale(k));
+  const enough = (best && fineFor(best.grid, need, maxCells) && covers(best.grid, roomy(view)) && !stale(best)) || built.some((k) => k.grid.key === key && !stale(k)) || !!insteadOf(key);
   wake = onReady;
   if (!enough && start && making?.key !== key && Date.now() - (nothing.get(key) ?? -Infinity) > RETRY_MS) {
     // (What the view before wanted is wanted no longer: also its tiles for the next turn of the wheel.)
@@ -214,8 +227,14 @@ export function detailStack(view: Bounds, need: DetailNeed, base: Base, onReady:
     making = mine; wished = wish;
     const mid: [number, number] = [(view.west + view.east) / 2, (view.south + view.north) / 2];
     const done = (g: Made | null | undefined, final: boolean) => {
-      if (making === mine && final) making = null;
+      const still = making === mine;
+      if (still && final) making = null;
       if (g === null && final) nothing.set(key, Date.now());
+      if (final && g !== undefined) {
+        const own = !!g && fineFor(g.grid, need, maxCells);
+        if (g && !own) instead = { key, at: Date.now(), grid: g.grid };
+        if (own && !g.holes) { clearTimeout(again); lackingView = ''; } else if (still) askAgain(key, onReady);
+      }
       if (!g) return;
       remember(g.grid, g.holes);
       onReady();
@@ -247,8 +266,11 @@ export async function detailNow(view: Bounds, need: DetailNeed, base: Base, maxC
   if (best && fineFor(best.grid, need, maxCells) && !(best.holes && Date.now() - best.at > RETRY_MS)) return best.grid;
   const key = keyOf(need, maxCells, base);
   if (Date.now() - (nothing.get(key) ?? -Infinity) < RETRY_MS) return null;
+  const coarser = insteadOf(key);
+  if (coarser) return coarser;
   const g = await maker().make(need, base, maxCells, false, always(), -1e4, [(view.west + view.east) / 2, (view.south + view.north) / 2], true);
   if (!g) { nothing.set(key, Date.now()); return null; }
+  if (!fineFor(g.grid, need, maxCells)) instead = { key, at: Date.now(), grid: g.grid };
   remember(g.grid, g.holes);
   return g.grid;
 }
@@ -258,7 +280,7 @@ export const detailIdle = () => !making && makerIdle();
 
 /** For tests: forgets every tile and grid kept. */
 export function forgetDetail(): void {
-  forgetTiles(); built.length = 0; nothing.clear(); stack = [];
+  forgetTiles(); built.length = 0; nothing.clear(); stack = []; instead = null; lackingView = ''; clearTimeout(again);
   if (wished) maker().drop(wished);
   making = null; wished = null;
 }

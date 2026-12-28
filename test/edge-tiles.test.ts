@@ -279,9 +279,9 @@ test('three real tiles as the reference has them: the mouths of the Ganges at 90
   const bin = (n: string) => read(`../data/terrain/${n}.bin`);
   const all: EdgeData = { mends: readSeaMends(await bin('sea-mends')), northSea: null, southSea: await bin('pole-s-sea'), southLand: await bin('pole-s-land'), southInner: null, coast: southCoast(JSON.parse(readFileSync(new URL('../data/natural-earth/ne-10m.json', import.meta.url), 'utf8'))) };
   const m = all.mends!;
-  assert.deepEqual([m.depth.length / 100, m.islands.size, m.low.size, m.inland.size, m.lands.length], [44743, 1869, 526, 350, 1]);
+  assert.deepEqual([m.depth.length / 100, m.islands.size, m.low.size, m.inland.size, m.lands.length], [44756, 1871, 526, 350, 1]);
   assert.ok([...m.inland].every((t) => m.low.has(t)));
-  assert.ok(m.depth.every((d) => d < 0 && d > -7000) && m.weight.every((w) => w < 32) && m.index.filter((b) => b >= 0).length === 44743);
+  assert.ok(m.depth.every((d) => d < 0 && d > -7000) && m.weight.every((w) => w < 32) && m.index.filter((b) => b >= 0).length === 44756);
   // (The Saint Lawrence's mouth stands 3 m high in Mapterhorn; the seam runs along Alaska's border, 141 to 130° W, 70 to 55.9° N, and is gone over by 140 m to either side, one strip by 400; the last piece is a false needle of land off Cacouna.)
   assert.equal(m.plates.size, 14); assert.equal(m.plates.get(89 * 256 + 78), (1 << 1) | (1 << 3)); assert.ok([...m.plates.keys()].every((t) => m.islands.has(t)));
   assert.equal(m.seams.length, 5 * 108);

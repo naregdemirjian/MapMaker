@@ -55,6 +55,33 @@ test('the edges\' tiles: downloaded once and kept, so also that there is nothing
   }
 });
 
+test('(D2002) both sources: a connection that breaks is tried once more; a page that is no tile is not kept', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mapmaker-edges-')), asked: string[] = [], cache = join(dir, 'tiles');
+  const upstream = createServer((req, res) => {
+    const url = req.url ?? '', first = !asked.includes(url);
+    asked.push(url);
+    if (url.includes('/9/9.')) { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<html>sign in first</html>'); }
+    else if (first || url.includes('/7/7.')) req.socket.destroy();
+    else { const png = url.endsWith('.png'); res.writeHead(200, { 'content-type': png ? 'image/png' : 'image/webp' }); res.end(png ? 'a png' : webp); }
+  });
+  const home = `http://127.0.0.1:${await listen(upstream)}`;
+  const { server, registry } = createAppServer({ projectsDir: join(dir, 'projects'), staticDir: dir, appVersion: 'test', tileCacheDir: cache, tileSource: home, edgeSource: home });
+  const port = await listen(server);
+  const answer = async (path: string) => lengths(Buffer.from(await (await fetch(`http://127.0.0.1:${port}/api/${path}?t=20.10,7.7,9.9`)).arrayBuffer()), 3);
+  try {
+    assert.deepEqual(await answer('edge-tiles/6'), [webp.length, 0, 0]);
+    assert.deepEqual(await answer('terrain-tiles/6'), [5, 0, 0]);
+    for (const [ext, at] of [['webp', join(cache, 'mapterhorn', '6')], ['png', join(cache, '6')]]) {
+      assert.deepEqual([[20, 10], [7, 7], [9, 9]].map(([x, y]) => [asked.filter((u) => u === `/6/${x}/${y}.${ext}`).length, existsSync(join(at, String(x), `${y}.${ext}`))]), [[2, true], [2, false], [1, false]], ext);
+    }
+  } finally {
+    registry.closeAll();
+    await close(server);
+    await close(upstream);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('where only the heights\' source is given, the edges\' own is not asked for (tests never reach the network)', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mapmaker-edges-'));
   for (const tileSource of ['none', 'http://127.0.0.1:9']) {

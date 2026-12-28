@@ -51,6 +51,11 @@ SEAS = (
     (-122.2, 35.8, -121.5, 36.62, 2), (-122.3, 36.62, -121.79, 36.98, 1), (-120.95, 34.31, -119.53, 35.2, 1),                                                   # Big Sur, Monterey Bay, Santa Barbara
     (-160.0, 70.44, -159.35, 70.62, 1), (177.27, 64.79, 177.5, 64.925, 3), (177.0, 64.905, 177.27, 65.05, 1),                                                   # the lagoon at Wainwright; Onemen Bay by Anadyr
     (-69.75, -51.72, -69.2, -51.5, 1), (175.1, -40.6, 175.22, -40.35, 1), (100.55, 2.0, 100.9, 2.35, 1))                                                        # the Rio Gallegos, Foxton Beach, the Rokan's mouth
+# Water in Mapterhorn itself that stands over the sea as level ground, amid low land: tiles of zoom 8, and at which whole metres (where far more false land lies level at that height than true). By steep coasts,
+# and where waves lie on it, boxes do better: SEAS.
+PLATES = ((78, 89, (1, 3)), (78, 88, (1, 3)), (76, 90, (1, 2)), (77, 90, (4,)), (77, 88, (1,)),  # the Saint Lawrence's mouth and Lake Saint-Pierre, the Saguenay
+          (81, 76, (1, 2)), (79, 77, (1, 2)), (79, 76, (2, 4)), (85, 83, (1,)),                  # the firths of Ungava Bay, Lake Melville
+          (40, 90, (1,)), (15, 75, (1,)), (137, 132, (1,)), (218, 98, (1,)), (215, 140, (1,)))   # the Columbia, Bristol Bay, the Congo, Korea, King Sound
 def meets(w, s, e, n): return any(w < e_ and e > w_ and s < n_ and n > s_ for w_, s_, e_, n_, _ in SEAS)
 def sunk(h, lon, lat):                                # heights on cells (their columns' longitudes, their rows' latitudes) with that sea at 0 m
     out = h

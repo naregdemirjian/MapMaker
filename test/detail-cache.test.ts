@@ -179,6 +179,38 @@ test('a grid made with a tile missing is made again a minute later; one with eve
   } finally { Date.now = realNow; }
 });
 
+test('(D2002) without its own tiles a view gets a coarser grid once, not over and over; it asks anew by itself after a minute, three times at most', async () => {
+  forgetDetail(); asked = [];
+  const v = viewOf(10, 46, 500), need = needFor(v, 300), realSet = globalThis.setTimeout;
+  let later: (() => void) | null = null, drawn = 0, grid: DetailGrid | null = null, clock = realNow();
+  // (As the app does: drawn anew whenever something is ready. The wait of a minute is kept here, to be called.)
+  const draw = () => { drawn++; grid = detailSoon(v, need, base, () => { realSet(draw, 0); }); };
+  globalThis.setTimeout = ((f: () => void, ms?: number, ...rest: []) => { if ((ms ?? 0) < 60_000) return realSet(f, ms, ...rest); later = f; return 0; }) as typeof setTimeout;
+  Date.now = () => clock;
+  const minute = () => { const f = later!; later = null; clock += 61_000; f(); return answerAll().then(settle).then(settle); };
+  try {
+    for (let x = need.x0; x <= need.x1; x++) for (let y = need.y0; y <= need.y1; y++) missing.add(`${need.z}/${x}.${y}`);
+    draw();
+    await answerAll(); await settle(); await settle();
+    assert.ok(grid!.z < need.z && drawn <= 4 && detailIdle(), `a coarser grid, and then at rest (drawn ${drawn} times)`);
+    assert.equal(await detailNow(v, need, base, 4096), grid, 'an export within the minute: the same');
+    assert.equal(asked.length, 0);
+    // One tile still lacking: its own grid, with a hole; asked for anew all the same.
+    missing = new Set([`${need.z}/${need.x0}.${need.y0}`]);
+    await minute();
+    assert.ok(grid!.z === need.z && grid!.whole === false && later);
+    await minute();
+    await minute();
+    assert.ok(grid!.whole === false && !later, 'three times in vain: it stays as it is');
+    // Another view, and back: anew, and with all of it there no more.
+    missing.clear();
+    clock += 61_000; draw();
+    await answerAll(); await settle(); await settle();
+    assert.equal(grid!.whole, true);
+    assert.equal(later, null);
+  } finally { globalThis.setTimeout = realSet; Date.now = realNow; missing = new Set(); }
+});
+
 test('an export waits for its frame\'s heights, and uses a kept grid as fine', async () => {
   forgetDetail(); asked = [];
   const v = viewOf(10, 46, 500), need = needFor(v, 300);
