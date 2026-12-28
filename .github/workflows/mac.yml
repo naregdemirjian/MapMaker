@@ -38,14 +38,28 @@ jobs:
         run: npm ci
       - name: Build
         run: node scripts/build.mjs
-      - name: What rays so far apart cost
+      - name: The galaxy moved with the mouse in the app
+        timeout-minutes: 9
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page above,low,side,close,moved,wheel,shots,studio
+        env:
+          B9_ANGLE: metal
+          B9_KEEP: 40
+      - name: The same with two pixels to a point (Retina)
         if: ${{ !cancelled() }}
         timeout-minutes: 9
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page-2 above,low,side,close,moved,wheel,shots,studio
+        env:
+          B9_ANGLE: metal
+          B9_DPR: 2
+          B9_KEEP: 40
+      - name: What a frame costs, pace by pace
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
         run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/cost.ts whole e2e/output/b9-cost/rays.txt
         env:
           B9_ANGLE: metal
-          B9_TRY: '[{"at":0},{"at":1},{"at":2},{"at":3},{"at":5}]'
-          B9_VIEWS: above,close,low,side,under
+          B9_TRY: '[{"at":0},{"at":1},{"at":3},{"at":4}]'
+          B9_VIEWS: above,low,under
       - name: Keep the times and the pictures
         if: always()
         uses: actions/upload-artifact@v4
