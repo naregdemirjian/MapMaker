@@ -1,10 +1,11 @@
 // Step L2's checks in the app: maps made larger and smaller by the user's own controls, everything on them compared by
 // program, and pictures.
-//   node l2.mjs <app folder (holds dist/)> <projects folder> <port> <out folder> steps|far|town|region|uses
+//   node l2.mjs <app folder (holds dist/)> <projects folder> <port> <out folder> steps|far|town|region|uses|kinds
 // `steps`: a town and a house on a hilltop on a 6 × 4 km map: a side dragged, each side in turn, smaller, past the
 // first size and back; after each the height under every thing and every thing itself, Undo and Redo. `far`: the same with
 // ten times the first size. `town`: the same map grown to 60 × 40 km, the width first and then the height, from afar and near. `region`: a 500 × 350 km region grown to 900 × 630. `uses`: on a grown
 // map a brush over the old edge, a remembered fill changed, a guide, a linked map, the sheet, a layered drawing and picture.
+// `kinds`: new ground as sea; and a map without the record of how its land was made (as every map kept from before).
 import { launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync, statSync } from 'node:fs';
@@ -132,6 +133,16 @@ try {
     if (!region) { await see(0, 0, 5.4); await jpeg(`${what}-1b-the-old-map-as-before`); await see(-100, 100, 1.6); await jpeg(`${what}-1c-the-town-near`); }
     await see(region ? 200000 : 2400, region ? 100000 : 1500, region ? 330 : 14); await jpeg(`${what}-2-nearer`);
     await see(region ? 250000 : 3000, region ? 60000 : 300, region ? 60 : 2.2); await jpeg(`${what}-3-at-the-old-edge`);
+  } else if (what === 'kinds') {
+    await newMap('town', 'Out to sea', 6, 4, { recipe: 'mountains', seed: 7, relief: 160 }); await page.keyboard.press('v');
+    await id('flat-new-sea').click(); await type(14, 10); await wait(page, 1500); console.log('as sea:', JSON.stringify(await map()));
+    await see(0, 0, 14000 / 1130); await off(); await jpeg('kinds-1-new-ground-as-sea');
+    await page.evaluate(() => window.__mapmaker.store.openGallery()); await wait(page, 400);
+    await newMap('region', 'No record', 60, 42, { recipe: 'valley', seed: 5, relief: 700 }); await page.keyboard.press('v');
+    await page.evaluate(() => { const m = window.__mapmaker, s = m.store, F = m.bench.flat, { maker: _, ...ground } = F.flatOf(s.world.get('map_space', s.spaceId)).ground; s.execute((w) => F.setFlat(w, s.spaceId, { ground }, 'No record')); }); await saved();
+    await see(0, 0, 120000 / 1130); await off(); await jpeg('kinds-2-without-a-record-before');
+    await id('flat-new-same').click(); await type(120, 84); await wait(page, 1500); console.log('without a record:', JSON.stringify(await map()));
+    await see(0, 0, 120000 / 1130); await off(); await jpeg('kinds-3-without-a-record-after');
   } else {
     await newMap('town', 'Grown', 6, 4, { recipe: 'mountains', seed: 7, relief: 160 });
     // Before it grows: a remembered fill, a guide, a map linked to this one.
