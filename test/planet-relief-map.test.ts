@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { reliefMapOf, reliefAt, reliefBase, reliefDetail, encodeRelief, decodeRelief, reliefCellMetres, groundAt, groundBase, spreadColours, rasterAt, RELIEF_FILE_VERSION } from '../src/planet/detail/relief-map.ts';
+import { reliefMapOf, reliefAt, reliefBase, reliefDetail, encodeRelief, decodeRelief, reliefCellMetres, groundAt, groundBase, spreadColours, climateAtSea, SHORE_KM, rasterAt, RELIEF_FILE_VERSION } from '../src/planet/detail/relief-map.ts';
 import { T, faceCells, faceDir, cellA, cellB, dirOf } from '../src/planet/detail/cube.ts';
 import { RELIEF } from '../src/planet/detail/relief.ts';
 
@@ -117,6 +117,28 @@ test('the ground on the map (D279): read from its land alone at coasts; the whol
   let grains = 0;
   for (let k = 0; k < g.width * g.height; k += 7) if (g.data[k] > 200) { grains++; assert.deepEqual([grained.colour![4 * k], grained.colour![4 * k + 1], grained.colour![4 * k + 2]], LAND.map((v) => v + 10)); }
   assert.ok(grains > 100);
+});
+
+test('far from its shores the sea has the colours land there would have by its climate (D4036): the land and the alpha as they were, no hard edge', () => {
+  const W = 360, H = 180, LAND = [100, 150, 50], CLIMATE = [200, 180, 120], px = new Uint8Array(4 * W * H), isLand = (k: number) => k % W < 40 && Math.floor(k / W) > 60 && Math.floor(k / W) < 120;
+  for (let k = 0; k < W * H; k++) px.set([...LAND, k % 256], 4 * k);
+  const cover = { width: 8, height: 4, pixels: new Uint8Array(4 * 8 * 4).map((_, k) => [...CLIMATE, 7][k % 4]) }, KM = 40;
+  // (A small world: a degree of 40 km, so that the way from the shore's colour to the climate's is some four dots.)
+  climateAtSea(px, isLand, { width: W, height: H, west: -180, north: 90, dLon: 1, dLat: 1 }, (KM * 180) / Math.PI, cover, true);
+  const at = (i: number, j: number) => [...px.subarray(4 * (j * W + i), 4 * (j * W + i) + 3)];
+  for (let k = 0; k < W * H; k++) { assert.equal(px[4 * k + 3], k % 256); if (isLand(k)) assert.deepEqual([...px.subarray(4 * k, 4 * k + 3)], LAND); }
+  assert.deepEqual(at(200, 90), CLIMATE, 'far out');
+  // (Across the picture's seam too: the land's west shore is at its left edge.)
+  for (const side of [(d: number) => 39 + d, (d: number) => (360 - d) % 360]) {
+    let was = LAND[0];
+    for (let d = 1; d <= Math.ceil(SHORE_KM[1] / KM) + 1; d++) { const v = at(side(d), 90)[0]; assert.ok(v >= was && v - was < 60, `${d} dots out: ${v} after ${was}`); was = v; }
+    assert.equal(was, CLIMATE[0]);
+    assert.ok(at(side(1), 90)[0] < 115, 'by the shore the land\'s own');
+  }
+  // A picture with no land in it at all: the climate's everywhere (it had no colour).
+  const open = new Uint8Array(4 * 20 * 10);
+  climateAtSea(open, () => false, { width: 20, height: 10, west: 10, north: 10, dLon: 0.05, dLat: 0.05 }, 6371, cover, false);
+  for (let k = 0; k < 200; k++) assert.deepEqual([...open.subarray(4 * k, 4 * k + 3)], CLIMATE);
 });
 
 test('the relief\'s file: read back as it was kept; another layout read as none kept; High\'s with the heights its water is worked out from (D284)', async () => {
