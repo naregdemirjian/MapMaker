@@ -62,6 +62,8 @@ w.laid = async (): Promise<boolean> => { free = true; for (const t0 = real(); re
 w.many = (): unknown => { const r = (view as any).galaxy.now, e = (view as any).wish.eye; return { rest: r.resting.stars.many, moving: r.moving.stars.many, deep: r.resting.deep, few: r.moving.deep, px: e.distance / e.focal }; };
 w.now = () => ({ clock, state: view.state });
 w.VIEW = (): View6 => view;
+/** What a frame of a moving view is asked for, for a camera: nothing is drawn. */
+w.caught = (c: Cam): unknown => { const was = Live6.prototype.frame; let got: unknown = null; Live6.prototype.frame = function (r, w) { got = { r, ...w }; return []; }; try { clock += 400; seen(); at = [c[0] + 0.01, ...c.slice(1)] as unknown as Cam; clock += 16; seen(); at = c; clock += 16; seen(); } finally { Live6.prototype.frame = was; } return got; };
 /** The card waited for: a picture of one pixel asked back. */
 let one: { tex: WebGLTexture; fb: WebGLFramebuffer; to: Uint8Array } | null = null;
 const away = (ask: boolean): void => {
