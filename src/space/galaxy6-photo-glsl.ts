@@ -141,7 +141,7 @@ export const SHARES = 16;
  * cell): fainter ones would not show before it, and the haze keeps their light. u_sooner: bins for twice the light, one
  * over the light from which on, how many at most.
  */
-const SOONER = `
+export const SOONER = `
 uniform vec3 u_sooner;
 float sooner(vec4 l) { return min(u_sooner.x * log2(max((l.x + l.y + l.w) * u_sooner.y, 1.0)), u_sooner.z); }
 `;

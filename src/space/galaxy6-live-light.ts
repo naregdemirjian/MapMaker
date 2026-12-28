@@ -6,7 +6,7 @@
 import { THREADS } from './galaxy6-lifted.ts';
 import { changed, KNOTS, NOUGHT } from './galaxy6-live-glsl.ts';
 import { WISPS } from './galaxy6-wisps.ts';
-import { PHOTO_HEAD, RAYS_FS, SPACE } from './galaxy6-photo-glsl.ts';
+import { PHOTO_HEAD, RAYS_FS, SHARES, SOONER, SPACE } from './galaxy6-photo-glsl.ts';
 
 /** Steps so many times as long as a picture's at rest. */
 export const LONGER: readonly [string, string] = ['return min(min(n / (abs(dz) + 0.05), 2.0), 0.1 + 6.0 * max(abs(e) - 0.25, 0.0));', 'return min(min(u_long * n / (abs(dz) + 0.05), 2.0), u_long * 0.1 + 6.0 * max(abs(e) - 0.25, 0.0));'];
@@ -43,17 +43,40 @@ const BARE = `Sheet made(vec2 p, float h) {
   return Sheet(0.0, b.x, b.y, 0.0, b.x, b.y AND(0.0, 0.0));
 }
 Sheet dusty(vec2 p, float h) {`;
+/** Seven places on a ray's way (as KNOTS has four), at so many heights over the plane and under it: by how much of its smooth light it has met at each, that light is known all along it. */
+const PLACES = `
+const float HIGH = 0.5;
+void places(vec3 o, vec3 d, out vec4 one, out vec3 two) {
+  float a = max(dot(d.xy, d.xy), 1e-3), c = -dot(o.xy, d.xy) / a; vec2 p = o.xy + c * d.xy, ends = c + sqrt(max(361.0 - dot(p, p), 1.0) / a) * vec2(-1.0, 1.0);
+  float z = (d.z < 0.0 ? -1.0 : 1.0) * max(abs(d.z), 1e-4), w = min(1.0 / abs(z), (ends.y - ends.x) / (2.0 * HIGH)), at = -o.z / z; float up = min(abs(d.z) * 16.0, 1.0); for (int i = 0; i < 2; i++) at = (up * plane(o.xy + clamp(at, ends.x, ends.y) * d.xy) - o.z) / z; at = clamp(at, ends.x + HIGH * w, ends.y - HIGH * w); one = at + w * vec4(-HIGH, -0.14, -0.045, 0.0); two = at + w * vec3(0.045, 0.14, HIGH);
+}
+`;
+/**
+ * The light that lies in a thin sheet (the young stars', those of middle age, thin hydrogen's), where a ray goes through the plane: its maps are finer than the smooth light's rays stand apart. By how much more or less of it
+ * there is than between these rays (`had`: how bright it is there) it is told sharply.
+ */
+const THIN = `vec3 thin(vec2 p, vec2 way) {
+  if (off(p)) return vec3(0.0); vec3 o = vec3(0.0);
+  for (int k = -1; k < 2; k++) {
+    vec4 l = textureLod(u_light, onMap(p + 1.1 * float(k) * u_deep.x * way), 0.0); vec2 h = textureLod(u_haze, onMap(p + 1.1 * float(k) * u_deep.y * way), 0.0).xy; float few = sooner(l) * ${(SHARES - 1).toFixed(1)} / max(u_sooner.z, 1e-3); int i = min(int(few), ${SHARES - 2});
+    o += l.w * u_aged * mix(u_less[i], u_less[i + 1], few - float(i)) + h.x * u_young + h.y * u_thin;
+  }
+  return o * 0.33333333;
+}
+`, THINLY = (deep = 'uniform vec4 u_deep; '): string => `uniform sampler2D u_light, u_haze; uniform vec3 u_aged, u_young, u_thin, u_less[${SHARES}]; ${deep}${SOONER}${THIN}
+vec3 thinner(vec2 p, vec3 d, float had) { float one = 1.0 / max(abs(d.z), 0.05); vec3 x = thin(p, one * d.xy); return smoothstep(0.2, 0.5, abs(d.z)) * one * x * (1.0 - had / max(dot(x, vec3(1.0 / 3.0)), 0.25 * had + 1e-9)); }
+`;
 /** Where in the dust's layer a step lies (from 0, before it, to 1, behind it), and what light it brings, added up as it is, by that and by its square. */
-const PLACED = (light: string): string => `{ vec3 J = ${light}; float S = 0.70710678 / max(0.5 * (a.s2 + g.s2), 1e-3), c0 = 0.5 - 0.5 * on * area(e2 * S), c1 = 0.5 - 0.5 * on * area(f2 * S); m0 += J; m1 += J * (0.5 * (c0 + c1)); m2 += J * ((c0 * c0 + c0 * c1 + c1 * c1) / 3.0); }`;
+const PLACED = (light: string, of: 'vec3' | 'vec4' = 'vec3'): string => `{ ${of} J = ${light}; float S = 0.70710678 / max(0.5 * (a.s2 + g.s2), 1e-3), c0 = 0.5 - 0.5 * on * area(e2 * S), c1 = 0.5 - 0.5 * on * area(f2 * S); m0 += J; m1 += J * (0.5 * (c0 + c1)); m2 += J * ((c0 * c0 + c0 * c1 + c1 * c1) / 3.0); }`;
 /**
  * The smooth light alone, all the galaxy's but the pink clouds', as if there were no dust: how much of it a ray meets; that by where in the dust's layer it lies (from 0, before it, to 1, behind it: so much of
  * the layer's own dust is before it), and by the square of that.
  */
 export const SMOOTH_FS = changed(RAYS_FS, ['layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;', 'layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_first; layout(location = 2) out vec4 o_second; uniform float u_long;\n' + NOUGHT], ['  float lot = fract(float(h & 0xffffu) / 65536.0 + u_shift);', '  const float lot = 0.5;'], ['Sheet made(vec2 p, float h) {', BARE], LONGER,
-  ['o_light = vec4(0.0); o_through = vec4(1.0);', 'o_light = o_first = o_second = vec4(0.0); vec3 m0 = vec3(0.0), m1 = m0, m2 = m0;'], ['  float b = dot(o, d), c = b * b', '  float on = d.z < 0.0 ? 1.0 : -1.0, b = dot(o, d), c = b * b'],
-  ['    L += W * j;', '    vec3 had = L + Y; L += W * j;'],
-  ['    T = k0; t += ds; p = q;', '    ' + PLACED('L + Y - had') + '\n    T = k0; t += ds; p = q;'],
-  ['  L += T * ((0.5 - b0)', '  vec3 last = L; L += T * ((0.5 - b0)'], ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);', '#ifdef OWN\n  m1 += L - last; m2 += L - last;\n#endif\n  o_light = vec4(L + Y, 1.0); o_first = vec4(m1, 1.0); o_second = vec4(m2, 1.0); if (nought(o_light) || nought(o_first) || nought(o_second)) o_light = o_first = o_second = vec4(0.0);'],
+  ['o_light = vec4(0.0); o_through = vec4(1.0);', 'o_light = o_first = o_second = vec4(0.0); vec4 m0 = vec4(0.0), m1 = m0, m2 = m0;'], ['  float b = dot(o, d), c = b * b', '  float on = d.z < 0.0 ? 1.0 : -1.0, b = dot(o, d), c = b * b'],
+  ['    L += W * j;', '    vec3 had = L + Y, young = Y; L += W * j;'],
+  ['    T = k0; t += ds; p = q;', '    ' + PLACED('vec4(L + Y - had, dot(Y - young, vec3(1.0 / 3.0)))', 'vec4') + '\n    T = k0; t += ds; p = q;'],
+  ['  L += T * ((0.5 - b0)', '  vec3 last = L; L += T * ((0.5 - b0)'], ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);', '#ifdef OWN\n  m1.rgb += L - last; m2.rgb += L - last;\n#endif\n  o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_first = m1; o_second = m2; if (nought(o_light) || nought(o_first) || nought(o_second)) o_light = o_first = o_second = vec4(0.0);'],
 );
 
 /**
@@ -64,7 +87,8 @@ const SEEN = `
 vec3 parts_(vec3 x) { return mix((1.0 - exp(-x)) / max(x, vec3(1e-4)), 1.0 - 0.5 * x, lessThan(x, vec3(1e-3))); }
 // (what is seen of a light spread evenly through the layer; of one about the threads; of one behind it)
 void past(vec3 x, vec3 y, float lies, out vec3 within_, out vec3 about, out vec3 behind) { vec3 a = lies * x, all = max(x + y, 0.0), b = min(x - a, all), t = exp(-max(a + y, 0.0)); within_ = lies * parts_(a) + (1.0 - lies) * t * parts_(b); about = 0.5 * (exp(-a) + t); behind = exp(-all); }
-vec3 seen(vec3 m0, vec3 m1, vec3 m2, vec3 within_, vec3 behind) { vec3 jm = 6.0 * (m1 - m2), jb = 3.0 * m2 - 2.0 * m1; return max(m0 - jm - jb + jm * within_ + jb * behind, 0.0); }
+vec4 grey(vec3 x) { return vec4(x, dot(x, vec3(1.0 / 3.0))); }
+vec4 seen(vec4 m0, vec4 m1, vec4 m2, vec3 within_, vec3 behind) { vec4 jm = 6.0 * (m1 - m2), jb = 3.0 * m2 - 2.0 * m1; return max(m0 - jm - jb + jm * grey(within_) + jb * grey(behind), 0.0); }
 `;
 /**
  * Where the ray of a pixel goes through the dust's layer, and how much dust and glow it meets there: three looks at the finer pieces along its way through them, five at the broad part's wisps, each at a height with
@@ -93,10 +117,10 @@ vec2 finest(vec2 p) { return textureLod(u_gas, onMap(p), 0.0).xw; }
 #define stands(p) wideAt(p).yz
 #endif
 // (the threads' dust and glow, then the broad part's; nought: it goes past all of it); deep: how deep the layer is there; lies: how much of it is before the threads
-vec4 columns(vec2 at, out float deep, out float lies) {
-  vec2 px = at - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = normalize(u_forward * u_focal + v), s = u_target + v * u_scale;
-  float z = 1.0 / (abs(d.z) < 1e-4 ? 1e-4 : d.z), one = abs(z), t = -s.z * z; vec2 p = s.xy + t * d.xy; deep = 1.0; lies = 0.5; for (int i = 0; i < 2; i++) { t = (plane(p) - s.z) * z; p = s.xy + t * d.xy; } if (off(p)) return vec4(0.0);
-  vec4 b = wideAt(p); t = (b.y - s.z) * z; p = s.xy + t * d.xy; vec2 way = one * d.xy, broad = vec2(0.0), more = broad, less = broad; deep = b.z;
+vec4 columns(vec2 at, out float deep, out float lies, out vec2 over, out vec3 d) {
+  vec2 px = at - u_middle; vec3 v = px.x * u_right + px.y * u_up; d = normalize(u_forward * u_focal + v); vec3 s = u_target + v * u_scale;
+  float z = 1.0 / (abs(d.z) < 1e-4 ? 1e-4 : d.z), one = abs(z), t = -s.z * z; vec2 p = s.xy + t * d.xy; deep = 1.0; lies = 0.5; for (int i = 0; i < 2; i++) { t = (plane(p) - s.z) * z; p = s.xy + t * d.xy; } over = p; if (off(p)) return vec4(0.0);
+  vec4 b = wideAt(p); t = (b.y - s.z) * z; over = p = s.xy + t * d.xy; vec2 way = one * d.xy, broad = vec2(0.0), more = broad, less = broad; deep = b.z;
 #ifdef CLOSE
   { float up = d.z < 0.0 ? -1.0 : 1.0; for (int i = -2; i < 3; i++) { float u = i == 0 ? 0.0 : i * i == 1 ? 0.5244 * float(i) : 0.65 * float(i); vec2 q = p + b.z * u * way; broad += textureLod(u_wide, onMap(q), 0.0).xw * wispAt(q, up * u); } broad *= 0.2; }
 #endif
@@ -110,29 +134,55 @@ vec4 columns(vec2 at, out float deep, out float lies) {
 #endif
   }
 }
-// what is seen of the smooth light and of the glowing gas through so much dust
-vec3 faced(vec4 c, float deep, float lies, float high, vec3 m0, vec3 m1, vec3 m2, float slant, out vec3 behind) {
+// what is seen of the smooth light and of the glowing gas through so much dust (and of the young's alone)
+vec4 faced(vec4 c, float deep, float lies, float high, vec4 m0, vec4 m1, vec4 m2, float slant, out vec3 behind) {
   vec3 within_, about; past((c.z + high) * u_dust, c.x * u_dust, lies, within_, about, behind); float dense = 0.395 * max(c.y + c.w, 0.0) * slant / max(deep, 1e-3);
-  return seen(m0, m1, m2, within_, behind) + max(c.y * about + c.w * within_, 0.0) * mix(u_rose, u_salmon, dense / (dense + 25.0));
+  return seen(m0, m1, m2, within_, behind) + grey(max(c.y * about + c.w * within_, 0.0) * mix(u_rose, u_salmon, dense / (dense + 25.0)));
 }
 `;
 /** From above, every pixel: what the few rays saw of the smooth light, through the dust it meets, and the glow. u_few: the place of the first of them, how far apart they are. */
 export const FACE_FS = `${PHOTO_HEAD}
 layout(location = 0) out vec4 o; layout(location = 1) out vec4 o_through; uniform sampler2D u_m0, u_m1, u_m2; uniform vec4 u_few;${COLUMNS(3)}${NOUGHT}
 void main() {
-  vec2 k = ((gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_m0, 0)); float deep, lies; vec4 c = columns(gl_FragCoord.xy, deep, lies); vec3 behind;
-  o = vec4(faced(c, deep, lies, 0.0, textureLod(u_m0, k, 0.0).rgb, textureLod(u_m1, k, 0.0).rgb, textureLod(u_m2, k, 0.0).rgb, abs(u_forward.z), behind), 0.0); o_through = vec4(behind, 1.0); if (nought(o) || nought(o_through)) { o = vec4(textureLod(u_m0, k, 0.0).rgb, 0.0); o_through = vec4(1.0); }
+  vec2 k = ((gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_m0, 0)); float deep, lies; vec2 over; vec3 d; vec4 c = columns(gl_FragCoord.xy, deep, lies, over, d); vec3 behind;
+  o = faced(c, deep, lies, 0.0, textureLod(u_m0, k, 0.0), textureLod(u_m1, k, 0.0), textureLod(u_m2, k, 0.0), abs(u_forward.z), behind); o_through = vec4(behind, 1.0); if (nought(o) || nought(o_through)) { o = textureLod(u_m0, k, 0.0); o_through = vec4(1.0); }
 }`;
 /**
- * From aslant and the side the light is gathered by rays through the dust itself; what they are too far apart to show of the finest dust is told as from above, by what each pixel's ray meets of it at the layer. First what
- * each of the few rays saw more than that tells of it (LESS; its last number: how much of it is told so, u_much at the most, the less the more the two differ); then for every pixel that, read smoothly between them, and
- * what its own dust tells (MORE), but no light far from all the rays' about it.
+ * From the side, and from above where a card has the time, the light is gathered by rays through the dust itself; what they are too far apart to show of the finest dust is told as from above, by what each pixel's ray
+ * meets of it at the layer. First the smooth light's three numbers, from what it is by the seven places (THREE); then what each ray saw more than these tell of it (LESS; its last number: how much of it is told so,
+ * u_much at the most, the less the more the two differ; and how much dust it met over the layer); then for every pixel that, read smoothly between them, and what its own dust tells (MORE), but no light far from all
+ * the rays' about it.
  */
-export const LESS_FS = `${PHOTO_HEAD}
-out vec4 o; uniform sampler2D u_light, u_m0, u_m1, u_m2; uniform float u_much;${COLUMNS(5)}${NOUGHT}
+export const THREE_FS = `${PHOTO_HEAD}
+layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_first; layout(location = 2) out vec4 o_second; uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_scale; uniform mediump sampler2DArray u_lit;
+#define GLOWS
+${SPACE}${PLACES}
 void main() {
-  ivec2 i = ivec2(gl_FragCoord.xy); vec4 l = texelFetch(u_light, i, 0), m = texelFetch(u_m0, i, 0); if (nought(l) || nought(m)) { o = vec4(0.0); return; } float deep, lies; vec3 behind; vec4 c = columns(gl_FragCoord.xy, deep, lies);
-  vec3 f = faced(c, deep, lies, m.a, m.rgb, texelFetch(u_m1, i, 0).rgb, texelFetch(u_m2, i, 0).rgb, abs(u_forward.z), behind), a = min(f, l.rgb) + 1e-5, b = max(f, l.rgb) + 1e-5; float k = min(a.r / b.r, min(a.g / b.g, a.b / b.b)); k *= u_much * k; o = vec4(l.rgb - k * f, k);
+  vec2 px = gl_FragCoord.xy - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = normalize(u_forward * u_focal + v), o = u_target + v * u_scale; ivec2 i = ivec2(gl_FragCoord.xy);
+  vec4 k1; vec3 k2; places(o, d, k1, k2); vec2 p = o.xy + k1.w * d.xy, b = off(p) ? vec2(0.0, 0.1) :
+#ifdef CLOSE
+    textureLod(u_wide, onMap(p), 0.0).yz * u_unit;
+#else
+    textureLod(u_gas, onMap(p), 0.0).yz * u_unit;
+#endif
+#ifdef OWN
+  { float f = flareAt(p), l = level(p); b = vec2(l + (b.x - l) * f + bent(p), b.y * f); }
+#endif
+  float on = d.z < 0.0 ? 1.0 : -1.0, s = 0.70710678 / max(b.y, 1e-3), had = 0.0, thin = 0.0, at[7] = float[7](k1.x, k1.y, k1.z, k1.w, k2.x, k2.y, k2.z); vec4 all = texelFetch(u_lit, ivec3(i, 7), 0), l = vec4(0.0); o_light = all; o_first = o_second = vec4(0.0);
+  for (int k = 0; k < 8; k++) { float c = k < 7 ? 0.5 - 0.5 * on * area((o.z + at[k] * d.z - b.x) * s) : 1.0; vec4 now = k < 7 ? texelFetch(u_lit, ivec3(i, k), 0) : all; if (k == 0) { thin = now.a; now.a = 0.0; } vec4 j = now - l; o_first += j * (0.5 * (had + c)); o_second += j * ((had * had + had * c + c * c) / 3.0); had = c; l = now; }
+  o_second.a = thin;
+}`;
+/** What a pixel's own ray meets of the dust and of the thin light, by the formula (k: where it lies among the smooth light's rays). */
+const TELLS = `${COLUMNS(5)}${THINLY()}uniform sampler2D u_m0, u_m1, u_m2;
+vec3 tells(vec4 c, float deep, float lies, float high, vec2 over, vec3 d, vec2 k) {
+  vec4 a = textureLod(u_m0, k, 0.0), b = textureLod(u_m1, k, 0.0), g = textureLod(u_m2, k, 0.0); vec3 behind, x = thinner(over, d, g.a); a.rgb += x; b.rgb += 0.5 * x; g.rgb += x / 3.0; return faced(c, deep, lies, high, a, b, g, abs(u_forward.z), behind).rgb;
+}
+`;
+export const LESS_FS = `${PHOTO_HEAD}
+layout(location = 0) out vec4 o; layout(location = 1) out vec4 o_high; uniform sampler2D u_rays, u_through; uniform vec4 u_lay; uniform float u_much;${TELLS}${NOUGHT}
+void main() {
+  ivec2 i = ivec2(gl_FragCoord.xy); vec2 k = gl_FragCoord.xy * u_lay.xy + u_lay.zw; vec4 l = texelFetch(u_rays, i, 0); float deep, lies, all = texelFetch(u_through, i, 0).a; vec2 over; vec3 d; vec4 c = columns(gl_FragCoord.xy, deep, lies, over, d); o_high = vec4(max(all - c.x - c.z, 0.0));
+  vec3 f = tells(c, deep, lies, o_high.x, over, d, k), a = min(f, l.rgb) + 1e-5, b = max(f, l.rgb) + 1e-5; float much = min(a.r / b.r, min(a.g / b.g, a.b / b.b)); much *= u_much; o = vec4(l.rgb - much * f, much); if (nought(o) || nought(o_high)) { o = vec4(l.rgb, 0.0); o_high = vec4(0.0); }
 }`;
 /** (Catmull and Rom's curve through four by four of them, by five looks.) */
 const SMOOTHLY = `
@@ -143,11 +193,12 @@ vec4 smoothly(sampler2D from, vec2 y) {
 }
 `;
 export const MORE_FS = `${PHOTO_HEAD}
-out vec4 o; uniform sampler2D u_light, u_less, u_m0, u_m1, u_m2; uniform vec4 u_few;${COLUMNS(5)}${SMOOTHLY}${NOUGHT}
+out vec4 o; uniform sampler2D u_rays, u_told, u_high; uniform vec4 u_few, u_lay;${TELLS}${SMOOTHLY}${NOUGHT}
 void main() {
-  vec2 y = (gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5, k = y / vec2(textureSize(u_m0, 0)); vec4 m = textureLod(u_m0, k, 0.0); float deep, lies; vec3 behind; vec4 c = columns(gl_FragCoord.xy, deep, lies);
-  ivec2 n = textureSize(u_light, 0) - 1, i = ivec2(floor(y - 0.5)); vec3 a = vec3(1e6), b = vec3(0.0); for (int q = 0; q < 4; q++) { vec3 l = texelFetch(u_light, clamp(i + ivec2(q & 1, q >> 1), ivec2(0), n), 0).rgb; a = min(a, l); b = max(b, l); }
-  vec4 l = smoothly(u_less, y); o = vec4(clamp(l.rgb + clamp(l.a, 0.0, 1.0) * faced(c, deep, lies, m.a, m.rgb, textureLod(u_m1, k, 0.0).rgb, textureLod(u_m2, k, 0.0).rgb, abs(u_forward.z), behind), 0.5 * a, 1.6 * b), 0.0); if (nought(o)) o = vec4(a, 0.0);
+  vec2 y = (gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5, n = vec2(textureSize(u_rays, 0)), k = y * u_lay.xy + u_lay.zw; float deep, lies; vec2 over; vec3 d; vec4 c = columns(gl_FragCoord.xy, deep, lies, over, d);
+  ivec2 i = ivec2(floor(y - 0.5)); vec4 a = vec4(1e6), b = vec4(0.0); for (int q = 0; q < 4; q++) { vec4 l = texelFetch(u_rays, clamp(i + ivec2(q & 1, q >> 1), ivec2(0), ivec2(n) - 1), 0); a = min(a, l); b = max(b, l); }
+  vec4 l = smoothly(u_told, y); vec3 f = tells(c, deep, lies, textureLod(u_high, y / n, 0.0).x, over, d, k);
+  o = vec4(clamp(l.rgb + clamp(l.a, 0.0, 1.0) * f, 0.5 * a.rgb, 1.6 * b.rgb), 0.5 * (a.a + b.a)); if (nought(o)) o = a;
 }`;
 /** The light of the few rays alone, read smoothly between them. */
 export const BETWEEN_FS = `${PHOTO_HEAD}
@@ -171,15 +222,79 @@ void main() {
 const SHEET = 'struct Sheet { float c, z, s, c2, z2, s2;';
 export const THREADED: readonly [string, string] = [SHEET, `#ifdef THREADS\n${THREADS}#endif\n${SHEET}`];
 export const THREADILY: readonly [string, string] = ['rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));', '\n#ifdef THREADS\n    rho += threads(p, q - p, ds, t, over, A, B, fract(lot + 0.618034 * float(n)));\n#else\n    rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));\n#endif\n'];
+/** The part of a program's text from here on up to there. */
+const cut = (src: string, from: string, to: string): string => { const i = src.indexOf(from), j = src.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`galaxy, moving view: not in its program: ${from.slice(0, 70)}`); return src.slice(i, j); };
+/** The smooth light alone, as if there were no dust, but for the heart's: how much of it a ray has met by each of the seven places, and in all (eight pictures one on another). */
+export const LIT_FS = changed(RAYS_FS, ['layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;', `layout(location = 0) out vec4 o_lit[8]; uniform float u_long;\n${NOUGHT}`], ['void main() {\n  o_light = vec4(0.0);', `${PLACES}${THIN}void main() {\n  o_light = vec4(0.0);`], ['  float lot = fract(float(h & 0xffffu) / 65536.0 + u_shift);', '  const float lot = 0.5;'], ['Sheet made(vec2 p, float h) {', BARE], LONGER, ['float cusp(vec3 p, vec3 q) {', 'float cusp(vec3 p, vec3 q) { return 0.0; }\nfloat cusp_(vec3 p, vec3 q) {'], ['    rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));\n', ''],
+  ['  o_light = vec4(0.0); o_through = vec4(1.0);', '  vec4 o_light = vec4(0.0);'], ['  float b = dot(o, d), c = b * b', `  ${Array.from({ length: 8 }, (_, i) => `o_lit[${i}] = `).join('')}o_light;\n  float b = dot(o, d), c = b * b`],
+  ['  vec3 T = vec3(1.0), Y = vec3(0.0),', '  vec4 one; vec3 two; places(o, d, one, two); mat4 A1 = mat4(0.0); mat3x4 A2 = mat3x4(0.0);\n  vec3 T = vec3(1.0), Y = vec3(0.0),'], ['    L += W * j;', '    vec3 had = L + Y, young = Y; L += W * j;'],
+  ['    T = k0; t += ds; p = q;', '    { vec4 J = vec4(L + Y - had, dot(Y - young, vec3(1.0 / 3.0))); A1 += outerProduct(J, clamp((one - t) / ds, 0.0, 1.0)); A2 += outerProduct(J, clamp((two - t) / ds, 0.0, 1.0)); } T = k0; t += ds; p = q;'],
+  ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);', `  vec4 all = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); if (nought(all) || nought(A1[0] + A1[1]) || nought(A1[2] + A1[3]) || nought(A2[0] + A2[1]) || nought(A2[2])) return;\n  ${[0, 1, 2, 3].map((i) => `o_lit[${i}] = A1[${i}];`).join(' ')} ${[0, 1, 2].map((i) => `o_lit[${i + 4}] = A2[${i}];`).join(' ')} o_lit[7] = all; { vec2 x = o.xy + one.w * d.xy; o_lit[0].a = dot(thin(x, d.xy / max(abs(d.z), 0.05)), vec3(1.0 / 3.0)); if (nought(o_lit[0])) o_lit[0].a = 0.0; }`]);
 /**
- * (Apple's cards bring no number for a step of the raised gas now and then, D3031: it is left out, or a patch about that ray would be black.)
- * From the side: a ray's light (its last number: all the dust on its way), what is left of the light behind it all, how much dust it had met by four places (KNOTS); and the smooth light as SMOOTH_FS tells it (its last
- * number: the dust above the layer). It goes as a picture's at rest does, but begins with every ray and in every frame alike, and reads the finer pieces from the flat map.
+ * From the side: a ray through the dust alone, many of them, close to one another: step by step as one at rest goes, the smooth light looked up between the few of LIT_FS (u_lay: where among them a pixel lies). Its light (its last
+ * number: all the dust on its way), what is left of the light behind it all, how much dust it had met by four places (KNOTS). u_pixel: how wide a pixel of the view is.
  */
-export const LOW_FS = (flat: boolean): string => changed(RAYS_FS, ['layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;', `layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through; layout(location = 2) out vec4 o_before; layout(location = 3) out vec4 o_m0; layout(location = 4) out vec4 o_m1; layout(location = 5) out vec4 o_m2; uniform float u_long;\n${NOUGHT}${KNOTS}`],
-  ['o_light = vec4(0.0); o_through = vec4(1.0);', 'o_light = vec4(0.0); o_through = vec4(1.0); vec4 before = vec4(0.0); o_before = o_m0 = o_m1 = o_m2 = before; vec3 m0 = vec3(0.0), m1 = m0, m2 = m0; float high = 0.0;'], ['  for (int n = 0; n < MOST; n++) {', '  float on = d.z < 0.0 ? 1.0 : -1.0; vec2 ends; vec4 four = knots(o, d, ends);\n  for (int n = 0; n < MOST; n++) {'],
-  ['    L += W * j;', '    vec3 had = L + Y; L += W * j;'],
-  ['    T = k0; t += ds; p = q;', `    before += rho * clamp(four - t, 0.0, ds); ${PLACED('(L + Y - had) / max(0.5 * (T + k0), 1e-3)')} T = k0; t += ds; p = q;`], ['  L += T * ((0.5 - b0)', '  vec3 last = L; L += T * ((0.5 - b0)'],
-  ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0)));', '#ifdef OWN\n  { vec3 J = (L - last) / max(T, 1e-3); m0 += J; m1 += J; m2 += J; }\n#endif\n  Y += max(P, 0.0); o_before = before; o_light = vec4(L + Y, tau); o_m0 = vec4(m0, high); o_m1 = vec4(m1, 1.0); o_m2 = vec4(m2, 1.0);\n  if (nought(o_light) || nought(before) || nought(o_m0) || nought(o_m1) || nought(o_m2)) { o_light = o_before = o_m0 = o_m1 = o_m2 = vec4(0.0); o_through = vec4(1.0); }'],
-  THREADED, LONGER, [THREADILY[0], `float bare = rho;${THREADILY[1]}if (nought(vec4(rho))) rho = bare; high += (rho - bare) * ds;`],
-  ['  float lot = fract(float(h & 0xffffu) / 65536.0 + u_shift);', '  const float lot = 0.5;'], ...(flat ? FLATLY : []));
+export const VEIL_FS = (flat: boolean): string => changed(`${PHOTO_HEAD}
+layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through; layout(location = 2) out vec4 o_before;
+uniform vec2 u_middle, u_picture; uniform vec3 u_right, u_up, u_forward, u_target, u_dust, u_heart, u_rose, u_salmon; uniform float u_focal, u_scale, u_long, u_pixel; uniform vec4 u_old, u_deep, u_lay; uniform mediump sampler2DArray u_lit;
+#define GLOWS
+${SPACE}${cut(RAYS_FS, '#ifdef TINTED\n// (D3023)', '// the mean of the stars\' law of height')}${NOUGHT}${KNOTS}${PLACES}${THINLY('')}
+#ifdef OWN
+uniform float u_slab;
+#endif
+vec4 grey(vec3 x) { return vec4(x, dot(x, vec3(1.0 / 3.0))); }
+void main() {
+  vec2 px = gl_FragCoord.xy - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = u_forward * u_focal + v, o = u_target + v * u_scale; float far = length(d); d /= far;
+  vec2 lay = gl_FragCoord.xy * u_lay.xy + u_lay.zw;
+#define lit(i) textureLod(u_lit, vec3(lay, float(i)), 0.0)
+  vec4 all = lit(7); o_light = all; o_through = vec4(1.0, 1.0, 1.0, 0.0); o_before = vec4(0.0);
+  float b = dot(o, d), c = b * b - dot(o, o) + 484.0; if (c <= 0.0) return;
+  float t = max(-b - sqrt(c), -far * u_scale), t1 = -b + sqrt(c);
+#ifdef OWN
+  float slab = u_slab;
+#elif defined(LIFTED)
+  const float slab = UP_TO;
+#else
+  const float slab = 1.2;
+#endif
+  if (abs(d.z) > 1e-6) { vec2 q = (vec2(slab, -slab) - o.z) / d.z; t = max(t, min(q.x, q.y)); t1 = min(t1, max(q.x, q.y)); }          // only the slab in which there is dust
+  // the light all along the ray, and the heart's, which stands at one place of it
+  vec4 k1; vec3 k2; places(o, d, k1, k2); vec4 c0 = lit(0); float had = c0.a; c0.a = 0.0; vec4 c1 = lit(1), c2 = lit(2), c3 = lit(3), c4 = lit(4), c5 = lit(5), c6 = lit(6); mat4 D1 = mat4(c1 - c0, c2 - c1, c3 - c2, c4 - c3); mat2x4 D2 = mat2x4(c5 - c4, c6 - c5); vec4 n1 = 1.0 / max(vec4(k1.yzw, k2.x) - k1, 1e-3); vec2 n2 = 1.0 / max(k2.yz - k2.xy, 1e-3);
+  vec3 eo = vec3(o.xy, o.z / 0.75), ed = vec3(d.xy, d.z / 0.75); float el = length(ed), te = -dot(eo, ed) / (el * el), ef = dot(eo, eo) - te * te * el * el; bool heart = ef < 16.0 * u_old.w * u_old.w; vec4 es = u_old.w * vec4(1.0, 0.3333, 0.1111, 0.037), ew = es * es + 0.2 * u_pixel * u_pixel, eh = vec4(0.675, 0.225, 0.075, 0.025) * exp(-0.5 * ef / ew) / (4.712389 * ew * el), en = 0.70710678 * el / sqrt(ew);
+  if (t >= t1) { if (heart) o_light.rgb += dot(eh, vec4(1.0)) * u_heart; return; }
+  vec3 thinly = thinner(o.xy + k1.w * d.xy, d, had) / max(all.a, 1e-9);
+#ifdef TINTED
+  thinly *= tinted(o.xy + k1.w * d.xy, 0.0, 1.0);
+#endif
+  mat4 M = mat4(1.0); M[3] = vec4(thinly, 1.0 + dot(thinly, vec3(1.0 / 3.0))); all = M * all; c0 = M * c0; c6 = M * c6; D1 = M * D1; D2[0] = M * D2[0]; D2[1] = M * D2[1]; o_light = all;
+  vec4 r1 = clamp((t - k1) * n1, 0.0, 1.0), x1 = 0.5 * area((t - te) * en); vec2 r2 = clamp((t - k2.xy) * n2, 0.0, 1.0); vec4 L = c0 + D1 * r1 + D2 * r2; if (heart) L.rgb += dot(eh, 0.5 + x1) * u_heart;
+  const float lot = 0.5; vec3 T = vec3(1.0), P = vec3(0.0), p = o + t * d; float tau = 0.0, w = plane(p.xy); vec4 before = vec4(0.0); vec2 ends; vec4 four = knots(o, d, ends); Sheet a = sheet(p.xy, p.z); float e = p.z - a.z, e2 = p.z - a.z2;
+#ifdef LIFTED
+  vec2 over = within(o, d);
+#endif
+#ifdef CLOSE
+  vec2 al = along(d.z);
+#endif
+  for (int n = 0; n < 160; n++) {
+    float ds = min(min(stride(a, e, e2, d.z), 0.25 * length(vec3(p.xy, p.z / 0.75)) + 0.03), t1 - t + 1e-3);
+#if defined(OWN) && defined(LIFTED)
+    if (t < over.y && t + ds > over.x) ds = min(ds, 0.5);
+#endif
+    vec3 q = p + ds * d, m = 0.5 * (p + q); Sheet g = sheet(q.xy, q.z); float wq = plane(q.xy), f = q.z - g.z, f2 = q.z - g.z2, A = p.z - w, B = q.z - wq;
+#ifdef OWN
+    float fl = flareAt(m.xy);
+#else
+    const float fl = 1.0;
+#endif
+${changed(cut(RAYS_FS, '    float s = 0.5 * (a.s + g.s); vec4 u = bell(', '    tau += rho * ds;'), ['vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, fl * u_deep.xyz));', 'vec4 u = vec4(bell(e, f, s));'], [THREADILY[0], `float bare = rho;${THREADILY[1]}if (nought(vec4(rho))) rho = bare;`])}
+    tau += rho * ds; before += rho * clamp(four - t, 0.0, ds); vec3 k0 = exp(-max(tau, 0.0) * u_dust), W = 0.5 * (T + k0); t += ds; vec4 r = clamp((t - k1) * n1, 0.0, 1.0); vec2 r_ = clamp((t - k2.xy) * n2, 0.0, 1.0); L += grey(W) * (D1 * (r - r1) + D2 * (r_ - r2)); r1 = r; r2 = r_;
+    if (heart) { vec4 x = 0.5 * area((t - te) * en); L.rgb += W * dot(eh, x - x1) * u_heart; x1 = x; }
+#ifdef TINTED
+    W *= tinted(m.xy, A * B <= 0.0 ? 0.0 : min(abs(A), abs(B)), fl * u_old.x);
+#endif
+    float dense = 0.395 * max(G, 0.0) / max(0.5 * (a.s2 + g.s2), 1e-3); P += ds * W * pink * mix(u_rose, u_salmon, dense / (dense + 25.0));
+    T = k0; p = q; w = wq; a = g; e = f; e2 = f2; if (t >= t1 || max(T.r, T.g) < 1e-4) break;
+  }
+  L += grey(T) * (all - c6 + D1 * (1.0 - r1) + D2 * (1.0 - r2)); if (heart) L.rgb += T * dot(eh, 0.5 - x1) * u_heart; L += grey(max(P, 0.0));
+  if (nought(L) || nought(vec4(T, tau)) || nought(before)) return; o_light = L; o_through = vec4(T, tau); o_before = before;
+}`, THREADED, LONGER, ...(flat ? FLATLY : []));
