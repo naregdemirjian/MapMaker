@@ -10,7 +10,7 @@ import { coarseField, surfaceField } from './flat-surface.ts';
 import { keptHeightAt } from './flat-grown.ts';
 import type { LandMaker, MadeLand } from './flat-more-land.ts';
 import { fbm, ridged } from './flat-noise.ts';
-import { beginFit, endFit, FIT_BRUSHES, fitHold, fitReach, fitTo, type CellBox, type Fit, type FitBrush } from './flat-fit.ts';
+import { beginFit, endFit, FIT_BRUSHES, FIT_ONLY, fitHold, fitReach, fitTo, type CellBox, type Fit, type FitBrush } from './flat-fit.ts';
 export { noise, fbm } from './flat-noise.ts';
 
 /** The heights of a flat map: `cols` × `rows` cells of `cell` metres, row 0 along the top (north) edge. */
@@ -330,13 +330,15 @@ export function heightAt(hs: Heights, x: number, y: number): number {
 
 // ------------------------------------------------------------------------------------------------ sculpting
 
-export type GroundBrush = 'land' | 'sea' | 'ridge' | 'hills' | 'raise' | 'lower' | 'smooth' | 'flatten' | 'roughen' | 'terrace';
+export type GroundBrush = 'land' | 'sea' | 'ridge' | 'hills' | 'valley' | 'plain' | 'raise' | 'lower' | 'smooth' | 'flatten' | 'roughen' | 'terrace';
 export const GROUND_BRUSHES: Array<{ id: GroundBrush; name: string; hint: string }> = [
   // (D8007, D8008) Brushes that build land along the stroke.
   { id: 'land', name: 'Land', hint: 'Paint land: it rises from the sea along your stroke, with hills and a shore that fit the land around' },
   { id: 'sea', name: 'Sea', hint: 'Paint sea: it comes in along your stroke, over the low land first, and the shore follows the land around' },
   { id: 'ridge', name: 'Mountain range', hint: 'Draw its line: a range rises along it, its crest as high as Height, its spurs running out into the land around' },
   { id: 'hills', name: 'Hills', hint: 'Paint hills: they rise along your stroke and run out into the land around' },
+  { id: 'valley', name: 'Valley', hint: 'Draw its line: a valley is cut along it, its floor falling to the lower end, its sides the land beside it' },
+  { id: 'plain', name: 'Plain', hint: 'Paint a plain: hills under your stroke sink towards the land\'s own level, and it runs out softly' },
   { id: 'raise', name: 'Raise', hint: 'Raise the ground under the brush' },
   { id: 'lower', name: 'Lower', hint: 'Lower the ground under the brush' },
   { id: 'smooth', name: 'Smooth', hint: 'Even out bumps and hollows' },
@@ -394,7 +396,7 @@ export function beginStroke(world: World, spaceId: string, o: StrokeAsk, near?: 
   shown = null;
   const hs = heightsOf(world, spaceId);
   if (!hs) return null;
-  const f0 = flatOf(world.get('map_space', spaceId)), sea = f0?.ground?.sea ?? 0, kind = o.fit && FIT_BRUSHES.includes(o.brush) ? (o.brush as FitBrush) : null;
+  const f0 = flatOf(world.get('map_space', spaceId)), sea = f0?.ground?.sea ?? 0, kind = (o.fit && FIT_BRUSHES.includes(o.brush)) || FIT_ONLY.includes(o.brush) ? (o.brush as FitBrush) : null;
   // (Its hills as large as those of the land around: by the size of the map the land was made at, D8064.)
   const made = f0?.ground?.made, long = made ? Math.max(...made) / hs.cell : Math.max(hs.cols, hs.rows);
   // (D8058) A stroke that fits the land around: the same land on the map's cells and on finer ones (`at`: the window's place).
@@ -526,7 +528,7 @@ export function commitStroke(world: World, spaceId: string, st: GroundStroke, wa
     const box: [number, number, number, number] = [Math.max(0, Math.floor(cx - rc)), Math.max(0, Math.floor(cy - rc)), Math.min(hs.cols - 1, Math.ceil(cx + rc)), Math.min(hs.rows - 1, Math.ceil(cy + rc))];
     if (box[0] <= box[2] && box[1] <= box[3]) { for (let r = box[1]; r <= box[3]; r++) for (let c = box[0]; c <= box[2]; c++) st.W[r * hs.cols + c] += fall(Math.hypot(c - cx, r - cy) / rc); strokeHeights(st, box); st.box = box; }
   }
-  const name = o.brush === 'land' ? 'Paint land' : o.brush === 'sea' ? 'Paint sea' : o.brush === 'ridge' ? 'Build a mountain range' : o.brush === 'hills' ? 'Build hills' : `${o.brush[0].toUpperCase()}${o.brush.slice(1)} the ground`;
+  const name = o.brush === 'land' ? 'Paint land' : o.brush === 'sea' ? 'Paint sea' : o.brush === 'ridge' ? 'Build a mountain range' : o.brush === 'hills' ? 'Build hills' : o.brush === 'valley' ? 'Cut a valley' : o.brush === 'plain' ? 'Make a plain' : `${o.brush[0].toUpperCase()}${o.brush.slice(1)} the ground`;
   if (!st.box) return run(world, 'Sculpt the ground', () => undefined);
   if (st.fit) st.box = over(st.box, endFit(st.fit));
   return run(world, st.fine ? name : `${name}${fromText(o.from)}`, (tx) => writeStroke(tx, spaceId, st, waters));
@@ -545,7 +547,7 @@ export function writeStroke(tx: Tx, spaceId: string, st: GroundStroke, waters: r
   // (D8017) Where a wide brush levels, smooths or paints land or sea, the finer heights under it go with the old shape.
   if ((o.from ?? null) === null && fades(o.brush)) fadeFine(tx, spaceId, st, st.hs, 1, 0, 0);
 }
-const fades = (b: GroundBrush): boolean => b === 'land' || b === 'sea' || b === 'flatten' || b === 'smooth' || b === 'terrace';
+const fades = (b: GroundBrush): boolean => b === 'land' || b === 'sea' || b === 'valley' || b === 'plain' || b === 'flatten' || b === 'smooth' || b === 'terrace';
 function putFine(tx: Tx, spaceId: string, f: number, i: number, j: number, d: Float32Array): void {
   const sid = fineSpace(spaceId, f);
   if (d.some((v) => v !== 0)) put(tx, sid, i, j, d);

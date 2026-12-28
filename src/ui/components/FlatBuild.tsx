@@ -12,7 +12,7 @@ import { indexOfMap, indexCsv } from '../../domain/flat-index.ts';
 import { openEditIn, EDITABLE } from '../linked.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
 import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, contourIntervalOf, hasGroundTiles, groundYears, groundYearGone, waterMisfits, fitGroundToWater, FIT_ROUGH } from '../../domain/flat-ground.ts';
-import { FIT_BRUSHES, roughMetres } from '../../domain/flat-fit.ts';
+import { FIT_BRUSHES, FIT_ONLY, roughMetres } from '../../domain/flat-fit.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
@@ -481,6 +481,7 @@ function WaterFit({ spaceId }: { spaceId: string }) {
  */
 const FIT_HEIGHT: Partial<Record<FlatToolState['ground']['brush'], [string, string]>> = {
   sea: ['Depth', 'How deep the sea is along your stroke'], land: ['Height', 'How high the hills are'], ridge: ['Height', 'How high the crest stands over the land that was there'], hills: ['Height', 'How high the hills stand over the land that was there'],
+  valley: ['Depth', 'How deep the valley lies under the land beside it, where that is high'], plain: ['Relief left', 'How high the hills left on the plain are'],
 };
 function FitNumbers({ f, gb, set }: { f: FlatSettings; gb: ReturnType<typeof groundBrushNow>; set: (patch: Partial<FlatToolState['ground']>) => void }) {
   const s = useStore();
@@ -559,7 +560,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       {paints && !fits && <label className="inline" title="Small bays and points along the edge of your stroke (0: exactly as drawn)">Roughness <input type="range" min={0} max={1} step={0.05} value={t.rough ?? 0.3} onChange={(e) => set({ rough: Number(e.target.value) })} data-testid="ground-rough" /></label>}
       {!fits && (t.brush === 'ridge' || t.brush === 'hills') && <label className="inline" title="Ridges and valleys of the software's own along your line (0: a plain smooth rise)">Detail <input type="range" min={0} max={1} step={0.05} value={t.detail ?? 0.7} onChange={(e) => set({ detail: Number(e.target.value) })} data-testid="ground-detail" /></label>}
       {!fits && (t.brush === 'ridge' || t.brush === 'hills') && <button className="small" onClick={() => set({ seed: 1 + Math.floor(Math.random() * 99999) })} title="Other ridges and valleys for the next stroke" data-testid="ground-brush-seed">Another shape</button>}
-      {FIT_BRUSHES.includes(t.brush) && <FitSwitch on={fits} set={set} />}
+      {FIT_BRUSHES.includes(t.brush) && !FIT_ONLY.includes(t.brush) && <FitSwitch on={fits} set={set} />}
     </>}
     <SeaLevels g={g} spaceId={spaceId} />
     <GroundYears spaceId={spaceId} now={now} from={from} />

@@ -1,4 +1,4 @@
-// The last stroke of a brush that fits (Land, Sea; D8072: Range, Hills) stays live (step L1, D8061): its roughness, its height or depth and its lot form it
+// The last stroke of a brush that fits (Land, Sea; D8072, D8073: Range, Hills, Valley, Plain) stays live (step L1, D8061): its roughness, its height or depth and its lot form it
 // again, from the ground as it was before it, until the next stroke or another tool. Nothing of this is saved with the
 // project: a form is ground like any other, one step of Undo each. What is kept here, for this visit, is the stroke
 // (the ground it began on and its way) and the rows of ground its forms left, so that after Undo and Redo it is known
@@ -20,7 +20,7 @@ export interface KeptStroke {
 }
 const askOf = (st: GroundStroke): FormAsk => { const { height, rough, seed } = st.fit!.o; return { height, rough, seed }; };
 /** What a stroke of each brush made, for the step's name. */
-const FORMED: Record<FitBrush, string> = { land: 'painted land', sea: 'painted sea', ridge: 'mountain range', hills: 'hills' };
+const FORMED: Record<FitBrush, string> = { land: 'painted land', sea: 'painted sea', ridge: 'mountain range', hills: 'hills', valley: 'valley', plain: 'plain' };
 /** How many forms are told apart after Undo (their rows are kept in memory). */
 const FORMS = 24;
 

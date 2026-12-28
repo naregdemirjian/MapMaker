@@ -5,7 +5,7 @@ import type { Question } from '../domain/flat-find.ts';
 import type { LotsAsk } from '../domain/flat-divide.ts';
 import type { BuildStep } from '../domain/flat.ts';
 import type { GroundBrush, GroundRecipe } from '../domain/flat-ground.ts';
-import { FIT_BRUSHES } from '../domain/flat-fit.ts';
+import { FIT_BRUSHES, FIT_ONLY } from '../domain/flat-fit.ts';
 import { brushFor, niceStep } from '../domain/flat.ts';
 import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutNumbers } from '../domain/flat-layout.ts';
 import { REPEAT_DEFAULTS, type RepeatAsk } from '../domain/flat-repeat.ts';
@@ -125,9 +125,9 @@ export function homeStep(step: BuildStep): BuildStep {
 }
 
 /** (D8072) How high the fitted brushes open, beside what a stroke of Raise adds on a map of the size; those not named here open as Land and Sea do. */
-const OWN_HEIGHT: Partial<Record<GroundBrush, number>> = { ridge: 4, hills: 1.6 };
+const OWN_HEIGHT: Partial<Record<GroundBrush, number>> = { ridge: 4, hills: 1.6, valley: 1.5, plain: 0.2 };
 /** Whether the ground's brush fits what it makes to the land around. */
-export const groundFits = (g: Pick<FlatToolState['ground'], 'brush' | 'fit'>): boolean => FIT_BRUSHES.includes(g.brush) && g.fit !== false;
+export const groundFits = (g: Pick<FlatToolState['ground'], 'brush' | 'fit'>): boolean => FIT_BRUSHES.includes(g.brush) && (g.fit !== false || FIT_ONLY.includes(g.brush));
 /** Whose own height a number typed now is (`strengthOf`). */
 export const heightOf = (g: Pick<FlatToolState['ground'], 'brush' | 'fit'>): string => (groundFits(g) && OWN_HEIGHT[g.brush] ? g.brush : '');
 /** (D8063) What a view shows: its width and height in metres, the metres of a pixel, and the box of the plan it lies on (west, south, east, north). */

@@ -108,7 +108,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   sizes beside it. Code: `src/domain/flat-size.ts`, `flat-grown.ts`, `flat-more-land.ts` (pure),
   `src/ui/flat-size-tool.ts`, `src/ui/components/FlatSize.tsx`; tests `test/flat-size.test.ts`,
   `test/flat-more-land.test.ts`; pictures `trials/L2/`, made by `kit/l2.mjs`. **Faults seen, not mended**: the list at
-  the end of D8064 to D8069. **Next in the plan's order**: L3, Range, Hills, Valley, Plain, the lake brush and the river.
+  the end of D8064 to D8069. **Step L3 (more land and water), being built, 28 December** (D8070 to D8075). **In the app
+  and tested**: a river that finds its way downhill (no diagonals, joins, ends at sea, lake, river or edge), Mountain range
+  and Hills that fit the land around, Valley and Plain as new brushes, each with its last stroke live and one Undo. Code:
+  `src/domain/flat-river.ts`, `flat-forms.ts` (pure); tests `test/flat-river.test.ts`, `test/flat-forms.test.ts`; `kit/l3.mjs`.
+  **Next**: the lake brush, then the step's last checks (kept maps, speed, pictures) and its join.
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
   warning and cannot be opened again** (the project is read as one text; the edge is about 10.9 million plain

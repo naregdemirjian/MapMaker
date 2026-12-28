@@ -73,7 +73,7 @@ try {
   } else {
     await step('ground'); await id('ground-mode-brush').click(); await shot('0-before-painting');
     const S = { range: [[-0.62, 0.3], [-0.4, 0.38], [-0.18, 0.28], [0.05, 0.34]], hills: [[0.3, 0.36], [0.45, 0.22], [0.62, 0.3], [0.5, 0.42]], valley: [[-0.75, -0.02], [-0.45, -0.12], [-0.2, -0.05], [0.02, -0.16]], plain: [[0.25, -0.2], [0.45, -0.3], [0.62, -0.18], [0.4, -0.12]], lake: [[-0.55, -0.42], [-0.35, -0.48], [-0.25, -0.4]] };
-    const R = { range: 0.085, hills: 0.085, valley: 0.04, plain: 0.11, lake: 0.06 };
+    const R = { range: 0.085, hills: 0.085, valley: 0.055, plain: 0.11, lake: 0.06 };
     for (const b of what.split(',')) {
       await home(); await id('ground-brush').selectOption(b === 'range' ? 'ridge' : b); await wait(page, 200); await type('ground-size', Math.round(R[b] * U));
       const pts = S[b].map(([x, y]) => [x * U, y * U]); await paint(b, pts, 12);
