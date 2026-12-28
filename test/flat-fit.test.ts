@@ -296,6 +296,9 @@ test('the brush opens at a size that fits what is seen; a size or a strength of 
   assert.deepEqual([at(100), at(50), at(25)], [[5000, 50], [2000, 50], [1000, 20]]);
   assert.equal(at(0.5)[0], 200);
   for (const km of [400, 200, 90, 40, 15, 8]) { const ring = at(km)[0] / seen(km).mpp; assert.ok(ring > 40 && ring < 180, `a ring of ${ring} pixels at ${km} km`); }
+  // Land and Sea open lower where the map's strength is rounded up far (22 m to 50 m on a map of 6 km).
+  const town = { width: 6000, height: 4000 }, whole6 = groundBrushNow(g, town);
+  assert.deepEqual([whole6.radius, whole6.strength, groundBrushNow({ ...g, brush: 'land' }, town).strength, groundBrushNow({ ...g, brush: 'land', fit: false }, town).strength, groundBrushNow({ ...g, brush: 'sea' }, f).strength], [200, 50, 20, 50, 200]);
   // The user's size: there where it was set, and on while its ring can be used; then one that fits, and theirs again.
   const mine = { radius: 9000, sizedFor: '500000x350000', sizedAt: seen(500).mpp };
   assert.deepEqual([at(500, mine)[0], at(100, mine)[0], at(20, mine)[0], at(500, mine)[0]], [9000, 9000, 1000, 9000]);
