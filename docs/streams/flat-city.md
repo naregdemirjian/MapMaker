@@ -52,6 +52,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   city) started in its own session** (brief `briefs/T5-changing-a-built-city.md`, decisions D8045 to D8049). After L3:
   T4 (the ground made fit), beside T5 (decisions from D8080).
 
+- **28 December 2026, 18:45 UTC**: L3 (more land and water) judged from its pictures and accepted: the land track's three
+  steps are done. **Step T4 (the ground under a city) started in its own session** beside T5 (brief
+  `briefs/T4-the-ground-under-a-city.md`, decisions D8080 to D8085). Left after these two: T7, a settlement from a template.
 - **Towns track**: step T1 (the builder) built on 28 December (D8030 to D8032). **In the app**: Fill's panel
   has "On the land": the area is built by the town builder on the real ground (main streets found over the
   ground, quarters each from its own seed, five patterns: grid, rings and spokes, closes, tangled, along the
@@ -130,8 +133,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   warning and cannot be opened again** (the project is read as one text; the edge is about 10.9 million plain
   houses).
 - **Faults found on 28 December, not mended** (each belongs to a step of the plan; sooner if the user says):
-  a project of about 11 million buildings cannot be reopened; the downhill river runs straight diagonals through
-  lakes and off the map.
+  a project of about 11 million buildings cannot be reopened (since T6 a build stops short of that and says so). The
+  size change that slid the land and the downhill river's diagonals are mended (L2, L3).
 - Open besides: textures of woods, rock and water; valleys carved by water in a built range; city maps' own
   overhaul; the four other colour themes and city maps not yet looked at with the new drawing. The user has not
   yet seen the result in their own app.
