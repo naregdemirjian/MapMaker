@@ -55,6 +55,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - **28 December 2026, 18:45 UTC**: L3 (more land and water) judged from its pictures and accepted: the land track's three
   steps are done. **Step T4 (the ground under a city) started in its own session** beside T5 (brief
   `briefs/T4-the-ground-under-a-city.md`, decisions D8080 to D8085). Left after these two: T7, a settlement from a template.
+- **28 December 2026, 20:09 UTC**: T4 (the ground under a city) judged from its pictures and accepted. **Step T7 (a whole
+  city from a template), the plan's last, started in its own session** beside T5 (brief
+  `briefs/T7-a-city-from-a-template.md`, decisions D8086 to D8090).
+- **On Windows 15 of 3,030 tests fail** (a build started by mistake on 06ed8626, 28 December): files still held open when a
+  test tidies up, line ends, and two tests of ours that start a shell script (`flat-linked.test.ts`). No fault of the app
+  was seen in them, but the installer is not made while they fail. To mend before the next Windows version.
 - **Towns track**: step T1 (the builder) built on 28 December (D8030 to D8032). **In the app**: Fill's panel
   has "On the land": the area is built by the town builder on the real ground (main streets found over the
   ground, quarters each from its own seed, five patterns: grid, rings and spokes, closes, tangled, along the
