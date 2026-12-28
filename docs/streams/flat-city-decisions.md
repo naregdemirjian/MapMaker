@@ -495,9 +495,8 @@ quarter, a few blocks; `all-four.jpg`); how they were made: `kit/t1.mjs`.
 0.07 to 0.13 s after its outline, kept in 0.5 s (the plan's mark: a square kilometre in about 4 s). All four parts:
 no building on water, in a street or in another, no loose street end (the same checks in the tests, on seven
 ways and patterns). One Undo took the last part back whole (7,288 → 6,971 things) and Redo brought it again. The
-towers part built again with another try: the other 6,133 things identical (compared by sum). `npm test` 2,955 of
-2,955 before the last taking in, the flat maps' 237 tests and `e2e/city-maps.e2e.ts` (12 of 12 steps) after it;
-type check and build clean.
+towers part built again with another try: the other 6,133 things identical (compared by sum). On the joined code: type
+check and build clean, `npm test` 2,958 of 2,958, `e2e/city-maps.e2e.ts` 12 of 12 steps.
 
 **Faults seen, not mended.**
 - On this hilly ground much of the net is over its kind's limit (towers: 16 of 34 km, the steepest 12 %; rings:
@@ -508,7 +507,8 @@ type check and build clean.
   only along a shared main street. Join points use the part's own block lengths: a neighbour with another way has
   other points.
 - A part's side streets stop at its outline in open land, as stubs for the next part.
-- Own main streets wander a little (the ground's 20 m cells) and meet the outline at any angle.
+- Own main streets wander a little (the ground's 20 m cells) and meet the outline at any angle; where one
+  wanders, a side street can run beside it for a stretch, a few metres apart (seen in `slabs-grid-1-whole.jpg`).
 - Steps (paths) appear inside a towers grid where a block's street is too steep: odd there.
 - Rows wall to wall leave a small gap at a sharp bend (a house that would overlap is left out).
 - Not built: the wall, gates and square of the old-town recipes on the land; villages (houses first); landmarks
