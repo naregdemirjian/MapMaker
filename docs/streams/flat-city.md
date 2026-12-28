@@ -38,7 +38,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   named before, because usage is short and the mark is "good enough". The other track runs on the second model.
   **If usage ends, carry on from the two bullets below.**
 
-- **Towns track**: step T1 (the builder) started on 28 December; nothing built yet.
+- **Towns track**: step T1 (the builder), 28 December, under way (D8030). **Works** (Node, not yet in the app):
+  `src/domain/flat-net.ts` (`netOf`: junctions, stretches, blocks from lines) and `src/domain/flat-town.ts`
+  (`buildTown`: main streets by cheapest ways, quarters each from its own seed, five patterns (grid, rings and
+  spokes, closes, tangled, along the slope), buildings along the blocks' true sides by Fill's nine recipes;
+  2 km² in under 0.1 s). **Half done**: tests for the builder; a few houses overlap at sharp bends. **Next**:
+  the door in the app (Fill's "on the land" with a street preview), remembered as a part, pictures in
+  `docs/research/flat-maps/land-and-towns/trials/T1/`, the checks, decision entries D8030 on.
 
 - **Look and land track**: step T3 (the look) started on 28 December; nothing built yet.
 
