@@ -6,7 +6,8 @@ import type { Thing } from '../domain/flat.ts';
 import type { FlatPalette, PlanXform } from './flat-draw.ts';
 import { bboxOf, type BBox } from '../domain/flat-things.ts';
 import { buildingClass, heightOf, type BuildingClass } from '../domain/flat-kinds.ts';
-import { BUILT_N } from '../domain/flat-built.ts';
+import { BUILT_CELL, BUILT_N } from '../domain/flat-built.ts';
+import type { TonedPart } from '../domain/flat-town-tone.ts';
 import type { ChunkFar } from '../domain/flat-chunks.ts';
 import { footOf, guessHeight, insetBy, insideOf, lotOf, roofFormOf, sweepOf, townRoof, type Foot, type RoofForm, type TownLook, type TownRoof } from '../domain/flat-town-look.ts';
 import type { Roof } from '../domain/flat-close.ts';
@@ -40,6 +41,8 @@ export interface TownStyle {
   edge: string; shade: string; shadeAlpha: number;
   /** From far: hardly built, built, closely and high built. */
   built: [string, string, string];
+  /** (D8089) Whether a city's parts have their tones from far: in the town's own colours; a look of one colour stays of one colour. */
+  tones: boolean;
 }
 const styles = new Map<string, TownStyle>();
 /** The town's colours in a look: its own where the look has the app's building colour, else made from the colours the user set. */
@@ -51,15 +54,15 @@ export function townStyle(pal: FlatPalette, look: TownLook): TownStyle {
   if (look === 'plan') {
     const house = dark ? mix(B, P, 0.25) : mix(B, '#ffffff', 0.5);
     s = { key, plan: true, dark, ridge: [house], flat: [mix(house, pal.ink, 0.07)], shed: [mix(house, dark ? '#8a94a0' : '#b9bfc6', 0.45)], mark: mix(pal.landmark, P, dark ? 0.1 : 0.35), edge: mix(pal.buildingEdge, P, 0.1), shade: '#000000', shadeAlpha: 0,
-      built: [mix(house, land, 0.45), house, mix(house, pal.buildingEdge, 0.45)] };
+      built: [mix(house, land, 0.45), house, mix(house, pal.buildingEdge, 0.45)], tones: false };
   } else if (B === '#8f7b69' && !dark) {
     s = { key, plan: false, dark, ridge: ['#ad7d66', '#a08573', '#94897f', '#a5745f'], flat: ['#c6bba9', '#b7b5b0', '#ccb698', '#a7b2b6', '#c1a48f', '#adaba6'], shed: ['#b7babb', '#a9b0b3', '#c0bbb2'], mark: '#7d7f86', edge: 'rgba(52,38,30,0.72)', shade: '#272634', shadeAlpha: 0.32,
-      built: ['#d3c7b3', '#ae9a85', '#857d76'] };
+      built: ['#d3c7b3', '#ae9a85', '#857d76'], tones: true };
   } else {
     // (A look with a building colour of its own: every family is that colour, warmer, plainer, paler.)
     const pale = dark ? mix(B, '#ffffff', 0.12) : mix(B, P, 0.42);
     s = { key, plan: false, dark, ridge: [B, mix(B, '#a8552f', 0.16), mix(B, '#77736f', 0.22), mix(B, pal.ink, 0.08)], flat: [pale, mix(pale, '#8a8884', 0.18), mix(pale, B, 0.22), mix(pale, pal.ink, 0.06)], shed: [mix(pale, '#8d9599', 0.35), mix(pale, '#8d9599', 0.2)], mark: pal.landmark, edge: mix(pal.buildingEdge, dark ? P : '#000000', dark ? 0.35 : 0.15), shade: dark ? '#000000' : '#272634', shadeAlpha: dark ? 0.45 : 0.3,
-      built: [mix(B, land, 0.5), mix(B, land, 0.12), mix(B, dark ? '#ffffff' : '#000000', dark ? 0.28 : 0.3)] };
+      built: [mix(B, land, 0.5), mix(B, land, 0.12), mix(B, dark ? '#ffffff' : '#000000', dark ? 0.28 : 0.3)], tones: false };
   }
   if (styles.size > 200) styles.clear();
   styles.set(key, s);
@@ -386,6 +389,21 @@ export function builtField(km: number, most: number): BuiltField & { pool: numbe
   const all = km * BUILT_N, pool = Math.max(1, Math.ceil(all / most)), n = Math.round(all / pool), margin = 3;
   return { n, margin, pool, v: new Float32Array((n + 2 * margin) ** 2) };
 }
+/** (D8089) The tones of a city's parts over a field, a cell a pixel (128: none), north up; null where no part lies. */
+export function toneField(f: BuiltField & { pool: number }, box: readonly number[], parts: readonly TonedPart[]): Uint8ClampedArray | null {
+  const w = f.n + 2 * f.margin, m = f.pool * BUILT_CELL, x0 = box[0] - f.margin * m, y1 = box[3] + f.margin * m, x1 = x0 + w * m, y0 = y1 - w * m;
+  const here = parts.filter((p) => p.box[0] < x1 && p.box[2] > x0 && p.box[1] < y1 && p.box[3] > y0);
+  if (!here.length) return null;
+  const g = new OffscreenCanvas(w, w).getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D | null;
+  if (!g) return null;
+  g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, w, w);
+  for (const { tone, rings } of here) {
+    g.beginPath();
+    for (const r of rings) { for (let i = 0; i < r.length; i += 2) { const px = (r[i] - x0) / m, py = (y1 - r[i + 1]) / m; if (i) g.lineTo(px, py); else g.moveTo(px, py); } g.closePath(); }
+    g.fillStyle = `rgb(${tone.map((v) => 128 + v).join()})`; g.fill('evenodd');
+  }
+  return g.getImageData(0, 0, w, w).data;
+}
 /** A square's picture put in its place in the field: `i`, `j` squares east and north of the box's south-west corner. */
 export function layField(f: BuiltField & { pool: number }, cells: Uint8Array, i: number, j: number, weight = 1): void {
   const w = f.n + 2 * f.margin, k = weight / (15 * f.pool * f.pool), x0 = i * BUILT_N, y0 = j * BUILT_N;
@@ -415,18 +433,19 @@ function softened(v: Float32Array, w: number, times: number): Float32Array {
  * The town's tint on a picture of `px` pixels a side: `area` 0 for blocks (each cell by itself, streets left as gaps),
  * 1 for the built-up area (gaps closed). Nearer in it is the blocks, further out the area.
  */
-export function drawBuilt(c: CanvasRenderingContext2D, f: BuiltField, st: TownStyle, px: number, area: number): void {
+export function drawBuilt(c: CanvasRenderingContext2D, f: BuiltField, st: TownStyle, px: number, area: number, o: { /** From version 2 of the drawing: as thick between blocks and area as at either (before, half see-through there). */ whole?: boolean; tones?: Uint8ClampedArray | null } = {}): void {
   const w = f.n + 2 * f.margin, soft = area > 0 ? softened(f.v, w, 2) : f.v;
   const cv = new OffscreenCanvas(w, w), g = cv.getContext('2d') as unknown as CanvasRenderingContext2D | null;
   if (!g) return;
-  const img = g.createImageData(w, w), d = img.data, [A, B, C] = st.built.map(rgbOf);
+  const img = g.createImageData(w, w), d = img.data, [A, B, C] = st.built.map(rgbOf), tones = o.tones;
   const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
   for (let r = 0; r < w; r++) for (let q = 0; q < w; q++) {
     const v0 = f.v[r * w + q], vs = soft[r * w + q], v = v0 + (vs - v0) * area;
-    const alpha = Math.max(ease(v / 0.26) * (1 - area), ease((vs - 0.012) / 0.06) * area) * 0.94;
+    const b0 = ease(v / 0.26) * (1 - area), b1 = ease((vs - 0.012) / 0.06) * area, alpha = (o.whole ? b0 + b1 : Math.max(b0, b1)) * 0.94;
     if (alpha <= 0.004) continue;
-    const t = Math.min(1, v / (0.62 - 0.2 * area)), [p, s, u] = t < 0.45 ? [A, B, t / 0.45] : [B, C, (t - 0.45) / 0.55], o = ((w - 1 - r) * w + q) * 4;
-    d[o] = p[0] + (s[0] - p[0]) * u; d[o + 1] = p[1] + (s[1] - p[1]) * u; d[o + 2] = p[2] + (s[2] - p[2]) * u; d[o + 3] = alpha * 255;
+    const t = Math.min(1, v / (0.62 - 0.2 * area)), [p, s, u] = t < 0.45 ? [A, B, t / 0.45] : [B, C, (t - 0.45) / 0.55], to = ((w - 1 - r) * w + q) * 4;
+    d[to] = p[0] + (s[0] - p[0]) * u; d[to + 1] = p[1] + (s[1] - p[1]) * u; d[to + 2] = p[2] + (s[2] - p[2]) * u; d[to + 3] = alpha * 255;
+    if (tones) for (let k = 0; k < 3; k++) d[to + k] += tones[to + k] - 128;
   }
   g.putImageData(img, 0, 0);
   const k = px / f.n;

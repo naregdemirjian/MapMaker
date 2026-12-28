@@ -113,17 +113,18 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `kit/t5.mjs` (each change by the user's own actions), `t5-great.mjs`, `t5-straight.mts`, `t5-hooks.mts`,
   `t5-larger.mts`; pictures `trials/T5/`. **Faults seen, not mended**: under "Left" in D8045 to D8049 (no street along a
   new park's edge; T-ends between two ways; small stubs of main roads at the outline).
-- **Templates of cities (T7)** (28 December, D8086 to D8090), under way. **In the app**: "From a template" in the Town
+- **Templates of cities (T7)** (28 December, D8086 to D8089), built. **In the app**: "From a template" in the Town
   tool, beside Brush and Pen while no city is in hand: eight templates (modern: round a centre, port, grid, several
   centres, along a river; old: village, port town, hill town). Click a place, or drag from its middle: a whole city is
   proposed there on the user's land, as a plan like any other (named parts, ways, main roads, a centre); its width can be
   typed, "Another one" gives another, Esc takes it away, Enter builds it. A city of several centres, 40 km across:
-  5 actions, 90 s to 1.65 million buildings. **"Save this city as a template"** (the city's menu): the user's own, first in
+  5 actions, a minute or so to some 2 million buildings. **"Save this city as a template"** (the city's menu): the user's own, first in
   the same list; laid out again it is turned so that the water lies on the side it did, at any size. Code
   `src/domain/flat-town-template.ts` (the plan, pure), `flat-town-own.ts` (the user's own), `src/ui/flat-template-tool.ts`
   (the hand), `src/ui/components/FlatTownTemplate.tsx` (the panel); tests `flat-town-template.test.ts`,
-  `flat-town-own.test.ts`; scripts `kit/t7-node.mts` (many plans on one sheet), `kit/t7.mjs` (in the app). **Next**: the
-  checks in the app, the pictures, the joining.
+  `flat-town-own.test.ts`; scripts `kit/t7-node.mts` (many plans on one sheet), `kit/t7.mjs` (in the app). Checked in
+  the app, pictures `trials/T7/`. **From afar each part has the quiet tone of its way of building** (D8089, new maps only:
+  version 2 of the town drawing; `src/domain/flat-town-tone.ts`). **Next**: the joining.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's
