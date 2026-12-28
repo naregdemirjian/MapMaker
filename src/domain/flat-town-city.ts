@@ -25,6 +25,7 @@ import { bornInTown, placesShut, TOWN_AT_ONCE } from './flat-town-hand.ts';
 import type { Paint } from './flat-paint.ts';
 import { easeFirst, groundFor, groundSaid, type Eased, type EaseTask } from './flat-town-ground.ts';
 import { goingOn, offLines } from './flat-town-lines.ts';
+import { closedRings, oldEdge, overEdge, THIN } from './flat-town-grow.ts';
 import { alongHeld, anyKept, Ground, heldGround, heldRoads, isKept, keptFrame, mostly, type KeptMarks } from './flat-town-keep.ts';
 import { bayFor, centrePart, endOn, FRAME, hash, hashNumber, joinFor, lineLen, Lines, mainsKey, markOf, partedOf, runsOf, wishNow, wishOf, type CityLayout, type Town } from './flat-town-plan.ts';
 
@@ -57,9 +58,11 @@ export interface CityAsk {
   laid: CityLaid | null;
 }
 /** A quarter: the ground between main roads. `sides[k]`: the line its side from point k to the next lies on (−1: none). */
-export interface Quarter { id: string; part: string; ring: number[]; sides: number[]; area: number; /** Its shape and the roads round it, as one word; with the wish of its part, what it is built from. */ geo: string; key: string; /** (D8048) It lies in ground no build touches: it stands as it is. */ held?: true }
+export interface Quarter { id: string; part: string; ring: number[]; sides: number[]; area: number; /** Its shape and the roads round it, as one word; with the wish of its part, what it is built from. */ geo: string; key: string; /** (D8048) It lies in ground no build touches: it stands as it is. */ held?: true; /** (D8049) It is old ground of a city painted larger: at most a street laid along the old edge is new to it. */ was?: true }
 /** The name of a main road that stays with held ground while the others are laid anew. */
 const STAYS = 'stays', ALONG = 18;
+/** (D8049) The mark of a short piece that carries an old main road on to the street along the old edge. */
+const CARRIED = 'x';
 export interface CityFrame {
   /** The roads to lay, and those of the city's own on the map that go. */
   roads: Array<{ geom: number[]; cls: string; pk: string }>; goes: string[];
@@ -275,7 +278,7 @@ class Bounds {
     this.outlineAt = new Lines(outlines.map((g) => ({ geom: g })));
     lines.forEach((l, at) => {
       if (!l.main || l.barrier || l.geom.length < 4) return;
-      for (const r of runsOf(l.geom, 6, 0, (x, y) => (inRings(rings, x, y) || this.outlineAt.near(x, y, l.width / 2 + 17) !== null ? 1 : 0))) if (r.said && lineLen(r.geom) > 15) this.add({ geom: r.geom, line: at });
+      for (const r of runsOf(l.geom, 6, 0, (x, y) => (inRings(rings, x, y) || this.outlineAt.near(x, y, l.width / 2 + 17) !== null ? 1 : 0))) if (r.said && lineLen(r.geom) > (l.pk?.startsWith(`m:${CARRIED}:`) ? 1 : 15)) this.add({ geom: r.geom, line: at });
     });
     for (const g of outlines) {
       // (Where a road runs along the edge, that road is the edge.)
@@ -286,6 +289,19 @@ class Bounds {
         if (r.said >= 0) return;
         const geom = r.geom.slice();
         for (const [j, end] of [[k - 1, false], [k + 1, true]] as const) { const on = runs[(j + runs.length) % runs.length].said, i = end ? geom.length - 2 : 0, n = on >= 0 ? this.taken.near(geom[i], geom[i + 1], 60, (q) => q === on) : null; if (n && n.d > 0.05) { if (end) geom.push(n.x, n.y); else geom.unshift(n.x, n.y); } }
+        this.add({ geom, line: edge ? edge(geom) : -1, outline: true });
+      });
+      // (D8049) A street along an old edge and another road are the edge in turn, and do not meet there: closed between them.
+      const old = (k: number) => k >= 0 && lines[this.list[k].line].pk?.startsWith('m:e') === true;
+      runs.forEach((r, k) => {
+        const s = runs[(k + 1) % runs.length], x = r.geom[r.geom.length - 2], y = r.geom[r.geom.length - 1];
+        if (r.said < 0 || s.said < 0 || r.said === s.said || !(old(r.said) || old(s.said))) return;
+        const a = this.taken.near(x, y, 60, (q) => q === r.said), b = this.taken.near(x, y, 60, (q) => q === s.said);
+        if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y) < 1) return;
+        // (They meet somewhere near: a corner.)
+        const other = new Lines([{ geom: this.list[s.said].geom }]);
+        if (runsOf(this.list[r.said].geom, 0.8, 0, (u, v) => (Math.hypot(u - x, v - y) < 70 && other.near(u, v, 1) ? 1 : 0)).some((q) => q.said)) return;
+        const geom = [a.x, a.y, b.x, b.y];
         this.add({ geom, line: edge ? edge(geom) : -1, outline: true });
       });
     }
@@ -354,8 +370,8 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
       const near = o.room ?? 50, least = o.least ?? 90, not = o.not ?? ((x: number, y: number) => (laid !== null && inRings(laid, x, y)) || kept(x, y));
       for (const ring of ask.rings) for (const piece of clipLine(ring, line)) {
         if (lineLen(piece) < 20) continue;
-        // (Beside a line also where another crosses that one.)
-        const beside = (x: number, y: number, ux: number, uy: number) => { const n = taken.near(x, y, near); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : taken.near(x, y, near, undefined, ux, uy)?.line ?? OPEN; };
+        // (Beside a line also where another crosses that one. A street along the old edge runs beside the bare new one.)
+        const real = o.kind === 'e' ? B.road : undefined, beside = (x: number, y: number, ux: number, uy: number) => { const n = taken.near(x, y, near, real); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : taken.near(x, y, near, real, ux, uy)?.line ?? OPEN; };
         const runs = runsOf(piece, 5, 0, (x, y, ux, uy) => (not(x, y) || goneAt?.near(x, y, 6, undefined, ux, uy) ? OUT : OPEN)).flatMap((f) => (f.said === OUT ? [f] : goingOn(runsOf(f.geom, 10, Math.max(60, near), beside), taken, OPEN)));
         runs.forEach((r, k) => {
           if (r.said !== OPEN || lineLen(r.geom) < least) return;
@@ -374,6 +390,12 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
     if (whole && ask.mains !== 'none') {
       // The road along the water: it closes the quarters by the shore, and the main roads end on it.
       if (shore.any) { for (const g of shore.lines(shoreAt)) lay(g, 'road', { least: 200, kind: 'w' }); yield out; }
+    }
+    // (D8049) Painted larger: a street just outside the old edge, so that the quarters behind it stay as they are.
+    const edgeFrom = lines.length, offEdge = (ask.widths.road ?? 8) / 2 + 0.5;
+    if (whole && laid) { for (const e of oldEdge(laid, ask.rings, offEdge)) for (const g of ashore(e)) lay(g, 'road', { room: 24, least: 30, kind: 'e', not: (x, y) => inRings(ask.clear, x, y) || held(x, y) }); yield out; }
+    const edgeTo = lines.length, short = new Set<number>();
+    if (whole && ask.mains !== 'none') {
       // The main roads, the wide ones first.
       const over = overGround(ask, wet);
       for (const ring of ask.rings) {
@@ -399,6 +421,11 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
     const strong = (id: string) => { const s = W(id).recipe.street; return s === 'lane' || s === 'path' ? 0 : s === 'road' || s === 'main' ? 2 : 1; };
     for (const s of seams) for (const g of ashore(s.geom)) lay(g, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', { room, least: 120, kind: 's', not: (x, y) => inRings(ask.clear, x, y) || held(x, y) || !!before?.near(x, y, 1.5 * parted.cell + 12) });
     yield out;
+    // (The old main roads that no new one goes on from end on the street along the old edge, or on the edge as it is now.)
+    if (whole && laid) {
+      const street = new Lines(B.list.filter((b) => b.outline || (b.line >= edgeFrom && b.line < edgeTo))), mine = ask.lines.filter((l) => l.id && l.id !== STAYS && l.main), next = (k: number) => B.list[k].line >= edgeTo;
+      for (const { of, geom } of overEdge(mine, new Lines(closedRings(laid)), street, THIN + 8)) if (!taken.near(geom[0], geom[1], 1, next)) { const line = fresh(geom, of.cls, CARRIED); short.add(line); B.add({ geom, line }); }
+    }
     let net = netOf(B.list, { reach: 1 });
     yield out;
     // What is left too large between them gets main streets of its own (with no main roads asked for: ordinary streets).
@@ -465,12 +492,14 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
     const goes = new Set(out.goes);
     for (const l of ask.lines) if (l.id === STAYS) out.roads.push({ geom: l.geom, cls: l.cls, pk: l.pk! });
     for (const l of ask.lines) if (!(l.id && goes.has(l.id))) out.lines.push(l);
-    for (const [i, list] of [...runs].sort((a, b) => a[0] - b[0])) for (const g of list) if (lineLen(g) > 6) { const geom = g.map(r2), l = lines[i]; out.roads.push({ geom, cls: l.cls, pk: l.pk! }); out.lines.push({ ...l, geom }); }
+    for (const [i, list] of [...runs].sort((a, b) => a[0] - b[0])) for (const g of list) if (lineLen(g) > (short.has(i) ? 1 : 6)) { const geom = g.map(r2), l = lines[i]; out.roads.push({ geom, cls: l.cls, pk: l.pk! }); out.lines.push({ ...l, geom }); }
     yield out;
   }
   // The quarters: the ground between the lines as they stand now; each the part most of it belongs to. The strip
   // between the road along the water and the water is none.
   const B = new Bounds(ask.rings, out.lines, null), net = netOf(B.list, { reach: 1 }), ids = new Set<string>(), found: Quarter[] = [];
+  // (D8049) Whether an outline lies on the ground the city had before it was painted larger, or hardly beyond it.
+  const edgeWas = laid && whole ? new Lines(closedRings(laid)) : null, old = (g: number[]) => { if (!edgeWas) return false; for (let i = 0; i < g.length; i += 2) if (!inRings(laid!, g[i], g[i + 1]) && !edgeWas.near(g[i], g[i + 1], THIN + 6)) return false; return true; };
   yield out;
   let looked = 0;
   for (const b of net.blocks) {
@@ -490,7 +519,7 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
     if (!top || (dry < 0.3 * n && 2 * h <= n)) continue;
     const c = cleaned(b.ring, b.lines.map((l) => B.list[l].line)), mid = ringCentre(c.ring);
     if (c.sides.length < 3) continue;
-    found.push({ id: `${Math.round(mid[0] / 10)}_${Math.round(mid[1] / 10)}`, part: top[0], ring: c.ring, sides: c.sides, area: b.area, geo: '', key: '', ...(2 * h > n ? { held: true } : {}) });
+    found.push({ id: `${Math.round(mid[0] / 10)}_${Math.round(mid[1] / 10)}`, part: top[0], ring: c.ring, sides: c.sides, area: b.area, geo: '', key: '', ...(2 * h > n ? { held: true } : {}), ...(old(c.ring) ? { was: true } : {}) });
   }
   found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : b.area - a.area));
   for (const q of found) {

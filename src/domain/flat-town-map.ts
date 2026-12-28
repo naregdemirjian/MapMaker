@@ -44,7 +44,7 @@ export function townAsk(world: World, spaceId: string, outline: readonly number[
       const k = roadClass(t.props.cls), pk = typeof t.props.pk === 'string' ? t.props.pk : '';
       // (A main street: one the builder laid as such, or a road or main road drawn by hand or by another maker. A
       // side street another part built is none, whatever its kind. A wall, a hedge, a railway may not be crossed.)
-      lines.push({ geom: smoothRoad(t), cls: k.id, width: Number(t.props.width ?? k.width), main: k.style === 'road' && (pk ? pk.startsWith('m:') : k.rank >= 5), barrier: k.style !== 'road' && k.style !== 'dash' });
+      lines.push({ geom: smoothRoad(t), cls: k.id, width: Number(t.props.width ?? k.width), main: k.style === 'road' && (pk ? pk.startsWith('m:') : k.rank >= 5), barrier: k.style !== 'road' && k.style !== 'dash', ...(pk.startsWith('m:') && t.props.fill !== undefined ? { mine: true } : {}) });
     }
   }
   const widths: Record<string, number> = {};
