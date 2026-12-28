@@ -6,22 +6,22 @@ Branch `claude/timeline-story` · decisions in `docs/streams/timeline-story-deci
 
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
-- 22 December 2026: set up, nothing started. The branch starts from the joined copy at D660.
-- 22 December 2026: **the main line works on these files** (the user: "implement all of them"): Plan mode's planned events are in
-  `Timeline.tsx` (D669), and the timeline overhaul (D657 to D659) is built there next, after the workflow (D656). Take in the joined
-  copy before starting anything here, and ask the user which session goes on.
+- 28 December 2026: the story line is a view of the Timeline page again, out of Presentation (D10000), and is seen Fixed or
+  Adapting as one zooms (D10001). Nothing waits. The timeline overhaul (D657 to D659) was built by the main line (D685 to D692).
 
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
 
 - 22 December 2026, the list of areas: "The timeline and also the storyline."
+- 28 December 2026: "Remove it from presentation, and keep it in the timeline page"; two ways to see the story line, a fixed one
+  where everything keeps its size as one zooms, and one that shifts, as now (D10000, D10001). Both done.
 
 ## What is yours
 
 `src/ui/components/Timeline.tsx`, `TimeBar.tsx`, `StoryLine.tsx`, `StoryDesignItems.tsx`, `EventGroups.tsx`,
 `EventTypes.tsx`, `Branches.tsx`, `CompareBar.tsx`, `TakesPart.tsx`; `src/ui/panels/TimelinePanels.tsx`,
-`EventTable.tsx`, `EventOutline.tsx`, `StoryDesign.tsx`; `src/ui/timeline-layout.ts`, `storyline-layout.ts`,
+`EventTable.tsx`, `EventOutline.tsx`, `StoryDesign.tsx`; `src/ui/charts/`, `src/ui/timeline/`; `src/ui/timeline-layout.ts`, `storyline-layout.ts`,
 `story-*.ts`, `events-here.ts`, `event-places.ts`; `src/domain/story*.ts`, `event-*.ts`, `takes-part.ts`;
 `src/temporal-engine/branches.ts`; `test/timeline-layout`, `story*`, `storyline`, `event-*`, `branches`,
 `takes-part`; `docs/research/timeline/`, `storyline/`.
@@ -46,8 +46,6 @@ The tests above; a look at the Timeline page and the story line in the test brow
 
 ## Notes
 
-What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
-
-- In Plan (D666, D669) the canvas is Plan's: `planDown`, `planOver` and `underPlan` in `Timeline.tsx` hand the mouse to
-  `src/ui/plan/time-hand.ts`; `usePlanRows` keeps rows free under the tracks. The tracks' layout must stay the same on both sides.
-- Names' widths: `src/ui/label-width.ts`.
+- The story line's page is called `charts` in the code (D691); on screen it is "Story line", the Timeline page's third view.
+- Fixed: the layout must depend on nothing of the window or the zoom (`fixed` in `StoryLine.tsx`; `story-sheet.ts`): a new thing in
+  the layout that reads `vw`, `vh`, `z` or `store.story.step` breaks it. The browser step "The story line (D691" checks this.

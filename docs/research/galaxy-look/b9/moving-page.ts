@@ -36,10 +36,12 @@ const wait = async (): Promise<void> => { const f = gl.fenceSync(gl.SYNC_GPU_COM
 
 /** A galaxy (none: the Milky Way of new maps), `size` true: as the app makes it. `card`: the way of making a moving view's pictures (galaxy6-view-on.ts, `quick`). */
 w.begin = async (o: Trial | null, size: boolean | 'tiny', width: number, height: number, quick?: number, sky = false, stars = true): Promise<void> => {
-  look = { ...DEFAULT_APPEARANCE, ...(sky ? {} : { background: 0 }), ...(stars ? {} : { stars: 0 }) }; setLook6(size, quick); w.pace = (k: number): void => setLook6(size, -1 - k); W = width; { const l = w.LIVE; if (l) for (const p of PACES as any[]) { if (l.by) p.above = p.side = l.by; if (l.stars) p.stars = l.stars; if (l.scale) p.scale = l.scale; if (l.long) p.long = l.long; } } H = height; g = settings(o); canvas = new OffscreenCanvas(1, 1); gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }) as WebGL2RenderingContext;
+  look = { ...DEFAULT_APPEARANCE, ...(sky ? {} : { background: 0 }), ...(stars ? {} : { stars: 0 }) }; setLook6(size, quick); w.pace = (k: number): void => { setLook6(size, -1 - k); (view as any).pacer.at = k; }; W = width; { const l = w.LIVE; if (l) for (const p of PACES as any[]) { if (l.by) p.above = p.side = l.by; if (l.stars) p.stars = l.stars; if (l.scale) p.scale = l.scale; if (l.long) p.long = l.long; } } H = height; g = settings(o); canvas = new OffscreenCanvas(1, 1); gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }) as WebGL2RenderingContext;
   gl.getExtension('EXT_color_buffer_float'); gl.getExtension('OES_texture_float_linear');
   // (as if on a card: `soft` false, or the pictures at rest would come beside the page, by buffers, by the real clock)
   view = new View6(new Card6(gl), canvas, { allow: () => (free ? 1e4 : given), sent: (parts) => { for (const p of parts) { given = Math.max(given - p.est, 0); spent[p.kind] = (spent[p.kind] ?? 0) + p.units; } }, pump: (f) => { pumps.push(f); }, unit }, false);
+  // (the faint stars are laid for the pace the page itself stands at, which is the coarsest here: it is held at the one asked for, as the light's is)
+  if (quick !== undefined && quick < 0) (view as any).pacer.at = -1 - quick;
 };
 /** The camera at rest there until the finished picture is seen. */
 w.rest = async (c: Cam): Promise<{ rgb: string; ms: number }> => {

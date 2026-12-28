@@ -28,6 +28,26 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   seed and how much detail a cell has; the near pictures work its finer ridges out where looked at). About as much
   work as D8017 again; the maker's detail carried finer, so it touches the rule against made-up detail. Without it
   close-ups are clean but soft except where brushed close in.
+- **28 December 2026, D8021 and D8022: the overhaul of making land and cities is planned, not built; it awaits
+  the user's go and seven decisions** (the order after rounds A and B; the land's small shapes; the future
+  without a kit of the software's own; large sites as templates; a whole city proposed from a template; the first
+  looks; when to start and on which model). **The whole plan in one paper:
+  `docs/research/flat-maps/land-and-towns/BUILD-PLAN.md` (and `.pdf`): 40 steps in 8 rounds** (A land that fits and
+  any size, B the town builder, C ground and water, D depth, F the modern city, G the metropolis, H the future,
+  E more worlds). Beside it: `PLAN.md` (the morning's plan, with the trials), `DESIGN.md` (how the systems are
+  programmed), eight sheets, `trials/`. "Way 3" above is folded into decision 2. **Named beforehand for `max`**
+  (the Effort rule): step A4 (towns drawn by their size on screen) and step B2 (the builder's core). Until 31
+  December 08:00 UTC no new session on the most able model (`docs/STREAMS.md`, "Effort"); the first steps (A1 to
+  A3) may run on the second.
+- **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
+  km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
+  warning and cannot be opened again** (the project is read as one text; the edge is about 10.9 million plain
+  houses).
+- **Faults found on 28 December, not mended** (each belongs to a step of the plan; sooner if the user says):
+  changing a map's size slides the ground under the things and cannot pass the first longer side; a project of
+  about 11 million buildings cannot be reopened; a house drawn near a slanting street becomes a sliver; the bar
+  that appears after each building swallows the next drag and the wheel; the downhill river runs straight
+  diagonals through lakes and off the map.
 - Open besides: textures of woods, rock and water; valleys carved by water in a built range; city maps' own
   overhaul; the four other colour themes and city maps not yet looked at with the new drawing. The user has not
   yet seen the result in their own app.
@@ -62,6 +82,55 @@ In the user's words, added to as they give the tasks.
 - 22 December 2026 (step 9, after the go): "tell me when every part of this is done"
 - 22 December 2026 (asked by the area's parent "Shall the building session carry on and save its work?", after the
   session was stopped from its own window): "Yes"; and in the session's own window: "Carry on"
+
+- 28 December 2026 (D8021; paragraphs run together here): "City making needs massive work, that I need you to plan out
+  first. Get some ideas and plan and design how it will work and how you will build it, because I'm expecting there to
+  be complex systems involved. The problem: It's not only very daunting, but also extremely tedious, and almost
+  downright impossible to make a large scaled city from scratch as it is right now, especially along the terrain. Not
+  only small villages are extremely hard and need manual creation of almost every building, or road, and even then the
+  buildings are all just based on the fucking roads and stuff like that. But even then just on a flat map with no
+  landscape at all. It's almost impossible bro. The region maps and the city maps aren't 2 different map types. They
+  are the same thing but basically just one is zoomed out more for ease sake, but the user can make the map as large
+  as he wants to, and able to extend it further or shrink it further after. And the city needs to be one with the
+  region as well, but sometimes also maybe I'd want to make some areas flat just for the city, but that's also too
+  manual for me and I don't like it. Think of how the city is made, some parts need to just be a bit flattened out in
+  major cities. This is real life we're talking and that is what this should represent. This is also fantasy, remember
+  that. The only thing I could think of right now is a lot of different highly editable templates, or procedurally
+  generated stuff that we can customise, and choose how it is procedurally generated. Like for instance I make a
+  landscape with the sea on the west. And I have a vision of a city in mind, so I kinda draw it, and it generates some
+  parts - and to assist with it I could label some different parts of it and the procedural generation uses that as
+  help. And it generates. And I want one bit of the city, like up in the north, generated somewhat I different way so
+  after the initial generation I could just edit it somehow. Or add onto it. Or even if I don't want to manually draw
+  it. Procedurally generated very smartly, based off a template (that could be editable), and then I edit it after the
+  generation. And edits aren't just sliders, or just brushes, they can be an array of different things for every
+  possibility. And something important for that as well is the actual city, like the buildings, the roads, how they
+  look. That needs to be generated, done so it doesn't just look like its repeating, and the different kinds. And we
+  can change the look of everything easily. So the look of the actual graphics, the building, the art, the aesthetic
+  needs great improvement as well. Especially for procedural generation. And then also ontop of that building the
+  actual landscape itself. The sea is on the west and i might want a bit of a harbour going on. The only way to do
+  that is manually trying to make it all look perfect and fitting into the rest of the map, which might be the hardest
+  part, (making it look like it is part of the original map). Like why can't there just be a tool that looks me use a
+  brush (and there could be several types of brushes or modifiers to brushes to make the brush more realistic), that I
+  just paint on the land, and it almost makes it look like it was originally the coast was starting from there, how I
+  edited it. And this was just an example of my problem I had so you have a think about it. And I don't necessarily
+  mean harbours either, I mean every different thing bro. Like if i just wanted to add a realistic small island to the
+  side, its very hard right now. And I don't just want a button like "add island", it needs to be something like a
+  brush, and more so like that. It needs to be easy making stuff like that, but open for being manual if the user
+  wants it to, but also organised and simple UI, and it just expands if the user wants to go more and more indepth
+  (like more menus, or toggleable "advanced" menus). And the creation should be improved for stuff like lakes, rivers,
+  valleys, plains, mountains, coast lines, etc. For all possibilities, fantasy and real. All this needs to be good for
+  flat maps that are maybe just 1km squared, or even 10,000km squared or more. So yeah. Plan out this extremely
+  important task. The workflow. And everything like that. Don't work on it yet but plan, create ideas, create
+  concepts, do everything to make sure this flat maps overhaul is going to make my flat map making part of the
+  software extremely good to the point that it could even be used by professionals. But remember: At the end of the
+  day, this is for fantasy, and fantasy world building, and not necessarily just medieval but also future, and modern,
+  and everything like that. But it should be treated as a professional software for professionals that is easy to use
+  and creates no friction, and could be as manual as the user wants it to be manual. Go ahead"
+- 28 December 2026, later (D8022): "Ok how about modern cities and all the likes? And massive cities that are as big
+  as the entirety of the tokyo metropolitan area? And of the future? Prove you have planned and designed
+  everything by making it into a quick pdf. Don't worry about stylisation or anything like that. Just
+  instructions, everything planned out. For everythign I said and more. The exact plan to achieve the dream city
+  and landscape map building tool"
 
 ## What is yours
 

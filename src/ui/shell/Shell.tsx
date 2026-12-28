@@ -253,7 +253,7 @@ export function StatusBar() {
           : globeHere ? <><b>Globe view</b> · {scope === 'system' ? 'Your solar system. Double-click a world, or its name, to select it. Drag to go round it, right-drag to move aside, middle-drag for forward and back, scroll to come closer or go out; Space runs its clock. Properties adds to the system and changes it; its worlds are dragged in View › Orbits.' : solarGlobe ? 'A planet of this solar system as a globe in space. Drag to go round it, right-drag to move aside, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to go round it, right-drag to move aside, middle-drag for forward and back, scroll to come closer; Space runs its clock. To draw, choose View › Plain map or Terrain (or take a tool in hand).'}</>
           // (words-8, D685) The Timeline's events: the best tips; the rest on hover.
           : page === 'timeline' && s.timelineAs === 'list' ? <><b>Timeline</b> as a list · <span title={keyWords('A line written without a date has none yet: Ctrl+Enter gives it one. Alt+Up and Alt+Down move the chosen; Shift+Tab takes it out of the one it is in. The arrow keys go from line to line, open and fold. Ctrl+click adds one to the choice, Shift+click takes the run, Ctrl+A all. A click on a column’s name sorts by it.')}>Enter: a new line under the one chosen. Tab: part of the one above. Double-click a cell to change it there. F2: its name.</span></>
-          : page === 'charts' ? <><b>Charts</b> · {chartHint(s.storyTool)}</>
+          : page === 'charts' ? <><b>Story line</b> · {chartHint(s.storyTool)}</>
           : page === 'timeline' ? <><b>Timeline</b> · <span title={keyWords('Drag an event to move it, its ends to retime it, onto another row to put it in that chapter; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all, Esc goes back a step.')}>Double-click an empty place for a new event there. Scroll to come closer: more names, then cards. Esc: back a step.</span></>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
@@ -288,8 +288,8 @@ export function StatusBar() {
 
 /** (D519, storyline-13) What can be done on a chart (the best of it; the rest on hover), or the tip of its tool in hand. */
 function chartHint(tool: string): ReactNode {
-  if (tool === 'note') return 'Note: click on the chart where it goes, then type its words. Esc: put the tool down.';
-  if (tool === 'text') return 'Words: click on the chart where they go, then type them. Esc: put the tool down.';
+  if (tool === 'note') return 'Note: click on the story line where it goes, then type its words. Esc: put the tool down.';
+  if (tool === 'text') return 'Words: click on the story line where they go, then type them. Esc: put the tool down.';
   if (tool === 'link') return 'Line: drag from an event, a picture or a note to another, or anywhere; Shift keeps the tool. Esc: put it down.';
   return <span title={keyWords('Double-click a note or words to type in them. Shift+wheel or a right-drag moves along, Ctrl+wheel up and down. The arrows nudge the thing placed that is chosen; Delete takes it out.')}>Click an event to choose it, an empty place twice for a new one. The wheel zooms; a right-drag moves along.</span>;
 }

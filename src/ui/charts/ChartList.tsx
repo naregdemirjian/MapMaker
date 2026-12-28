@@ -1,5 +1,5 @@
-// (D691) The charts beneath the shots, in the Shots list of every room: each a row with a sketch of its look. A click opens
-// it in Presentation › Charts; its menu is the one its name has there.
+// (D691) The story lines (charts) kept, beneath the Story list on the Timeline page (D10000): each a row with a sketch of its
+// look. A click opens it; its menu is the one its name has there.
 import { useState } from 'react';
 import { renameStory, storiesOf, storySettings, type StorySettings } from '../../domain/story.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
@@ -47,13 +47,13 @@ export function ChartList() {
   const list: Array<{ id: string | null; name: string }> = kept.length ? kept : [{ id: null, name: chartName(w, null) }];
   return (
     <div className="chart-list" data-testid="chart-list">
-      <Section title="Charts" fold="shots:charts" count={list.length} addLabel="Chart" addHint="A chart is a picture of the story to show others. Each keeps its own design" onAdd={() => void newChart()} addTestId="chart-list-new" menu={readyCharts} menuTestId="chart-list-ready">
+      <Section title="Story lines" fold="shots:charts" count={list.length} addLabel="Story line" addHint="Each story line keeps its own lines, look, notes and pictures" onAdd={() => void newChart()} addTestId="chart-list-new" menu={readyCharts} menuTestId="chart-list-ready">
         {list.map((x) => {
           const st = storySettings(w, x.id);
           return (
             <div key={x.id ?? ''} {...asRow} data-looks="" className={`row shot-row ${here && x.id === now ? 'sel' : ''}`} data-testid={`chart-row-${x.name}`}
               onClick={() => openChart(x.id)} onDoubleClick={() => { if (here && x.id) setRenaming(x.id); }} onContextMenu={(e) => openMenu(e, chartItems(x.id), x.name)}
-              title={`${x.name}\n${here ? 'Click to see it; double-click to rename; right-click for more' : 'Click: open it in Presentation; right-click for more'}`}>
+              title={`${x.name}\n${here ? 'Click to see it; double-click to rename; right-click for more' : 'Click: open it; right-click for more'}`}>
               <span className="row-pic chart-pic"><ChartSketch st={styleOf(st)} /></span>
               <span className="row-words">
                 {renaming === x.id && x.id
