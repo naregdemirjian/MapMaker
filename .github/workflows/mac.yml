@@ -47,7 +47,13 @@ jobs:
           B9_CHANGED: 1
           B9_VIEWS: low
           B9_PACES: 2
-          B9_SIZES: 2688x1568,1916x1118,2200x1284
+          B9_SIZES: 1916x1118,1920x1118
+      - name: What each part of a moving frame costs
+        if: ${{ !cancelled() }}
+        timeout-minutes: 9
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/cost.ts whole e2e/output/b9-cost/cost.txt
+        env:
+          B9_ANGLE: metal
       - name: The galaxy moved with the mouse in the app
         timeout-minutes: 9
         run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page above,low,side,close,moved,wheel,shots,studio
