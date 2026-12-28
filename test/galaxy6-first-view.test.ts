@@ -32,13 +32,14 @@ test('star systems show quietly where they crowd, from the side above all, and p
 });
 
 test('a quiet star system is a point of light, it darkens nothing; a plain one is the dot it was (D3038)', () => {
-  const laid = (strength: number): string[] => {
+  const laid = (strength: number, onLight = false): string[] => {
     const said: string[] = [], c: Record<string, unknown> = { globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', save() {}, restore() {}, beginPath() {}, stroke() {}, r: 0, arc(_x: number, _y: number, r: number) { c.r = r; }, fill() { said.push([c.globalCompositeOperation, c.fillStyle, (c.globalAlpha as number).toFixed(3), (c.r as number).toFixed(2)].join(' ')); } };
-    placeMark(c as unknown as CanvasRenderingContext2D, 'star system', '', 5, 5, 2, '#dfe8ff', 1, strength); return said;
+    placeMark(c as unknown as CanvasRenderingContext2D, 'star system', '', 5, 5, 2, '#dfe8ff', 1, strength, onLight); return said;
   };
   assert.deepEqual(laid(1), ['source-over rgba(0,0,0,0.28) 1.000 2.80', 'source-over #dfe8ff 0.850 2.00']);
   for (const s of [0.15, 0.3, 0.5]) assert.deepEqual(laid(s), [`lighter #dfe8ff ${(0.6 * s).toFixed(3)} 1.70`]);
   const between = laid(0.75); assert.equal(between.length, 3); assert.ok(between[0].startsWith('lighter') && between[1].includes('rgba(0,0,0,0.28) 0.375') && between[2].startsWith('source-over #dfe8ff 0.319'));
+  assert.deepEqual(laid(0.2, true), ['source-over rgba(0,0,0,0.28) 0.200 2.80', 'source-over #dfe8ff 0.170 2.00'], 'on a light sky added light is not seen: the dot with its shadow, as quiet');
 });
 
 test('the default Milky Way of the new look brings its own picture from above, for computers without 3D graphics and for the globe', () => {
