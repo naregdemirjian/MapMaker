@@ -44,6 +44,12 @@ export interface FlatToolState {
   /** Years (D423): the next outline's date (null: the timeline's year), which things get years, whether years set by hand are kept. */
   years: { year: number | null; buildings: boolean; lines: boolean; areas: boolean; keepHand: boolean };
   divide: LotsAsk & { way: 'lots' | 'cut'; areas: boolean; cover: string; lines: boolean; line: string; seed: number };
+  /**
+   * Town (D8037): what the hand gives (where the city is, a part of it, its centre, a place kept clear), with the
+   * brush or the pen, the brush's radius on the screen for each, whether ground is taken away; the city and the part
+   * in hand ('rest': the city itself); how much of the panel is open.
+   */
+  town: { hand: 'city' | 'part' | 'centre' | 'clear'; pen: boolean; size: { city: number; part: number; clear: number }; away: boolean; id: string; part: string; page: '' | 'more' | 'all' };
   /** Guides (D399): which one is drawn next, and how many ways a new centre gets. */
   guides: { draw: 'line' | 'circle' | 'grid' | 'ways'; n: number };
 }
@@ -70,6 +76,7 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   years: { year: null, buildings: true, lines: true, areas: true, keepHand: true },
   divide: { way: 'lots', wide: 12, deep: 30, back: false, unequal: 1.5, ends: true, turn: null, areas: true, cover: 'yard', lines: false, line: 'hedge', seed: 1 },
   guides: { draw: 'ways', n: 8 },
+  town: { hand: 'city', pen: false, size: { city: 70, part: 40, clear: 24 }, away: false, id: '', part: 'rest', page: '' },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },
 };
 
@@ -100,6 +107,7 @@ export const STEP_HOW: Record<BuildStep, string> = {
   repeat: 'Choose what to repeat, then click along a line or round an area',
   divide: 'Click a block or an area to cut into lots',
   guides: 'Drag on the map to draw a guide',
+  town: 'Paint where the city is, then paint its parts and name them; Enter builds it',
   find: 'Choose what to find; what answers is counted, then chosen',
 };
 

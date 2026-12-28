@@ -117,9 +117,9 @@ export function deleteWay(world: World, id: string): CommandResult<void> {
 /** The four plain controls, 0 to 100 each; at 50 the way's own numbers stand. */
 export interface Dials { dense: number; tangle: number; plot: number; tall: number }
 export const MIDDLE: Dials = { dense: 50, tangle: 50, plot: 50, tall: 50 };
-export const DIALS: Array<{ id: keyof Dials; name: string; low: string; high: string; hint: string }> = [
+export const DIALS: Array<{ id: keyof Dials; name: string; /** In a narrow panel. */ short?: string; low: string; high: string; hint: string }> = [
   { id: 'dense', name: 'Density', low: 'open', high: 'packed', hint: 'How closely it is built: the plots left open, the gaps, the width between the fronts, how much of the open ground is built on' },
-  { id: 'tangle', name: 'Order to tangle', low: 'order', high: 'tangle', hint: 'From straight streets and square plots to bent streets and crooked ones' },
+  { id: 'tangle', name: 'Order to tangle', short: 'Tangle', low: 'order', high: 'tangle', hint: 'From straight streets and square plots to bent streets and crooked ones' },
   { id: 'plot', name: 'Plot size', low: 'small', high: 'large', hint: 'The size of the buildings and their plots, and of the blocks with them' },
   { id: 'tall', name: 'Height', low: 'low', high: 'tall', hint: 'How many storeys' },
 ];

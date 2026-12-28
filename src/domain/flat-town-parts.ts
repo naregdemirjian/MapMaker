@@ -72,8 +72,8 @@ export function strokeRings(points: ReadonlyArray<Pt>, radius: number): Rings {
   }
   return traced(on, cols, rows, x0, y0, cell);
 }
-/** The outer outlines of the cells that are on (row 0 the southernmost), anticlockwise, their stairs smoothed. */
-function traced(on: Uint8Array, cols: number, rows: number, x0: number, y0: number, cell: number): Rings {
+/** The outer outlines of the cells that are on (row 0 the southernmost), anticlockwise, their stairs smoothed (`holes`: with the holes in them, clockwise). */
+function traced(on: Uint8Array, cols: number, rows: number, x0: number, y0: number, cell: number, holes = false): Rings {
   const at = (c: number, r: number) => c >= 0 && r >= 0 && c < cols && r < rows && on[r * cols + c] === 1, W = cols + 1, next = new Map<number, number[]>();
   const edge = (a: number, b: number) => { const l = next.get(a); if (l) l.push(b); else next.set(a, [b]); };
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -100,7 +100,7 @@ function traced(on: Uint8Array, cols: number, rows: number, x0: number, y0: numb
         came = b - a; a = b;
         if (a === start) break;
       }
-      if (g.length >= 6 && signed(g) > 0) out.push(softened(thinRing(evened(g, 5, true), 0.25 * cell), 6 * cell, true).map((v) => Math.round(v * 100) / 100));
+      if (g.length >= 6 && (holes || signed(g) > 0)) out.push(softened(thinRing(evened(g, 5, true), 0.25 * cell), 6 * cell, true).map((v) => Math.round(v * 100) / 100));
     }
   }
   return out;
@@ -143,8 +143,8 @@ export interface Parted {
   /** The part a place belongs to (null: outside the town). */
   at(x: number, y: number): string | null;
   seams: Seam[];
-  /** Each part's ground (m²) and the middle of it. */
-  parts: Map<string, { area: number; middle: [number, number] }>;
+  /** Each part's ground (m²), the middle of it, and its outlines and holes (to draw it by: within a cell or two of the seams). */
+  parts: Map<string, { area: number; middle: [number, number]; rings: Rings }>;
   /** How fine it was read, metres. */
   cell: number;
 }
@@ -222,7 +222,16 @@ export function partTown(rings: Rings, parts: ReadonlyArray<{ id: string; rings:
   const sums = ids.map(() => ({ n: 0, x: 0, y: 0 }));
   for (let i = 0; i < N; i++) if (label[i] >= 0) { const s = sums[label[i]]; s.n++; s.x += x0 + ((i % cols) + 0.5) * cell; s.y += y0 + (Math.floor(i / cols) + 0.5) * cell; }
   const out: Parted['parts'] = new Map();
-  ids.forEach((id, v) => { if (sums[v].n) out.set(id, { area: sums[v].n * cell * cell, middle: [sums[v].x / sums[v].n, sums[v].y / sums[v].n] }); });
+  ids.forEach((id, v) => {
+    const s = sums[v];
+    if (!s.n) return;
+    const on = new Uint8Array(N);
+    // (Its middle: the place of it nearest the mean of its ground, so that it lies in the part.)
+    const mx = s.x / s.n, my = s.y / s.n;
+    let bd = Infinity, bx = mx, by = my;
+    for (let i = 0; i < N; i++) if (label[i] === v) { on[i] = 1; const x = x0 + ((i % cols) + 0.5) * cell, y = y0 + (Math.floor(i / cols) + 0.5) * cell, d = Math.hypot(x - mx, y - my); if (d < bd) { bd = d; bx = x; by = y; } }
+    out.set(id, { area: s.n * cell * cell, middle: bd < cell ? [mx, my] : [bx, by], rings: traced(on, cols, rows, x0, y0, cell, true) });
+  });
   const at = (x: number, y: number): string | null => {
     const c = Math.floor((x - x0) / cell), r = Math.floor((y - y0) / cell);
     // (Beside the outline as drawn: the cell next to it.)

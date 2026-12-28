@@ -48,13 +48,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   2 km² are shown in 0.1 s and kept in 0.5 s. **Faults seen, not mended**: the list at the end of D8030 to
   D8032 (much of a net over its kind's steepness on hills, said not avoided; rings broken on steep ground; two
   parts side by side in open land do not meet; no wall, gates or square on the land; no villages).
-  **Step T2 (the Town tool), under way on 28 December** (D8033 to D8049). Built and tested, not in the app yet: a
-  town kept with its map as a plan (painted, divided into named parts that share their borders), words that call
-  a way of building, four plain controls, the town's own streets (on the seams, and to its middle), all of it built
-  in one step or one part alone with everything outside it untouched (`src/domain/flat-town-ways.ts`,
-  `flat-town-parts.ts`, `flat-town-plan.ts`; `test/flat-town-plan.test.ts`). **Next**: the tool itself (the brush,
-  the pen, the panel, the sketch), then the trial by a script of the user's actions, pictures, records.
-
+  **Step T2 (the Town tool), under way on 28 December** (D8033 to D8049). **In the app**: "Town", the first of the
+  tools "Made for you": the city is painted or outlined, its parts painted and named (the name calls a way of
+  building), the streets show as a sketch, Enter builds (one Undo); a list of the parts with their state, four
+  plain controls, More, All numbers, a centre, places kept clear, another roll, one part built again alone. A city
+  of five parts takes 16 actions and 24 seconds (`kit/t2.mjs`); a part built again leaves all else identical. Code:
+  `src/ui/flat-town-tool.ts` (the hand, the sketch, building), `src/ui/components/FlatTown.tsx` (the panel), small
+  hooks in `flat-tool.ts`; the plan in `src/domain/flat-town-ways.ts`, `flat-town-parts.ts`, `flat-town-plan.ts`;
+  tests `test/flat-town-plan.test.ts`. **Next**: looking at the built city closely, its faults listed; pictures in
+  `trials/T2/`; decision entries; the final checks and the join.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's
