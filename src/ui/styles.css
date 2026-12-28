@@ -1978,6 +1978,9 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-hud { position: absolute; pointer-events: none; color: var(--text); font-size: 12px; text-shadow: var(--text-over); }
 .globe-hud button { pointer-events: auto; }
 .globe-top-left { left: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; max-width: calc(100% - 300px); }
+/* (Map Studio, D4034) As much room for the buttons on the right as they take with "City lights" among them. */
+.globe-top-left.with-lights { max-width: calc(100% - 360px); }
+.globe-top-left.with-lights.with-worlds { max-width: calc(100% - 420px); }
 .globe-presets { display: flex; gap: 4px; flex-wrap: wrap; }
 .globe-looks { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
 /* (D1001) The camera's settings by name, and the line that says how bright it is there. */
@@ -2017,6 +2020,18 @@ button.dlook-mine-x { position: absolute; top: 1px; right: 1px; width: 14px; hei
 .globe-part-head { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 0; font-weight: 600; color: var(--text); }
 label.globe-part-head { cursor: pointer; }
 .globe-world-choose { width: 100%; margin: 8px 0 0; }
+/* (Map Studio, D4034) The city lights of an own planet: what is taken in the hand, side by side. */
+.globe-lights > .muted, .globe-lights .globe-part > .muted { line-height: 1.45; margin: 4px 0; }
+.lights-tools { display: flex; margin: 4px 0 8px; }
+.lights-tools > button { flex: 1; }
+.globe-lights .muted button.link { min-height: 0; padding: 0; border: none; font-size: inherit; line-height: inherit; vertical-align: baseline; }
+/* (Its values are words: they stand by the name, the slider under both, as wide as the sheet.) */
+.globe-lights label.globe-row { flex-wrap: wrap; gap: 0 8px; margin: 8px 0; }
+.globe-lights label.globe-row .slider { display: contents; }
+.globe-lights label.globe-row .globe-row-name { flex: 1; }
+.globe-lights label.globe-row .slider-value { order: 1; }
+.globe-lights label.globe-row .reset-default { order: 2; }
+.globe-lights label.globe-row input[type=range] { order: 3; flex: 1 0 100%; }
 .globe-part > .globe-row:last-child, .globe-part > label.globe-check:last-child { margin-bottom: 0; }
 .globe-section { padding: 2px 12px 8px; display: flex; flex-direction: column; }
 .globe-section > .muted { line-height: 1.45; }

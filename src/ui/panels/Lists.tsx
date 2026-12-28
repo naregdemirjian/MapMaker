@@ -99,7 +99,7 @@ export function ListPanel({ list }: { list: ListKind }) {
   const land = useLand(list === 'cast' || list === 'countries'), span = landSpan(land), moves = !!land && land.changes.some((c) => Number.isFinite(c.t.day));
   const byDate = list === 'cast' && !!land && (s.castBy ?? (moves && !political.some((e) => e.group_id) ? 'date' : 'name')) === 'date';
   // Long lists are drawn again only when what they show changes (see EntityRows).
-  const entitySig = `${lists.sig}|${s.time.day}:${s.time.ms}|${s.engine?.revision ?? 0}|${w.tableRevision('meta')}|${chapterNow() ?? ''}|${s.chosen('entity').join(',')}|${s.chosen('feature').join(',')}|${s.selection?.kind === 'group' ? s.selection.id : ''}`;
+  const entitySig = `${s.spaceId}|${lists.sig}|${s.time.day}:${s.time.ms}|${s.engine?.revision ?? 0}|${w.tableRevision('meta')}|${chapterNow() ?? ''}|${s.chosen('entity').join(',')}|${s.chosen('feature').join(',')}|${s.selection?.kind === 'group' ? s.selection.id : ''}`;
   const when = useMemo(() => (byDate ? countriesByDate(land!, s.time, political, s.castLargest) : null), [byDate, land, entitySig, s.castLargest]);
   const createEntity = () => {
     if (!newEntity || !newEntity.name.trim()) return;

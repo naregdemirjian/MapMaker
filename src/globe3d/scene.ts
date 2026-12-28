@@ -187,6 +187,8 @@ export interface FrameOptions {
   heat?: { noonK: number; thin: number; starK: number; turns: boolean; rock: Vec3; bare: number; mostK: number; leastK: number; strength: number } | null;
   /** (D1220) The heights of the Earth or an invented planet, for the shadows its land throws. */
   high?: Frame['high'];
+  /** (Map Studio, D4033) The lights of an invented planet's towns. */
+  towns?: Frame['towns'];
   /** (D1060) The clouds' picture given is an invented planet's weather. */
   cloudsMade?: boolean;
   /** (D1061) Close in, the Earth's own cloud picture gets fine shapes. */
@@ -528,6 +530,8 @@ export function makeFrame(o: FrameOptions): Frame {
     ...(!bodies && o.system?.left ? { bodies: NO_BODIES, scene: BALLS_TWIN[o.system.left] as OwnScene } : {}),
     // (D1220) ...and its heights, where they are on the card: its land throws shadows.
     ...((w.id === 'invented' || w.id === 'earth') && o.high ? { high: o.high } : {}),
+    // (Map Studio, D4033) ...and the lights of its towns, where it has any.
+    ...(w.id === 'invented' && !w.wears && o.towns ? { towns: o.towns } : {}),
     // (D1060) ...and its own weather for clouds, where it has one.
     ...((w.id === 'invented' || w.id === 'earth') && o.cloudsMade && textures.u_clouds ? { cloudsMade: true as const } : {}),
     ...((w.id === 'earth' || w.wears) && o.cloudsFine && textures.u_clouds ? { cloudsFine: true as const } : {}),

@@ -1091,6 +1091,12 @@ vec4 g_skin = vec4(0.0); vec3 g_slope = vec3(0.0); vec2 g_veil = vec2(0.0);
 // that counts (km: at a low star, close enough): its last light comes past the planet's edge, higher up than the sea's.
 vec3 g_shade = vec3(1.0); float g_high = 0.0;
 #endif
+#ifdef TOWNS
+// (Map Studio, D4033) The lights of towns and roads in this dot: on the land (how much, how much of it white), over water too (the same).
+vec4 g_towns = vec4(0.0);
+uniform vec3 u_lightHeart;   // the colour of their bright middles (u_lightTint: of all round them)
+uniform float u_landSeen;    // how far the land is seen by night, as by a full moon (0: not)
+#endif
 // The ground (or a giant's cloud tops) at planet-centred point x; also returns the cloud cover over it.
 vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   vec3 n = normalize(x);
@@ -1212,7 +1218,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #endif
   float day = 0.0, taken = 0.0, NdotV = max(dot(level, -rd), 1e-3), dip = dipOf(r + 0.01), rho = rhoOf(r);
   vec3 straight = vec3(0.0), skyE = vec3(0.0), mirror = vec3(0.0);
-#ifdef LIGHTS
+#ifdef NIGHTS
   float dark = 1.0;
 #endif
 #ifdef DEEP
@@ -1269,7 +1275,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #endif
     taken += u_sunEs[i].w * vm * squarely;
     day = max(day, smoothstep(-0.25, 0.35, m));
-#ifdef LIGHTS
+#ifdef NIGHTS
     // (D1187) The cities' lights are out where one of the suns is up; one that lights hardly more than a full moon leaves them on.
     dark *= 1.0 - smoothstep(-0.12, 0.03, m) * min(1.0, 200.0 * dot(Em, vec3(0.2126, 0.7152, 0.0722)) / max(dot(u_sunE, vec3(0.2126, 0.7152, 0.0722)), 1e-9));
 #endif
@@ -1403,6 +1409,24 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     if (cloudOver < 0.0) cloudOver = cloudAt(b);
 #endif
     col += city * u_lightTint * u_lights * night * (1.0 - 0.7 * cloudOver);
+  }
+#endif
+#ifdef TOWNS
+  // (Map Studio, D4033) The lights of a planet of the user's own, on its night side: drawn before the scene, town by town
+  // (towns.ts), and cut off here where the water begins; the glow over a great city, and lights set on the water, are not.
+  if (g_towns.r + g_towns.b + u_landSeen > 0.0) {
+#ifdef SUNS
+    float night = dark;
+#else
+    float night = smoothstep(0.03, -0.12, muS);
+#endif
+    // (As blue as such pictures are shown; the sea darker still, so that the coasts are plain.)
+    col += u_landSeen * night * (dot(albedo, vec3(0.3, 0.6, 0.1)) + 0.05) * (1.0 - 0.8 * water) * vec3(0.32, 0.52, 1.0);
+    float land = 1.0 - smoothstep(0.35, 0.65, water), on = g_towns.r * land + g_towns.b;
+#ifdef DEEP
+    if (cloudOver < 0.0) cloudOver = cloudAt(b);
+#endif
+    if (on > 0.0) col += on * mix(u_lightTint, u_lightHeart, clamp((g_towns.g * land + g_towns.a) / on, 0.0, 1.0)) * u_lights * night * (1.0 - 0.7 * cloudOver);
   }
 #endif
   col += emit * mix(1.0, 0.15, day);
@@ -1965,6 +1989,9 @@ vec2 airKey(Hit h, vec3 rd) {
 /** What the planet looks like where its ray meets it, with its clouds and rings: the light before the air. */
 const SHADE_HIT = `
 uniform sampler2D u_starPts; uniform float u_hasStarPts;
+#ifdef TOWNS
+uniform float u_towns;   // 1: where the planet stands that picture holds the lights of its towns
+#endif
 #ifdef SHADES
 uniform vec3 u_shades;   // (D1220) the land's shadows in that picture: how wide and high they are there (dots), the row they begin at (0: none)
 #endif
@@ -2389,6 +2416,9 @@ vec3 lightOf(Hit h, vec3 rd) {
     g_shade = s.rgb; g_high = s.a;
   }
 #endif
+#ifdef TOWNS
+  if (u_towns > 0.5 && h.what == 1) g_towns = texelFetch(u_starPts, ivec2(gl_FragCoord.xy), 0);
+#endif
   if (h.what == 1) Lb = shadeGround(h.cpG - sqrt(max(0.0, u_Rg * u_Rg - dot(h.cpG, h.cpG))) * rd, rd, l, cloudOver);
 #ifdef MOON
   else if (h.what == 2) Lb = shadeMoon(h.cpM - sqrt(max(0.0, u_Rm * u_Rm - dot(h.cpM, h.cpM))) * rd, rd);
@@ -2564,29 +2594,29 @@ export type SceneKind = 'earth' | 'planet' | 'invented' | 'hot' | 'all' | 'inven
   | 'inventedSuns' | 'hotSuns' | 'inventedSunsDeep' | 'hotSunsDeep'
   | 'planetBalls' | 'inventedBalls' | 'hotBalls' | 'inventedSunsBalls' | 'hotSunsBalls' | 'inventedBallsDeep' | 'hotBallsDeep' | 'inventedSunsBallsDeep' | 'hotSunsBallsDeep'
   | 'cities' | 'citiesSuns' | 'citiesBalls' | 'citiesSunsBalls';
-export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'SUNS' | 'DETAIL' | 'MADE_UP' | 'HEAT' | 'BALLS' | 'FACES' | 'SHADES';
+export type ScenePart = 'MOON' | 'LIGHTS' | 'TOWNS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'SUNS' | 'DETAIL' | 'MADE_UP' | 'HEAT' | 'BALLS' | 'FACES' | 'SHADES';
 export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
   earth: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'SUN_PHOTO'],
   planet: ['RINGS', 'SUN_PHOTO'],
-  invented: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE'],
-  hot: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
+  invented: ['TOWNS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+  hot: ['TOWNS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
   all: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'DETAIL', 'MADE_UP'],
-  inventedDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE'],
-  hotDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
+  inventedDeep: ['TOWNS', 'CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+  hotDeep: ['TOWNS', 'CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
   allDeep: ['MOON', 'LIGHTS', 'CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'MADE_UP'],
-  inventedSuns: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
-  hotSuns: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
-  inventedSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
-  hotSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
+  inventedSuns: ['TOWNS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
+  hotSuns: ['TOWNS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
+  inventedSunsDeep: ['TOWNS', 'CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
+  hotSunsDeep: ['TOWNS', 'CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
   planetBalls: ['RINGS', 'SUN_PHOTO', 'BALLS'],
-  inventedBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
-  hotBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
-  inventedSunsBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
-  hotSunsBalls: ['CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
-  inventedBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
-  hotBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
-  inventedSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
-  hotSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
+  inventedBalls: ['TOWNS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  hotBalls: ['TOWNS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
+  inventedSunsBalls: ['TOWNS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  hotSunsBalls: ['TOWNS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
+  inventedBallsDeep: ['TOWNS', 'CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  hotBallsDeep: ['TOWNS', 'CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
+  inventedSunsBallsDeep: ['TOWNS', 'CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  hotSunsBallsDeep: ['TOWNS', 'CLOUDS', 'DEEP', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
   cities: ['LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE'],
   citiesSuns: ['LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
   citiesBalls: ['LIGHTS', 'CLOUDS', 'RELIEF', 'SHADES', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
@@ -2600,14 +2630,14 @@ export const PLAIN_OF: Partial<Record<SceneKind, SceneKind>> = Object.fromEntrie
 /** What follows from a kind's parts: the rings asked for once; the first sun's second table read from the list of them all. */
 const settled = (kind: SceneKind): string[] => {
   const p = SCENE_PARTS[kind], suns = p.includes('SUNS'), balls = p.includes('BALLS');
-  return [...p, ...(p.includes('RINGS') ? ['RING_ONCE'] : []), ...(suns && balls ? ['ONE_TABLE'] : [])];
+  return [...p, ...(p.includes('LIGHTS') || p.includes('TOWNS') ? ['NIGHTS'] : []), ...(p.includes('RINGS') ? ['RING_ONCE'] : []), ...(suns && balls ? ['ONE_TABLE'] : [])];
 };
 /** (D1083) A kind's twin with the clouds' height (none: the kind's clouds have none). */
 export const DEEP_TWIN: Partial<Record<SceneKind, SceneKind>> = { invented: 'inventedDeep', hot: 'hotDeep', all: 'allDeep', inventedSuns: 'inventedSunsDeep', hotSuns: 'hotSunsDeep',
   inventedBalls: 'inventedBallsDeep', hotBalls: 'hotBallsDeep', inventedSunsBalls: 'inventedSunsBallsDeep', hotSunsBalls: 'hotSunsBallsDeep' };
 /** The pictures each part reads (the shader's names for them). */
 const PART_PICTURES: Record<ScenePart, Slot[]> = {
-  MOON: ['u_moonCol', 'u_moonNrm'], LIGHTS: ['u_night'], CLOUDS: ['u_clouds'], DEEP: ['u_cloudsHigh'], RELIEF: ['u_nrm'], OVERLAY: ['u_overlay', 'u_ovDetail'],
+  MOON: ['u_moonCol', 'u_moonNrm'], LIGHTS: ['u_night'], TOWNS: [], CLOUDS: ['u_clouds'], DEEP: ['u_cloudsHigh'], RELIEF: ['u_nrm'], OVERLAY: ['u_overlay', 'u_ovDetail'],
   RINGS: ['u_ringTex'], SUN_PHOTO: ['u_sunTex'], STAR_FACE: [], SUNS: ['u_msMore'], DETAIL: ['u_detail'], MADE_UP: [], HEAT: ['u_heat', 'u_heatDay'], BALLS: [], FACES: ['u_ballFace', 'u_ballPics'], SHADES: [],
 };
 /**

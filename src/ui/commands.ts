@@ -42,7 +42,8 @@ import { sideColumn } from './shell/Dock.tsx';
 import { guide, guiding } from './plan/guide.ts';
 import { planBack, planNow } from './plan/plan.ts';
 import { planAlone, planning, sidesNow, turn, workWindow } from './plan/turn.ts';
-import { openGlobeLook } from './globe-state.ts';
+import { openCityLights, openGlobeLook } from './globe-state.ts';
+import { hasGround } from './globe-paint.ts';
 import { onlineConnected, onlineAuto, saveOnlineNow, setOnlineAuto, openOnlineWindow } from './online-now.ts';
 import { wayToOpen } from './in-out.ts';
 
@@ -75,6 +76,8 @@ export interface Command {
 /** (On the project's home the room under it, be it Presentation, does not matter: runCommand goes on from there.) */
 const world = (s: AppStore) => !!s.world && (s.mode === 'world' || !!s.home);
 const space = (s: AppStore) => s.world?.get('map_space', s.spaceId);
+/** (Map Studio, D4034) Whether a map is a planet of the user's own that has ground: its towns shine by night on the globe. */
+const canLight = (sp: ReturnType<typeof space>): boolean => !!sp && globeScope(sp) === 'invented' && hasGround(sp);
 // (A flat or city map is never the Earth's ground: no Earth heights or Earth guides in its menus.)
 const earth = (s: AppStore) => { const sp = space(s); return !!sp && basemapSourceOf(sp) === 'natural-earth' && !flatNow(s); };
 const dialog = (name: DialogName) => (s: AppStore) => s.set({ dialog: name });
@@ -275,6 +278,8 @@ export const COMMANDS: Command[] = [
   { id: 'own-add-moon', name: 'Add a moon…', visible: (s) => !!ownHere(s), enabled: (s) => world(s) && !!ownHere(s)?.bodies.some((b) => b.kind === 'planet'), run: (s) => s.askBody({ spaceId: s.spaceId, kind: 'moon' }) },
   // (D1202) A world's own look on the globe, found by the words of what is in it.
   { id: 'globe-look', name: 'Globe look: add rings, change a planet’s colours, clouds and air…', enabled: (s) => ['invented', 'system'].includes(globeScope(space(s)) ?? ''), why: () => 'Open the map of a planet or of a solar system of your own first', run: () => openGlobeLook() },
+  // (Map Studio, D4034) The lights of a planet's cities, found by the words one would look for.
+  { id: 'city-lights', name: 'City lights at night, on the globe…', visible: (s) => canLight(space(s)), enabled: (s) => canLight(space(s)), why: () => 'Open the map of a planet of your own first', run: () => openCityLights() },
   { id: 'space-look', name: 'How it looks…', visible: (s) => isSpaceMap(space(s)), run: (s) => s.set({ dialog: 'sky-look' }) },
   { id: 'galaxy-render', name: 'Photo-like picture…', visible: (s) => spaceSettingsOf(space(s))?.catalogue === 'galaxy', enabled: (s) => s.pageNow() === 'map' && !s.galaxyPicture(), run: () => window.dispatchEvent(new Event('mapmaker:render-panel')) },
   { id: 'statistics', name: 'Statistics…', enabled: (s) => world(s) && !!space(s) && space(s)!.kind !== 'plane' && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('statistics', 'statistics') },
@@ -366,7 +371,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'save-view', 'saved-views', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
-  { id: 'map', name: 'Map', items: ['new-map', 'last-map', 'rename-map', 'copy-map', 'link-map', '-', 'terrain-look', 'sea-level', 'border-moves', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics', '-', 'delete-map'] },
+  { id: 'map', name: 'Map', items: ['new-map', 'last-map', 'rename-map', 'copy-map', 'link-map', '-', 'terrain-look', 'sea-level', 'border-moves', 'calendar', 'show', 'city-lights', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics', '-', 'delete-map'] },
   // (shell-82) 'Events', not to be confused with the History studio. (D537) Today's countries and cities are made in History.
   { id: 'history', name: 'Events', items: ['new-event', 'new-period', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },

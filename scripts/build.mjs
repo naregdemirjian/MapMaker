@@ -67,6 +67,19 @@ await build({
   logLevel: 'warning',
 });
 
+// (Map Studio, D4032) The worker that finds where people would live on a planet's land, for its city lights on the globe.
+await build({
+  entryPoints: [join(root, 'src/terrain/settle-worker.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'chrome120',
+  outfile: join(out, 'ui/settle-worker.js'),
+  sourcemap: true,
+  define,
+  logLevel: 'warning',
+});
+
 // (Globe, D1186) The worker that makes the sky a planet sees from its place in a galaxy of the user's own.
 await build({
   entryPoints: [join(root, 'src/globe3d/sky-worker.ts')],

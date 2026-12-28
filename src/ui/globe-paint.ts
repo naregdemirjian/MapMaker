@@ -43,6 +43,9 @@ export const isEarthMap = (space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'k
 /** (D1017) A planet's settings as it is now: its place is beside the model's own rules since D4019. */
 export { asItIsNow };
 
+/** (Map Studio, D4034) Whether a map's planet has ground under its air (a gas giant's map is its cloud tops). */
+export const hasGround = (space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'>): boolean => planetOf(space)?.preset !== 'gas';
+
 /** The planet's size, day, year, tilt, air and star from its settings; a generated planet (which has only a size) the Earth's. */
 export function specOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind' | 'name'>): InventedSpec {
   const def = simOf(space);
