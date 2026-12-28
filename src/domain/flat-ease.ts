@@ -18,7 +18,7 @@ export interface EaseAsk {
   sea: number;
 }
 
-const SOFT = 0.6, OUTSIDE = 0.3, ROUNDS = 3, STEPS = 6;
+const SOFT = 0.6, OUTSIDE = 0.3, ROUNDS = 3, STEPS = 3;
 /** How far out from the city the change runs out, metres: as wide as the height it may have to take up asks for. */
 export function easeBand(cell: number, low: number, high: number): number { return Math.max(20 * cell, Math.min(3000, 5 * Math.max(0, high - low))); }
 

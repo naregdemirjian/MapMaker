@@ -11,7 +11,7 @@ import type { World } from '../world-model/world.ts';
 import { flatOf, frameOf, seaNow, thingsOf, type Thing } from './flat.ts';
 import { chunkThings, chunksIn, headOf } from './flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
-import { contourLines, heightAt, heightsOf, simplify, smoothLine, type Heights } from './flat-ground.ts';
+import { contourLines, heightAt, simplify, smoothLine, type Heights } from './flat-ground.ts';
 import { fineWindow } from './flat-grown.ts';
 import { bboxOf, pointInRing, riverOutline, roadClass, smoothRoad, type BBox } from './flat-things.ts';
 import { buildingClass } from './flat-kinds.ts';
@@ -22,6 +22,7 @@ import { clipLine, mainLattice, mainsFrom, type TownAsk, type TownGround, type T
 import { inRings, partTown, REST, ringsArea, ringsBox, type Rings } from './flat-town-parts.ts';
 import type { Recipe } from './flat-fill.ts';
 import type { Paint } from './flat-paint.ts';
+import { easeFirst, groundFor, groundSaid, type Eased, type EaseTask } from './flat-town-ground.ts';
 import { centrePart, endOn, FRAME, hash, hashNumber, joinFor, lineLen, Lines, mainsKey, markOf, runsOf, wishNow, wishOf, type CityLayout, type Town } from './flat-town-plan.ts';
 
 /** Past this much ground a city without a layout is built in quarters too (up to it: in one go, as ever), m². */
@@ -41,6 +42,8 @@ export interface CityAsk {
   /** The middle the main roads are laid round (null: the middle of each piece of the city). */
   centre: [number, number] | null;
   hs: Heights | null; sea: number; lakes: Water[]; rivers: Water[]; bounds: BBox;
+  /** (D8080) The ground under it is evened: what it is made from, as one word; `ease`: still to be worked out, before anything is laid (`hs` is the land till then). */
+  lie?: string; ease?: EaseTask;
   /** The map's own main lines and barriers in the city's box, and the city's roads that are laid. */
   lines: CityLine[];
   widths: Record<string, number>; tall: string[];
@@ -56,6 +59,8 @@ export interface CityFrame {
   lines: CityLine[];
   quarters: Quarter[];
   note: string; ms: number; done: boolean;
+  /** (D8080) The ground, where this was worked out with it. */
+  eased?: Eased;
 }
 
 // ------------------------------------------------------------------------------------------------ read from the map
@@ -105,14 +110,15 @@ export function cityAsk(world: World, spaceId: string, t: Town, o: { anew?: bool
   const wishes: CityAsk['wishes'] = {}, widths: Record<string, number> = {}, tall = new Set<string>();
   for (const id of [REST, ...t.parts.map((p) => p.id)]) {
     const w = wishNow(world, t, id), seed = wishOf(t, id).seed;
-    wishes[id] = { recipe: w.recipe, numbers: w.numbers, seed, key: hash(JSON.stringify([w.recipe, w.numbers, seed])) };
+    wishes[id] = { recipe: w.recipe, numbers: w.numbers, seed, key: hash(JSON.stringify([w.recipe, w.numbers, seed, ...(groundSaid(t, id).length ? [groundSaid(t, id)] : [])])) };
     for (const c of [w.recipe.street, w.numbers.main]) widths[c] = roadClass(c).width;
     for (const m of w.numbers.mix ?? []) { const b = buildingClass(m.kind); if (b.floors !== undefined || b.height !== undefined) tall.add(m.kind); }
   }
   for (const c of ['main', 'road', 'street', 'lane', 'path']) widths[c] = roadClass(c).width;
+  const lie = groundFor(world, spaceId, t);
   const ask: CityAsk = {
     id: t.id, rings: t.rings, clear: t.clear, parts: t.parts.map((p) => ({ id: p.id, rings: p.rings })), wishes, mains: t.mains, layout: t.mains === 'layout' ? t.layout ?? null : null, every: t.every, edge: t.edge, centre: layoutMiddle(t),
-    hs: f.ground ? heightsOf(world, spaceId) : null, sea: f.ground ? seaNow(f.ground) : 0, lakes: [], rivers: [], bounds: frameOf(f),
+    hs: lie?.hs ?? null, ...(lie?.key ? { lie: lie.key } : {}), ...(lie?.todo ? { ease: lie.todo } : {}), sea: f.ground ? seaNow(f.ground) : 0, lakes: [], rivers: [], bounds: frameOf(f),
     lines: [], widths, tall: [...tall], laid: anew ? null : o.laid ?? { rings: t.rings, parts: t.parts.map((p) => ({ id: p.id, rings: p.rings })) },
   };
   const near = (b: BBox) => b[0] <= wide[2] && b[2] >= wide[0] && b[1] <= wide[3] && b[3] >= wide[1];
@@ -283,6 +289,9 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
  */
 export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
   const t0 = now(), out: CityFrame = { roads: [], goes: [], lines: [], quarters: [], note: '', ms: 0, done: false };
+  // (D8080) The ground first: the roads are laid on it.
+  const eased = easeFirst(ask);
+  if (eased) out.eased = eased;
   const parted = partTown(ask.rings, ask.parts);
   yield out;
   const wet = wetOf(ask), shore = shoreFor(ask), shoreAt = Math.max(SHORE_ROAD, 1.8 * shore.cell);
@@ -519,9 +528,9 @@ function overGround(ask: CityAsk, wet: (x: number, y: number) => boolean): (line
 export function roadsKey(ask: CityAsk): string {
   const sum = (g: readonly number[]) => { let s = g.length; for (let i = 0; i < g.length; i++) s = (Math.imul(s, 31) + Math.round(g[i] * 100)) | 0; return s; };
   let h = 0;
-  if (ask.hs) { const b = new Int32Array(ask.hs.h.buffer, ask.hs.h.byteOffset, ask.hs.h.length); for (let i = 0; i < b.length; i++) h = (Math.imul(h, 31) + b[i]) | 0; }
+  if (ask.hs && ask.lie === undefined) { const b = new Int32Array(ask.hs.h.buffer, ask.hs.h.byteOffset, ask.hs.h.length); for (let i = 0; i < b.length; i++) h = (Math.imul(h, 31) + b[i]) | 0; }
   const wish = (id: string) => { const w = ask.wishes[id], r = w.recipe, n = w.numbers; return [r.long, r.short, r.bent, r.streets, r.street, n.pattern, n.turn, n.bend, n.main]; };
-  return hash(JSON.stringify([ask.rings.map(sum), ask.clear.map(sum), ask.parts.map((p) => [p.id, p.rings.map(sum)]), Object.keys(ask.wishes).map(wish), ask.mains, ask.layout && [ask.layout.id, ask.layout.numbers, ask.layout.seed], ask.every, ask.edge, ask.centre, h, ask.hs?.cols, ask.sea, ask.lakes.map((w) => sum(w.ring)), ask.rivers.map((w) => sum(w.ring)), ask.lines.map((l) => [l.cls, l.width, l.join, l.id, sum(l.geom)]), ask.laid && [ask.laid.rings.map(sum), ask.laid.parts.map((p) => [p.id, p.rings.map(sum)])]]));
+  return hash(JSON.stringify([ask.rings.map(sum), ask.clear.map(sum), ask.parts.map((p) => [p.id, p.rings.map(sum)]), Object.keys(ask.wishes).map(wish), ask.mains, ask.layout && [ask.layout.id, ask.layout.numbers, ask.layout.seed], ask.every, ask.edge, ask.centre, h, ask.hs?.cols, ask.sea, ask.lakes.map((w) => sum(w.ring)), ask.rivers.map((w) => sum(w.ring)), ask.lines.map((l) => [l.cls, l.width, l.join, l.id, sum(l.geom)]), ask.laid && [ask.laid.rings.map(sum), ask.laid.parts.map((p) => [p.id, p.rings.map(sum)])], ...(ask.lie === undefined ? [] : [ask.lie])]));
 }
 /** The same frame with its quarters asked for as the parts are now. */
 export const asWished = (frame: CityFrame, ask: CityAsk): CityFrame => ({ ...frame, quarters: frame.quarters.map((q) => ({ ...q, key: `${q.geo}.${(ask.wishes[q.part] ?? ask.wishes[REST]).key}` })) });
