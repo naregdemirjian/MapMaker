@@ -308,12 +308,12 @@ export const COMMANDS: Command[] = [
     setTimeout(() => { const d = document.querySelector<HTMLDetailsElement>('[data-testid="frame-picture"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); } }, 60);
   } },
   // Window
-  // (present-86, D529) Alt+5 again, in Presentation: its next page, round and round.
+  // (present-86, D529) Alt+5 again, in Presentation: its next page, round and round (D10000: Alt+3, the Timeline and the story line).
   { id: 'home', name: 'Project home', shortcut: 'Alt+0', enabled: (s) => !!s.world?.rows('map_space').length, checked: (s) => atHome(s), run: (s) => s.openHome() },
   { id: 'read-story', name: 'Read the story so far', enabled: (s) => world(s) && s.world!.rows('event').some((e) => !isBaseEvent(e.id)), run: (s) => s.openHome('') },
   ...STUDIOS.map((st, i): Command => ({ id: `studio-${st.id}`, name: st.name, shortcut: `Alt+${i + 1}`, checked: (s) => !atHome(s) && s.studioNow() === st.id,
     run: (s) => { if (st.pages.length > 1 && s.studioNow() === st.id) s.setPage(st.pages[(st.pages.indexOf(s.pageNow()) + 1) % st.pages.length]); else s.setStudio(st.id); } })),
-  ...PAGES.filter((p) => p.studio === 'present').map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => !atHome(s) && s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
+  ...PAGES.filter((p) => p.studio === 'present' || p.id === 'charts').map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => !atHome(s) && s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
   // (D688) The Timeline's other arrangement, where the panels of the Table and the Outline were.
   { id: 'timeline-list', name: 'Timeline as a list', visible: (s) => s.pageNow() === 'timeline' && !s.onStarMap, checked: (s) => s.timelineAs === 'list' && panelSeen('timeline'),
@@ -325,7 +325,7 @@ export const COMMANDS: Command[] = [
     run: (s) => { if (s.pageNow() === 'charts') { if (s.panelOpen(VIEWER)) s.closePanel(VIEWER); else s.openPanel(VIEWER); return; } const first = holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER; s.shutGroup(first, !s.groupShut(first)); } },
   // (D501, shell-8) Every panel and bar out of sight but the map (in Presentation, the shot's preview), and back.
   // (D666) Shift with the key that turns to Plan, on either side.
-  { id: 'map-alone', name: 'Show the map alone', nameNow: (s) => (s.pageNow() === 'charts' ? 'Show the chart alone' : 'Show the map alone'), shortcut: 'Shift+\\', keyedElsewhere: true, checked: (s) => (planning() ? sidesNow().alone : s.bare), run: (s) => (planning() ? planAlone() : s.toggleBare()) },
+  { id: 'map-alone', name: 'Show the map alone', nameNow: (s) => (s.pageNow() === 'charts' ? 'Show the story line alone' : 'Show the map alone'), shortcut: 'Shift+\\', keyedElsewhere: true, checked: (s) => (planning() ? sidesNow().alone : s.bare), run: (s) => (planning() ? planAlone() : s.toggleBare()) },
   // (D662, D666) The window's other side: notes and a map to draw on, where nothing changes the project.
   { id: 'plan', name: 'Plan', shortcut: '\\', keyedElsewhere: true, checked: () => planning(), run: () => turn() },
   // (shell-53) Each side column of panels hidden or shown by itself (folded to its thin strip, as its ‹ › does).
@@ -371,7 +371,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   { id: 'history', name: 'Events', items: ['new-event', 'new-period', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
   // (shell-70, shell-71) Small headings; Presentation once, its pages under it.
-  { id: 'window', name: 'Window', items: ['plan', '#Studios', 'home', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...st.pages.map((p) => `page-${p}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', 'timeline-list', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
+  { id: 'window', name: 'Window', items: ['plan', '#Studios', 'home', ...STUDIOS.flatMap((st) => [`studio-${st.id}`, ...(st.id === 'present' ? st.pages : st.pages.slice(1)).map((p) => `page-${p}`)]), '#Panels', 'small-map', 'timeline-list', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'detail-test' /* (dialogs-111, D556) apart, as troubleshooting */, '-', 'about'] },
 ];
 

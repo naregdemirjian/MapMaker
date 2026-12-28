@@ -189,8 +189,10 @@ export class Harness {
 
   /** Opens a page (D234): its studio by the studios bar, and in Presentation the page by its tab. */
   async goto(p: 'map' | 'history' | 'timeline' | 'looks' | 'shots' | 'charts' | 'export'): Promise<void> {
-    const studio = p === 'shots' || p === 'charts' || p === 'export' ? 'present' : p;
+    const studio = p === 'shots' || p === 'export' ? 'present' : p === 'charts' ? 'timeline' : p;
     await this.page.getByTestId(`studio-${studio}`).click();
+    // (D10000) The Timeline page's own switch: its events, or the story line.
+    if (studio === 'timeline') { const way = this.page.getByTestId(p === 'charts' ? 'timeline-as-line' : 'timeline-as-story'); if (await way.count() && (p === 'charts' || (await this.page.getByTestId('timeline-as-line').getAttribute('aria-pressed')) === 'true')) await way.click(); }
     if (studio === 'present') await this.page.getByTestId(`present-page-${p}`).click();
   }
 

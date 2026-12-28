@@ -16,10 +16,10 @@ function sig(n: DockNode): string {
   return `(${n.children.map(sig).join(n.dir === 'row' ? ' | ' : ' / ')})${size}`;
 }
 
-test('five studios (the globe is a view, not a studio, D439); Presentation has three pages (D691), the others one each', () => {
+test('five studios (the globe is a view, not a studio, D439); the Timeline has its events and the story line (D10000), Presentation Shots and Export, the others one page each', () => {
   assert.deepEqual(STUDIOS.map((s) => s.name), ['Map Studio', 'History', 'Timeline', 'Looks', 'Presentation']);
-  assert.deepEqual(STUDIOS.map((s) => s.pages), [['map'], ['history'], ['timeline'], ['looks'], ['shots', 'charts', 'export']]);
-  assert.deepEqual(PAGES.map((p) => [p.id, studioOf(p.id)]), [['map', 'map'], ['history', 'history'], ['timeline', 'timeline'], ['looks', 'looks'], ['shots', 'present'], ['charts', 'present'], ['export', 'present']]);
+  assert.deepEqual(STUDIOS.map((s) => s.pages), [['map'], ['history'], ['timeline', 'charts'], ['looks'], ['shots', 'export']]);
+  assert.deepEqual(PAGES.map((p) => [p.id, studioOf(p.id)]), [['map', 'map'], ['history', 'history'], ['timeline', 'timeline'], ['charts', 'timeline'], ['looks', 'looks'], ['shots', 'present'], ['export', 'present']]);
   assert.deepEqual(PAGES.filter((p) => presents(p.id)).map((p) => p.id), ['shots', 'export'], 'the charts are of the world\'s events, not of a shot');
   assert.deepEqual(PAGES.filter((p) => drawsOn(p.id)).map((p) => p.id), ['map', 'history'], 'the tools to draw with: Map Studio and History');
   assert.ok(isPage('looks') && !isPage('world') && !isPage(null));
@@ -50,7 +50,7 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     looks: '([tools]@44 | [library*,story,cast,maps,shots,notes]@320 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
     // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
     shots: '(([story,cast,maps,shots*,notes]@300 | [viewer] | ([shot] / [looks])@330) / [shot-timeline]@96)',
-    charts: '([story,cast,maps,shots*,notes]@300 | [story-line] | [story-design*,properties]@330)', // (D691) as the Shots page, the chart in its middle.
+    charts: '([story*,cast,maps,shots,notes]@300 | [story-line] | [story-design*,properties]@330)', // (D691, D10000) as the Timeline, the story line in its middle.
     export: '(([story,cast,maps,shots*,notes]@300 | [viewer] | [export]@380) / [shot-timeline]@96)',
   };
   for (const { id } of PAGES) {

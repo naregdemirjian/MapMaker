@@ -38,6 +38,7 @@ import { rowBreaks, makeTurn, pageRowWidth, turnBox, rowBands, type Span, type D
 import { whenSays } from '../../domain/event-when.ts';
 import { chooseUnit, ticks } from '../time/axis.ts';
 import { fitRows, layoutRows, pageRows, rowYears } from '../charts/rows-layout.ts';
+import { SHEET_STEP, sheetIn, sheetRowWidth, sheetRowsStep, sheetScale } from '../story-sheet.ts';
 import { HEAD_LINE, RowNames, RowsGround, YearLines, YearsOver, yearsTop, type RowsLook } from '../charts/RowsParts.tsx';
 
 const ONE = '__story';
@@ -81,11 +82,22 @@ function cardLabel(name: string, date: string, pic: string | null, text: string,
 /**
  * The room between two moments made larger or smaller (the story line's zoom). Crowded events gather when far out.
  * (D649) Seen smaller to have it all in view: zooming in makes it larger again first, up to as drawn.
+ * (D10001) Fixed: the whole sheet seen nearer or farther, about the middle of the view (`held`: about the pointer).
  */
-export function storyZoom(f: number): void {
+export function storyZoom(f: number, held = false): void {
   const z = store.story.scale ?? 1;
+  if (store.storyFixed) { if (!held) window.dispatchEvent(new Event('mapmaker:story-hold')); seeSheet(z * f); return; }
   if (z < 1 && f > 1) { const nz = Math.min(1, z * f); store.set({ story: { step: store.story.step, ...(nz < 0.999 ? { scale: nz } : {}) } }); return; }
   setStoryStep(store.story.step * f, z);
+}
+const seeSheet = (z: number): void => store.set({ story: { step: store.story.step, scale: sheetScale(z, store.storyLaid?.sheet?.least ?? 0) } });
+/** (D10001) Fixed, or laid anew as one zooms: the date in the middle of the view stays there. */
+export function setStoryFixed(on: boolean): void {
+  if (store.storyFixed === on) return;
+  window.dispatchEvent(new Event('mapmaker:story-hold'));
+  fitting = 0;
+  const key = store.world ? storyIdOf(store.world) ?? '' : '';
+  store.set({ storyFixed: on, story: on ? { step: SHEET_STEP, scale: store.storyScales[key] ?? 1 } : { step: store.storySteps[key] ?? store.story.step } });
 }
 function setStoryStep(step: number, scale: number): void {
   const st = store.world ? styleOf(storyNow(store.world)) : null;
@@ -101,6 +113,7 @@ let fitting = 0, fitAll = false;
 /** (D649) The least a story line is seen at by Fit: names still readable (about 9 px). */
 const READABLE = 0.7;
 export function storyFit(all = false): void {
+  if (store.storyFixed) { fitting = 0; seeSheet(Math.min(1, store.storyLaid?.sheet?.whole ?? 1)); window.dispatchEvent(new Event('mapmaker:story-home')); return; }
   const l = store.storyLaid, whole = l?.whole?.(all);
   // (D691) A timeline: at once.
   if (whole) { fitting = 0; setStoryStep(whole.step, whole.scale); window.dispatchEvent(new Event('mapmaker:story-home')); return; }
@@ -108,6 +121,12 @@ export function storyFit(all = false): void {
   // (D636) Down the page, the view's height; wrapped, as many rows as the view holds.
   if (l && l.width > 0) setStoryStep(store.story.step * Math.max(0.02, Math.min(4, (l.fit ?? l.view.w - 40) / l.width)), store.story.scale ?? 1);
   window.dispatchEvent(new Event('mapmaker:story-home'));
+}
+/** A story line seen for the first time: all of it; fixed, all of it where its names can be read then, else as large as drawn. */
+function storyOpens(): void {
+  if (!store.storyFixed) { storyFit(); return; }
+  const whole = store.storyLaid?.sheet?.whole ?? 1;
+  if (whole >= READABLE) storyFit();
 }
 /** Every longer event with events in it folded, or all opened. */
 export function storyFoldAll(fold: boolean): void {
@@ -159,7 +178,7 @@ export function itemBox(i: StoryItem, xOf: (t: number) => number, stack: string,
   return { x0, y0: i.y, x1: x0 + w, y1: i.y + lines.length * i.size * 1.2 };
 }
 
-interface Built { /** (D691) A timeline: laid at any room between moments; its rows' names, in lines, how wide they stand. */ lay: (step: number) => SLLaid; heads: Map<string, string[]>; column: number; headFont: string;
+interface Built { /** The room between moments it is laid at. */ step: number; /** (D691) A timeline: laid at any room between moments; its rows' names, in lines, how wide they stand. */ lay: (step: number) => SLLaid; heads: Map<string, string[]>; column: number; headFont: string;
   /** (D650) Lines drawn dashed (branches). */ dashed: Set<string>; laid: SLLaid; labels: Map<string, Label>; info: Map<string, LineInfo>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart>;
   /** (D648) What each event's map changes name (with a line for each country); (D649) whom its placements move (each character). */ named: Map<string, string[]>;
   /** (D649) Where characters are at one place at once: who, the place, the dates (with a line for each character). */ places: Map<string, PlaceMeet> }
@@ -285,7 +304,9 @@ export function StoryLine() {
   const viewNow = useRef({ ox: 0, oy: 0, w: 800, h: 300 });
   /** A date held under the pointer while the room between moments changes. */
   // (D691) On a timeline its row too, and how far down it: the rows grow and shrink as the years do.
-  const hold = useRef<null | { t: number; sx: number; sy: number; fy: number; row?: { id: string; at: number } | null }>(null);
+  const hold = useRef<null | { t: number; sx: number; sy: number; fy: number; row?: { id: string; at: number } | null; /** (D10001) Fixed: the place on the sheet that stays at a place on the screen. */ at?: { u: number; v: number; px: number; py: number }; /** The date that comes to the middle. */ mid?: boolean }>(null);
+  const holdMiddle = useRef<() => void>(() => undefined);
+  const wayWas = useRef(s.storyFixed);
   const showItem = useRef<((it: StoryItem) => void) | null>(null);
   /** (D568) Pin a thing placed to the event nearest it (from the design panel). */
   const pinNow = useRef<((id: string) => void) | null>(null);
@@ -304,29 +325,40 @@ export function StoryLine() {
     const l = laidNow.current, sh = pageShape(pageOf(settings.page.size), settings.page.portrait), r = rowsNow.current;
     fillStep.current = rows && r ? pageRows(r.lay, r.column, sh.w / sh.h) : l && l.width > 0 ? Math.max(s.story.step * 0.25, Math.min(s.story.step * 8, (s.story.step * (l.height * sh.h / sh.w)) / l.width)) : s.story.step;
   }
-  const step = pageFill && fillStep.current !== null ? fillStep.current : s.story.step;
+  // (D10001) Seen as a fixed sheet: laid out by what is on it alone, whatever the zoom and the window.
+  const fixed = s.storyFixed;
+  const asked = pageFill && fillStep.current !== null ? fillStep.current : fixed ? SHEET_STEP : s.story.step;
   /** The view's length along time, and across the lines; (D649) seen smaller (`z` below 1), the view holds more of it. */
-  const z = s.story.scale && s.story.scale < 1 ? s.story.scale : 1;
+  const z = s.story.scale && (fixed || s.story.scale < 1) ? s.story.scale : 1;
   const vw = (down ? size.h : size.w) / z, vh = (down ? size.w : size.h) / z;
   // (D519, storyline-19) Each story line keeps its own zoom, with the project's view: what was arranged at a zoom
   // looks the same after reopening, and in the pictures saved.
   const storyKey = storyIdOf(world) ?? '';
   useEffect(() => {
+    if (fixed) {
+      const seen = store.storyScales[storyKey];
+      if (seen && seen !== store.story.scale) store.set({ story: { step: store.story.step, scale: seen } });
+      if (!seen) { const t = setTimeout(storyOpens, 80); return () => clearTimeout(t); }
+      return;
+    }
     const kept = store.storySteps[storyKey];
     if (kept && kept !== store.story.step) store.set({ story: { step: kept } });
     // (D520, timeline-72) A story line seen for the first time opens fitted to the whole story, as its Fit button does.
     if (!kept) { const t = setTimeout(() => storyFit(), 80); return () => clearTimeout(t); }
-  }, [storyKey]);
-  useEffect(() => { store.storySteps[storyKey] = s.story.step; }, [s.story.step, storyKey]);
+  }, [storyKey, fixed]);
+  useEffect(() => { if (fixed) store.storyScales[storyKey] = s.story.scale ?? 1; else store.storySteps[storyKey] = s.story.step; }, [s.story.step, s.story.scale, storyKey, fixed]);
   // (D691) Turned into the other kind of chart (or back, by an undo): fitted anew.
-  const kindWas = useRef({ key: storyKey, rows });
+  // (D10001) Fixed, another shape is another sheet: how large the one before was seen says nothing of it.
+  const form = [rows, down, wrapOn, settings.ruler, st.layout.form].join(), kindWas = useRef({ key: storyKey, rows, form });
   useEffect(() => {
     const was = kindWas.current;
-    kindWas.current = { key: storyKey, rows };
-    if (was.rows === rows || (was.key && was.key !== storyKey)) return;
-    const t = setTimeout(() => storyFit(), 30);
+    kindWas.current = { key: storyKey, rows, form };
+    if (was.key && was.key !== storyKey) return;
+    if (was.form !== form) { delete store.storyScales[storyKey]; if (fixed) store.set({ story: { step: store.story.step } }); }
+    if (fixed ? was.form === form : was.rows === rows) return;
+    const t = setTimeout(storyOpens, 30);
     return () => clearTimeout(t);
-  }, [storyKey, rows]);
+  }, [storyKey, rows, form]);
 
   useEffect(() => {
     const el = wrap.current!;
@@ -334,6 +366,8 @@ export function StoryLine() {
     ro.observe(el);
     const home = () => setPan({ x: 0, y: 0 });
     window.addEventListener('mapmaker:story-home', home);
+    const middle = () => holdMiddle.current();
+    window.addEventListener('mapmaker:story-hold', middle);
     // (A thing placed chosen in the design panel's list: brought into view.)
     const show = (e: Event) => { const it = (e as CustomEvent<StoryItem>).detail; showItem.current?.(it); };
     window.addEventListener('mapmaker:story-show', show);
@@ -364,7 +398,7 @@ export function StoryLine() {
       const k = e.shiftKey ? 10 : 1;
       // (D568) Pinned: its distance from its event's stop changed. (storyline-16: every thing chosen, but those locked.)
       const all = chosenItems().map((x) => placedNow.current.find((i) => i.id === x)).filter((i): i is Exclude<StoryItem, { kind: 'link' }> => !!i && i.kind !== 'link' && !i.locked);
-      changeStory((st0) => all.reduce((acc, i) => setItem(i.id, moveTo(i, l.xOf(i.t) + d[0] * k, i.y + d[1] * k, anchorNow.current, itemScale(i, store.story.step), l.tOf) as Partial<StoryItem>)(acc), st0), 'Nudge on the chart');
+      changeStory((st0) => all.reduce((acc, i) => setItem(i.id, moveTo(i, l.xOf(i.t) + d[0] * k, i.y + d[1] * k, anchorNow.current, itemScale(i, store.story.step), l.tOf) as Partial<StoryItem>)(acc), st0), 'Nudge on the story line');
     };
     // (D519, storyline-17) Ctrl+C and Ctrl+V for notes, words and pictures, also from one story line to another.
     const copyPaste = (e: KeyboardEvent): boolean => {
@@ -387,18 +421,19 @@ export function StoryLine() {
       const pin = same && storyClip.pin ? { pin: { ...storyClip.pin, dy: storyClip.pin.dy + 24 } } : { pin: undefined };
       const copy = { ...storyClip, id: newItem(storyClip.kind, { t: 0, y: 0 }).id, ...at, ...pin } as StoryItem;
       storyClip = copy;
-      changeStory((x) => ({ ...x, items: [...x.items, copy] }), 'Paste on the chart');
+      changeStory((x) => ({ ...x, items: [...x.items, copy] }), 'Paste on the story line');
       store.set({ storyItem: copy.id, selection: null, multi: null });
       return true;
     };
     window.addEventListener('keydown', nudge, true);
-    return () => { window.removeEventListener('keydown', nudge, true); ro.disconnect(); window.removeEventListener('mapmaker:story-home', home); window.removeEventListener('mapmaker:story-show', show); window.removeEventListener('mapmaker:story-pin', pinIt); window.removeEventListener('mapmaker:story-unpin', unpin); window.removeEventListener('mapmaker:story-export', save); window.removeEventListener('keydown', esc); };
+    return () => { window.removeEventListener('keydown', nudge, true); ro.disconnect(); window.removeEventListener('mapmaker:story-home', home); window.removeEventListener('mapmaker:story-hold', middle); window.removeEventListener('mapmaker:story-show', show); window.removeEventListener('mapmaker:story-pin', pinIt); window.removeEventListener('mapmaker:story-unpin', unpin); window.removeEventListener('mapmaker:story-export', save); window.removeEventListener('keydown', esc); };
   }, []);
 
   const { items: _items, ...shape } = settings;
   const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('meta'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), world.tableRevision('entity'), s.branch, filterKey(),
-    step, JSON.stringify(shape), s.engine?.revision ?? 0, calendarNow().id ?? '', namesAll && exporting ? 'all' : '', Math.round(vh / 40)].join('|');
+    asked, fixed && !pageFill ? 'fixed' : '', JSON.stringify(shape), s.engine?.revision ?? 0, calendarNow().id ?? '', namesAll && exporting ? 'all' : '', fixed ? '' : Math.round(vh / 40)].join('|');
   const built: Built = useMemo(() => {
+    const step = asked;
     const f = fontsOf(st);
     const filter = eventFilterSet();
     const groups = sortedGroups(world), known = new Set(groups.map((g) => g.id)), flat = cmd.groupsApart(world);
@@ -535,7 +570,7 @@ export function StoryLine() {
       // (D642) Columns: every name on one side (down the page: at the right), across starting at its stop. Bars: as thick as a name.
       place: st.layout.form === 'columns' ? 'below' : st.layout.place, form: st.layout.form, bar: Math.ceil(f.nameLine + 8), align: st.layout.form === 'columns' && !down ? 'start' : 'middle',
       // (D636) Down the page a name needs along the line only its height.
-      gather: st.collapse.on && !(namesAll && exporting) ? (down ? Math.max(40, st.collapse.room * 0.4) : st.collapse.room) : 0,
+      gather: st.collapse.on && !fixed && !(namesAll && exporting) ? (down ? Math.max(40, st.collapse.room * 0.4) : st.collapse.room) : 0,
       gatherBox: { w: Math.ceil(Math.max(Math.min(st.names.maxWidth, 150), textWidth('888 events', f.name), st.names.dates ? textWidth('8888 – 8888', f.date) * 1.3 : 0)) + 4, h: f.nameLine + (st.names.dates ? f.dateLine : 0) },
     };
     if (down) m.gatherBox = { w: m.gatherBox!.h, h: m.gatherBox!.w };
@@ -560,7 +595,7 @@ export function StoryLine() {
     const headW = (h: { head: string; date: string }) => Math.ceil(textWidth(h.head, secFont) * (st.sections.upper ? 1.08 : 1) + (h.date ? 12 + textWidth(h.date, f.date) : 0));
     m.sectionHead = Math.round(st.sections.titleSize * 1.3 + 10);
     const sections = [...spans.values()].map((sp) => ({ id: sp.id, t0: sp.t0, t1: sp.t1, w: headW(sp), ...(rows ? { name: headW({ head: sp.head, date: '' }) } : {}) }));
-    m.reach = Math.max(0, (vh - 40 - (sections.length ? m.sectionHead : 0)) / Math.max(1, used.size) - st.layout.lineGap) / 2;
+    m.reach = fixed ? 0 : Math.max(0, (vh - 40 - (sections.length ? m.sectionHead : 0)) / Math.max(1, used.size) - st.layout.lineGap) / 2;
     const info = new Map<string, LineInfo>([[ONE, { name: '', color: st.lines.color }], [cmd.UNGROUPED, { name: 'Other events', color: st.lines.color }]]);
     for (const g of groups) info.set(g.id, { name: g.name, color: g.color });
     // (D628) Each one's line in its colour on the map. (D629) Named as the map names it at its first event (a typed
@@ -598,7 +633,8 @@ export function StoryLine() {
     }
     const column = heads.size ? Math.ceil(Math.max(40, ...[...heads.values()].flat().map((t) => textWidth(t, headFont)))) + 24 : 0;
     const lay = (at: number): SLLaid => layoutRows(given, { ...how, step: at, pxPerYear: (pxPerYear * at) / step, least, over });
-    const laid = rows ? lay(step) : layoutStoryline(given, how);
+    const drawnAt = rows && fixed && !pageFill ? sheetRowsStep(lay, column) : step;
+    const laid = rows ? lay(drawnAt) : layoutStoryline(given, how);
     // (D627) A title's second line, and the key: each group's line and each type of event drawn (a colour in use, or an icon).
     const sub = first < last || evs.length ? `${yearText(first)}${last > first ? ` \u2013 ${yearText(last)}` : ''} \u00B7 ${evs.length} ${evs.length === 1 ? 'event' : 'events'}` : '';
     const keyData: KeyData = { lines: [], types: [] };
@@ -608,10 +644,11 @@ export function StoryLine() {
       const icon = settings.typeLooks[t.id]?.icon, col = typeColor(world, t.id);
       if (icon || (st.stops.colorBy === 'type' && col)) keyData.types.push({ kind: 'type', label: t.name, color: colour(col ?? st.lines.color), ...(icon ? { icon } : {}) });
     }
-    return { dashed, laid, lay, heads, column, headFont, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map<string, TakesPart>([...partList.map((p): [string, TakesPart] => [p.line, p.one]), ...cShown.map((x): [string, TakesPart] => [partLine({ entity: x.entity }), { entity: x.entity }]), ...chShown.map((c): [string, TakesPart] => [partLine({ entity: c }), { entity: c }])]), named: byChars ? moves : named, places };
+    return { step: drawnAt, dashed, laid, lay, heads, column, headFont, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map<string, TakesPart>([...partList.map((p): [string, TakesPart] => [p.line, p.one]), ...cShown.map((x): [string, TakesPart] => [partLine({ entity: x.entity }), { entity: x.entity }]), ...chShown.map((c): [string, TakesPart] => [partLine({ entity: c }), { entity: c }])]), named: byChars ? moves : named, places };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  const { labels, info, inactive, names, f, spans, secFont } = built;
+  const { labels, info, inactive, names, f, spans, secFont, step } = built;
+  useEffect(() => { if (fixed && !exporting && store.story.step !== step) store.set({ story: { ...store.story, step } }); }, [fixed, step, exporting]);
   // (D691) A chart with nothing on it stands at the date viewed: the first event, a note placed on it, take that date.
   const bare = !built.laid.lines.length, seenAt = bare ? toApproxYear(s.time) : 0;
   const laid = useMemo<SLLaid>(() => (bare ? { ...built.laid, tOf: () => seenAt } : built.laid), [built, bare, seenAt]);
@@ -671,12 +708,14 @@ export function StoryLine() {
       const t1 = makeTurn(down, br, pitch, bandsOf(br), ROW_GAP), avg = (t1.end - t1.top[0] + ROW_GAP) / t1.rows;
       rowW = pageRowWidth(end - start, avg, leadF, aspect);
       br = rowBreaks(start, end, rowW, spans);
-    } else { rowW = vw - leadF - 24; br = rowBreaks(start, end, rowW, spans); }
+    } else { rowW = fixed ? sheetRowWidth(end - start, pitch, leadF, down) : vw - leadF - 24; br = rowBreaks(start, end, rowW, spans); }
     turn = makeTurn(down, br, pitch, bandsOf(br), ROW_GAP);
   }
   const breaks = turn.breaks;
   const rowsLong = breaks ? Math.max(...breaks.slice(1).map((b, i) => b - breaks[i])) : 0;
-  const maxX = breaks ? 0 : Math.max(0, laid.width + lead - vw), ox = breaks ? -leadF : Math.max(0, Math.min(maxX, pan.x)) - lead;
+  // (D10001) Fixed, its rows are as long as they are: moved along too; and seen whole, a line stands in the middle of the view.
+  const before = breaks ? leadF : lead, long = breaks ? leadF + rowsLong + 24 : laid.width + lead, aside = fixed && !rows ? Math.max(0, (vw - long) / 2) : 0;
+  const maxX = breaks && !fixed ? 0 : Math.max(0, long - vw), ox = Math.max(0, Math.min(maxX, pan.x)) - before - aside;
   // (D519, storyline-70) Up and down as far as the things placed reach too: one dragged past the edge can be reached.
   // (D636: down the page, room at the left for the tools.)
   let top = down ? -50 : 0, bottom = breaks ? turn.end : laid.height;
@@ -689,6 +728,8 @@ export function StoryLine() {
     const [cx, cy] = turn.toScene(ox + vw / 2, oy + vh / 2);
     viewNow.current = { ox: cx - vw / 2, oy: cy - vh / 2, w: vw, h: vh };
   }
+  const sheet = fixed ? sheetIn(long - (rows ? TOOLS / z : 0), bottom - top + 8, (down ? size.h : size.w) - (rows ? TOOLS + 8 : down ? 16 : 2 * TOOLS), (down ? size.w - 2 * TOOLS : size.h) - 16) : undefined;
+  holdMiddle.current = () => { hold.current = { t: laid.tOf(viewNow.current.ox + vw / 2), sx: 0, sy: 0, fy: 0, mid: true, at: { u: ox + vw / 2, v: oy + vh / 2, px: (vw / 2) * z, py: (vh / 2) * z } }; };
   /** (D636) The length of story line the view shows when fitted: its length, or as many rows as it holds. */
   const fitLen = breaks ? rowW * 0.92 * Math.max(1, Math.floor((vh - 20 + ROW_GAP) / ((turn.end - turn.top[0] + ROW_GAP) / turn.rows))) : vw - 40 - lead;
   useLayoutEffect(() => {
@@ -709,12 +750,20 @@ export function StoryLine() {
     }
     // (After a zoom: the date that was under the pointer is under it still; wrapped, its row.)
     const h = hold.current;
+    const seenBefore = wayWas.current; wayWas.current = fixed;
+    if (h && (h.at || h.mid)) {
+      hold.current = null;
+      // (Turned from one way of seeing it to the other: by its date. Else the place on the sheet, where it was on the screen.)
+      if (seenBefore !== fixed || !h.at) { const [u] = turn.toFlat(laid.xOf(h.t), 0), v = breaks ? turn.shift[turn.rowOf(laid.xOf(h.t))] + laid.height / 2 : (top + bottom) / 2; setPan({ x: u - vw / 2 + before, y: rows ? 0 : v - vh / 2 + PY }); }
+      else setPan({ x: h.at.u - h.at.px / z + before, y: h.at.v - h.at.py / z + PY });
+      return;
+    }
     if (h) { hold.current = null; if (breaks) setPan((p) => ({ ...p, y: turn.shift[turn.rowOf(laid.xOf(h.t))] + h.fy - h.sy + PY })); else { const l = h.row ? laid.lines.find((x) => x.id === h.row!.id) : null; setPan((p) => ({ x: laid.xOf(h.t) - h.sx + lead, y: l ? l.top + h.row!.at * (l.bottom - l.top) - h.sy : p.y })); } }
-  }, [laid]);
+  }, [laid, z, fixed]);
   showItem.current = (given) => {
     const it = placed.find((i) => i.id === given.id) ?? given;
     const a = it.kind === 'link' ? null : boxOf(it);
-    if (a) { const [u, v] = turn.toFlat((a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2); setPan({ x: u - vw / 2 + lead, y: v - vh / 2 + PY }); }
+    if (a) { const [u, v] = turn.toFlat((a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2); setPan({ x: u - vw / 2 + before, y: v - vh / 2 + PY }); }
   };
   /** (D691) A timeline's row at a height, and how far down it that is (0 to 1). */
   const rowUnder = (y: number) => { const l = rows ? laid.lines.find((x) => y >= x.top && y < x.bottom) : null; return l ? { id: l.id, at: (y - l.top) / (l.bottom - l.top) } : null; };
@@ -726,7 +775,7 @@ export function StoryLine() {
   const drawnW = breaks ? leadF + rowsLong + 24 : laid.width + built.column, drawnH = breaks ? turn.end : laid.height;
   store.storyLaid = {
     stops: laid.stops, grounds: laid.grounds, lines: laid.lines, sections: laid.sections, top: laid.top, paths: laid.paths.length, strands: laid.paths.filter((p) => p.strand).length, gaps: laid.gaps.length,
-    bridges: laid.bridges.length, meets: laid.meets.length, order: laid.lines.map((l) => l.id), tangles: () => lineCrossings(laid), ox, oy, width: laid.width, height: laid.height, moments: laid.moments, view: size, scale: z,
+    bridges: laid.bridges.length, meets: laid.meets.length, order: laid.lines.map((l) => l.id), tangles: () => lineCrossings(laid), ox, oy, width: laid.width, height: laid.height, moments: laid.moments, view: size, scale: z, sheet,
     // (storyline-39, for the tests) Stems and bends running through names.
     crossings: () => storyCrossings(laid, st.stops.size),
     // (D623, for the tests) Where a date lies along the story line.
@@ -760,11 +809,11 @@ export function StoryLine() {
       const r = el.getBoundingClientRect(), qx = (e.clientX - r.left) / z, qy = (e.clientY - r.top) / z;
       // (D636) The date under the pointer, and where it is along the view and across (down the page: turned; wrapped: in its row).
       const at = sceneAt(qx, qy), sx = down ? qy : qx, sy = down ? qx : qy;
-      const keep = () => ({ t: laid.tOf(at.x), sx, sy, fy: sy + oy - turn.shift[turn.rowOf(at.x)], row: rowUnder(at.y) });
+      const keep = () => ({ ...(fixed ? { at: { u: sx + ox, v: sy + oy, px: sx * z, py: sy * z } } : {}), t: laid.tOf(at.x), sx, sy, fy: sy + oy - turn.shift[turn.rowOf(at.x)], row: rowUnder(at.y) });
       /** A move on the screen, as a move of the view along and across. */
       const by = (mx: number, my: number) => setPan((p) => { const [fx, fy] = down ? [my, mx] : [mx, my]; return { x: Math.max(0, Math.min(maxX, p.x)) + fx, y: p.y + fy }; });
       // (D504, input-1) A pinch zooms the years, by how far the fingers move.
-      if (way === 'pinch') { hold.current = keep(); storyZoom(1 / zoomFactor(dy, 100)); return; }
+      if (way === 'pinch') { hold.current = keep(); storyZoom(1 / zoomFactor(dy0, 100), true); return; }
       // (D691) Over the rows' names: down the rows, as on the Timeline.
       if (rows && built.column && qx < lead && way !== 'shift') { by(0, dy); return; }
       if (way === 'ctrl' || way === 'alt') { by(0, dy); return; }
@@ -772,7 +821,7 @@ export function StoryLine() {
       // (D504, input-7) A swipe moves it, sideways and up and down.
       if (way === 'move') { by(dx, Math.abs(dy) > Math.abs(dx) || !dx ? dy : 0); return; }
       hold.current = keep();
-      storyZoom(Math.exp(-dy / 400));
+      storyZoom(Math.exp(-(fixed ? dy0 : dy) / 400), true);
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
@@ -791,11 +840,13 @@ export function StoryLine() {
   const local = (e: { clientX: number; clientY: number }) => { const q = screenPt(e), p = sceneAt(q.x, q.y); return { x: p.x - ox, y: p.y - oy }; };
   /** (D636) The pointer as the view moves: along and across the view (turned, not unwrapped). */
   const flatLocal = (e: { clientX: number; clientY: number }) => { const q = screenPt(e); return down ? { x: q.y, y: q.x } : q; };
-  const toggleFold = (id: string) => changeStory((x) => ({ ...x, folded: x.folded.includes(id) ? x.folded.filter((y) => y !== id) : [...x.folded, id] }), settings.folded.includes(id) ? 'Open it on the chart' : 'Fold to one stop');
+  const toggleFold = (id: string) => changeStory((x) => ({ ...x, folded: x.folded.includes(id) ? x.folded.filter((y) => y !== id) : [...x.folded, id] }), settings.folded.includes(id) ? 'Open it on the story line' : 'Fold to one stop');
   /** Zoomed in until what lies between two dates fills most of the view. */
   function zoomInto(t0: number, t1: number) {
     const span = Math.max(6, laid.xOf(t1) - laid.xOf(t0));
     hold.current = { t: (t0 + t1) / 2, sx: vw / 2, sy: vh / 2, fy: laid.height / 2, row: rowUnder(oy + vh / 2) };
+    // (D10001) Fixed: the place comes to the middle, seen nearer.
+    if (fixed) { const [u, v] = turn.toFlat(laid.xOf((t0 + t1) / 2), laid.height / 2); hold.current = { ...hold.current!, at: { u, v, px: (vw / 2) * z, py: (vh / 2) * z } }; storyZoom(Math.max(1.2, (vw * 0.6) / span), true); return; }
     storyZoom(Math.max(1.6, Math.min(64, ((breaks ? rowW : vw) * 0.6) / span)));
   }
   const chooseItem = (id: string | null) => store.set({ storyItem: id, ...(id ? { selection: null, multi: null } : {}) });
@@ -837,18 +888,18 @@ export function StoryLine() {
     }, label);
     const fold = settings.folded.includes(id);
     const own: MenuItem[] = [
-      ...(holds || holders.length ? [{ label: fold ? 'Open it on the line' : 'Fold to one stop', run: () => (many ? changeStory((x) => ({ ...x, folded: fold ? x.folded.filter((y) => !holders.includes(y)) : [...new Set([...x.folded, ...holders])] }), fold ? 'Open on the chart' : 'Fold to one stop') : toggleFold(id)) }] : []),
-      { label: 'Its look on this chart…', run: () => { store.set({ selection: { kind: 'event', id }, multi: null, storyTab: 'chosen' }); store.openPanel('story-design'); } },
+      ...(holds || holders.length ? [{ label: fold ? 'Open it on the line' : 'Fold to one stop', run: () => (many ? changeStory((x) => ({ ...x, folded: fold ? x.folded.filter((y) => !holders.includes(y)) : [...new Set([...x.folded, ...holders])] }), fold ? 'Open on the story line' : 'Fold to one stop') : toggleFold(id)) }] : []),
+      { label: 'Its look on this story line…', run: () => { store.set({ selection: { kind: 'event', id }, multi: null, storyTab: 'chosen' }); store.openPanel('story-design'); } },
       { label: l.card === 'on' ? 'No card' : 'Show as a card', run: () => setLooks({ card: l.card === 'on' ? 'off' : 'on' }, many ? 'Change how events are shown' : 'Change how an event is shown') },
       // (D519, storyline-24) The line starts from it at once and follows the pointer; a click ends it.
       ...(many ? [] : [{ label: 'Draw a line from it', run: () => startLink({ event: id }, e) }]),
       // (D623) A section across all the lines that follows the event's dates, drawn instead of it.
       ...(many ? [] : [{ label: 'Make it a section', testId: 'sl-make-section', run: () => addSection({ name: '', event: id }, 'Make an event a section') }]),
-      ...(insideBox(id) && !l.apart ? [{ label: 'Not inside the longer event on this chart', run: () => setLooks({ apart: true }, 'Take out of a longer event on the chart') }] : []),
+      ...(insideBox(id) && !l.apart ? [{ label: 'Not inside the longer event on this story line', run: () => setLooks({ apart: true }, 'Take out of a longer event on the story line') }] : []),
       ...(l.apart ? [{ label: 'Inside longer events again', run: () => setLooks({ apart: undefined }, 'Inside longer events again') }] : []),
       // (D626, story line step 4) A group of their own, on a line of their own.
       { label: many ? `Pull out these ${ids.length} as a side story…` : 'Pull out as a side story…', testId: 'sl-pull-out', run: () => void pullOutSide(ids) },
-      { label: many ? 'Hide them on this chart' : 'Hide on this chart', run: () => setLooks({ hidden: true }, many ? 'Hide events on the chart' : 'Hide an event on the chart') },
+      { label: many ? 'Hide them on this story line' : 'Hide on this story line', run: () => setLooks({ hidden: true }, many ? 'Hide events on the story line' : 'Hide an event on the story line') },
       'divider',
     ];
     openMenu(e, [...own, ...eventMenu(world, ids)], ids.length > 1 ? `${ids.length} events` : world.get('event', id)?.name);
@@ -867,7 +918,7 @@ export function StoryLine() {
     store.endGesture(false, `Pull out "${name}" as a side story`);
     if (!g) return;
     if (store.eventFilter) store.set({ eventFilter: [...store.eventFilter, g] });
-    if (one) store.toast(`The chart now has a line for each chapter${settings.lines === 'takesPart' ? ' (not for each who takes part)' : settings.lines === 'countries' ? ' (not for each country)' : settings.lines === 'characters' ? ' (not for each character)' : ''} (Design: "A line for")`, 'info');
+    if (one) store.toast(`The story line now has a line for each chapter${settings.lines === 'takesPart' ? ' (not for each who takes part)' : settings.lines === 'countries' ? ' (not for each country)' : settings.lines === 'characters' ? ' (not for each character)' : ''} (Design: "A line for")`, 'info');
   }
   /** (D568, storyline-20) A thing placed pinned to an event where it lies now (null: unpinned, left where it is). */
   function pinItem(id: string, event: string | null) {
@@ -882,7 +933,7 @@ export function StoryLine() {
   // (D649) Not to where characters meet (no event).
   const nearestTo = (it: StoryItem) => { const b = it.kind === 'link' ? null : boxOf(it); return b ? nearestEvent(laid.stops.filter((x) => !isPlaceStop(x.id)), b) : null; };
   unpinNow.current = (id) => pinItem(id, null);
-  pinNow.current = (id) => { const it = placed.find((i) => i.id === id), ev = it ? nearestTo(it) : null; if (ev) pinItem(id, ev); else if (it) store.toast('No event on the chart to pin it to', 'info'); };
+  pinNow.current = (id) => { const it = placed.find((i) => i.id === id), ev = it ? nearestTo(it) : null; if (ev) pinItem(id, ev); else if (it) store.toast('No event on the story line to pin it to', 'info'); };
   /** (D623) A section's menu: renamed, seen whole, its settings, removed (an event's shown again). */
   function sectionMenu(e: React.MouseEvent, id: string) {
     e.preventDefault(); e.stopPropagation();
@@ -896,7 +947,7 @@ export function StoryLine() {
         { label: 'All of it in view', run: () => zoomInto(sp.t0, sp.t1 ?? laid.tOf(laid.width)) },
         { label: 'Sections…', run: () => { store.set({ storyTab: 'look' }); store.openPanel('story-design'); window.dispatchEvent(new Event('mapmaker:story-sections')); } },
         'divider',
-        { label: `Take “${row}” off the chart`, note: 'the periods stay on the timeline', testId: 'sl-section-remove', run: () => changeStory((x) => ({ ...x, sections: x.sections.filter((y) => y.id !== sec.id) }), 'Take a row of periods off the chart') },
+        { label: `Take “${row}” off the story line`, note: 'the periods stay on the timeline', testId: 'sl-section-remove', run: () => changeStory((x) => ({ ...x, sections: x.sections.filter((y) => y.id !== sec.id) }), 'Take a row of periods off the story line') },
       ], sp.name);
       return;
     }
@@ -1013,7 +1064,7 @@ export function StoryLine() {
     if (drag.current?.kind === 'link') return; // (a line started from a menu: this click ends it, on letting go)
     e.currentTarget.setPointerCapture(e.pointerId);
     // (D504, input-4) Space held: the hand, whatever tool is in hand.
-    if (e.button === 1 || e.button === 2 || (e.shiftKey && tool === 'select') || (e.button === 0 && spaceHeld())) { if (e.button === 0) spaceUsed(); const q = flatLocal(e); drag.current = { kind: 'pan', x: q.x, y: q.y, px: ox + lead, py: oy + PY }; return; }
+    if (e.button === 1 || e.button === 2 || (e.shiftKey && tool === 'select') || (e.button === 0 && spaceHeld())) { if (e.button === 0) spaceUsed(); const q = flatLocal(e); drag.current = { kind: 'pan', x: q.x, y: q.y, px: ox + before + aside, py: oy + PY }; return; }
     if (e.button !== 0) return;
     if (tool === 'note' || tool === 'text') {
       const it = newItem(tool, pointAt(p), tool === 'note' ? { z: step, size: Math.round(st.cards.textSize + 1.5) } : { z: step, font: st.names.font === 'oldstyle' ? 'oldstyle' : 'serif' });
@@ -1193,8 +1244,8 @@ export function StoryLine() {
       if (!d.others.length) store.set({ selection: { kind: 'event', id: d.id }, multi: null });
       return;
     }
-    if (d?.kind === 'move') { if (d.moved) changeStory(movedAll(d, p), d.others?.length ? `Move ${d.others.length + 1} things on the chart` : 'Move on the chart'); return; }
-    if (d?.kind === 'resize' || d?.kind === 'bend') { const draft = store.storyDraft; if (draft) changeStory(() => draft, d.kind === 'resize' ? 'Resize on the chart' : 'Bend a line'); return; }
+    if (d?.kind === 'move') { if (d.moved) changeStory(movedAll(d, p), d.others?.length ? `Move ${d.others.length + 1} things on the story line` : 'Move on the story line'); return; }
+    if (d?.kind === 'resize' || d?.kind === 'bend') { const draft = store.storyDraft; if (draft) changeStory(() => draft, d.kind === 'resize' ? 'Resize on the story line' : 'Bend a line'); return; }
     if (d?.kind === 'end') {
       const to = targetAt(e.clientX, e.clientY, d.id) ?? pointAt(p);
       changeStory(setItem(d.id, (i) => (i.kind === 'link' ? { ...i, [d.which]: to } : i)), 'Move the end of a line');
@@ -1782,7 +1833,7 @@ export function StoryLine() {
   const scrollBar = (alongTime: boolean, total: number, at0: number, set: (p: { x: number; y: number }, d: number) => { x: number; y: number }) => {
     // (D649) Seen smaller: placed on the screen as drawn smaller.
     const vert = alongTime === down, view = alongTime ? vw : vh, k = view / total, len = Math.max(24, view * k * z), at = at0 * k * z;
-    const tip = alongTime ? 'The chart goes on along its time: drag (or Shift and the wheel) to see the rest' : 'The chart goes on beside: drag (or the wheel with Ctrl) to see the rest';
+    const tip = alongTime ? 'The story line goes on along its time: drag (or Shift and the wheel) to see the rest' : 'The story line goes on beside: drag (or the wheel with Ctrl) to see the rest';
     return <div className={`sl-scroll ${vert ? 'v' : 'h'}`} style={vert ? { top: at, height: len } : { left: at, width: len }} title={tip} data-testid={`sl-scroll-${vert ? 'v' : 'h'}`}
       onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const c0 = vert ? e.clientY : e.clientX; const el = e.currentTarget; const mv = (ev: PointerEvent) => setPan((p) => set(p, ((vert ? ev.clientY : ev.clientX) - c0) / k / z)); const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); }} />;
   };
@@ -1846,13 +1897,13 @@ export function StoryLine() {
             : <image href={assetUrl(st.canvas.picture)} width={size.w} height={size.h} preserveAspectRatio={st.canvas.pictureFit === 'stretch' ? 'none' : 'xMidYMid slice'} opacity={st.canvas.pictureOpacity} />}
         </>}
         {/* (D636) Down the page: the layout turned (along time downwards, across to the right). */}
-        <g transform={`${z < 1 ? `scale(${z}) ` : ''}${down ? 'matrix(0 1 1 0 0 0) ' : ''}translate(${-ox},${-oy})`}>{main}</g>
+        <g transform={`${z !== 1 ? `scale(${z}) ` : ''}${down ? 'matrix(0 1 1 0 0 0) ' : ''}translate(${-ox},${-oy})`}>{main}</g>
       </svg>
       {/* (D577, storyline-67) Thin bars at the right and bottom edges where the story line goes on out of view
           (dragged, they move it). */}
       {/* (D636) Across the lines on the right (down the page: at the bottom), along time at the bottom (down: on the right). */}
       {!exp && bottom - top > vh + 1 && scrollBar(false, bottom - top, oy - top, (p, d) => ({ ...p, y: oy + PY + d }))}
-      {!exp && maxX > 1 && scrollBar(true, laid.width + lead, ox + lead, (p, d) => ({ ...p, x: ox + lead + d }))}
+      {!exp && maxX > 1 && scrollBar(true, long, ox + before, (p, d) => ({ ...p, x: ox + before + d }))}
       <div className="sl-tools" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
         {tools.map(([id, d, tip]) => <button key={id} className={`small ${tool === id ? 'on' : ''}`} title={tip} aria-label={tip} aria-pressed={tool === id} onClick={() => store.set({ storyTool: id })} data-testid={`sl-tool-${id}`}><StoryIcon d={d} /></button>)}
         {/* (D523, storyline-62) The tools that stay in hand, then the two that open a file window at once. */}
@@ -1895,7 +1946,7 @@ const placeAt = { current: null as null | { t: number; y: number } };
  * (D577, storyline-47, -48, -51) What is saved: the whole story line or only the part in view, a picture's width in
  * pixels (null: as it is drawn on screen), and in a drawing (SVG) the words as shapes, so that no font is needed.
  */
-export interface StoryExportAsk { kind: 'png' | 'svg'; names: boolean; part?: 'whole' | 'view'; width?: number | null; shapes?: boolean; /** (D627) Made for the page set in the chart's settings. */ page?: boolean }
+export interface StoryExportAsk { kind: 'png' | 'svg'; names: boolean; part?: 'whole' | 'view'; width?: number | null; shapes?: boolean; /** (D627) Made for the page set in the story line's settings. */ page?: boolean }
 export function storyExport(kind: 'png' | 'svg', names = false, more: Omit<StoryExportAsk, 'kind' | 'names'> = {}): void {
   window.dispatchEvent(new CustomEvent('mapmaker:story-export', { detail: { kind, names, ...more } }));
 }
