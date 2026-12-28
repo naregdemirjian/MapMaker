@@ -16,6 +16,7 @@ import { changeTown, FRAME, mainsKey, markOf, quartersRow as rowId, townById, ty
 import { ringsBox, type Rings } from './flat-town-parts.ts';
 import { foreignIn, foreignOf, knowForeign, layAnew, quarterAsk, type CityAsk, type CityFrame, type CityLaid, type Quarter } from './flat-town-city.ts';
 import type { QuarterDone, QuarterJob } from './flat-town-job.ts';
+import { easeCame, layEase } from './flat-town-ground.ts';
 import { cutMarks, keepMarks, marksOf, type HandMark } from './flat-town-hand.ts';
 import { pointInRing } from './flat-things.ts';
 
@@ -68,6 +69,9 @@ export function beginCity(world: World, spaceId: string, id: string, ask: CityAs
   if (!t) throw new Error('That city is no longer there.');
   if (!frame.quarters.length) throw new Error(frame.note || 'Nothing would be built there: it is under water, or too small.');
   const label = `Build ${t.name}`, anew = layAnew(t, o.anew), mark = markOf(id, FRAME), goes = new Set(frame.goes), had = keptFrame(world, spaceId, id), was = keptDone(world, spaceId, id);
+  // (D8080) The ground the frame was laid on is known, and is there from here on: the roads, and every quarter, on it.
+  easeCame(world, ask, frame.eased);
+  let eased: string | undefined;
   const quarters = frame.quarters.map((q) => ({ id: q.id, part: q.part, ring: thin(q.ring) })), now = new Map(quarters.map((q) => [q.id, JSON.stringify(q.ring)]));
   // (Squares with ground of quarters that are no more: what the city made there and no quarter holds now goes.)
   const stale: Rings = had ? had.quarters.filter((q) => now.get(q.id) !== JSON.stringify(q.ring)).map((q) => q.ring) : t.laid ? t.rings : [], sweep = new Set(was.sweep);
@@ -76,6 +80,7 @@ export function beginCity(world: World, spaceId: string, id: string, ask: CityAs
   for (const q of o.again ?? []) rolls[q] = (rolls[q] ?? 0) + 1;
   for (const q of Object.keys(rolls)) if (!now.has(q)) delete rolls[q];
   const keys = new Map(frame.quarters.map((q) => [q.id, keyOf(q, rolls)])), redo = new Set(o.redo ?? []), done = Object.fromEntries(Object.entries(was.done).filter(([q, k]) => keys.get(q) === k && !redo.has(q))), over = (was.over ?? []).filter((q) => done[q] !== undefined);
+  diffs.push(...run(world, label, (tx) => { eased = layEase(tx, spaceId, t); }).diffs);
   diffs.push(...run(world, label, (tx) => {
     for (const th of thingsOf(world, spaceId)) if (th.props.fill === mark && th.props.locked !== true && (o.ok?.(th) ?? true) && (anew || goes.has(th.id))) tx.remove('flat_thing', th.id);
     // (D8046) Laid anew, a road the user drew through the city before is one of its main roads now; nothing waits to be fitted.
@@ -86,7 +91,9 @@ export function beginCity(world: World, spaceId: string, id: string, ask: CityAs
   if (frame.roads.length) { const roads = frame.roads.map((r): NewThing => ({ kind: 'road', props: { cls: r.cls, straight: true, pk: r.pk, fill: mark }, geom: r.geom })); diffs.push(...addThings(world, spaceId, o.onto ? o.onto(roads) : roads, label, { symmetry: false }).diffs); }
   diffs.push(...changeTown(world, spaceId, id, (x) => {
     const plain = <T extends { built?: unknown }>(w: T): T => { const { built: _b, ...rest } = w; void _b; return rest as T; };
-    return { ...x, rest: plain(x.rest), parts: x.parts.map(plain), laid: true, ...(anew ? { laidAs: mainsKey(x) } : {}), ...(x.mains === 'layout' && x.layout && ask.centre && !x.centre ? { layout: { ...x.layout, at: ask.centre } } : {}) } satisfies Town;
+    const { eased: _e, ...plan } = x;
+    void _e;
+    return { ...plan, ...(eased ? { eased } : {}), rest: plain(x.rest), parts: x.parts.map(plain), laid: true, ...(anew ? { laidAs: mainsKey(x) } : {}), ...(x.mains === 'layout' && x.layout && ask.centre && !x.centre ? { layout: { ...x.layout, at: ask.centre } } : {}) } satisfies Town;
   }, label).diffs);
   return { label, diffs, result: { roads: frame.roads.length, todo: frame.quarters.length - Object.keys(done).length } };
 }

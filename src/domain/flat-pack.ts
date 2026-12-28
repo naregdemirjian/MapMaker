@@ -8,7 +8,7 @@ import { run, type CommandResult } from './commands.ts';
 import { flatOf, frameOf, createFlatPlan, thingsOf, thingCount, type FlatUnit } from './flat.ts';
 import { flatRadiusKm } from '../render-engine/camera.ts';
 import { chunksOf, chunkId } from './flat-chunks.ts';
-import { tileId } from './flat-ground.ts';
+import { easesOf, easeSpace, tileId } from './flat-ground.ts';
 import { kindsOf, packOf, KIND_BLOCKS, type Pack, type KindBlock } from './flat-kinds.ts';
 
 // ------------------------------------------------------------------------------------------------ files
@@ -94,6 +94,8 @@ export interface MyStart {
   made?: Array<[string, string, number, string]>;
   /** (D8040) The quarters of its great cities [city and which of the two rows, number, head, data]. */
   cities?: Array<[string, number, string, string]>;
+  /** (D8080) What its cities add to the ground under them [city, how many times finer, i, j, data]. */
+  eased?: Array<[string, number, number, number, string]>;
   /** The kinds of the user's own (and the look of the user's own) it may use, as a pack holds them. */
   kinds: Pack['kinds']; look?: { id: string; name: string; props: Record<string, unknown> };
 }
@@ -106,7 +108,8 @@ export function startOf(world: World, spaceId: string): MyStart {
   const flat: Record<string, unknown> = { ...((worldSettings(sp) as { flat?: Record<string, unknown> }).flat ?? {}), width: f.width, height: f.height, unit: f.unit };
   // (Where it was being worked on is the user's of the moment, not the start's.)
   delete flat.step;
-  const tiles: MyStart['tiles'] = [], dated: MyStart['dated'] = [], fine: NonNullable<MyStart['fine']> = [], made: NonNullable<MyStart['made']> = [];
+  const tiles: MyStart['tiles'] = [], dated: MyStart['dated'] = [], fine: NonNullable<MyStart['fine']> = [], made: NonNullable<MyStart['made']> = [], eased: NonNullable<MyStart['eased']> = [];
+  for (const l of easesOf(world, spaceId)) for (const key of l.tiles.keys()) { const t = world.get('flat_tile', `${easeSpace(spaceId, l.town, l.f)}:${key}`)!; eased.push([l.town, l.f, t.i, t.j, t.data]); }
   for (const t of world.rows('flat_tile')) {
     const m = MADE.find((k) => t.space_id === `${spaceId}#${k}`);
     if (t.space_id === spaceId) tiles.push([t.i, t.j, t.data]);
@@ -119,7 +122,7 @@ export function startOf(world: World, spaceId: string): MyStart {
   const own = f.own ? world.get('flat_kind', `look:${f.own}`) : undefined;
   let look: MyStart['look'];
   if (own && !own.gone) { try { look = { id: own.kind_id, name: own.name, props: JSON.parse(own.props) }; } catch { /* left out: the look it was made from shows */ } }
-  return { w: f.width, h: f.height, n: thingCount(world, spaceId), flat, tiles, dated, ...(fine.length ? { fine } : {}), ...(made.length ? { made } : {}), ...(cities.length ? { cities } : {}), things, chunks, kinds: packOf(world, 'Start').kinds, ...(look ? { look } : {}) };
+  return { w: f.width, h: f.height, n: thingCount(world, spaceId), flat, tiles, dated, ...(fine.length ? { fine } : {}), ...(made.length ? { made } : {}), ...(cities.length ? { cities } : {}), ...(eased.length ? { eased } : {}), things, chunks, kinds: packOf(world, 'Start').kinds, ...(look ? { look } : {}) };
 }
 /** A start read from what was kept (a row, a pack): only what is well formed; null: not a start. */
 export function startFrom(json: unknown): MyStart | null {
@@ -133,6 +136,7 @@ export function startFrom(json: unknown): MyStart | null {
     ...(Array.isArray(j.fine) ? { fine: arr<[number, number, string, number?]>(j.fine, (x) => Array.isArray(x) && isInt(x[0]) && isInt(x[1]) && isStr(x[2]) && (x[3] === undefined || (isInt(x[3]) && x[3] > 1))) } : {}),
     ...(Array.isArray(j.made) ? { made: arr<[string, string, number, string]>(j.made, (x) => Array.isArray(x) && MADE.includes(String(x[0])) && isStr(x[1]) && /^[\w-]{1,60}$/.test(x[1]) && isInt(x[2]) && isStr(x[3])) } : {}),
     ...(Array.isArray(j.cities) ? { cities: arr<[string, number, string, string]>(j.cities, (x) => Array.isArray(x) && isStr(x[0]) && /^[\w-]{1,60}#(frame|done|marks|gone#-?\d+_-?\d+)$/.test(x[0]) && isInt(x[1]) && isStr(x[2]) && isStr(x[3])) } : {}),
+    ...(Array.isArray(j.eased) ? { eased: arr<[string, number, number, number, string]>(j.eased, (x) => Array.isArray(x) && isStr(x[0]) && /^[\w-]{1,60}$/.test(x[0]) && isInt(x[1]) && x[1] > 0 && isInt(x[2]) && isInt(x[3]) && isStr(x[4])) } : {}),
     dated: arr(j.dated, (x) => Array.isArray(x) && Number.isFinite(x[0]) && isInt(x[1]) && isInt(x[2]) && isStr(x[3])),
     things: arr(j.things, (x) => Array.isArray(x) && x.length === 5 && x.every(isStr)),
     chunks: arr(j.chunks, (x) => Array.isArray(x) && isInt(x[0]) && isInt(x[1]) && isStr(x[2]) && isStr(x[3])),
@@ -213,6 +217,7 @@ export function createFromStart(world: World, o: { name: string; link?: { on: st
       for (const [i, j, data] of start.tiles) tx.insert('flat_tile', { id: tileId(id, i, j), space_id: id, i, j, data });
       for (const [i, j, data, f] of start.fine ?? []) { const sid = `${id}${FINER}${f ?? 8}`; tx.insert('flat_tile', { id: tileId(sid, i, j), space_id: sid, i, j, data }); }
       for (const [y, i, j, data] of start.dated) { const sid = `${id}${DATED}${y}`; tx.insert('flat_tile', { id: tileId(sid, i, j), space_id: sid, i, j, data }); }
+      for (const [town, f, i, j, data] of start.eased ?? []) { const sid = easeSpace(id, town, f); tx.insert('flat_tile', { id: tileId(sid, i, j), space_id: sid, i, j, data }); }
       for (const [kind, mid, n, data] of start.made ?? []) tx.insert('flat_tile', { id: `${id}#${kind}#${mid}`, space_id: `${id}#${kind}`, i: n, j: 0, data });
       for (const [which, n, head, data] of start.cities ?? []) tx.insert('flat_chunk', { id: `${id}#town#${which}`, space_id: `${id}#town`, i: 0, j: n, head, data });
       let seq = tx.world.nextSeq('flat_thing');
