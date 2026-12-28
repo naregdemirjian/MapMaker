@@ -1072,20 +1072,21 @@ s (241,195 buildings), 6.5 km in 2 s. `eachStands` in `flat-town-template.ts`, i
 
 | In the app, 1,916 x 1,118 (`kit/t7.mjs`) | Wide | Actions | Proposed in | Built in | Buildings |
 |---|---|---|---|---|---|
-| **City of several centres**, a coast | 40 km | **5** | 2.2 s | **54 s** | 2,222,000 |
-| City on a grid, a river through it | 24 km | 5 | 1.7 s | 30 s | 1,055,316 |
-| City round a centre, a river through it | 24 km | 4 | 1.7 s | 45 s | 811,500 |
-| City along a river | 20 km | 5 | 2.2 s | 22 s | 351,641 |
-| Port city, the sea in the east | 20 km | 5 | 2.4 s | 18 s | 343,818 |
+| **City of several centres**, a coast | 40 km | **5** | 1.7 s | **67 s** | 1,691,556 |
+| City on a grid, a river through it | 24 km | 5 | 1.5 s | 28 s | 986,209 |
+| City round a centre, a river through it | 24 km | 4 | 1.5 s | 21 s | 642,303 |
+| City along a river | 20 km | 5 | 2.2 s | 11 s | 304,901 |
+| Port city, the sea in the east | 20 km | 5 | 2.1 s | 5 s | 255,665 |
 | Port town; Hill town; Village | 1.8; 1; 0.7 km | 5; 5; 4 | 1 s | 0.7 s | 2,914; 1,570; 542 |
 
-(Actions from the closed Town tool to Enter; on an empty map up to 50 km the tool is open and it is one fewer.) Checked
-in the app: Port city and Port town with the sea in the east, the south, the west and round an island: the harbour at
-the water each time, no part in the sea; what lies at the shore reaches one step past it, for the road along the water
-(1.3 to 2.3 % of the city). Three rolls, three cities. Before Build a part renamed, one taken away, one painted: every
-other part the same. After it one part built another way: 298 of 69,240 things changed, those outside it (11 gone, 11
-new) within 26 m of its edge. A port of the user's own from a west coast on an east coast at half its size: 11 parts of
-11, their names and ways, its docks at the water. `kit/t2.mjs` and `kit/t6-hand.mjs` pass. Pictures: `trials/T7/`.
+(Actions from the closed Town tool to Enter; on an empty map up to 50 km the tool is open and it is one fewer.) All six
+side by side: `trials/T7/all-built.jpg`. Checked in the app: Port city and Port town with the sea in the east, the
+south, the west and round an island: the harbour at the water each time, no part in the sea; what lies at the shore
+reaches one step past it, for the road along the water (1.3 to 2.3 % of the city). Three rolls, three cities. Before
+Build a part renamed, one taken away, one painted: every other part the same. After it one part built another way: in
+two cities 298 of 69,240 and 655 of 51,317 things changed; outside the part 22 and 116, at most 26 and 99 m from its
+edge. A port of the user's own from a west coast on an east coast at half its size: 11 parts of 11, their names and
+ways, its docks at the water. `kit/t2.mjs` and `kit/t6-hand.mjs` pass. Pictures: `trials/T7/`.
 
 **Where it stands.** Its own files: `flat-town-template.ts`, `flat-town-own.ts`, `flat-template-tool.ts`,
 `FlatTownTemplate.tsx`; tests `flat-town-template`, `flat-town-own`; `kit/t7-node.mts` (many plans on one sheet). Changed in
