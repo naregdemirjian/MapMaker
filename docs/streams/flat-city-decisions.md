@@ -514,3 +514,40 @@ check and build clean, `npm test` 2,958 of 2,958, `e2e/city-maps.e2e.ts` 12 of 1
 - Not built: the wall, gates and square of the old-town recipes on the land; villages (houses first); landmarks
   and edges; a door to rebuild one quarter alone (the builder can: `only`); parts over 4 km² were not tried in
   the app. The storeys by way are round figures of mine, not measured.
+
+## D8025: Six example cities, their moves counted, and four edits of a built one (28 December 2026)
+
+**Why.** The user: "make me some example city designs that the tool will make possible to make quickly, and how many
+clicks it will take for each of them, and how editable they are … what direction you are going towards for major
+modern/future cities".
+
+**What.** Made with the app's own makers (main-road layouts, the builder of T1, sites, Skyline, the look of T3) by a
+script of the moves, photographed in the app. They are examples: the app offers none of them (D387). Moves: clicks,
+strokes, typed names and changed numbers, counted from T2's brief (T2 measures the real tool).
+
+| City | Moves | Buildings | Streets | Built in (Node) |
+|---|---|---|---|---|
+| Harbour city, 12 km | 48 | 92,028 | 788 km | 10 s |
+| City on a grid, 18 km | 52 | 292,219 | 2,712 km | 20 s |
+| Metropolis, 45 km, 949 km² | 80 | 2,048,279 | 17,792 km | 68 s, four helpers at once |
+| Ring capital, 10 km | 57 | 179,070 | 1,116 km | 20 s |
+| Line city, 25 km long | 61 | 37,524 | 715 km | 14 s |
+| City of giants, 7 km | 68 | 77,088 | 585 km | 4 s |
+
+**Edits of the built harbour city** (every other thing compared, none changed): a part into another kind, 5 quarters
+in 1.4 s, 76,014 others the same; an avenue through built quarters, 10 quarters in 1.5 s, 88,702 the same; an arena,
+1 quarter in 0.4 s; the skyline, 4,037 heights in 0.2 s. On the metropolis one centre into courtyard blocks: 2.0 s,
+2,062,284 others the same.
+
+**What they taught (for the briefs).**
+- T6: a quarter that runs to the water has no outline unless a road closes it, and stays empty: close it by the shore.
+  A layout's loose ends should meet the road along the water (12 links here were the script's).
+- T6: quarters' outlines out of `netOf` hold doubled points and spikes that `insetBy` refuses (some ten of 85 stayed empty, by eye):
+  `inset` in `kit/examples/lib.mts` cleans them. Helpers work (`buildWide` there): of 68 s, 31 were the main
+  thread keeping what they made: let the helpers pack.
+- T6: `pointAt` walks its line from the start each time: 36 % of the builder's time. Lengths kept along the line
+  would save most of it.
+- T6: main roads bound the quarters, so a painted part takes whole quarters: its edge jumps to the nearest main road.
+- T4, or the look: a building standing on another is drawn behind it when tilted, and at some zooms under it from
+  above. Tower streets are mostly in shade from above (T3's list); tilted they look best.
+- A park over 1 km² with a small park's paths is a scribble: fewer paths by its size.

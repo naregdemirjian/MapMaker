@@ -37,6 +37,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   user allowed the most able model for the hardest step (T1) on 28 December; it runs at `xhigh`, not the `max`
   named before, because usage is short and the mark is "good enough". The other track runs on the second model.
   **If usage ends, carry on from the two bullets below.**
+- **28 December 2026, D8025: six example cities made and sent** (`trials/examples/`, scripts in `kit/examples/`):
+  what a hand draws, what the builder makes, the moves counted, and four real edits of a built city. What they
+  taught steps T4 to T6 is the list in D8025: **put it in those steps' briefs.**
 
 - **Towns track**: step T1 (the builder) built on 28 December (D8030 to D8032). **In the app**: Fill's panel
   has "On the land": the area is built by the town builder on the real ground (main streets found over the
@@ -181,6 +184,10 @@ In the user's words, added to as they give the tasks.
   most able model. However I am running out of usage, but I still want you to work on it now. So do what you
   can, save periodically just incase we run out of usage. If we do run out of usage then we will just continue
   where we left off".
+- 28 December 2026, afternoon (D8025): "I don't know if you've worked too much already, but I want you to make me some
+  example city designs that the tool will make possible to make quickly, and how many clicks it will take for each
+  of them, and how editable they are. Just so I know what direction you are going towards for major modern/future
+  cities."
 
 ## What is yours
 

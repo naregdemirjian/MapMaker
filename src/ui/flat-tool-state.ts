@@ -129,15 +129,17 @@ export interface Seen { w: number; h: number; mpp: number }
  * (D8005, D8063) The ground brush's size and strength now. The size: the user's own, while set on a map of this size and
  * of use in the view (its ring from 3 pixels to half the view; near the zoom it was set at, always); else one that fits
  * what is seen of the map. The strength: the user's own with the size it was set with (`own`); else one that fits the
- * size, on the whole map as before and with a smaller brush as much lower as small hills are.
+ * size, on the whole map as before and with a smaller brush as much lower as small hills are; Land's and Sea's that fit
+ * the land around open at the nearest round number, not the next one up: steeper hills stand out from the land.
  */
-export function groundBrushNow(g: Pick<FlatToolState['ground'], 'radius' | 'strength' | 'sizedFor' | 'sizedAt' | 'strengthFor' | 'strengthAt'>, f: { width: number; height: number; ground?: { cell: number } | null }, seen?: Seen | null): { radius: number; strength: number; key: string; own: boolean } {
+export function groundBrushNow(g: Pick<FlatToolState['ground'], 'brush' | 'fit' | 'radius' | 'strength' | 'sizedFor' | 'sizedAt' | 'strengthFor' | 'strengthAt'>, f: { width: number; height: number; ground?: { cell: number } | null }, seen?: Seen | null): { radius: number; strength: number; key: string; own: boolean } {
   const key = `${Math.round(f.width)}x${Math.round(f.height)}`, whole = brushFor(f.width, f.height);
   const ring = seen ? g.radius / seen.mpp : 0, there = !seen || (!!g.sizedAt && seen.mpp < 1.5 * g.sizedAt && seen.mpp > g.sizedAt / 1.5);
   const inView = brushFor(Math.min(f.width, seen?.w ?? Infinity), Math.min(f.height, seen?.h ?? Infinity)).radius;
   const radius = g.sizedFor === key && (there || (ring >= 3 && ring <= 0.5 * Math.min(seen.w, seen.h) / seen.mpp)) ? g.radius
     // (Not smaller than the finer heights can hold, D8017.)
     : Math.min(whole.radius, Math.max(inView, niceStep(0.3 * (f.ground?.cell ?? 0) || 1)));
-  const own = g.strengthFor === key && g.strengthAt === radius;
-  return { radius, strength: own ? g.strength : radius >= whole.radius ? whole.strength : niceStep(0.7 * whole.strength * Math.pow(radius / whole.radius, 0.75)), key, own };
+  const own = g.strengthFor === key && g.strengthAt === radius, fits = (g.brush === 'land' || g.brush === 'sea') && g.fit !== false;
+  const fitted = niceStep(0.7 * (fits ? whole.exact : whole.strength) * Math.pow(Math.min(1, radius / whole.radius), 0.75));
+  return { radius, strength: own ? g.strength : !fits && radius >= whole.radius ? whole.strength : fitted, key, own };
 }
