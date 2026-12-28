@@ -42,11 +42,11 @@ const MOVING_MS = 140, FADE_MS = 220, FINISH_MS = 500;
 /**
  * (D3031) The same of a view that is drawn whole in every frame. Once the camera has stood still for so long (ms) it gets so many frames more, made more finely
  * (and in all no later than so long after the movement, ms). Then the picture at rest is begun, and comes in over the last of them, which shows the same. What the galaxy's making (or its
- * stars being laid in lists) may have of a frame at the most (ms): what the frame itself leaves of so much. One such picture is made for every frame of the screen, for every other one of a fast screen: none so
+ * stars being laid in lists) may have of a frame at the most (ms): what the frame itself leaves of so much; and what keeps it as fine as at rest while it moves, so much at the least. One such picture is made for every frame of the screen, for every other one of a fast screen: none so
  * soon after the last (ms); and it is to take the card no longer than such a share of the time from one to the next, of a 60th of a second at the most (ms). For so long after a movement (ms) the work at rest
  * comes in shorter slices, for the next to begin at once. How often it is asked whether what a movement begins with is there (ms).
  */
-const LIVE_MS = 90, STANDS_LIVE = 30, STILLS = 3, STILLS_MS = 300, LIVE_FADE_MS = 160, FRAME_MS = 13.5, EARLY_MS = 10, BEHIND_MS = 150, SHARE = AIM_MS / (1000 / 60), SIXTIETH = 1000 / 60, WAKE_MS = 1500, READY_MS = 100;
+const LIVE_MS = 90, STANDS_LIVE = 30, STILLS = 3, STILLS_MS = 300, LIVE_FADE_MS = 160, FRAME_MS = 13.5, BESIDE_MS = 3, EARLY_MS = 10, BEHIND_MS = 150, SHARE = AIM_MS / (1000 / 60), SIXTIETH = 1000 / 60, WAKE_MS = 1500, READY_MS = 100;
 /**
  * The studio (D3020): how long one soft picture takes to pass into the next (ms), or until the one after it comes, on a dial turned on and on; how long after a dial's last
  * change the draft is begun, and the finished galaxy; while another picture has the card the soft one takes a share of it (and
@@ -98,6 +98,7 @@ export interface Seen6 { canvas: OffscreenCanvas | ImageBitmap; samples: number;
 interface Sheet6 { c: OffscreenCanvas; laid: string; of: string; key: string; samples: number }
 /** A finished picture: of which view, seen how, how many samples it has (0: a moving view's), of which galaxy, developed how. */
 interface Shown6 { pic: Pic; at: number; key: string; eye: Eye6; samples: number; of: Ready6; tone: string; /** How strong its far sky is; whether the gas above the layer was there; how much of what is drawn close in (`Ready6.far`). */ lifted: boolean; far: number; /** (D3031) A moving view's, as it was in its own frame. */ live?: boolean }
+interface More6 { list: Jobs6; at: { n: number } }
 interface Job6 { what: 'quick' | 'rest' | 'finer' | 'tone' | 'lift' | 'near' | 'lists' | 'net' | 'wide'; key: string; tone: string; list: Jobs6; at: { n: number }; begun: boolean }
 /** What the map's frame asks for (`key`: the galaxy, the camera and what its light depends on; `seen`: without the galaxy). */
 interface Wish6 { key: string; seen: string; /** (What its light depends on beside the camera.) */ lit: string; tone: string; eye: Eye6; look: Look6; dials: Look6 }
@@ -138,8 +139,8 @@ export class View6 {
   }
 
   /** How things stand, for the tests: how far the making is, its times (ms), what the pictures take on the card now and took at most (MB), how the last moving picture was made; how many pictures were made, and the last of them that lies on the map. */
-  get state(): { done: number; times: Record<string, number>; held: number; most: number; quick: Quick6; job: string; error: string | null; answered: boolean; pictures: number; seen: number; kept: boolean; waits: string; /** (D3031) A moving view's frames: how finely the last was made (PACES), how many times as long as counted they take this card, whether it was found too slow for them, how many it had since the camera stands, the times of the last ones (Way6). */ live: { pace: number; ratio: number; known: number; barred: boolean; stills: number; times: Array<readonly [number, number, number]> } | null } | null {
-    const g = this.galaxy; return g && { done: g.done, times: { ...g.times }, held: Math.round(this.card.held / 1e6), most: Math.round(this.card.most / 1e6), quick: this.quick, job: this.job ? `${this.job.what} ${this.job.list.length} ${this.job.list[0]?.kind} ${this.job.at.n}/${this.job.list[0]?.units}` : '', error: g.error ? String(g.error) : null, answered: this.answered, pictures: this.count, seen: parseInt(this.laid) || 0, kept: g.kept6, waits: `${g.waits}; ${g.now ? (g.now.faint ? 'soft there' : 'one there') : 'none there'}; lent ${g.lent}; shown ${this.is ? 'yes' : 'no'}`, live: this.way && { pace: this.pacer.at, ratio: this.pacer.ratio, known: this.known.size, barred: this.pacer.barred, stills: this.stills, times: this.way.times } };
+  get state(): { done: number; times: Record<string, number>; held: number; most: number; quick: Quick6; job: string; error: string | null; answered: boolean; pictures: number; seen: number; kept: boolean; waits: string; /** (D3031) A moving view's frames: how finely the last was made (PACES), how many times as long as counted they take this card, whether it was found too slow for them, how many it had since the camera stands, the times of the last ones (Way6). */ live: { pace: number; ratio: number; known: number; barred: boolean; judged: readonly number[]; stills: number; times: Array<readonly [number, number, number]> } | null } | null {
+    const g = this.galaxy; return g && { done: g.done, times: { ...g.times }, held: Math.round(this.card.held / 1e6), most: Math.round(this.card.most / 1e6), quick: this.quick, job: this.job ? `${this.job.what} ${this.job.list.length} ${this.job.list[0]?.kind} ${this.job.at.n}/${this.job.list[0]?.units}` : '', error: g.error ? String(g.error) : null, answered: this.answered, pictures: this.count, seen: parseInt(this.laid) || 0, kept: g.kept6, waits: `${g.waits}; ${g.now ? (g.now.faint ? 'soft there' : 'one there') : 'none there'}; lent ${g.lent}; shown ${this.is ? 'yes' : 'no'}`, live: this.way && { pace: this.pacer.at, ratio: this.pacer.ratio, known: this.known.size, barred: this.pacer.barred, judged: this.pacer.judged, stills: this.stills, times: this.way.times } };
   }
   /** (D3030) Whether a program is still in the making. */
   get making(): boolean { return this.card.making; }
@@ -441,8 +442,8 @@ export class View6 {
   }
   /** (D3031) Its stars in lists: what is still to be done for this view. */
   private listed(r: Ready6, w: Wish6): Going6 | null { return r.faint || !(w.look.stars > 0) ? null : r.lists.next(r.h, r.heldFor(w.eye, perPixel(w.eye), r.h), w.eye); }
-  /** (D3033) Its faintest stars, laid for the frames of the next movement: what is still to be done for this view. */
-  private fainter(r: Ready6, w: Wish6): Going6 | null { const e = w.eye; if (!this.solid || r.faint || !(w.look.stars > 0) || !this.listing(r, w)) return null; const h = r.heldFor(e, perPixel(e), r.h); return r.lists.nextFaint(h, e, w.look, starsOf(r, h, e, w.look, PACES[this.pacer.at]).to); }
+  /** (D3033) Its faintest stars, laid for the frames of the next movement, or (`runs`) of this one: what is still to be done for this view. */
+  private fainter(r: Ready6, w: Wish6, runs = false): Going6 | null { const e = w.eye; if (!this.solid || r.faint || !(w.look.stars > 0) || !this.listing(r, w)) return null; const h = r.heldFor(e, perPixel(e), r.h); return r.lists.nextFaint(h, e, w.look, starsOf(r, h, e, w.look, PACES[this.pacer.at]).to, runs); }
   /** Whether the view at rest is to have its stars in lists: for its next movement; or for a card found too slow for that to be judged again, by all there is to draw. */
   private get lists(): boolean { return this.solid || (!this.soft && !this.asked6 && this.pacer.barred && this.pacer.asksIn <= 0); }
   /** Whether a view of it has a list of stars, all of it laid (they are let go of when the map is not looked at for a while). */
@@ -478,11 +479,15 @@ export class View6 {
     for (const j of jobs) j.draw(0, j.units); this.letWas(); this.lasts = 0;
     this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, lifted: side && !!r.h.lifted, far: 0, live: true }, 0); way.sent(cost(at)); return true;
   }
-  /** What time a frame of a moving view leaves goes to what is still being made: its stars in lists, the galaxy itself. */
+  /** What time a frame of a moving view leaves goes to what is still being made: its stars in lists, the galaxy itself; and (D3033, a few ms in any case) to what keeps it as fine as at rest. */
   private besides(g: Galaxy6, w: Wish6): void {
-    const r = g.now!, l = this.listed(r, w); if (!l && g.done >= 2) return; const ms = Math.min(this.host.allow(), FRAME_MS - this.pacer.ratio * this.counted(r, w.eye)(this.pacer.at)); if (!(ms > 1)) return;
-    const { unit } = this.host, parts: Parts6 = l ? doJobs<Kind6>(l.list, l.at, ms, unit) : g.work(Math.min(ms, MAKE_MOVING), unit); if (parts.length) this.host.sent(parts); this.card.stop();
+    const r = g.now!, made = g.done >= 2, l: More6 | null = this.listed(r, w) ?? (made ? this.fresher(r, w) : null); if (!l && made) return;
+    const ms = Math.min(this.host.allow(), Math.max(FRAME_MS - this.pacer.ratio * this.counted(r, w.eye)(this.pacer.at), l ? BESIDE_MS : 0)); if (!(ms > 1)) return;
+    const { unit } = this.host, parts: Parts6 = l ? doJobs<Kind6>(begun(l.list), l.at, ms, unit) : g.work(Math.min(ms, MAKE_MOVING), unit); if (parts.length) this.host.sent(parts); this.card.stop(); if (l && !l.list.length) this.gasNext = !this.gasNext; this.way?.beside();
   }
+  /** (D3033) As a view moves on: its faintest stars laid anew, and the finer pieces of gas it comes to see, in turns. */
+  private fresher(r: Ready6, w: Wish6): More6 | null { const stars = (): More6 | null => this.fainter(r, w, true), gas = (): More6 | null => (r.faint || r.far(w.eye) >= ALL ? null : r.nearer(w.eye)); return this.gasNext ? gas() ?? stars() : stars() ?? gas(); }
+  private gasNext = false;
   /**
    * (D3031) What a card is to have done once before anything moves, at rest, in small pictures nobody sees. It lays a program out only as it is first drawn with, for as long as several frames: so, as soon as they are
    * there, those for the view of now; then that view is drawn twice, coarsely, to learn how fast the card is, and whether whole frames are for it at all; and once the stars are in lists and the gas above the layer is

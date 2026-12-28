@@ -21,6 +21,11 @@ export const costOf = (e: Eye6, p: Pace6, stars: number, side: boolean): number 
 
 /** How long the card may take over a frame (ms), of the 16.7 there are: the page's own drawing wants the rest. */
 export const AIM_MS = 10.5;
+/**
+ * (D3033) At this pace a moving view looks as the picture at rest does. Finer ones are for cards that make them sixty times a second; a card that cannot make even this one so often makes fewer such frames, not coarser ones: the
+ * look comes first. Only one that takes longer than this over a frame (ms: some thirty-five a second) gets coarser ones, and smaller ones last of all.
+ */
+const GOOD = 2, SLOWER_MS = 26;
 /** A frame that takes so many times as long is too dear. After so many frames without one the finest pace that should fit is taken; after a few more a finer one is tried, if it should take no more than so many times that. */
 const DEAR = 1.25, SOON = 12, CALM = 45, REACH = 1.3;
 /** The frames of a camera that stands still again are each to be as large as the picture at rest: the finest that takes no longer than this (ms; no hand waits for them). */
@@ -29,62 +34,69 @@ const STILL_MS = 36;
 const AGAIN = 2, MOST = 16;
 /** The last so many frames count; of a movement's first ones, and the first after a change, none (the card has yet to wake, and had something else to do). */
 const LAST = 5, WAKES = 4;
-/** A card judged at rest had nothing else to do: moving, with the page's own drawing beside it, a frame takes two to three times as long (GitHub's Mac). So much is allowed for as the first movement begins, or it would fall through one size after the other. */
-const BESIDE = 2;
+/** A card judged at rest had nothing else to do: moving, with the page's own drawing beside it, a frame takes somewhat longer. */
+const BESIDE = 1.3;
 /**
  * A card that takes longer than this even over the coarsest (ms; as many frames a second as the last picture laid as a sheet makes without a card) is too slow for whole frames. It is judged at rest, by two frames
  * nobody sees: a stop of half a second while something moves is the computer's, not the card's (GitHub's Mac, which makes sixty a second, had one in every other run, and was held too slow from then on). Once seen to be
  * quick enough it is never held too slow again, but by a finished galaxy, by which it is judged once more: one still in the making has few stars or none, and a Windows computer without a card drew that eighteen times
  * a second, the finished one five times. Of one not judged yet a movement's own frames tell, if so many one after the other, over so long (ms) in all, take too long; and it is held to be so many times as
- * slow as counted: it begins coarsely, and gets finer within a third of a second. One found too slow is judged again after so long (ms), and each time after so many times as long.
+ * slow as counted: it begins with the good ones. One found too slow is judged again after so long (ms), and each time after so many times as long.
  */
-const SLOWEST_MS = 45, STAYS = 4, STAYS_MS = 900, UNKNOWN = 3, ANEW_MS = 2e3, ANEW_BY = 5;
+const SLOWEST_MS = 45, STAYS = 4, STAYS_MS = 900, UNKNOWN = 1.4, ANEW_MS = 2e3, ANEW_BY = 5;
 /** At rest so many looks must say so, one after the other, and the least counts: whatever else the computer has in hand makes a card seem slower, nothing makes it seem quicker (GitHub's Mac, in the studio at two pixels to a point, beside the making of the galaxy). */
 const LOOKS = 4;
 
 export class Pacer6 {
   /** The pace in use (PACES). */
   at = PACES.length - 1;
-  /** How many times as long as counted frames take on this card; whether that was ever measured. */
+  /** How many times as long as counted frames take on this card at the pace in use; whether that was ever measured. */
   ratio: number; sure = false;
+  /** The same at every pace there were frames at, as that of the one in use goes up and down: how dear a coarse frame is tells little of a fine one, part of its time is the page's own. Not measured yet at the one in use since it was taken up. */
+  private by: number[] = []; private anew = true;
   private seen: number[] = []; private calm = 0; private patience = 1; private deaf = WAKES; private tried = false;
+  /** (Told to the tests) how long the last frames it was judged by at rest took (ms, two at a time). */
+  readonly judged: number[] = [];
   /** Whether it was ever seen to be quick enough for whole frames; else for how long it is held to be too slow (ms; 0: not judged yet), and since when. Whether it was judged by a finished galaxy. */
   private quick = false; private slow = 0; private since = 0; private whole = false;
   /** How many times as long as counted the last frames took; the same of those drawn at rest, until it is judged by them. What the coarsest counts; how many frames one after the other were too slow even for that, and for how long (ms). */
   private last: number[] = []; private said: number[] = []; private saidWhole = false; private atRest = 0; private least = 0; private slows = 0; private slowly = 0; private heavy = 0;
   constructor(ratio = UNKNOWN) { this.ratio = ratio; }
+  /** How long a frame at a pace should take (ms): by those there were at it, else by those at the nearest one. */
+  private takes(cost: (k: number) => number, k: number): number { const { by } = this; let r = by[k]; for (let d = 1; !r && d < PACES.length; d++) r = by[k - d] || by[k + d]; return (r || this.ratio) * cost(k); }
   /** The pace for the next frame, which counts `cost` at each of them; `first`: a movement begins. */
   next(cost: (k: number) => number, first: boolean, aim = AIM_MS): number {
-    const last = PACES.length - 1, takes = (k: number): number => this.ratio * cost(k), fits = (from: number): number => { let k = from; while (k < last && takes(k) > aim) k++; return k; };
-    if (first) { this.at = fits(0); this.calm = 0; this.deaf = WAKES; this.tried = false; return this.at; }
+    const last = PACES.length - 1, takes = (k: number): number => this.takes(cost, k), may = (k: number): number => (k < GOOD ? aim : Math.max(aim, SLOWER_MS)), fits = (from: number): number => { let k = from; while (k < last && takes(k) > may(k)) k++; return k; };
+    if (first) { const k = fits(0); if (k !== this.at) this.anew = true; this.at = k; this.seen = []; this.calm = 0; this.deaf = WAKES; this.tried = false; return this.at; }
     if (this.deaf > 0) { this.deaf--; return this.at; }
-    if (takes(this.at) > DEAR * aim && this.at < last) { this.to(fits(this.at + 1), true); return this.at; }
+    if (takes(this.at) > DEAR * may(this.at) && this.at < last) { this.to(fits(this.at + 1), true); return this.at; }
     const fine = fits(0); this.calm++; if (this.tried && this.calm > 2 * CALM) { this.tried = false; this.patience = 1; }
-    if (fine < this.at && this.calm >= SOON * this.patience) this.to(fine); else if (this.at > 0 && this.calm >= CALM * this.patience && takes(this.at - 1) <= REACH * aim) this.to(this.at - 1);
+    if (fine < this.at && this.calm >= SOON * this.patience) this.to(fine); else if (this.at > 0 && this.calm >= CALM * this.patience && takes(this.at - 1) <= REACH * may(this.at - 1)) this.to(this.at - 1);
     return this.at;
   }
   /** The pace for a frame as the camera has come to a stand. */
-  still(cost: (k: number) => number): number { const k = PACES.findIndex((_, i) => this.ratio * cost(i) <= STILL_MS); return k < 0 ? this.at : Math.min(k, this.at); }
+  still(cost: (k: number) => number): number { const k = PACES.findIndex((_, i) => this.takes(cost, i) <= STILL_MS); return k < 0 ? this.at : Math.min(k, this.at); }
   /** The card took so long over a frame that counted so much. */
   took(ms: number, counted: number): void {
     if (!(counted > 0)) return;
     if (!this.quick) {
       const by = ms / counted, slow = by * this.least > SLOWEST_MS; this.last.push(by); if (this.last.length > STAYS) this.last.shift(); this.slows = slow ? this.slows + 1 : 0; this.slowly = slow ? this.slowly + ms : 0;
       // (so slow that to wait for more frames would be a slide show)
-      this.heavy = ms > 3 * SLOWEST_MS ? this.heavy + 1 : 0; if (this.heavy > 1) { this.ratio = by; this.sure = true; }
+      this.heavy = ms > 3 * SLOWEST_MS ? this.heavy + 1 : 0; if (this.heavy > 1) this.is(by);
     }
     if (this.deaf > 0) return;
     this.seen.push(ms / counted); if (this.seen.length > LAST) this.seen.shift();
-    if (this.seen.length >= 3) { this.ratio = [...this.seen].sort((a, b) => a - b)[this.seen.length >> 1]; this.sure = true; }
+    if (this.seen.length >= 3) this.is([...this.seen].sort((a, b) => a - b)[this.seen.length >> 1]);
   }
+  private is(ratio: number): void { const { by, at } = this; if (!this.anew && by[at]) { const f = ratio / by[at]; for (let k = 0; k < by.length; k++) if (by[k]) by[k] *= f; } by[at] = this.ratio = ratio; this.anew = false; this.sure = true; }
   /** The same of frames drawn at rest to find that out, by a card that had nothing else to do (`whole`: of a finished galaxy): so long at the most. */
   learn(ms: number, counted: number, whole = false): void {
     if (!(counted > 0) || (this.quick && !whole)) return; if (this.saidWhole !== whole) { this.saidWhole = whole; this.said = []; }
-    this.said.push(ms / counted); const best = Math.min(...this.said); if (best * this.least > SLOWEST_MS && this.said.length < LOOKS) return;
-    this.said = []; this.whole ||= whole; this.quick = false; this.atRest = best; this.ratio = BESIDE * best; this.sure = true;
+    this.judged.push(Math.round(ms)); if (this.judged.length > 12) this.judged.shift(); this.said.push(ms / counted); const best = Math.min(...this.said); if (best * this.least > SLOWEST_MS && this.said.length < LOOKS) return;
+    this.said = []; this.whole ||= whole; this.quick = false; this.atRest = best; this.ratio = BESIDE * best; this.by = []; this.anew = this.sure = true;
   }
-  /** Two frames are still on their way as the next one is due (once more only after two at the new pace: those on their way were made at the one before). */
-  late(): void { if (this.at < PACES.length - 1 && this.deaf < WAKES - 1) this.to(this.at + 1, true); }
+  /** Two frames are still on their way as the next one is due: finer than need be (once more only after two at the new pace: those on their way were made at the one before). */
+  late(): void { if (this.at < GOOD && this.deaf < WAKES - 1) this.to(this.at + 1, true); }
   /** It was found too slow for whole frames. */
   get barred(): boolean { return !this.quick && this.slow > 0; }
   /** It is to be judged at rest: never was, or was found too slow a good while ago, or was quick with less than a finished galaxy, which is there now (`whole`). Once it was judged by one nothing less counts. */
@@ -99,12 +111,12 @@ export class Pacer6 {
     if (atRest || (!this.slow && this.slows >= STAYS && this.slowly >= STAYS_MS)) { this.slow = this.slow ? ANEW_BY * this.slow : ANEW_MS; this.since = now; this.last = []; this.atRest = this.slows = this.slowly = 0; }
     return this.barred;
   }
-  private to(k: number, back = false): void { if (back && this.tried) this.patience = Math.min(AGAIN * this.patience, MOST); this.tried = !back; this.at = k; this.calm = 0; this.deaf = WAKES; this.seen = []; }
+  private to(k: number, back = false): void { if (back && this.tried) this.patience = Math.min(AGAIN * this.patience, MOST); this.tried = !back; if (k !== this.at) this.anew = true; this.at = k; this.calm = 0; this.deaf = WAKES; this.seen = []; }
 }
 
 /** Frames given to the card and not done yet: how many there are, and how long each took. */
 export class Way6 {
-  private gl: WebGL2RenderingContext; private pacer: Pacer6; private on: Array<{ f: WebGLSync; at: number; counted: number; whole: boolean }> = []; private done = 0; private looks: ReturnType<typeof setTimeout> | undefined;
+  private gl: WebGL2RenderingContext; private pacer: Pacer6; private on: Array<{ f: WebGLSync; at: number; counted: number; whole: boolean }> = []; private frames = 0; private done = 0; private looks: ReturnType<typeof setTimeout> | undefined;
   /** (Told in Help and to the tests) of the last frames: when each was given to the card, when it had it done, how long it took over it (ms). */
   readonly times: Array<readonly [number, number, number]> = [];
   constructor(gl: WebGL2RenderingContext, pacer: Pacer6) { this.gl = gl; this.pacer = pacer; }
@@ -112,19 +124,22 @@ export class Way6 {
    * A frame was given to the card (below 0: frames to learn from, `whole` of a finished galaxy; `now`: since when it has them). A card is learned from only when it is known to have done all it had: a browser may tell so late when
    * the work before the frames was done that they seem to have taken no time (a Windows computer without a card, once taken for a quick one so).
    */
-  sent(counted: number, now = performance.now(), whole = false): void { const { gl } = this; this.on.push({ f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!, at: now, counted, whole }); gl.flush(); this.look(); }
+  sent(counted: number, now = performance.now(), whole = false): void { const { gl } = this; this.on.push({ f: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!, at: now, counted, whole }); if (counted) this.frames++; gl.flush(); this.look(); }
+  /** Something else was given to it after a frame: the next one is not to be taken for the slower by that. */
+  beside(): void { this.sent(0); }
   /** (Asked every other ms: a browser tells of what the card has done only between two of the page's tasks.) */
-  private look(): void { if (this.looks === undefined) this.looks = setTimeout(() => { this.looks = undefined; if (this.many()) this.look(); }, 2); }
+  private look(): void { if (this.looks === undefined) this.looks = setTimeout(() => { this.looks = undefined; this.many(); if (this.on.length) this.look(); }, 2); }
   /** How many are on their way. */
   many(now = performance.now()): number {
-    const { gl, on } = this; if (gl.isContextLost()) { on.length = 0; return 0; }
+    const { gl, on } = this; if (gl.isContextLost()) { on.length = this.frames = 0; return 0; }
     // (those found done at one look share the time since the last: nobody saw when each was)
-    const did: Array<{ at: number; counted: number; whole: boolean }> = []; while (on.length && gl.getSyncParameter(on[0].f, gl.SYNC_STATUS) === gl.SIGNALED) { const { f, ...one } = on.shift()!; gl.deleteSync(f); did.push(one); }
+    const did: Array<{ at: number; counted: number; whole: boolean }> = []; while (on.length && gl.getSyncParameter(on[0].f, gl.SYNC_STATUS) === gl.SIGNALED) { const { f, ...one } = on.shift()!; gl.deleteSync(f); did.push(one); if (one.counted) this.frames--; }
     const from = did.length ? Math.max(did[0].at, this.done) : 0, all = did.reduce((a, d) => a + Math.abs(d.counted), 0); if (did.length) this.done = now;
     for (const { at, counted, whole } of did) {
+      if (!counted) continue;
       const ms = ((now - from) * Math.abs(counted)) / all; if (counted < 0) { this.pacer.learn(ms, -counted, whole); continue; } this.pacer.took(ms, counted); this.times.push([at, now, ms]); if (this.times.length > 600) this.times.shift();
     }
-    return on.length;
+    return this.frames;
   }
-  free(): void { clearTimeout(this.looks); this.looks = undefined; for (const { f } of this.on.splice(0)) this.gl.deleteSync(f); }
+  free(): void { clearTimeout(this.looks); this.looks = undefined; for (const { f } of this.on.splice(0)) this.gl.deleteSync(f); this.frames = 0; }
 }

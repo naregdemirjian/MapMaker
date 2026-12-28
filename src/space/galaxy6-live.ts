@@ -7,7 +7,7 @@ import { aroundJobs, deepIn, emptyOf, type Eye6, type Held6, intoBoth, leftOf, t
 import { AROUND_FEW_FS, AROUND_PROGRAM } from './galaxy6-around.ts';
 import { liftKind, threadValues } from './galaxy6-lifted.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
-import { SKY_FEW_FS, SKY_FS, SKY_VS } from './galaxy6-photo-sky.ts';
+import { SKY_FEW_FS, SKY_SWIFT_FS, SKY_VS } from './galaxy6-photo-sky.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { skyOf } from './galaxy6-photo-tone.ts';
 import { BETWEEN_FS, FACE_FS, FAINT_FS, FLAT_FS, LESS_FS, LOW_FS, MORE_FS, SMOOTH_FS } from './galaxy6-live-light.ts';
@@ -106,7 +106,7 @@ export class Live6 {
     const to: Goes6 = dim ? { old: Math.min(all.old, dim.from.old), young: Math.min(all.young, dim.from.young) } : all, step = ((stands ? SETTLES : DEEPER) * dt) / 1000, near = (v: number, m: number): number => (m <= NONE ? NONE : v <= NONE ? Math.min(FIRST, m) : v + Math.min(Math.max(m - v, -step), step)), goes = (this.goes = this.first || trial ? to : { old: near(this.goes.old, to.old), young: near(this.goes.young, to.young) }); this.first = false;
     const left = list ? list.left(goes, look.stars, h.faintest) : allHaze(h), set = exposureAt(r.meter, e), { light, dust, through, few } = side ? this.side(h, e, look, left, p, lifted) : this.above(h, e, look, left, p), { points, tone } = this.own!, sky = w.sky * skyOf(dials, set.level, h.facts.unit);
     return [
-      ...light, ...(dim ? r.lists.faints(trial ? 0 : dt) : []).flatMap(([f, share]) => this.faint(f, share, e, 'met' in dust ? dust.met : through, few, spaceValues(h, e, look).u_dust, points)), ...(list ? r.lists.draw(list, h, e, look, goes, dust, points) : []), ...aroundJobs(card, h, e, through, points, 1 / p.scale, few), ...(sky > 0 ? [r.sky.draw(e, through, sky, points, p.scale, few)] : []),
+      ...light, ...(dim ? r.lists.faints(trial ? 0 : dt) : []).flatMap(([f, share]) => this.faint(f, share, e, 'met' in dust ? dust.met : through, few, spaceValues(h, e, look).u_dust, points)), ...(list ? r.lists.draw(list, h, e, look, goes, dust, points) : []), ...aroundJobs(card, h, e, through, points, 1 / p.scale, few), ...(sky > 0 ? [r.sky.draw(e, through, sky, points, p.scale, few, true)] : []),
       ...tone.develop(points, dials, h.facts, set, p.scale, into),
     ];
   }
@@ -119,7 +119,7 @@ const allHaze = (h: Held6): Left6 => leftOf({ old: NONE, aged: NONE, young: h.fa
 export const liveKind = (h: Held6, side: boolean, lifted: 'moving' | null): string => `${side ? 'side' : 'above'} ${raysParts(h, lifted, true)}${paled(h.facts.unit)}${h.facts.own?.around ? 'around' : ''}`;
 /** The programs a moving view of a galaxy asks for, to be begun before they are: a card takes up to a second over one. */
 export const livePrograms = (h: Held6, side: boolean, lifted: 'moving' | null, stars = true): Array<readonly [string, string]> => [
-  ...(side ? [flatText(h), lowText(h, lifted, true), faceText(h, LESS_FS), faceText(h, MORE_FS), BETWEEN_FS] : [smoothText(h), faceText(h)]).map((fs) => [WHOLE_VS, fs] as const), ...(stars ? [...starPrograms(h, side), [WHOLE_VS, FAINT_FS(side)] as const] : []), ...(h.facts.own?.around ? [side ? [AROUND_PROGRAM[0], AROUND_FEW_FS] as const : AROUND_PROGRAM] : []), [SKY_VS, side ? SKY_FEW_FS : SKY_FS], ...swiftPrograms(),
+  ...(side ? [flatText(h), lowText(h, lifted, true), faceText(h, LESS_FS), faceText(h, MORE_FS), BETWEEN_FS] : [smoothText(h), faceText(h)]).map((fs) => [WHOLE_VS, fs] as const), ...(stars ? [...starPrograms(h, side), [WHOLE_VS, FAINT_FS(side)] as const] : []), ...(h.facts.own?.around ? [side ? [AROUND_PROGRAM[0], AROUND_FEW_FS] as const : AROUND_PROGRAM] : []), [SKY_VS, side ? SKY_FEW_FS : SKY_SWIFT_FS], ...swiftPrograms(),
 ];
 /** Those of a galaxy of this plan, before it is made: from afar and with its finer pieces, from above and from the side. */
 export const aheadOf = (s: Make6): Array<readonly [string, string]> => [null, {}].flatMap((near) => [true, false].flatMap((side) => livePrograms({ near, tint: s.tints?.list?.length ? {} : null, lifted: { high: 0, ...liftKind(s) }, facts: { unit: s.unit, own: s.own ?? null, sway: s.sheet.sway } } as unknown as Held6, side, side ? 'moving' : null)));

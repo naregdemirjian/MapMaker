@@ -53,7 +53,7 @@ export const SMOOTH_FS = changed(RAYS_FS, ['layout(location = 0) out vec4 o_ligh
   ['o_light = vec4(0.0); o_through = vec4(1.0);', 'o_light = o_first = o_second = vec4(0.0); vec3 m0 = vec3(0.0), m1 = m0, m2 = m0;'], ['  float b = dot(o, d), c = b * b', '  float on = d.z < 0.0 ? 1.0 : -1.0, b = dot(o, d), c = b * b'],
   ['    L += W * j;', '    vec3 had = L + Y; L += W * j;'],
   ['    T = k0; t += ds; p = q;', '    ' + PLACED('L + Y - had') + '\n    T = k0; t += ds; p = q;'],
-  ['  L += T * ((0.5 - b0)', '  vec3 last = L; L += T * ((0.5 - b0)'], ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);', '#ifdef OWN\n  m1 += L - last; m2 += L - last;\n#endif\n  o_light = vec4(L + Y, 1.0); o_first = vec4(m1, 1.0); o_second = vec4(m2, 1.0);'],
+  ['  L += T * ((0.5 - b0)', '  vec3 last = L; L += T * ((0.5 - b0)'], ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);', '#ifdef OWN\n  m1 += L - last; m2 += L - last;\n#endif\n  o_light = vec4(L + Y, 1.0); o_first = vec4(m1, 1.0); o_second = vec4(m2, 1.0); if (isnan(dot(o_light, o_light) + dot(m1, m1) + dot(m2, m2))) o_light = o_first = o_second = vec4(0.0);'],
 );
 
 /**
@@ -95,7 +95,7 @@ vec2 finest(vec2 p) { return textureLod(u_gas, onMap(p), 0.0).xw; }
 // (the threads' dust and glow, then the broad part's; nought: it goes past all of it); deep: how deep the layer is there; lies: how much of it is before the threads
 vec4 columns(vec2 at, out float deep, out float lies) {
   vec2 px = at - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = normalize(u_forward * u_focal + v), s = u_target + v * u_scale;
-  float z = 1.0 / d.z, one = abs(z), t = -s.z * z; vec2 p = s.xy + t * d.xy; deep = 1.0; lies = 0.5; for (int i = 0; i < 2; i++) { t = (plane(p) - s.z) * z; p = s.xy + t * d.xy; } if (off(p)) return vec4(0.0);
+  float z = 1.0 / (abs(d.z) < 1e-4 ? 1e-4 : d.z), one = abs(z), t = -s.z * z; vec2 p = s.xy + t * d.xy; deep = 1.0; lies = 0.5; for (int i = 0; i < 2; i++) { t = (plane(p) - s.z) * z; p = s.xy + t * d.xy; } if (off(p)) return vec4(0.0);
   vec4 b = wideAt(p); t = (b.y - s.z) * z; p = s.xy + t * d.xy; vec2 way = one * d.xy, broad = vec2(0.0), more = broad, less = broad; deep = b.z;
 #ifdef CLOSE
   { float up = d.z < 0.0 ? -1.0 : 1.0; for (int i = -2; i < 3; i++) { float u = i == 0 ? 0.0 : i * i == 1 ? 0.5244 * float(i) : 0.65 * float(i); vec2 q = p + b.z * u * way; broad += textureLod(u_wide, onMap(q), 0.0).xw * wispAt(q, up * u); } broad *= 0.2; }
@@ -118,10 +118,10 @@ vec3 faced(vec4 c, float deep, float lies, float high, vec3 m0, vec3 m1, vec3 m2
 `;
 /** From above, every pixel: what the few rays saw of the smooth light, through the dust it meets, and the glow. u_few: the place of the first of them, how far apart they are. */
 export const FACE_FS = `${PHOTO_HEAD}
-layout(location = 0) out vec4 o; layout(location = 1) out vec4 o_through; uniform sampler2D u_m0, u_m1, u_m2; uniform vec4 u_few;${COLUMNS(3)}
+layout(location = 0) out vec4 o; layout(location = 1) out vec4 o_through; uniform sampler2D u_m0, u_m1, u_m2; uniform vec4 u_few;${COLUMNS(3)}${NOUGHT}
 void main() {
   vec2 k = ((gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_m0, 0)); float deep, lies; vec4 c = columns(gl_FragCoord.xy, deep, lies); vec3 behind;
-  o = vec4(faced(c, deep, lies, 0.0, textureLod(u_m0, k, 0.0).rgb, textureLod(u_m1, k, 0.0).rgb, textureLod(u_m2, k, 0.0).rgb, abs(u_forward.z), behind), 0.0); o_through = vec4(behind, 1.0);
+  o = vec4(faced(c, deep, lies, 0.0, textureLod(u_m0, k, 0.0).rgb, textureLod(u_m1, k, 0.0).rgb, textureLod(u_m2, k, 0.0).rgb, abs(u_forward.z), behind), 0.0); o_through = vec4(behind, 1.0); if (nought(o) || nought(o_through)) { o = vec4(textureLod(u_m0, k, 0.0).rgb, 0.0); o_through = vec4(1.0); }
 }`;
 /**
  * From aslant and the side the light is gathered by rays through the dust itself; what they are too far apart to show of the finest dust is told as from above, by what each pixel's ray meets of it at the layer. First what
@@ -143,11 +143,11 @@ vec4 smoothly(sampler2D from, vec2 y) {
 }
 `;
 export const MORE_FS = `${PHOTO_HEAD}
-out vec4 o; uniform sampler2D u_light, u_less, u_m0, u_m1, u_m2; uniform vec4 u_few;${COLUMNS(5)}${SMOOTHLY}
+out vec4 o; uniform sampler2D u_light, u_less, u_m0, u_m1, u_m2; uniform vec4 u_few;${COLUMNS(5)}${SMOOTHLY}${NOUGHT}
 void main() {
   vec2 y = (gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5, k = y / vec2(textureSize(u_m0, 0)); vec4 m = textureLod(u_m0, k, 0.0); float deep, lies; vec3 behind; vec4 c = columns(gl_FragCoord.xy, deep, lies);
   ivec2 n = textureSize(u_light, 0) - 1, i = ivec2(floor(y - 0.5)); vec3 a = vec3(1e6), b = vec3(0.0); for (int q = 0; q < 4; q++) { vec3 l = texelFetch(u_light, clamp(i + ivec2(q & 1, q >> 1), ivec2(0), n), 0).rgb; a = min(a, l); b = max(b, l); }
-  vec4 l = smoothly(u_less, y); o = vec4(clamp(l.rgb + clamp(l.a, 0.0, 1.0) * faced(c, deep, lies, m.a, m.rgb, textureLod(u_m1, k, 0.0).rgb, textureLod(u_m2, k, 0.0).rgb, abs(u_forward.z), behind), 0.5 * a, 1.6 * b), 0.0);
+  vec4 l = smoothly(u_less, y); o = vec4(clamp(l.rgb + clamp(l.a, 0.0, 1.0) * faced(c, deep, lies, m.a, m.rgb, textureLod(u_m1, k, 0.0).rgb, textureLod(u_m2, k, 0.0).rgb, abs(u_forward.z), behind), 0.5 * a, 1.6 * b), 0.0); if (nought(o)) o = vec4(a, 0.0);
 }`;
 /** The light of the few rays alone, read smoothly between them. */
 export const BETWEEN_FS = `${PHOTO_HEAD}

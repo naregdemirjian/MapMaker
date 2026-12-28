@@ -32,3 +32,20 @@ w.beside = async (): Promise<string[]> => {
   await run('the faint stars', () => r.lists.nextFaint(h, turned, look, to, true)); await run('and again', () => r.lists.nextFaint(h, { ...turned, target: [eye.target[0] - 2, eye.target[1], eye.target[2]] }, look, to, true));
   for (let i = 0; i < 3; i++) await run('a finer piece', () => r.nearer({ ...eye, target: [eye.target[0] + 6, eye.target[1] + 2, eye.target[2]] })); return out;
 };
+/** One program of a frame (`of`, as MARKS call it) changed in its text and its values, timed beside itself as it is: ms, and by `count` how many steps its rays take (the mean, one in ten over, the most). */
+w.changed = async (of: string, times: number, at: number, ways: Array<{ name: string; edits?: Array<[string, string]>; values?: Record<string, unknown>; pace?: Partial<Pace6>; count?: boolean }>): Promise<string[]> => {
+  const v = w.VIEW(), { card } = v, r = v.galaxy.now, wish = v.wish, gl = card.gl as WebGL2RenderingContext, out: string[] = [], idle: number[] = []; for (let i = 0; i < 30; i++) { w.AWAY(true); const t = w.REAL(); for (let k = 0; k < times; k++) w.AWAY(false); w.AWAY(true); idle.push(w.REAL() - t); }
+  for (const way of ways) {
+    const pace: Pace6 = { ...PACES[at], ...way.pace }, k = pace.scale, e0 = wish.eye, e = k === 1 ? e0 : { ...e0, width: Math.ceil(e0.width * k), height: Math.ceil(e0.height * k), focal: e0.focal * k }, live = new Live6(card), pic = card.pic(e.width, e.height, gl.RGBA8, true), program = card.program, use = card.use, into = card.into; let on = '', fb: any = null, missed = '';
+    const alter = (fs: string): string => { for (const [a, b] of [...(way.edits ?? []), ...(way.count ? [['  for (int n = 0; n < MOST; n++) {', '  float N = 0.0; for (int n = 0; n < MOST; n++) { N += 1.0;'], ['o_light = vec4(L + Y, tau);', 'o_light = vec4(L + Y, tau); { o_light = vec4(N, isnan(tau) || isinf(tau) ? 1.0 : 0.0, tau, 1.0); return; }']] as Array<[string, string]> : [])]) { if (!fs.includes(a)) missed = a.slice(0, 60); fs = fs.replaceAll(a, b); } return fs; };
+    card.program = function (this: any, vs: string, fs: string) { on = named(vs, fs); return program.call(this, vs, on === of ? alter(fs) : fs); }; card.use = function (this: any, p: unknown, x: Record<string, unknown>) { return use.call(this, p, on === of ? { ...x, ...way.values } : x); };
+    try {
+      const frame = (): any[] => live.frame(r, { eye: e, look: wish.look, dials: wish.dials, sky: 1 }, pace, 16, pic, false); for (let i = 0; i < 2; i++) for (const j of frame()) j.draw(0, j.units);
+      let job: any = null; for (const j of frame()) { on = ''; j.draw(0, j.units); if (on === of) { job = j; break; } } if (!job) { out.push(`${way.name}: no such part`); continue; }
+      const all: number[] = []; for (let i = 0; i < 4; i++) { w.AWAY(true); const t = w.REAL(); for (let q = 0; q < times; q++) { job.draw(0, job.units); w.AWAY(false); } w.AWAY(true); all.push((w.REAL() - t - mid(idle)) / times); await new Promise((q) => setTimeout(q, 0)); }
+      let said = ''; if (way.count) { job.draw(0, job.units); fb = gl.getParameter(gl.VIEWPORT); const [, , W, H] = fb, a = new Float32Array(4 * W * H); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, a); const n: number[] = []; let bad = 0; for (let i = 0; i < W * H; i++) { if (a[4 * i] > 0) n.push(a[4 * i]); if (a[4 * i + 1] > 0) bad++; } n.sort((x, y) => x - y); said = `; ${n.length} of ${W * H} rays, steps ${(n.reduce((x, y) => x + y, 0) / n.length).toFixed(1)}, one in ten over ${n[Math.floor(0.9 * n.length)]}, at most ${n[n.length - 1]}; no numbers ${bad}`; }
+      out.push(`${way.name}: ${mid(all).toFixed(2)}${said}${missed ? ` (not found: ${missed})` : ''}`);
+    } catch (error) { out.push(`${way.name}: ${(error as Error).message.slice(0, 300)}`); } finally { delete card.program; delete card.use; delete card.into; live.free(); card.free(pic); while (gl.getError()) { /* */ } }
+  }
+  return out;
+};

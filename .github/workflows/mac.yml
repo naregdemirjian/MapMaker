@@ -38,11 +38,30 @@ jobs:
         run: npm ci
       - name: Build
         run: node scripts/build.mjs
-      - name: What each part of a moving frame costs
-        shell: bash
+      - name: What of the rays from the side takes so long
+        if: ${{ !cancelled() }}
+        timeout-minutes: 9
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/cost.ts whole e2e/output/b9-cost/why.txt
         env:
           B9_ANGLE: metal
-        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/cost.ts whole e2e/output/b9-cost/cost.txt
+          B9_CHANGED: 1
+          B9_VIEWS: low
+          B9_PACES: 2
+          B9_SIZES: 2688x1568,1916x1118,2200x1284
+      - name: The galaxy moved with the mouse in the app
+        timeout-minutes: 9
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page above,low,side,close,moved,wheel,shots,studio
+        env:
+          B9_ANGLE: metal
+          B9_KEEP: 40
+      - name: The same with two pixels to a point (Retina)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 9
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page-2 above,low,side,close,moved,wheel,shots,studio
+        env:
+          B9_ANGLE: metal
+          B9_DPR: 2
+          B9_KEEP: 40
       - name: Keep the times and the pictures
         if: always()
         uses: actions/upload-artifact@v4
