@@ -718,3 +718,69 @@ stands on the map; the app is still for 3 to 5 of them); Undo under 1 s. 500 × 
   density. A map's copy does not carry that paint or kept finds (so before this step).
 - An empty small map opens on Layout, not on the new Town tool: for the towns track to choose.
 - The long browser suite `workflows` was not run; its one line about the gallery's cards was changed to the new cards.
+
+## D8038 to D8043: whole modern cities, step T6 (28 December 2026)
+
+**Why.** The user: "massive cities that are as big as the entirety of the tokyo metropolitan area"; "the priority is
+modern and future cities, not medieval towns". Till now one build held at most 200 km², the window stood still
+meanwhile, and all main streets led to one centre. The brief: `briefs/T6-big-cities.md`. Pictures from the app:
+`trials/T6/`, made by `kit/t6.mjs` (both under `docs/research/flat-maps/land-and-towns/`).
+
+- **D8038, main roads by a layout** (`flat-town-city.ts`). "Main roads" in the Town tool: the four choices there were, and
+  Layout's six with their own numbers (the most telling first, the rest under More; a city longer than 16 km starts with
+  more rings and old roads, so that they reach its edge); "Other main roads" is another roll.
+  Every line is carried over the real ground: where it would climb steeply or lie along a river, the cheapest way round;
+  bridges go straight from bank to bank, never two on one spot; a road follows wide water, and the others end on it; a
+  street runs where two parts meet; what is left larger than 9 km² gets main roads of its own; every ring of roads is
+  tied to the rest. The plan remembers what was laid: one dragged or taken away by hand stays so, and only another layout,
+  number or roll lays them again (the tool's own are taken up, the user's stay).
+- **D8039, quarters.** The ground between main roads is a quarter, with its own seed from the city's roll and its place, and
+  a key of all it is built from (its outline, its roads, its part's way). So the order never matters, what still has to be
+  built is known at any time, also after opening again, and it is marked on the map. The hand "Quarter" builds one again,
+  rolls it again, or makes it a part with a name and a way.
+- **D8040, building in the background** (`flat-town-line.ts`, `flat-town-job.ts`, the side thread `flat-town-worker.ts`,
+  `flat-city-tool.ts`). For cities with a layout or over 200 km²; every other city is built as before, the very same
+  (compared). Up to eight helpers build and pack whole squares; the window only puts them on the map. Nearest the middle
+  of the view first; Pause, Stop, "Build the rest"; a quarter asked for otherwise while it waits is taken out of the line.
+- **D8041, a step of Undo that grows** (`store.ts`, `db.ts`, a table beside the journal). A build of hundreds of pieces, each
+  kept as soon as it stands, is one step for Undo and Redo, also after opening the project again.
+- **D8042, from afar** a quarter still to come shows its way's tint under the main roads (`flat-town-far.ts`).
+- **D8043, said before Build**: how many buildings, how long, how large the project, from three quarters of each part built
+  aside. The browser reads a project as one text of at most 537 million letters: a build stops at 480 million, says so and
+  keeps what stands; a full project takes no new ground, but what stands in it may be built another way.
+
+**Measured** (the test browser, four processor cores, no graphics card, 1,916 × 1,118; the map moved and zoomed all the while).
+
+| | 42 km across | 88 km across |
+|---|---|---|
+| The city | 929 km², 888 quarters, eight named parts | 4,053 km², 3,374 quarters, eight named parts |
+| The user's actions | 23 | 23 |
+| Main roads sketched | 5 s | 4 s |
+| Said before Build | 1,300,000 buildings, a minute, 170 MB | 5,900,000, 6 min, 560 MB (660 as it is said now) |
+| Built | **1,299,609 buildings, 65 s**, 150 MB | **5,861,243 buildings, 6 min 16 s**, 711 MB |
+| A frame while it builds: mean, slowest | 32 ms, 510 ms | 60 ms, 1,051 ms |
+
+The first quarters stand after 1 s. One Undo: 1.4 s. The large project opened again in 5 s. Compared thing by thing: the
+same city in another order **the same**; one quarter again and one part another way, all else **identical**; another
+layout on the built city: a house of the user's own stays, nothing of the city before is left. Held, stopped, closed half
+way, taken back in the middle, changed while it builds: all as it should be (`kit/t6-stops.mjs`). A main road dragged and
+one deleted stay so after Build (`kit/t6-hand.mjs`). Small cities: the same as before this step (`kit/t6-same.mts`).
+
+**Mended after looking**: a street round a part that ran out over the sea and lengthwise in the river; bridges that bent in
+mid-stream or met in a V; the tint that did not show, and with it old buildings that would have stayed after another layout.
+
+**Faults seen, not mended.**
+- Streets of two quarters seldom go straight on across the main road between them: each quarter is built by itself.
+- On hills 5,752 of the 16,144 km of street are steeper than such streets like, the steepest 28 %, and 462 km are left out:
+  said, not avoided (step T4). There main roads turn sharply here and there, and wide rings are a little angular.
+- Small hooks where a street on the line between two parts gives way to a main road; a bridge may still cross at a slant.
+- "Along the shore" follows the shore for some 5 km inland, then it is an ordinary net; with many more roads it gets untidy.
+  The green wedges of "Sectors" are laid by the Layout tool alone.
+- While a great city is built, single frames take half a second, at 88 km one second, in a browser without a graphics card.
+- One project holds, by reckoning, some 7.5 million buildings of this mix, a little over 5,000 km²; greater Tokyo (8,500
+  km², 10 million) needs the store that `BUILD-PLAN.md` keeps for later. The step of Undo doubles the file. Redo of the 88 km city was not tried.
+- Closed half way, a quarter of which only some squares were kept shows its tint and some houses until it is built. A way
+  of the user's own has a middling tint. A part taken out of such a city keeps its houses until Build.
+- Older, not of this step: in a small city with a main road drawn by hand a part sometimes cannot be built again alone
+  ("Nothing would be built there").
+- D8044 was not needed.
