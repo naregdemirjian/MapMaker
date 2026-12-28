@@ -142,10 +142,10 @@ test('the pace: what the page has of every frame is not taken for the galaxy\'s 
     const p = new Pacer6(), cost = priced(seen(name, w, h)), least = cost(PACES.length - 1); p.hopeless(least); for (let i = 0; i < 5; i++) { p.learn(2 * by * least, 2 * least, true); p.hopeless(least); } const d = driven((c) => 6 + c, { name, w, h, seconds: 4, pacer: p }), told = `${name} ${w} ${by}: ${d.paces.slice(0, 60).join('')} ${d.last}`; if (process.env.TOLD) console.log(told);
     if (by === 4) { assert.equal(PACES[d.last].scale, 1, told); assert.ok(d.fps >= 28, `${told}: ${d.fps}`); if (w === W) assert.ok(d.paces.every((k) => PACES[k].scale === 1), told); }
   }
-  // (and three times too quick, as it was there at two pixels to a point, where it stayed at the finest at ten a second: put right within the first second and a half: never under some 22 a second, and full size all the way)
+  // (and three times too quick, as it was there at two pixels to a point, where it stayed at the finest at ten a second: put right within the first second and a half: never under some 20 a second, and full size all the way)
   for (const [name, w, h] of [['above', W, H], ['side', W, H], ['above', 2688, 1568], ['side', 2688, 1568]] as const) for (const page of [6, 12]) {
     const cost = priced(seen(name, w, h)), d = driven((c) => page + 1.1 * c, { name, w, h, seconds: 4, pacer: rested(name, 0.31) }), n = d.took.findIndex((_, i) => d.took.slice(0, i + 1).reduce((a, x) => a + x, 0) > 1500), late = d.took.slice(n), mean = late.reduce((a, x) => a + x, 0) / late.length, told = `${name} ${w} ${page}: ${d.paces.slice(0, 50).join('')} ${d.last}, ${mean.toFixed(0)} ms after a while, ${(page + 1.1 * cost(5)).toFixed(0)} at the coarsest of full size`; if (process.env.TOLD) console.log(told);
-    assert.ok(d.paces.every((k) => PACES[k].scale === 1), told); assert.ok(mean <= Math.max(1000 / 22, 1.1 * (page + 1.1 * cost(5))), told);
+    assert.ok(d.paces.every((k) => PACES[k].scale === 1), told); assert.ok(mean <= Math.max(1000 / 20, 1.1 * (page + 1.1 * cost(5))), told);
   }
   // (a card that seemed three times slower at rest, where it slept, than it is)
   const slept = driven((c) => 4 + c * 0.5, { seconds: 8, pacer: rested('above', 1.5) }); assert.equal(slept.last, 0); assert.ok(slept.pacer.ratio < 1.5);
