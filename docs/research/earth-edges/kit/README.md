@@ -98,5 +98,8 @@ to a few cells in a million. `seas.json` holds 14 more places, all at sea.
 
 ## The sketch
 
+`python3 -I $K/check_tiles.py . <a folder for tiles>` holds the app's composer (`src/terrain/edge-tiles.ts`, D2001) against that reference, 52 tiles of zooms 6 to 12:
+the same to the metre in 99.999 % of their cells, the rest one step of rounding (Antarctica's outline taken by each cell's middle in both; Pillow cuts its corners down to whole cells).
+
 `python3 -I $K/sketch.py . <a folder for tiles> $K/views.json <place> <out.png>` draws one of the 65 places of `views.json` from the shipped files,
 with the app's light: the mark the app's own pictures are held against (`PLAN.md`), and the rules of the ice in a few lines.
