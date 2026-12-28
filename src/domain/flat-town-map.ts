@@ -38,6 +38,8 @@ export function townAsk(world: World, spaceId: string, outline: readonly number[
     if (t.kind === 'lake' && t.geom.length >= 6) ground.waters.push({ ring: t.geom, box: bboxOf(t) });
     else if (t.kind === 'river' && t.geom.length >= 4) ground.waters.push({ ring: riverOutline(t), box: bboxOf(t) });
     else if (t.kind === 'building' && t.geom.length >= 6) (o.born?.(t) ? born : solids).push(t.geom);
+    // (D8046) Ground the user drew in the built city: kept free of it from then on.
+    else if (o.born && t.kind === 'area' && t.props.room === 1 && t.geom.length >= 6) solids.push(t.geom);
     else if (t.kind === 'road' && t.geom.length >= 4) {
       const k = roadClass(t.props.cls), pk = typeof t.props.pk === 'string' ? t.props.pk : '';
       // (A main street: one the builder laid as such, or a road or main road drawn by hand or by another maker. A

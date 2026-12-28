@@ -30,9 +30,9 @@ export function chaikin(g: number[], passes = 3): number[] {
   }
   return a;
 }
-const smoothCache = new WeakMap<Thing, number[]>();
+const smoothCache = new WeakMap<object, number[]>();
 /** A road as drawn: smoothed through its points, unless it is to be straight. */
-export function smoothRoad(t: Thing): number[] {
+export function smoothRoad(t: Pick<Thing, 'geom' | 'props'>): number[] {
   let s = smoothCache.get(t);
   if (!s) smoothCache.set(t, (s = t.props.straight ? t.geom : chaikin(t.geom, 3)));
   return s;

@@ -96,8 +96,9 @@ export function runsOf(g: readonly number[], step: number, least: number, say: (
 /**
  * What is left of a line where it does not run along one of some lines (within `reach` of it and about parallel, its
  * bearing within some 15 degrees): the runs of `least` metres or more. The line itself where nothing of it does.
+ * (Past the other line's end it runs on from it, and not beside it.)
  */
 export function clearOf(g: readonly number[], lines: Lines, reach: (line: number) => number, most: number, least = 8, ok: (line: number) => boolean = () => true): number[][] {
-  const runs = runsOf(g, 3, 0, (x, y, ux, uy) => { const n = lines.near(x, y, most, (k) => ok(k) && reach(k) > 0, ux, uy); return n && n.d <= reach(n.line) ? 1 : 0; });
+  const runs = runsOf(g, 3, 0, (x, y, ux, uy) => { const n = lines.near(x, y, most, (k) => ok(k) && reach(k) > 0, ux, uy); return n && n.d <= reach(n.line) && Math.abs((x - n.x) * n.ux + (y - n.y) * n.uy) <= 0.7 * n.d + 0.3 ? 1 : 0; });
   return runs.some((r) => r.said) ? runs.filter((r) => !r.said && lineLen(r.geom) >= least).map((r) => r.geom) : [g as number[]];
 }

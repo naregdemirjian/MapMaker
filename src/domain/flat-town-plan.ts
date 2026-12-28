@@ -15,7 +15,7 @@ import { joinEnds, recipeFrom, type Recipe } from './flat-fill.ts';
 import { netOf } from './flat-net.ts';
 import { buildTown, clipLine, mainLattice, mainsFrom, townNumbersFrom, type TownAsk, type TownLine, type TownNotes, type TownNumbers } from './flat-town.ts';
 import { townAsk } from './flat-town-map.ts';
-import { bornInTown, forgetHand, placesShut } from './flat-town-hand.ts';
+import { bornInTown, cutMarks, forgetHand, keepMarks, marksOf, placesShut } from './flat-town-hand.ts';
 import { easingFor, groundFor, groundFrom, groundSaid, layEase, type GroundWish } from './flat-town-ground.ts';
 import { easeGone } from './flat-ground.ts';
 import { partTown, ringsArea, ringsBox, inRings, REST, type Parted, type Rings } from './flat-town-parts.ts';
@@ -484,6 +484,8 @@ export function buildTownOnMap(world: World, spaceId: string, id: string, ids: r
   if (world.get('flat_chunk', quartersRow(spaceId, id, 'done'))) diffs.push(...run(world, label, (tx) => forgetQuarters(tx, spaceId, id, false)).diffs);
   if (gone.size) diffs.push(...run(world, label, (tx) => { removePackedWhere(tx, spaceId, (x) => gone.has(x.id)); for (const x of gone) if (!isPackedId(x)) tx.remove('flat_thing', x); }).diffs);
   // (What was cut keeps the year and the level it had; what is new takes those worked on.)
+  // (D8046) What is built now fits what the user drew there: nothing of it waits to be fitted any more.
+  if (marksOf(world, spaceId, id).length) { const all = want.length === ground.length; diffs.push(...run(world, label, (tx) => (all ? keepMarks(tx, spaceId, id, []) : cutMarks(tx, spaceId, id, (x, y) => want.includes(parted.at(x, y) ?? '')))).diffs); }
   const cut = things.slice(laid.frame.length, laid.frame.length + kept), made = [...things.slice(0, laid.frame.length), ...things.slice(laid.frame.length + kept)];
   diffs.push(...addThings(world, spaceId, [...cut, ...(o.onto ? o.onto(made) : made)], label, { packed: true, symmetry: false }).diffs);
   diffs.push(...changeTown(world, spaceId, id, (x) => {

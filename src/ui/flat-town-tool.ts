@@ -364,7 +364,7 @@ export function bringThemBack(part: string): void {
   });
 }
 /** A longer piece of work: said on the map first, then done (two frames for the word to show). */
-async function working(f: () => void): Promise<void> {
+export async function working(f: () => void): Promise<void> {
   const w = store.world;
   building = true;
   store.notify(); redrawFlat();

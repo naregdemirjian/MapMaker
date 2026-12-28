@@ -135,7 +135,7 @@ export function startFrom(json: unknown): MyStart | null {
     tiles: arr(j.tiles, (x) => Array.isArray(x) && isInt(x[0]) && isInt(x[1]) && isStr(x[2])),
     ...(Array.isArray(j.fine) ? { fine: arr<[number, number, string, number?]>(j.fine, (x) => Array.isArray(x) && isInt(x[0]) && isInt(x[1]) && isStr(x[2]) && (x[3] === undefined || (isInt(x[3]) && x[3] > 1))) } : {}),
     ...(Array.isArray(j.made) ? { made: arr<[string, string, number, string]>(j.made, (x) => Array.isArray(x) && MADE.includes(String(x[0])) && isStr(x[1]) && /^[\w-]{1,60}$/.test(x[1]) && isInt(x[2]) && isStr(x[3])) } : {}),
-    ...(Array.isArray(j.cities) ? { cities: arr<[string, number, string, string]>(j.cities, (x) => Array.isArray(x) && isStr(x[0]) && /^[\w-]{1,60}#(frame|done|gone#-?\d+_-?\d+)$/.test(x[0]) && isInt(x[1]) && isStr(x[2]) && isStr(x[3])) } : {}),
+    ...(Array.isArray(j.cities) ? { cities: arr<[string, number, string, string]>(j.cities, (x) => Array.isArray(x) && isStr(x[0]) && /^[\w-]{1,60}#(frame|done|marks|gone#-?\d+_-?\d+)$/.test(x[0]) && isInt(x[1]) && isStr(x[2]) && isStr(x[3])) } : {}),
     ...(Array.isArray(j.eased) ? { eased: arr<[string, number, number, number, string]>(j.eased, (x) => Array.isArray(x) && isStr(x[0]) && /^[\w-]{1,60}$/.test(x[0]) && isInt(x[1]) && x[1] > 0 && isInt(x[2]) && isInt(x[3]) && isStr(x[4])) } : {}),
     dated: arr(j.dated, (x) => Array.isArray(x) && Number.isFinite(x[0]) && isInt(x[1]) && isInt(x[2]) && isStr(x[3])),
     things: arr(j.things, (x) => Array.isArray(x) && x.length === 5 && x.every(isStr)),

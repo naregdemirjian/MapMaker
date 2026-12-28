@@ -43,6 +43,7 @@ import { snapToGuides, symmetryOf, opPoints, bearingOf } from '../domain/flat-gu
 import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engine/assets.ts';
 import { uiFont } from './ui-font.ts';
 import { drawSizing, sizeCursor, sizeDown, sizeEscape, sizeMove, sizeUp, sizing } from './flat-size-tool.ts';
+import { drawRefit } from './flat-refit-tool.ts';
 import { drawTown, townDown, townEnter, townEscape, townMove, townOutline, townUp } from './flat-town-tool.ts';
 
 type Pt = [number, number];
@@ -2102,6 +2103,8 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     line(g, area, '#1a73e8', store.flatTool.step === 'roads' ? 1 : 2, area ? [6, 4] : store.flatTool.step === 'roads' ? [4, 4] : []);
     handles(store.flatDraft);
   }
+  // (D8046) The blocks of a built city that do not fit what was changed there by hand.
+  if (store.tool === 'build' || store.tool === 'select') drawRefit(ctx, view, 'rgb(217,102,26)');
   // (D8037) The city in hand: its ground, its parts and their names, its streets as a sketch, what the brush covers.
   if (store.tool === 'build' && store.flatTool.step === 'town') drawTown(ctx, view, cursor, { line, label });
   // A layout being tried (D394): its outline, its roads as they would lie (wide ones thicker), its greens, its centre.

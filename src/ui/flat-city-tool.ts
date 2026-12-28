@@ -14,6 +14,7 @@ import { heightsOf } from '../domain/flat-ground.ts';
 import { pointInRing, roadClass } from '../domain/flat-things.ts';
 import { ringsBox, type Rings } from '../domain/flat-town-parts.ts';
 import { townById, type Town } from '../domain/flat-town-plan.ts';
+import { easeCame } from '../domain/flat-town-ground.ts';
 import { asWished, cityAsk, inQuarters, quarterAsk, roadsKey, type CityAsk, type CityFrame, type Quarter } from '../domain/flat-town-city.ts';
 import { beginCity, CityLine, keptDone, keptFrame, keyOf, squaresOf, type KeptDone } from '../domain/flat-town-line.ts';
 import type { QuarterDone, QuarterJob } from '../domain/flat-town-job.ts';
@@ -54,19 +55,20 @@ export function cityNow(t: Town | null): CityNow | null {
   const was = kept && kept.world === w && kept.space === space && kept.t.id === t.id ? kept : null, ask = askOf(w, space, t), roads = roadsKey(ask);
   // (Only what a part is built as has changed: the roads and the quarters stay.)
   if (was && was.roads === roads) {
+    easeCame(w, ask, was.frame?.eased);
     kept = { ...was, t, key, ask, frame: was.frame && asWished(was.frame, ask) };
-    if (!was.frame) { const mine = kept; mine.ready = was.ready.then(() => { if (kept === mine && was.frame) mine.frame = asWished(was.frame, ask); mine.error = was.error; }); }
+    if (!was.frame) { const mine = kept; mine.ready = was.ready.then(() => { easeCame(w, ask, was.frame?.eased); if (kept === mine && was.frame) mine.frame = asWished(was.frame, ask); mine.error = was.error; }); }
     lineFollows();
     return kept;
   }
   was?.stop?.abort();
   const stop = new AbortController(), mine: Kept = { t, world: w, space, key, roads, ask, frame: null, before: was?.frame ?? was?.before ?? null, error: '', stop, ready: Promise.resolve() };
-  mine.ready = help<CityFrame>('roads', ask, stop.signal).then((frame) => { mine.frame = asWished(frame, mine.ask); mine.before = null; }, (e) => { if (!(e instanceof CancelledError)) mine.error = e instanceof Error ? e.message : String(e); }).then(() => { mine.stop = null; if (kept?.roads === roads) { lineFollows(); store.notify(); redrawFlat(); } });
+  mine.ready = help<CityFrame>('roads', ask, stop.signal).then((frame) => { easeCame(w, mine.ask, frame.eased); mine.frame = asWished(frame, mine.ask); mine.before = null; }, (e) => { if (!(e instanceof CancelledError)) mine.error = e instanceof Error ? e.message : String(e); }).then(() => { mine.stop = null; if (kept?.roads === roads) { lineFollows(); store.notify(); redrawFlat(); } });
   kept = mine;
   return mine;
 }
 /** (For what follows it.) The main roads worked out for the plan as it is now. */
-async function cityReady(t: Town): Promise<CityNow | null> { for (let k = 0; k < 20; k++) { const c = cityNow(t) as Kept | null; if (!c || c.frame || c.error) return c; await c.ready; if (store.world !== c.world || store.spaceId !== c.space) return null; } return null; }
+export async function cityReady(t: Town): Promise<CityNow | null> { for (let k = 0; k < 20; k++) { const c = cityNow(t) as Kept | null; if (!c || c.frame || c.error) return c; await c.ready; if (store.world !== c.world || store.spaceId !== c.space) return null; } return null; }
 
 /** The state of the city's quarters: how many there are, how many stand as asked for, and of each part. */
 export interface CityState { all: number; built: number; /** Built once, but asked for otherwise since. */ changed: number; /** The share of what stands that a build would take up again. */ goes: number; area: number; todo: Quarter[]; parts: Map<string, { all: number; built: number; ever: number }> }

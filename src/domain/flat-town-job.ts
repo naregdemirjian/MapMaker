@@ -15,8 +15,8 @@ export interface QuarterJob {
   mine: string; mark: string;
   /** The quarter: its name (every thing it makes carries it, `q`), what it is built from, its outline. No `ask`: the squares are only cleared of what belongs to no quarter any more. */
   quarter: string; ask: TownAsk | null; ring: number[];
-  /** The names of the quarters there are now in and round these squares: their things are left alone. */
-  others: string[];
+  /** The names of the quarters there are now in and round these squares: their things are left alone. `stay`: ground where what quarters before them made stands and stays (D8046). */
+  others: string[]; stay?: number[][];
   /** The layers that are locked: what is on them stays. The layer each kind goes on. */
   fixed: string[]; layers: Partial<Record<FlatKind, string>>;
   /** What else every thing made carries (the year or the level worked on). */
@@ -59,7 +59,7 @@ export function workQuarter(job: QuarterJob): QuarterDone {
   }
   const own = (t: Thing) => typeof t.props.fill === 'string' && t.props.fill.startsWith(job.mine) && t.props.locked !== true && !fixed.has(t.layer);
   // (What it made before goes; so does what a quarter that is no more made here.)
-  const others = new Set(job.others), goes = (t: Thing) => { if (!own(t)) return false; if (job.ask && t.props.q === job.quarter) return true; if (others.has(String(t.props.q ?? ''))) return false; return !job.ask || pointInRing(job.ring, ...placeOf(t)); };
+  const others = new Set(job.others), goes = (t: Thing) => { if (!own(t)) return false; if (job.ask && t.props.q === job.quarter) return true; if (others.has(String(t.props.q ?? ''))) return false; const [x, y] = placeOf(t); return job.ask ? pointInRing(job.ring, x, y) : !job.stay?.some((g) => pointInRing(g, x, y)); };
   run(w, '', (tx) => { if (job.rows.length) removePackedWhere(tx, job.space, goes); if (things.length) addPacked(tx, job.space, things); });
   const seen = new Set<string>();
   for (const r of w.rows('flat_chunk')) { seen.add(r.id); const b = before.get(r.id); if (!b || b.data !== r.data) out.rows.push({ id: r.id, row: { ...r } }); }

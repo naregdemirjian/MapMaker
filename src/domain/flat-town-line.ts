@@ -17,13 +17,15 @@ import { ringsBox, type Rings } from './flat-town-parts.ts';
 import { foreignIn, foreignOf, knowForeign, layAnew, quarterAsk, type CityAsk, type CityFrame, type CityLaid, type Quarter } from './flat-town-city.ts';
 import type { QuarterDone, QuarterJob } from './flat-town-job.ts';
 import { easeCame, layEase } from './flat-town-ground.ts';
+import { cutMarks, keepMarks, marksOf, type HandMark } from './flat-town-hand.ts';
+import { pointInRing } from './flat-things.ts';
 
 // ------------------------------------------------------------------------------------------------ what is remembered
 
 /** The city as its main roads were laid last, and the quarters they cut (thinned outlines, for looking at from far). */
 export interface KeptFrame { on: CityLaid; quarters: Array<{ id: string; part: string; ring: number[] }> }
 /** The quarters that stand, each with what it was built from; other rolls asked for; squares still to be cleared. `run`: the build that wrote it. */
-export interface KeptDone { run: string; done: Record<string, string>; rolls: Record<string, number>; sweep: string[] }
+export interface KeptDone { run: string; done: Record<string, string>; rolls: Record<string, number>; sweep: string[]; /** (D8046) Quarters that stand though they were not built as such: a main road beside them was moved or taken away and the blocks along it fitted. What stands there carries the names of the quarters before. */ over?: string[] }
 const spaceOf = (spaceId: string) => `${spaceId}#town`;
 const parsed = new WeakMap<FlatChunkRow, unknown>();
 function read<T>(world: World, id: string): T | null {
@@ -77,12 +79,14 @@ export function beginCity(world: World, spaceId: string, id: string, ask: CityAs
   const diffs: CommandResult['diffs'] = [], rolls = { ...was.rolls };
   for (const q of o.again ?? []) rolls[q] = (rolls[q] ?? 0) + 1;
   for (const q of Object.keys(rolls)) if (!now.has(q)) delete rolls[q];
-  const keys = new Map(frame.quarters.map((q) => [q.id, keyOf(q, rolls)])), redo = new Set(o.redo ?? []), done = Object.fromEntries(Object.entries(was.done).filter(([q, k]) => keys.get(q) === k && !redo.has(q)));
+  const keys = new Map(frame.quarters.map((q) => [q.id, keyOf(q, rolls)])), redo = new Set(o.redo ?? []), done = Object.fromEntries(Object.entries(was.done).filter(([q, k]) => keys.get(q) === k && !redo.has(q))), over = (was.over ?? []).filter((q) => done[q] !== undefined);
   diffs.push(...run(world, label, (tx) => { eased = layEase(tx, spaceId, t); }).diffs);
   diffs.push(...run(world, label, (tx) => {
     for (const th of thingsOf(world, spaceId)) if (th.props.fill === mark && th.props.locked !== true && (o.ok?.(th) ?? true) && (anew || goes.has(th.id))) tx.remove('flat_thing', th.id);
+    // (D8046) Laid anew, a road the user drew through the city before is one of its main roads now; nothing waits to be fitted.
+    if (anew) { for (const th of thingsOf(tx.world, spaceId)) if (th.props.fit === 1) { const row = tx.world.get('flat_thing', th.id), { fit: _f, ...props } = th.props; void _f; if (row) tx.update('flat_thing', { ...row, props: JSON.stringify(props) }); } keepMarks(tx, spaceId, id, []); }
     keep(tx, spaceId, id, 'frame', { on: { rings: ask.rings, parts: ask.parts }, quarters });
-    keep(tx, spaceId, id, 'done', { run: o.run, done, rolls, sweep: [...sweep] });
+    keep(tx, spaceId, id, 'done', { run: o.run, done, rolls, sweep: [...sweep], ...(over.length ? { over } : {}) });
   }).diffs);
   if (frame.roads.length) { const roads = frame.roads.map((r): NewThing => ({ kind: 'road', props: { cls: r.cls, straight: true, pk: r.pk, fill: mark }, geom: r.geom })); diffs.push(...addThings(world, spaceId, o.onto ? o.onto(roads) : roads, label, { symmetry: false }).diffs); }
   diffs.push(...changeTown(world, spaceId, id, (x) => {
@@ -92,6 +96,36 @@ export function beginCity(world: World, spaceId: string, id: string, ask: CityAs
     return { ...plan, ...(eased ? { eased } : {}), rest: plain(x.rest), parts: x.parts.map(plain), laid: true, ...(anew ? { laidAs: mainsKey(x) } : {}), ...(x.mains === 'layout' && x.layout && ask.centre && !x.centre ? { layout: { ...x.layout, at: ask.centre } } : {}) } satisfies Town;
   }, label).diffs);
   return { label, diffs, result: { roads: frame.roads.length, todo: frame.quarters.length - Object.keys(done).length } };
+}
+
+/**
+ * (D8046) The quarters beside main roads that were moved or taken away, once the blocks along them are fitted: they
+ * stand as they are, though they were not built as such. (`frame`: the quarters the roads cut now.) False: nothing of
+ * the kind.
+ */
+export function quartersFitted(tx: Tx, spaceId: string, town: string, frame: CityFrame, marks: readonly HandMark[]): boolean {
+  const had = keptFrame(tx.world, spaceId, town), was = keptDone(tx.world, spaceId, town);
+  if (!had || frame.roads.length || frame.goes.length) return false;
+  const old = had.quarters.filter((q) => q.id in was.done).map((q) => ({ ring: q.ring, b: ringsBox([q.ring]) })), stood = (x: number, y: number) => old.some((q) => x >= q.b[0] && x <= q.b[2] && y >= q.b[1] && y <= q.b[3] && pointInRing(q.ring, x, y));
+  const by: number[] = [];
+  for (const m of marks) for (let i = 0; i + 3 < m.geom.length; i += 2) { const dx = m.geom[i + 2] - m.geom[i], dy = m.geom[i + 3] - m.geom[i + 1], L = Math.hypot(dx, dy) || 1, n = Math.max(1, Math.ceil(L / 25)); for (let k = 0; k <= n; k++) for (const e of [-6, 6]) by.push(m.geom[i] + (dx * k) / n - (dy / L) * e, m.geom[i + 1] + (dy * k) / n + (dx / L) * e); }
+  const now = new Set(frame.quarters.map((q) => q.id)), done = Object.fromEntries(Object.entries(was.done).filter(([q]) => now.has(q))), over = new Set((was.over ?? []).filter((q) => now.has(q)));
+  let n = 0;
+  for (const q of frame.quarters) {
+    const key = keyOf(q, was.rolls);
+    if (done[q.id] === key) continue;
+    const b = ringsBox([q.ring]);
+    let near = false, all = 0, on = 0;
+    for (let i = 0; i < by.length && !near; i += 2) near = by[i] >= b[0] && by[i] <= b[2] && by[i + 1] >= b[1] && by[i + 1] <= b[3] && pointInRing(q.ring, by[i], by[i + 1]);
+    if (!near) continue;
+    for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const x = b[0] + ((b[2] - b[0]) * i) / 10, y = b[1] + ((b[3] - b[1]) * j) / 10; if (pointInRing(q.ring, x, y)) { all++; if (stood(x, y)) on++; } }
+    if (!all || on < 0.85 * all) continue;
+    done[q.id] = key; over.add(q.id); n++;
+  }
+  if (!n) return false;
+  keep(tx, spaceId, town, 'frame', { on: had.on, quarters: frame.quarters.map((q) => ({ id: q.id, part: q.part, ring: thin(q.ring) })) });
+  keep(tx, spaceId, town, 'done', { ...was, done, over: [...over] });
+  return true;
 }
 
 // ------------------------------------------------------------------------------------------------ the line
@@ -161,7 +195,7 @@ export class CityLine {
     for (const e of this.todo.values()) { const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd && !e.squares.some((s) => this.busy.has(s))) { bd = d; best = e; } }
     const f = flatOf(world.get('map_space', this.spaceId))!;
     this.fixed = f.layers.filter((l) => l.locked).map((l) => l.id);
-    const job = (quarter: string, squares: string[], rest: Pick<QuarterJob, 'ask' | 'ring' | 'mark'>): LineJob => {
+    const job = (quarter: string, squares: string[], rest: Pick<QuarterJob, 'ask' | 'ring' | 'mark' | 'stay'>): LineJob => {
       for (const s of squares) { this.checked(world, s); this.busy.add(s); }
       const base = new Map(squares.map((s): [string, FlatChunkRow | null] => [s, this.at(world, s)]));
       const others = new Set<string>();
@@ -179,7 +213,8 @@ export class CityLine {
       this.sweep.delete(s);
       if (!this.at(world, s)) continue;
       this.sweeping.add(s);
-      return job('', [s], { ask: null, ring: [], mark: '' });
+      const over = new Set(keptDone(world, this.spaceId, this.town).over), stay = this.frame.quarters.filter((q) => over.has(q.id) && (this.near.get(s) ?? []).includes(q.id)).map((q) => q.ring);
+      return job('', [s], { ask: null, ring: [], mark: '', ...(stay.length ? { stay } : {}) });
     }
     return null;
   }
@@ -214,9 +249,12 @@ export class CityLine {
     for (const s of squares) this.checked(world, s);
     const put = squares.filter((s) => this.held.has(s)), done = { ...k.done }, foreign = new Map(put.map((s) => { const r = world.get('flat_chunk', s); return [s, r ? foreignOf(r, this.town) : { lines: [], solids: [], born: [] }]; })), finished: string[] = [];
     for (const [q, left] of this.left) { for (const s of put) left.delete(s); if (!left.size) { finished.push(q); done[q] = this.keys.get(q)!; } }
+    const rings = marksOf(world, this.spaceId, this.town).length ? finished.map((id) => this.frame.quarters.find((q) => q.id === id)!.ring) : [];
     const r = run(world, `Build ${t.name}`, (tx) => {
       for (const s of put) { const row = this.held.get(s)!.row, had = tx.world.get('flat_chunk', s); if (row && had) tx.update('flat_chunk', row); else if (row) tx.insert('flat_chunk', row); else if (had) tx.remove('flat_chunk', s); }
-      keep(tx, this.spaceId, this.town, 'done', { ...k, done, sweep: [...this.sweep, ...this.sweeping, ...[...this.held.keys()].filter((s) => k.sweep.includes(s) && !put.includes(s))] });
+      const { over: _over, ...was } = k, over = (_over ?? []).filter((q) => !finished.includes(q));
+      if (finished.length) cutMarks(tx, this.spaceId, this.town, (x, y) => rings.some((g) => pointInRing(g, x, y)));
+      keep(tx, this.spaceId, this.town, 'done', { ...was, ...(over.length ? { over } : {}), done, sweep: [...this.sweep, ...this.sweeping, ...[...this.held.keys()].filter((s) => k.sweep.includes(s) && !put.includes(s))] });
       return finished.length;
     });
     for (const s of put) { this.held.delete(s); const row = world.get('flat_chunk', s); if (row) { knowForeign(row, this.town, foreign.get(s)!); headOf(row); } }
