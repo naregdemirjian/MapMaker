@@ -131,6 +131,12 @@ test('the pace: what the page has of every frame is not taken for the galaxy\'s 
     const full = all.filter((k) => PACES[k].scale === 1).length / all.length, cost = priced(seen(name, w, h)), best = PACES.findIndex((_, k) => 9 + 1.05 * cost(k) <= MOST_MS), near = all.filter((k) => k <= best + 1).length / all.length, told = `${name} ${w}: full size ${(100 * full).toFixed(0)} %, ${best} or next to it ${(100 * near).toFixed(0)} %, ${p.ratio.toFixed(2)}`; if (process.env.TOLD) console.log(told);
     assert.ok(full > 0.97 && near > 0.6, told);
   }
+  // (a machine without a card, as GitHub's Windows is, judged by a galaxy not half made and too kindly, or not at all: the coarsest frames, though they save little, till it is found out)
+  for (const known of [true, false]) {
+    const cost = priced(seen('above', 958, 560)), least = cost(PACES.length - 1), p = new Pacer6(), at: number[] = []; p.hopeless(least); if (known) p.learn(2 * 8.9 * least, 2 * least); let held = 0;
+    for (let i = 0; i < 40 && !held; i++) { const k = p.next(cost, i === 0); at.push(k); p.took(14 * cost(k), cost(k)); if (p.hopeless(least)) held = i; }
+    if (!known) assert.ok(held > 0 && held < 16, `found out after ${held}`); assert.ok(at.slice(known ? 0 : 4).every((k) => k === PACES.length - 1), `${known}: ${at.join('')}`);
+  }
   // (a card that seemed three times slower at rest, where it slept, than it is)
   const slept = driven((c) => 4 + c * 0.5, { seconds: 8, pacer: rested('above', 1.5) }); assert.equal(slept.last, 0); assert.ok(slept.pacer.ratio < 1.5);
 });

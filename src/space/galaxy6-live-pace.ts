@@ -77,7 +77,7 @@ const RIGHT = [0.35, 1.15] as const;
 const PAGE_MS = 4;
 /** How far the times of two frames alike go apart (ms): the less two paces differ in what they count, the less is told by them of how fast the card is. */
 const ROUGH = 8;
-/** A coarser pace must be worth it: where even the coarsest is not quick enough, none is taken that does not save this much of the time; and one of less than full size only for more. */
+/** A coarser pace must be worth it: where even the coarsest is not quick enough, none is taken that does not save this much of the time; and one of less than full size only for more. Not so on a machine as good as without a card, till it is found too slow for whole frames (some seconds): there every bit counts. */
 const WORTH = 1.1, SMALLER = 1.25;
 /** The coarsest pace of full size: a smaller one only if this one is too dear. */
 const FULL = PACES.reduce((a, p, k) => (p.scale === 1 ? k : a), 0);
@@ -120,7 +120,7 @@ export class Pacer6 {
   get page(): number { return this.own(this.at); }
   /** The pace for the next frame, which counts `cost` at each of them; `first`: a movement begins. */
   next(cost: (k: number) => number, first: boolean): number {
-    const last = PACES.length - 1, takes = (k: number): number => this.takes(cost, k), most = Math.max(MOST_MS, WORTH * takes(last)), full = DEAR * Math.max(MOST_MS, SMALLER * takes(last)), fits = (from: number): number => { let k = from; while (k < last && takes(k) > (k === FULL ? full : most)) k++; return k; };
+    const last = PACES.length - 1, takes = (k: number): number => this.takes(cost, k), least = takes(last), weak = this.ratio * cost(last) > MOST_MS, most = Math.max(MOST_MS, (weak ? 1 : WORTH) * least), full = weak ? most : DEAR * Math.max(MOST_MS, SMALLER * least), fits = (from: number): number => { let k = from; while (k < last && takes(k) > (k === FULL ? full : most)) k++; return k; };
     if (first) { this.by = this.by.map((x) => Math.min(x, FRESH)); const k = fits(0); this.from = null; if (k !== this.at) this.anew = true; this.at = k; this.seen = []; this.calm = 0; this.deaf = BEGINS; this.tried = false; return this.at; }
     if (this.deaf > 0) { this.deaf--; return this.at; }
     if (takes(this.at) > (this.at === FULL ? full : DEAR * most) && this.at < last) { this.to(fits(this.at + 1), true); return this.at; }
@@ -138,7 +138,7 @@ export class Pacer6 {
     if (this.open) {
       const by = ms / counted, slow = by * this.least > SLOWEST_MS; this.last.push(by); if (this.last.length > STAYS) this.last.shift(); this.slows = slow ? this.slows + 1 : 0; this.slowly = slow ? this.slowly + ms : 0;
       // (so slow that to wait for more frames would be a slide show)
-      this.heavy = ms > 3 * SLOWEST_MS ? this.heavy + 1 : 0; if (this.heavy > 1) { this.sure = false; this.is(ms, counted); }
+      this.heavy = ms > 2 * SLOWEST_MS ? this.heavy + 1 : 0; if (this.heavy > 1) { this.sure = false; this.is(ms, counted); this.deaf = 0; }
     }
     if (this.deaf > 0) return;
     this.seen.push({ ms, counted }); if (this.seen.length > LAST) this.seen.shift(); const r = this.ratio;
