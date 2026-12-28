@@ -18,6 +18,7 @@ import { readKept, changeKept } from './kept-settings.ts';
 import { Presence } from './presence.ts';
 import { OnlineSaving, findDrives } from './online.ts';
 import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
+import { EdgeTiles, EDGE_MAX_ZOOM, MAPTERHORN, shippedMends } from './edge-tiles.ts';
 import { EXAMPLES } from '../examples/index.ts';
 import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
 import type { RowDiff } from '../world-model/schema.ts';
@@ -30,6 +31,8 @@ export interface ServerOptions {
    * projects folder), and where they come from ('none': only those kept are served, for the tests).
    */
   tileCacheDir?: string; tileSource?: string;
+  /** (D2001) Where the land at the Earth's edges comes from ('none': only what is kept; so too by itself where `tileSource` is given: tests never reach the network). */
+  edgeSource?: string;
   /**
    * Satellite photographs close in (D138): where downloaded picture tiles are kept (default: a hidden folder in
    * the projects folder), and where they come from ('none': only those kept are served, for the tests).
@@ -223,7 +226,9 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   };
 
   // (D358) The Earth's heights prepared ahead, and our own coarser zooms made from them.
-  const preparer = new TerrainPreparer(tileDir, terrainTile, tileSource);
+  // (D2001) With them the land at the Earth's edges, from its own source.
+  const edges = new EdgeTiles(tileDir, opts.edgeSource ?? (opts.tileSource ? 'none' : MAPTERHORN));
+  const preparer = new TerrainPreparer(tileDir, terrainTile, tileSource, edges, shippedMends(opts.staticDir));
 
   const photoDir = opts.photoCacheDir ?? join(opts.projectsDir, '.photo-tiles');
   const photoSource = opts.photoSource ?? PHOTO_TILES;
@@ -307,6 +312,16 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       pngs.forEach((png, i) => head.writeUInt32LE(png?.length ?? 0, 4 * i));
       res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' });
       res.end(Buffer.concat([head, ...pngs.filter((png): png is Buffer => !!png)]));
+      return;
+    }
+    // (D2001) The land at the Earth's edges, in the same way (a tile that has none, all of it sea: its length 0xffffffff).
+    if (parts[1] === 'edge-tiles' && parts.length === 3 && method === 'GET') {
+      const z = /^\d+$/.test(parts[2]) ? Number(parts[2]) : NaN;
+      const list = (url.searchParams.get('t') ?? '').split(',').filter(Boolean).map((t) => t.split('.').map((v) => (/^\d+$/.test(v) ? Number(v) : NaN)));
+      if (!(z <= EDGE_MAX_ZOOM) || !list.length || list.length > 32 || list.some((t) => t.length !== 2 || !t.every((v) => v < 2 ** z))) throw new HttpError(400, 'No such tiles.');
+      const all = await edges.answer(z, list);
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' });
+      res.end(all);
       return;
     }
     // (D358) Preparing the Earth's heights ahead: how it stands; what an area would take; start; stop.
