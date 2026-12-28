@@ -85,11 +85,19 @@ export function sizeUp(): boolean {
   if (d.to.some((v, i) => v !== d.from[i])) setSize(d.to);
   return true;
 }
-/** The map's frame set to one given: one step of Undo, the size said. */
+let making = false;
+/** Whether new land is being made: on a large map a few seconds in which the window stands still. */
+export const sizeMaking = (): boolean => making;
+/** The map's frame set to one given: one step of Undo. Much new land is said first, and made once that stands on the screen. */
 export function setSize(to: Frame): void {
-  const problem = frameProblem(to);
+  const problem = frameProblem(to), f = here(), space = store.spaceId;
   if (problem) { store.toast(problem, 'refusal'); return; }
-  store.execute((w) => resizeFlat(w, store.spaceId, to, { land: sizeAsk.land }));
+  if (!f || making) return;
+  const make = () => { store.execute((w) => resizeFlat(w, space, to, { land: sizeAsk.land })); }, area = (b: Frame) => (b[2] - b[0]) * (b[3] - b[1]);
+  if (!f.ground || (area(to) - area(frameOf(f) as Frame)) / f.ground.cell ** 2 < 300_000) { make(); return; }
+  making = true;
+  store.notify(); redrawFlat();
+  setTimeout(() => { making = false; if (store.spaceId === space && here()) make(); store.notify(); }, 60);
 }
 /** Escape lets go of the side held, and with none held ends the change of size. */
 export function sizeEscape(): boolean {
@@ -103,6 +111,7 @@ export function drawSizing(ctx: CanvasRenderingContext2D, view: View): void {
   if (!f) return;
   const now = pull?.to ?? (frameOf(f) as Frame), [l, t, r, d] = onView(view, now);
   ctx.save();
+  if (making) { ctx.font = uiFont(13, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const x = view.width / 2; ctx.fillStyle = 'rgba(20,24,30,0.92)'; ctx.beginPath(); ctx.roundRect(x - 90, 18, 180, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText('Making the new land…', x, 30.5); }
   // Outside the frame as it would be: a little darker (what is there is kept, not shown).
   if (pull) { ctx.fillStyle = 'rgba(12,16,22,0.42)'; ctx.beginPath(); ctx.rect(0, 0, view.width, view.height); ctx.rect(l, t, r - l, d - t); ctx.fill('evenodd'); }
   if (pull) { const [a, b, c, e] = onView(view, pull.from); ctx.setLineDash([5, 5]); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.strokeRect(a, b, c - a, e - b); ctx.setLineDash([]); }

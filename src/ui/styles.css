@@ -2494,12 +2494,12 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .flat-map-props .with-unit input { min-width: 0; flex: 1; }
 /* (D8064) The map's size: its two boxes, and beside them what stays put when one is typed. */
 .flat-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0 12px; align-items: end; }
-.flat-keep { display: grid; grid-template-columns: repeat(3, 10px); grid-template-rows: repeat(3, 10px); gap: 0; padding: 1px; border: 1px solid var(--line); border-radius: 3px; }
+.flat-keep { display: grid; grid-template-columns: repeat(3, 10px); grid-template-rows: repeat(3, 10px); gap: 0; padding: 2px; border: 1px solid var(--line); border-radius: 3px; }
 .flat-keep button { width: 10px; height: 10px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: none; background: none; display: grid; place-items: center; }
 .flat-keep button::after { content: ''; width: 3px; height: 3px; border-radius: 50%; background: var(--muted); }
 .flat-keep button:hover::after { width: 6px; height: 6px; }
-.flat-keep button.on::after { width: 7px; height: 7px; border-radius: 1px; background: var(--accent); }
-.flat-outside { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+.flat-keep button.on::after { width: 7px; height: 7px; border-radius: 0; background: var(--accent); }
+.flat-outside { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
 .nowrap { white-space: nowrap; }
 /* (flatcity-6) A maker's Keep, Try another and Cancel: at the foot of its panel, held in view while tuning. */
 .maker-foot { order: 99; position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 0 4px; margin-top: 2px; background: var(--panel); border-top: 1px solid var(--line); }
@@ -3157,6 +3157,13 @@ button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: va
 .flat-starts-own { display: contents; }
 .flat-starts-own > .muted { margin: 0 4px 0 8px; }
 .flat-size-row { display: flex; align-items: flex-end; gap: 8px; }
+/* (D8069) A flat map's sizes, beside its card. */
+.flat-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+.flat-sizes label { position: relative; display: flex; flex-direction: column; justify-content: center; margin: 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; font-size: 12px; line-height: 16px; color: var(--text); cursor: pointer; }
+.flat-sizes label:hover { background: var(--hover-bg); }
+.flat-sizes label.on { border-color: var(--accent); background: var(--sel); }
+.flat-sizes b { font-weight: 600; }
+.flat-sizes input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .flat-size-row label { flex: 1; min-width: 0; }
 .flat-size-row label:last-child { flex: 0 0 auto; }
 .flat-size-x { padding-bottom: 4px; color: var(--muted); }

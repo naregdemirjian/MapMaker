@@ -123,7 +123,6 @@ function useSteps() {
  * has something of it, and beside the column the chosen tool's choices. Any tool can be taken at any time.
  */
 const RARE_TOOLS: BuildStep[] = ['pictures', 'guides'];
-const CITY_MAKERS = new Set<BuildStep>(['layout', 'fill', 'strip', 'site', 'skyline', 'divide', 'years']);
 /** (flatcity-11, D573) The makers with no step of their own (Stamp, Repeat, Years): the others are chosen inside their step. */
 // (D619, flatcity-21) Repeat is a way of Copies (the stamp's button), not a button of its own.
 const OWN_MAKERS = MAKE_STEPS.filter((st) => homeStep(st.id) === st.id && st.id !== 'repeat');
@@ -149,15 +148,12 @@ function CopiesWays() {
 }
 export function BuildTools() {
   const { s, here, go } = useSteps();
-  // (flatcity-45) On a large region (50 km or more across) the city-sized makers fold under "More makers".
-  const [moreMakers, setMoreMakers] = useKeptFold('more-makers');
   const [moreTools, setMoreTools] = useKeptFold('more-tools');
   const [lib, setLib] = useState(false);
   const [pins, setPinsNow] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('mapmaker.pinnedTools') ?? '[]') as string[]; } catch { return []; } });
   const setPins = (v: string[]) => { setPinsNow(v); try { localStorage.setItem('mapmaker.pinnedTools', JSON.stringify(v)); } catch { /* (not kept) */ } };
   if (!here) return null;
   const folded = (id: BuildStep) => RARE_TOOLS.includes(id) && !pins.includes(id) && !(s.tool === 'build' && s.flatTool.step === id) && !(id === 'guides' ? here.f.guides.length > 0 : stepDone(id, here.f, here.spaceId));
-  const region = Math.max(here.f.width, here.f.height) >= 50000;
   const { f, spaceId } = here;
   return (
     <div className="build-tools" data-testid="tool-strip">
@@ -186,8 +182,8 @@ export function BuildTools() {
           );
         })}
         <span className="build-title">Made for you</span>
-        {[...OWN_MAKERS.filter((st) => !region || !CITY_MAKERS.has(st.id)), ...(region ? [null] : []), ...(region && (moreMakers || CITY_MAKERS.has(s.flatTool.step)) ? OWN_MAKERS.filter((st) => CITY_MAKERS.has(st.id)) : [])].map((st) => {
-          if (!st) return <button key="more" className="build-step build-more" aria-expanded={moreMakers} onClick={() => setMoreMakers(!moreMakers)} title="Sized for a city: Years (Layout and Connect are under Roads; Fill, Divide and Skyline under Buildings; Strip and Site under Land)" data-testid="build-more-makers"><span className="build-name"><Fold open={moreMakers} /> More makers</span></button>;
+        {/* (D8069) Every maker at every size (before, those of a city folded away on a map over 50 km, flatcity-45). */}
+        {OWN_MAKERS.map((st) => {
           const on = s.tool === 'build' && (s.flatTool.step === st.id || (st.id === 'stamp' && isCopies(s.flatTool.step)));
           // (flatcity-53) Copies is dim until a stamp exists or something is chosen (still open on a click).
           const stamps = s.world ? myStamps(s.world).length > 0 : false;
@@ -1007,6 +1003,28 @@ export function NewFlatForm({ value, onChange }: { value: { width: string; heigh
       <p className="muted"><Help said label="About this map" text="Drawn like a topographic map; exports in layers to Photoshop, Illustrator, Inkscape, After Effects." /></p>
     </div>
   );
+}
+/**
+ * (D8069) The sizes a flat map may begin at: one kind of map, seen from nearer or from farther. Any other size is typed,
+ * and a map is made larger or smaller at any time (Properties › This map › Change the size).
+ */
+const FLAT_SIZES: Array<{ id: string; name: string; hint: string; km: [number, number] }> = [
+  { id: 'village', name: 'Village', hint: 'A village, or one quarter of a city', km: [2, 1.4] },
+  { id: 'town', name: 'Town', hint: 'A town and the land round it', km: [6, 4] },
+  { id: 'city', name: 'City', hint: 'A city and its outskirts', km: [20, 14] },
+  { id: 'region', name: 'Region', hint: 'A province or a country, with its towns', km: [500, 350] },
+];
+/** The sizes beside the gallery's Flat map card: a click takes that size (`value`: the form's, null while another map is chosen). */
+export function NewFlatSizes({ value, onPick }: { value: { width: string; height: string; unit: string } | null; onPick: (v: { width: string; height: string; unit: string }) => void }) {
+  return <div className="flat-sizes" role="radiogroup" aria-label="The size of a flat map to begin with">
+    {FLAT_SIZES.map((z) => {
+      const on = !!value && value.unit === 'm' && Number(value.width) === z.km[0] && Number(value.height) === z.km[1];
+      return <label key={z.id} className={on ? 'on' : ''} title={`${z.hint}. Any other size can be typed, and a map made larger or smaller later`}>
+        <input type="radio" name="flat-size" checked={on} onChange={() => onPick({ width: String(z.km[0]), height: String(z.km[1]), unit: 'm' })} data-testid={`new-map-${z.id}`} />
+        <b>{z.name}</b><span className="muted">{z.km[0]} × {z.km[1]} km</span>
+      </label>;
+    })}
+  </div>;
 }
 /** The size in metres and the unit of a new flat map from the gallery's form (null: not a size). */
 export function newFlatSize(v: { width: string; height: string; unit: string; ownName: string; ownMetres: string }): { width: number; height: number; unit: FlatUnit } | null {
