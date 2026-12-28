@@ -124,10 +124,12 @@ try {
     if (!region) { await see(0, 100, 2.6); await settle(); await town(CITY); await house([-2500, -1700, 2500, 1700]); await saved(); }
     await page.keyboard.press('v');
     await see(0, 0, 5.4 * k); await off(); await jpeg(`${what}-0-before`);
+    if (!region) { await see(-100, 100, 1.6); await jpeg(`${what}-0c-the-town-near-before`); }
     await page.evaluate(() => { window.__long = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push(Math.round(e.duration)); }).observe({ entryTypes: ['longtask'] }); });
     console.log('changes:', await type(w1, h1, [0, 0], !region)); await wait(page, 3500);
     console.log('grown:', JSON.stringify(await map()), 'the longest stand still:', await page.evaluate(() => Math.max(0, ...window.__long)), 'ms');
     await see(0, 0, (w1 * 1000) / 1130); await off(); await jpeg(`${what}-1-from-afar`);
+    if (!region) { await see(0, 0, 5.4); await jpeg(`${what}-1b-the-old-map-as-before`); await see(-100, 100, 1.6); await jpeg(`${what}-1c-the-town-near`); }
     await see(region ? 200000 : 2400, region ? 100000 : 1500, region ? 330 : 14); await jpeg(`${what}-2-nearer`);
     await see(region ? 250000 : 3000, region ? 60000 : 300, region ? 60 : 2.2); await jpeg(`${what}-3-at-the-old-edge`);
   } else {
@@ -136,7 +138,7 @@ try {
     await see(0, 0, 3); await settle(); await step('fill'); await wait(page, 300); await id('fill-template-courts').click(); await wait(page, 150);
     await page.evaluate(() => { const s = window.__mapmaker.store; s.set({ flatFill: { space: s.spaceId, outline: [-900, -500, 300, -520, 340, 420, -880, 460], inset: 0 } }); });
     await id('fill-made').waitFor(); await id('fill-keep').click(); await saved(); await wait(page, 300);
-    const mine = await page.evaluate(() => { const m = window.__mapmaker, s = m.store, F = m.bench.flat, me = s.spaceId; s.execute((w) => F.setFlat(w, me, { guides: [{ kind: 'line', a: [-2500, 900], b: [2800, 1100] }] }, 'A guide')); return me; });
+    const mine = await page.evaluate(() => { const m = window.__mapmaker, s = m.store, F = m.bench.flat, me = s.spaceId; s.execute((w) => F.setFlat(w, me, { guides: [{ id: 'guide_1', kind: 'line', a: [-2500, 900], b: [2800, 1100] }] }, 'A guide')); return me; });
     const other = await page.evaluate((me) => { const m = window.__mapmaker, s = m.store, F = m.bench.flat; const o = s.execute((w) => F.createFlatPlan(w, { name: 'The land round it', width: 200000, height: 140000, ground: true })); s.execute((w) => m.bench.links.linkMap(w, { spaceId: me, on: o, link: { kind: 'part' } })); s.execute((w) => m.bench.links.placeMap(w, me, { x: 20000, y: -10000 })); return o; }, mine).catch((e) => { faults++; console.log('LINK FAULT', e.message.slice(0, 200)); return null; });
     const placed = () => page.evaluate(([me]) => { const m = window.__mapmaker, s = m.store; try { return JSON.stringify(m.bench.links.placeOf(s.world, s.world.get('map_space', me))); } catch (e) { return String(e.message); } }, [mine]);
     console.log('its place on the other map:', (await placed())?.slice(0, 300));

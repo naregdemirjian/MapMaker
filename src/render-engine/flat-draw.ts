@@ -231,7 +231,7 @@ function differing(a: Float32Array, b: Float32Array, cols: number): CellBox | nu
 }
 
 /** What the painter keeps between frames, per map. */
-interface GroundPicture { /** (D8013) A part of it drawn again (a stroke under way). */ repaint?: (box: [number, number, number, number]) => void; liveN?: number; /** (D8015) A part of it for the screen's pixels, seen from near. */ fine?: (dd: Uint8ClampedArray, n: number, X0: number, Y0: number, res: number, sub?: [number, number, number, number] | null) => void; /** The key without the heights': the same look on other heights. */ rest: string; /** How far a changed height changes the picture round it, cells. */ reach: number; /** What it was painted from, kept to hand it on to the next heights in the same look. */ h?: Float32Array; live?: boolean; img?: ImageData; sky?: Float32Array | null; off?: Float32Array | null; key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
+interface GroundPicture { /** (D8013) A part of it drawn again (a stroke under way). */ repaint?: (box: [number, number, number, number]) => void; liveN?: number; /** (D8015) A part of it for the screen's pixels, seen from near. */ fine?: (dd: Uint8ClampedArray, n: number, X0: number, Y0: number, res: number, sub?: [number, number, number, number] | null, /** (D8066) Metres to a pixel of the view it is for: what a grown map's shading goes by. */ seen?: number) => void; /** The key without the heights': the same look on other heights. */ rest: string; /** How far a changed height changes the picture round it, cells. */ reach: number; /** What it was painted from, kept to hand it on to the next heights in the same look. */ h?: Float32Array; live?: boolean; img?: ImageData; sky?: Float32Array | null; off?: Float32Array | null; key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
 
 /** The content of a flat map that its pictures depend on (kept pictures are drawn again when it changes). */
 export function flatContentKey(world: World, spaceId: string): string {
@@ -839,7 +839,10 @@ export class FlatPainter {
     const az = (g.light * Math.PI) / 180, lz = Math.SQRT1_2, lx = Math.sin(az) * lz * 0.88, ly = Math.cos(az) * lz * 0.88;
     // (D8014) No less than 1.5 times (it was 4: on cells of 5 m, where slopes are steep as they are, a start of 60 m of
     // relief was crumpled badlands with near-black shade).
-    const ex = Math.max(1.5, Math.min(16, 0.6 * Math.sqrt(hs.cell)));
+    // (D8066) On a map grown past its cells, seen from near: as for cells no wider than what is seen, down to the finest
+    // kept. So the ground round a town looks as it did before its map became a region, and the region's own as a region's.
+    const steep = (cell: number) => Math.max(1.5, Math.min(16, 0.6 * Math.sqrt(cell))), exFar = steep(hs.cell), finest = hs.kept?.length ? hs.cell / hs.kept[hs.kept.length - 1].f : hs.cell;
+    let ex = exFar;
     const shadeOn = (g.shading || part === 'shading') && (view !== 'flat');
     const strength = Math.min(1.4, pal.shade / 0.55) * (view === 'light' ? 0.45 : 1);
     const H = hs.h, n = cols * rows;
@@ -852,7 +855,7 @@ export class FlatPainter {
       for (let r = 0; r < rows; r++) { let sum = 0; const o = r * cols; for (let q = -R; q <= R; q++) sum += H[o + Math.max(0, Math.min(cols - 1, q))]; for (let q = 0; q < cols; q++) { tmp[o + q] = sum; sum += H[o + Math.min(cols - 1, q + R + 1)] - H[o + Math.max(0, q - R)]; } }
       for (let q = 0; q < cols; q++) { let sum = 0; for (let r = -R; r <= R; r++) sum += tmp[Math.max(0, Math.min(rows - 1, r)) * cols + q]; for (let r = 0; r < rows; r++) { sky[r * cols + q] = sum / ((2 * R + 1) * (2 * R + 1)); sum += tmp[Math.min(rows - 1, r + R + 1) * cols + q] - tmp[Math.max(0, r - R) * cols + q]; } }
     }
-    const skyScale = (7 * hs.cell * 0.6) / ex + 1;
+    const skyScale = (7 * hs.cell * 0.6) / exFar + 1;
     if (sky) gp.reach = 9;
     const seaDeep = top / 4;
     // (D8004) The sea lighter at the shore, fading out over some six cells.
@@ -906,7 +909,7 @@ export class FlatPainter {
     // (`flat-surface.ts`): `n` pixels a side into `dd`, the first's corner at plan (`X0`, `Y0`), each `res` metres; `sub`: only
     // these pixels of it. Outside the map nothing.
     const xE = hs.x0 + cols * hs.cell, yS = hs.y0 - rows * hs.cell;
-    gp.fine = (dd, n, X0, Y0, res, sub) => {
+    gp.fine = (dd, n, X0, Y0, res, sub, seen = hs.cell) => {
       const pa = sub ? sub[0] : 0, qa = sub ? sub[1] : 0, w = (sub ? sub[2] : n - 1) - pa + 1, h = (sub ? sub[3] : n - 1) - qa + 1;
       if (w <= 0 || h <= 0) return;
       if (!fineField || fineField.v.length < w * h) fineField = { v: new Float32Array(w * h), sx: new Float32Array(w * h), sy: new Float32Array(w * h) };
@@ -916,6 +919,7 @@ export class FlatPainter {
       // (The pixels whose middles lie on the map.)
       const ia = Math.max(0, Math.ceil((hs.x0 - fx0) / res)), ib = Math.min(w - 1, Math.floor((xE - fx0) / res)), ja = Math.max(0, Math.ceil((fy0 - hs.y0) / res)), jb = Math.min(h - 1, Math.floor((fy0 - yS) / res));
       const wantSky = !!sky && shadeOn, cellPx = res / hs.cell, cx0 = (fx0 - hs.x0) / hs.cell - 0.5;
+      ex = steep(Math.max(finest, Math.min(hs.cell, seen)));
       for (let j = 0; j < h; j++) {
         const o0 = ((qa + j) * n + pa) * 4;
         if (j < ja || j > jb) { for (let i = 0; i < w; i++) dd[o0 + i * 4 + 3] = 0; continue; }
@@ -933,6 +937,7 @@ export class FlatPainter {
           pix(dd, o0 + i * 4, v, SX[k], SY[k], skyV, offV);
         }
       }
+      ex = exFar;
     };
     if (handed) {
       if (again) {
@@ -1128,7 +1133,8 @@ export class FlatPainter {
         const cc = t.canvas.getContext('2d') as CanvasRenderingContext2D | null;
         if (cc) {
           const im = (this.fineScratch ??= cc.createImageData(FINE, FINE)), sub = t.made ? t.dirty : null;
-          gp.fine(im.data, FINE, X0, Y0, res, sub);
+          // (Metres to a pixel of the view this fineness is for; a picture made of the map is shaded as its view is.)
+          gp.fine(im.data, FINE, X0, Y0, res, sub, cell / 2 ** (Math.max(0, t.L - Math.round(2 * Math.log2(dev))) / 2));
           if (sub) cc.putImageData(im, 0, 0, sub[0], sub[1], sub[2] - sub[0] + 1, sub[3] - sub[1] + 1); else cc.putImageData(im, 0, 0);
         }
       }
