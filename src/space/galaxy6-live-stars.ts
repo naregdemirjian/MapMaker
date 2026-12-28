@@ -3,9 +3,9 @@
 // too dear sixty times a second. From a list a star costs little more than the sixteen pixels it falls on, and what the dust
 // leaves of it is told by the light of the same frame. They are the same stars, each with the same light in the same place.
 import type { Card6, Pic, Value } from './galaxy6-card.ts';
-import { BRIGHTEST, LIST_FIELD_VS, LIST_FS, LIST_YOUNG_VS, LISTED_FIELD_FS, LISTED_YOUNG_FS, OVER_FS, SIFT_FS, SIFTED_FS, STARS_FS, STARS_VS, YOUNG } from './galaxy6-live-glsl.ts';
-import { cellsJob, type Deep6, deepIn, emptyOf, type Eye6, eyeValues, type Held6, intoBoth, type Left6, longLens, type Look6, once, paled, parts, perPixel, type PhotoJob, PLAIN_LOOK, spaceValues, Sums6, Stars6, type V3, withParts } from './galaxy6-photo.ts';
-import { SHARES, WHOLE_VS } from './galaxy6-photo-glsl.ts';
+import { BRIGHTEST, FAINT_COUNT_FS, FAINT_FIELD_VS, FAINT_YOUNG_VS, LIST_FIELD_VS, LIST_FS, LIST_YOUNG_VS, LISTED_FIELD_FS, LISTED_YOUNG_FS, MEAN_FS, OVER_FS, SIFT_FS, SIFTED_FS, STARS_FS, STARS_VS, YOUNG } from './galaxy6-live-glsl.ts';
+import { cellsJob, type Deep6, deepIn, emptyJob, emptyOf, type Eye6, eyeValues, type Held6, intoBoth, type Left6, longLens, type Look6, once, paled, parts, perPixel, type PhotoJob, PLAIN_LOOK, pointsJob, spaceValues, Sums6, Stars6, type V3, withParts } from './galaxy6-photo.ts';
+import { COUNT_YOUNG_FS, LAY_FS, SHARES, WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { AGED_STARS, BIN, drawnShare, FROM_AFAR, OLD_STARS, strayedShare, youngShare } from './galaxy6-photo-stars.ts';
 import { RADIUS } from './galaxy6-settings.ts';
 
@@ -87,6 +87,21 @@ export class List6 {
   free(): void { for (const c of this.classes.splice(0)) this.card.free(c.star, c.shine, c.over); this.besides?.(); this.besides = null; this.ready = false; this.was = null; }
 }
 
+/**
+ * (D3033) The light of the stars too faint for a frame to draw one by one, as the picture at rest of one camera has it: the same stars in the same places, but without the dust, in two parts, before the dust's layer and
+ * behind it (galaxy6-live-glsl.ts, FAINT_FIELD_VS). A moving view reads it where the disc lies under each of its pixels: moved or nearer the galaxy has every star as at rest, and as it turns the faintest go with the disc
+ * under them. `from`: they begin where those drawn one by one end; `mean`: what the haze has of them.
+ */
+export interface Faint6 { eye: Eye6; key: string; from: Goes6; pic: Pic; mean: Pic }
+/** How flat a view may be for it (how much a step along the view goes down); how far a star's height may set it off (units); how much more than the view it has, on each side; its most pixels. */
+const FAINT = { least: 0.14, drift: 1.2, wider: 1.06, most: 6.5e6 } as const;
+/** The camera it is laid for: a view's, a little wider, so that it is as wide as long on the disc, but no more than all of the galaxy. */
+export function widerEye(e: Eye6): Eye6 {
+  const down = Math.abs(e.forward[2]), all = (2.16 * (RADIUS + Math.hypot(e.target[0], e.target[1]))) / perPixel(e), up = (v: number): number => 8 * Math.ceil(v / 8), width = up(Math.min(FAINT.wider * e.width, all)), height = up(Math.min(Math.max(FAINT.wider * e.height, width * down), all * down + 3 / perPixel(e), FAINT.most / width));
+  return { ...e, width, height };
+}
+const eyeAs = (e: Eye6): string => [e.width, e.height, e.focal, e.distance, ...e.right, ...e.up, ...e.target].join();
+
 const ONES = [1, 1, 1, 1, 1] as const;
 /** What finds the stars of a list by the laws, as a view's are found, and lays them there. */
 class Listing6 extends Stars6 {
@@ -125,10 +140,20 @@ class Listing6 extends Stars6 {
       points(LIST_YOUNG_VS(kind), () => all, {}, this.young), once(() => next(...young(0))));
     return list;
   }
+  /** The work of laying a view's faint stars. */
+  faint(h: Held6, on: Faint6, look: Look6, d: Deep6): PhotoJob[] {
+    const { card } = this, { eye, from } = on, own = h.facts.own ? '#define OWN\n' : '', kind = own + paled(h.facts.unit), bins = (m: number): number[] => [OLD_STARS, OLD_STARS, OLD_STARS, AGED_STARS].map((l) => Math.max((m - l.from) / BIN, 0)), range = { u_above: bins(from.old), u_below: bins(d.old), u_brighter: from.young };
+    const v = this.starValues({ ...h, near: null, lifted: null }, eye, look, d, ONES, null), found = { ...eyeValues(eye), ...this.laws6(h, d, ONES), u_unit: 1 / h.facts.ly, ...range }, laid = { ...v, ...range, u_lean: Math.sqrt(1 - eye.forward[2] ** 2) / Math.abs(eye.forward[2]) / FAINT.drift };
+    const points = (vs: string, sums: Sums6): PhotoJob => pointsJob(card, on.pic, vs, LAY_FS, () => sums.total, () => ({ ...laid, ...sums.values() }), 0.6);
+    return [
+      this.tables(h, d), cellsJob(card, this.cells, this.cells.w, this.cells.h, withParts(FAINT_COUNT_FS, own), () => found, 8), ...this.field.jobs({ from: this.cells }), ...this.young.jobs({ fs: withParts(COUNT_YOUNG_FS, own), values: () => found, weight: 60 }), emptyJob(card, on.pic),
+      points(FAINT_FIELD_VS(kind), this.field), points(FAINT_YOUNG_VS(kind), this.young), cellsJob(card, on.mean, on.mean.w, on.mean.h, MEAN_FS, () => ({ u_from: on.pic }), 1),
+    ];
+  }
 }
 
-/** The programs that lay a list, and those that draw it for a view (`side`: from the side). */
-export const starPrograms = (h: Held6, side: boolean): Array<readonly [string, string]> => { const own = h.facts.own ? '#define OWN\n' : '', kind = own + paled(h.facts.unit); return [[STARS_VS(side), STARS_FS], [WHOLE_VS, OVER_FS(parts(h))], [LIST_FIELD_VS(kind), LIST_FS], [LIST_YOUNG_VS(kind), LIST_FS], ...[withParts(LISTED_FIELD_FS, own), withParts(LISTED_YOUNG_FS, own), SIFT_FS, SIFTED_FS].map((fs) => [WHOLE_VS, fs] as const)]; };
+/** The programs that lay a list and the faint stars, and those that draw it for a view (`side`: from the side). */
+export const starPrograms = (h: Held6, side: boolean): Array<readonly [string, string]> => { const own = h.facts.own ? '#define OWN\n' : '', kind = own + paled(h.facts.unit); return [[STARS_VS(side), STARS_FS], [WHOLE_VS, OVER_FS(parts(h))], [LIST_FIELD_VS(kind), LIST_FS], [LIST_YOUNG_VS(kind), LIST_FS], [FAINT_FIELD_VS(kind), LAY_FS], [FAINT_YOUNG_VS(kind), LAY_FS], ...[withParts(FAINT_COUNT_FS, own), withParts(COUNT_YOUNG_FS, own), MEAN_FS, withParts(LISTED_FIELD_FS, own), withParts(LISTED_YOUNG_FS, own), SIFT_FS, SIFTED_FS].map((fs) => [WHOLE_VS, fs] as const)]; };
 
 /** How far what a view shows of the plane reaches from what it looks at (units). */
 const reachOf = (e: Eye6): number => Math.min((0.5 * Math.hypot(e.width, e.height) * perPixel(e)) / Math.max(Math.abs(e.forward[2]), 0.3), 2 * RADIUS);
@@ -159,7 +184,19 @@ export class Lists6 {
   private begin(h: Held6, over: V3, deep: Deep6): Going6 {
     const made = new List6(this.card, over, deep, h.facts.thrown), on = this.on = { made, list: (this.stars ??= new Listing6(this.card, h)).lay(h, made, () => this.now!, this.most), at: { n: 0 } }; return on;
   }
+  private dim: Faint6 | null = null; private dims: (Going6 & { made: Faint6 }) | null = null;
+  private static named = (e: Eye6, look: Look6, goes: Goes6): string => [eyeAs(e), look.stars, look.core, look.young, goes.old.toFixed(2), goes.young.toFixed(2)].join();
+  /** The faint stars a moving view reads: those of the last view at rest. */
+  get faint(): Faint6 | null { return this.dim; }
+  /** The work on the faint stars of a view at rest, whose frames draw the brighter ones down to there; null: they are laid (or it lies too flat for them). */
+  nextFaint(h: Held6, e: Eye6, look: Look6, goes: Goes6): Going6 | null {
+    const { card } = this, key = Lists6.named(e, look, goes), o = this.dims; if (o && o.made.key !== key) this.letDims(); else if (o && !o.list.length) { this.letDim(); this.dim = o.made; this.dims = null; }
+    if (this.dims) return this.dims; const d = deepIn(h, e); if (this.dim?.key === key || !this.stars || e.chart || Math.abs(e.forward[2]) < FAINT.least || (goes.old >= d.old && goes.young >= d.young)) return null;
+    const eye = widerEye(e), pic = (w: number, q: number): Pic => card.pic(w, q, card.gl.RGBA16F, true), made: Faint6 = { eye, key, from: goes, pic: pic(eye.width, eye.height), mean: pic(eye.width / 8, eye.height / 8) }; this.dims = { made, list: this.stars.faint(h, made, look, d), at: { n: 0 } }; return this.dims;
+  }
+  private letDim(): void { if (this.dim) this.card.free(this.dim.pic, this.dim.mean); this.dim = null; }
+  private letDims(): void { const o = this.dims; if (o) this.card.free(o.made.pic, o.made.mean); this.dims = null; }
   /** A view's stars from this list, down to there, laid over a picture. */
   draw(l: List6, h: Held6, e: Eye6, look: Look6, deep: Goes6, dust: Dust6, into: Pic): PhotoJob[] { return l.draw(this.stars!.drawn(h, e, look), look, deep, dust, into); }
-  free(): void { for (const l of [this.whole, this.about, this.on?.made]) l?.free(); this.whole = this.about = this.on = null; this.stars?.free(); this.stars = null; }
+  free(): void { this.letDim(); this.letDims(); for (const l of [this.whole, this.about, this.on?.made]) l?.free(); this.whole = this.about = this.on = null; this.stars?.free(); this.stars = null; }
 }

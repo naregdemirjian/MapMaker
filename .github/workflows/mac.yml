@@ -36,11 +36,29 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci
-      - name: What each program of a moving galaxy costs
-        timeout-minutes: 14
-        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/cost.ts whole e2e/output/b9-cost/cost.txt
+      - name: Build
+        run: node scripts/build.mjs
+      - name: The galaxy moved with the mouse in the app
+        timeout-minutes: 8
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page above,low,side,close,moved,wheel,shots,studio
         env:
           B9_ANGLE: metal
+      - name: The same with two pixels to a point (Retina)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/page.ts e2e/output/b9-page-2 above,low,side,close,moved,wheel,shots,studio
+        env:
+          B9_ANGLE: metal
+          B9_DPR: 2
+          B9_KEEP: 40
+      - name: Whether every number of a moving view is one, and where not, why
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/moving.ts e2e/output/b9-holes new,new2,milkyway low,side whole 1916x1118
+        env:
+          B9_ANGLE: metal
+          B9_QUICK: -9
+          B9_HOLES: 60
       - name: Keep the times and the pictures
         if: always()
         uses: actions/upload-artifact@v4

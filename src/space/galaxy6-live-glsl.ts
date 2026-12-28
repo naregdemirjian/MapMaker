@@ -47,15 +47,19 @@ void main() { int n = int(gl_FragCoord.y) * textureSize(u_stars, 0).x + int(gl_F
 export const LIST_FS = `${PHOTO_HEAD}flat in vec4 v_star, v_shine; layout(location = 0) out vec4 o_star; layout(location = 1) out vec4 o_shine; void main() { o_star = v_star; o_shine = v_shine; }`;
 /** Whether something read from a picture is no number (infinite, or none at all), by its bits: a card may leave any other question for that out. */
 export const NOUGHT = 'bool nought(vec4 v) { return any(equal(floatBitsToUint(v) & 0x7f800000u, uvec4(0x7f800000u))); }\n';
-/** How much of the dust's layer lies over each star of a list (of 1): with what the star's ray meets of it in all that is what a view from above needs to know of what is before the star. */
-export const OVER_FS = (parts: string): string => `${PHOTO_HEAD}${parts}${SPACE}uniform sampler2D u_stars; out vec4 o;
-void main() {
-  vec3 p = texelFetch(u_stars, ivec2(gl_FragCoord.xy), 0).xyz; Sheet a = sheet(p.xy, p.z); float over = 0.5 - 0.5 * area(0.70710678 * (p.z - a.z) / max(a.s, 1e-4));
+/** How much of the dust's layer lies over a star (of 1). */
+const OVER_IT = `
+float over(vec3 p) {
+  Sheet a = sheet(p.xy, p.z); float v = 0.5 - 0.5 * area(0.70710678 * (p.z - a.z) / max(a.s, 1e-4));
 #ifdef CLOSE
-  float c = max(a.c, 0.0), c2 = off(p.xy) ? 0.0 : max(textureLod(u_wide, onMap(p.xy), 0.0).x, 0.0); over = (c * over + c2 * (0.5 - 0.5 * area(0.70710678 * (p.z - a.z2) / max(a.s2, 1e-4)))) / max(c + c2, 1e-6);
+  float c = max(a.c, 0.0), c2 = off(p.xy) ? 0.0 : max(textureLod(u_wide, onMap(p.xy), 0.0).x, 0.0); v = (c * v + c2 * (0.5 - 0.5 * area(0.70710678 * (p.z - a.z2) / max(a.s2, 1e-4)))) / max(c + c2, 1e-6);
 #endif
-  o = vec4(clamp(over, 0.0, 1.0), 0.0, 0.0, 1.0);
-}`;
+  return clamp(v, 0.0, 1.0);
+}
+`;
+/** That of each star of a list: with what the star's ray meets of it in all that is what a view from above needs to know of what is before the star. */
+export const OVER_FS = (parts: string): string => `${PHOTO_HEAD}${parts}${SPACE}${OVER_IT}uniform sampler2D u_stars; out vec4 o;
+void main() { o = vec4(over(texelFetch(u_stars, ivec2(gl_FragCoord.xy), 0).xyz), 0.0, 0.0, 1.0); }`;
 /**
  * What is left of a star's light behind the dust before it, as the light of the same frame tells it. From above (u_through: what is left of what lies behind all of it, for every pixel): by how much of the layer
  * lies over the star. From the side (KNOTS; u_met: how much dust is on all of a ray's way; u_few: the place of the first ray, how far apart they are): by how far the ray has come at the star.
@@ -64,9 +68,9 @@ const DUSTY = {
   above: `uniform sampler2D u_over, u_through; uniform bool u_below;
 vec3 dusty(ivec2 c, vec3 s, vec2 at) { ivec2 n = textureSize(u_through, 0) - 1; float over = texelFetch(u_over, c, 0).x; return pow(max(texelFetch(u_through, clamp(ivec2(floor(at + 0.5)), ivec2(0), n), 0).rgb, 2e-3), vec3(u_below ? 1.0 - over : over)); }
 `,
-  side: `uniform sampler2D u_before, u_met; uniform vec4 u_few;${KNOTS}
+  side: `uniform sampler2D u_before, u_met; uniform vec4 u_few;${KNOTS}${NOUGHT}
 vec3 dusty(ivec2 c, vec3 s, vec2 at) {
-  vec3 p = s - u_target; float f = dot(p, u_forward); vec2 k = ((at + 0.5 - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_before, 0)); vec4 b = textureLod(u_before, k, 0.0); float all = textureLod(u_met, k, 0.0).w;
+  vec3 p = s - u_target; float f = dot(p, u_forward); vec2 k = ((at + 0.5 - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_before, 0)); vec4 b = textureLod(u_before, k, 0.0); float all = textureLod(u_met, k, 0.0).w; if (nought(b) || nought(vec4(all))) return vec3(0.0);
   vec3 d = normalize(p + u_forward * u_distance); float t = f / dot(d, u_forward); vec2 ends; vec4 to = knots(u_target + p - t * d, d, ends), a = vec4(ends.x, to.xyz);
   return exp(-max(dot(clamp((t - a) / (to - a), 0.0, 1.0), b - vec4(0.0, b.xyz)) + clamp((t - to.w) / (ends.y - to.w), 0.0, 1.0) * max(all - b.w, 0.0), 0.0) * u_dust);
 }
@@ -83,5 +87,15 @@ void main() {
 }`;
 export const STARS_FS = changed(LAY_FS, ['flat in vec4 v_light, v_x, v_y;', 'flat in vec4 v_light; flat in mediump vec4 v_x, v_y;']);
 
+/**
+ * The stars too faint for a frame to draw one by one (D3033): found and laid as a picture at rest finds and lays them, for one camera, but without the dust, in two parts: their light before the dust's layer and behind it
+ * (red and blue of the one, then of the other; their green lies between the two). u_lean: those so high over the disc that they would drift far off it as the galaxy turns stay in the haze.
+ */
+const FAINTLY = changed(LAY, [BEFORE_AND_PLACE, `${BEFORE_AND_PLACE.slice(0, BEFORE_AND_PLACE.indexOf('vec3 before(vec3 p) {'))}uniform float u_lean;${OVER_IT}`], ['  light *= u_sun * at.z * before(p);', '  if (abs(p.z) * u_lean > 1.0) { gone(); return; } light *= u_sun * at.z;'], ['v_light = vec4(light, young * dot(light, vec3(1.0 / 3.0)));', 'float of = over(p); v_light = vec4(light.rb * (1.0 - of), light.rb * of);']);
+export const FAINT_COUNT_FS = changed(COUNT_FIELD_FS, ...CLASS), FAINT_FIELD_VS = (parts: string): string => changed(FIELD_VS(parts), [LAY, FAINTLY], ...CLASS, ['if (!found) { gone(); return; }', 'if (!found) { gone(); return; }\n  n += g_before;']);
+export const FAINT_YOUNG_VS = (parts: string): string => changed(YOUNG_VS(parts), [LAY, FAINTLY], ['if (n > 0 || g.off <= 0.0 || !inPicture(p, at)) { gone(); return; }', 'if (true) { gone(); return; }'], ['uniform float u_faintest, u_kept;', 'uniform float u_faintest, u_kept, u_brighter;'], ['if (V.x > u_faintest) { gone(); return; }', 'if (V.x > u_faintest || V.x <= u_brighter) { gone(); return; }']);
+/** The mean of eight by eight of its pixels: what is in the haze of it. */
+export const MEAN_FS = `${PHOTO_HEAD}uniform sampler2D u_from; out vec4 o;
+void main() { vec2 n = vec2(textureSize(u_from, 0)), c = floor(gl_FragCoord.xy) * 8.0; o = vec4(0.0); for (int k = 0; k < 16; k++) o += textureLod(u_from, (c + 2.0 * vec2(k & 3, k >> 2) + 1.0) / n, 0.0) / 16.0; }`;
 /** A program whose light the galaxy's dust dims pixel by pixel (u_through), before a moving view's few rays: looked up between them (u_few: the place of the first, how far apart they are). */
 export const between = (fs: string): string => changed(fs, ['uniform sampler2D u_through;', 'uniform sampler2D u_through; uniform vec4 u_few;'], ['texelFetch(u_through, ivec2(gl_FragCoord.xy), 0)', 'textureLod(u_through, ((gl_FragCoord.xy - u_few.xy) / u_few.zw + 0.5) / vec2(textureSize(u_through, 0)), 0.0)']);
