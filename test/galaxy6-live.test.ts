@@ -122,7 +122,7 @@ test('the pace: what the page has of every frame is not taken for the galaxy\'s 
   const rested = (name: View, by = 1): Pacer6 => { const p = new Pacer6(), least = priced(seen(name))(PACES.length - 1); p.hopeless(least); p.learn(2 * by * least, 2 * least, true); p.hopeless(least); return p; }, lot = lots(5);
   for (const name of Object.keys(VIEWS) as View[]) for (const page of [0, 8, 16, 24, 40]) {
     const d = driven((c) => page + c * (0.9 + 0.2 * lot()), { name, seconds: 14, pacer: rested(name) }), cost = priced(seen(name)), best = PACES.findIndex((p, k) => page + cost(k) <= (p.scale === 1 ? 1.14 : 1) * MOST_MS), coarse = PACES.length - 1, told = `${name} ${page}: ${d.last} for ${best}, ${d.fps.toFixed(0)} a second, ${d.changes} changes`; if (process.env.TOLD) console.log(told);
-    assert.equal(d.stopped, -1); assert.equal(PACES[d.last].scale, 1, told); if (best >= 0 && best < 6) assert.ok(d.last <= best + 2 && d.last >= best - 1, told); else assert.ok(page + cost(d.last) <= 1.3 * (page + cost(coarse)), told);
+    assert.equal(d.stopped, -1); assert.equal(PACES[d.last].scale, 1, told); if (best >= 0 && best < 6) assert.ok(d.last <= best + 2 && d.last >= best - 1, told); else assert.ok(page + cost(d.last) <= 1.43 * (page + cost(coarse)), told);
     assert.ok(d.fps >= Math.min(29, 0.75 * (1000 / (page + cost(coarse)))), told); assert.ok(d.changes <= 6, told);
   }
   // (GitHub's Mac as it is: the times go to and fro by half, a movement's first frames take thrice as long, now and then one takes four times as long, or half a second of them twice: full size all the way, and mostly as fine as it can be)

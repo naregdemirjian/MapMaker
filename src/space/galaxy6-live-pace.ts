@@ -31,15 +31,15 @@ const CLOSEST = 0.04;
 /** The rays through the raised gas, and how far apart each looks at the least: from near its threads are met more closely (once in a sixth of a unit each stood as a round dot, not drawn out along the view), by rays farther apart. */
 export const raisedOf = (e: Eye6, p: Pace6): { by: By6; look: number } => { const q = Math.min(nearer(e), 4); return { by: [Math.max(p.raised[0], Math.round(1.9 * q)), Math.max(p.raised[1], Math.round(1.25 * q))], look: Math.max(p.look / Math.min(Math.max(1.25 * q, 1), 4), CLOSEST) }; };
 /**
- * From the finest on: at the first a frame is made as the picture at rest is, ray by ray (D3033; how alike they are: docs/research/galaxy-look/b9). The size is saved on last: it is what the eye misses.
+ * From the finest on: at the first a frame is made as the picture at rest is, ray by ray (D3033; how alike they are: docs/research/galaxy-look/b9). The size is saved on last: it is what the eye misses; and the rays that make the dust sharp after all else.
  */
 export const PACES: readonly Pace6[] = [
   { scale: 1, through: [1, 1], near: [2, 2], side: [1, 1], flat: [[2, 0.5], [16, 1]], above: [4, 4], lit: [[16, 16], [8, 2]], raised: [3, 3], look: 0.08, long: [2, 1], stars: 2e6 },
   { scale: 1, through: [2, 1], near: [3, 3], side: [2, 1], flat: [[2, 1], [16, 1]], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [3, 3], look: 0.08, long: [2, 1], stars: 2e6 },
   { scale: 1, through: null, near: null, side: [2, 2], flat: [[4, 1], [16, 1]], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.08, long: [2, 1], stars: 2e6 },
   { scale: 1, through: null, near: null, side: [3, 2], flat: [[6, 1], [16, 2]], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.12, long: [2, 1], stars: 2e6 },
-  { scale: 1, through: null, near: null, side: [6, 3], flat: [[9, 2], [16, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [6, 6], look: 0.25, long: [2, 1.5], stars: 9e5 },
-  { scale: 1, through: null, near: null, side: [8, 4], flat: [[10, 3], [16, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 5e5 },
+  { scale: 1, through: null, near: null, side: [3, 2], flat: [[6, 1], [16, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [6, 6], look: 0.25, long: [2, 1.5], stars: 9e5 },
+  { scale: 1, through: null, near: null, side: [6, 3], flat: [[9, 2], [16, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 5e5 },
   { scale: 0.8, through: null, near: null, side: [8, 4], flat: [[10, 3], [16, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 },
   { scale: 0.62, through: null, near: null, side: [8, 3], flat: [[8, 3], [16, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 },
   { scale: 0.45, through: null, near: null, side: [6, 2], flat: [[6, 2], [16, 2]], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [6, 6], look: 0.25, long: [3, 1.5], stars: 2e5 },

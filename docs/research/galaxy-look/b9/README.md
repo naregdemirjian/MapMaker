@@ -12,8 +12,9 @@ that very camera is taken: the true one.
 | Frames in the middle of a movement beside the finished picture of the same camera | `N/moving.ts <folder> <galaxies> <movements> <tiny or whole> <WxH>` (its page: `moving-page.ts`), then `python3 .../b9/moving.py <folder>`: the numbers, and sheets (seen, true, four times the difference); before, now and true side by side: `sheets.py` |
 | ... with the code before this step | in a copy of `44ae1a2f`, `moving-page.ts` as in commit `7fe676bf` laid at the same place, and `B9_PAGE=<that file>` |
 | ... at one pace, which this machine would never take by itself | `B9_QUICK=-1` (the finest) to `-9` (the coarsest); `3`: the way before, and without a card |
+| ... how alike they are by how fine a thing is (some 0.7, 1.4, 2.8 and 5.6 pixels), and the light (D3033) | `python3 .../b9/like.py <folder>`: also for the frames `page.ts` keeps |
 | A film of a galaxy moved by a hand, sixty frames a second | `N/film.ts <film.mp4> <galaxy> <tiny or whole> <WxH>` |
-| The app itself, moved with the mouse: pictures a second, how late after the hand, how soon sharp after letting go; frames of a drag beside the finished ones | after a build: `N/page.ts <folder> above,low,side,close,moved,wheel,studio,shots`; `B9_TRACE=1`: what the browser itself was busy with meanwhile (`trace.ts`) |
+| The app itself, moved with the mouse: pictures a second, how late after the hand, how soon sharp after letting go; frames of a drag beside the finished ones | after a build: `N/page.ts <folder> above,low,side,close,moved,wheel,studio,shots`; `B9_TRACE=1`: what the browser itself was busy with meanwhile (`trace.ts`); `frames.txt`: each picture of a movement, how long the card took over it and at which pace; `B9_PROFILE=1`: what the page's own time went to (`profile.txt`) |
 | What each frame, each part of it and the picture at rest cost a graphics card | `N/card.ts whole <file>` |
 | Whether every number of a moving view is one (one that is none, as an endless one, stays and shows black), where not and why | `B9_HOLES=60 N/moving.ts <folder> new,milkyway low,side whole <WxH>`; `B9_BROKEN=1`: with one put in on purpose |
 | Every program of a moving view: whether the card takes it, how many pictures it reads (16 at most, D437), how long it is in the making | `N/programs.ts all` |
@@ -76,3 +77,21 @@ as large each way). A usual movement of the mouse, then the fastest. Two runs of
 
 *What the Mac alone showed*: a row of stars stood black through the heart, from the side. The one cell at the galaxy's exact middle, in the picture of how high its gas stands, holds no number on Apple's cards (`warped`, `galaxy6-glsl.ts`, asks there for
 the angle of a point). A moving view is safe from it now; the finished picture shows it as some white dots in the heart from the side, as it did before this step (`b9-3-*.jpg` is from that Mac).
+
+## The second part (D3033): moving as it looks finished
+
+**The mark** is the user's: a moving frame looks exactly as the finished picture of its camera; the look before the pace, as long as a card makes some 30 pictures a second; none of less than full size as long as that can be had.
+By numbers: fine structure (`moving.py`) as much as finished (0.95 to 1.05) and alike 0.95 from above, 0.85 from low down and the side: there two *finished* pictures whose rays only fall otherwise are alike 0.84 and 0.76.
+
+**What came of it**, the whole Milky Way at 1,916 x 1,118, the finest pace; how much there is of a thing as fine as that, and how alike it is (`like.py`):
+
+| | some 0.7 pixels | 1.4 | 2.8 | 5.6 |
+|---|---|---|---|---|
+| from above, 45 degrees | 1.03, 0.95 | 1.02, 0.98 | 1.03, 0.99 | 1.01, 0.99 |
+| low, 12 degrees | 1.04, 0.90 | 0.96, 0.94 | 0.95, 0.97 | 0.96, 0.99 |
+| from the side, 4 degrees | 0.94, 0.88 | 0.94, 0.91 | 0.95, 0.94 | 0.97, 0.97 |
+| close in, zoom 2.4 | 1.03, 0.97 | 1.04, 0.98 | 1.02, 0.98 | 0.97, 0.98 |
+| from above at the coarsest pace of full size (5) | 1.05, 0.95 | 1.03, 0.93 | 0.98, 0.91 | 0.95, 0.94 |
+| from the side at pace 1; 2; 3; 4 | 0.97, 0.87; 0.92, 0.84; 0.98, 0.74; 0.82, 0.73 | 0.96, 0.90; 0.91, 0.87; 0.90, 0.80; 0.88, 0.64 | 0.96, 0.94; 0.92, 0.94; 0.88, 0.90; 0.89, 0.77 | 0.97, 0.97; 0.95, 0.98; 0.93, 0.97; 0.92, 0.91 |
+
+[MACTABLE]
