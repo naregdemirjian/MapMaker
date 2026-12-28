@@ -16,7 +16,7 @@ const CHANGED: any[] = process.env.B9_WAYS ? JSON.parse(process.env.B9_WAYS) : [
   { name: 'as it is' }, { name: 'counted', count: true }, { name: 'no raised gas', edits: [['rho += raised(t + 0.5 * ds, over);', '']] }, { name: 'steps half as long again', values: { u_long: 1.5 } }, { name: 'no thin light', edits: [['vec3 thinly = thinner(o.xy + k1.w * d.xy, d, had) / max(all.a, 1e-9);', 'vec3 thinly = vec3(0.0);']] },
   { name: 'no four places', edits: [['before += rho * clamp(four - t, 0.0, ds);', '']] }, { name: 'not straight to the layer', edits: [['if (abs(d.z) > 0.25) {', 'if (false) {']] }, { name: 'no heart', edits: [['bool heart = ef', 'bool heart = false && ef']] }, { name: 'two steps', edits: [['for (int n = 0; n < 160; n++) {', 'for (int n = 0; n < 2; n++) {']] }, { name: 'as it is again' },
 ];
-const VIEWS: Record<string, readonly number[]> = { above: [57, -95, 0], aslant: [32, -95, 0], close: [50, -60, 2.4, 14000, 9000], low: [14, -80, 0.3], side: [4, -80, 0.3] };
+const VIEWS: Record<string, readonly number[]> = { above: [57, -95, 0], aslant: [32, -95, 0], close: [50, -60, 2.4, 14000, 9000], low: [14, -80, 0.3], side: [4, -80, 0.3], under: [12, -60, 2.2, 14000, 0] };
 const code = (await build({ entryPoints: [join(import.meta.dirname, 'cost-page.ts')], bundle: true, write: false, format: 'iife', target: 'es2022' })).outputFiles[0].text;
 const kept = home && join(home, `milkyway-${size}`), mine = home ? join(home, `run-${process.pid}-cost`) : ''; if (kept && existsSync(kept)) cpSync(kept, mine, { recursive: true });
 const b = await chromium.launchPersistentContext(mine, { channel: 'chrome', headless: !angle, args: angle ? [`--use-angle=${angle}`, '--ignore-gpu-blocklist'] : [] });

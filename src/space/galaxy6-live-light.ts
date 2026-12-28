@@ -260,11 +260,13 @@ export const LIT_FS = changed(RAYS_FS, ['layout(location = 0) out vec4 o_light; 
   ['  vec3 T = vec3(1.0), Y = vec3(0.0),', '  vec4 one; vec3 two; places(o, d, one, two); mat4 A1 = mat4(0.0); mat3x4 A2 = mat3x4(0.0);\n  vec3 T = vec3(1.0), Y = vec3(0.0),'], ['    L += W * j;', '    vec3 had = L + Y, young = Y; L += W * j;'],
   ['    T = k0; t += ds; p = q;', '    { vec4 J = vec4(L + Y - had, dot(Y - young, vec3(1.0 / 3.0))); A1 += outerProduct(J, clamp((one - t) / ds, 0.0, 1.0)); A2 += outerProduct(J, clamp((two - t) / ds, 0.0, 1.0)); } T = k0; t += ds; p = q;'],
   ['  Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);', `  vec4 all = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); if (nought(all) || nought(A1[0] + A1[1]) || nought(A1[2] + A1[3]) || nought(A2[0] + A2[1]) || nought(A2[2])) return;\n  ${[0, 1, 2, 3].map((i) => `o_lit[${i}] = A1[${i}];`).join(' ')} ${[0, 1, 2].map((i) => `o_lit[${i + 4}] = A2[${i}];`).join(' ')} o_lit[7] = all; { vec2 x = o.xy + one.w * d.xy; o_lit[0].a = dot(thin(x, d.xy / max(abs(d.z), 0.05)), vec3(1.0 / 3.0)); if (nought(o_lit[0])) o_lit[0].a = 0.0; }`]);
+/** (Rays that do not come near the heart: a program without it, one part in seven quicker.) */
+const NO_HEART: readonly [string, string] = ['bool heart = ef < 16.0 * u_old.w * u_old.w;', 'const bool heart = false;'];
 /**
  * From the side: a ray through the dust alone, many of them, close to one another: step by step as one at rest goes, the smooth light looked up between the few of LIT_FS (u_lay: where among them a pixel lies). Its light (its last
  * number: all the dust on its way), what is left of the light behind it all, how much dust it had met by four places (KNOTS). u_pixel: how wide a pixel of the view is.
  */
-export const VEIL_FS = (flat: boolean): string => changed(`${PHOTO_HEAD}
+export const VEIL_FS = (flat: boolean, heart = true): string => changed(`${PHOTO_HEAD}
 layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through; layout(location = 2) out vec4 o_before;
 uniform vec2 u_middle, u_picture; uniform vec3 u_right, u_up, u_forward, u_target, u_dust, u_heart, u_rose, u_salmon; uniform float u_focal, u_scale, u_long, u_pixel; uniform vec4 u_old, u_deep, u_lay; uniform mediump sampler2DArray u_lit;
 #define GLOWS
@@ -298,7 +300,8 @@ void main() {
 #endif
   mat4 M = mat4(1.0); M[3] = vec4(thinly, 1.0 + dot(thinly, vec3(1.0 / 3.0))); all = M * all; c0 = M * c0; c6 = M * c6; D1 = M * D1; D2[0] = M * D2[0]; D2[1] = M * D2[1]; o_light = all;
   vec4 r1 = clamp((t - k1) * n1, 0.0, 1.0), x1 = 0.5 * area((t - te) * en); vec2 r2 = clamp((t - k2.xy) * n2, 0.0, 1.0); vec4 L = c0 + D1 * r1 + D2 * r2; if (heart) L.rgb += dot(eh, 0.5 + x1) * u_heart;
-  const float lot = 0.5; vec3 T = vec3(1.0), P = vec3(0.0), p = o + t * d; float tau = 0.0, w = plane(p.xy); vec4 before = vec4(0.0); vec2 ends; vec4 four = knots(o, d, ends); Sheet a = sheet(p.xy, p.z); float e = p.z - a.z, e2 = p.z - a.z2;
+  // (each pixel's steps a little longer or shorter, by a lot spread evenly over its neighbours: with all alike a row of level rays has light and dark streaks)
+  float lot = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec3 T = vec3(1.0), P = vec3(0.0), p = o + t * d; float tau = 0.0, w = plane(p.xy); vec4 before = vec4(0.0); vec2 ends; vec4 four = knots(o, d, ends); Sheet a = sheet(p.xy, p.z); float e = p.z - a.z, e2 = p.z - a.z2;
 #ifdef LIFTED
   vec2 over = within(o, d);
 #ifdef THREADS
@@ -309,7 +312,7 @@ void main() {
   vec2 al = along(d.z);
 #endif
   for (int n = 0; n < 160; n++) {
-    float ds = min(min(stride(a, e, e2, d.z), 0.25 * length(vec3(p.xy, p.z / 0.75)) + 0.03), t1 - t + 1e-3);
+    float ds = min(min(stride(a, e, e2, d.z), 0.25 * length(vec3(p.xy, p.z / 0.75)) + 0.03) * (n == 0 ? 0.3 + 0.7 * lot : 0.8 + 0.4 * fract(lot + 0.61803399 * float(n))), t1 - t + 1e-3);
     // (a steep ray goes straight to the dust's layer, and no farther than through it)
     if (abs(d.z) > 0.25) {
       float gap = abs(e) - 3.2 * a.s, to = e * d.z;
@@ -338,4 +341,4 @@ ${changed(cut(RAYS_FS, '    float s = 0.5 * (a.s + g.s); vec4 u = bell(', '    t
   }
   L += grey(T) * (all - c6 + D1 * (1.0 - r1) + D2 * (1.0 - r2)); if (heart) L.rgb += T * dot(eh, 0.5 - x1) * u_heart; L += grey(max(P, 0.0));
   if (nought(L) || nought(vec4(T, tau)) || nought(before)) return; o_light = L; o_through = vec4(T, tau); o_before = before;
-}`, LONGER, ...(flat ? FLATLY : []));
+}`, LONGER, ...(flat ? FLATLY : []), ...(heart ? [] : [NO_HEART]));

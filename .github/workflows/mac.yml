@@ -38,24 +38,14 @@ jobs:
         run: npm ci
       - name: Build
         run: node scripts/build.mjs
-      - name: What of the rays through the dust takes so long
-        if: ${{ !cancelled() }}
-        timeout-minutes: 9
-        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/cost.ts whole e2e/output/b9-cost/why.txt
-        env:
-          B9_ANGLE: metal
-          B9_CHANGED: 1
-          B9_VIEWS: above,close,low
-          B9_TRY: '[{"at":0}]'
-          B9_SIZES: 1916x1118
       - name: What rays so far apart cost
         if: ${{ !cancelled() }}
         timeout-minutes: 9
         run: node --disable-warning=ExperimentalWarning docs/research/galaxy-look/b9/cost.ts whole e2e/output/b9-cost/rays.txt
         env:
           B9_ANGLE: metal
-          B9_TRY: '[{"at":0},{"at":0,"raised":[3,3],"look":0.16,"stars":1000000},{"at":0,"through":[2,1],"side":[2,1],"raised":[3,3],"look":0.16},{"at":0,"through":[2,2],"side":[2,2],"raised":[3,3],"look":0.16},{"at":0,"through":null,"above":[8,8]}]'
-          B9_VIEWS: above,close,low,side
+          B9_TRY: '[{"at":0},{"at":1},{"at":2},{"at":3},{"at":5}]'
+          B9_VIEWS: above,close,low,side,under
       - name: Keep the times and the pictures
         if: always()
         uses: actions/upload-artifact@v4

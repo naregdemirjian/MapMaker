@@ -8,24 +8,36 @@ import type { Eye6 } from './galaxy6-photo.ts';
 /** How many pixels lie from one ray to the next: across, and up and down. */
 export type By6 = readonly [number, number];
 /**
- * How a moving view's frame is made: how large (each way, of the picture at rest); how far apart the rays stand that gather the smooth light seen from above, each pixel's dust told by a formula (`above`); or, there too, those
- * that go through the dust itself (`through`; null: no such ones), as they do from the side (`side`), and the smooth light's before them (`lit`); how many times as long as at rest these step, through the light and through
- * the dust; how many single stars it has at the most.
+ * How a moving view's frame is made: how large (each way, of the picture at rest); how far apart the rays stand that go through the dust, seen from above (`through`) and from the side (`side`), and the same two for a nearer
+ * view (`near`), whose dust is finer than a pixel and dearer to read; null: no such ones, each pixel's dust is told by a formula, and rays so far apart gather the smooth light (`above`). How far apart the rays of the smooth
+ * light stand before those through the dust, from above and from the side (`lit`), and those of the raised gas (`raised`, which step so far at the least: `look`); how many times as long as at rest the first of them step from
+ * the side, and the rays through the dust (`long`); how many single stars there are at the most.
  */
-export interface Pace6 { scale: number; above: By6; through: By6 | null; side: By6; lit: readonly [By6, By6]; long: readonly [number, number]; raised: By6; look: number; stars: number }
+export interface Pace6 { scale: number; through: By6 | null; side: By6; near: readonly [By6 | null, By6]; above: By6; lit: readonly [By6, By6]; raised: By6; look: number; long: readonly [number, number]; stars: number }
+/** A pixel that shows no more of a galaxy than this (the Milky Way is 37 wide) sees it from near. */
+const NEAR = 0.0251;
+export const isNear = (e: Eye6): boolean => e.distance / e.focal < NEAR;
+/** How far apart the rays through the dust stand for a camera at a pace; null: none go through it. */
+export const raysOf = (e: Eye6, p: Pace6, side: boolean): By6 | null => (isNear(e) ? p.near[side ? 1 : 0] : side ? p.side : p.through);
 /**
- * From the finest on: at the first a frame is made as the picture at rest is, ray by ray. The size is saved on last: it is what the eye misses. The faintest stars go first, whose light their own picture has then (measured,
- * docs/research/galaxy-look/b9).
+ * From the finest on: at the first a frame is made as the picture at rest is, ray by ray (D3033; how alike they are: docs/research/galaxy-look/b9). The size is saved on last: it is what the eye misses.
  */
 export const PACES: readonly Pace6[] = [
-  { scale: 1, above: [2, 2], through: [1, 1], side: [1, 1], lit: [[16, 16], [8, 2]], long: [2, 1], raised: [2, 2], look: 0.12, stars: 2e6 }, { scale: 1, above: [2, 2], through: [2, 1], side: [2, 1], lit: [[16, 16], [8, 2]], long: [2, 1], raised: [2, 2], look: 0.12, stars: 1.4e6 },
-  { scale: 1, above: [4, 2], through: null, side: [2, 1], lit: [[16, 16], [8, 2]], long: [2, 1], raised: [2, 2], look: 0.16, stars: 9e5 }, { scale: 1, above: [4, 4], through: null, side: [3, 1], lit: [[16, 16], [8, 2]], long: [2, 1], raised: [3, 3], look: 0.16, stars: 6e5 },
-  { scale: 1, above: [6, 6], through: null, side: [4, 1], lit: [[16, 16], [8, 4]], long: [2, 1], raised: [4, 4], look: 0.2, stars: 3.5e5 }, { scale: 1, above: [8, 8], through: null, side: [8, 1], lit: [[16, 16], [8, 8]], long: [2, 1.5], raised: [4, 4], look: 0.25, stars: 2e5 },
-  { scale: 0.8, above: [6, 6], through: null, side: [8, 1], lit: [[16, 16], [8, 8]], long: [2, 1.5], raised: [4, 4], look: 0.25, stars: 2e5 }, { scale: 0.62, above: [6, 6], through: null, side: [8, 1], lit: [[16, 16], [8, 8]], long: [2, 1.5], raised: [4, 4], look: 0.25, stars: 2e5 }, { scale: 0.45, above: [4, 4], through: null, side: [6, 1], lit: [[16, 16], [8, 4]], long: [2, 1.5], raised: [4, 4], look: 0.25, stars: 2e5 },
+  { scale: 1, through: [1, 1], side: [1, 1], near: [[2, 2], [2, 1]], above: [4, 4], lit: [[16, 16], [8, 2]], raised: [3, 3], look: 0.16, long: [2, 1], stars: 2e6 }, { scale: 1, through: [2, 1], side: [2, 1], near: [[3, 3], [2, 2]], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [3, 3], look: 0.16, long: [2, 1], stars: 1.4e6 },
+  { scale: 1, through: null, side: [2, 2], near: [null, [3, 2]], above: [4, 4], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.16, long: [2, 1], stars: 9e5 }, { scale: 1, through: null, side: [3, 2], near: [null, [4, 3]], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [4, 4], look: 0.2, long: [2, 1], stars: 6e5 },
+  { scale: 1, through: null, side: [4, 3], near: [null, [6, 3]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [6, 6], look: 0.25, long: [2, 1.5], stars: 3.5e5 }, { scale: 1, through: null, side: [8, 3], near: [null, [8, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 },
+  { scale: 0.8, through: null, side: [8, 3], near: [null, [8, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 }, { scale: 0.62, through: null, side: [8, 3], near: [null, [8, 4]], above: [8, 8], lit: [[16, 16], [8, 8]], raised: [8, 8], look: 0.25, long: [3, 1.5], stars: 2e5 },
+  { scale: 0.45, through: null, side: [6, 2], near: [null, [6, 3]], above: [6, 6], lit: [[16, 16], [8, 4]], raised: [6, 6], look: 0.25, long: [3, 1.5], stars: 2e5 },
 ];
-/** What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; from what each part takes there, docs/research/galaxy-look/b9): a ray that steps as long as at rest; a star; a pixel of all the rest; what every frame costs. Seen from above, and from the side. */
-const RAY = [2.2e-5, 4.6e-5] as const, STAR = 7.5e-6, PIXEL = [1.9e-6, 1.4e-6] as const, ANYWAY = [4, 6] as const;
-export const costOf = (e: Eye6, p: Pace6, stars: number, side: boolean): number => { const n = e.width * e.height * p.scale ** 2, by = side ? p.side : p.above, k = side ? 1 : 0; return ANYWAY[k] + ((n / (by[0] * by[1])) * RAY[k]) / Math.sqrt(p.long[k]) + Math.min(stars, p.stars) * STAR + n * PIXEL[k]; };
+/**
+ * What a frame costs GitHub's Mac, a share of a small card of Apple's (ms; from what each part takes there, docs/research/galaxy-look/b9), seen from above and from the side: what every frame costs; a pixel of all the rest;
+ * a ray through the dust, of a whole galaxy and from near; a pixel's dust told beside those; a ray of the smooth light; one of the raised gas; a star.
+ */
+const ANYWAY = [2, 3] as const, PIXEL = 2.6e-6, RAY = [[4.2e-6, 6.8e-6], [1.5e-5, 1.7e-5]] as const, TOLD = 2e-6, LIGHT = [5e-5, 3e-5] as const, RAISED = 2.5e-6, STAR = 3.5e-6;
+export const costOf = (e: Eye6, p: Pace6, stars: number, side: boolean): number => {
+  const n = e.width * e.height * p.scale ** 2, at = { ...e, focal: e.focal * p.scale }, k = side ? 1 : 0, by = raysOf(at, p, side), few = (b: By6): number => n / (b[0] * b[1]), near = isNear(at);
+  return ANYWAY[k] + n * PIXEL + Math.min(stars, p.stars) * STAR + (by ? few(by) * RAY[near ? 1 : 0][k] + few(p.lit[k]) * LIGHT[k] + (side ? few(p.raised) * RAISED : 0) + (near && by[0] * by[1] > 1 ? n * TOLD : 0) : few(p.above) * LIGHT[0] + n * 0.4e-6);
+};
 
 /** How long the card may take over a frame (ms), of the 16.7 there are: the page's own drawing wants the rest. */
 export const AIM_MS = 10.5;
