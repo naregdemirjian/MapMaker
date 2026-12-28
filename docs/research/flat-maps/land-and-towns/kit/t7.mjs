@@ -5,7 +5,8 @@
 //   city:<template>:<land>:<map km>:<km across>[:x,y]   from the first click to built, its actions counted; pictures
 //   ask:<template>:<land>:<map km>:<km across>[:x,y]    the same up to the proposal
 //   rolls:<template>:<land>:<map km>:<km across>[:x,y]  three rolls of it
-//   change                                      a proposal changed before Build and after it
+//   change                                      a proposal changed before Build and after it; all else stays
+//   own:<template>:<land>:<map km>:<km across>:<other land>   a city changed and kept as a template on one map, laid out on another at half its size and built
 // Each line says what was done and what stands; NOT RIGHT where something is not as it should be.
 import { launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
 import { spawn } from 'node:child_process';
@@ -47,7 +48,7 @@ let maps = 0;
 async function map(land, km, name) {
   const [kind, river] = land.split('+');
   if (!maps++) { await page.goto(base); await page.waitForFunction(() => !!window.__mapmaker); await id('project-new').click(); await id('project-name').fill('T7'); await id('project-create').click(); }
-  else await page.evaluate(() => { const s = window.__mapmaker.store; s.set({ newMapOpen: true }); }).catch(() => {});
+  else { await page.evaluate(() => { const s = window.__mapmaker.store; s.set({ tool: 'select' }); s.openGallery(); }); await wait(page, 600); }
   await id('new-map-city').waitFor({ timeout: 60000 }); await id('new-map-city').check(); await wait(page, 200);
   await id('new-map-name').fill(name); await id('new-map-width').fill(String(km)); await id('new-map-height').fill(String(0.75 * km));
   await id('new-map-create').click(); await id('map-canvas').waitFor(); await wait(page, 1200);
@@ -75,7 +76,13 @@ async function byHand(t, x, y, across) {
   const b = await pageAt(x + across / 2, y);
   await act(async () => { await page.mouse.move(a[0], a[1], { steps: 3 }); await page.mouse.down(); await page.mouse.move(b[0], b[1], { steps: 14 }); await page.mouse.up(); });
 }
-const told = async () => (await id('toast-list').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
+/** Every building and road as it stands: what it is and where, and the place it begins at. */
+const stands = () => page.evaluate(() => { const s = window.__mapmaker.store, F = window.__mapmaker.bench.flat, out = []; F.eachThing(s.world, s.spaceId, (t) => { out.push([`${t.id}|${t.kind}|${JSON.stringify(t.geom)}|${JSON.stringify(t.props)}`, t.geom[0], t.geom[1]]); }); return out; });
+const within = (rings, x, y) => { let on = false; for (const g of rings) for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) if (g[i + 1] > y !== g[j + 1] > y && x < ((g[j] - g[i]) * (y - g[i + 1])) / (g[j + 1] - g[i + 1]) + g[i]) on = !on; return on; };
+const built = async () => { await page.waitForFunction(() => !document.querySelector('[data-testid=town-progress]') && !/Building|Sketching|Laying/.test(document.querySelector('[data-testid=town-sketch]')?.textContent ?? '') && (/All built|Build again/.test(document.querySelector('[data-testid=town-build]')?.textContent ?? '')), null, { timeout: 300000 }); await wait(page, 400); };
+const menu = async (what) => { await id('town-menu').click(); await id(what).click(); await wait(page, 300); };
+const name = async (testId, text) => { await id(testId).fill(text); await page.keyboard.press('Enter'); await wait(page, 300); };
+const told = () => page.evaluate(() => { const l = window.__mapmaker.store.messages ?? []; return (l[l.length - 1]?.text ?? l[0]?.text ?? '').slice(0, 200); });
 const KEYS = { round: 'city-round-a-centre', port: 'port-city', grid: 'city-on-a-grid', centres: 'city-of-several-centres', river: 'city-along-a-river', village: 'village', 'port-town': 'port-town', 'hill-town': 'hill-town' };
 
 try {
@@ -110,6 +117,31 @@ try {
       await map(land, km, `${KEYS[t]} rolls`); await byHand(t, x, y, across); await proposed(); const all = [];
       for (let k = 1; k <= 3; k++) { if (k > 1) { await id('town-propose-another').click(); await wait(page, 400); await proposed(); } await away(); await wait(page, 700); all.push(JSON.stringify((await plans())[0])); await jpeg(`${KEYS[t]}-${land.split('+')[0]}-roll-${k}`); }
       say(`three rolls of ${KEYS[t]}: ${new Set(all).size} different plans`, new Set(all).size === 3);
+    } else if (what === 'change') {
+      // Before Build: a part renamed, one taken away, one painted. After it: one part another way.
+      await map('hills', 16, 'Changed'); await byHand('round', 0, 0, 7000); await proposed(); await away();
+      const P0 = (await plans())[0], big = P0.parts.filter((p) => p.name !== 'Downtown').sort((a, b) => b.rings[0].length - a.rings[0].length), [one, two] = big, same = (a, b, but) => { const bad = a.parts.filter((p) => !but.includes(p.id) && JSON.stringify(p) !== JSON.stringify(b.parts.find((x) => x.id === p.id))).map((p) => p.name); return { ok: !bad.length && JSON.stringify(a.rings) === JSON.stringify(b.rings) && JSON.stringify(a.layout) === JSON.stringify(b.layout) && JSON.stringify(a.rest) === JSON.stringify(b.rest), bad }; };
+      await id(`town-part-${one.id}`).click(); await name('town-name', 'Riverside'); let P = (await plans())[0], q = same(P0, P, [one.id]); say(`before Build: "${one.name}" renamed: "${P.parts.find((p) => p.id === one.id).name}", its way the same: ${P.parts.find((p) => p.id === one.id).way === one.way}; all else the same: ${q.ok}`, q.ok && P.parts.find((p) => p.id === one.id).name === 'Riverside');
+      await id(`town-part-${two.id}`).click(); await menu('town-part-out'); P = (await plans())[0]; q = same(P0, P, [one.id, two.id]); say(`"${two.name}" taken away: ${P.parts.length} parts of ${P0.parts.length}; all else the same: ${q.ok}`, q.ok && P.parts.length === P0.parts.length - 1);
+      await id('town-hand-part').click(); await wait(page, 200); const b = [Math.min(...P0.rings[0].filter((_, i) => !(i % 2))), Math.max(...P0.rings[0].filter((_, i) => !(i % 2)))], a0 = await pageAt(P0.centre[0] - 0.1 * (b[1] - b[0]), P0.centre[1] - 0.28 * (b[1] - b[0])), a1 = await pageAt(P0.centre[0] + 0.12 * (b[1] - b[0]), P0.centre[1] - 0.28 * (b[1] - b[0]));
+      const before = await plans(); await page.mouse.move(a0[0], a0[1]); await page.mouse.down(); await page.mouse.move(a1[0], a1[1], { steps: 12 }); await page.mouse.up(); await wait(page, 500); P = (await plans())[0]; const fresh = P.parts.filter((p) => !before[0].parts.some((x) => x.id === p.id)); q = same(before[0], P, []); say(`a part painted: ${P.parts.length} parts; the ones before the same: ${q.ok} ${q.bad.join(', ')}`, fresh.length === 1 && q.ok);
+      await name('town-name', 'New gardens'); await jpeg('change-1-before-build'); await id('town-part-rest').click(); await page.mouse.move(700, 1060);
+      const t1 = Date.now(); await page.keyboard.press('Enter'); await wait(page, 600); await built(); const all = await stands(); say(`built in ${((Date.now() - t1) / 1000).toFixed(1)} s: ${all.length.toLocaleString('en')} things`); await away(); await jpeg('change-2-built');
+      const P1 = (await plans())[0], down = P1.parts.find((p) => p.name === 'Downtown'); await id(`town-part-${down.id}`).click(); await id('town-way').selectOption('courts'); await wait(page, 400); await page.keyboard.press('Enter'); await wait(page, 600); await built();
+      const now = await stands(), had = new Set(now.map((x) => x[0])), gone = all.filter((x) => !had.has(x[0])), far = gone.filter((x) => !within(down.rings, x[1], x[2])), was = new Set(all.map((x) => x[0])), more = now.filter((x) => !was.has(x[0]) && !within(down.rings, x[1], x[2]));
+      say(`Downtown built as blocks: ${gone.length.toLocaleString('en')} things of ${all.length.toLocaleString('en')} changed; outside it ${far.length} gone, ${more.length} new`, !!gone.length); await away(); await jpeg('change-3-one-part-another-way');
+    } else if (what === 'own') {
+      const other = where || 'coast-east'; await map(land, km, 'First'); await byHand(t, 0, 0, across); await proposed(); await away();
+      const P0 = (await plans())[0], dock = P0.parts.find((p) => p.name === 'Harbour') ?? P0.parts[0], inner = P0.parts.find((p) => p.name === 'Inner city') ?? P0.parts[1];
+      await id(`town-part-${dock.id}`).click(); await name('town-name', 'Old docks'); await id(`town-part-${inner.id}`).click(); await id('town-way').selectOption('lanes'); await wait(page, 300);
+      await id('town-menu').click(); await wait(page, 200); await jpeg('own-1-in-the-menu'); await id('town-save-template').click(); await wait(page, 300); await page.locator('.modal input').fill('My port'); await jpeg('own-2-its-name'); await id('ask-ok').click(); await wait(page, 600);
+      say(`kept; it says: ${await told()}`); await saved(); await away(); await jpeg('own-3-the-city-kept');
+      await map(other, km, 'Second'); await id('build-town').click(); if (!(await id('town-templates').count())) await id('town-template').click(); await wait(page, 300);
+      const mine = page.locator('[data-testid^=town-template-own-]'); say(`in the list on another map: ${await mine.count()}, "${(await mine.first().innerText()).replace(/\n/g, ', ')}"`, await mine.count() === 1); await mine.first().click(); await id('town-wide').fill(String(across / 2000)); await page.keyboard.press('Enter'); await wait(page, 200);
+      const a = await pageAt(0, 0); await page.mouse.move(a[0], a[1], { steps: 4 }); await wait(page, 300); await jpeg('own-4-in-the-list'); await page.mouse.click(a[0], a[1]); await proposed(); const Q = (await plans())[0], wet = await inSea(Q); await away(); await page.mouse.move(400, 1080);
+      const wide = (g) => Math.max(...g.filter((_, i) => !(i % 2))) - Math.min(...g.filter((_, i) => !(i % 2))), tall = (g) => Math.max(...g.filter((_, i) => i % 2)) - Math.min(...g.filter((_, i) => i % 2));
+      say(`on ${other} at half its size: ${(wide(Q.rings[0]) / 1000).toFixed(1)} × ${(tall(Q.rings[0]) / 1000).toFixed(1)} km (before ${(wide(P0.rings[0]) / 1000).toFixed(1)} × ${(tall(P0.rings[0]) / 1000).toFixed(1)}); ${Q.parts.length} parts of ${P0.parts.length}: ${Q.parts.map((p) => `${p.name} (${p.way})`).join(', ')}; in the sea ${wet.city} % ${JSON.stringify(wet.parts)}; it says: ${await told()}`, Q.parts.some((p) => p.name === 'Old docks'));
+      await sketched(); await wait(page, 500); await jpeg('own-5-on-the-other-map'); await page.keyboard.press('Enter'); await wait(page, 600); await built(); await away(); const n = await things(); say(`built: ${n.building.toLocaleString('en')} buildings`); await page.keyboard.press('v'); await wait(page, 300); await settle(); await wait(page, 900); await jpeg('own-6-built');
     } else say(`what is "${job}"?`, false);
   }
 } catch (e) { console.log(String(e?.stack ?? e).slice(0, 1500)); await page.screenshot({ path: join(out, 'where-it-stopped.png') }).catch(() => {}); process.exitCode = 1; }

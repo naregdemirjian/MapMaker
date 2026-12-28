@@ -22,7 +22,7 @@ import type { FlatToolState } from '../flat-tool-state.ts';
 import { Help } from './Help.tsx';
 import { RefitLine } from './FlatRefit.tsx';
 import { GroundUnder } from './FlatTownGround.tsx';
-import { ProposalLine, TemplateHand, TemplateList } from './FlatTownTemplate.tsx';
+import { ProposalLine, TemplateHand, TemplateList, SaveTemplate } from './FlatTownTemplate.tsx';
 import { Icon } from './Icon.tsx';
 import { kindOptions, KindChooser } from './FlatKinds.tsx';
 import { LenField, UnitShort } from './LenInput.tsx';
@@ -55,6 +55,7 @@ export function TownOptions({ f }: { f: FlatSettings }) {
         <button className="small link" onClick={() => setTownTool({ id: NEW_TOWN, part: REST, hand: 'city' })} data-testid="town-new">Begin another city</button>
         {t?.laid && <button className="small link" onClick={() => void buildNow('all')} data-testid="town-build-all" title="Its main streets and every part again; what you changed by hand stays">Build the whole city again</button>}
         {t && <KeepWay t={t} part={part} />}
+        {t && <SaveTemplate t={t} />}
         {t && part !== REST && <KeepPart t={t} part={part} />}
         {t && part !== REST && <button className="small link" onClick={() => dropPart(part)} title="Take this part away, with what it built; its ground is the city's again" data-testid="town-part-out">Take {partName(t, part)} out</button>}
         {t && <button className="small link" onClick={() => dropTown(true)} data-testid="town-out" title="Its plan and what it built; what you changed by hand or locked stays">Take the city out</button>}

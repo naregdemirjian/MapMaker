@@ -123,10 +123,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   centres, along a river; old: village, port town, hill town). Click a place, or drag from its middle: a whole city is
   proposed there on the user's land, as a plan like any other (named parts, ways, main roads, a centre); its width can be
   typed, "Another one" gives another, Esc takes it away, Enter builds it. A city of several centres, 40 km across:
-  5 actions, 90 s to 1.65 million buildings. Code `src/domain/flat-town-template.ts` (the plan, pure),
-  `src/ui/flat-template-tool.ts` (the hand), `components/FlatTownTemplate.tsx`; test `test/flat-town-template.test.ts`;
-  the app by script `kit/t7.mjs`, many plans at once `kit/t7-node.mts`. **Next**: "Save this city as a template", the
-  checks, the pictures, the join.
+  5 actions, 90 s to 1.65 million buildings. **"Save this city as a template"** (the city's menu): the user's own, first in
+  the same list; laid out again it is turned so that the water lies on the side it did, at any size. Code
+  `src/domain/flat-town-template.ts` (the plan, pure), `flat-town-own.ts` (the user's own), `src/ui/flat-template-tool.ts`
+  (the hand), `src/ui/components/FlatTownTemplate.tsx` (the panel); tests `flat-town-template.test.ts`,
+  `flat-town-own.test.ts`; scripts `kit/t7-node.mts` (many plans on one sheet), `kit/t7.mjs` (in the app). **Next**: the
+  checks in the app, the pictures, the joining.
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's

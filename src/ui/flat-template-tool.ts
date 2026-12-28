@@ -7,7 +7,8 @@ import type { View } from '../render-engine/camera.ts';
 import { flatFitZoom, flatOf, formatLength, frameOf, lonLatOfPlan, radiusOf, type FlatSettings, type FlatUnit } from '../domain/flat.ts';
 import { inRings, REST, ringsBox, type Rings } from '../domain/flat-town-parts.ts';
 import { takeOutTown, townsOf, type Town } from '../domain/flat-town-plan.ts';
-import { propose, proposeTown, templateById, templateLand, TEMPLATES, usualAcross, type TownTemplate } from '../domain/flat-town-template.ts';
+import { proposeBy, saveTemplate, templateIn } from '../domain/flat-town-own.ts';
+import { proposeTown, templateLand, TEMPLATES, usualAcross, type TownTemplate } from '../domain/flat-town-template.ts';
 import { metresPerPx, redrawFlat, tell, toScreen } from './flat-tool.ts';
 import { NEW_TOWN, partNow, setTownTool, townNow } from './flat-town-tool.ts';
 
@@ -22,7 +23,7 @@ export const fits = (t: TownTemplate, f: FlatSettings): boolean => usualAcross(t
 export function templateNow(): TownTemplate | null {
   const o = store.flatTool.town, f = flat();
   if (!o.from || o.hand !== 'city' || !f || townNow()) return null;
-  const t = templateById(o.from);
+  const t = templateIn(store.world, o.from);
   return t && fits(t, f) ? t : TEMPLATES.find((x) => fits(x, f)) ?? t;
 }
 /** How wide a city is a click puts there: as the number in the panel says, else as such cities are. */
@@ -46,14 +47,14 @@ export function proposalOf(t: Town | null): Asked | null {
   return a;
 }
 async function put(a: Asked, instead = ''): Promise<void> {
-  const w = store.world, space = store.spaceId, t = templateById(a.template);
+  const w = store.world, space = store.spaceId, t = templateIn(w, a.template);
   if (!w || !t || busy) return;
   busy = true;
   store.notify(); redrawFlat();
   await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
   try {
     if (store.world !== w || store.spaceId !== space) return;
-    const land = templateLand(w, space, instead), p = land && propose(land, t, a.at, a.across, a.roll);
+    const land = templateLand(w, space, instead), p = land && proposeBy(land, t, a.at, a.across, a.roll);
     if (!p) return;
     if ('no' in p) { tell(p.no); return; }
     const id = store.execute((x) => proposeTown(x, space, p, instead));
@@ -77,6 +78,18 @@ export function dropProposal(): void {
   if (!t || !proposalOf(t) || busy) return;
   store.execute((w) => takeOutTown(w, space, t.id, true));
   setTownTool({ id: townsOf(store.world!, space).length ? NEW_TOWN : '', part: REST, hand: 'city' });
+}
+
+/** The city in hand kept as a template of the user's own: from then on in the list, the next one put on a map by it. */
+export async function keepAsTemplate(t: Town): Promise<void> {
+  const w = store.world, space = store.spaceId, name = await store.askText('Save this city as a template', 'Its name in the list (kept in this project)', t.name, 'Save');
+  if (!name?.trim() || store.world !== w || store.spaceId !== space) return;
+  try {
+    const id = store.execute((x) => saveTemplate(x, space, t.id, name));
+    if (!id) return;
+    setTownTool({ from: id, pen: false, across: 0 });
+    tell(`${name.trim()} is in the list now, under From a template (More, Begin another city).`);
+  } catch (e) { tell(e instanceof Error ? e.message : String(e)); }
 }
 
 /** The view last drawn. */
