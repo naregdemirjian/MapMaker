@@ -179,8 +179,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   menu, Find, "Night side" in "Go to"). Nothing of it shows on the flat map. Pictures: `docs/research/map-studio/city-lights/`.
   - The globe now also shows land the user has sculpted and biomes painted by hand (D4035); before, neither.
   - **Not known**: its speed on a real graphics card (by count small beside the globe's own drawing).
-  - **Seen, from before, not mended**: an island sculpted into the sea of a *simulated* planet has the sea's blue in the satellite
-    colours, on the map and on the globe alike (its colours are made from the land as it was). A quick planet's is right.
+  - An island sculpted into the sea of a *simulated* planet was sea-blue in the look from space: mended (D4036), on the user's word.
   - **Not built, for the user to ask for**: the same tool on maps of the real Earth (the lights of an invented history there);
     a whole country lit at a click.
 

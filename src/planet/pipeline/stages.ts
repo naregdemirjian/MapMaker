@@ -28,6 +28,7 @@ import { runHistory, type TectonicHistory } from '../tectonics/history.ts';
 import type { TectonicParams } from '../tectonics/state.ts';
 import type { FieldArray } from '../state/codec.ts';
 import { momentColours, type Moment } from '../life/past.ts';
+import { raisedColours } from '../life/raised.ts';
 import { momentPicture } from '../climate/paleo.ts';
 
 /** Changes whenever any model changes its results, so nothing made before is reused. */
@@ -790,14 +791,15 @@ export const STAGES: Record<string, StageDef> = {
    */
   cover: {
     id: 'cover',
-    version: 3,
+    // (4, Map Studio, D4036: a map's, far out at sea, the colour land there would have, not the sea's.)
+    version: 4,
     // (Where the sea follows from the water, D258, the biomes are worked out at any moment: no stand-in for the past.
     // There the land's colours are the palette's, D273.)
-    deps: (p) => ((p.frame ?? -1) >= 0 && !p.sea ? ['moment'] : p.sea && !p.heights ? ['biomes', 'palette'] : ['biomes']),
+    deps: (p) => ((p.frame ?? -1) >= 0 && !p.sea ? ['moment'] : p.sea && !p.heights ? ['biomes', 'palette', ...(p.ice ? ['sea', 'climate', 'water'] : [])] : ['biomes']),
     inputs: (def, p) => ({
       level: p.level, width: p.width ?? 1024, height: p.height ?? 512,
       ...((p.frame ?? -1) >= 0 && !p.sea ? { frame: p.frame!, life: def.life as unknown as ProductData } : {}),
-      ...(p.land ? { land: true } : {}), ...(p.ice ? { ice: true } : {}),
+      ...(p.land ? { land: true } : {}), ...(p.ice ? { ice: true, life: def.life as unknown as ProductData } : {}),
     }),
     run: (inputs, deps, ctx) => {
       const mesh = meshAt(inputs.level as number), n = mesh.n, w = inputs.width as number, h = inputs.height as number;
@@ -808,19 +810,29 @@ export const STAGES: Record<string, StageDef> = {
       // The land alone (D257): each pixel's colour from the land cells round it only, weighted as they are near, and
       // in its alpha how much of them is land; the sea's dark colour never reaches a shore.
       const biome = (inputs.frame !== undefined ? deps.moment.biome : deps.biomes.biome) as Uint8Array;
-      const sea = BIOME_IDS.indexOf('sea'), seaColour = BIOME.sea.colour, iceColour = BIOME.seaIce.colour;
+      const sea = BIOME_IDS.indexOf('sea'), seaColour = BIOME.sea.colour;
       // (D271: a frozen sea is sea, and its ice is not the land's colour: the map draws it over its sea.)
       const seaIce = BIOME_IDS.indexOf('seaIce'), wet = (b: number) => b === sea || (!!inputs.ice && b === seaIce);
       const share = inputs.land || inputs.ice ? rasterize(mesh, Float32Array.from(biome, (b) => (wet(b) ? 0 : 1)), w, h) : null;
       const frozen = inputs.ice ? rasterize(mesh, frozenWater(mesh, biome), w, h) : null;
+      // (Map Studio, D4036) A map draws its sea by its depth, not by this; what it draws in this colour out there is
+      // ground: an island the user sculpted, a floor the sea has left, a strait narrower than a cell. So there the
+      // colour is that of land under the climate of the place, and by the last of a shore's land it passes into it.
+      const raised = inputs.ice && deps.climate ? raisedColours(colour, (c) => wet(biome[c]), deps as { sea: ProductData; climate: ProductData; water: ProductData }, inputs.life as unknown as PlanetDefinition['life']) : null;
       for (let k = 0; k < 3; k++) {
         const ch = new Float32Array(n);
         for (let c = 0; c < n; c++) ch[c] = share && wet(biome[c]) ? 0 : colour[3 * c + k];
         const r = rasterize(mesh, ch, w, h);
-        // (No land around: the sea's colour; for a map, D271, its ice's where it lies frozen. A map draws its sea by its
-        // depth, not by this; but a strait narrower than a cell is sea here and ground on the map.)
-        const none = (i: number) => (frozen ? seaColour[k] + (iceColour[k] - seaColour[k]) * Math.max(0, Math.min(1, frozen[i])) : seaColour[k]);
-        for (let i = 0; i < w * h; i++) out[4 * i + k] = Math.max(0, Math.min(255, Math.round(share ? (share[i] > 1e-3 ? r[i] / share[i] : none(i)) : r[i])));
+        const out1 = raised ? rasterize(mesh, Float32Array.from({ length: n }, (_, c) => raised[3 * c + k]), w, h) : null;
+        // (No land around: the sea's colour, or the raised land's.)
+        const at = (i: number): number => {
+          if (!share) return r[i];
+          const far = out1 ? out1[i] : seaColour[k];
+          if (share[i] <= 1e-3) return far;
+          const near = r[i] / share[i], t = out1 ? Math.min(1, share[i] / 0.1) : 1;
+          return far + (near - far) * t;
+        };
+        for (let i = 0; i < w * h; i++) out[4 * i + k] = Math.max(0, Math.min(255, Math.round(at(i))));
       }
       // (Alpha: whether water standing here would be frozen, for a map; how much of what is around is land; or nothing.)
       for (let i = 0; i < w * h; i++) out[4 * i + 3] = Math.max(0, Math.min(255, Math.round(255 * (frozen ? frozen[i] : share ? share[i] : 1))));

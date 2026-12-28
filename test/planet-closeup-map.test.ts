@@ -57,8 +57,10 @@ test('a close-up read as the map\'s close-up heights: its own heights, colours a
   assert.deepEqual([...g.colour!.subarray(4 * kA, 4 * kA + 3)], [10, 200, 30]);
   const [lonL, latL] = at(96, 140), kL = cell(lonL, latL);
   assert.ok(Math.abs(g.data[kL] - (reliefAt(relief, dirOf(lonL, latL)) + 125)) < 3, `the lake's surface: ${g.data[kL]}`);
-  // Its sea: (D291) the nearest land's colour (the tile's own beside it), the cover's alpha.
-  const [lonS, latS] = at(27, 27), kS = cell(lonS, latS);
+  // Its sea: (D291) by a shore the nearest land's colour (the tile's own beside it), the cover's alpha; (D4036) from 20 km
+  // out more and more the cover's, the colour its climate would give land there (15 cells of 10 km from any shore: nearly all).
+  const [lonS, latS] = at(28, 28), kS = cell(lonS, latS), [lonF, latF] = at(15, 15), far = g.colour!.subarray(4 * cell(lonF, latF), 4 * cell(lonF, latF) + 4);
+  assert.ok(g.data[cell(lonF, latF)] < 0 && Math.abs(far[1] - 7) < 20 && far[1] < 100 && far[3] === 7, `far out: ${far}`);
   assert.ok(g.data[kS] < 0);
   assert.deepEqual([...g.colour!.subarray(4 * kS, 4 * kS + 4)], [10, 200, 30, 7]);
   assert.equal(closeGroundAt(close, dirOf(lonS, latS), [0, 0, 0]), 0);

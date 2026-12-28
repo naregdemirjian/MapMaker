@@ -3,7 +3,7 @@
 // planet at the coarsest level, then the relief's 384 tiles, blended where they join; D276) and kept with the project.
 // Only for planets of the second calculation (D257), whose foundation it is made from.
 import { Api } from './api.ts';
-import { planetPipeline, simParams, simFoundation, simRunoff, foundationProjectNow } from './planet-engine.ts';
+import { planetPipeline, simParams, simFoundation, simCover, simRunoff, foundationProjectNow } from './planet-engine.ts';
 import { wearsColours } from './mapcolour-sim.ts';
 import { foundationKey } from '../planet/foundation.ts';
 import { keyOf } from '../planet/state/hash.ts';
@@ -461,6 +461,17 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
     // (D369) And its finer pattern, for its pictures closer in: what the Earth's photograph has down to 2.44 km.
     const finer = await loadEarthFiner();
     if (finer) relief.finer = planetFiner(finer, def.seed, relief.groundBaseFine, heights.data, lakePixels);
+  }
+  // (Map Studio, D4036) Last of all, so that nothing of the land follows from it: far from its shores the sea's colours, which
+  // only land sculpted there or a floor left dry shows, are those land there would have by its climate.
+  if (heights && !relief.noSea && heights.width === base.width && heights.height === base.height) {
+    const fineOne = relief.groundBaseFine, cover = coverPicture(await simCover(def, { signal }));
+    if (cover) {
+      // (Copies: the finer pattern goes on reading the picture as it was.)
+      const { pictures } = (await exec.run('climateAtSea', { pictures: [base.pixels.slice(), ...(fineOne ? [fineOne.pixels.slice()] : [])], heights: heights.data, width: base.width, height: base.height, radiusKm: relief.radiusKm, cover }, { signal })) as { pictures: Uint8Array[] };
+      base.pixels = pictures[0];
+      if (fineOne) relief.groundBaseFine = { ...fineOne, pixels: pictures[1] };
+    }
   }
   relief.frozenSea = frozen;
   relief.ground = ground;
