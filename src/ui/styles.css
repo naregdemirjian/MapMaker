@@ -2499,6 +2499,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .flat-keep button::after { content: ''; width: 3px; height: 3px; border-radius: 50%; background: var(--muted); }
 .flat-keep button:hover::after { width: 6px; height: 6px; }
 .flat-keep button.on::after { width: 7px; height: 7px; border-radius: 1px; background: var(--accent); }
+.flat-outside { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
 .nowrap { white-space: nowrap; }
 /* (flatcity-6) A maker's Keep, Try another and Cancel: at the foot of its panel, held in view while tuning. */
 .maker-foot { order: 99; position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 0 4px; margin-top: 2px; background: var(--panel); border-top: 1px solid var(--line); }

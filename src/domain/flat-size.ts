@@ -8,9 +8,12 @@ import type { EventRow } from '../world-model/schema.ts';
 import { worldSettings } from '../world-model/world-settings.ts';
 import { flatRadiusKm, type Camera } from '../render-engine/camera.ts';
 import { lonLatToVec, vecToLonLat } from '../geo-kernel/vec.ts';
-import { FLAT_TILE, flatOf, frameOf, groundCells, lonLatOfPlan, planOf, sizeWords, type CellRect, type CommandResult, type FlatSettings } from './flat.ts';
+import { FLAT_TILE, flatOf, frameOf, groundCells, lonLatOfPlan, planOf, sizeWords, thingsOf, type CellRect, type CommandResult, type FlatGround, type FlatSettings } from './flat.ts';
+import { chunkThings, chunksOf, headOf, removePackedWhere } from './flat-chunks.ts';
+import { fillsOf } from './flat-fill.ts';
+import { townsOf } from './flat-town-plan.ts';
 import { paintKept } from './flat-paint.ts';
-import { keepTile, tileOf, yearSpaces } from './flat-ground.ts';
+import { fineSpace, keepTile, tileOf, workedF, yearSpaces } from './flat-ground.ts';
 import { growCells, madeOf, type Maker } from './flat-grown.ts';
 
 const RAD = Math.PI / 180;
@@ -87,6 +90,87 @@ export function resizeFlat(world: World, spaceId: string, box: Frame, o: { land?
     const row = tx.world.get('map_space', spaceId)!;
     tx.update('map_space', { ...row, radius_m: larger, settings: JSON.stringify({ ...worldSettings(row), flat: now }) });
     finish?.();
+  });
+}
+
+// ------------------------------------------------------------------------------------------------ what lies outside (D8067)
+
+type Box = readonly [number, number, number, number];
+/** Whether a thing lies wholly outside a frame. */
+function outside(geom: readonly number[], [w, s, e, n]: Box): boolean {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i + 1 < geom.length; i += 2) { const x = geom[i], y = geom[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < w || x0 > e || y1 < s || y0 > n;
+}
+/** The ground spaces of a map: its own, the finer ones (how many times finer), those of years. */
+const groundSpaces = (world: World, spaceId: string, g: FlatGround): Array<{ space: string; f: number }> => [{ space: spaceId, f: 1 }, ...yearSpaces(world, spaceId).map((y) => ({ space: y.space, f: 1 })), ...[...(g.finer ?? []), workedF(g)].map((f) => ({ space: fineSpace(spaceId, f), f }))];
+
+const outsideKept = new WeakMap<World, Map<string, { things: number; land: boolean }>>();
+/** What of a flat map lies wholly outside its frame: how many things, and whether ground that was made does. */
+export function outsideOf(world: World, spaceId: string): { things: number; land: boolean } {
+  const f = flatOf(world.get('map_space', spaceId));
+  if (!f) return { things: 0, land: false };
+  const box = frameOf(f), key = `${spaceId}|${box.join()}|${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${world.tableRevision('flat_tile')}`;
+  let m = outsideKept.get(world);
+  if (!m) outsideKept.set(world, (m = new Map()));
+  const had = m.get(key);
+  if (had) return had;
+  let things = 0;
+  for (const t of thingsOf(world, spaceId)) if (outside(t.geom, box)) things++;
+  for (const row of chunksOf(world, spaceId)) {
+    const h = headOf(row), [w, s, e, n] = h.box;
+    if (w >= box[0] && e <= box[2] && s >= box[1] && n <= box[3]) continue;
+    if (e < box[0] || w > box[2] || n < box[1] || s > box[3]) { things += h.n; continue; }
+    for (const t of chunkThings(row)) if (outside(t.geom, box)) things++;
+  }
+  let land = false;
+  const g = f.ground;
+  if (g?.known && g.origin) {
+    const [c0, r0, c1, r1] = groundCells(f, g as FlatGround & { origin: [number, number] }), T = FLAT_TILE;
+    if (g.known.some((k) => k[0] < c0 || k[1] < r0 || k[2] > c1 || k[3] > r1)) {
+      const spaces = new Map(groundSpaces(world, spaceId, g).map((q) => [q.space, q.f]));
+      for (const t of world.rows('flat_tile')) { const q = spaces.get(t.space_id); if (q && (t.i * T < c0 * q || t.j * T < r0 * q || (t.i + 1) * T > (c1 + 1) * q || (t.j + 1) * T > (r1 + 1) * q)) { land = true; break; } }
+    }
+  }
+  if (m.size > 20) m.clear();
+  const out = { things, land };
+  m.set(key, out);
+  return out;
+}
+/** What lies outside, in words ('' : nothing). */
+export function outsideWords({ things, land }: { things: number; land: boolean }): string {
+  if (!things && !land) return '';
+  const n = things ? `${things.toLocaleString('en')} thing${things === 1 ? '' : 's'}` : '';
+  return n && land ? `${n} and some land lie outside` : n ? `${n} lie${things === 1 ? 's' : ''} outside` : 'Some land lies outside';
+}
+/** Take out what lies wholly outside a flat map's frame (one undo step): the things, but for locked ones, what remembers them, and the ground there: new land comes there when the map grows again. */
+export function trimFlat(world: World, spaceId: string): CommandResult<number> {
+  const sp = world.get('map_space', spaceId), f = flatOf(sp);
+  if (!sp || !f) throw new Error('That is not a flat map.');
+  const box = frameOf(f), said = outsideWords(outsideOf(world, spaceId));
+  return run(world, `Trim the map: ${said ? `${said[0].toLowerCase()}${said.slice(1)}`.replace(/ lies? outside$/, ' outside it taken out') : 'nothing lies outside'}`, (tx) => {
+    let gone = 0;
+    for (const t of thingsOf(world, spaceId)) if (t.props.locked !== true && outside(t.geom, box)) { tx.remove('flat_thing', t.id); gone++; }
+    gone += removePackedWhere(tx, spaceId, (t) => t.props.locked !== true && outside(t.geom, box), (h) => h.box[0] < box[0] || h.box[1] < box[1] || h.box[2] > box[2] || h.box[3] > box[3]);
+    for (const x of fillsOf(world, spaceId)) if (outside(x.outline, box)) tx.remove('flat_tile', `${spaceId}#fill#${x.id}`);
+    for (const x of townsOf(world, spaceId)) if ([...x.rings, ...x.parts.flatMap((p) => p.rings)].every((r) => outside(r, box))) tx.remove('flat_tile', `${spaceId}#town#${x.id}`);
+    const g = f.ground;
+    if (!g?.origin || !g.known) return gone;
+    const cells = groundCells(f, g as FlatGround & { origin: [number, number] }), T = FLAT_TILE, rows = tx.world.all('flat_tile');
+    for (const { space, f: q } of groundSpaces(tx.world, spaceId, g)) {
+      const c0 = cells[0] * q, r0 = cells[1] * q, c1 = (cells[2] + 1) * q - 1, r1 = (cells[3] + 1) * q - 1;
+      for (const t of rows) {
+        if (t.space_id !== space) continue;
+        const a = t.i * T, b = t.j * T;
+        if (a > c1 || a + T - 1 < c0 || b > r1 || b + T - 1 < r0) { tx.remove('flat_tile', t.id); continue; }
+        if (q === 1 || (a >= c0 && a + T - 1 <= c1 && b >= r0 && b + T - 1 <= r1)) continue;
+        const d = tileOf(tx.world, space, t.i, t.j)!.slice();
+        for (let r = 0; r < T; r++) for (let c = 0; c < T; c++) if (a + c < c0 || a + c > c1 || b + r < r0 || b + r > r1) d[r * T + c] = 0;
+        keepTile(tx, space, t.i, t.j, d);
+      }
+    }
+    tx.update('map_space', { ...sp, settings: JSON.stringify({ ...worldSettings(sp), flat: { ...f, ground: { ...g, known: [cells] } } }) });
+    return gone;
   });
 }
 

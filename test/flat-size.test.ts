@@ -4,9 +4,9 @@ import { World } from '../src/world-model/world.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import { NEG_INF } from '../src/core-time/index.ts';
-import { flatOf, frameOf, createFlatPlan, addThings, thingsOf, planOf, lonLatOfPlan, radiusOf, type FlatSettings } from '../src/domain/flat.ts';
+import { flatOf, frameOf, createFlatPlan, addThings, thingsOf, thingCount, planOf, lonLatOfPlan, radiusOf, type FlatSettings } from '../src/domain/flat.ts';
 import { heightsOf, heightAt, sculptGround } from '../src/domain/flat-ground.ts';
-import { resizeFlat, frameSized, withRect, carriedCamera, type Frame } from '../src/domain/flat-size.ts';
+import { resizeFlat, frameSized, withRect, carriedCamera, outsideOf, outsideWords, trimFlat, type Frame } from '../src/domain/flat-size.ts';
 import { surfaceField } from '../src/domain/flat-surface.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { ring } from './helpers.ts';
@@ -141,4 +141,27 @@ test('which side stays put; sizes refused; rectangles of ground joined', () => {
   assert.deepEqual(withRect([[0, 0, 9, 9]], [2, 2, 5, 5]), [[0, 0, 9, 9]]);
   assert.deepEqual(withRect([[0, 0, 9, 9]], [10, 0, 19, 9]), [[0, 0, 19, 9]]);
   assert.deepEqual(withRect([[0, 0, 9, 9], [20, 0, 29, 9]], [5, 0, 24, 9]), [[0, 0, 29, 9]]);
+});
+
+test('what lies outside a smaller frame is told, and Trim takes it out in one step: things, fills, land; locked things stay', () => {
+  const { w, id } = map(6000, 6000);
+  addThings(w, id, [{ kind: 'symbol', props: { icon: 'tree' }, geom: [2500, 2500] }, { kind: 'symbol', props: { icon: 'tree', locked: true }, geom: [2600, 2600] }]);
+  addThings(w, id, [[-2600, -2600], [-2500, -2500], [0, 0]].map(([x, y]) => ({ kind: 'building' as const, props: { cls: 'house' }, geom: [x, y, x + 10, y, x + 10, y + 10, x, y + 10] })), undefined, { packed: true });
+  assert.deepEqual(outsideOf(w, id), { things: 0, land: false });
+  assert.equal(outsideWords(outsideOf(w, id)), '');
+  resizeFlat(w, id, [-1000, -1000, 2000, 1000]);
+  const out = outsideOf(w, id), first = under(w, id), before = thingCount(w, id);
+  assert.ok(out.things >= 4 && out.land, JSON.stringify(out));
+  assert.equal(outsideWords(out), `${out.things} things and some land lie outside`);
+  const had = kept(w), all0 = thingCount(w, id), r = trimFlat(w, id);
+  assert.equal(r.result, out.things - 1);
+  assert.equal(all0, before); assert.equal(thingCount(w, id), before - r.result);
+  assert.deepEqual(outsideOf(w, id), { things: 1, land: false }, 'the locked one stays');
+  assert.equal(outsideWords(outsideOf(w, id)), '1 thing lies outside');
+  // What is inside is as it was (the house and the road come first), and what comes anew is new ground.
+  same(under(w, id).slice(0, 7), first.slice(0, 7), 1e-6, 'inside');
+  const grown = resizeFlat(w, id, [-3000, -3000, 3000, 3000]);
+  assert.equal(heightAt(heightsOf(w, id)!, 2900, -1400), f(w, id).ground!.base, 'the hill that lay outside is gone');
+  w.applyDiffs(invertDiffs(grown.diffs)); w.applyDiffs(invertDiffs(r.diffs));
+  assert.ok(kept(w) === had && thingCount(w, id) === before, 'one Undo brings all of it back');
 });
