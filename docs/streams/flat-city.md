@@ -50,15 +50,16 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   parts side by side in open land do not meet; no wall, gates or square on the land; no villages).
   **Next** (step T2): the Town tool's own panel, a door to rebuild one quarter.
 
-- **Look and land track**: step T3 (the look), under way on 28 December. **In**: new maps draw their towns by size on
-  screen (lit roofs, shadows by height, footprints, how built from far); a kept map has `flat.town` 0 and draws as
-  before (ten pictures compared, none differs). Code: `src/domain/flat-town-look.ts` and `flat-built.ts` (pure),
-  `src/render-engine/flat-town-draw.ts` (drawing), `test/flat-town-look.test.ts`; the judging towns:
-  `docs/research/flat-maps/land-and-towns/kit/towns.mjs`. The View menu's "Buildings"
-  picks Lit roofs, Plan or Simple blocks (as before); the sliver and the bar mended; `e2e/city-maps.e2e.ts` passes.
-  All themes, the plan, the heights and a poster looked at; pictures before and after in `trials/T3/`; as fast as
-  before on 2.3 million buildings; maps kept before draw the same, point by point. Entries D8050 to D8057 (next free
-  D8058). **Still to do**: the join.
+- **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
+  app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
+  the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's
+  "Buildings" picks Lit roofs, Plan or Simple blocks (as before); a kept map keeps the old drawing (`flat.town` 0;
+  ten pictures compared, not a point differs) until the user picks another. The sliver and the small bar mended. As
+  fast as before on 2.3 million buildings. Code: `src/domain/flat-town-look.ts` and `flat-built.ts` (pure),
+  `src/render-engine/flat-town-draw.ts` (drawing); tests `test/flat-town-look.test.ts`, `e2e/city-maps.e2e.ts`; the
+  towns it is judged on: `kit/towns.mjs`; pictures before and after: `trials/T3/` (both under
+  `docs/research/flat-maps/land-and-towns/`). **Faults seen, not mended**: the list at the end of D8050 to D8057.
+  **Next** (step L1): the sea and land brushes.
 
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
