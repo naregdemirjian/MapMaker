@@ -7,12 +7,13 @@ import { dragToMap } from '../chosen-bar.ts';
 import { flatTakes } from '../flat-tool.ts';
 import { cityBuilding } from '../flat-city-tool.ts';
 import { townBuilding } from '../flat-town-tool.ts';
-import { blocksWaiting, leaveBlocks, refitAt, refitNow, refitWaits } from '../flat-refit-tool.ts';
+import { blocksWaiting, leaveBlocks, onlyRoom, refitAt, refitNow, refitWaits } from '../flat-refit-tool.ts';
 import { Icon } from './Icon.tsx';
 
 /** The button itself. `what`: what the blocks lie beside. */
 export function RefitButton({ what = 'it', testId = 'refit' }: { what?: string; testId?: string }) {
-  const busy = townBuilding() || !!cityBuilding(), n = blocksWaiting();
+  const busy = townBuilding() || !!cityBuilding(), n = blocksWaiting(), h = refitWaits();
+  if (h && onlyRoom(h)) return <button className="small primary" disabled={busy} onClick={() => void refitNow()} title="The city's buildings it stands on go; everything else stays. One Undo takes it back" data-testid={testId}>Make room for it</button>;
   return <button className="small primary" disabled={busy} onClick={() => void refitNow()} title={`Only ${n ? `these ${n.toLocaleString('en')} blocks` : 'the blocks beside it'} (orange) are built again, by the way of their part; everything else stays. One Undo takes it back`} data-testid={testId}>{townBuilding() ? 'Building…' : `Refit the blocks beside ${what}`}</button>;
 }
 const Leave = ({ testId }: { testId: string }) => <button className="small icon-only" onClick={() => leaveBlocks()} title="Leave the blocks as they are" aria-label="Leave the blocks as they are" data-testid={testId}><Icon name="close" size={12} /></button>;
@@ -34,5 +35,5 @@ export function RefitLine() {
   useStore();
   const h = refitWaits(), n = blocksWaiting();
   if (!h) return null;
-  return <span className="town-refit" data-testid="town-refit"><span className="muted" title="Orange on the map">{n ? `${n.toLocaleString('en')} block${n === 1 ? '' : 's'} beside` : 'The blocks beside'} what you changed.</span> <RefitButton what="it" testId="town-refit-now" /> <Leave testId="town-refit-leave" /></span>;
+  return <span className="town-refit" data-testid="town-refit"><span className="muted" title="Orange on the map">{onlyRoom(h) ? 'Buildings under' : n ? `${n.toLocaleString('en')} block${n === 1 ? '' : 's'} beside` : 'The blocks beside'} what you changed.</span> <RefitButton what="it" testId="town-refit-now" /> <Leave testId="town-refit-leave" /></span>;
 }
