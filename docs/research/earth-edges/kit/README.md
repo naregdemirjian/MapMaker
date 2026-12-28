@@ -1,7 +1,7 @@
 # The edge lands' data: how it is made
 
 What the app ships for the Earth's far north and south and its small islands (D2000), from public sources, nothing invented. Everything
-runs in a scratch folder (`$S` below), some 13 GB of it, one step at a time (a step takes up to 6 GB of memory), about an hour in all
+runs in a scratch folder (`$S` below), some 20 GB of it, one step at a time (a step takes up to 6 GB of memory), about an hour in all
 with the downloads (Map Studio's layer 1 is another). Python 3 with numpy, scipy, Pillow, shapely, rasterio, pyproj and pyshp; Node for
 the two `.mts`/`.ts` steps.
 
@@ -14,7 +14,7 @@ the two `.mts`/`.ts` steps.
 | Antarctica's blue ice, the rock's tone | [Landsat Image Mosaic of Antarctica](https://lima.usgs.gov/) (USGS, British Antarctic Survey, NASA) | public domain | the ice's tone |
 | Greenland's ice | [PROMICE-2022 ice mask, version 3](https://doi.org/10.22008/FK2/O8CLRE) (GEUS) | CC BY 4.0 | the ice sheet, its rocks left out |
 | All other glaciers | [Randolph Glacier Inventory 7.0](https://ihp-wins.unesco.org/en/dataset/randolph-glacier-inventory-rgi-7-0-glacier-product) (doi 10.5067/f6jmovy5navz) | CC BY | glaciers and ice caps, all over the Earth |
-| The ice's surface and the sea floor, both poles | [GEBCO_2026](https://www.gebco.net/data-products/gridded-bathymetry-data) (doi 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa) | public domain, to be named | the heights from afar, the sea floor |
+| The ice's surface and the sea floor, both poles | [GEBCO_2026](https://www.gebco.net/data-products/gridded-bathymetry-data) (doi 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa) | public domain, to be named | the heights from afar, the sea floor; the sea floor by all other coasts where the app's tiles lack it |
 | The last degrees at the South Pole | [Reference Elevation Model of Antarctica, mosaic 2.0](https://www.pgc.umn.edu/data/rema/) at 500 m (doi 10.7910/DVN/EBW8UC; its holes filled by its makers from Copernicus GLO-30) | CC BY 4.0 | heights beyond 85.05 S |
 | Coasts and islands by their true outline; the fine heights close in (streamed by the app) | [Mapterhorn](https://mapterhorn.com/) (terrain tiles joined from [open national surveys, Copernicus GLO-30 and others](https://mapterhorn.com/attribution)) | open, each source named by its makers | the coast north of 60 N and south of 40 S, every island under 3,000 km² between |
 | The rest of the coast | [Natural Earth 5.1.2](https://www.naturalearthdata.com/) | public domain | all other coasts, lakes, borders |
@@ -47,7 +47,11 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
 | The coast put together | `python3 -I $K/compose.py $P $S/shore $S/out/antarctica`, then the three files into the repository | **`data/natural-earth/ne-{110m,50m,10m}.json`** | 20 s |
 | The country Antarctica | `python3 -I $K/country.py . $S/out/antarctica` | **`countries-50m.json`**, **`regions-10m.json`** (its outline only) | 5 s |
 | The heights from afar | `python3 -I $K/far_heights.py $S/work <the grid as int16> $S/work/earth-4096-new.i16` (the grid by Map Studio's `heights.mts`) | the 10 km grid's two ends | 1 min |
-| As the app's files | `node $K/mmt1.mts <in.i16> <w> <h> <step> <out.bin>` | **`earth-4096.bin`** (4096 2048 1), **`pole-n-land.bin`**, **`pole-s-land.bin`** (2800 2800 1), **`pole-n-sea.bin`**, **`pole-s-sea.bin`** (2800 2800 2), **`pole-s-inner.bin`** (2500 2500 1) | 1 min |
+| The sea floor of the middle | `python3 -I $K/gebco.py $S/mid middle` | `gebco-mid.i16` (5 GB) | 4 min |
+| The app's tiles by the coasts | `python3 -I $K/sea_tiles.py . $S/mid` | `z7/`, `z8/`, `mh7/`, `z8.json` (1 GB) | 2 min |
+| Where the tiles' sea is wrong | `python3 -I $K/sea_mends.py . $S/mid $S/mid/sea-mends.i16` | `sea-mends.i16`, `.npz` | 2 min |
+| The few false flats from afar | `python3 -I $K/far_seas.py $S/work/earth-4096-new.i16 $S/mid/sea-mends.i16.npz $S/work/earth-4096-last.i16` | the 10 km grid as shipped | 10 s |
+| As the app's files | `node $K/mmt1.mts <in.i16> <w> <h> <step> <out.bin>` | **`earth-4096.bin`** (4096 2048 1), **`pole-n-land.bin`**, **`pole-s-land.bin`** (2800 2800 1), **`pole-n-sea.bin`**, **`pole-s-sea.bin`** (2800 2800 2), **`pole-s-inner.bin`** (2500 2500 1), **`sea-mends.bin`** (2000, the height `sea_mends.py` names, 1) | 1 min |
 | Summer days | `sh $K/fetch-arctic-days.sh $S/src/modis` | 66 pictures | 6 min |
 | Map Studio's layer 1 | its kit's `step1-fetch.sh`, `step1_layer1.py`, `year_green.py`, `build_world_layer1.py` (see its README) | `$S/l1kit/l1/world8192` | 1 hour |
 | The Arctic's ground | `python3 -I $K/arctic_ground.py $S/src/modis $S/l1kit $S/work` | `arctic-ground.rgb`, `.u8` | 1 min |
@@ -63,6 +67,10 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
   (so down to 59°). `land`: the mean height of the land in the cell (the ice's surface, the floating shelves too), spread a little
   over the coast, 0 far from land. `sea`: the mean depth of the sea floor, carried on smoothly under the land.
 - **`pole-s-inner.bin`**: 2,500 × 2,500 (500 m), the same but with `tan(5.6° / 2)`: from 84.4° S to the pole. All of it is land or shelf.
+- **`sea-mends.bin`**: 2,000 wide, whole metres. Its first numbers, read along the rows: `n mod 32768`, `n div 32768`, `t`, `r`; then `n` pairs (column, row): the
+  blocks of ten by ten cells of one minute of arc that are kept, counted in blocks from 180° W and 90° N; then `t` pairs (x, y): the tiles of zoom 8 whose
+  land comes from Mapterhorn (small islands only). From row `r` on `⌈n / 200⌉ × 10` rows of the blocks' depths, 200 blocks to a row of blocks; then as many
+  rows of their weights: 0 (as the tile has it) to 15 (all from here), and 16 more where there is no land, whatever the tile says.
 - **`mapcolour/ice-<x>-<y>.webp`** (45° × 45°, `x` from 180° W, `y` from the north; none where there is no ice): grey, 2,048 wide: 4,096 rows of
   the ice's share of the land (0 to 255); under them, 1,024 × 2,048 at the left, how bare the ice is (0 snow, about 100 a glacier's bare grey
   ice, 255 blue ice). Both carried on some 12 km over the sea. How they are read and drawn: `src/terrain/ice.ts`.
@@ -74,6 +82,11 @@ Vegetation Map (not for commercial use); OpenStreetMap's coastline (its licence 
   to the side; 1,013 stay as they were: no land there in the heights, or low land that lies under half a metre), and 2,491 real islands of a
   square kilometre and more that Natural Earth lacks. Where the two coasts meet, the true one goes on to where they next cross. The coastline
   of the 1:10m file is not written: it is the land's own edge (`edgesOf`, `src/render-engine/basemap.ts`).
+
+## Close in: the reference for the app's tiles
+
+`python3 -I $K/compose_tiles.py . <a folder for tiles> $K/views.json <folder> <place> ...` puts the close-in heights together tile by tile by the rules the app
+follows (`src/terrain/edge-tiles.ts`; `PLAN.md`), and draws each place twice: today's tiles, the new ones. `seas.json` holds 14 more places, all at sea.
 
 ## The sketch
 

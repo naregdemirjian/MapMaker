@@ -18,7 +18,7 @@
     "credit": "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.",
     "usedFor": "Earth basemap: land, lakes, rivers (1:50m, 1:10m close up), coastlines and present-day country borders (reference only) at 1:110m, 1:50m and 1:10m; today's countries and territories (1:50m) to add to a map; today's states and provinces (admin-1, 1:10m) for the region picker; the land's colours in the satellite look (Natural Earth I land cover, recoloured: data/terrain/earth-cover-4096.webp)",
     "retrieved": "2026-11-18",
-    "converted": "Coordinates rounded to 0.0001 degrees; at 1:10m, land and lakes cut into 10-degree tiles and lines into pieces (for drawing speed); nothing else changed. States and provinces: coordinates rounded to 0.001 degrees; coasts simplified to about 900 m, borders shared between regions kept point for point (scripts/fetch-regions.mjs). Natural Earth I (land cover, version 2.0.0, 16,200 × 8,100 pixels): averaged to 4096 × 2048 cells, recoloured to the colours land has from space and spread over the sea (scripts/fetch-land-cover.mjs).",
+    "converted": "Coordinates rounded to 0.0001 degrees; at 1:10m, land and lakes cut into 10-degree tiles and lines into pieces (for drawing speed); nothing else changed, but for the coast and the land of the far north and south and of small islands, which are others' (D2000: see \"The Earth's far coasts and small islands\"). States and provinces: coordinates rounded to 0.001 degrees; coasts simplified to about 900 m, borders shared between regions kept point for point (scripts/fetch-regions.mjs). Natural Earth I (land cover, version 2.0.0, 16,200 × 8,100 pixels): averaged to 4096 × 2048 cells, recoloured to the colours land has from space and spread over the sea (scripts/fetch-land-cover.mjs).",
     "sources": [
       {
         "file": "ne_110m_land.geojson",
@@ -93,9 +93,9 @@
     "source": "https://registry.opendata.aws/terrain-tiles/ (made with https://github.com/tilezen/joerd)",
     "licence": "Open data; each source keeps its own terms (https://github.com/tilezen/joerd/blob/master/docs/attribution.md). At this zoom: ETOPO1 (NOAA) and GMTED2010 (USGS), both public domain.",
     "credit": "Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration; global GMTED2010 terrain data courtesy of the U.S. Geological Survey (via the Mapzen terrain tiles).",
-    "usedFor": "Earth's terrain and sea floor (data/terrain/earth-4096.bin), outside the ice sheets",
+    "usedFor": "Earth's terrain and sea floor (data/terrain/earth-4096.bin) between 60.5° N and 61° S (beyond: GEBCO_2026, D2000)",
     "retrieved": "2026-11-18",
-    "converted": "Resampled from Web Mercator onto a 4096 × 2048 longitude/latitude grid (0.0879° cells, about 9.8 km at the equator) by area-weighted means; rounded to 1 m. Beyond 85.05° the nearest row, smoothed towards the pole."
+    "converted": "Resampled from Web Mercator onto a 4096 × 2048 longitude/latitude grid (0.0879° cells, about 9.8 km at the equator) by area-weighted means; rounded to 1 m."
   },
   {
     "id": "terrain-tiles-close",
@@ -162,7 +162,7 @@
     "credit": "MODIS vegetation indices (MOD13) and land cover type (MCD12Q1), NASA Land Processes Distributed Active Archive Center; imagery from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS); Blue Marble: Next Generation, Reto Stöckli, NASA Earth Observatory; Made with Natural Earth",
     "usedFor": "The terrain view's colour choice \"Satellite colours\" on maps of the Earth (Map Studio, D4003): what grows where (how dense the plants are, the kinds of land, the bare ground's tone, lasting ice). The software colours it by its own rule (src/terrain/mapcolour.ts); no photograph is shown. The finished pictures ship with the app (data/terrain/earth-mapcolour-8192.webp, about 4.9 km a pixel); nothing is downloaded while the app runs",
     "retrieved": "2026-12-22",
-    "converted": "Downloaded and brought to one grid by docs/research/map-studio/satellite-colours/kit (step1-fetch.sh, step1_layer1.py, build_world_layer1.py); coloured by scripts/build-mapcolour-earth.ts; saved by kit/to_webp.py. For close in (D4004) the same data in 32 tiles of 1 km cells (data/terrain/mapcolour, 5.8 MB: the open land's and the woods' colours, the woods' share, the ice's share, the plants' density, the snow line), packed by kit/pack_tiles.py, and the woods' share at 2.4 km (woods-<x>-<y>.webp, 2.6 MB, kit/pack_woods.py; D4007); the app colours the finer heights with them (src/terrain/mapcolour-close.ts)."
+    "converted": "Downloaded and brought to one grid by docs/research/map-studio/satellite-colours/kit (step1-fetch.sh, step1_layer1.py, build_world_layer1.py); coloured by scripts/build-mapcolour-earth.ts; saved by kit/to_webp.py. For close in (D4004) the same data in 32 tiles of 1 km cells (data/terrain/mapcolour, 5.8 MB: the open land's and the woods' colours, the woods' share, the ice's share, the plants' density, the snow line), packed by kit/pack_tiles.py, and the woods' share at 2.4 km (woods-<x>-<y>.webp, 2.6 MB, kit/pack_woods.py; D4007); the app colours the finer heights with them (src/terrain/mapcolour-close.ts). Since D2000 the ground north of 60.5° N and south of 56° S and all the ice are made anew from the sources named under \"earth-ice\" (docs/research/earth-edges/kit)."
   },
   {
     "id": "glim",
@@ -188,9 +188,102 @@
     "source": "https://registry.opendata.aws/copernicus-dem/",
     "licence": "Free of charge for any use, including commercial, with the credit below (Copernicus DEM licence for GLO-90)",
     "credit": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
-    "usedFor": "The ice surface of Greenland and Antarctica (and the land around Greenland) in data/terrain/earth-4096.bin",
+    "usedFor": "The heights of Greenland's southern tip (59° to 60.5° N) in data/terrain/earth-4096.bin (until D2000 the ice surface of all Greenland and Antarctica; now GEBCO_2026's)",
     "retrieved": "2026-11-18",
-    "converted": "Means of the overview pixels (3 to 10 km) in each 0.0879° cell, south of 60° S and within 59°-84° N, 74°-10° W; a cell partly at sea takes the sea floor of the terrain tiles for that part."
+    "converted": "Means of the overview pixels (3 to 10 km) in each 0.0879° cell; a cell partly at sea takes the sea floor of the terrain tiles for that part."
+  },
+  {
+    "id": "earth-coast",
+    "name": "The Earth's far coasts and small islands: SCAR Antarctic Digital Database, Mapterhorn",
+    "version": "Antarctic coastline polygons (medium resolution) 7.13, 12 November 2026; Mapterhorn terrain tiles, zooms 6 to 8, December 2026",
+    "source": "https://doi.org/10.5285/96ffb7ba-69a9-4ec3-aede-07e746f1555a (British Antarctic Survey, for SCAR); https://mapterhorn.com (terrain tiles joined from open surveys, each named at https://mapterhorn.com/attribution)",
+    "licence": "Antarctica: Creative Commons Attribution 4.0. Mapterhorn: open data, each of its sources under its own open licence with credit (https://mapterhorn.com/attribution)",
+    "credit": "Data from the SCAR Antarctic Digital Database, 2026 (Gerrish, L., Ireland, L., Fretwell, P., Cooper, P., and Skachkova, A.: Medium resolution vector polygons of the Antarctic coastline, version 7.13, NERC EDS UK Polar Data Centre, CC BY 4.0); far coasts and islands traced from Mapterhorn's terrain (mapterhorn.com/attribution), with Copernicus GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+    "usedFor": "The coast on maps of the Earth, in every view (in data/natural-earth/): Antarctica with its floating ice shelves, at every scale and as a country; at 1:10m the coasts north of 60° N and south of 40° S, 4,031 smaller islands by their true outline, and 2,491 islands Natural Earth lacks (D2000)",
+    "retrieved": "2026-12-27",
+    "converted": "Antarctica: land, shelves and ice tongues joined, simplified for each scale, cut at the 180th meridian and closed along the pole. The other coasts: the edge of the land higher than half a metre in the tiles (cells of 150 to 600 m), simplified to a cell; water more than 4 km inside Natural Earth's land is no sea. Where the two coasts meet the true one goes on to where they next cross (docs/research/earth-edges/kit).",
+    "sources": [
+      {
+        "file": "add_coastline_med_res_polygon_v7_13.gpkg",
+        "sha256": "f2296b13a516aeb90c6a013637defd30bd2f7b38041def8828d7214ff5c8772c"
+      }
+    ]
+  },
+  {
+    "id": "earth-ice",
+    "name": "The Earth's lasting ice: Randolph Glacier Inventory, PROMICE, SCAR Antarctic Digital Database, Landsat Image Mosaic of Antarctica, MODIS",
+    "version": "Randolph Glacier Inventory 7.0; PROMICE-2022 ice mask, version 3; Antarctic rock outcrop from Landsat 8, 7.3; Landsat Image Mosaic of Antarctica, true colour, 240 m; MODIS (Terra) true colour, 66 summer days of 2016, 2019 and 2020",
+    "source": "https://doi.org/10.5067/f6jmovy5navz (from https://ihp-wins.unesco.org); https://doi.org/10.22008/FK2/O8CLRE; https://doi.org/10.5285/178ec50d-1ffb-42a4-a4a3-1145419da2bb; https://lima.usgs.gov; https://wvs.earthdata.nasa.gov",
+    "licence": "Randolph Glacier Inventory: Creative Commons Attribution; PROMICE and the rock outcrop: Creative Commons Attribution 4.0; the Landsat mosaic and the MODIS pictures: public domain",
+    "credit": "RGI 7.0 Consortium (2023): Randolph Glacier Inventory, version 7.0, NSIDC, doi:10.5067/f6jmovy5navz; Luetzenburg, G., et al.: PROMICE-2022 Ice Mask, GEUS, V3, doi:10.22008/FK2/O8CLRE (CC BY 4.0); Gerrish, L. (2020): Automatically extracted rock outcrop dataset for Antarctica (7.3), UK Polar Data Centre (CC BY 4.0); Landsat Image Mosaic of Antarctica: USGS, British Antarctic Survey, NASA; NASA Worldview Snapshots, part of the Earth Science Data and Information System (ESDIS)",
+    "usedFor": "Where the Earth's land is ice, and its tone, in the terrain view: the ice sheets with their rocks and blue ice, the floating shelves, every glacier (data/terrain/mapcolour/ice-<x>-<y>.webp close in, data/terrain/earth-ice-4096.webp from afar, and in the satellite colours' own pictures); and the bare ground's tone in the Arctic (D2000)",
+    "retrieved": "2026-12-26",
+    "converted": "The ice's share of the land on cells of 1.2 km (north to south), how bare it lies on cells of 2.4 km; the ground's tone from the least clouded summer days (docs/research/earth-edges/kit).",
+    "sources": [
+      {
+        "file": "the Randolph Glacier Inventory's nineteen regions (ZIP), one after another",
+        "sha256": "722aefe63155ef6cde2f3111e220200ecc360de30248d83baca0d1b071454620"
+      },
+      {
+        "file": "06-ice-nunatak.gpkg (PROMICE)",
+        "sha256": "cca9bb07bc797c155924c1800cd4ea211e1e2583d5bee04c9d68725665d97d8e"
+      },
+      {
+        "file": "07-ice-cl1.gpkg (PROMICE)",
+        "sha256": "271c896cf093c66ea6bff9e62f50ef2d509d5384af4a2ddb4ff950757acd761b"
+      },
+      {
+        "file": "add_rockoutcrop_landsat_v7.3.zip",
+        "sha256": "7eb0cae84016b758c98a61977c90d0a8c2c6450c4bf82433e08d03ef2e5a4a5a"
+      },
+      {
+        "file": "tiff_90pct.zip (Landsat Image Mosaic of Antarctica)",
+        "sha256": "7e7daa7af128f1ad18ac597d95d716ba26f745e75f8abb81c10049419a070c37"
+      },
+      {
+        "file": "the 66 MODIS pictures (JPEG), in the order of their days",
+        "sha256": "a0ad8dbf8c901659926b2265be0186d6ab915b49f2c8cc3f610008c35a55f185"
+      }
+    ]
+  },
+  {
+    "id": "pole-heights",
+    "name": "The heights and the sea floor of both poles: GEBCO_2026, Reference Elevation Model of Antarctica",
+    "version": "GEBCO_2026 Grid (15 arc-seconds: the ice's surface, and the ground under the shelves); REMA mosaic 2.0 at 500 m, its holes filled from Copernicus GLO-30",
+    "source": "https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa (https://www.gebco.net); https://doi.org/10.7910/DVN/EBW8UC (https://www.pgc.umn.edu/data/rema/)",
+    "licence": "GEBCO: public domain, to be named; REMA: Creative Commons Attribution 4.0",
+    "credit": "GEBCO Compilation Group (2026): GEBCO_2026 Grid, doi:10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa; Howat, I., et al. (2022): The Reference Elevation Model of Antarctica, Mosaics, version 2, Harvard Dataverse, doi:10.7910/DVN/EBW8UC (CC BY 4.0), by the Polar Geospatial Center, University of Minnesota",
+    "usedFor": "The Earth's heights and sea floor beyond 60.5° N and 61° S (data/terrain/earth-4096.bin), and on finer cells for close in (data/terrain/pole-*.bin); REMA beyond 84.4° S (D2000)",
+    "retrieved": "2026-12-26",
+    "converted": "Means over the cells of the 10 km grid and over even cells of 2.5 km and 500 m seen from each pole; around Antarctica land and shelf by the SCAR Antarctic Digital Database's outline (docs/research/earth-edges/kit).",
+    "sources": [
+      {
+        "file": "rema_mosaic_500m_v2.0_filled_cop30.tar.gz",
+        "sha256": "50ab9424f787aa76b5d55e694094f0c6c945144d8f6c8a26b5c5474ff8e29ddc"
+      }
+    ]
+  },
+  {
+    "id": "sea-mends",
+    "name": "The sea floor by the coasts, where the terrain tiles lack it: GEBCO_2026",
+    "version": "GEBCO_2026 Grid (15 arc-seconds), 61° N to 61° S; held against the terrain tiles of zooms 7 and 8 and Mapterhorn's of zoom 7, December 2026",
+    "source": "https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa (https://www.gebco.net)",
+    "licence": "Public domain, to be named",
+    "credit": "GEBCO Compilation Group (2026): GEBCO_2026 Grid, doi:10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa",
+    "usedFor": "Close in on maps of the Earth with terrain: the sea's true depth where the terrain tiles have it flat at 0 m or have land where there is none (some 463,000 km² by the coasts and around small islands; data/terrain/sea-mends.bin), and 1,801 cells of the sea floor from afar (data/terrain/earth-4096.bin) (D2000)",
+    "retrieved": "2026-12-28",
+    "converted": "Means of the sea's depth over cells of one minute, kept only where the terrain tiles are wrong, with a weight that fades out over five cells; and the list of the 750 tiles that hold small islands only, whose land comes from Mapterhorn (docs/research/earth-edges/kit)."
+  },
+  {
+    "id": "mapterhorn",
+    "name": "Mapterhorn terrain tiles",
+    "version": "terrarium encoding, zooms 5 to 11, downloaded as needed",
+    "source": "https://mapterhorn.com (terrain tiles joined from open surveys, each named at https://mapterhorn.com/attribution)",
+    "licence": "Open data; each source under its own open licence with credit (https://mapterhorn.com/attribution): Copernicus's full, free and open licence (GLO-30); Creative Commons Attribution 4.0 (Norway, Svalbard, Greenland, Iceland, Finland, New Zealand, Australia) and 3.0 (Tasmania); the Open Government Licence – Canada; open government data (the Faroes); public domain (Sweden, the United States).",
+    "credit": "Terrain from Mapterhorn (mapterhorn.com/attribution): Copernicus GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved; © Klimadatastyrelsen (Greenland); © Norwegian Polar Institute (Svalbard); © Kartverket (Norway); National Land Survey of Finland 2025; Lantmäteriet (Sweden); Natural Science Institute of Iceland; The Faroese Environment Agency, Umhvørvisstovan; contains information licensed under the Open Government Licence – Canada; U.S. Geological Survey 3DEP; Toitū Te Whenua Land Information New Zealand; Geoscience Australia; the LIST © State of Tasmania",
+    "usedFor": "Close in on maps of the Earth with terrain: the land's heights (about 40 m to 2.4 km) north of 60° N and south of 56° S, on both sides of the 180th meridian, and of small islands everywhere, downloaded when needed through the local data service and kept on this computer; can be turned off per map (D2000)",
+    "retrieved": "as needed",
+    "converted": "Each tile's heights (red × 256 + green + blue / 256 − 32,768 m) take the place of the land in the terrain tile of the same place; the sea floor is the terrain tiles', mended, or GEBCO's (docs/research/earth-edges/PLAN.md, src/terrain/edge-tiles.ts)."
   },
   {
     "id": "hyg",

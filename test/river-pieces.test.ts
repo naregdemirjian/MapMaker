@@ -35,13 +35,13 @@ const PINS: Pin[] = [
 ];
 /**
  * The real Earth, as fine as a simulated planet's land today (every cell) or coarser: every so many cells, the rain's radius.
- * (Its heights at both ends are others since D2000: these three sums are of the new heights, made with that same old code, which
+ * (Its heights at both ends, and 1,801 cells of its sea floor, are others since D2000: these three sums are of the new heights, made with that same old code, which
  * gives the sums that stood here before from the heights before.)
  */
 const EARTH: Array<[every: number, rainKm: number | null, plain: string, drawn: string]> = [
-  [4, null, '756da00f2b71c0664e2c', '6d399ccb6ffe9240aef2'],
-  [4, 6371, '4ceedd601b35a8706b47', '29648102b75ac326f8b2'],
-  [1, 6371, '617c95eec967d6471ab0', 'a480ceda6ca0c3f4e643'],
+  [4, null, 'eaf2c94ce538a238b2c2', '1e39d73d50a302512a82'],
+  [4, 6371, '4e368150290e3c2add8b', 'a151fa65e04bc2a889e4'],
+  [1, 6371, '17d443f4d23ff3b0dfae', 'b2db46f65f6198e6b47c'],
 ];
 const sum = (r: RiverLines) => {
   const h = createHash('sha256'), put = (a: Iterable<number>) => { const f = Float64Array.from(a); h.update(new Uint8Array(f.buffer)); };
