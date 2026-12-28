@@ -32,7 +32,9 @@ mountain sculpted there has no snow of its own in the look from space. Close in,
 land beside it, as before.
 
 **Tested**: `test/planet-map.test.ts` (far out at sea the colour of the planet's own land in that belt, no blue; frozen seas),
-`test/planet-relief-map.test.ts` (the land and the alpha as they were, no hard edge, across the seam too).
+`test/planet-relief-map.test.ts` (the land and the alpha as they were, no hard edge, across the seam too). What
+`test/planet-closeup-map.test.ts` expected of the sea was changed knowingly: the coast's exact colour by the shore, no longer 29 km out.
+The whole suite: 2,930 of 2,931, the one being that test before its change.
 
 ### D4035. The globe shows a planet's land as the user shaped it (28 December 2026)
 
