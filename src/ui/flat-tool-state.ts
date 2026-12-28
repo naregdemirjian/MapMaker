@@ -9,6 +9,7 @@ import { brushFor } from '../domain/flat.ts';
 import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutNumbers } from '../domain/flat-layout.ts';
 import { REPEAT_DEFAULTS, type RepeatAsk } from '../domain/flat-repeat.ts';
 import { FILL_TEMPLATES, type Recipe } from '../domain/flat-fill.ts';
+import { townDefaults, type TownNumbers } from '../domain/flat-town.ts';
 
 export interface FlatToolState {
   step: BuildStep;
@@ -30,7 +31,7 @@ export interface FlatToolState {
   /** Connect (D398): the kind of line and its width, the steepest slope it likes (per cent; 0: any), whether it keeps off buildings, which way (0: the cheapest). */
   connect: { cls: string; width: number; steep: number; offBuilt: boolean; alt: number };
   /** Fill (D400): the template last taken, the recipe as it stands now, which try, and whether the area is clicked on the map (a block, an area) or drawn. */
-  fill: { template: string; recipe: Recipe; seed: number; pick: boolean; /** The brush of "how dense" (D405): on or off, its per cent, its radius in metres. */ paint: boolean; dense: number; brush: number; /** "Like there" (D408): the next place given is measured, not filled. */ like: boolean };
+  fill: { template: string; recipe: Recipe; seed: number; pick: boolean; /** The brush of "how dense" (D405): on or off, its per cent, its radius in metres. */ paint: boolean; dense: number; brush: number; /** "Like there" (D408): the next place given is measured, not filled. */ like: boolean; /** (D8031) Built on the land by the town builder, with these numbers of its own. */ land: boolean; town: TownNumbers };
   /** Divide (D404): into lots (a block or an area clicked) or along a line drawn; the lots' numbers; what is made (areas of a cover, lines of a kind); which try. */
   /** Find (D411): the question being asked. */
   find: { q: Question };
@@ -61,7 +62,7 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   stamp: { id: '', turn: 0, scale: 100, join: true },
   repeat: { ...REPEAT_DEFAULTS, what: [], own: false, pick: false },
   connect: { cls: 'road', width: 8, steep: 6, offBuilt: true, alt: 0 },
-  fill: { template: FILL_TEMPLATES[0].id, recipe: { ...FILL_TEMPLATES[0].recipe }, seed: 1, pick: true, paint: false, dense: 40, brush: 150, like: false },
+  fill: { template: FILL_TEMPLATES[0].id, recipe: { ...FILL_TEMPLATES[0].recipe }, seed: 1, pick: true, paint: false, dense: 40, brush: 150, like: false, land: false, town: townDefaults(FILL_TEMPLATES[0].id) },
   find: { q: { what: 'any' } },
   strip: { template: 'beach-walk', bands: STRIP_TEMPLATES.find((t) => t.id === 'beach-walk')!.bands.map((b) => ({ ...b })), side: 0, seed: 1, shore: true },
   site: { template: 'park', r: { ...siteTemplate('park').recipe }, seed: 1, pick: false },
