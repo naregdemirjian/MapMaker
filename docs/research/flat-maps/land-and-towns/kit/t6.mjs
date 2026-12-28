@@ -103,8 +103,8 @@ try {
   const all = await sum(); console.log(`   ${all.b.toLocaleString('en')} buildings, ${all.n.toLocaleString('en')} things; project.db ${size()} MB`);
   await page.keyboard.press('v'); await wait(page, 200); await away(); await page.mouse.move(c.x + 14, c.y + 14);
   for (const [n, x, y, mpp] of [['4-whole', ...whole], ['5-part', -3800 * S, 900 * S, 5], ['6-streets', -3900 * S, 1300 * S, 0.8]]) { await see(x, y, mpp); await settle(); await jpeg(n); }
-  await page.evaluate(() => { const s = window.__mapmaker.store; s.setFlatView(s.spaceId, 'tilted'); }); await see(-4200 * S, 1000 * S, 2.2); await settle(); await wait(page, 1500); await jpeg('7-tilted');
-  await page.evaluate(() => { const s = window.__mapmaker.store; s.setFlatView(s.spaceId, 'map'); }); await wait(page, 500);
+  const tick = async (name, on) => { await id('view-button').click(); await id(`flat-${name}`).setChecked(on); await page.keyboard.press('Escape'); await id('view-menu').waitFor({ state: 'detached' }); };
+  await tick('tilt', true); await see(-4200 * S, 1000 * S, 2.2); await page.mouse.move(c.x + 14, c.y + 14); await settle(); await wait(page, 1500); await jpeg('7-tilted'); await tick('tilt', false); await wait(page, 500);
   if (mode !== 'city') {
     await click('build-town', 'take the Town tool');
     await see(...whole);
