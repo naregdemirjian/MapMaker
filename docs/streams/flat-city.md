@@ -38,15 +38,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   named before, because usage is short and the mark is "good enough". The other track runs on the second model.
   **If usage ends, carry on from the two bullets below.**
 
-- **Towns track**: step T1 (the builder), 28 December, under way (D8030, D8031). **Works**, with tests
-  (`test/flat-net.test.ts`, `test/flat-town.test.ts`): `src/domain/flat-net.ts` (`netOf`: junctions, stretches,
-  blocks from lines), `src/domain/flat-town.ts` (`buildTown`: main streets by cheapest ways, quarters each from
-  its own seed, five patterns (grid, rings and spokes, closes, tangled, along the slope), buildings along the
-  blocks' true sides by Fill's nine recipes; 2 km² in under 0.1 s in Node), `src/domain/flat-town-map.ts` (reads
-  the map for the builder), and the door: Fill's "On the land" switch (`FlatFill.tsx`, `flat-tool.ts`), kept as
-  a remembered fill with the builder's numbers, its things packed. **Not yet done**: the look in the test
-  browser and the pictures in `docs/research/flat-maps/land-and-towns/trials/T1/`, `npm test` whole, the
-  build, `e2e/city-maps.e2e.ts`, decision entries D8030 on, the join.
+- **Towns track**: step T1 (the builder) built on 28 December (D8030 to D8032). **In the app**: Fill's panel
+  has "On the land": the area is built by the town builder on the real ground (main streets found over the
+  ground, quarters each from its own seed, five patterns: grid, rings and spokes, closes, tangled, along the
+  slope; buildings by Fill's nine recipes), kept as a remembered fill with the builder's numbers, its things
+  packed. Code: `src/domain/flat-net.ts`, `flat-town.ts`, `flat-town-map.ts`; the door in `FlatFill.tsx` and
+  `flat-tool.ts`; tests `test/flat-net.test.ts`, `test/flat-town.test.ts`. Pictures of four parts of 2 km² on a
+  city map with hills and sea: `docs/research/flat-maps/land-and-towns/trials/T1/` (made by `kit/t1.mjs`).
+  2 km² are shown in 0.1 s and kept in 0.5 s. **Faults seen, not mended**: the list at the end of D8030 to
+  D8032 (much of a net over its kind's steepness on hills, said not avoided; rings broken on steep ground; two
+  parts side by side in open land do not meet; no wall, gates or square on the land; no villages).
+  **Next** (step T2): the Town tool's own panel, a door to rebuild one quarter.
 
 - **Look and land track**: step T3 (the look), under way on 28 December. **In**: new maps draw their towns by size on
   screen (lit roofs, shadows by height, footprints, how built from far); a kept map has `flat.town` 0 and draws as

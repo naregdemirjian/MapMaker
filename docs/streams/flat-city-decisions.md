@@ -452,3 +452,59 @@ last build): see the area's page.
 6 m wide between towers and lays every block alike (the builder's part, step T1); walls and trees are drawn as
 before; the tilted view takes the new tones but no roofs; from 8 m a pixel a town's colours are the tint's, not its
 roofs'.
+
+## D8030 to D8032: the town builder, step T1 (28 December 2026)
+
+**Why.** The one-week plan's first step (`docs/research/flat-maps/land-and-towns/BUILD-PLAN.md`, the brief
+`briefs/T1-the-builder.md`): a part of a town painted on the real ground becomes ordinary streets and buildings.
+Modern cities first, old towns second; good enough is the mark. Pictures from the app, a city map of 20 × 14 km
+with hills and the sea to the west, four parts of about 2 km²: `trials/T1/` (each part: the preview, the whole, a
+quarter, a few blocks; `all-four.jpg`); how they were made: `kit/t1.mjs`.
+
+- **D8030, the street net and the builder** (pure; `flat-net.ts`, `flat-town.ts`; tests `flat-net.test.ts`,
+  `flat-town.test.ts`). `netOf` reads junctions, stretches and blocks from any lines (ends carried on to the line
+  they nearly reach; dead ends flagged). `buildTown` takes a ground window, the lines and buildings that stand, an
+  outline, Fill's recipe, a few numbers of its own and a seed. Main streets where the part has none: a lattice
+  every 800 m, each line the cheapest way over the ground (`connectWay`). They and the outline cut the part into
+  quarters; each quarter has its own seed (from its place), so one alone builds the same as within the whole
+  (tested). **Where side streets meet a main street is settled from that street alone**: points every so far
+  along it, counted from its western end; two parts on its two sides meet at the same points (tested), also when
+  the outline is only drawn along the street. Patterns: grid (turned to the quarter's longest main street, bent
+  with the ground), rings and spokes by numbers, closes, tangled, along the slope. A street steeper than its kind
+  likes (main and road 8 %, street 12, lane 15) stays up to half as much again and is counted; beyond that it
+  becomes steps or is left out; all three are said in the result line. Loose ends are taken away, closes made by
+  design kept. Buildings stand along the blocks' true sides by Fill's own rules and numbers (rows, lots, courts,
+  free); their sizes match Fill's (measured on six recipes, medians within a metre); density paint is read. A last
+  look per quarter leaves out a building that would stand in another.
+- **D8031, on the map: a part is a remembered fill** (`flat-town-map.ts`, `flat-fill.ts`). `Filled` gains `town`
+  (the builder's version and numbers); a fill without it is Fill's own and unchanged (tested: its record has no
+  `town`, its things are kept as before). A part's things are kept packed by the square kilometre, in one step,
+  one Undo. Streets carry their place in the build (`pk`), buildings their quarter (`q`) and storeys (`floors`,
+  `sky: 1`, so Skyline may overrule them); a thing changed by hand loses the fill's mark as always. No key of its
+  own for each building: it would make every building's settings unique and undo the packing.
+- **D8032, the door**: Fill's panel has "On the land" with the pattern, main streets every so far (or spokes), how
+  far streets bend with the ground, and storeys. The preview shows the whole part up to 4 km², the streets alone
+  above that; Keep, Try another, Change it and Take it out work as for any fill.
+
+**Measured.** Node: 2 km² in 70 to 115 ms. In the app (the test browser, 1,916 × 1,118): a part of 2 km² shown
+0.07 to 0.13 s after its outline, kept in 0.5 s (the plan's mark: a square kilometre in about 4 s). All four parts:
+no building on water, in a street or in another, no loose street end (the same checks in the tests, on seven
+ways and patterns). One Undo took the last part back whole (8,063 → 7,746 things) and Redo brought it again. The
+towers part built again with another try: the other 6,302 things identical (compared by sum). `npm test` 2,955 of
+2,955 before the last taking in; type check and build clean.
+
+**Faults seen, not mended.**
+- On this hilly ground much of the net is over its kind's limit (towers: 16 of 34 km, the steepest 12 %; rings:
+  17 of 28 km, 17 %): counted and said, not avoided. The grid bends too little to go round a hill; grading the
+  ground is step T4.
+- Rings and spokes on steep ground lose pieces (3 km left out, 1 km made steps): some rings are broken.
+- Streets of two parts side by side in open land do not meet across the gap between their outlines; they meet
+  only along a shared main street. Join points use the part's own block lengths: a neighbour with another way has
+  other points.
+- A part's side streets stop at its outline in open land, as stubs for the next part.
+- Own main streets wander a little (the ground's 20 m cells) and meet the outline at any angle.
+- Steps (paths) appear inside a towers grid where a block's street is too steep: odd there.
+- Rows wall to wall leave a small gap at a sharp bend (a house that would overlap is left out).
+- Not built: the wall, gates and square of the old-town recipes on the land; villages (houses first); landmarks
+  and edges; a door to rebuild one quarter alone (the builder can: `only`); parts over 4 km² were not tried in
+  the app. The storeys by way are round figures of mine, not measured.
