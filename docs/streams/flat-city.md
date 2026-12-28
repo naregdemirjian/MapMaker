@@ -82,8 +82,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   are fitted in the same step; every ground brush opens at a size that fits the view; under More the plain cut as
   before. Code: `src/domain/flat-fit.ts`, `flat-noise.ts`, `flat-reform.ts` (pure), the strokes in `flat-ground.ts`,
   the panel in `FlatBuild.tsx`; tests `test/flat-fit.test.ts`; pictures before and after `trials/L1/`, made by
-  `kit/l1*.mjs`. **Faults seen, not mended**: the list at the end of D8058 to D8063. **Next** (the plan's order,
-  `BUILD-PLAN.md`): L2, the map's size; L3, Range, Hills, Valley, Plain, the lake brush and the river.
+  `kit/l1*.mjs`. **Faults seen, not mended**: the list at the end of D8058 to D8063.
+  **Step L2 (a map of any size) under way since 28 December** (D8064 to D8069). **Works**: "Change the size" in
+  Properties, This map: handles on the frame, any side or corner, the size said, one Undo; the two numbers with the
+  part that stays put; nothing on the map moves; past the first size the hidden globe grows with it; a map grown ten
+  times gets larger cells and keeps its old ground as fine as it was; a smaller frame deletes nothing, "N things and
+  some land lie outside" with Trim; new ground is More of the same land (a new map's record of how its land was made;
+  older maps by pieces of their own land) or Sea. Code: `src/domain/flat-size.ts`, `flat-grown.ts`,
+  `flat-more-land.ts` (pure), `src/ui/flat-size-tool.ts`, `src/ui/components/FlatSize.tsx`; tests
+  `test/flat-size.test.ts`, `test/flat-more-land.test.ts`. **Half done**: saved starts of a map whose size was changed;
+  one "Flat map" in the gallery; the checks on grown maps, pictures, entries, joining. **Next** (the plan's order,
+  `BUILD-PLAN.md`): the rest of L2; L3, Range, Hills, Valley, Plain, the lake brush and the river.
 
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a

@@ -9,6 +9,7 @@ import { worldSettings, type MapLink } from '../world-model/world-settings.ts';
 import { linkProblem } from './links.ts';
 import { flatRadiusKm } from '../render-engine/camera.ts';
 import { TOWN_VERSION, type TownLook } from './flat-town-look.ts';
+import { cleanMaker, type LandMaker } from './flat-more-land.ts';
 import { cleanGuide, symmetryOf, expandSymmetry, siblingsOf, followed, type Sibling } from './flat-guides.ts';
 import { addPacked, changePacked, removePackedWhere, packedById, isPackedId, chunksOf, chunksIn, chunkThings, headOf, chunkYears } from './flat-chunks.ts';
 
@@ -194,6 +195,8 @@ export interface FlatGround {
   finer?: number[];
   /** (D8064) The size of the map its land was made at, metres [width, height] (absent: the map's own): the heights its colours run to and the size of its hills go by it, so a change of size recolours nothing. */
   made?: [number, number];
+  /** (D8068) How its land was made, so that new ground goes on with it when the map grows (absent: a map made before, or its heights came from elsewhere). */
+  maker?: LandMaker;
 }
 /** Cells of the ground's lattice, [c0, r0, c1, r1], inclusive. */
 export type CellRect = [number, number, number, number];
@@ -315,6 +318,7 @@ export function groundCells(f: Pick<FlatSettings, 'width' | 'height' | 'at'>, g:
 /** The middle of the map's frame, plan metres. */
 export const middleOf = (f: Pick<FlatSettings, 'at'>): [number, number] => [f.at?.[0] ?? 0, f.at?.[1] ?? 0];
 
+const makerOf = (m: unknown): { maker?: LandMaker } => { const maker = m ? cleanMaker(m) : null; return maker ? { maker } : {}; };
 /** A flat map's settings, cleaned (a flat map made before D381: its width, square, the plain look, no ground). */
 export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | null | undefined): FlatSettings | null {
   // (A star map with borders is flat too, in light-years, but none of this is its: D482.)
@@ -336,6 +340,7 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
     ...(Array.isArray(gr.known) && gr.known.some(isRect) ? { known: gr.known.filter(isRect).map((r) => [...r] as CellRect) } : {}),
     ...(Array.isArray(gr.finer) && gr.finer.length && gr.finer.every((q) => Number.isInteger(q) && q > 1) ? { finer: [...gr.finer].sort((a, b) => a - b) } : {}),
     ...(isPlace(gr.made) && gr.made[0] > 0 && gr.made[1] > 0 ? { made: [gr.made[0], gr.made[1]] as [number, number] } : {}),
+    ...makerOf(gr.maker),
   } : null;
   const looks: FlatLookId[] = ['plain', 'topographic', 'old', 'blueprint', 'film'];
   const sh: Partial<FlatSheet> = f.sheet ?? {};
@@ -425,7 +430,7 @@ export function createFlatPlan(world: World, o: { name: string; width: number; h
   return run(world, `Create flat map "${o.name}"`, (tx) => {
     const id = makeSpace(tx, o.name, radiusKm, longer);
     const sp = tx.world.get('map_space', id)!;
-    const flat: Partial<FlatSettings> = { width: o.width, height: o.height, unit: o.unit ?? UNITS[0], look: 'topographic', close: CLOSE_VERSION, town: TOWN_VERSION, step: 'ground', ground: o.ground === false ? null : { ...DEFAULT_GROUND, cell: groundCellFor(o.width, o.height) } };
+    const flat: Partial<FlatSettings> = { width: o.width, height: o.height, unit: o.unit ?? UNITS[0], look: 'topographic', close: CLOSE_VERSION, town: TOWN_VERSION, step: 'ground', ground: o.ground === false ? null : { ...DEFAULT_GROUND, cell: groundCellFor(o.width, o.height), maker: { v: 1, recipe: 'even' } } };
     tx.update('map_space', { ...sp, ...(o.link ? { parent_space_id: o.link.on } : {}), settings: JSON.stringify({ ...worldSettings(sp), flat, ...(o.link ? { link: o.link.link } : {}) }) });
     return id;
   });

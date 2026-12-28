@@ -5,8 +5,10 @@
 import { World, Tx } from '../world-model/world.ts';
 import type { FlatTileRow, RowDiff } from '../world-model/schema.ts';
 import { FLAT_TILE, flatOf, groundGrid, yearShown, type FlatGround, type FlatSettings, type GroundGrid } from './flat.ts';
+import { worldSettings } from '../world-model/world-settings.ts';
 import { coarseField, surfaceField } from './flat-surface.ts';
 import { keptHeightAt } from './flat-grown.ts';
+import type { LandMaker, MadeLand } from './flat-more-land.ts';
 import { fbm, ridged } from './flat-noise.ts';
 import { beginFit, endFit, fitHold, fitReach, fitTo, type CellBox, type Fit } from './flat-fit.ts';
 export { noise, fbm } from './flat-noise.ts';
@@ -677,13 +679,24 @@ export function recipeHeights(hs: Pick<Heights, 'cols' | 'rows' | 'cell'>, recip
   }
   return h;
 }
+/** (D8068) The grid a recipe was made on, as a map's record of its land keeps it. */
+export const gridAt = (hs: Heights): Pick<MadeLand, 'x0' | 'y0' | 'cell' | 'cols' | 'rows'> => ({ x0: hs.x0, y0: hs.y0, cell: hs.cell, cols: hs.cols, rows: hs.rows });
+/** (D8068) The whole ground made anew (within a step): how it was made is kept (null: from elsewhere), it counts as made at the map's size now, and what was known of ground beyond it is let go. */
+function wholeLand(tx: Tx, spaceId: string, hs: Heights, maker: LandMaker | null): void {
+  const sp = tx.world.get('map_space', spaceId)!, st = worldSettings(sp) as { flat?: { ground?: Record<string, unknown> } }, g = st.flat?.ground;
+  if (!g) return;
+  const { maker: _m, made: _a, finer: _f, known: _k, ...rest } = g;
+  void _m; void _a; void _f; void _k;
+  const c0 = hs.c0 ?? 0, r0 = hs.r0 ?? 0;
+  tx.update('map_space', { ...sp, settings: JSON.stringify({ ...st, flat: { ...st.flat, ground: { ...rest, ...(rest.origin ? { known: [[c0, r0, c0 + hs.cols - 1, r0 + hs.rows - 1]] } : {}), ...(maker ? { maker } : {}) } } }) });
+}
 export function applyRecipe(world: World, spaceId: string, recipe: GroundRecipe, seed: number, relief: number, from: number | null = null) {
   const hs = heightsOf(world, spaceId), f = flatOf(world.get('map_space', spaceId));
   if (!hs || !f?.ground) throw new Error('This map has no ground yet.');
   const h = recipeHeights(hs, recipe, seed, relief, f.ground.base, f.ground.sea);
   const name = GROUND_RECIPES.find((x) => x.id === recipe)?.name ?? recipe;
   return run(world, `Ground: ${name}${fromText(from)}`, (tx) => {
-    if (from === null) fineGone(tx, spaceId);
+    if (from === null) { fineGone(tx, spaceId); wholeLand(tx, spaceId, hs, recipe === 'even' ? { v: 1, recipe } : { v: 1, recipe, seed, relief, base: f.ground!.base, sea: f.ground!.sea, ...gridAt(hs) }); }
     if (recipe === 'even' && from === null && !datedOf(tx.world, spaceId)) { for (const t of tx.world.all('flat_tile')) if (t.space_id === spaceId) tx.remove('flat_tile', t.id); return; }
     writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], from);
   });
@@ -712,7 +725,7 @@ export function heightsFromPicture(world: World, spaceId: string, grey: Float32A
     const g = (grey[y * w + x] * (1 - u) + grey[y * w + x + 1] * u) * (1 - v) + (grey[(y + 1) * w + x] * (1 - u) + grey[(y + 1) * w + x + 1] * u) * v;
     h[r * hs.cols + c] = low + (high - low) * g;
   }
-  return run(world, `Ground from a height picture${fromText(from)}`, (tx) => { if (from === null) fineGone(tx, spaceId); writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], from); });
+  return run(world, `Ground from a height picture${fromText(from)}`, (tx) => { if (from === null) { fineGone(tx, spaceId); wholeLand(tx, spaceId, hs, null); } writeTiles(tx, spaceId, hs, h, [0, 0, hs.cols - 1, hs.rows - 1], from); });
 }
 
 // ------------------------------------------------------------------------------------------------ contours

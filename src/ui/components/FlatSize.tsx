@@ -46,6 +46,9 @@ export function FlatSize({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
         </span>
       </div>
       <button className={`small ${on ? 'on' : ''}`} onClick={() => (on ? stopSizing() : startSizing())} title={on ? 'Take the handles off the map (Esc)' : 'Handles at the sides and corners of the map: drag one to make the map larger or smaller there'} data-testid="flat-size-on-map">{on ? 'Done' : 'Change the size'}</button>
+      <p className="flat-outside"><span>New ground</span><span className="seg" role="radiogroup" aria-label="What the land past the old edge is, when the map grows" data-testid="flat-new-land">
+        {([['same', 'More of the same land', 'When the map grows, its land goes on past the old edge. Rivers cut by the old edge are not carried on'], ['sea', 'Sea', 'When the map grows, the land at the old edge runs down to the sea']] as const).map(([id, name, title]) => <button key={id} type="button" role="radio" aria-checked={sizeAsk.land === id} className={`small ${sizeAsk.land === id ? 'on' : ''}`} title={title} onClick={() => { sizeAsk.land = id; drawn((n) => n + 1); }} data-testid={`flat-new-${id}`}>{name}</button>)}
+      </span></p>
       {out && <p className="flat-outside" data-testid="flat-outside"><span>{out}</span><button className="small" onClick={() => s.execute((w) => trimFlat(w, spaceId))} title="Take out what lies wholly outside the map (what is locked stays). One step of Undo. Left alone, it is there again when the map grows" data-testid="flat-trim">Trim</button></p>}
     </>
   );

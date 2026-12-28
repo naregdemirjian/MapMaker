@@ -15,6 +15,7 @@ import { townsOf } from './flat-town-plan.ts';
 import { paintKept } from './flat-paint.ts';
 import { fineSpace, keepTile, tileOf, workedF, yearSpaces } from './flat-ground.ts';
 import { growCells, madeOf, type Maker } from './flat-grown.ts';
+import { moreLand } from './flat-more-land.ts';
 
 const RAD = Math.PI / 180;
 /** The most a flat map can be across, and the least, metres. */
@@ -59,7 +60,8 @@ export function frameProblem(box: Frame): string {
 
 /**
  * A flat map's frame set anew, plan metres [west, south, east, north] (one undo step). What lies on the map stays where
- * it is; the ground under what was outside before is even, at the map's base height.
+ * it is; ground that comes into the frame for the first time is made as `land` says (D8068; without it: even, at the
+ * map's base height).
  */
 export function resizeFlat(world: World, spaceId: string, box: Frame, o: { land?: NewLand; label?: string } = {}): CommandResult<void> {
   const sp = world.get('map_space', spaceId), was = flatOf(sp);
@@ -76,7 +78,7 @@ export function resizeFlat(world: World, spaceId: string, box: Frame, o: { land?
     if (larger !== R) carryAll(tx, spaceId, R, larger);
     let finish: (() => void) | null = null;
     if (was.ground) {
-      const cells = (width / was.ground.cell) * (height / was.ground.cell), make: Maker | null = null, made: [number, number] = was.ground.made ?? [was.width, was.height];
+      const cells = (width / was.ground.cell) * (height / was.ground.cell), make: Maker | null = o.land === 'same' || o.land === 'sea' ? moreLand(world, spaceId, was, o.land) : null, made: [number, number] = was.ground.made ?? [was.width, was.height];
       let k = 1;
       while (cells / (k * k) > MOST_CELLS) k *= 2;
       if (k > 1) { const grown = growCells(tx, spaceId, was, now, k, make); now.ground = { ...grown.ground, known: rectsOf(grown.ground.known!), made }; finish = grown.finish; } else {
