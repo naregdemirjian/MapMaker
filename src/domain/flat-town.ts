@@ -38,6 +38,8 @@ export interface TownNumbers {
   mainEvery: number; main: string;
   /** Storeys, the fewest and the most (0, 0: the kind's own). */
   floors: [number, number];
+  /** (D8034) Building kinds in the mix: each so many buildings in a hundred, by lot; the rest are the recipe's kind. */
+  mix?: Array<{ kind: string; share: number }>;
 }
 const FLOORS: Record<string, [number, number]> = { rows: [2, 3], lots: [1, 2], closes: [1, 2], courts: [4, 7], towers: [6, 45], lanes: [1, 2], slabs: [5, 18], old: [2, 5], walled: [2, 4] };
 const PATTERN: Record<string, TownPattern> = { closes: 'closes', old: 'tangled', walled: 'tangled' };
@@ -51,9 +53,10 @@ export function townNumbersFrom(json: unknown, template = ''): TownNumbers {
   const n = (v: unknown, lo: number, hi: number, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt);
   const c = Array.isArray(j.centre) && j.centre.length === 2 && j.centre.every((v) => typeof v === 'number' && Number.isFinite(v)) ? ([j.centre[0], j.centre[1]] as [number, number]) : null;
   const fl = Array.isArray(j.floors) && j.floors.length === 2 ? ([Math.round(n(j.floors[0], 0, 400, 0)), Math.round(n(j.floors[1], 0, 400, 0))] as [number, number]) : d.floors;
+  const mix = (Array.isArray(j.mix) ? j.mix : []).filter((m): m is { kind: string; share: number } => !!m && typeof m === 'object' && typeof (m as { kind?: unknown }).kind === 'string' && /^[\w-]{1,40}$/.test((m as { kind: string }).kind) && n((m as { share?: unknown }).share, 0, 100, 0) > 0).slice(0, 12).map((m) => ({ kind: m.kind, share: n(m.share, 0, 100, 0) }));
   return {
     pattern: TOWN_PATTERNS.some((p) => p.id === j.pattern) ? (j.pattern as TownPattern) : d.pattern, turn: typeof j.turn === 'number' && Number.isFinite(j.turn) ? n(j.turn, 0, 360, 0) : null, bend: n(j.bend, 0, 100, d.bend),
-    centre: c, spokes: Math.round(n(j.spokes, 3, 64, d.spokes)), mainEvery: n(j.mainEvery, 0, 5000, d.mainEvery), main: typeof j.main === 'string' && /^[\w-]{1,40}$/.test(j.main) ? j.main : d.main, floors: fl,
+    centre: c, spokes: Math.round(n(j.spokes, 3, 64, d.spokes)), mainEvery: n(j.mainEvery, 0, 5000, d.mainEvery), main: typeof j.main === 'string' && /^[\w-]{1,40}$/.test(j.main) ? j.main : d.main, floors: fl, ...(mix.length ? { mix } : {}),
   };
 }
 
@@ -61,7 +64,7 @@ type Box = [number, number, number, number];
 /** A window of the ground: heights as the map keeps them (row 0 along the north edge), the sea's level, lakes and rivers as rings. */
 export interface TownGround { x0: number; y0: number; cell: number; cols: number; rows: number; h: Float32Array | null; sea: number; waters: Array<{ ring: number[]; box: Box }> }
 /** A line that is on the map: as drawn. `main`: a main street (it bounds quarters, side streets join it at its own points). `barrier`: no street may cross it (a wall, a railway). */
-export interface TownLine { geom: number[]; cls: string; width: number; main: boolean; barrier?: boolean }
+export interface TownLine { geom: number[]; cls: string; width: number; main: boolean; barrier?: boolean; /** (D8034) Side streets meet it every so many metres (a town's own streets keep theirs, so that both sides meet at the same places); absent: as the part has it. */ join?: number }
 export interface TownAsk {
   outline: number[]; recipe: Recipe; numbers: TownNumbers; seed: number;
   ground: TownGround; lines: TownLine[];
@@ -77,6 +80,17 @@ export interface TownAsk {
   only?: string;
   /** Streets only (the preview), or all. */
   stage?: 'streets' | 'all';
+  // (D8034) A part of a town, whose ground the town's own streets cut out:
+  /** For each side of the outline the line (its number in `lines`) that it lies on (−1: none). */
+  sides?: number[];
+  /** Places where streets of the other side end already on main streets (x, y, …): a street of this part ends there too, where one is near. */
+  meets?: number[];
+  /** A street's end on the outline in open land, no longer than this past its last junction, is left out. */
+  trim?: number;
+  /** The lattice of main streets goes through this place. */
+  through?: [number, number] | null;
+  /** Kinds of building with storeys of their own (those in a mix). */
+  tall?: string[];
 }
 export interface TownQuarter { key: string; ring: number[]; area: number; streets: number; buildings: number }
 export interface TownNotes {
@@ -186,7 +200,7 @@ const STEPS = 'path';
 
 // ------------------------------------------------------------------------------------------------ the site
 
-interface Join { x: number; y: number; m: number; k: number }
+interface Join { x: number; y: number; m: number; k: number; /** The module of its line. */ J: number; /** A street of the other side ends here already. */ used?: boolean }
 interface Quarter { key: string; ring: number[]; /** For each side of the ring the main street it lies on or along (−1: the part's outline in open land). */ lines: number[]; /** How far each side lies from its main street's middle (0: on it). */ off: number[]; area: number; seed: number; joins: Join[]; box: Box }
 interface Site {
   ask: TownAsk; r: Recipe; N: TownNumbers; outline: number[];
@@ -258,7 +272,7 @@ function joinsOf(geom: readonly number[], J: number, m: number): Join[] {
   let g = geom;
   if (geom[0] > geom[n - 2] || (geom[0] === geom[n - 2] && geom[1] > geom[n - 1])) { const b: number[] = []; for (let i = n - 2; i >= 0; i -= 2) b.push(geom[i], geom[i + 1]); g = b; }
   const L = lineLen(g), out: Join[] = [];
-  for (let k = 0; J * (k + 0.5) < L - J * 0.25; k++) { const p = pointAt(g, J * (k + 0.5)); out.push({ x: p[0], y: p[1], m, k }); }
+  for (let k = 0; J * (k + 0.5) < L - J * 0.25; k++) { const p = pointAt(g, J * (k + 0.5)); out.push({ x: p[0], y: p[1], m, k, J }); }
   return out;
 }
 
@@ -268,12 +282,12 @@ function joinsOf(geom: readonly number[], J: number, m: number): Join[] {
 function layMains(S: Site): TownLine[] {
   const E = S.N.mainEvery, o = S.outline;
   if (!(E > 0) || S.N.pattern === 'rings') return [];
-  if (S.ask.lines.some((l) => l.main && clipLine(o, l.geom).some((p) => lineLen(p) > 50))) return [];
+  if (S.ask.lines.some((l, i) => l.main && !S.ask.sides?.includes(i) && clipLine(o, l.geom).some((p) => lineLen(p) > 50))) return [];
   const b = (S.N.turn ?? lengthOf(o)) * RAD, ux = Math.sin(b), uy = Math.cos(b), vx = -uy, vy = ux;
   let U0 = Infinity, U1 = -Infinity, V0 = Infinity, V1 = -Infinity;
   for (let i = 0; i < o.length; i += 2) { const u = o[i] * ux + o[i + 1] * uy, v = o[i] * vx + o[i + 1] * vy; U0 = Math.min(U0, u); U1 = Math.max(U1, u); V0 = Math.min(V0, v); V1 = Math.max(V1, v); }
-  const nU = Math.round((U1 - U0) / E), nV = Math.round((V1 - V0) / E);
-  if (nU < 2 && nV < 2) return [];
+  const nU = Math.round((U1 - U0) / E), nV = Math.round((V1 - V0) / E), T = S.ask.through ?? null;
+  if (nU < 2 && nV < 2 && !T) return [];
   const at = (u: number, v: number): [number, number] => [u * ux + v * vx, u * uy + v * vy];
   const ok = (x: number, y: number) => pointInRing(o, x, y) && !S.wetNear(x, y, 8);
   /** A place moved onto dry ground inside the part, as near as may be (null: none within 200 m). */
@@ -283,49 +297,90 @@ function layMains(S: Site): TownLine[] {
     return null;
   };
   const Us: number[] = [], Vs: number[] = [];
-  for (let i = 1; i < nU; i++) Us.push(U0 + (i * (U1 - U0)) / nU);
-  for (let j = 1; j < nV; j++) Vs.push(V0 + (j * (V1 - V0)) / nV);
+  if (T) {
+    // (Through a place given: one street of each direction passes there, the others so far apart from it.)
+    const cu = T[0] * ux + T[1] * uy, cv = T[0] * vx + T[1] * vy;
+    for (let u = cu - Math.floor((cu - U0) / E) * E; u < U1; u += E) if (Math.abs(u - cu) < 1 || (u > U0 + 0.4 * E && u < U1 - 0.4 * E)) Us.push(u);
+    for (let v = cv - Math.floor((cv - V0) / E) * E; v < V1; v += E) if (Math.abs(v - cv) < 1 || (v > V0 + 0.4 * E && v < V1 - 0.4 * E)) Vs.push(v);
+  } else {
+    for (let i = 1; i < nU; i++) Us.push(U0 + (i * (U1 - U0)) / nU);
+    for (let j = 1; j < nV; j++) Vs.push(V0 + (j * (V1 - V0)) / nV);
+  }
   const nodes = Us.map((u) => Vs.map((v) => { const p = at(u, v), d = dry(p[0], p[1]); return d ? ([r2(d[0]), r2(d[1])] as [number, number]) : null; }));
-  const bx = boxOf(o, 300), G = S.ask.ground;
+  const out: TownLine[] = [], lay = layer(S, out);
+  Us.forEach((u, i) => { for (const p of clipLine(o, [...at(u, V0 - 10), ...at(u, V1 + 10)])) lay(p, nodes[i]); });
+  Vs.forEach((v, j) => { for (const p of clipLine(o, [...at(U0 - 10, v), ...at(U1 + 10, v)])) lay(p, nodes.map((col) => col[j])); });
+  return out;
+}
+/** Lays a main street from one end of a straight line to the other, the cheapest way over the ground, through some places near it. */
+function layer(S: Site, out: TownLine[]): (piece: number[], through: Array<[number, number] | null>) => void {
+  const bx = boxOf(S.outline, 300), G = S.ask.ground;
   const hs = G.h ? ({ cols: G.cols, rows: G.rows, cell: G.cell, x0: G.x0, y0: G.y0, h: G.h, key: '', min: 0, max: 0, year: null } as Heights) : null;
-  const cg: ConnectGround = { hs, wet: S.wet, built: () => false, bounds: bx };
-  const width = S.widthOf(S.N.main), out: TownLine[] = [];
-  const lay = (a: [number, number], z: [number, number], through: Array<[number, number] | null>) => {
-    for (const piece of clipLine(o, [a[0], a[1], z[0], z[1]])) {
-      // (Its ends come in from the outline until they stand dry.)
-      const L = lineLen(piece);
-      let s0 = 0, s1 = L;
-      while (s0 < L && S.wetNear(...(pointAt(piece, s0).slice(0, 2) as [number, number]), 8)) s0 += 10;
-      while (s1 > s0 && S.wetNear(...(pointAt(piece, s1).slice(0, 2) as [number, number]), 8)) s1 -= 10;
-      if (s1 - s0 < 100) continue;
-      const A = pointAt(piece, s0), Z = pointAt(piece, s1), dx = Z[0] - A[0], dy = Z[1] - A[1], l2 = dx * dx + dy * dy;
-      const pts: Array<[number, number, number]> = [[r2(A[0]), r2(A[1]), 0], [r2(Z[0]), r2(Z[1]), 1]];
-      for (const n of through) { if (!n) continue; const t = ((n[0] - A[0]) * dx + (n[1] - A[1]) * dy) / l2; if (t > 0.03 && t < 0.97) pts.push([n[0], n[1], t]); }
-      pts.sort((p, q) => p[2] - q[2]);
-      const way = connectWay(cg, pts.flatMap((p) => [p[0], p[1]]), { water: 'bridge', steep: S.steepOf(S.N.main), offBuilt: false, width, alt: 0 });
-      if (!way || way.line.length < 4) continue;
-      // (Rounded between the places it passes through, which stay: the search's grid shows as corners otherwise.)
-      const g: number[] = [];
-      let from = 0;
-      for (let k = 2; k < way.line.length; k += 2) {
-        if (k < way.line.length - 2 && !pts.some((p) => p[0] === way.line[k] && p[1] === way.line[k + 1])) continue;
-        const part = rounded(way.line.slice(from, k + 2), 2);
-        g.push(...(g.length ? part.slice(2) : part));
-        from = k;
-      }
-      out.push({ geom: g.map(r2), cls: S.N.main, width, main: true });
+  // (In a town, round what stands and what is kept clear.)
+  const town = !!S.ask.sides, cg: ConnectGround = { hs, wet: S.wet, built: town ? (x, y) => S.solidNear(x, y, 8) : () => false, bounds: bx }, width = S.widthOf(S.N.main);
+  return (piece, through) => {
+    // (Its ends come in from the outline until they stand dry.)
+    const L = lineLen(piece);
+    let s0 = 0, s1 = L;
+    while (s0 < L && S.wetNear(...(pointAt(piece, s0).slice(0, 2) as [number, number]), 8)) s0 += 10;
+    while (s1 > s0 && S.wetNear(...(pointAt(piece, s1).slice(0, 2) as [number, number]), 8)) s1 -= 10;
+    if (s1 - s0 < 100) return;
+    const A = pointAt(piece, s0), Z = pointAt(piece, s1), dx = Z[0] - A[0], dy = Z[1] - A[1], l2 = dx * dx + dy * dy;
+    const pts: Array<[number, number, number]> = [[r2(A[0]), r2(A[1]), 0], [r2(Z[0]), r2(Z[1]), 1]];
+    for (const n of through) { if (!n) continue; const t = ((n[0] - A[0]) * dx + (n[1] - A[1]) * dy) / l2; if (t > 0.03 && t < 0.97) pts.push([n[0], n[1], t]); }
+    pts.sort((p, q) => p[2] - q[2]);
+    const way = connectWay(cg, pts.flatMap((p) => [p[0], p[1]]), { water: 'bridge', steep: S.steepOf(S.N.main), offBuilt: town, width, alt: 0 });
+    if (!way || way.line.length < 4) return;
+    // (Rounded between the places it passes through, which stay: the search's grid shows as corners otherwise.)
+    const g: number[] = [];
+    let from = 0;
+    for (let k = 2; k < way.line.length; k += 2) {
+      if (k < way.line.length - 2 && !pts.some((p) => p[0] === way.line[k] && p[1] === way.line[k + 1])) continue;
+      const part = rounded(way.line.slice(from, k + 2), 2);
+      g.push(...(g.length ? part.slice(2) : part));
+      from = k;
     }
+    out.push({ geom: g.map(r2), cls: S.N.main, width, main: true });
   };
-  Us.forEach((u, i) => lay(at(u, V0 - 10), at(u, V1 + 10), nodes[i]));
-  Vs.forEach((v, j) => lay(at(U0 - 10, v), at(U1 + 10, v), nodes.map((col) => col[j])));
+}
+/** (D8034) A town's main streets as a lattice (`through`: by way of its middle). */
+export const mainLattice = (ask: TownAsk): TownLine[] => (ask.outline.length < 6 ? [] : layMains(siteOf(ask)));
+/**
+ * (D8034) A town's main streets from its middle out to its edge: `count` of them, at even bearings, each moved to
+ * the nearest place where a road comes in (`gates`: x, y, …), if one is about there.
+ */
+export function mainsFrom(ask: TownAsk, middle: readonly [number, number], count: number, gates: readonly number[] = []): TownLine[] {
+  const S = siteOf(ask), o = S.outline, out: TownLine[] = [], lay = layer(S, out), [mx, my] = middle;
+  if (o.length < 6 || count < 1) return out;
+  const far = o.reduce((m, _, i) => (i % 2 ? m : Math.max(m, Math.hypot(o[i] - mx, o[i + 1] - my))), 0) + 10, came: Array<{ x: number; y: number; b: number }> = [];
+  for (let i = 0; i + 1 < gates.length; i += 2) if (Math.hypot(gates[i] - mx, gates[i + 1] - my) > 50) came.push({ x: gates[i], y: gates[i + 1], b: Math.atan2(gates[i] - mx, gates[i + 1] - my) });
+  const start = came.length ? came[0].b : lengthOf(o) * RAD, step = (2 * Math.PI) / count, apart = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  for (let i = 0; i < count; i++) {
+    const b = start + i * step, g = came.filter((c) => apart(c.b, b) < 0.4 * step).sort((p, q) => apart(p.b, b) - apart(q.b, b))[0];
+    if (g) { lay([mx, my, g.x, g.y], []); continue; }
+    const pieces = clipLine(o, [mx, my, mx + Math.sin(b) * far, my + Math.cos(b) * far]);
+    // (Out to where the line first leaves the part.)
+    const p = pieces.sort((q, z) => Math.hypot(q[0] - mx, q[1] - my) - Math.hypot(z[0] - mx, z[1] - my))[0];
+    if (p) lay(p, []);
+  }
   return out;
 }
 
 /** The quarters: the ground between the main streets inside the part. */
 function quartersOf(S: Site, mains: TownLine[]): Quarter[] {
-  const o = S.outline, bound: Array<{ geom: number[]; main: number }> = [{ geom: [...o, o[0], o[1]], main: -1 }];
-  mains.forEach((m, i) => { for (const p of clipLine(o, m.geom)) if (lineLen(p) > 20) bound.push({ geom: p, main: i }); });
-  const net = netOf(bound, { reach: 1 }), joins = mains.map((m, i) => joinsOf(m.geom, S.J, i)), keys = new Set<string>(), out: Quarter[] = [];
+  const o = S.outline, bound: Array<{ geom: number[]; main: number }> = [], given = S.ask.sides, on = new Set<number>();
+  if (!given) bound.push({ geom: [...o, o[0], o[1]], main: -1 });
+  else {
+    // (A part of a town: its outline in runs, each along one line of the town's, or along none.)
+    const n0 = o.length / 2, no = (k: number) => (given[k] >= 0 ? mains.indexOf(S.ask.lines[given[k]]) : -1);
+    let k0 = 0;
+    while (k0 < n0 && no(k0) === no((k0 + n0 - 1) % n0)) k0++;
+    if (k0 === n0) bound.push({ geom: [...o, o[0], o[1]], main: no(0) });
+    else for (let c = 0, k = k0; c < n0; ) { const m = no(k), g = [o[k * 2], o[k * 2 + 1]]; do { k = (k + 1) % n0; c++; g.push(o[k * 2], o[k * 2 + 1]); } while (c < n0 && no(k) === m); bound.push({ geom: g, main: m }); }
+    for (const b of bound) if (b.main >= 0) on.add(b.main);
+  }
+  mains.forEach((m, i) => { if (!on.has(i)) for (const p of clipLine(o, m.geom)) if (lineLen(p) > 20) bound.push({ geom: p, main: i }); });
+  const net = netOf(bound, { reach: 1 }), joins = mains.map((m, i) => joinsOf(m.geom, m.join ?? S.J, i)), keys = new Set<string>(), out: Quarter[] = [];
   for (const b of net.blocks) {
     if (b.area < 400) continue;
     const ring = b.ring, lines = b.lines.map((l) => bound[l].main), n = ring.length / 2, off = lines.map(() => 0);
@@ -361,16 +416,39 @@ function quartersOf(S: Site, mains: TownLine[]): Quarter[] {
           // (On a side that runs along the street: the street's point carried square across onto the side; none past the side's ends.)
           const ax = ring[at * 2], ay = ring[at * 2 + 1], bx = ring[((at + 1) % n) * 2], by = ring[((at + 1) % n) * 2 + 1], dx = bx - ax, dy = by - ay, t = ((j0.x - ax) * dx + (j0.y - ay) * dy) / (dx * dx + dy * dy);
           if (t < 0 || t > 1) continue;
-          j = { x: ax + dx * t, y: ay + dy * t, m, k: j0.k };
+          j = { x: ax + dx * t, y: ay + dy * t, m, k: j0.k, J: j0.J };
         }
         let near = false;
         for (let c = 0; c < corners.length && !near; c += 2) near = Math.hypot(corners[c] - j.x, corners[c + 1] - j.y) < clear;
         if (!near) mine.push(j);
       }
     }
+    if (S.ask.meets) meetAcross(S.ask.meets, ring, lines, off, mains, S.J, corners, mine);
     out.push({ key, ring, lines, off, area: b.area, seed: hashOf(`${S.ask.seed}|${key}`), joins: mine, box: boxOf(ring) });
   }
   return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+
+/**
+ * (D8034) Where streets of the other side end already on a quarter's main streets, this side's joins are those
+ * places: a join near one gives way to it, so that two streets face each other or stand well apart.
+ */
+function meetAcross(meets: readonly number[], ring: number[], lines: number[], off: number[], mains: TownLine[], J0: number, corners: number[], mine: Join[]): void {
+  const n = ring.length / 2, box = boxOf(ring, 20);
+  for (let i = 0; i + 1 < meets.length; i += 2) {
+    const x = meets[i], y = meets[i + 1];
+    if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue;
+    let d = Infinity, at = -1;
+    for (let k = 0; k < n; k++) { if (lines[k] < 0) continue; const q = segDist(x, y, ring[k * 2], ring[k * 2 + 1], ring[((k + 1) % n) * 2], ring[((k + 1) % n) * 2 + 1]); if (q < d) { d = q; at = k; } }
+    if (at < 0 || d > 1 + off[at] * 1.05) continue;
+    const m = lines[at], J = mains[m].join ?? J0, ax = ring[at * 2], ay = ring[at * 2 + 1], dx = ring[((at + 1) % n) * 2] - ax, dy = ring[((at + 1) % n) * 2 + 1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    const j: Join = { x: ax + dx * t, y: ay + dy * t, m, k: -1, J, used: true };
+    let near = false;
+    for (let c = 0; c < corners.length && !near; c += 2) near = Math.hypot(corners[c] - j.x, corners[c + 1] - j.y) < 10;
+    if (near || mine.some((o) => o.used && o.m === m && Math.hypot(o.x - j.x, o.y - j.y) < 4)) continue;
+    for (let q = mine.length - 1; q >= 0; q--) { const o = mine[q]; if (o.m !== m || o.used) continue; const e = Math.hypot(o.x - j.x, o.y - j.y); if (e < 0.6 * J) { if (e < 0.5 * J && o.k >= 0) j.k = o.k; mine.splice(q, 1); } }
+    mine.push(j);
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ side streets
@@ -412,7 +490,14 @@ function latticeStreets(S: Site, Q: Quarter, rnd: () => number): Cand[] {
   // Cross streets: from the anchor's own joins where there is one, else an even division.
   let cs: number[] = [];
   if (anchor >= 0) {
-    cs = Q.joins.filter((j) => j.m === anchor && j.k % S.prime === 0).map((j) => j.x * ux + j.y * uy).sort((a, b) => a - b);
+    const on = Q.joins.filter((j) => j.m === anchor), prime = Math.max(1, Math.round(long / (on[0]?.J ?? S.J)));
+    cs = on.filter((j) => j.k >= 0 && j.k % prime === 0).map((j) => j.x * ux + j.y * uy).sort((a, b) => a - b);
+    // (Where the streets across the main street end elsewhere than these would, each goes to the nearest of theirs.)
+    const used = on.filter((j) => j.used).map((j) => j.x * ux + j.y * uy);
+    if (used.length) {
+      cs = cs.map((c) => { let to = c, d = 0.35 * long; for (const u of used) if (Math.abs(u - c) < d) { d = Math.abs(u - c); to = u; } return to; });
+      cs = cs.filter((c, i) => i === 0 || c - cs[i - 1] > 0.4 * long);
+    }
     if (cs.length) { while (cs[0] - long > U0) cs.unshift(cs[0] - long); while (cs[cs.length - 1] + long < U1) cs.push(cs[cs.length - 1] + long); }
   }
   if (!cs.length) { const nu = Math.max(1, Math.round((U1 - U0) / long)); for (let i = 1; i < nu; i++) cs.push(U0 + (i * (U1 - U0)) / nu); }
@@ -573,8 +658,8 @@ function tangledStreets(S: Site, Q: Quarter, rnd: () => number, taken: Set<Join>
       for (const e of ends) {
         const m = mainAt(e[0], e[1]);
         if (m < 0) continue;
-        let best: Join | null = null, bd = 0.6 * S.J;
-        for (const j of Q.joins) { if (j.m !== m || taken.has(j) || used.includes(j)) continue; const d = Math.hypot(j.x - e[0], j.y - e[1]); if (d < bd) { bd = d; best = j; } }
+        let best: Join | null = null, bd = 0.6;
+        for (const j of Q.joins) { if (j.m !== m || taken.has(j) || used.includes(j)) continue; const d = Math.hypot(j.x - e[0], j.y - e[1]) / j.J - (j.used ? 0.25 : 0); if (d < bd) { bd = d; best = j; } }
         if (!best) { fits = false; break; }
         e[0] = best.x; e[1] = best.y; used.push(best);
       }
@@ -624,7 +709,8 @@ function buildQuarter(S: Site, Q: Quarter, mains: TownLine[], all: boolean, time
       const x = pc.geom[e], y = pc.geom[e + 1], s = sideAt(x, y);
       if (s.d > 0.3 || s.main < 0) continue;
       open.add(`${p}:${e}`);
-      for (const j of Q.joins) { if (j.m !== s.main || taken.has(j)) continue; const d = Math.hypot(j.x - x, j.y - y); if (d <= 0.6 * S.J) wants.push({ p, e, j, d }); }
+      // (A place where a street ends across the main street is wanted a little more than one where none does.)
+      for (const j of Q.joins) { if (j.m !== s.main || taken.has(j)) continue; const d = Math.hypot(j.x - x, j.y - y); if (d <= 0.6 * j.J) wants.push({ p, e, j, d: j.used ? d - 0.25 * j.J : d }); }
     }
   });
   wants.sort((a, b) => a.d - b.d || a.p - b.p || a.e - b.e);
@@ -667,6 +753,11 @@ function buildQuarter(S: Site, Q: Quarter, mains: TownLine[], all: boolean, time
       deg[j]--; deg[other]--;
       if (deg[other] === 1 && !isTip(net.junctions[other].x, net.junctions[other].y)) queue.push(other);
     }
+    // (A short end that runs out to the outline in open land leads nowhere.)
+    if (S.ask.trim && pass < 3) net.stretches.forEach((st, s) => {
+      if (st.line < first || gone[s] || st.length >= S.ask.trim!) return;
+      for (const [a, b] of [[st.from, st.to], [st.to, st.from]]) { const p = net.junctions[a], q = net.junctions[b], e = sideAt(p.x, p.y); if (e.d < 0.3 && e.main < 0 && sideAt(q.x, q.y).d > 1) { gone[s] = 1; return; } }
+    });
     let changed = false;
     const next: Array<{ geom: number[]; cls: string }> = [];
     net.stretches.forEach((st, s) => {
@@ -794,11 +885,15 @@ function buildBlock(S: Site, Q: Quarter, ring: number[], lines: number[], sideOf
   // (The same settings are the same object: a square's buildings are kept with their settings written once.)
   // (The same settings are the same object through the whole quarter: things kept by the square kilometre write them once.)
   const propsBy = (Q as Quarter & { props?: Map<number, Record<string, unknown>> }).props ??= new Map<number, Record<string, unknown>>(), lo = S.N.floors[0], hi = Math.max(lo, S.N.floors[1]);
+  // (The kinds of a mix are drawn by a lot of their own: a way without a mix builds what it always did.)
+  const mix = S.N.mix ?? [], draw = mix.length ? mulberry(hashOf(`mix|${Q.seed}|${Math.round(bx)},${Math.round(by)}`)) : null;
+  const kindNow = (): number => { if (!draw) return -1; let v = draw() * 100; for (let i = 0; i < mix.length; i++) { v -= mix[i].share; if (v < 0) return i; } return -1; };
   const props = (size: number): Record<string, unknown> => {
     // (Storeys by lot, the bigger the building the taller; few are very tall.)
-    const fl = lo > 0 ? Math.round(lo + (hi - lo) * Math.min(1, Math.pow(rnd(), 2.4) * Math.max(0.6, Math.min(1.6, size)))) : 0;
-    let p = propsBy.get(fl);
-    if (!p) propsBy.set(fl, (p = fl ? { cls: r.kind, q: Q.key, floors: fl, sky: 1 } : { cls: r.kind, q: Q.key }));
+    const k = kindNow(), cls = k < 0 ? r.kind : mix[k].kind, own = k >= 0 && !!S.ask.tall?.includes(cls);
+    const lot = lo > 0 ? Math.round(lo + (hi - lo) * Math.min(1, Math.pow(rnd(), 2.4) * Math.max(0.6, Math.min(1.6, size)))) : 0, fl = own ? 0 : lot, at = fl + 1000 * (k + 1);
+    let p = propsBy.get(at);
+    if (!p) propsBy.set(at, (p = fl ? { cls, q: Q.key, floors: fl, sky: 1 } : { cls, q: Q.key }));
     return p;
   };
   const placed: Array<{ ring: number[]; side: number; box: Box }> = [];
@@ -947,8 +1042,23 @@ export function buildTown(ask: TownAsk): TownMade {
   const t0 = now(), S = siteOf(ask), all = ask.stage !== 'streets';
   const made: TownMade = { mains: [], streets: [], buildings: [], quarters: [], blocks: [], area: Math.abs(signedArea(ask.outline)), covered: 0, notes: noNotes(), ms: { mains: 0, streets: 0, buildings: 0, all: 0 } };
   if (ask.outline.length < 6) return made;
-  const own = layMains(S), mains = [...ask.lines.filter((l) => l.main), ...own];
-  made.mains = own.map((l, i) => ({ kind: 'road', props: { cls: l.cls, straight: true, pk: `m:${i}` }, geom: l.geom }));
+  const own = layMains(S);
+  if (ask.sides) {
+    // (A part of a town: its own main streets end on the town's streets at those streets' own points, and keep their module.)
+    const n = ask.outline.length / 2, o = ask.outline;
+    for (const l of own) {
+      l.join = S.J;
+      for (const e of [0, l.geom.length - 2]) {
+        let d = 1, m = -1;
+        for (let k = 0; k < n; k++) { if (ask.sides[k] < 0) continue; const q = segDist(l.geom[e], l.geom[e + 1], o[k * 2], o[k * 2 + 1], o[((k + 1) % n) * 2], o[((k + 1) % n) * 2 + 1]); if (q < d) { d = q; m = ask.sides[k]; } }
+        if (m < 0) continue;
+        const t = ask.lines[m], J = t.join ?? S.J, at = joinsOf(t.geom, J, m).map((j) => [j.x, j.y, Math.hypot(j.x - l.geom[e], j.y - l.geom[e + 1])]).sort((a, b) => a[2] - b[2])[0];
+        if (at && at[2] < 0.6 * J && lineLen(l.geom) > 3 * J) { l.geom[e] = r2(at[0]); l.geom[e + 1] = r2(at[1]); }
+      }
+    }
+  }
+  const mains = [...ask.lines.filter((l) => l.main), ...own];
+  made.mains = own.map((l, i) => ({ kind: 'road', props: { cls: l.cls, straight: true, pk: l.join ? `m:${i}:${r2(l.join)}` : `m:${i}` }, geom: l.geom }));
   for (const l of own) { const L = lineLen(l.geom), g = gradeOf(S, l.geom); made.notes.mainM += L; if (g > S.steepOf(l.cls) * 1.02) { made.notes.overM += L; made.notes.steepest = Math.max(made.notes.steepest, g); } }
   const quarters = quartersOf(S, mains);
   made.ms.mains = now() - t0;

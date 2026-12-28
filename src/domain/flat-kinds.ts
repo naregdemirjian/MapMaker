@@ -293,8 +293,8 @@ export interface Pack {
   /** (D646) The project files it uses (pictures, own symbols, picture patterns), by their name, in base 64. */
   files?: Array<{ name: string; data: string }>;
 }
-/** The other things a library keeps beside kinds, as rows of the same table: stamps (D396), layouts (D394), Fill's templates (D403), lists of names (D412), looks (D413), and (D646) starts of the user's own and pictures. */
-export const SAVED_BLOCKS = ['stamp', 'layout', 'recipe', 'names', 'look', 'start', 'picture'] as const;
+/** The other things a library keeps beside kinds, as rows of the same table: stamps (D396), layouts (D394), Fill's templates (D403), lists of names (D412), looks (D413), (D646) starts of the user's own and pictures, and (D8033) ways of building a part of a town. */
+export const SAVED_BLOCKS = ['stamp', 'layout', 'recipe', 'names', 'look', 'start', 'picture', 'way'] as const;
 export type SavedBlock = (typeof SAVED_BLOCKS)[number];
 const isSaved = (b: unknown): b is SavedBlock => (SAVED_BLOCKS as readonly unknown[]).includes(b);
 /** A project's library as a pack: the kinds the user made, and the app's kinds as the user changed them. */
