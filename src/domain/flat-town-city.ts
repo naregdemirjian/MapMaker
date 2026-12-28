@@ -24,7 +24,7 @@ import type { Recipe } from './flat-fill.ts';
 import { bornInTown, placesShut, TOWN_AT_ONCE } from './flat-town-hand.ts';
 import type { Paint } from './flat-paint.ts';
 import { easeFirst, groundFor, groundSaid, type Eased, type EaseTask } from './flat-town-ground.ts';
-import { offLines } from './flat-town-lines.ts';
+import { goingOn, offLines } from './flat-town-lines.ts';
 import { alongHeld, anyKept, Ground, heldGround, heldRoads, isKept, keptFrame, mostly, type KeptMarks } from './flat-town-keep.ts';
 import { bayFor, centrePart, endOn, FRAME, hash, hashNumber, joinFor, lineLen, Lines, mainsKey, markOf, partedOf, runsOf, wishNow, wishOf, type CityLayout, type Town } from './flat-town-plan.ts';
 
@@ -354,7 +354,9 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
       const near = o.room ?? 50, least = o.least ?? 90, not = o.not ?? ((x: number, y: number) => (laid !== null && inRings(laid, x, y)) || kept(x, y));
       for (const ring of ask.rings) for (const piece of clipLine(ring, line)) {
         if (lineLen(piece) < 20) continue;
-        const runs = runsOf(piece, 5, 0, (x, y, ux, uy) => (not(x, y) || goneAt?.near(x, y, 6, undefined, ux, uy) ? OUT : OPEN)).flatMap((f) => (f.said === OUT ? [f] : runsOf(f.geom, 10, Math.max(60, near), (x, y, ux, uy) => { const n = taken.near(x, y, near); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : OPEN; })));
+        // (Beside a line also where another crosses that one.)
+        const beside = (x: number, y: number, ux: number, uy: number) => { const n = taken.near(x, y, near); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : taken.near(x, y, near, undefined, ux, uy)?.line ?? OPEN; };
+        const runs = runsOf(piece, 5, 0, (x, y, ux, uy) => (not(x, y) || goneAt?.near(x, y, 6, undefined, ux, uy) ? OUT : OPEN)).flatMap((f) => (f.said === OUT ? [f] : goingOn(runsOf(f.geom, 10, Math.max(60, near), beside), taken, OPEN)));
         runs.forEach((r, k) => {
           if (r.said !== OPEN || lineLen(r.geom) < least) return;
           const geom = r.geom.slice();

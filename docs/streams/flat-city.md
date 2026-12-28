@@ -112,9 +112,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   through a city of 1.1 million things: 8 actions, refitted in 1.7 s, all else the very same. Scripts `kit/t5.mjs`,
   `t5-great.mjs`, `t5-straight.mjs`; pictures `trials/T5/`. **Keep a part or a quarter as
   it is, or make it yours** (its things become plain things): in the part's menu and the quarter's panel; builds, refits
-  and new main roads go by it (`flat-town-keep.ts`, `test/flat-town-keep.test.ts`). **Next in the step**: the brief's two
-  faults (a small city that cannot be built again; hooks at seams); a small empty map opens on the Town tool. **After it
-  in the plan's order**: T7 (T4, the ground under a city, is built: D8080 to D8084).
+  and new main roads go by it (`flat-town-keep.ts`, `test/flat-town-keep.test.ts`). A road drawn along a part
+  no longer swallows it, and main roads and borders join and cross without hooks (`goingOn`, `overTo` in
+  `flat-town-lines.ts`, the closing of borders in `layingTown`; `test/flat-town-seams.test.ts`, count
+  `kit/t5-hooks.mts`). **Next in the step**: a small empty map opens on the Town tool; the checks; the join. **After it
+  in the plan's order**: T7 (begun beside this step; T4, the ground under a city, is built: D8080 to D8084).
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's

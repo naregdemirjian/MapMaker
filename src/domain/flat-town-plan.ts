@@ -21,7 +21,7 @@ import { easeGone } from './flat-ground.ts';
 import { alongHeld, anyKept, Ground, heldGround, heldRoads, inGround, isKept, keepFrom, keepOf, keptMarks, mostly, quartersRow, type Keep, type KeptQuarter } from './flat-town-keep.ts';
 export { anyKept, keepOf, keptMarks, quartersRow, type Keep, type KeptQuarter } from './flat-town-keep.ts';
 import { partTown, ringsArea, ringsBox, ringsWithout, inRings, REST, type Parted, type Rings } from './flat-town-parts.ts';
-import { clearOf, endOn, flipped, lineLen, Lines, offLines, outStraight, runsOf } from './flat-town-lines.ts';
+import { clearOf, endOn, flipped, goingOn, lineLen, Lines, offLines, outStraight, runsOf } from './flat-town-lines.ts';
 export { clearOf, endOn, flipped, lineLen, Lines, outStraight, runsOf, type Near } from './flat-town-lines.ts';
 import { LAYOUTS, type LayoutId, type LayoutNumbers } from './flat-layout.ts';
 import { dialled, dialsFrom, MIDDLE, plainWords, wayById, APP_WAYS, type Dials, type Way } from './flat-town-ways.ts';
@@ -288,28 +288,35 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
   const bounds: Bound[] = [];
   for (const l of all.lines) {
     if (!l.main || l.barrier) continue;
+    // (Of the town's own also the short ones that close a border.)
+    const least = l.join ? 5 : 15;
     if (!l.join) { l.join = base; l.bay = numbersAt(l.geom).bay; }
     const at = lines.push(l) - 1;
-    for (const r of runsOf(l.geom, 6, 0, (x, y) => (inRings(t.rings, x, y) || (outlineAt.near(x, y, beside(l) + 2) !== null) ? 1 : 0))) if (r.said && lineLen(r.geom) > 15) bounds.push({ geom: r.geom, line: at });
+    for (const r of runsOf(l.geom, 6, 0, (x, y) => (inRings(t.rings, x, y) || (outlineAt.near(x, y, beside(l) + 2) !== null) ? 1 : 0))) if (r.said && lineLen(r.geom) > least) bounds.push({ geom: r.geom, line: at });
   }
   const mainAt = new Lines(bounds.map((b) => ({ geom: b.geom })));
   /** The line on the map that a place on a new line lies along (−1: none). */
   const along = (x: number, y: number, ux: number, uy: number): number => { const n = mainAt.near(x, y, 36, (b) => bounds[b].line >= 0); return n && n.d <= beside(lines[bounds[n.line].line]) && Math.abs(n.ux * ux + n.uy * uy) > 0.8 ? n.line : -1; };
   /** An end carried on to the line it gives way to. */
-  const carried = (g: number[], end: boolean, b: number) => { const i = end ? g.length - 2 : 0, n = mainAt.near(g[i], g[i + 1], 60, (k) => k === b); if (!n || n.d < 0.05) return; if (end) g.push(n.x, n.y); else g.unshift(n.x, n.y); };
+  const carried = (g: number[], end: boolean, b: number) => { const i = end ? g.length - 2 : 0, n = mainAt.near(g[i], g[i + 1], 60, (k) => k === b); if (n && n.d >= 0.05) endOn(mainAt, g, end, 60, (k) => k === b); };
   const fresh = (geom: number[], cls: string, o: { join: number; bay: [number, number] }, kind: string): number => lines.push({ geom, cls, width: roadClass(cls).width, main: true, ...o, pk: streetMark(kind, o.join, o.bay) }) - 1;
   const strong = (id: string) => { const s = wishes.get(id)!.recipe.street; return s === 'lane' || s === 'path' ? 0 : s === 'road' || s === 'main' ? 2 : 1; };
   const OUT = -3, SHUT = -2, OPEN = -1;
   /** (D8045) Where one of the town's main streets was that the user took away or moved. */
   const goneAt = hand.roads.length ? new Lines(hand.roads.map((geom) => ({ geom }))) : null, roadGone = (x: number, y: number, ux: number, uy: number) => !!goneAt?.near(x, y, 4, undefined, ux, uy);
+  /** The borders that gave way to a street of the map somewhere. */
+  const gave: Array<{ runs: ReturnType<typeof runsOf>; street: ((geom: number[]) => number) | null; ring: boolean }> = [];
   /** A line that divides: a new street where it is open ground, nothing where a street of the map runs along it, else a bare edge. */
   const divide = (g: readonly number[], street: ((geom: number[]) => number) | null, outline: boolean) => {
-    const runs = runsOf(g, 8, 28, (x, y, ux, uy) => { if (!outline && !inRings(t.rings, x, y) && !outlineAt.near(x, y, 24)) return OUT; const m = along(x, y, ux, uy); return m >= 0 ? m : shut(x, y) || roadGone(x, y, ux, uy) ? SHUT : OPEN; });
+    const runs = goingOn(runsOf(g, 8, 28, (x, y, ux, uy) => { if (!outline && !inRings(t.rings, x, y) && !outlineAt.near(x, y, 24)) return OUT; const m = along(x, y, ux, uy); return m >= 0 ? m : shut(x, y) || roadGone(x, y, ux, uy) ? SHUT : OPEN; }), mainAt, OPEN);
+    // (A line that comes back to where it began has no first run and no last.)
+    const ring = runs.length > 1 && Math.hypot(g[0] - g[g.length - 2], g[1] - g[g.length - 1]) < 0.01, by = (k: number) => runs[ring ? (k + runs.length) % runs.length : k];
+    if (runs.some((r) => r.said >= 0)) gave.push({ runs, street, ring: ring || (runs.length === 1 && Math.hypot(g[0] - g[g.length - 2], g[1] - g[g.length - 1]) < 0.01) });
     runs.forEach((r, k) => {
       if (r.said === OUT || r.said >= 0) return;
       const geom = r.geom.slice();
-      if (runs[k - 1]?.said >= 0) carried(geom, false, runs[k - 1].said);
-      if (runs[k + 1]?.said >= 0) carried(geom, true, runs[k + 1].said);
+      if (by(k - 1)?.said >= 0) carried(geom, false, by(k - 1).said);
+      if (by(k + 1)?.said >= 0) carried(geom, true, by(k + 1).said);
       bounds.push({ geom, line: r.said === OPEN && street ? street(geom) : -1, ...(outline ? { outline } : {}) });
     });
   };
@@ -320,6 +327,51 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
     if (bounds.length === runs && !bounds.some((b) => b.line >= 0)) bounds.push({ geom: all2, line: -1, outline: true });
   }
   for (const s of parted.seams) divide(s.geom, (geom) => fresh(geom, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', numbersOf([s.a, s.b]), 's'), false);
+  /** What ground lies in a block: how many places of each part (one every so many metres). */
+  const votesOf = (ring: number[], area: number, step = Math.max(2, Math.sqrt(area / 90))): Array<[string, number]> => {
+    const votes = new Map<string, number>(), bb = ringsBox([ring]);
+    for (let x = bb[0] + step / 2; x < bb[2]; x += step) for (let y = bb[1] + step / 2; y < bb[3]; y += step) { if (!pointInRing(ring, x, y)) continue; const p = parted.at(x, y); if (p) votes.set(p, (votes.get(p) ?? 0) + 1); }
+    return [...votes].sort((p, q) => q[1] - p[1]);
+  };
+  // (D8049) A border gives way to a road of the map that runs beside it. Where that road does not reach its corners, or
+  // has a gap, the part would run out into its neighbour and be built as that: there short streets close it.
+  if (gave.length) {
+    /** Parts of which less than half the ground is in blocks of their own. */
+    const open = (): string[] => {
+      const own = new Map<string, number>();
+      for (const b of netOf(bounds, { reach: 1 }).blocks) { if (b.area < 300) continue; const v = votesOf(b.ring, b.area), all = v.reduce((n, x) => n + x[1], 0); if (all) own.set(v[0][0], (own.get(v[0][0]) ?? 0) + (b.area * v[0][1]) / all); }
+      return [...parted.parts].filter(([id, p]) => p.area > 1000 && (own.get(id) ?? 0) < 0.5 * p.area).map(([id]) => id);
+    };
+    if (open().length) {
+      const tied = new Set<string>(), tie = (street: ((geom: number[]) => number) | null, ...at: Array<readonly [number, number] | null>) => {
+        const geom = at.flatMap((p) => p ?? []), n = geom.length, name = [geom[0], geom[1], geom[n - 2], geom[n - 1]].map(Math.round).join();
+        if (n < 4 || lineLen(geom) < 0.1 || tied.has(name)) return;
+        tied.add(name); bounds.push({ geom, line: street && !shut(...at[0]!) && !shut(...at[at.length - 1]!) ? street(geom) : -1 });
+      };
+      const on = (b: number, x: number, y: number): { at: [number, number]; far: number } | null => {
+        const g = bounds[b].geom; let best = 60, at: [number, number] | null = null, far = 0;
+        for (let i = 0, s = 0; i + 3 < g.length; i += 2) { const dx = g[i + 2] - g[i], dy = g[i + 3] - g[i + 1], L = Math.hypot(dx, dy), u = L ? Math.max(0, Math.min(1, ((x - g[i]) * dx + (y - g[i + 1]) * dy) / (L * L))) : 0, d = Math.hypot(x - g[i] - dx * u, y - g[i + 1] - dy * u); if (d < best) { best = d; at = [g[i] + dx * u, g[i + 1] + dy * u]; far = s + L * u; } s += L; }
+        return at && { at, far };
+      };
+      const joined = (a: number, b: number, x: number, y: number) => [[a, b], [b, a]].some(([p, q]) => { const g = bounds[p].geom; return [0, g.length - 2].some((i) => Math.hypot(g[i] - x, g[i + 1] - y) < 60 && !!mainAt.near(g[i], g[i + 1], 1, (k) => k === q)); });
+      for (const { runs, street, ring } of gave) runs.forEach((r, k) => {
+        if (r.said < 0) return;
+        const g = r.geom, first: [number, number] = [g[0], g[1]], last: [number, number] = [g[g.length - 2], g[g.length - 1]], next = runs[k + 1] ?? (ring && runs.length > 1 ? runs[0] : undefined);
+        if (k === 0 && !ring) tie(street, first, on(r.said, ...first)?.at ?? null);
+        if (!next && !ring) tie(street, last, on(r.said, ...last)?.at ?? null);
+        else if (next && next.said >= 0 && next.said !== r.said && !joined(r.said, next.said, ...last)) tie(street, on(r.said, ...last)?.at ?? null, last, on(next.said, ...last)?.at ?? null);
+        // (Over a gap in the road along the border.)
+        let was = on(r.said, ...first);
+        for (let i = 0; i + 3 < g.length; i += 2) {
+          const dx = g[i + 2] - g[i], dy = g[i + 3] - g[i + 1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4));
+          for (let j = 1; j <= n; j++) { const p: [number, number] = [g[i] + (dx * j) / n, g[i + 1] + (dy * j) / n], now = on(r.said, ...p); if (was && now && Math.abs(now.far - was.far) > 5 + 3 * Math.hypot(now.at[0] - was.at[0], now.at[1] - was.at[1])) tie(street, was.at, p, now.at); was = now ?? was; }
+        }
+      });
+      // (What is open still, by whatever chance: its whole border as a bare edge.)
+      const still = new Set(open().filter((p) => parted.parts.get(p)!.area > 5000));
+      if (still.size) for (const s of parted.seams) if (still.has(s.a) || still.has(s.b)) bounds.push({ geom: s.geom.slice(), line: -1 });
+    }
+  }
   yield out;
   // Its main streets, where they were not laid before.
   const taken = new Lines(bounds.map((b) => ({ geom: b.geom }))), staysAt = held && out.left.length ? new Lines(out.left) : null;
@@ -329,7 +381,8 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
       const [ex, ey] = [m.geom[m.geom.length - 2], m.geom[m.geom.length - 1]], gate = gates.some((v, i) => i % 2 === 0 && Math.hypot(v - ex, gates[i + 1] - ey) < 3);
       // (Never a step inside what it stays out of; along another line only where that goes on for a while.)
       const free = runsOf(gate ? m.geom : outStraight(outlineAt, m.geom), 5, 0, (x, y, ux, uy) => (not(x, y) || roadGone(x, y, ux, uy) ? OUT : OPEN));
-      const runs = free.flatMap((f) => (f.said === OUT ? [f] : runsOf(f.geom, 10, 60, (x, y, ux, uy) => { const n = taken.near(x, y, 50, (b) => bounds[b].line >= 0 || !!bounds[b].outline); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : OPEN; })));
+      const real = (b: number) => bounds[b].line >= 0 || !!bounds[b].outline, beside = (x: number, y: number, ux: number, uy: number) => { const n = taken.near(x, y, 50, real); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : taken.near(x, y, 50, real, ux, uy)?.line ?? OPEN; };
+      const runs = free.flatMap((f) => (f.said === OUT ? [f] : goingOn(runsOf(f.geom, 10, 60, beside), taken, OPEN)));
       runs.forEach((r, k) => {
         if (r.said !== OPEN || lineLen(r.geom) < 90) return;
         const geom = r.geom.slice();
@@ -410,10 +463,7 @@ export function* layingTown(world: World, spaceId: string, t: Town, ids: readonl
   const faces: Face[] = [];
   for (const b of net.blocks) {
     if (b.area < 300) continue;
-    const votes = new Map<string, number>(), bb = ringsBox([b.ring]), step = Math.max(2, Math.sqrt(b.area / 90));
-    for (let x = bb[0] + step / 2; x < bb[2]; x += step) for (let y = bb[1] + step / 2; y < bb[3]; y += step) { if (!pointInRing(b.ring, x, y)) continue; const p = parted.at(x, y); if (p) votes.set(p, (votes.get(p) ?? 0) + 1); }
-    const top = [...votes].sort((p, q) => q[1] - p[1])[0];
-    const g = b.ring;
+    const top = votesOf(b.ring, b.area)[0], g = b.ring;
     if (top && !(held && mostly(g, held))) faces.push({ part: top[0], ring: g, sides: b.lines.map((l, i) => sideOn(l, g[i * 2], g[i * 2 + 1], g[(i * 2 + 2) % g.length], g[(i * 2 + 3) % g.length])), area: b.area });
   }
   out.ms.frame = now() - t0;
