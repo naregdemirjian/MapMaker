@@ -13,6 +13,8 @@ import { ringsArea, ringsBox, ringsWith, ringsWithout, strokeRings, inRings, RES
 import { buildTownOnMap, changeTown, layingTown, mainsChanged, newTown, nextPart, partedOf, partsWithGround, stateOf, takeOutPart, takeOutTown, townsOf, type Town, type TownLaid, type TownPart, type TownWish } from '../domain/flat-town-plan.ts';
 import { MIDDLE, taughtWords, teachWord, wayById, wayCalled } from '../domain/flat-town-ways.ts';
 import type { FlatToolState } from './flat-tool-state.ts';
+import { inQuarters } from '../domain/flat-town-city.ts';
+import { buildCity, cityBuilding, cityNow, cityState, drawCity, quarterAt } from './flat-city-tool.ts';
 import { fixedLayers, lockedFor, metresPerPx, ontoHere, redrawFlat, tell, toScreen } from './flat-tool.ts';
 import { uiFont } from './ui-font.ts';
 
@@ -50,14 +52,14 @@ let waiting: Rings | null = null;
 export function townDown(q: Pt, mpp: number, shift: boolean): void {
   const o = store.flatTool.town;
   if (waiting) return;
-  stroke = { hand: o.hand, pts: [[q[0], q[1]]], r: o.hand === 'centre' ? 0 : o.size[o.hand] * mpp, away: o.away !== shift, moved: 0 };
+  stroke = { hand: o.hand, pts: [[q[0], q[1]]], r: o.hand === 'centre' || o.hand === 'quarter' ? 0 : o.size[o.hand] * mpp, away: o.away !== shift, moved: 0 };
   redrawFlat();
 }
 export function townMove(q: Pt, mpp: number): void {
   if (!stroke) return;
   const first = stroke.pts[0], last = stroke.pts[stroke.pts.length - 1];
   stroke.moved = Math.max(stroke.moved, Math.hypot(q[0] - first[0], q[1] - first[1]) / mpp);
-  if (stroke.hand === 'centre') stroke.pts = [first, [q[0], q[1]]];
+  if (stroke.hand === 'centre' || stroke.hand === 'quarter') stroke.pts = [first, [q[0], q[1]]];
   else if (Math.hypot(q[0] - last[0], q[1] - last[1]) > Math.max(2.5 * mpp, stroke.r / 12)) stroke.pts.push([q[0], q[1]]);
   redrawFlat();
 }
@@ -72,6 +74,7 @@ export function townUp(): void {
     else run((w) => changeTown(w, store.spaceId, t.id, (x) => ({ ...x, centre: [Math.round(to[0]), Math.round(to[1])] }), 'Mark the city\'s centre'));
     return;
   }
+  if (s.hand === 'quarter') { const c = cityNow(t), q = quarterAt(c, to[0], to[1]); if (c && !c.frame) tell('The main roads are being laid: a moment.'); else setTownTool({ quarter: q?.id ?? '' }); return; }
   // (A click on a part takes it in hand; only a drag paints there.)
   if (s.moved < 4 && t && s.hand !== 'clear' && !s.away) {
     const p = partedOf(t).at(at[0], at[1]);
@@ -155,6 +158,8 @@ async function newPart(t: Town | null, rings: Rings): Promise<void> {
   });
   if (pid) setTownTool({ id, part: pid, hand: 'part' });
 }
+/** (D8039) A quarter made a part of its own: its name is asked as for one just painted. */
+export function makePart(ring: number[]): void { const t = townNow(); if (t && !waiting) void newPart(t, [ring.map((v) => Math.round(v * 100) / 100)]); }
 /** A small box on the map for a part's name; under it, what the name builds as it is typed. */
 function nameBox(): Promise<string> {
   return new Promise((resolve) => {
@@ -229,6 +234,12 @@ export function dropTown(things: boolean): void {
 let statesKept: { t: Town; kinds: number; by: Map<string, 'new' | 'built' | 'changed'> } | null = null;
 export function townStates(t: Town): Map<string, 'new' | 'built' | 'changed'> {
   const w = store.world!, kinds = w.tableRevision('flat_kind');
+  if (inQuarters(t)) {
+    // (Of a city in quarters, from its quarters: `built` when all of a part's stand as asked for.)
+    const c = cityNow(t), s = c && cityState(c), by = new Map<string, 'new' | 'built' | 'changed'>();
+    for (const p of partsWithGround(t, partedOf(t))) { const n = s?.parts.get(p); by.set(p, !s ? (t.laid ? 'built' : 'new') : !n ? 'built' : n.built === n.all ? 'built' : n.ever ? 'changed' : 'new'); }
+    return by;
+  }
   if (statesKept?.t !== t || statesKept.kinds !== kinds) { const parted = partedOf(t); statesKept = { t, kinds, by: new Map(partsWithGround(t, parted).map((p) => [p, stateOf(w, t, p, parted)])) }; }
   return statesKept.by;
 }
@@ -245,7 +256,7 @@ let sketch: Sketch | null = null, frame = 0;
 /** The streets of what is not built yet, worked out bit by bit. */
 export function townSketch(): Sketch | null {
   const w = store.world, t = townNow();
-  if (!w || !t || store.tool !== 'build' || store.flatTool.step !== 'town') return null;
+  if (!w || !t || store.tool !== 'build' || store.flatTool.step !== 'town' || inQuarters(t)) { sketch = null; return null; }
   const { ids, anew, much } = townTodo(t);
   if (!ids.length || much) { sketch = null; return null; }
   const f = flatOf(w.get('map_space', store.spaceId))!, key = [store.spaceId, ids.join(), anew, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), f.ground ? heightsOf(w, store.spaceId)?.key : '', f.ground?.sea ?? 0].join('|');
@@ -269,7 +280,7 @@ function draw(): void {
   if (s.gen) frame = requestAnimationFrame(draw); else store.notify();
 }
 /** Whether the sketch shown is whole (for the panel, and for a test). */
-export const sketchDone = (): boolean => { const s = townSketch(); return !s || !s.gen; };
+export const sketchDone = (): boolean => { const t = townNow(); if (t && inQuarters(t)) { const c = cityNow(t); return !c || !!c.frame || !!c.error; } const s = townSketch(); return !s || !s.gen; };
 
 // ------------------------------------------------------------------------------------------------ building
 
@@ -279,6 +290,7 @@ export const townBuilding = (): boolean => building;
 export async function buildNow(which: 'changed' | 'all' | string = 'changed'): Promise<void> {
   const t = townNow();
   if (!t || building || lockedFor(['road', 'building'])) return;
+  if (inQuarters(t)) { await buildCity(t, which === 'all' ? { all: true } : which === 'changed' ? {} : { part: which }); return; }
   const todo = townTodo(t), anew = which === 'all' || (which === 'changed' && todo.anew), ids = which === 'all' ? 'all' as const : which === 'changed' ? todo.ids : [which];
   if (ids !== 'all' && !ids.length) return;
   if (tooMuch(t, ids === 'all' ? [...townStates(t).keys()] : ids)) { tell('More than 200 km² in one go: build it part by part (choose a part, then Build it).'); return; }
@@ -291,12 +303,26 @@ export async function buildNow(which: 'changed' | 'all' | string = 'changed'): P
 let builtIn = 0;
 /** How long the last building took (ms), for a test. */
 export const townBuiltIn = (): number => builtIn;
-export function townEnter(): boolean { const t = townNow(); if (!t || !townTodo(t).ids.length) return false; void buildNow(); return true; }
+export function townEnter(): boolean {
+  const t = townNow();
+  if (t && inQuarters(t)) { const c = cityNow(t), s = c && cityState(c); if (cityBuilding() || (s && !s.todo.length)) return false; void buildNow(); return true; }
+  if (!t || !townTodo(t).ids.length) return false;
+  void buildNow();
+  return true;
+}
 /** Another roll of a part: one built as it stands is built again with it at once (one step); else its sketch follows. */
 export function anotherOne(part: string): void {
   const t = townNow();
   if (!t || building) return;
   const roll = (q: TownWish) => ({ seed: q.seed + 1 }), label = `Another ${partName(t, part)}`;
+  if (inQuarters(t)) {
+    const stood = townStates(t).get(part) === 'built' && !cityBuilding(), grows = { seq: null };
+    store.execute((w) => ({ ...setWish(w, t, part, roll, label), grows }));
+    redrawFlat();
+    const next = townNow();
+    if (stood && next) void buildCity(next, { part, grows });
+    return;
+  }
   if (townStates(t).get(part) !== 'built' || mainsChanged(t)) { wish(part, roll, label); return; }
   if (lockedFor(['road', 'building'])) return;
   void working(() => {
@@ -316,6 +342,7 @@ async function working(f: () => void): Promise<void> {
 export function townEscape(): boolean {
   if (stroke) { stroke = null; redrawFlat(); return true; }
   if (store.flatTool.town.page === 'all') { setTownTool({ page: '' }); return true; }
+  if (store.flatTool.town.quarter) { setTownTool({ quarter: '' }); return true; }
   if (partNow() !== REST) { setTownTool({ part: REST }); return true; }
   return false;
 }
@@ -333,9 +360,10 @@ export function drawTown(ctx: CanvasRenderingContext2D, view: View, cursor: Pt |
   // (Other cities of the map: where they are, faint.)
   for (const x of townsOf(w, store.spaceId)) if (x.id !== t?.id) for (const g of x.rings) kit.line(g, true, 'rgba(26,115,232,0.45)', 1, [6, 6]);
   if (t) {
-    const parted = partedOf(t), states = townStates(t), hand = partNow(t), s = townSketch(), again = mainsChanged(t);
+    const city = cityNow(t), parted = partedOf(t), states = townStates(t), hand = partNow(t), s = townSketch(), again = !city && mainsChanged(t);
     // What is built already pales where it is to be built otherwise.
-    for (const [p, st] of states) if (st === 'changed' || (again && st === 'built')) area(parted.parts.get(p)?.rings ?? [], 'rgba(255,255,255,0.55)');
+    if (city) drawCity(ctx, view, city, o.hand === 'quarter' ? o.quarter : '', INK);
+    else for (const [p, st] of states) if (st === 'changed' || (again && st === 'built')) area(parted.parts.get(p)?.rings ?? [], 'rgba(255,255,255,0.55)');
     if (hand !== REST && parted.parts.has(hand)) area(parted.parts.get(hand)!.rings, 'rgba(26,115,232,0.13)');
     // The streets as a sketch: what is ready of the new one, the one before where it is not.
     if (s) {
@@ -361,11 +389,11 @@ export function drawTown(ctx: CanvasRenderingContext2D, view: View, cursor: Pt |
   }
   if (waiting) { area(waiting, 'rgba(26,115,232,0.25)'); for (const g of waiting) kit.line(g, true, BLUE, 1.5); }
   // The brush: what it has covered, and its size at the pointer.
-  if (stroke && stroke.hand !== 'centre') {
+  if (stroke && stroke.hand !== 'centre' && stroke.hand !== 'quarter') {
     ctx.beginPath(); path(stroke.pts.flatMap((p) => [p[0], p[1]])); if (stroke.pts.length === 1) path([stroke.pts[0][0] + 0.01 * mpp, stroke.pts[0][1]]);
     ctx.strokeStyle = stroke.away ? 'rgba(200,60,50,0.32)' : 'rgba(26,115,232,0.3)'; ctx.lineWidth = (2 * stroke.r) / mpp; ctx.stroke();
   }
-  if (cursor && !waiting && !o.pen && o.hand !== 'centre') {
+  if (cursor && !waiting && !o.pen && o.hand !== 'centre' && o.hand !== 'quarter') {
     const m = toScreen(view, cursor[0], cursor[1]), r = stroke ? stroke.r / mpp : o.size[o.hand], away = stroke ? stroke.away : o.away;
     for (const [colour, width] of [['rgba(255,255,255,0.9)', 3], [away ? '#c83c32' : BLUE, 1.4]] as const) { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(m[0], m[1], r, 0, Math.PI * 2); ctx.stroke(); }
   }

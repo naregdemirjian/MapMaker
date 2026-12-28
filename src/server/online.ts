@@ -173,6 +173,8 @@ export function marksOf(dir: string): { mark: string; extra: string } {
       db.prepare('SELECT seq, created_at FROM journal ORDER BY seq DESC LIMIT 1').get() ?? null,
       db.prepare("SELECT seq, created_at FROM journal WHERE state != 'undone' ORDER BY seq DESC LIMIT 1").get() ?? null,
       db.prepare('SELECT id, label, kind, created_at, journal_seq, file FROM version ORDER BY id').all(),
+      // (D8041) The last piece added to a step since it was made (a city built in the background).
+      ...(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'journal_more'").get() ? db.prepare('SELECT id FROM journal_more ORDER BY id DESC LIMIT 1').all() : []),
     ];
   } finally { db.close(); }
   const all = Object.entries(filesOf(dir)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

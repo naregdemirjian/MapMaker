@@ -9,7 +9,7 @@
 // thread as well; `cityAsk` reads them from the map.
 import type { World } from '../world-model/world.ts';
 import { flatOf, frameOf, seaNow, thingsOf, type Thing } from './flat.ts';
-import { chunkThings, chunksIn } from './flat-chunks.ts';
+import { chunkThings, chunksIn, headOf } from './flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { contourLines, heightAt, heightsOf, simplify, smoothLine, type Heights } from './flat-ground.ts';
 import { bboxOf, pointInRing, riverOutline, roadClass, smoothRoad, type BBox } from './flat-things.ts';
@@ -47,7 +47,7 @@ export interface CityAsk {
   laid: CityLaid | null;
 }
 /** A quarter: the ground between main roads. `sides[k]`: the line its side from point k to the next lies on (−1: none). */
-export interface Quarter { id: string; part: string; ring: number[]; sides: number[]; area: number; /** What it is built from, as one word. */ key: string }
+export interface Quarter { id: string; part: string; ring: number[]; sides: number[]; area: number; /** Its shape and the roads round it, as one word; with the wish of its part, what it is built from. */ geo: string; key: string }
 export interface CityFrame {
   /** The roads to lay, and those of the city's own on the map that go. */
   roads: Array<{ geom: number[]; cls: string; pk: string }>; goes: string[];
@@ -78,7 +78,7 @@ const readForeign = (things: Iterable<Thing>, mine: string): Foreign => {
 export function foreignOf(row: FlatChunkRow, town: string): Foreign {
   const had = foreigns.get(row);
   if (had?.town === town) return had.f;
-  const f = readForeign(chunkThings(row), `${town}.`);
+  const f = headOf(row).own === town ? NOTHING : readForeign(chunkThings(row), `${town}.`);
   foreigns.set(row, { town, f });
   return f;
 }
@@ -403,14 +403,15 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
     if (!top || dry < 0.3 * n) continue;
     const c = cleaned(b.ring, b.lines.map((l) => B.list[l].line)), mid = ringCentre(c.ring);
     if (c.sides.length < 3) continue;
-    found.push({ id: `${Math.round(mid[0] / 10)}_${Math.round(mid[1] / 10)}`, part: top[0], ring: c.ring, sides: c.sides, area: b.area, key: '' });
+    found.push({ id: `${Math.round(mid[0] / 10)}_${Math.round(mid[1] / 10)}`, part: top[0], ring: c.ring, sides: c.sides, area: b.area, geo: '', key: '' });
   }
   found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : b.area - a.area));
   for (const q of found) {
     while (ids.has(q.id)) q.id += 'b';
     ids.add(q.id);
     const clear = ask.clear.filter((r) => pointInRing(q.ring, r[0], r[1])), side = (l: number) => (l < 0 ? '' : `${out.lines[l].cls}|${out.lines[l].width}|${out.lines[l].join ?? 0}`);
-    q.key = hash(JSON.stringify([q.ring.map((v) => Math.round(v * 2)), q.sides.map(side), W(q.part).key, clear]));
+    q.geo = hash(JSON.stringify([q.ring.map((v) => Math.round(v * 2)), q.sides.map(side), clear]));
+    q.key = `${q.geo}.${W(q.part).key}`;
     out.quarters.push(q);
   }
   out.ms = now() - t0;
@@ -469,6 +470,17 @@ function overGround(ask: CityAsk, wet: (x: number, y: number) => boolean): (line
   };
 }
 /** A city's frame in one go. */
+/** What the main roads and the quarters' shapes depend on, as one word: while it stays, only what the quarters are built as has changed (`asWished`). */
+export function roadsKey(ask: CityAsk): string {
+  const sum = (g: readonly number[]) => { let s = g.length; for (let i = 0; i < g.length; i++) s = (Math.imul(s, 31) + Math.round(g[i] * 100)) | 0; return s; };
+  let h = 0;
+  if (ask.hs) { const b = new Int32Array(ask.hs.h.buffer, ask.hs.h.byteOffset, ask.hs.h.length); for (let i = 0; i < b.length; i++) h = (Math.imul(h, 31) + b[i]) | 0; }
+  const wish = (id: string) => { const w = ask.wishes[id], r = w.recipe, n = w.numbers; return [r.long, r.short, r.bent, r.streets, r.street, n.pattern, n.turn, n.bend, n.main]; };
+  return hash(JSON.stringify([ask.rings.map(sum), ask.clear.map(sum), ask.parts.map((p) => [p.id, p.rings.map(sum)]), Object.keys(ask.wishes).map(wish), ask.mains, ask.layout && [ask.layout.id, ask.layout.numbers, ask.layout.seed], ask.every, ask.edge, ask.centre, h, ask.hs?.cols, ask.sea, ask.lakes.map((w) => sum(w.ring)), ask.rivers.map((w) => sum(w.ring)), ask.lines.map((l) => [l.cls, l.width, l.join, l.id, sum(l.geom)]), ask.laid && [ask.laid.rings.map(sum), ask.laid.parts.map((p) => [p.id, p.rings.map(sum)])]]));
+}
+/** The same frame with its quarters asked for as the parts are now. */
+export const asWished = (frame: CityFrame, ask: CityAsk): CityFrame => ({ ...frame, quarters: frame.quarters.map((q) => ({ ...q, key: `${q.geo}.${(ask.wishes[q.part] ?? ask.wishes[REST]).key}` })) });
+
 export function layCity(ask: CityAsk): CityFrame { const g = layingCity(ask); for (;;) { const r = g.next(); if (r.done) return r.value; } }
 
 /** The ground's window in a box and a little round it, copied. */

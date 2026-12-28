@@ -2535,6 +2535,9 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .town-state.todo { color: var(--accent2); }
 .town-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
 .town-buttons > button { flex: 1 1 auto; margin: 0; }
+.town-progress .job-track { flex: 1 1 100%; }
+.town-progress > .muted { flex: 1 1 100%; }
+.town-warning { color: var(--accent2); }
 .town-folds { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .town-folds > button { margin: 0; padding: 0; }
 .town-group { display: flex; flex-direction: column; gap: 4px; }

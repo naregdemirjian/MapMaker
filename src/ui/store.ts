@@ -20,7 +20,7 @@ import { appendAll } from './append-all.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
 import { bordersOver, movingFilm, broughtUpToDate, secondsFor, eventsOver, filmNow } from '../presentation/film-moves.ts';
-import { takeLockedSkipped, lockedSkippedIds, setLocked, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
+import { takeLockedSkipped, lockedSkippedIds, setLocked, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult, type GrowingStep } from '../domain/commands.ts';
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, isNoDate, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
@@ -3152,7 +3152,8 @@ export class AppStore {
       this.editedAt = Date.now();
       const g = this.gesture;
       if (g && g.world !== this.world) { clearTimeout(g.timer); this.gesture = null; }
-      if (this.gesture) {
+      // (D8041) A piece of a step that grows is no part of a gesture: what that has changed so far is saved before it.
+      if (r.grows) { this.saveGesture(); this.save(r.label, r.diffs, r.grows); } else if (this.gesture) {
         // (Within a gesture, D483: shown now, saved with the rest of it when it ends.)
         const held = this.gesture;
         // (D606) One by one: spread, the hundred thousand changes of adding every country overflowed the stack.
@@ -3170,7 +3171,7 @@ export class AppStore {
    * changes of a flat map's Close-up, Heights or Tilted is kept with the map by the service, apart from the step it
    * makes of the rest (world-model/view-fields.ts); a change of that alone is no step at all.
    */
-  private save(label: string, diffs: RowDiff[]): void {
+  private save(label: string, diffs: RowDiff[], grows?: GrowingStep): void {
     if (!this.projectId) return;
     const projectId = this.projectId;
     const world = this.world;
@@ -3184,7 +3185,7 @@ export class AppStore {
       const left = world && this.world !== world ? this.leftOpen.get(world) : undefined;
       if (left) {
         if (left.failed) return;
-        try { left.journal = (await Api.commit(projectId, label, diffs, left.journal.head)).journal; } catch (e) {
+        try { left.journal = (await Api.commit(projectId, label, diffs, left.journal.head, grows ? grows.seq : undefined)).journal; if (grows && left.journal.wrote) grows.seq = left.journal.wrote; } catch (e) {
           left.failed = true;
           this.toast(`${quotedOnce(label)} could not be saved as the project was closed: ${(e as Error).message}`, 'error');
         }
@@ -3195,8 +3196,9 @@ export class AppStore {
       if (this.halted) { if (this.offline && this.offline !== SERVICE_STOPPED) this.unsaved.push({ label, diffs }); return; }
       try {
         const was = this.journal.undoSeq;
-        const res = await Api.commit(projectId, label, diffs, this.journal.head);
+        const res = await Api.commit(projectId, label, diffs, this.journal.head, grows ? grows.seq : undefined);
         this.journal = res.journal;
+        if (grows && res.journal.wrote) grows.seq = res.journal.wrote;
         // (A change of view alone made no step: the step before keeps its place.)
         if (res.journal.undoSeq && res.journal.undoSeq !== was) { this.notePlace(projectId, res.journal.undoSeq, place); noteStep(projectId, res.journal.undoSeq, label, diffs); }
       } catch (e) {
@@ -3248,6 +3250,9 @@ export class AppStore {
     g.diffs = [];
     if (diffs.length) this.save(g.label, diffs);
   }
+
+  /** (D8041) No gesture, Undo or Redo is under way and changes can be made: work in the background may put its next piece on the map. */
+  get betweenSteps(): boolean { return !this.stepping && !this.gesture && !this.halted && !this.lookingOnly; }
 
   /** Wait until every pending save has reached the disk (what a gesture under way has changed so far among them, D483). */
   flush(): Promise<unknown> { this.saveGesture(); return this.queue; }

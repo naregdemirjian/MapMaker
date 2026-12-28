@@ -502,8 +502,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     // (The snapshot is written as text by the database: see ProjectDb.snapshotJson.)
     if (!action && method === 'GET') return sendText(res, 200, `{"id":${JSON.stringify(id)},"snapshot":${db.snapshotJson()},"journal":${JSON.stringify(db.journalState())},"dir":${JSON.stringify(db.dir)}}`);
     if (action === 'commit' && method === 'POST') {
-      const body = await json<{ label: string; diffs: RowDiff[]; baseHead: number }>(req);
-      return send(res, 200, { journal: db.commit(body.label, body.diffs, body.baseHead) });
+      const body = await json<{ label: string; diffs: RowDiff[]; baseHead: number; join?: number | null }>(req);
+      return send(res, 200, { journal: db.commit(body.label, body.diffs, body.baseHead, false, body.join) });
     }
     // Border drafts (unfinished border-pen lines): working notes kept in the project folder, outside
     // the history, so they survive closing the app and never clutter undo.

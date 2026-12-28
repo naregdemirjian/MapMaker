@@ -49,7 +49,7 @@ export interface FlatToolState {
    * brush or the pen, the brush's radius on the screen for each, whether ground is taken away; the city and the part
    * in hand ('rest': the city itself); how much of the panel is open.
    */
-  town: { hand: 'city' | 'part' | 'centre' | 'clear'; pen: boolean; size: { city: number; part: number; clear: number }; away: boolean; id: string; part: string; page: '' | 'more' | 'all' };
+  town: { hand: 'city' | 'part' | 'quarter' | 'centre' | 'clear'; pen: boolean; size: { city: number; part: number; clear: number }; away: boolean; id: string; part: string; /** (D8039) The quarter in hand, of a city built in quarters. */ quarter: string; page: '' | 'more' | 'all' };
   /** Guides (D399): which one is drawn next, and how many ways a new centre gets. */
   guides: { draw: 'line' | 'circle' | 'grid' | 'ways'; n: number };
 }
@@ -76,7 +76,7 @@ export const DEFAULT_FLAT_TOOL: FlatToolState = {
   years: { year: null, buildings: true, lines: true, areas: true, keepHand: true },
   divide: { way: 'lots', wide: 12, deep: 30, back: false, unequal: 1.5, ends: true, turn: null, areas: true, cover: 'yard', lines: false, line: 'hedge', seed: 1 },
   guides: { draw: 'ways', n: 8 },
-  town: { hand: 'city', pen: false, size: { city: 70, part: 40, clear: 24 }, away: false, id: '', part: 'rest', page: '' },
+  town: { hand: 'city', pen: false, size: { city: 70, part: 40, clear: 24 }, away: false, id: '', part: 'rest', quarter: '', page: '' },
   layout: { id: 'grid', numbers: layoutNumbersFor(16000), main: 'road', wide: 'main', cover: 'park', steep: 12, seed: 1, replace: false, fitted: 0 },
 };
 
