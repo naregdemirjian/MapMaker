@@ -324,8 +324,6 @@ area's next task.
 - **Earth maps**: the finest coasts are got ready in one piece soon after a start (0.1 to 1.1 s; `readySteps` in
   `src/render-engine/basemap.ts`), which holds the page up (found by Galaxy, 27 December).
 - **Globe**: the shore of Lake Hazen (Ellesmere Island, 81.8 N, 71 W) shows as a row of white dots on the 3D globe (D2002).
-- **Shared code**: `downloadTile` in `src/server/http.ts` keeps whatever comes with status 200 as a height tile, a hotel's sign-in page
-  too (D2002; the new service's code checks for a real picture first).
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
   26 December: the globe's own lists are all free now (D1188, `near-free-50ly.json`); left are the star maps' three: `nearby-50ly.json`,
