@@ -334,9 +334,11 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
         const c = ask.centre && (pointInRing(ring, ask.centre[0], ask.centre[1]) || ask.rings.length === 1) ? ask.centre : ringCentre(ring);
         if (ask.layout) {
           const made = layoutLines({ hs: ask.hs, sea: ask.sea, lakes: ask.lakes, rivers: ask.rivers } satisfies LayoutGround, { outline: ring, centre: c }, { id: ask.layout.id, numbers: ask.layout.numbers, main: 'road', wide: 'main', cover: '', steep: 0, seed: ask.layout.seed });
+          // (From afar the city is known by its main roads: a layout's wide ones where it has them every so often; else all of its roads, as rings and spokes.)
+          const N = ask.layout.numbers, few = !((N.wideEvery ?? 0) > 0 || (N.wideAt ?? 0) > 0 || (N.motorways ?? 0) > 0);
           if (made.note) out.note = made.note;
           yield out;
-          for (const r of [...made.roads.filter((x) => x.wide), ...made.roads.filter((x) => !x.wide)]) { for (const g of ashore(over(r.line))) lay(g, r.wide ? 'main' : 'road'); yield out; }
+          for (const r of [...made.roads.filter((x) => x.wide), ...made.roads.filter((x) => !x.wide)]) { for (const g of ashore(over(r.line))) lay(g, r.wide || few ? 'main' : 'road'); yield out; }
         } else {
           // (The choices a city without a layout has: to its middle, or a lattice.)
           const mid = ask.centre && pointInRing(ring, ask.centre[0], ask.centre[1]) ? ask.centre : null, g = latticeAsk(ask, ring, ask.every, lines, 'main');
@@ -545,6 +547,7 @@ const boxes = new WeakMap<CityFrame, BBox[]>();
 /**
  * What the town builder is asked for one quarter: its own edges, the main roads near it, what stands there that the
  * city did not make (`near`), its own roll. Nothing of any other quarter counts, so any order gives the same city.
+ * (Where the city has main roads, a quarter's own are plain roads: from afar the city's are what is seen.)
  */
 export function quarterAsk(ask: CityAsk, frame: CityFrame, q: Quarter, near: Foreign, o: { roll?: number; stage?: 'streets' | 'all'; paint?: Paint | null } = {}): TownAsk {
   const w = ask.wishes[q.part] ?? ask.wishes[REST], fb = ringsBox([q.ring]), hits = (a: readonly number[], pad: number) => a[0] <= fb[2] + pad && a[2] >= fb[0] - pad && a[1] <= fb[3] + pad && a[3] >= fb[1] - pad;
@@ -555,7 +558,7 @@ export function quarterAsk(ask: CityAsk, frame: CityFrame, q: Quarter, near: For
   const at = new Map(idx.map((i, k) => [i, k])), rings = w.numbers.pattern === 'rings', part = ask.parts.find((p) => p.id === q.part);
   const middle = (): [number, number] => ask.centre && (q.part === REST ? inRings(ask.rings, ...ask.centre) : part && inRings(part.rings, ...ask.centre)) ? ask.centre : (ringCentre((part?.rings ?? ask.rings).reduce((a, b) => (ringsArea([b]) > ringsArea([a]) ? b : a))) as [number, number]);
   return {
-    outline: q.ring, recipe: w.recipe, numbers: { ...w.numbers, centre: rings ? w.numbers.centre ?? middle() : null }, seed: hashNumber(`${ask.id}|${q.part}|${w.seed}|${q.id}|${o.roll ?? 0}`) % 1_000_000_007,
+    outline: q.ring, recipe: w.recipe, numbers: { ...w.numbers, centre: rings ? w.numbers.centre ?? middle() : null, ...(ask.mains !== 'none' && w.numbers.main === 'main' ? { main: 'road' } : {}) }, seed: hashNumber(`${ask.id}|${q.part}|${w.seed}|${q.id}|${o.roll ?? 0}`) % 1_000_000_007,
     ground: windowOf(ask, fb), lines: [...idx.map((i) => { const { id: _i, ...l } = frame.lines[i]; void _i; return l; }), ...near.lines.filter((l) => !l.main && !l.barrier && hits(ringsBox([l.geom]), 30))],
     solids: [...near.solids.filter((g) => hits(ringsBox([g]), 5)), ...ask.clear.filter((g) => hits(ringsBox([g]), 5))], paint: o.paint ?? null, widths: ask.widths, sides: q.sides.map((l) => (l < 0 ? -1 : at.get(l) ?? -1)), trim: 40, tall: ask.tall, stage: o.stage ?? 'all',
   };

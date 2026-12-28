@@ -131,3 +131,16 @@ test('a layout begins with real cities\' numbers, and in a city larger than thos
   assert.ok(layoutForCity('grown', 48000).roads > layoutDefaults('grown', 48000).roads);
   assert.deepEqual(layoutForCity('mesh', 48000), layoutDefaults('mesh', 48000));
 });
+
+test('seen from afar, the main roads are the layout\'s: a quarter\'s own streets are plain roads', () => {
+  const km = (c: C) => { const l = { main: 0, road: 0 } as Record<string, number>; for (const r of frameOf(c).frame.roads) l[r.cls] += lineLen(r.geom) / 1000; return l; };
+  const laid = (id: LayoutId, more: Record<string, number> = {}) => city(() => ({ mains: 'layout', layout: { id, numbers: { ...layoutDefaults(id, 5000), ...more }, seed: 1 }, parts: [] }));
+  for (const id of ['rings', 'grown', 'sectors'] as LayoutId[]) { const l = km(laid(id)); assert.ok(l.main > 2 * l.road, `${id}: ${JSON.stringify(l)}`); }
+  const grid = km(laid('grid', { apart: 600, wideEvery: 4 })), even = km(laid('grid', { apart: 600, wideEvery: 0, across: 0 }));
+  assert.ok(grid.main > 0 && grid.road > grid.main, `a grid with one road in four wide: ${JSON.stringify(grid)}`);
+  assert.ok(even.main > 2 * even.road, `a grid without wide ones: ${JSON.stringify(even)}`);
+  const c = laid('rings'), main = { city: 0, quarters: 0 };
+  build(c, [0, 0]);
+  eachThing(c.w, c.id, (t) => { if (t.kind === 'road' && t.props.cls === 'main') main[t.props.q ? 'quarters' : 'city']++; });
+  assert.ok(main.city > 0 && main.quarters === 0, JSON.stringify(main));
+});
