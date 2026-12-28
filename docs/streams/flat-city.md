@@ -115,8 +115,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   and new main roads go by it (`flat-town-keep.ts`, `test/flat-town-keep.test.ts`). A road drawn along a part
   no longer swallows it, and main roads and borders join and cross without hooks (`goingOn`, `overTo` in
   `flat-town-lines.ts`, the closing of borders in `layingTown`; `test/flat-town-seams.test.ts`, count
-  `kit/t5-hooks.mts`). **Next in the step**: a small empty map opens on the Town tool; the checks; the join. **After it
-  in the plan's order**: T7 (begun beside this step; T4, the ground under a city, is built: D8080 to D8084).
+  `kit/t5-hooks.mts`). An empty map up to 50 km opens on
+  Town. **Next in the step**: a built city painted larger moves some old houses at its old edge (under way: that edge
+  stays a border); the checks; the join. **After it in the plan's order**: T7 (begun beside this step; T4, the ground under a city, is built: D8080 to D8084).
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's

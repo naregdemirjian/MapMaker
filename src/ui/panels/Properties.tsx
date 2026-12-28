@@ -628,8 +628,8 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
       {store.pageNow() !== 'map' && <p className="muted">The building tools are in <b>Map Studio</b>; here, <b>districts and owners</b> take land.</p>}
       <ol className="steps">
         <li><b>Ground</b>: the heights, hills and the coast.</li>
-        <li><b>Layout</b> for the main roads of a whole city, or <b>Roads</b> to draw them one by one.</li>
-        <li><b>Fill</b> a block between streets with streets and buildings, from a recipe.</li>
+        <li><b>Town</b>: paint where a city is, and its parts; its streets and houses are built for you.</li>
+        <li>Or piece by piece: <b>Layout</b> for main roads, <b>Roads</b> to draw them one by one, <b>Fill</b> for the blocks between them.</li>
         <li><b>Names</b> for places, districts, water and heights.</li>
         <li><b>Sheet</b>: frame, title, legend, scale bar and north arrow.</li>
         <li><b>File › Export…</b> (or the Sheet panel) for Photoshop, Illustrator, Inkscape or After Effects.</li>
