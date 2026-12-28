@@ -20,8 +20,11 @@ import { flatToLonLat, pictureSize, holds, inBox, mapNext } from './globe-boxes.
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
-import { inventedNow, openMayGlow, openSpec, openSystem, type InventedPictures } from './globe-planet.ts';
-import { lightsBy, refreshLights } from './globe-lights.ts';
+import { inventedNow, isInventedMap, openMayGlow, openSpec, openSystem, type InventedPictures } from './globe-planet.ts';
+import { lightsBy, lightsSeenBy, litPlaces, refreshLights } from './globe-lights.ts';
+import { lightsOf } from '../domain/city-lights.ts';
+import { hasGround } from './globe-paint.ts';
+import type { TownLights } from '../globe3d/towns.ts';
 import { realMoons } from './globe-bodies.ts';
 import { askable, drawSkyNames, drawSystemOver, findMeeting, meetingWords, namesFace, skyHand, skyLayer, worldWords, writeNames, type Asked } from './globe-sky.ts';
 import type { Meeting } from '../globe3d/bodies.ts';
@@ -104,6 +107,8 @@ export interface GlobeUi {
   wears: { name: string; shared: boolean; bare: boolean } | null;
   /** (D1202) The look panel asked for from elsewhere (Find, the system's panel): the globe's page opens it, once. */
   lookAsked: boolean;
+  /** (Map Studio, D4034) The city lights of the user's own planets: asked for from elsewhere (Find), as the look; being set now; its towns still being worked out. */
+  lights: { asked: boolean; open: boolean; waits: boolean };
   /** (D1204) The ground: whether the next click chooses the place to stand at; the place last clicked, and where it is over the globe, until the camera moves (`moves`: GlobeView's count then). */
   ground: { asked: boolean; spot: { lon: number; lat: number; x: number; y: number; moves: number } | null };
 }
@@ -129,7 +134,7 @@ let state: GlobeUi = {
   looks: cleanLooks(first.looks),
   path: 'still',
   film: { running: false, done: 0, total: 0, started: 0, note: null },
-  scope: null, far: false, reach: 'moon', system: null, wears: null, lookAsked: false,
+  scope: null, far: false, reach: 'moon', system: null, wears: null, lookAsked: false, lights: { asked: false, open: false, waits: false },
   ground: { asked: false, spot: null },
 };
 wornBefore(worldLookOf(state.settings));
@@ -428,6 +433,12 @@ export function openGlobeLook(system?: string, body?: number, rings = false): vo
   if (store.viewNow() !== 'globe') store.chooseView('globe');
 }
 export const lookOpened = (): void => set({ lookAsked: false });
+/** (Map Studio, D4034) The globe opened with the city lights of its planet beside it. */
+export function openCityLights(): void {
+  set({ lights: { ...state.lights, asked: true } });
+  if (store.viewNow() !== 'globe') store.chooseView('globe');
+}
+export const cityLightsOpened = (): void => set({ lights: { ...state.lights, asked: false } });
 let ringsFor: number | null = null;
 
 /** The map the globe was last opened for. */
@@ -509,18 +520,23 @@ async function goOver(): Promise<void> {
 // worked out while somebody asks, and said only as it changes. Null: no globe yet, or so far out that no place is seen.
 export interface GlobeSeen { at: Projector; W: number; H: number; /** Its pixels to one of the page's. */ k: number }
 let seenNow: GlobeSeen | null = null;
+/** (Map Studio, D4034) ...and of the planet whose city lights are being set: in a system of the user's own it need not be the one whose map is open. */
+let seenLit: GlobeSeen | null = null;
 const seeing = new Set<() => void>();
 function see(at: Projector, W: number, H: number, far: FarCamera): void {
-  const k = Math.min(window.devicePixelRatio || 1, 2), next = tooFar(far) || !atHome() ? null : { at, W, H, k };
-  if (next?.at.key === seenNow?.at.key && next?.k === seenNow?.k) return;
-  seenNow = next;
+  const k = Math.min(window.devicePixelRatio || 1, 2), here = tooFar(far) ? null : { at, W, H, k }, next = here && atHome() ? here : null, lit = day ? here : null;
+  const same = (a: GlobeSeen | null, b: GlobeSeen | null) => a?.at.key === b?.at.key && a?.k === b?.k;
+  if (same(next, seenNow) && same(lit, seenLit)) return;
+  seenNow = next; seenLit = lit;
   for (const f of seeing) f();
 }
 const hearSeen = (f: () => void) => { seeing.add(f); return () => { seeing.delete(f); }; }, deaf = () => () => undefined;
-const seenHere = () => seenNow, unseen = () => null;
+const seenHere = () => seenNow, unseen = () => null, litHere = () => seenLit;
 /** (D676) The same without drawing anything again for it: how it is seen now, and a word whenever that changes. */
 export const globeSeenNow = (): GlobeSeen | null => { if (view && state.ready) see(...view.projectorNow(), view.farCamera()); return seenNow; };
 export const hearGlobe = hearSeen;
+export const lightsSeenNow = (): GlobeSeen | null => { globeSeenNow(); return seenLit; };
+export const useLightsSeen = (): GlobeSeen | null => useSyncExternalStore(hearSeen, litHere);
 export function useGlobeSeen(on: boolean): GlobeSeen | null {
   const ready = state.ready;
   useLayoutEffect(() => { if (on && ready && view) see(...view.projectorNow(), view.farCamera()); }, [on, ready]);
@@ -571,7 +587,7 @@ async function start(): Promise<void> {
       view: A.soundView(keptView) ? keptView : null,
       onStats: (s) => { set({ stats: s }); offGround(s); },
       onProgress: (p) => set({ progress: p }),
-      onViewChange: (v: View) => { keptView = v; save(); void refreshDetail(mapJob); },
+      onViewChange: (v: View) => { keptView = v; save(); void refreshDetail(mapJob); if (day && !state.settings.speed) nightHere(); },
       onFrame: (at, W, H, far) => { if (state.ground.spot && view && view.moves !== state.ground.spot.moves) forgetSpot(); if (view && state.system && levelNow(view) !== state.system.level) set({ system: { ...state.system, level: levelNow(view) } }); drawSpace(far, W, H); drawNames(at, W, H, far); skyNames(W, H, far); if (seeing.size) see(at, W, H, far); },
       onTimeChange: (t) => set({ settings: { ...state.settings, time: t } }),
       onSpeedChange: (speed) => setGlobe({ speed }),
@@ -865,18 +881,87 @@ async function refreshWorld(v: GlobeView): Promise<boolean> {
   awaitFaces();
   return true;
 }
-/** (Map Studio, D4033) The lights of the towns of the planet the camera is at, brought up to date with the project: its cities at the date shown, the people painted on it (`made`: its pictures, where just made). */
-function lightTowns(made: InventedPictures | null = null): void {
+/** (Map Studio, D4033) The planet of the user's own that the camera is at, whose cities shine by night: its map, its radius (km), its body in its system; null: there is none, or none that has ground. */
+function lightsPlanet(): { map: string; km: number; body: number | null } | null {
   const v = view, sys = systemNow(state.settings.sizes), body = sys && v ? v.at : null, map = sys ? (body === null ? null : wornMap(sys, body)) : store.spaceId;
-  if (!v || !state.ready || state.settings.world !== 'invented' || !map || earthMap(map)) return;
-  const now = inventedNow(map);
-  if (!now.ready) return;
-  const shows = () => view === v && (body === null ? v.inventedShown() : v.has(body) ? v.of(body, () => v.inventedShown()) : '') === now.key;
-  if (shows()) void refreshLights({ map, now, made, has: shows, tell: lightsBy(v, body) }).catch((e) => console.error(e));
+  const space = map ? store.world?.get('map_space', map) : null;
+  return !v || !state.ready || state.settings.world !== 'invented' || !space || !isInventedMap(space) || !hasGround(space) ? null : { map: space.id, km: (space.radius_m ?? 6371008.8) / 1000, body };
+}
+/** ...its lights brought up to date with the project: its cities at the date shown, the people painted on it (`made`: its pictures, where just made). */
+function lightTowns(made: InventedPictures | null = null): void {
+  const v = view, p = lightsPlanet(), now = p && inventedNow(p.map);
+  if (!v || !p || !now?.ready) return;
+  const { map, body } = p, shows = () => view === v && (body === null ? v.inventedShown() : v.has(body) ? v.of(body, () => v.inventedShown()) : '') === now.key;
+  if (shows()) void refreshLights({ map, now, made, has: shows, tell: lightsBy(v, body), open: state.lights.open, waits: (on) => { if (on !== state.lights.waits) set({ lights: { ...state.lights, waits: on } }); } }).catch((e) => console.error(e));
 }
 /** ...a moment after the date shown has moved. */
 let lightsTimer = 0;
 function lightsFollow(): void { window.clearTimeout(lightsTimer); if (host && state.settings.world === 'invented') lightsTimer = window.setTimeout(() => lightTowns(), 200); }
+
+// (Map Studio, D4034) The city lights being set: while their sheet is open, the globe shows the planet's night, in a look its star
+// lights, its land faintly seen; the night goes with the camera. Closed again, the hour and the look are as they were before,
+// where nothing of the lights was changed; else the night stays in view, to see them.
+/** The planet whose lights can be set here, and the way to them on the card (null: none is before the camera). */
+export function lightsHere(): { map: string; km: number; tell: (f: (t: TownLights) => void) => void } | null {
+  const v = view, p = lightsPlanet();
+  return v && p && { map: p.map, km: p.km, tell: lightsBy(v, p.body) };
+}
+const LAND_BY_NIGHT = 0.075, EARTH_KM = 6371;
+let lightsFrame = 0;
+lightsSeenBy(() => { window.cancelAnimationFrame(lightsFrame); lightsFrame = window.requestAnimationFrame(() => lightTowns()); });
+let day: { map: string; time: number; speed: number; mapLook: GlobeSettings['mapLook'] | null; set: number; lights: string } | null = null;
+const lightsKept = (map: string): string => JSON.stringify(lightsOf(store.world?.get('map_space', map)));
+/** The clock set to an hour when it is night under the camera, where it is not. */
+function nightHere(): void {
+  if (!view || !day) return;
+  const at = view.hourFor(Math.floor(state.settings.time / DAY_MS) * DAY_MS, true);
+  if (at !== null) { setGlobe({ time: at }); day.set = at; }
+}
+/** Seen from far out, with none of its lights before the camera: the planet is turned to the greatest of them, at its night. Close in, where the user is at work on a place, the camera stays. */
+function towardsLights(map: string): boolean {
+  const v = view!, space = store.world?.get('map_space', map), up = Math.hypot(...v.view.pos) - EARTH_KM;
+  if (!space || up < 0.7 * EARTH_KM) return false;
+  const places = litPlaces(space), [at, W, H] = v.projectorNow();
+  if (places.some((p) => { const q = at(p.lon, p.lat); return !!q && q[2] > 0 && q[0] > 0.05 * W && q[0] < 0.95 * W && q[1] > 0.05 * H && q[1] < 0.95 * H; })) return false;
+  const to = v.nightOver(places);
+  if (!to) return false;
+  if (to.time !== null) { setGlobe({ time: to.time }); day!.set = to.time; }
+  void loadApi().then((A) => { if (view === v) v.goTo(A.overPlace(to.lon, to.lat, up, 0, -90)); });
+  return true;
+}
+export function setLighting(on: boolean): void {
+  const p = on ? lightsPlanet() : null;
+  if (on && p && view && !day) {
+    const { time, speed, mapLook } = state.settings, lamp = !inSpace() && lampLit(mapLook);
+    if (view.stands) view.leaveGround(true);
+    day = { map: p.map, time, speed, mapLook: lamp ? mapLook : null, set: time, lights: lightsKept(p.map) };
+    if (speed) setGlobe({ speed: 0 });
+    if (lamp) forNow({ mapLook: 'photo' });
+    // (Where it never is night, a world that always turns the same side to its star: round to its night side.)
+    if (!towardsLights(p.map)) { nightHere(); if (view.sunHigh() > -8) view.goToPreset('night'); }
+    view.seeNightLand(LAND_BY_NIGHT);
+    set({ lights: { ...state.lights, open: true } });
+    lightTowns();
+  } else if (!on && day) {
+    const was = day, same = was.map === store.spaceId || !!state.system;
+    day = null;
+    view?.seeNightLand(0);
+    set({ lights: { ...state.lights, open: false, waits: false } });
+    if (!same || lightsKept(was.map) !== was.lights) return;
+    if (was.mapLook && was.map === store.spaceId && state.settings.mapLook === 'photo') forNow({ mapLook: was.mapLook });
+    if (state.settings.time === was.set && !state.settings.speed) setGlobe({ time: was.time, speed: was.speed });
+  }
+}
+/** The night side with its lights: over the greatest of them that has its night now, else over the greatest, at its night. */
+export function goToLights(): void {
+  const p = lightsPlanet(), space = p && store.world?.get('map_space', p.map);
+  if (!view || !space) return;
+  const v = view, to = v.nightOver(litPlaces(space));
+  if (!inSpace() && lampLit(state.settings.mapLook)) setGlobe({ mapLook: 'photo' });
+  if (!to) { v.goToPreset('night'); return; }
+  if (to.time !== null) setGlobeTime(to.time);
+  void loadApi().then((A) => { if (view === v) v.goTo(A.overPlace(to.lon, to.lat, 5200, 0, -90)); });
+}
 
 /** A quick planet's first colours, and since when they are there (its climate's are on their way, for so long at most, ms). */
 let firstColours: { key: string; at: number } | null = null, colourTimer = 0;

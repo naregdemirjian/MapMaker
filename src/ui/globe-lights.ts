@@ -9,7 +9,7 @@ import { planetOf, simOf } from '../world-model/world-settings.ts';
 import { entityStyle } from '../domain/commands.ts';
 import { placeMetaOf } from '../domain/places.ts';
 import { cityImportance, UNRATED_CITY } from '../render-engine/label-style.ts';
-import { lightsOf, peopleOf, PeoplePicture, PEOPLE_H, PEOPLE_W, type CityLights, type OwnPlace } from '../domain/city-lights.ts';
+import { cleanLights, lightsOf, peopleOf, PeoplePicture, PEOPLE_H, PEOPLE_W, setLights, type CityLights, type LightStroke, type OwnPlace } from '../domain/city-lights.ts';
 import { SETTLE_KM, TILES, type SettleLand, type Settled } from '../terrain/settle.ts';
 import type { SettleAsk, SettleSaid } from '../terrain/settle-worker.ts';
 import { riversReady, runsRivers } from '../terrain/river-cache.ts';
@@ -30,6 +30,33 @@ export function citiesOn(spaceId: string, t: Instant = store.time): OwnPlace[] {
     out.push({ lon: c.lon, lat: c.lat, people: typeof rated !== 'number' && meta ? Math.max(500, meta.population) : peopleOf(cityImportance(meta, rated) ?? UNRATED_CITY) });
   }
   return out;
+}
+
+/** Where a map's planet has its lights, each place with its weight (by how many live there): its cities, the places set, the middles of what was painted. */
+export function litPlaces(space: MapSpaceRow): Array<{ lon: number; lat: number; weight: number }> {
+  const l = lightsOf(space), own = [...(l.cities ? citiesOn(space.id) : []), ...l.places.map(([lon, lat, people]) => ({ lon, lat, people }))];
+  return [...own.map((c) => ({ lon: c.lon, lat: c.lat, weight: c.people })), ...l.people.filter((s) => s.v > 0.1).map((s) => { const k = 2 * Math.floor(s.p.length / 4); return { lon: s.p[k], lat: s.p[k + 1], weight: 1600 * s.v * s.v * Math.min(s.r, 600) ** 2 * 0.3 }; })];
+}
+
+// ---------------------------------------------------------------- a change on its way (D4034)
+/** (A slider or a colour in the hand: seen at once, kept as one step of Undo when it is let go, as the globe's look is, globe-looks.ts.) */
+let trying: { project: string | null; map: string; change: Partial<CityLights>; label: string } | null = null, timer = 0, heard = false, seen: () => void = () => {};
+/** Who draws the lights anew while something of them is being changed. */
+export const lightsSeenBy = (f: () => void): void => { seen = f; };
+/** A map's lights as they are being changed, where they are. */
+export const lightsAsTried = (space: MapSpaceRow): CityLights => (trying?.map === space.id ? cleanLights({ ...lightsOf(space), ...trying.change }) : lightsOf(space));
+export function tryLights(map: string, change: Partial<CityLights>, label: string): void {
+  if (trying && (trying.map !== map || trying.label !== label)) keepLights();
+  trying = { project: store.projectId, map, change: { ...trying?.change, ...change }, label };
+  window.clearTimeout(timer);
+  timer = window.setTimeout(keepLights, 1500);
+  if (!heard) { heard = true; window.addEventListener('change', keepLights); }
+  store.notify(); seen();
+}
+export function keepLights(): void {
+  const t = trying;
+  window.clearTimeout(timer); window.removeEventListener('change', keepLights); heard = false; trying = null;
+  if (t && t.project === store.projectId && store.world?.get('map_space', t.map)) store.execute((w) => setLights(w, t.map, t.change, t.label));
 }
 
 // ---------------------------------------------------------------- the land
@@ -115,17 +142,23 @@ function peopleOn(map: string, km: number, l: CityLights): Peopled {
 
 /** What each planet's lights on the card were last told. */
 const told = new WeakMap<TownLights, { own: string; people: string; towns: Settled | null }>();
+/** What the card holds of the people, in a word. */
+const heldKey = (p: Peopled): string => `${p.strokes.length}|${p.strokes[p.strokes.length - 1] ?? ''}|${p.round}`;
+type Tell = (f: (t: TownLights) => void) => void;
 let job = 0;
 
 /**
- * The lights of a planet on the globe brought up to date with the project: cheap where nothing changed. `tell`: the way to its lights
- * on the card (null: that planet is no longer there); `made`: its pictures, where they were just made.
+ * The lights of a planet on the globe brought up to date with the project: cheap where nothing changed. `has`: whether that planet
+ * is still there; `tell`: the way to its lights on the card; `made`: its pictures, where they were just made; `open`: its lights are being
+ * set, so that its towns are wanted before anyone lives there; `waits`: told whether they are still being worked out.
  */
-export async function refreshLights(o: { map: string; now: InventedNow & { ready: true }; made?: InventedPictures | null; has: () => boolean; tell: (f: (t: TownLights) => void) => void }): Promise<void> {
+export async function refreshLights(o: { map: string; now: InventedNow & { ready: true }; made?: InventedPictures | null; has: () => boolean; tell: Tell; open?: boolean; waits?: (on: boolean) => void }): Promise<void> {
   const space = store.world?.get('map_space', o.map), mine = ++job, on = () => mine === job && o.has();
   if (!space) return;
-  const l = lightsOf(space), cities = l.cities ? citiesOn(o.map) : [], lit = cities.length || l.places.length || l.people.length, colour = l.colour;
-  if (!lit) { if (o.has()) o.tell((t) => { if (told.has(t)) { t.setOwn(null); t.settled = false; told.delete(t); } }); return; }
+  // (A stroke is being made: its end brings all of it up to date.)
+  if (stroke) return;
+  const l = lightsAsTried(space), cities = l.cities ? citiesOn(o.map) : [], lit = cities.length || l.places.length || l.people.length, colour = l.colour;
+  if (!lit && !o.open) { if (o.has()) o.tell((t) => { if (told.has(t)) { t.setOwn(null); t.settled = false; told.delete(t); } }); return; }
   const land = await landOf(o.now, o.made ?? null);
   if (!on()) return;
   const own = [...cities, ...l.places.map(([lon, lat, people]) => ({ lon, lat, people }))], ownKey = JSON.stringify([own, colour]), p = peopleOn(o.map, land.km, l);
@@ -133,7 +166,7 @@ export async function refreshLights(o: { map: string; now: InventedNow & { ready
     const roundKey = JSON.stringify([cities, l.around, p.ways.key]);
     if (p.round !== roundKey) { p.picture.setRound(cities, l.around, p.ways.lines); p.round = roundKey; }
     o.tell((t) => {
-      const was = told.get(t) ?? { own: '', people: '', towns: null }, peopleKey = `${p.strokes.length}|${p.strokes[p.strokes.length - 1] ?? ''}|${roundKey}`;
+      const was = told.get(t) ?? { own: '', people: '', towns: null }, peopleKey = heldKey(p);
       if (was.own !== ownKey) {
         const at = new Float32Array(3 * own.length), people = new Float32Array(own.length), afloat = new Uint8Array(own.length);
         own.forEach((c, k) => { const a = (c.lat * Math.PI) / 180, b = (c.lon * Math.PI) / 180; at.set([Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)], 3 * k); people[k] = c.people; afloat[k] = onWater(land, c.lon, c.lat) ? 1 : 0; });
@@ -146,9 +179,13 @@ export async function refreshLights(o: { map: string; now: InventedNow & { ready
     });
   };
   lay();
-  if (!(p.picture.painted || p.picture.round)) return;
+  if (!(p.picture.painted || p.picture.round || o.open)) return;
+  if (!land.there) o.waits?.(true);
   const there = land.there ?? await settledOf(land, space);
-  if (!there || !on()) return;
+  // (Not to be had yet: its rivers follow the rain, still being reckoned; the store tells when it is there.)
+  if (!on()) return;
+  if (!there) { if (land.settled) o.waits?.(false); return; }
+  o.waits?.(false);
   // The ways between the user's own cities, along the land's roads.
   const wayKey = l.around > 0 && cities.length > 1 ? `${land.key}|${JSON.stringify(cities.map((c) => [c.lon, c.lat]))}` : '';
   if (p.ways.key !== wayKey) {
@@ -163,5 +200,36 @@ export async function refreshLights(o: { map: string; now: InventedNow & { ready
   }
   lay();
 }
+// ---------------------------------------------------------------- the brush, as it paints (D4034)
+/** The stroke being made on a planet, and the way to its lights on the card. */
+let stroke: { p: Peopled; tell: Tell } | null = null;
+/** A stroke begun on a map's planet, its radius (km) and how many people it says as they are kept (false: its people are not laid yet). */
+export function strokeBegins(map: string, tell: Tell, r: number, v: number): boolean {
+  const p = peopled.find((x) => x.map === map);
+  if (!p) return false;
+  p.picture.begin(Math.round(r), Math.round(v * 100) / 100);
+  stroke = { p, tell };
+  return true;
+}
+/** ...carried on: every town follows at once. */
+export function strokeGoes(lon: number, lat: number): void {
+  if (!stroke) return;
+  const { p, tell } = stroke, rows = p.picture.to(Math.round(lon * 100) / 100, Math.round(lat * 100) / 100);
+  if (rows) tell((t) => t.setPeople(PEOPLE_W, PEOPLE_H, p.picture.bytes, rows, p.picture.painted || p.picture.round));
+}
+/** ...and ended: `keep` writes it into the project (not called where it touched nothing). */
+export function strokeEnds(keep: (s: LightStroke) => void): void {
+  if (!stroke) return;
+  const { p, tell } = stroke, s = p.picture.end();
+  stroke = null;
+  if (!s) return;
+  try { keep(s); } finally {
+    // (It lies on the picture already; where the project did not take it, all is laid anew.)
+    const keys = lightsOf(store.world?.get('map_space', p.map)).people.map(strokeKey), took = keys.length === p.strokes.length + 1 && keys[keys.length - 1] === strokeKey(s);
+    p.strokes = took ? keys : ['?'];
+    if (took) tell((t) => { const was = told.get(t); if (was) told.set(t, { ...was, people: heldKey(p) }); });
+  }
+}
+
 /** The lights of the planet the camera is at, by the view that shows it. */
-export const lightsBy = (v: GlobeView, body: number | null): ((f: (t: TownLights) => void) => void) => (f) => { if (body === null) v.townLights(f); else v.of(body, () => v.townLights(f)); };
+export const lightsBy = (v: GlobeView, body: number | null): Tell => (f) => { if (body === null) v.townLights(f); else v.of(body, () => v.townLights(f)); };

@@ -36,7 +36,7 @@ export interface Look {
   albedoGain: number; saturation: number; ovMode: number; ovOpacity: number; starGain: number; coronaGain: number;
   fill: number; cloudCover: number; eclSky: number; seed: number; sea: number; ice: number; moist: number; bands: number; glow: number;
   /** The colour of the night's lights; (Map Studio, D4033) and of the bright middles of an invented planet's towns. */
-  lightTint: Vec3; lightHeart?: Vec3; oceanTint: Vec4; landTint: Vec4; airglow: Vec3; palette: Vec3[];
+  lightTint: Vec3; lightHeart?: Vec3; /** ...and how far its land is seen by night, while its lights are being set (0: not). */ landSeen?: number; oceanTint: Vec4; landTint: Vec4; airglow: Vec3; palette: Vec3[];
   /** (D1200: `shadeOnly`: their shadow and light on the world alone, for its own small picture: they are drawn with its ball.) */
   ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean; shadeOnly?: boolean } | null;
   /** (D448) How much of the stars as points shows (1 all): far out they give way to the nearby stars drawn where they are. */
@@ -1059,7 +1059,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       ['u_bands', L.bands], ['u_glow', L.glow], ['u_eclSky', L.eclSky],
     ];
     for (const [k, v] of ones) gl.uniform1f(u(k), v);
-    gl.uniform3fv(u('u_lightTint'), L.lightTint); gl.uniform3fv(u('u_lightHeart'), L.lightHeart ?? L.lightTint); gl.uniform4fv(u('u_oceanTint'), L.oceanTint); gl.uniform4fv(u('u_landTint'), L.landTint);
+    gl.uniform3fv(u('u_lightTint'), L.lightTint); gl.uniform3fv(u('u_lightHeart'), L.lightHeart ?? L.lightTint); gl.uniform1f(u('u_landSeen'), L.landSeen ?? 0); gl.uniform4fv(u('u_oceanTint'), L.oceanTint); gl.uniform4fv(u('u_landTint'), L.landTint);
     gl.uniform1i(u('u_ovMode'), L.ovMode);
     for (let i = 0; i < 7; i++) gl.uniform3fv(u(`u_c${i}`), L.palette[i] ?? [0.5, 0.5, 0.5]);
     gl.uniform4fv(u('u_ring'), L.ring ? [L.ring.inner, L.ring.outer, L.ring.opacity, L.ring.shadeOnly ? 2 : 1] : [0, 0, 0, 0]);

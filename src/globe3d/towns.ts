@@ -41,10 +41,10 @@ vec3 rayOf(vec2 p) { vec2 ndc = (p - 0.5 * u_res) / (0.5 * u_res.x); return norm
 // Whether a ray meets the planet at all.
 bool meets(vec3 rd) { float b = dot(u_pC, rd); return b > 0.0 && dot(u_pC, u_pC) - b * b < u_Rg * u_Rg; }`;
 const PEOPLE = `
-uniform sampler2D u_people;   // red: people painted here, green: those round the user's own cities (roots, of ${PEOPLE_MOST} a km2), blue: how close such a city is
+uniform sampler2D u_people;   // red: people painted here, green: those round the user's own cities (roots, of ${PEOPLE_MOST} a km2), blue: how close such a city is, alpha: how far it was rubbed out
 vec3 peopleAt(vec3 b) {
-  vec3 t = textureLod(u_people, vec2(atan(b.y, b.x) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(b.z, -1.0, 1.0)) / PI), 0.0).rgb;
-  return vec3(t.rg * t.rg * ${PEOPLE_MOST.toFixed(1)}, t.b);
+  vec4 t = textureLod(u_people, vec2(atan(b.y, b.x) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(b.z, -1.0, 1.0)) / PI), 0.0);
+  return vec3(t.rg * t.rg * ${PEOPLE_MOST.toFixed(1)} * (1.0 - t.a), t.b);
 }
 float lotOf(vec3 b, float k) { return fract(sin(dot(b, vec3(127.1, 311.7, 74.7)) * 3.1 + k * 17.3) * 43758.5453); }`;
 
@@ -62,10 +62,11 @@ uniform float u_great;                 // 1: a level of great cities
 uniform vec4 u_day;                    // the way to the star, on the world's axes; w 1: towns in broad day are left out
 flat out vec3 v_x, v_n, v_e, v_s;      // the town from the eye (km), the way up there, and its own two axes along the ground
 flat out vec4 v_town;                  // its radius (km), its light, how white that is, which picture it wears
-flat out vec4 v_round;                 // the settled land round it: its radius (km), its light; its glow in the air; 1: over water too
+flat out vec4 v_round;                 // the settled land round it: its radius (km), its villages' light; its glow in the air; 1: over water too
 flat out vec4 v_at;                    // where it is in the picture (dots); how far it is drawn as its streets (0: a spot of light)
 flat out vec4 v_spot;                  // as a spot: how wide along and across (dots), which way the planet's middle lies
-flat out vec2 v_lod, v_lit;            // how far down its pictures are read; the light of its spot, of the land round it as a spot
+flat out vec2 v_lod;                   // how far down its pictures are read
+flat out vec3 v_lit;                   // the light of its spot; of the land round it as a spot; how far town runs into town there
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; }
 void main() {
   vec3 b = normalize(a_dir), n = b * u_pFrame, x = u_pC + u_Rg * n;
@@ -85,11 +86,12 @@ void main() {
   // How wide it looks, never less than most of a dot: a town smaller than that shines the fainter, if less so than it truly would (as in the Earth's own night picture).
   float rho = r / km, wide = max(rho, 0.78), tall = max(rho * c, 0.78), spot = light * pow(min(rho / 0.78, 1.0), 1.15) * pow(min(rho * c / 0.78, 1.0), 0.35);
   // The settled land round it, where many live: villages and farms between the towns.
-  float all = D.r + D.g, crowd = u_own > 0.5 || u_cell > 50.0 ? 0.0 : 0.085 * pow(max(all - 90.0, 0.0) / 500.0, 0.9) * min(a_mass / (0.2 * u_cell * u_cell), 1.8), Rr = u_cell * 0.72, rr = Rr / km;
-  float wideR = max(rr, 0.78), round1 = crowd * min(rr / 0.78, 1.0);
+  float all = u_own > 0.5 || u_cell > 50.0 ? 0.0 : D.r + D.g, some = min(a_mass / (0.2 * u_cell * u_cell), 1.6), Rr = u_cell * 0.72, rr = Rr / km;
+  float crowd = 0.085 * pow(min(max(all - 90.0, 0.0) / 500.0, 1.0), 0.9) * some, dense = smoothstep(420.0, 1500.0, all) * some;
+  float wideR = max(rr, 0.78), round1 = (0.03 * crowd + 0.2 * dense) * min(rr / 0.78, 1.0);
   if (max(spot, round1) < 0.003) { gone(); return; }
-  float streets = smoothstep(3.0, 7.0, rho * u_pix), lanes = smoothstep(5.0, 11.0, rr * u_pix);
-  float half1 = max(mix(2.4 * wide, ${REACH.toFixed(1)} * rho, step(0.001, streets)), crowd > 0.003 ? mix(1.9 * wideR, 1.05 * rr, step(0.999, lanes)) : 0.0) * u_pix + 1.0;
+  float streets = smoothstep(3.0, 7.0, rho * u_pix), lanes = smoothstep(3.0, 7.0, rr * u_pix);
+  float half1 = max(mix(2.4 * wide, ${REACH.toFixed(1)} * rho, step(0.001, streets)), crowd + dense > 0.003 ? mix(1.9 * wideR, 1.05 * rr, step(0.999, lanes)) : 0.0) * u_pix + 1.0;
   vec2 at = (vec2(dot(x, u_right), dot(x, u_up)) / (z * u_tanHalf)) * 0.5 * u_res.x + 0.5 * u_res;
 #ifdef QUADS
   if (2.0 * half1 <= u_most) { gone(); return; }
@@ -110,21 +112,43 @@ void main() {
   v_spot = vec4(wide * u_pix, tall * u_pix, length(in1) > 1e-4 ? normalize(in1) : vec2(0.0, 1.0));
   // (Their pictures: ${'512'} dots across what they reach over.)
   v_lod = max(vec2(log2(512.0 * km / u_pix / (${(2 * REACH).toFixed(1)} * r)), log2(512.0 * km / u_pix / (2.1 * Rr))), 0.0);
-  v_lit = vec2(spot, round1);
+  v_lit = vec3(spot, round1, dense);
 }`;
 
 const TOWN_FS = `#version 300 es
 precision highp float;
 ${EYE}
-uniform sampler2D u_city;              // eight pictures of settled land as seen by night: six towns, two of villages (red: light, green: how much of it is white)
+uniform sampler2D u_city;              // eight pictures of settled land as seen by night: six towns, villages, suburbs (red: light, green: how much of it is white)
 flat in vec3 v_x, v_n, v_e, v_s;
 flat in vec4 v_town, v_round, v_at, v_spot;
-flat in vec2 v_lod, v_lit;
+flat in vec2 v_lod; flat in vec3 v_lit;
+uniform float u_px;                    // km to a dot of this picture, at the place nearest the eye
 out vec4 o;                            // red: light that lies on land, green: the white in it; blue, alpha: the same of light that is seen over water too
 vec2 tile(float k, vec2 p, float lod) {
   float keep = exp2(min(lod, 7.0)) / 512.0;
   vec2 uv = clamp(p * 0.5 + 0.5, vec2(keep), vec2(1.0 - keep));
   return textureLod(u_city, (vec2(mod(k, 4.0), floor(k * 0.25)) + uv) * vec2(0.25, 0.5), lod).rg;
+}
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n2(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+// The streets themselves where the eye is near: quarters, each with its own way of them; some laid out by rule, some grown;
+// avenues, lanes between, each stretch lit by its own number; about one on the whole. (p: km; px: km to a dot.)
+float streetsOf(vec2 p, float px) {
+  vec2 bent = p + 0.5 * vec2(n2(p * 0.55 + 3.0), n2(p * 0.55 + 23.0)), c = bent / 1.9, i0 = floor(c), id = i0; float best = 9.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 q = i0 + vec2(i, j), s = q + vec2(h2(q), h2(q + 71.3)) - c; float d = dot(s, s); if (d < best) { best = d; id = q; } }
+  float t = h2(id + 3.0) * 0.5 * PI, lane = 0.11 + 0.07 * h2(id + 5.0), sum = 0.0;
+  vec2 g = mat2(cos(t), -sin(t), sin(t), cos(t)) * bent + step(0.45, h2(id + 7.0)) * 0.16 * vec2(n2(p * 3.1 + 5.0), n2(p * 3.1 + 25.0));
+  for (int o = 0; o < 2; o++) {
+    float s = o == 0 ? 5.0 * lane : lane, w = max(o == 0 ? 0.026 : 0.011, 0.75 * px) / s;
+    vec2 u = g / (s * vec2(1.0, 1.7)) + (o == 0 ? 0.0 : 0.5), a = 0.5 - abs(fract(u) - 0.5), on = floor(u + 0.5), in1 = floor(u); a.y *= 1.7;
+    // (Each stretch between two crossings by its own number: some streets hardly lit.)
+    vec2 l = vec2(exp(-a.x * a.x / (w * w)) * (o == 0 ? 0.7 + 0.6 * h2(vec2(on.x, 3.0) + id) : 1.9 * pow(h2(vec2(on.x, in1.y) + id * 7.0), 1.1)),
+                  exp(-a.y * a.y / (w * w)) * (o == 0 ? 0.7 + 0.6 * h2(vec2(9.0, on.y) + id) : 1.9 * pow(h2(vec2(in1.x, on.y) + id * 11.0), 1.1)));
+    // (And lamp by lamp, from very near.)
+    if (px < 0.012) l *= mix(vec2(1.0), 0.25 + 2.6 * exp(-pow(abs(fract(g.yx / 0.034) - 0.5) / 0.2, vec2(2.0))), 1.0 - smoothstep(0.004, 0.012, px));
+    sum += (o == 0 ? 0.36 : 0.46) * mix(1.0, max(l.x, l.y) / (1.7725 * w * 1.588), 1.0 - smoothstep(0.2, 0.42, w));
+  }
+  return 0.18 * (0.4 + 1.2 * n2(p * 9.0)) + sum;
 }
 void main() {
   vec3 rd = rayOf(gl_FragCoord.xy);
@@ -140,16 +164,28 @@ void main() {
     vec2 p = vec2(dot(g, v_e), dot(g, v_s));
     if (v_at.z > 0.0) {
       vec2 u = p / (${REACH.toFixed(1)} * v_town.x);
-      if (max(abs(u.x), abs(u.y)) < 1.0) { vec2 t = tile(v_town.w, u, v_lod.x) * v_town.y * v_at.z * 2.6; light += t.r; white += t.g * clamp(0.35 + v_town.z, 0.0, 1.0); }
+      if (max(abs(u.x), abs(u.y)) < 1.0) { vec2 t = tile(v_town.w, u, v_lod.x) * v_town.y * v_at.z * 2.6;
+        // (Nearer than its picture is fine: its streets one by one.)
+        float fine = smoothstep(0.9, 2.4, v_town.x * ${(2 * REACH / 512).toFixed(6)} / u_px);
+        if (fine > 0.0 && t.r > 0.002) t *= mix(1.0, streetsOf(p, u_px), fine);
+        light += t.r; white += t.g * clamp(0.35 + v_town.z, 0.0, 1.0); }
       float a = length(p) / v_town.x;
       glow = v_round.z * exp(-0.55 * a * a) * v_at.z;
     }
-    if (v_at.w > 0.0 && v_round.y > 0.0) {
+    if (v_at.w > 0.0 && v_round.y + v_lit.z > 0.0) {
       vec2 u = p / (1.05 * v_round.x);
-      if (max(abs(u.x), abs(u.y)) < 1.0) light += tile(6.0 + mod(v_town.w, 2.0), u, v_lod.y).r * v_round.y * v_at.w * 3.2;
+      if (max(abs(u.x), abs(u.y)) < 1.0) {
+        light += tile(6.0, u, v_lod.y).r * v_round.y * v_at.w * 3.2;
+        if (v_lit.z > 0.002) {
+          vec2 t = tile(7.0, u, v_lod.y) * v_lit.z * v_at.w * 2.6; float fine = smoothstep(0.9, 2.4, v_round.x * ${(2.1 / 512).toFixed(6)} / u_px);
+          if (fine > 0.0 && t.r > 0.002) t *= mix(1.0, streetsOf(p, u_px), fine);
+          light += t.r; white += t.g;
+        }
+      }
     }
   }
-  white = max(white, 0.0);
+  // (The nearer, the less light is let in, as a photographer would: else the streets drown in it.)
+  float eye = mix(0.2, 1.0, smoothstep(-4.4, -1.2, log(u_px))); light *= eye; white = max(white * eye, 0.0); glow *= eye;
   o = v_round.w > 0.5 ? vec4(0.0, 0.0, light + glow, white) : vec4(light, white, glow, 0.0);
 }`;
 
@@ -175,7 +211,7 @@ void main() {
   if (min(za, zb) < 0.02 || max(ca, cb) < 0.01 || (u_day.w > 0.5 && min(dot(na, u_day.xyz), dot(nb, u_day.xyz)) > 0.06)) { gone(); return; }
   vec3 Da = peopleAt(a), Db = peopleAt(b);
   float la = litBy(Da.r + Da.g), lb = litBy(Db.r + Db.g), l = min(la, lb);
-  float km = 0.5 * (za + zb) * 2.0 * u_tanHalf / u_res.x * u_pix, w = u_wide / km, thin = min(u_road.y / km, 1.0);
+  float km = 0.5 * (za + zb) * 2.0 * u_tanHalf / u_res.x * u_pix, w = u_wide * clamp(km / 0.07, 0.2, 1.0) / km, thin = min(u_road.y / km, 1.0);
   la = mix(la, l, 0.7) * u_road.x * pow(thin, 0.62); lb = mix(lb, l, 0.7) * u_road.x * pow(thin, 0.62);
   if (max(la, lb) < 0.0025) { gone(); return; }
   vec2 pa = (vec2(dot(xa, u_right), dot(xa, u_up)) / (za * u_tanHalf)) * 0.5 * u_res.x + 0.5 * u_res, pb = (vec2(dot(xb, u_right), dot(xb, u_up)) / (zb * u_tanHalf)) * 0.5 * u_res.x + 0.5 * u_res;
@@ -206,7 +242,8 @@ void main() {
   float l = mix(v_r.x, v_r.y, s) * exp(-1.4 * d * d) * exp(-over * 400.0);
   // (Hamlets and crossings strung along it, as far as they can be told apart.)
   float b = beads(v_p.x / 5.5) * 0.65 + beads(v_p.x / 1.9 + 7.0) * 0.35;
-  l *= mix(1.0, 0.45 + 2.6 * smoothstep(0.52, 0.86, b), 1.0 - smoothstep(1.2, 5.0, v_b.w));
+  l *= mix(1.0, 0.4 + 2.6 * smoothstep(0.52, 0.86, b), 1.0 - smoothstep(1.2, 5.0, v_b.w));
+  l *= mix(1.0, 0.3 + 1.7 * smoothstep(0.35, 0.8, beads(v_p.x / 0.42 + 3.0)), 1.0 - smoothstep(0.12, 0.4, v_b.w));
   o = vec4(l, 0.0, 0.0, 0.0);
 }`;
 
@@ -222,7 +259,7 @@ void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Positio
 /**
  * Settled land as it is seen by night, drawn once into a picture that all towns wear, each turned its own way: four great
  * cities (a bright middle, main roads out of it, a ring road, quarters each with its own streets, dark parks, a river, suburbs
- * that break up toward their edge and small places round them), two towns, and two stretches of villages.
+ * that break up toward their edge and small places round them), two towns, a stretch of villages, and one where town runs into town.
  */
 const CITY_FS = `#version 300 es
 precision highp float;
@@ -251,7 +288,7 @@ vec2 city(vec2 p, float k) {
   for (int i = 0; i < 8; i++) {
     if (float(i) >= n) break;
     float f = float(i), a = 2.0 * PI * (f + 0.8 * (h1(k * 1.9 + f * 1.7) - 0.5)) / n + 0.5 * (fbm(vec2(r * 1.7 + f * 3.0, k)) - 0.5), d = mod(th - a + 3.0 * PI, 2.0 * PI) - PI;
-    float side = r * sin(d), on = smoothstep(0.0, 0.25, cos(d)), far = 0.75 + 0.9 * h1(k * 1.3 + f * 2.9);
+    float side = r * sin(d), on = smoothstep(0.0, 0.25, cos(d)), far = 0.6 + 0.6 * h1(k * 1.3 + f * 2.9);
     roads = max(roads, on * (0.5 + 0.5 * h1(f + k * 9.0)) * exp(-side * side / 0.00018) * exp(-pow(r / far, 2.0)));
     arms = max(arms, on * exp(-pow(side / (0.09 + 0.05 * r), 2.0)) * exp(-pow(r / (1.25 * far), 2.4)));
   }
@@ -270,7 +307,7 @@ vec2 city(vec2 p, float k) {
   vec2 st = streets(p, 0.052, 4.2, k);
   float heart = exp(-pow(r / 0.17, 2.0)), inner = exp(-pow(r / 0.42, 1.5));
   float light = built * parks * river * st.x * (0.34 + 0.85 * inner) * (0.55 + 0.9 * land) + 0.4 * works * river * (0.4 + 0.9 * st.x);
-  light += roads * (0.42 + 0.45 * inner) + ring * 0.42 * (0.35 + 0.65 * built) + heart * river * (0.55 + 0.4 * st.x);
+  light += roads * (0.42 + 0.45 * inner) * (0.1 + 0.9 * built) + ring * 0.42 * (0.2 + 0.8 * built) + heart * river * (0.55 + 0.4 * st.x);
   light *= smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.8).toFixed(1)}, r0);
   return vec2(light, light * clamp(0.9 * heart + 0.35 * inner + 0.35 * works + 0.5 * (st.y - 0.55), 0.0, 1.0));
 }
@@ -281,13 +318,13 @@ vec2 town(vec2 p, float k) {
   for (int i = 0; i < 3; i++) {
     float f = float(i), a = PI * (f + 0.7 * h1(k + f)) / 3.0; vec2 d = vec2(cos(a), sin(a)), q = p + 0.3 * (vec2(noise(p * 1.1 + f * 7.0), noise(p * 1.1 + f * 9.0 + 5.0)) - 0.5);
     float side = dot(q, vec2(-d.y, d.x)) + 0.12 * (h1(f + k * 3.0) - 0.5), along = dot(q, d);
-    ways = max(ways, exp(-side * side / 0.00014) * exp(-pow(abs(along) / (0.8 + 0.5 * h1(f * 3.0 + k)), 3.0)));
-    close1 += 0.4 * exp(-side * side / 0.012) * exp(-pow(abs(along) / 1.0, 3.0));
+    ways = max(ways, exp(-side * side / 0.00022) * exp(-pow(abs(along) / (0.5 + 0.35 * h1(f * 3.0 + k)), 3.0)));
+    close1 += 0.3 * exp(-side * side / 0.02) * exp(-pow(abs(along) / 0.95, 3.0));
   }
   for (int i = 0; i < 16; i++) { float f = float(i), a = 2.0 * PI * h1(f * 3.3 + k * 5.0), d = 0.8 + 1.9 * h1(f * 1.9 + k * 2.0), s = 0.035 + 0.07 * h1(f + k * 6.0); close1 += (0.3 + 0.4 * h1(f * 7.7 + k)) * exp(-pow(length(p - d * vec2(cos(a), sin(a))) / s, 2.0)); }
-  float land = fbm(p * 4.6 + k * 5.0), built = smoothstep(0.05, 0.4, close1 - 0.9 * (land - 0.25));
+  float land = fbm(p * 4.6 + k * 5.0), built = smoothstep(0.05, 0.42, close1 - 1.25 * (land - 0.28));
   vec2 st = streets(p, 0.11, 2.2, k);
-  float heart = exp(-pow(r / 0.24, 2.0)), light = built * st.x * (0.4 + 0.75 * exp(-1.6 * r)) * (0.6 + 0.8 * land) + 0.34 * ways + heart * (0.4 + 0.5 * st.x);
+  float heart = exp(-pow(r / 0.24, 2.0)), light = built * st.x * (0.4 + 0.75 * exp(-1.6 * r)) * (0.6 + 0.8 * land) + 0.34 * ways * built + heart * (0.4 + 0.5 * st.x);
   light *= smoothstep(${REACH.toFixed(1)}, ${(REACH * 0.8).toFixed(1)}, r0);
   return vec2(light, light * clamp(0.55 * heart + 0.4 * (st.y - 0.5), 0.0, 1.0));
 }
@@ -302,14 +339,21 @@ float villages(vec2 p, float k) {
     }
     f *= 1.8;
   }
-  float lane = 0.0;
-  for (int i = 0; i < 6; i++) { float t = PI * h1(k * 3.0 + float(i)), x = dot(p, vec2(cos(t), sin(t))) - 1.3 * (h1(k + float(i) * 5.0) - 0.5) + 0.34 * (fbm(p * 1.9 + float(i) * 3.0) - 0.5); lane += exp(-x * x / 0.00003) * smoothstep(0.35, 0.7, noise(p * 13.0 + float(i) * 7.0)); }
   float land = smoothstep(0.34, 0.6, fbm(p * 2.6 + k * 3.0));
-  return (s * 0.8 + 0.2 * lane) * (0.2 + land) * smoothstep(1.0, 0.3, length(p) + 0.5 * (fbm(p * 2.5 + k) - 0.5));
+  return s * 0.8 * (0.2 + land) * smoothstep(1.0, 0.3, length(p) + 0.5 * (fbm(p * 2.5 + k) - 0.5));
+}
+/** Land where town runs into town: quarters and works, fields and woods left dark between them, main roads through all of it. */
+vec2 suburbs(vec2 p, float k) {
+  float land = fbm(p * 3.1 + k * 3.0) + 0.5 * (fbm(p * 11.0 + k * 7.0) - 0.5), built = smoothstep(0.46, 0.60, land), ways = 0.0;
+  for (int i = 0; i < 7; i++) { float t = PI * (float(i) + h1(k * 3.0 + float(i))) / 7.0, x = dot(p, vec2(cos(t), sin(t))) - 1.2 * (h1(k + float(i) * 5.0) - 0.5) + 0.3 * (fbm(p * 1.9 + float(i) * 3.0) - 0.5); ways = max(ways, exp(-x * x / 0.00003) * (0.4 + 0.6 * h1(float(i) + k))); }
+  vec2 st = streets(p, 0.034, 6.5, k);
+  float light = built * st.x * (0.35 + 0.9 * smoothstep(0.5, 0.8, land)) + 0.4 * ways * (0.35 + 0.65 * built);
+  light *= smoothstep(1.0, 0.45, length(p) + 0.6 * (fbm(p * 2.5 + k) - 0.5));
+  return vec2(light, light * clamp(0.7 * (st.y - 0.45), 0.0, 1.0));
 }
 void main() {
   vec2 c = gl_FragCoord.xy / 512.0, t = floor(c), p = (c - t) * 2.0 - 1.0; float k = t.x + 4.0 * t.y;
-  vec2 l = k < 4.0 ? city(p * ${REACH.toFixed(1)}, k + 1.0) : k < 6.0 ? town(p * ${REACH.toFixed(1)}, k + 1.0) : vec2(villages(p, k), 0.0);
+  vec2 l = k < 4.0 ? city(p * ${REACH.toFixed(1)}, k + 1.0) : k < 6.0 ? town(p * ${REACH.toFixed(1)}, k + 1.0) : k < 7.0 ? vec2(villages(p, k), 0.0) : suburbs(p, k);
   o = vec4(clamp(l * 0.62, 0.0, 1.0), 0.0, 1.0);
 }`;
 /** The programs' texts, for the tests. */
@@ -318,7 +362,7 @@ export const TOWN_SHADERS = { town: [TOWN_VS, TOWN_FS], road: [ROAD_VS, ROAD_FS]
 // ---------------------------------------------------------------- the drawing
 interface Prog { p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null }
 /** The roads by their greatness (0: between great cities, to 3: between villages): their light, their width as they shine (km), from how many people a km² on they are lit, and in full; and how wide they are drawn (km). */
-const ROADS: ReadonlyArray<readonly [number, number, number, number, number]> = [[0.42, 0.35, 2, 90, 0.3], [0.34, 0.2, 5, 130, 0.24], [0.27, 0.1, 14, 190, 0.18], [0.2, 0.05, 30, 260, 0.14]];
+const ROADS: ReadonlyArray<readonly [number, number, number, number, number]> = [[0.42, 0.35, 2, 90, 0.2], [0.34, 0.2, 5, 130, 0.16], [0.27, 0.1, 14, 190, 0.13], [0.2, 0.05, 30, 260, 0.1]];
 
 /** One planet's lights on the card: its towns and roads, the places that shine by themselves, how many people live where. */
 export class TownLights {
@@ -387,7 +431,7 @@ export class TownLights {
     this.own = { ...this.points(TownLights.short(o.at, o.n), mass), n: o.n };
   }
 
-  /** How many people live where (a picture of the planet, four bytes a dot: painted, round the own cities, how close those are), or some rows of it anew. */
+  /** How many people live where (a picture of the planet, four bytes a dot: painted, round the own cities, how close those are, rubbed out), or some rows of it anew. */
   setPeople(w: number, h: number, bytes: Uint8Array, rows: readonly [number, number] | null = null, settled = true): void {
     const gl = this.gl;
     this.settled = settled;
@@ -436,6 +480,7 @@ export class TownLights {
       gl.uniform3fv(P.u('u_right'), f.camera.right); gl.uniform3fv(P.u('u_up'), f.camera.up); gl.uniform3fv(P.u('u_fwd'), f.camera.fwd); gl.uniform3fv(P.u('u_pC'), c);
       gl.uniformMatrix3fv(P.u('u_pFrame'), false, [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
       gl.uniform2f(P.u('u_res'), w, h); gl.uniform1f(P.u('u_tanHalf'), tan); gl.uniform1f(P.u('u_Rg'), Rg); gl.uniform1f(P.u('u_pix'), pix);
+      gl.uniform1f(P.u('u_px'), dotKm);
       gl.uniform4fv(P.u('u_day'), day); gl.uniform1i(P.u('u_people'), 0); gl.uniform1i(P.u('u_city'), 1);
     };
     // Where the planet stands, the stars behind it go.

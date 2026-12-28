@@ -9,7 +9,7 @@ import { Help } from './Help.tsx';
 import { GlobeShown } from './GlobeShown.tsx';
 import { EmptySystem, GlobeWorlds, hereIn, RoughLand, seenIn, WorldPick, WorldSelect } from './GlobeWorlds.tsx';
 import { eachRow, earthMap } from '../globe-system-state.ts';
-import { useGlobe, filmYear, filmEclipse, askGround, forgetSpot, leaveGround, showRings, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
+import { useGlobe, cityLightsOpened, goToLights, lightsHere, filmYear, filmEclipse, askGround, forgetSpot, leaveGround, showRings, standAt, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, plainWorld, lookOpened, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow, skyChoices, turnToWorld, flyToWorld, goToMeeting, seeMeetingFrom, forgetSky, earthsSystem, goToEarthsSystem } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
 import type { ReadyFilm } from '../../globe3d/system-films.ts';
@@ -29,6 +29,8 @@ import { globePicture } from '../plan/picture.ts';
 import { useGuiding } from '../plan/guide.ts';
 import { PlanOnMap } from '../plan/PlanOnMap.tsx';
 import { ChangeOnMap } from './ChangeOnMap.tsx';
+import { GlobeLightsHand, GlobeLightsPanel, LIGHT_HELP, useLightHand } from './GlobeLights.tsx';
+import { hasGround } from '../globe-paint.ts';
 import { BorderMoveBox, MovingStrip } from './BorderMoveBox.tsx';
 import { bordersClickable, clickBorder, drawBorderMoves, eventChosen, hoverBorder, type Globe as BorderGlobe } from '../border-move-ui.ts';
 import { useLitChange } from '../lit-change.ts';
@@ -85,7 +87,7 @@ const outAt = (sys: ReturnType<typeof useGlobe>['system']) => (sys && !sys.flyin
 const roundIt = (sys: ReturnType<typeof useGlobe>['system'], world: string) => (outAt(sys) ? `Round ${outAt(sys)!.name}` : wholeSeen(sys) ? 'Round the system' : sys && hereIn(sys)?.kind === 'star' ? 'Round the star' : world);
 
 const SHEET_KEY = 'mapmaker.globeSheet', HELP_KEY = 'mapmaker.globeHelpSeen';
-type Sheet = 'look' | 'films' | 'worlds';
+type Sheet = 'look' | 'films' | 'worlds' | 'lights';
 /** The sheet left open beside the globe. (D1170) A solar system's own globe has its own: the list of its worlds, until it is closed there. */
 const sheetKey = (system: boolean) => (system ? `${SHEET_KEY}.system` : SHEET_KEY);
 /** (D1256) How the camera is moved: round what is selected, or free. */
@@ -121,9 +123,13 @@ export function GlobePanel() {
   const sys = g.system, whole = globeScope(s.world?.get('map_space', spaceId)) === 'system';
   const [sheets, setSheets] = useState<Partial<Record<'planet' | 'system', Sheet | null>>>({}), left = sheets[whole ? 'system' : 'planet'];
   // (The list of worlds only where there is a system.)
-  const asked = left === undefined ? keptSheet(whole) : left, sheet = asked === 'worlds' && !sys ? null : asked;
+  const asked = left === undefined ? keptSheet(whole) : left;
+  // (Map Studio, D4034) The city lights of a planet of the user's own that has ground: their sheet, and while something of it is in the hand the globe is painted on.
+  const mine = s.world?.get('map_space', spaceId), canLight = !!lightsHere() || (g.scope === 'invented' && !!mine && hasGround(mine)), lit = useLightHand().tool !== null;
+  const sheet = (asked === 'worlds' && !sys) || (asked === 'lights' && !canLight) ? null : asked;
   // (D1202) Its look asked for from elsewhere (Find, the panel of a solar system of the user's own).
   useEffect(() => { if (g.lookAsked) { setSheet('look'); lookOpened(); } }, [g.lookAsked, whole]);
+  useEffect(() => { if (g.lights.asked) { setSheet('lights'); cityLightsOpened(); } }, [g.lights.asked, whole]);
   const setSheet = (v: Sheet | null) => { setSheets((x) => ({ ...x, [whole ? 'system' : 'planet']: v })); try { localStorage.setItem(sheetKey(whole), v ?? ''); } catch { /* storage may be unavailable */ } };
   useEffect(() => {
     const el = box.current!;
@@ -149,7 +155,7 @@ export function GlobePanel() {
   const out = lastOut(sys) ?? OUT[g.reach === 'moon' ? 'galaxy' : g.reach];
   // (D495) On the Timeline the globe is a quiet preview: what is over it, and its clock, wait behind one faint ☰.
   const quiet = mapCalm(s.pageNow(), false, s.onStarMap).quiet;
-  const moveHelp = st?.stands ? 'Drag to look around · scroll for a closer or a wider look · W A S D to walk, R back up · Space runs the clock' : moveWords(g, far ? out.scroll : null);
+  const moveHelp = lit ? LIGHT_HELP : st?.stands ? 'Drag to look around · scroll for a closer or a wider look · W A S D to walk, R back up · Space runs the clock' : moveWords(g, far ? out.scroll : null);
   const [helpFull] = useState(() => { try { const n = Number(localStorage.getItem(HELP_KEY)) || 0; localStorage.setItem(HELP_KEY, String(n + 1)); return n < 3; } catch { return true; } });
   const openAt = (e: React.MouseEvent<HTMLElement>, items: MenuItem[]) => { const r = e.currentTarget.getBoundingClientRect(); store.set({ menu: { x: r.left, y: r.bottom + 2, items } }); };
   const hud = <>
@@ -168,6 +174,7 @@ export function GlobePanel() {
                 ...(here && !worn ? [{ label: `The whole of ${here.name}`, run: () => flyToWorld(here.id), testId: 'globe-preset-photo' }] : presetsFor(g.settings.world, g.settings.world === 'invented' ? g.invented.name || 'your planet' : undefined, g.settings.world === 'invented' ? g.invented.air && g.settings.air : undefined)
                   // (D1204) Under a lamp there is no night, no Moon and no sunrise to go to.
                   .filter((p) => sunlit || !['night', 'moon', 'sun'].includes(p.id)).map((p): MenuItem => ({ label: p.name, run: () => goToPreset(p.id), testId: `globe-preset-${p.id}` }))),
+                ...(canLight && !away ? [{ label: 'Night side', run: goToLights, testId: 'globe-preset-night' }] : []),
                 // (D1204) Down on its ground, where it has any.
                 ...(st?.ground ? [{ label: st.stands ? 'Stand somewhere else…' : 'Stand on the ground…', run: askGround, testId: 'globe-preset-ground' }] : []),
                 ...(earth && sunlit ? ['divider' as const,
@@ -206,6 +213,7 @@ export function GlobePanel() {
           <div className="globe-hud globe-top-right">
             <div className="globe-presets globe-sheet-buttons plan-away">
               {sys && <button className={`small ${sheet === 'worlds' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'worlds' ? null : 'worlds')} title={`The worlds of ${sys.name}: fly to any of them`} data-testid="globe-open-worlds">Worlds</button>}
+              {canLight && <button className={`small ${sheet === 'lights' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'lights' ? null : 'lights')} title="Your planet at night: your cities shine by themselves; paint where else people live, or set single towns" data-testid="globe-open-lights">City lights</button>}
               <button className={`small ${sheet === 'look' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'look' ? null : 'look')} title="Rings, colours of sea, land and sky, clouds, air; light, camera and names" data-testid="globe-open-look">Globe look…</button>
               <button className={`small ${sheet === 'films' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'films' ? null : 'films')} title="Save pictures and films; drawing quality; speed test" data-testid="globe-open-films">Pictures and films</button>
               <GlobeShown />
@@ -222,6 +230,7 @@ export function GlobePanel() {
           <div className="globe-box" ref={box} style={own ? { left: room.left - across, top: room.top - down, right: 'auto', bottom: 'auto', width: own[0] + 2 * across, height: own[1] + 2 * down } : undefined} />
           {g.ready && <GlobePlan at={own ? { left: room.left - across, top: room.top - down } : { left: 0, top: 0 }} draws={!quiet} />}
           {g.ready && !quiet && <GlobeChange at={own ? { left: room.left - across, top: room.top - down } : { left: 0, top: 0 }} />}
+          {g.ready && !quiet && !plan && sheet === 'lights' && <GlobeLightsHand />}
           {g.ready && !quiet && !plan && <><GlobeBorders /><BorderMoveBox /><MovingStrip />{g.ground.spot && <GlobeSpot spot={g.ground.spot} />}</>}
           {quiet ? <QuietMenu title="The globe's own choices: what is shown, the camera, its look, pictures and films, its clock"><QuietViews />{hud}<GlobeTimePanel /></QuietMenu> : hud}
           {/* (D505, planets-1) A quiet globe shows the globe alone: no frame meter over it. */}
@@ -245,10 +254,10 @@ export function GlobePanel() {
         {sheet && (
           <aside className="globe-sheet plan-away" data-testid="globe-sheet">
             <div className="globe-sheet-head">
-              <b className="cut">{sheet === 'worlds' ? sys?.name ?? 'Worlds' : sheet === 'look' ? 'Globe look' : 'Pictures and films'}</b>
+              <b className="cut">{sheet === 'worlds' ? sys?.name ?? 'Worlds' : sheet === 'look' ? 'Globe look' : sheet === 'lights' ? 'City lights' : 'Pictures and films'}</b>
               <button className="small icon-only" onClick={() => setSheet(null)} aria-label="Close" title="Close" data-testid="globe-sheet-close"><Icon name="close" size={12} /></button>
             </div>
-            <div className="globe-sheet-body" key={sheet}>{sheet === 'worlds' ? <GlobeWorlds /> : sheet === 'look' ? <GlobeLookPanel /> : <GlobeSpeedPanel />}</div>
+            <div className="globe-sheet-body" key={sheet}>{sheet === 'worlds' ? <GlobeWorlds /> : sheet === 'look' ? <GlobeLookPanel /> : sheet === 'lights' ? <GlobeLightsPanel /> : <GlobeSpeedPanel />}</div>
           </aside>
         )}
       </div>
@@ -298,7 +307,7 @@ function GlobeBorders() {
   return pic && <canvas ref={ref} className="globe-plan" style={{ left: 0, top: 0, width: pic.width, height: pic.height }} data-testid="globe-borders" />;
 }
 /** Esc, before anything else has it, for as long as the part is there. */
-const useEscape = (then: () => void) => useEffect(() => {
+export const useEscape = (then: () => void) => useEffect(() => {
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); then(); } };
   window.addEventListener('keydown', key, true);
   return () => window.removeEventListener('keydown', key, true);
@@ -434,7 +443,7 @@ function Meter({ st }: { st: Stats }) {
 
 // ---------------------------------------------------------------- settings
 /** A slider that changes the globe at once (it is drawn again as it moves). */
-function Range({ label, value, def, min, max, step, format, onChange, testId, hint }: {
+export function Range({ label, value, def, min, max, step, format, onChange, testId, hint }: {
   label: string; value: number; def: number; min: number; max: number; step: number; format: (v: number) => string;
   onChange: (v: number) => void; testId: string; hint?: string;
 }) {
@@ -459,7 +468,7 @@ function Check({ label, value, onChange, testId, hint }: { label: string; value:
 }
 
 /** (D447) A colour chosen, and how strongly it is laid on where it has a strength (0: as made). */
-function Colour({ label, value, def, onChange, testId, hint, amount }: {
+export function Colour({ label, value, def, onChange, testId, hint, amount }: {
   label: string; value: string; def: string; onChange: (v: string) => void; testId: string; hint?: string;
   amount?: { value: number; def: number; onChange: (v: number) => void; testId: string };
 }) {
@@ -523,7 +532,7 @@ const CAMERA_LINES: Record<CameraKind, string> = {
 };
 
 /** (D1203) A part of a world's look under a small heading of its own, (planets-110) with its tick on the heading where it can be off: what it holds shows while it is on. */
-function Part({ title, check, children }: { title: string; check?: { value: boolean; onChange: (v: boolean) => void; testId: string; hint: string }; children?: ReactNode }) {
+export function Part({ title, check, children }: { title: string; check?: { value: boolean; onChange: (v: boolean) => void; testId: string; hint: string }; children?: ReactNode }) {
   return (
     <div className="globe-part">
       {check ? <label className="globe-part-head" title={check.hint}><input type="checkbox" checked={check.value} onChange={(e) => check.onChange(e.target.checked)} data-testid={check.testId} />{title}</label>

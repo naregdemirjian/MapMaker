@@ -10,7 +10,7 @@ import type { MapSpaceRow } from '../world-model/schema.ts';
 import { worldSettings } from '../world-model/world-settings.ts';
 import { run, type CommandResult } from './commands.ts';
 
-/** A stroke of the brush: its radius (km), how many people it says (0 none … 1 crowded), where it went (longitude, latitude, longitude, …). */
+/** A stroke of the brush: its radius (km), how many people it says (0 none: rubbed out, it stays dark there … 1 crowded), where it went (longitude, latitude, longitude, …). */
 export interface LightStroke { r: number; v: number; p: readonly number[] }
 /** A place set by itself: longitude, latitude, how many people live there. */
 export type LightPlace = readonly [number, number, number];
@@ -24,18 +24,18 @@ export interface CityLights {
   /** The colour of the lights. */
   colour: string;
 }
-/** Warm white, as most of the Earth's (sodium lamps and the white ones since). */
-export const LIGHT_COLOUR = '#ffd08a';
+/** Amber, as most of the Earth's street lamps have been; the middles of the towns shine whiter (globe-lights.ts). */
+export const LIGHT_COLOUR = '#ffbc65';
 export const PLAIN_LIGHTS: Readonly<CityLights> = Object.freeze({ cities: true, around: 0.4, people: [], places: [], colour: LIGHT_COLOUR });
 /** The brush's radius (km), and how many people a single place may have. */
-export const BRUSH_KM = [15, 2000] as const, PLACE_PEOPLE = [500, 40_000_000] as const;
+export const BRUSH_KM = [25, 2000] as const, PLACE_PEOPLE = [500, 40_000_000] as const;
 
 const DEG = Math.PI / 180;
 const clamp = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const at2 = (x: number) => Math.round(x * 100) / 100;
-/** A longitude from -180 to 180. */
-const lonOf = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
+/** A longitude from -180 to 180 (one that is, as it stands: worked out again it came back a hair beside itself). */
+const lonOf = (x: number) => (x >= -180 && x <= 180 ? x : ((((x + 180) % 360) + 360) % 360) - 180);
 
 /** Lights as kept (whatever was stored, made valid and whole). */
 export function cleanLights(raw: unknown): CityLights {
@@ -81,6 +81,18 @@ export function setLights(world: World, map: string, change: Partial<CityLights>
   });
 }
 
+/** How far apart two places are (km), on a planet of a radius. */
+export function apartOn(radiusKm: number, [a, b]: readonly [number, number], [c, d]: readonly [number, number]): number {
+  const s = Math.sin(((d - b) * DEG) / 2), t = Math.sin(((c - a) * DEG) / 2);
+  return 2 * radiusKm * Math.asin(Math.min(1, Math.sqrt(s * s + Math.cos(b * DEG) * Math.cos(d * DEG) * t * t)));
+}
+/** Places set by themselves, without those a stroke went over (rubbed out). */
+export const withoutUnder = (places: readonly LightPlace[], s: LightStroke, radiusKm: number): LightPlace[] =>
+  places.filter(([lon, lat]) => { for (let i = 0; i + 1 < s.p.length; i += 2) if (apartOn(radiusKm, [lon, lat], [s.p[i], s.p[i + 1]]) < s.r) return false; return true; });
+/** Places with one more (`near`: how close (km) another is taken for the same one, set anew). */
+export const withPlace = (places: readonly LightPlace[], p: LightPlace, near: number, radiusKm: number): LightPlace[] =>
+  [...places.filter(([lon, lat]) => apartOn(radiusKm, [lon, lat], [p[0], p[1]]) >= near), p];
+
 /** How many people live in a city of the user's own, by its importance on the map (label-style.ts CITY_RANKS): some 14,000 in a village to 11 million in a country's capital. */
 export const peopleOf = (importance: number): number => 10 ** (0.9 * importance + 0.2);
 
@@ -96,29 +108,34 @@ export interface OwnPlace { lon: number; lat: number; people: number }
 
 /**
  * How many people live where on a planet, as a picture of four bytes a dot: painted with the brush; round the user's own
- * cities; how close the nearest of those is (no town of the land's own as great stands there); and nothing.
+ * cities; how close the nearest of those is (no town of the land's own as great stands there); and how far it was rubbed out
+ * (no town stands there, not of those round the user's own cities either).
  */
 export class PeoplePicture {
   readonly bytes = new Uint8Array(PEOPLE_W * PEOPLE_H * 4);
   readonly km: number;
   /** Whether anything is painted, and whether anyone lives round the user's own cities. */
   painted = false; round = false;
-  private on: { r: number; v: number; was: Uint8Array; w: Uint8Array; last: [number, number] | null; p: number[] } | null = null;
+  /** The stroke being made; the picture before it (painted, rubbed out), how much of it lies on each dot, and the rows it has touched. */
+  private on: { r: number; v: number; last: [number, number] | null; p: number[] } | null = null;
+  private readonly was = new Uint8Array(PEOPLE_W * PEOPLE_H * 2);
+  private readonly w = new Uint8Array(PEOPLE_W * PEOPLE_H);
+  private rows: [number, number] = [0, 0];
   constructor(radiusKm: number) { this.km = radiusKm; }
 
   /** A stroke begun: its radius (km), and how many people it says. */
   begin(r: number, v: number): void {
-    const n = PEOPLE_W * PEOPLE_H, was = this.on?.was ?? new Uint8Array(n), w = this.on?.w ?? new Uint8Array(n);
-    for (let k = 0; k < n; k++) was[k] = this.bytes[4 * k];
-    w.fill(0);
-    this.on = { r: clamp(r, ...BRUSH_KM), v: clamp(v, 0, 1), was, w, last: null, p: [] };
+    const { was, w, bytes, rows: [y0, y1] } = this;
+    for (let k = y0 * PEOPLE_W; k < y1 * PEOPLE_W; k++) { was[2 * k] = bytes[4 * k]; was[2 * k + 1] = bytes[4 * k + 3]; w[k] = 0; }
+    this.rows = [0, 0];
+    this.on = { r: clamp(r, ...BRUSH_KM), v: clamp(v, 0, 1), last: null, p: [] };
   }
   /** ...carried on to a place: the rows of the picture it changed (from, up to), or null. */
   to(lon: number, lat: number): [number, number] | null {
     const s = this.on;
     if (!s) return null;
     // (Places nearer to the last than a sixth of its radius say nothing new.)
-    if (s.last && this.apart(s.last, [lon, lat]) < s.r / 6) return null;
+    if (s.last && apartOn(this.km, s.last, [lon, lat]) < s.r / 6) return null;
     const rows = this.lay(s.last ?? [lon, lat], [lon, lat]);
     s.last = [lon, lat]; s.p.push(lon, lat);
     if (s.v > 0) this.painted = true;
@@ -135,15 +152,11 @@ export class PeoplePicture {
     for (const s of strokes) { this.begin(s.r, s.v); for (let i = 0; i + 1 < s.p.length; i += 2) this.lay(i ? [s.p[i - 2], s.p[i - 1]] : [s.p[0], s.p[1]], [s.p[i], s.p[i + 1]]); if (s.v > 0) this.painted = true; }
     this.on = null;
   }
-  clear(): void { for (let k = 0; k < this.bytes.length; k += 4) this.bytes[k] = 0; this.painted = false; }
+  clear(): void { for (let k = 0; k < this.bytes.length; k += 4) { this.bytes[k] = 0; this.bytes[k + 3] = 0; } this.was.fill(0); this.w.fill(0); this.rows = [0, 0]; this.painted = false; }
 
-  private apart([a, b]: readonly [number, number], [c, d]: readonly [number, number]): number {
-    const s = Math.sin(((d - b) * DEG) / 2), t = Math.sin(((c - a) * DEG) / 2);
-    return 2 * this.km * Math.asin(Math.min(1, Math.sqrt(s * s + Math.cos(b * DEG) * Math.cos(d * DEG) * t * t)));
-  }
-  /** A stretch of a stroke: full near its line, softly less out to its radius; of a stroke crossing itself the most counts, once. */
+  /** A stretch of a stroke: full near its line, softly less out to its radius (never less wide than a dot: on a large planet the finest brush would fall between them); of a stroke crossing itself the most counts, once. */
   private lay(a: readonly [number, number], b: readonly [number, number]): [number, number] {
-    const { r, v, was, w } = this.on!, W = PEOPLE_W, H = PEOPLE_H, reach = r / this.km, to = Math.round(255 * v), out = this.bytes;
+    const { r, v } = this.on!, { was, w } = this, W = PEOPLE_W, H = PEOPLE_H, reach = Math.max(r / this.km, 1.3 * Math.PI / H), to = Math.round(255 * v), dark = v > 0 ? 0 : 255, out = this.bytes;
     const dir = ([lo, la]: readonly [number, number]) => { const c = Math.cos(la * DEG); return [c * Math.cos(lo * DEG), c * Math.sin(lo * DEG), Math.sin(la * DEG)]; };
     const A = dir(a), B = dir(b), dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], l2 = dx * dx + dy * dy + dz * dz;
     const top = Math.max(a[1], b[1]) + reach / DEG, low = Math.min(a[1], b[1]) - reach / DEG;
@@ -159,9 +172,11 @@ export class PeoplePicture {
         const s = Math.min(1, (1 - d) / 0.55), k = y * W + x, m = Math.round(255 * s * s * (3 - 2 * s));
         if (m <= w[k]) continue;
         w[k] = m;
-        out[4 * k] = Math.round(was[k] + ((to - was[k]) * m) / 255);
+        out[4 * k] = Math.round(was[2 * k] + ((to - was[2 * k]) * m) / 255);
+        out[4 * k + 3] = Math.round(was[2 * k + 1] + ((dark - was[2 * k + 1]) * m) / 255);
       }
     }
+    this.rows = this.rows[1] > this.rows[0] ? [Math.min(this.rows[0], y0), Math.max(this.rows[1], y1 + 1)] : [y0, y1 + 1];
     return [y0, y1 + 1];
   }
 

@@ -610,12 +610,23 @@ private pointer: { id: number; x: number; y: number; how: Drag; still?: boolean;
    * (D1250) The moment within the 24 hours from `from` when the place under the camera has its morning, its star some 40 degrees
    * up; or (`dark`) its evening, the star well down. Null: it is so already, or never in that time.
    */
-  hourFor(from: number, dark = false): number | null {
-    const w = this.world(), up = A.normalize(this.view.pos);
-    return C.hourBy((t) => {
-      const suns = w.id === 'earth' ? [C.placePoint(...subSolar(new Date(t)), 0)] : this.around(w, t).suns.filter((s, i, all) => i === 0 || s.S > 0.1 * all[0].S).map((s) => this.onGlobe(s.at, t));
-      return Math.asin(Math.max(-1, ...suns.map((s) => Math.min(1, A.dot(A.normalize(s), up))))) / RAD;
-    }, this.settings.time, from, dark);
+  hourFor(from: number, dark = false): number | null { return C.hourBy((t) => this.sunHigh(t), this.settings.time, from, dark); }
+  /** How high its star stands over a place (that under the camera) at a time (degrees; the highest of several). */
+  sunHigh(t = this.settings.time, up: Vec3 = A.normalize(this.view.pos)): number {
+    const w = this.world();
+    const suns = w.id === 'earth' ? [C.placePoint(...subSolar(new Date(t)), 0)] : this.around(w, t).suns.filter((s, i, all) => i === 0 || s.S > 0.1 * all[0].S).map((s) => this.onGlobe(s.at, t));
+    return Math.asin(Math.max(-1, ...suns.map((s) => Math.min(1, A.dot(A.normalize(s), up))))) / RAD;
+  }
+  /**
+   * (Map Studio, D4034) Which of some places to see by night, each with its weight: the heaviest that has its night now, else the heaviest
+   * that has one within a day (`time`: then; null: now). Null: none ever has.
+   */
+  nightOver(places: ReadonlyArray<{ lon: number; lat: number; weight: number }>): { lon: number; lat: number; time: number | null } | null {
+    const by = [...places].sort((a, b) => b.weight - a.weight).slice(0, 60), up = (p: { lon: number; lat: number }) => A.normalize(C.placePoint(p.lon, p.lat, 0)), now = this.settings.time;
+    const dark = by.find((p) => this.sunHigh(now, up(p)) < -12);
+    if (dark) return { ...dark, time: null };
+    for (const p of by.slice(0, 8)) { const time = C.hourBy((t) => this.sunHigh(t, up(p)), now, Math.floor(now / 86400000) * 86400000, true); if (time !== null) return { ...p, time }; }
+    return null;
   }
   /** The next time a pair stands in line after `from` (the last before it: `dir` -1), within `years`: null: not then. */
   meetingOf(pair: Pair, from: number, dir: 1 | -1, years: number): Meeting | null {
@@ -1121,6 +1132,9 @@ private pointer: { id: number; x: number; y: number; how: Drag; still?: boolean;
     this.worn.key = p.key;
     this.touch();
   }
+  /** (Map Studio, D4034) How far the land is seen by night (0: not at all, as it is): while a planet's lights are being set. */
+  private nightLand = 0;
+  seeNightLand(v: number): void { if (this.nightLand !== v) { this.nightLand = v; this.touch(); } }
   /** (Map Studio, D4033) The lights of the planet's towns, to be told of what shines there (`f`); the picture is drawn again. */
   townLights(f: (lights: TownLights) => void): void {
     f(this.worn.towns ??= this.renderer.newTowns());
@@ -1794,7 +1808,7 @@ private pointer: { id: number; x: number; y: number; how: Drag; still?: boolean;
         // (D1060) An invented planet's clouds stand as high as its air is deep (the Earth's: 8 km).
         ...(!earth && this.worn.weather ? { cloudH: Math.max(2, Math.min(24, 0.94 * this.worn.weather.spec.scaleHeightKm)) } : {}),
         // (Map Studio, D4033) The colours of its towns' lights.
-        ...(this.worn.towns ? { lightTint: this.worn.towns.tint, lightHeart: this.worn.towns.heart } : {}),
+        ...(this.worn.towns ? { lightTint: this.worn.towns.tint, lightHeart: this.worn.towns.heart } : {}), landSeen: this.nightLand,
         // (D1067) Its deck: an even layer, as closed as it is.
         ...(deck ? { cloudCover: deck.cover, cloudH: deck.cloudH } : {}),
       },

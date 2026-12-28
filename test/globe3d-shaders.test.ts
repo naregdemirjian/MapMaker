@@ -9,6 +9,7 @@ import { BALLS_TWIN, DEEP_TWIN, FINAL_SUNS_FS, PLAIN_OF,
   METER_FS, BALL_FS, SHADES_FS, FULLSCREEN_VS, type SceneKind,
 } from '../src/globe3d/shaders.ts';
 import { GlobeRenderer, lowSuns, sceneOf } from '../src/globe3d/renderer.ts';
+import { TOWN_SHADERS } from '../src/globe3d/towns.ts';
 import { makeFrame, lookAt } from '../src/globe3d/scene.ts';
 import { EARTH, PLANETS, earthWorn, inventedWorld } from '../src/globe3d/worlds.ts';
 
@@ -24,6 +25,7 @@ test('no program of the globe reads more than 16 pictures, the most Direct3D all
   const programs: Record<string, string[]> = {
     trans: [FULLSCREEN_VS, TRANSMITTANCE_FS], ms: [FULLSCREEN_VS, MULTISCAT_FS], normals: [FULLSCREEN_VS, NORMALS_FS],
     down: [FULLSCREEN_VS, DOWN_FS], up: [FULLSCREEN_VS, UP_FS], final: [FULLSCREEN_VS, FINAL_FS], 'final (suns)': [FULLSCREEN_VS, FINAL_SUNS_FS], stars: [STARS_VS, STARS_FS], meter: [FULLSCREEN_VS, METER_FS], ball: [FULLSCREEN_VS, BALL_FS], shades: [FULLSCREEN_VS, SHADES_FS],
+    ...Object.fromEntries(Object.entries(TOWN_SHADERS).map(([k, x]) => [`lights (${k})`, [...x]])),
   };
   for (const k of KINDS) { programs[`air (${k})`] = [FULLSCREEN_VS, airShader(k)]; programs[`scene (${k})`] = [FULLSCREEN_VS, compositeShader(k)]; }
   for (const [name, [vs, fs]] of Object.entries(programs)) {
@@ -105,9 +107,17 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
   for (const k of KINDS) for (const kept of ['uniform Bodies', 'keptOn', 'nightLight', 'ringGlow', 'shadeBall', 'ballsAt']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('BALLS'), `${kept} in ${k}`);
   assert.deepEqual(Object.keys(BALLS_TWIN).sort(), ['cities', 'citiesSuns', 'hot', 'hotSuns', 'invented', 'inventedSuns', 'planet']);
   // (D1187) A world that wears the real Earth is an invented planet's kind with its cities' lights, and no other of those holds a line of them.
-  for (const [k, one] of [['cities', 'invented'], ['citiesSuns', 'inventedSuns'], ['citiesBalls', 'inventedBalls'], ['citiesSunsBalls', 'inventedSunsBalls']] as Array<[SceneKind, SceneKind]>) assert.deepEqual(SCENE_PARTS[k].filter((x) => x !== 'LIGHTS'), SCENE_PARTS[one], `${k} is ${one} with the cities`);
-  for (const k of KINDS) for (const kept of ['u_night', 'u_lights > 0.0', 'float night']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('LIGHTS'), `${kept} in ${k}`);
-  for (const k of KINDS) assert.equal(compositeShader(k).includes('float dark = 1.0'), SCENE_PARTS[k].includes('LIGHTS') && SCENE_PARTS[k].includes('SUNS'), `the suns that put the lights out, in ${k}`);
+  for (const [k, one] of [['cities', 'invented'], ['citiesSuns', 'inventedSuns'], ['citiesBalls', 'inventedBalls'], ['citiesSunsBalls', 'inventedSunsBalls']] as Array<[SceneKind, SceneKind]>) assert.deepEqual(SCENE_PARTS[k].filter((x) => x !== 'LIGHTS'), SCENE_PARTS[one].filter((x) => x !== 'TOWNS'), `${k} is ${one} with the cities`);
+  for (const k of KINDS) for (const kept of ['u_night;', 'u_lights > 0.0']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('LIGHTS'), `${kept} in ${k}`);
+  // (Map Studio, D4033) An invented planet's own towns: in every kind of its own, never beside the Earth's picture of them; the scene reads no picture more for them.
+  for (const k of KINDS) {
+    const p = SCENE_PARTS[k], lit = p.includes('LIGHTS') || p.includes('TOWNS');
+    assert.ok(!(p.includes('LIGHTS') && p.includes('TOWNS')), k);
+    assert.equal(p.includes('TOWNS'), /^(invented|hot|all)/.test(k) && !p.includes('LIGHTS'), k);
+    assert.equal(compositeShader(k).includes('g_towns'), p.includes('TOWNS'), `the towns in ${k}`);
+    assert.equal(compositeShader(k).includes('float night'), lit, `the night in ${k}`);
+    assert.equal(compositeShader(k).includes('float dark = 1.0'), lit && p.includes('SUNS'), `the suns that put the lights out, in ${k}`);
+  }
   for (const [k, balls] of Object.entries(BALLS_TWIN) as Array<[SceneKind, SceneKind]>) {
     assert.deepEqual(SCENE_PARTS[balls].filter((x) => x !== 'BALLS' && x !== 'FACES'), SCENE_PARTS[k], `${balls} is ${k} with the bodies`);
     assert.equal(PLAIN_OF[balls], k);

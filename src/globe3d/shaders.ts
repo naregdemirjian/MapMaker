@@ -1095,6 +1095,7 @@ vec3 g_shade = vec3(1.0); float g_high = 0.0;
 // (Map Studio, D4033) The lights of towns and roads in this dot: on the land (how much, how much of it white), over water too (the same).
 vec4 g_towns = vec4(0.0);
 uniform vec3 u_lightHeart;   // the colour of their bright middles (u_lightTint: of all round them)
+uniform float u_landSeen;    // how far the land is seen by night, as by a full moon (0: not; while its lights are being set)
 #endif
 // The ground (or a giant's cloud tops) at planet-centred point x; also returns the cloud cover over it.
 vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
@@ -1413,12 +1414,14 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #ifdef TOWNS
   // (Map Studio, D4033) The lights of a planet of the user's own, on its night side: drawn before the scene, town by town
   // (towns.ts), and cut off here where the water begins; the glow over a great city, and lights set on the water, are not.
-  if (g_towns.r + g_towns.b > 0.0) {
+  if (g_towns.r + g_towns.b + u_landSeen > 0.0) {
 #ifdef SUNS
     float night = dark;
 #else
     float night = smoothstep(0.03, -0.12, muS);
 #endif
+    // (As blue as such pictures are shown; the sea darker still, so that the coasts are plain.)
+    col += u_landSeen * night * (dot(albedo, vec3(0.3, 0.6, 0.1)) + 0.05) * (1.0 - 0.8 * water) * vec3(0.32, 0.52, 1.0);
     float land = 1.0 - smoothstep(0.35, 0.65, water), on = g_towns.r * land + g_towns.b;
 #ifdef DEEP
     if (cloudOver < 0.0) cloudOver = cloudAt(b);
