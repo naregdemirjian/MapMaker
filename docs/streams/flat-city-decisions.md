@@ -936,8 +936,9 @@ as changed.
 | Built in (the app before this step) | 87 s (84) | 70 s | 0.8 s (0.7) | 0.8 s |
 | Project file | 143 MB | 139 MB | 16 MB | 16 MB |
 
-Checked: of the great city's 105,381 cells of sea and 968 of river none moved or changed height; no house or street in
-water. Cities built by the app before open the same in every point of the picture; cities on Leave come out the same,
+Checked in the app, on the town and on the great city: after Undo, after Leave built over Ease, and with the city taken
+out the land is the same to the last bit. Of the great city's 105,381 cells of sea and 968 of river none moved or
+changed height; no house or street in water. Cities built by the app before open the same in every point of the picture; cities on Leave come out the same,
 thing by thing (`kit/t6-same.mts`). Tests: `flat-ease`, `flat-town-ground`. Pictures side by side: `trials/T4/`.
 
 **D8084: streets level across and houses on terraces, close in: tried twice, left out.** Banks round street ends and
