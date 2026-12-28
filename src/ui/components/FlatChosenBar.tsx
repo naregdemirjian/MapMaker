@@ -8,6 +8,8 @@ import { chosenOnScreen, chooseFlat, deleteFlat, pasteCopied, flatTakes } from '
 import { kindOptions } from './FlatKinds.tsx';
 import type { View } from '../../render-engine/camera.ts';
 import { Icon } from './Icon.tsx';
+import { isMarked, refitWaits } from '../flat-refit-tool.ts';
+import { RefitButton } from './FlatRefit.tsx';
 
 export function FlatChosenBar({ view, frame }: { view: View; frame: { x: number; y: number; w: number; h: number } }) {
   const s = useStore();
@@ -17,7 +19,7 @@ export function FlatChosenBar({ view, frame }: { view: View; frame: { x: number;
   const { things } = at, ids = things.map((t) => t.id), one = things.length === 1 ? things[0] : null;
   const free = things.filter((t) => t.props.locked !== true);
   const screenPic = one?.kind === 'picture' && one.props.on === 'screen';
-  const kind = one ? kindOf(one) : null;
+  const kind = one ? kindOf(one) : null, waits = one ? refitWaits() : null;
   // (A symbol or a name turns on its spot; a line or a shape about its middle, as the settings' Turn does.)
   const turn = (by: number) => {
     if (one && (one.kind === 'symbol' || one.kind === 'name')) { s.execute((w) => updateThing(w, one.id, { props: { rot: Math.round((Number(one.props.rot ?? 0) + by) * 10) / 10 } }, one.kind === 'name' ? 'Turn the name' : 'Turn the symbol')); return; }
@@ -43,6 +45,8 @@ export function FlatChosenBar({ view, frame }: { view: View; frame: { x: number;
         <button className="small icon-only" disabled={!free.length} onClick={() => turn(BAR_TURN)} title={`Turn ${word} ${BAR_TURN}° to the right`} aria-label={`Turn ${BAR_TURN}° right`} data-testid="chosen-bar-turn-right"><Icon name="turn" /></button>
       </>}
       <button className="small danger" disabled={!free.length} onClick={() => { const keep = things.filter((t) => t.props.locked === true).map((t) => t.id); if (deleteFlat(ids)) { if (one) s.set({ selection: null }); else chooseFlat(keep); } }} title={free.length ? `Delete ${word} (Delete key; Undo brings ${word} back)` : 'Locked: unlock in its settings first'} data-testid="chosen-bar-delete">Delete</button>
+      {/* (D8046) A street or a park drawn in a built city: the blocks beside it are fitted to it. */}
+      {one && waits && isMarked(waits, one) && <RefitButton testId="chosen-bar-refit" />}
     </div>
   );
 }

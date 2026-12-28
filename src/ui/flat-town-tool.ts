@@ -10,8 +10,9 @@ import { flatOf, type NewThing } from '../domain/flat.ts';
 import { heightsOf } from '../domain/flat-ground.ts';
 import { roadClass } from '../domain/flat-things.ts';
 import { ringsArea, ringsBox, ringsWith, ringsWithout, strokeRings, inRings, REST, type Rings } from '../domain/flat-town-parts.ts';
-import { buildTownOnMap, changeTown, layingTown, mainsChanged, newTown, nextPart, partedOf, partsWithGround, stateOf, takeOutPart, takeOutTown, townsOf, type Town, type TownLaid, type TownPart, type TownWish } from '../domain/flat-town-plan.ts';
+import { anyKept, buildTownOnMap, changeTown, keepAt, keepOf, keepPart, keepQuarter, layingTown, mainsChanged, makeYours, newTown, nextPart, onlyLarger, outOfKept, partedOf, partsWithGround, stateOf, takeOutPart, takeOutTown, townsOf, type QuarterAt, type Town, type TownLaid, type TownPart, type TownWish } from '../domain/flat-town-plan.ts';
 import { MIDDLE, taughtWords, teachWord, wayById, wayCalled } from '../domain/flat-town-ways.ts';
+import { bringBack, middleOf, takenAway, type Gone } from '../domain/flat-town-hand.ts';
 import type { FlatToolState } from './flat-tool-state.ts';
 import { inQuarters } from '../domain/flat-town-city.ts';
 import { buildCity, cityBuilding, cityNow, cityState, drawCity, quarterAt } from './flat-city-tool.ts';
@@ -34,13 +35,15 @@ export function townNow(): Town | null {
 /** The part in hand (`rest`: the city itself). */
 export function partNow(t: Town | null = townNow()): string {
   const p = store.flatTool.town.part;
-  return t?.parts.some((x) => x.id === p) ? p : REST;
+  return t?.parts.some((x) => x.id === p && x.keep !== 'yours') ? p : REST;
 }
+/** The city's parts, without those the user made their own (D8048). */
+export const partsShown = (t: Town): TownPart[] => t.parts.filter((p) => p.keep !== 'yours');
 export const wishOfPart = (t: Town, part: string): TownWish => t.parts.find((p) => p.id === part) ?? t.rest;
 /** What a part is called, also one with no name yet. */
 export function partName(t: Town, part: string): string {
   const i = t.parts.findIndex((p) => p.id === part);
-  return i < 0 ? (t.parts.length ? 'The rest' : t.name) : t.parts[i].name || `Part ${i + 1}`;
+  return i < 0 ? (partsShown(t).length ? 'The rest' : t.name) : t.parts[i].name || `Part ${i + 1}`;
 }
 
 // ------------------------------------------------------------------------------------------------ painting
@@ -78,6 +81,7 @@ export function townUp(): void {
   // (A click on a part takes it in hand; only a drag paints there.)
   if (s.moved < 4 && t && s.hand !== 'clear' && !s.away) {
     const p = partedOf(t).at(at[0], at[1]);
+    if (p && keepOf(t, p) === 'yours') { tell(YOURS); return; }
     if (p) { setTownTool({ id: t.id, part: p }); return; }
     // (On another city of the map: that one.)
     const other = townsOf(store.world, store.spaceId).find((x) => inRings(x.rings, at[0], at[1]));
@@ -100,6 +104,7 @@ export function grownBy(town: Rings, part: Rings): Rings {
   return far.length ? ringsWith(town, part) : town;
 }
 
+const YOURS = 'That ground is yours: the city builds nothing there. Paint on it to give it back to the city.', keptSaid = (t: Town, part: string) => `${part === REST ? 'That ground' : partName(t, part)} is kept as it is. Let it go first (in the ☰ menu).`;
 /** What the hand gave (painted or outlined), as the tool is set. */
 function give(rings: Rings, at: Pt, away: boolean): void {
   const w = store.world, o = store.flatTool.town, t = townNow(), space = store.spaceId;
@@ -113,14 +118,17 @@ function give(rings: Rings, at: Pt, away: boolean): void {
     if (id) setTownTool({ id, part: REST });
     return;
   }
+  // (D8048) Ground that is kept is not painted over; ground of the user's own is, where the stroke begins in it: it is the city's again.
+  const start = partedOf(t).at(at[0], at[1]), hand = partNow(t), free = anyKept(t) && o.hand !== 'clear' ? outOfKept(t, rings, at) : null, back = free?.back ?? ((c: Town) => c);
+  if (free && (!free.rings.length || (o.hand === 'part' && hand !== REST && keepOf(t, hand) && (away || start === hand)))) { tell(keptSaid(t, o.hand === 'part' && keepOf(t, hand) ? hand : start && keepOf(t, start) ? start : REST)); return; }
+  if (free) rings = free.rings;
   if (o.hand === 'clear') { run((x) => changeTown(x, space, t.id, (c) => ({ ...c, clear: away ? ringsWithout(c.clear, rings) : ringsWith(c.clear, rings) }), away ? 'Keep less clear' : 'Keep a place clear')); return; }
   if (o.hand === 'city') {
     const next = away ? ringsWithout(t.rings, rings) : ringsWith(t.rings, rings);
     if (!next.length) { tell('That would take the whole city: "Take the city out" is in the ☰ menu.'); return; }
-    run((x) => changeTown(x, space, t.id, (c) => ({ ...c, rings: next }), away ? 'Take ground from the city' : 'Add to where the city is'));
+    run((x) => changeTown(x, space, t.id, (c) => ({ ...back(c), rings: next }), away ? 'Take ground from the city' : 'Add to where the city is'));
     return;
   }
-  const start = partedOf(t).at(at[0], at[1]), hand = partNow(t);
   if (away) {
     const id = hand !== REST ? hand : start, p = t.parts.find((x) => x.id === id);
     if (!p) { tell('Choose the part to take ground from: click it, or its line in the panel.'); return; }
@@ -135,11 +143,11 @@ function give(rings: Rings, at: Pt, away: boolean): void {
     run((x) => changeTown(x, space, t.id, (c) => ({ ...c, rings: grownBy(c.rings, rings), parts: c.parts.flatMap((q, i) => (i === k ? [{ ...q, rings: ringsWith(q.rings, rings) }] : i > k ? (() => { const left = ringsWithout(q.rings, rings); return left.length ? [{ ...q, rings: left }] : []; })() : [q])) }), `Paint more of ${partName(t, hand)}`));
     return;
   }
-  void newPart(t, rings);
+  void newPart(t, rings, back);
 }
 
 /** A new part where it was painted, once its name is typed (none: Esc, or an empty box; it is built as the city is). */
-async function newPart(t: Town | null, rings: Rings): Promise<void> {
+async function newPart(t: Town | null, rings: Rings, back: (c: Town) => Town = (c) => c): Promise<void> {
   const space = store.spaceId;
   waiting = rings;
   redrawFlat();
@@ -151,7 +159,7 @@ async function newPart(t: Town | null, rings: Rings): Promise<void> {
   const part = (c: Town): TownPart => ({ id: nextPart(c), name, rings, way, dials: { ...MIDDLE }, seed: 1 });
   let id = t?.id ?? '', pid = '';
   run((x) => {
-    if (t) { pid = nextPart(t); return changeTown(x, space, t.id, (c) => ({ ...c, rings: grownBy(c.rings, rings), parts: [...c.parts, part(c)] }), label); }
+    if (t) { pid = nextPart(t); return changeTown(x, space, t.id, (c0) => { const c = back(c0); return { ...c, rings: grownBy(c.rings, rings), parts: [...c.parts, part(c0)] }; }, label); }
     const made = newTown(x, space, rings), more = changeTown(x, space, made.result, (c) => { pid = nextPart(c); return { ...c, parts: [part(c)] }; }, label);
     id = made.result;
     return { ...more, diffs: [...made.diffs, ...more.diffs] };
@@ -196,7 +204,7 @@ export function namePart(part: string, name: string): void {
   if (part === REST) { if (n && n !== t.name) run((w) => changeTown(w, store.spaceId, t.id, (c) => ({ ...c, name: n }), `Name the city ${n}`)); return; }
   const p = t.parts.find((x) => x.id === part), w = store.world!;
   if (!p || p.name === n) return;
-  const was = p.name ? wayCalled(w, p.name)?.way.id ?? '' : '', now = n ? wayCalled(w, n)?.way.id ?? '' : '', follows = !p.own && (p.way === '' || p.way === was) && !!now;
+  const was = p.name ? wayCalled(w, p.name)?.way.id ?? '' : '', now = n ? wayCalled(w, n)?.way.id ?? '' : '', follows = !p.keep && !p.own && (p.way === '' || p.way === was) && !!now;
   run((x) => changeTown(x, store.spaceId, t.id, (c) => ({ ...c, parts: c.parts.map((q) => (q.id === part ? { ...q, name: n, ...(follows ? { way: now } : {}) } : q)) }), `Name a part ${n || '(no name)'}`));
 }
 /** A way picked for a part: its own numbers and controls go; a name that called no way (or was taught before) is remembered with it. */
@@ -213,6 +221,24 @@ function setWish(w: World, t: Town, part: string, patch: (q: TownWish) => Partia
 /** What a part is asked to be, changed: one step. */
 export function wish(part: string, patch: (q: TownWish) => Partial<TownWish>, label: string): void { const t = townNow(); if (t) run((w) => setWish(w, t, part, patch, label)); }
 export function changePlan(patch: Partial<Town>, label: string): void { const t = townNow(); if (t) run((w) => changeTown(w, store.spaceId, t.id, (c) => ({ ...c, ...patch }), label)); }
+/** The quarters a part has in a great city, as its main roads cut it now. */
+const quartersOf = (t: Town, part: string): QuarterAt[] => (inQuarters(t) ? cityNow(t)?.frame?.quarters.filter((q) => q.part === part) ?? [] : []);
+/** (D8048) A part, or a quarter of a great city, kept as it is (no build touches it), or let go again. */
+export function keepIt(what: string | QuarterAt, on: boolean): void {
+  const t = townNow(), space = store.spaceId;
+  if (!t || building || cityBuilding()) return;
+  if (typeof what !== 'string') run((w) => keepQuarter(w, space, t.id, what, on)); else if (what !== REST) run((w) => keepPart(w, space, t.id, what, on, { name: partName(t, what), quarters: quartersOf(t, what) }));
+}
+/** The same made the user's own: plain streets and buildings, no part of the city's plan any more. */
+export function makeItYours(what: string | QuarterAt): void {
+  const t = townNow(), space = store.spaceId, name = typeof what === 'string' ? (t && t.parts.some((p) => p.id === what) ? partName(t, what) : '') : 'A quarter';
+  if (!t || !name || building || cityBuilding()) return;
+  const n = run((w) => makeYours(w, space, t.id, typeof what === 'string' ? { part: what, quarters: quartersOf(t, what) } : { quarter: what }, typeof what === 'string' ? name : 'a quarter'));
+  if (n === undefined) return;
+  setTownTool(typeof what === 'string' ? { part: REST } : { quarter: '' });
+  store.result(`${name} is yours now: ${n.toLocaleString('en')} ordinary streets and buildings, no part of the city's plan. The city builds nothing there; paint there to give the ground back.`);
+}
+export const keptAt = (t: Town, q: { part: string; ring: number[] }) => keepAt(t, q);
 export function dropPart(part: string): void {
   const t = townNow();
   if (!t || part === REST) return;
@@ -262,7 +288,7 @@ export function townSketch(): Sketch | null {
   const f = flatOf(w.get('map_space', store.spaceId))!, key = [store.spaceId, ids.join(), anew, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), f.ground ? heightsOf(w, store.spaceId)?.key : '', f.ground?.sea ?? 0].join('|');
   if (sketch?.t !== t || sketch.key !== key) {
     const fixed = fixedLayers();
-    sketch = { t, world: w, key, gen: layingTown(w, store.spaceId, t, ids, { stage: 'streets', anew, ok: (x) => !fixed.has(x.layer) }), laid: null, before: sketch && sketch.t.id === t.id ? sketch.laid ?? sketch.before : null, error: '' };
+    sketch = { t, world: w, key, gen: layingTown(w, store.spaceId, t, ids, { stage: 'streets', anew, grow: true, ok: (x) => !fixed.has(x.layer) }), laid: null, before: sketch && sketch.t.id === t.id ? sketch.laid ?? sketch.before : null, error: '' };
     if (!frame) frame = requestAnimationFrame(draw);
   }
   return sketch;
@@ -296,7 +322,7 @@ export async function buildNow(which: 'changed' | 'all' | string = 'changed'): P
   if (tooMuch(t, ids === 'all' ? [...townStates(t).keys()] : ids)) { tell('More than 200 km² in one go: build it part by part (choose a part, then Build it).'); return; }
   await working(() => {
     const fixed = fixedLayers(), whole = ids === 'all' || ids.length === townStates(t).size;
-    const r = store.execute((x) => buildTownOnMap(x, store.spaceId, t.id, ids, { onto: (things: NewThing[]) => ontoHere(x, things), ok: (th) => !fixed.has(th.layer), anew }));
+    const r = store.execute((x) => buildTownOnMap(x, store.spaceId, t.id, ids, { onto: (things: NewThing[]) => ontoHere(x, things), ok: (th) => !fixed.has(th.layer), anew, grow: which === 'changed' }));
     if (r) store.result(`Built ${whole ? t.name : (ids as string[]).map((p) => partName(t, p)).join(', ')}: ${r.said} Ordinary streets and buildings now, yours to change; one Undo takes it back.`);
   });
 }
@@ -330,8 +356,40 @@ export function anotherOne(part: string): void {
     if (r) store.result(`Another ${partName(t, part)}: ${r.said} One Undo brings the one before back.`);
   });
 }
+/** (D8045) Which part something taken away by hand was of: its ground now; the city's own main streets are the city's. */
+const partOfGone = (t: Town, g: Gone): string => (g.main ? REST : partedOf(t).at(...middleOf(g.geom)) ?? '');
+let goneKept: { t: Town; list: readonly Gone[]; by: Map<string, number> } | null = null;
+/** How many of each part's things the user took away: their places stay empty when it is built again. */
+export function takenFrom(t: Town): Map<string, number> {
+  const list = takenAway(store.world!, store.spaceId, t.id);
+  if (goneKept?.t !== t || goneKept.list !== list) { goneKept = { t, list, by: new Map() }; for (const g of list) { const p = partOfGone(t, g); goneKept.by.set(p, (goneKept.by.get(p) ?? 0) + 1); } }
+  return goneKept.by;
+}
+/** What was taken away of a part comes back: at once where the part stands as it is asked for (one step), else when it is built. */
+export function bringThemBack(part: string): void {
+  const t = townNow(), w = store.world, space = store.spaceId;
+  if (!t || !w || building) return;
+  const mine = (g: Gone) => partOfGone(t, g) === part, list = takenAway(w, space, t.id).filter(mine), roads = list.some((g) => g.main), label = `Bring back what was taken away in ${partName(t, part)}`;
+  if (!list.length) return;
+  const said = `${list.length.toLocaleString('en')} back in ${partName(t, part)}`;
+  if (inQuarters(t)) {
+    if (cityBuilding()) { tell('The city is being built: a moment.'); return; }
+    // (Its quarters that stand are built again; the others have them when their turn comes.)
+    const c = cityNow(t), s = c && cityState(c), todo = new Set(s?.todo.map((q) => q.id)), ids = new Set<string>(), grows = { seq: null };
+    for (const g of list) if (!g.main) { const q = quarterAt(c, ...middleOf(g.geom)); if (q && !todo.has(q.id)) ids.add(q.id); }
+    store.execute((x) => ({ ...bringBack(x, space, t.id, mine, label), grows }));
+    if (roads ? t.laid : ids.size) void buildCity(townNow()!, { ...(roads ? { all: true } : {}), quarters: [...ids], grows }); else tell(`${said} when it is built.`);
+    return;
+  }
+  if (!t.laid || mainsChanged(t) || (!roads && townStates(t).get(part) !== 'built')) { run((x) => bringBack(x, space, t.id, mine, label)); tell(`${said} when it is built.`); return; }
+  if (lockedFor(['road', 'building'])) return;
+  void working(() => {
+    const fixed = fixedLayers(), r = store.execute((x) => { const a = bringBack(x, space, t.id, mine, label), b = buildTownOnMap(x, space, t.id, roads ? 'all' : [part], { onto: (things: NewThing[]) => ontoHere(x, things), ok: (th) => !fixed.has(th.layer), anew: roads }); return { ...b, label, diffs: [...a.diffs, ...b.diffs] }; });
+    if (r) store.result(`${said}. One Undo takes them away again.`);
+  });
+}
 /** A longer piece of work: said on the map first, then done (two frames for the word to show). */
-async function working(f: () => void): Promise<void> {
+export async function working(f: () => void): Promise<void> {
   const w = store.world;
   building = true;
   store.notify(); redrawFlat();
@@ -361,9 +419,9 @@ export function drawTown(ctx: CanvasRenderingContext2D, view: View, cursor: Pt |
   for (const x of townsOf(w, store.spaceId)) if (x.id !== t?.id) for (const g of x.rings) kit.line(g, true, 'rgba(26,115,232,0.45)', 1, [6, 6]);
   if (t) {
     const city = cityNow(t), parted = partedOf(t), states = townStates(t), hand = partNow(t), s = townSketch(), again = !city && mainsChanged(t);
-    // What is built already pales where it is to be built otherwise.
+    // What is built already pales where it is to be built otherwise (not where a part is only larger: there it stays).
     if (city) drawCity(ctx, view, city, o.hand === 'quarter' ? o.quarter : '', INK);
-    else for (const [p, st] of states) if (st === 'changed' || (again && st === 'built')) area(parted.parts.get(p)?.rings ?? [], 'rgba(255,255,255,0.55)');
+    else for (const [p, st] of states) if ((st === 'changed' && (again || !onlyLarger(w, t, p))) || (again && st === 'built')) area(parted.parts.get(p)?.rings ?? [], 'rgba(255,255,255,0.55)');
     if (hand !== REST && parted.parts.has(hand)) area(parted.parts.get(hand)!.rings, 'rgba(26,115,232,0.13)');
     // The streets as a sketch: what is ready of the new one, the one before where it is not.
     if (s) {
@@ -382,8 +440,15 @@ export function drawTown(ctx: CanvasRenderingContext2D, view: View, cursor: Pt |
     for (const g of t.rings) kit.line(g, true, BLUE, 1.5, [6, 4]);
     for (const g of t.clear) { area([g], 'rgba(70,74,82,0.28)'); kit.line(g, true, '#ffffff', 1, [3, 3]); }
     if (t.clear.length) { const b = ringsBox([t.clear[0]]), m = toScreen(view, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2); if ((b[2] - b[0]) / mpp > 70) kit.label('kept clear', m[0] - 32, m[1], true); }
+    // (D8048) What is kept, or the user's own: no build touches it.
+    const calm = [...(t.quarters ?? []).filter((q) => q.part === undefined).map((q) => ({ rings: q.rings, said: q.keep === 'yours' ? 'yours' : 'kept' })), ...t.parts.filter((p) => p.keep === 'yours').map((p) => ({ rings: parted.parts.get(p.id)?.rings ?? [], said: 'yours' }))];
+    for (const { rings, said } of calm) {
+      for (const g of rings) kit.line(g, true, 'rgba(255,255,255,0.9)', 1.2, [3, 3]);
+      const b = ringsBox(rings), m = toScreen(view, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
+      if (rings.length && (b[2] - b[0]) / mpp > 60) kit.label(said, m[0] - 16, m[1], true);
+    }
     // Each part's name on it (small parts: when there is room), the one in hand always.
-    for (const p of t.parts) { const at = parted.parts.get(p.id); if (!at || (Math.sqrt(at.area) / mpp < 46 && p.id !== hand)) continue; const m = toScreen(view, at.middle[0], at.middle[1]), text = partName(t, p.id); ctx.font = uiFont(12, 600); kit.label(text, m[0] - ctx.measureText(text).width / 2 - 6, m[1], p.id !== hand); }
+    for (const p of partsShown(t)) { const at = parted.parts.get(p.id); if (!at || (Math.sqrt(at.area) / mpp < 46 && p.id !== hand)) continue; const m = toScreen(view, at.middle[0], at.middle[1]), text = `${partName(t, p.id)}${p.keep ? ', kept' : ''}`; ctx.font = uiFont(12, 600); kit.label(text, m[0] - ctx.measureText(text).width / 2 - 6, m[1], p.id !== hand); }
     const c = stroke?.hand === 'centre' ? stroke.pts[stroke.pts.length - 1] : t.centre;
     if (c) { const m = toScreen(view, c[0], c[1]); for (const [colour, width] of [['rgba(255,255,255,0.95)', 5], [BLUE, 2]] as const) { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(m[0], m[1], 8, 0, Math.PI * 2); ctx.moveTo(m[0] - 13, m[1]); ctx.lineTo(m[0] + 13, m[1]); ctx.moveTo(m[0], m[1] - 13); ctx.lineTo(m[0], m[1] + 13); ctx.stroke(); } }
   }

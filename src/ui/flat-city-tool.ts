@@ -15,8 +15,8 @@ import { pointInRing, roadClass } from '../domain/flat-things.ts';
 import { ringsBox, type Rings } from '../domain/flat-town-parts.ts';
 import { townById, type Town } from '../domain/flat-town-plan.ts';
 import { easeCame } from '../domain/flat-town-ground.ts';
-import { asWished, cityAsk, inQuarters, quarterAsk, roadsKey, type CityAsk, type CityFrame, type Quarter } from '../domain/flat-town-city.ts';
-import { beginCity, CityLine, keptDone, keptFrame, keyOf, squaresOf, type KeptDone } from '../domain/flat-town-line.ts';
+import { asHeld, asWished, cityAsk, inQuarters, quarterAsk, roadsKey, type CityAsk, type CityFrame, type Quarter } from '../domain/flat-town-city.ts';
+import { beginCity, CityLine, keptDone, keptFrame, keyOf, squaresOf, standing, type KeptDone } from '../domain/flat-town-line.ts';
 import type { QuarterDone, QuarterJob } from '../domain/flat-town-job.ts';
 import type { QuarterSize } from '../domain/flat-town-worker.ts';
 import { fixedLayers, lockedFor, ontoHere, redrawFlat, tell, toScreen } from './flat-tool.ts';
@@ -61,6 +61,9 @@ export function cityNow(t: Town | null): CityNow | null {
     lineFollows();
     return kept;
   }
+  // (D8048) Only what is kept has: at once too.
+  const same = was?.frame && asHeld(was.frame, ask, was.roads, roads);
+  if (was && same) { easeCame(w, ask, was.frame?.eased); kept = { ...was, t, key, ask, roads, frame: asWished(same, ask), stop: null, ready: Promise.resolve() }; lineFollows(); return kept; }
   was?.stop?.abort();
   const stop = new AbortController(), mine: Kept = { t, world: w, space, key, roads, ask, frame: null, before: was?.frame ?? was?.before ?? null, error: '', stop, ready: Promise.resolve() };
   mine.ready = help<CityFrame>('roads', ask, stop.signal).then((frame) => { easeCame(w, mine.ask, frame.eased); mine.frame = asWished(frame, mine.ask); mine.before = null; }, (e) => { if (!(e instanceof CancelledError)) mine.error = e instanceof Error ? e.message : String(e); }).then(() => { mine.stop = null; if (kept?.roads === roads) { lineFollows(); store.notify(); redrawFlat(); } });
@@ -68,7 +71,7 @@ export function cityNow(t: Town | null): CityNow | null {
   return mine;
 }
 /** (For what follows it.) The main roads worked out for the plan as it is now. */
-async function cityReady(t: Town): Promise<CityNow | null> { for (let k = 0; k < 20; k++) { const c = cityNow(t) as Kept | null; if (!c || c.frame || c.error) return c; await c.ready; if (store.world !== c.world || store.spaceId !== c.space) return null; } return null; }
+export async function cityReady(t: Town): Promise<CityNow | null> { for (let k = 0; k < 20; k++) { const c = cityNow(t) as Kept | null; if (!c || c.frame || c.error) return c; await c.ready; if (store.world !== c.world || store.spaceId !== c.space) return null; } return null; }
 
 /** The state of the city's quarters: how many there are, how many stand as asked for, and of each part. */
 export interface CityState { all: number; built: number; /** Built once, but asked for otherwise since. */ changed: number; /** The share of what stands that a build would take up again. */ goes: number; area: number; todo: Quarter[]; parts: Map<string, { all: number; built: number; ever: number }> }
@@ -77,12 +80,12 @@ export function cityState(c: CityNow): CityState | null {
   if (!c.frame) return null;
   const k = keptDone(c.world, c.space, c.t.id);
   if (stateKept?.frame === c.frame && stateKept.row === k) return stateKept.s;
-  const s: CityState = { all: c.frame.quarters.length, built: 0, changed: 0, goes: 0, area: 0, todo: [], parts: new Map() }, stand = Object.keys(k.done).length;
+  const old = standing(c.world, c.space, c.t.id, c.frame), s: CityState = { all: c.frame.quarters.length, built: 0, changed: 0, goes: 0, area: 0, todo: [], parts: new Map() }, stand = Object.keys(k.done).length;
   for (const q of c.frame.quarters) {
-    const p = s.parts.get(q.part) ?? s.parts.set(q.part, { all: 0, built: 0, ever: 0 }).get(q.part)!, has = k.done[q.id];
+    const p = s.parts.get(q.part) ?? s.parts.set(q.part, { all: 0, built: 0, ever: 0 }).get(q.part)!, has = old.has(q.id) ? keyOf(q, k.rolls) : k.done[q.id];
     p.all++;
-    if (has) p.ever++;
-    if (has === keyOf(q, k.rolls)) { p.built++; s.built++; } else { s.todo.push(q); s.area += q.area; if (has) s.changed++; }
+    if (has || q.held) p.ever++;
+    if (q.held || has === keyOf(q, k.rolls)) { p.built++; s.built++; } else { s.todo.push(q); s.area += q.area; if (has) s.changed++; }
   }
   if (stand) s.goes = (stand - s.built) / stand;
   stateKept = { frame: c.frame, row: k, s };
@@ -146,7 +149,7 @@ export function cityGuess(c: CityNow): CityGuess | null {
   return { buildings, seconds: guessSeconds('city', helper) ?? (helper / HELPERS) * 1.3 + letters * 1.2e-7, mb: (now + Math.min(letters, room)) * MB_A_LETTER, fits: letters > room ? Math.max(0, Math.floor((s.todo.length * room) / letters)) : null };
 }
 /** A quarter built on nothing, only to see what it comes to. */
-const jobAside = (c: CityNow, q: Quarter): QuarterJob => ({ space: c.space, mine: `${c.t.id}.`, mark: `${c.t.id}.${q.part}`, quarter: q.id, ask: quarterAsk(c.ask, c.frame!, q, { lines: [], solids: [] }), ring: q.ring, others: [], fixed: [], layers: {}, more: null, squares: squaresOf(c.space, ringsBox([q.ring])), rows: [] });
+const jobAside = (c: CityNow, q: Quarter): QuarterJob => ({ space: c.space, mine: `${c.t.id}.`, mark: `${c.t.id}.${q.part}`, quarter: q.id, ask: quarterAsk(c.ask, c.frame!, q, { lines: [], solids: [], born: [] }), ring: q.ring, others: [], fixed: [], layers: {}, more: null, squares: squaresOf(c.space, ringsBox([q.ring])), rows: [] });
 
 // ------------------------------------------------------------------------------------------------ building
 
@@ -175,7 +178,7 @@ export const quarterIs = (id: string): 'now' | 'waits' | '' => (!build ? '' : bu
  * Build in the background: what is not built yet or changed since (`{}`), all of it anew, one part, one quarter;
  * `again`: with another roll. What the user does meanwhile stays; Pause and Stop keep what is built.
  */
-export async function buildCity(t: Town, o: { all?: boolean; part?: string; quarter?: string; again?: boolean; /** The step it is a part of (another roll of a part). */ grows?: GrowingStep } = {}): Promise<void> {
+export async function buildCity(t: Town, o: { all?: boolean; part?: string; quarter?: string; /** These quarters again (with `all`: besides what the main roads laid anew change). */ quarters?: readonly string[]; again?: boolean; /** The step it is a part of (another roll of a part). */ grows?: GrowingStep } = {}): Promise<void> {
   if (build) { tell(`${build.name} is being built: one build at a time.`); return; }
   if (lockedFor(['road', 'building'])) return;
   const c = await cityReady(t), w = store.world, space = store.spaceId;
@@ -187,7 +190,7 @@ export async function buildCity(t: Town, o: { all?: boolean; part?: string; quar
   const stands = keptDone(w, space, t.id).done, state = cityState(c), letters = projectLetters(w);
   if (state && roomFor(c, state) < 0 && (o.all ? !Object.keys(stands).length : frame.quarters.some((q) => (o.quarter ? q.id === o.quarter : !o.part || q.part === o.part) && !stands[q.id]))) { tell(FULL); return; }
   const fixed = fixedLayers(), run = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, grows: GrowingStep = o.grows ?? { seq: null };
-  const mine = (q: Quarter) => (o.quarter ? q.id === o.quarter : o.part ? q.part === o.part : true), some = o.quarter || o.part ? frame.quarters.filter(mine).map((q) => q.id) : [];
+  const mine = (q: Quarter) => (o.quarter ? q.id === o.quarter : o.part ? q.part === o.part : o.quarters && !o.all ? o.quarters.includes(q.id) : true), some = o.quarters ? [...o.quarters] : o.quarter || o.part ? frame.quarters.filter(mine).map((q) => q.id) : [];
   const begun = store.execute((x) => ({ ...beginCity(x, space, t.id, ask, frame, { run, anew: o.all, again: o.quarter && o.again ? some : [], redo: some, ok: (th) => !fixed.has(th.layer), onto: (things: NewThing[]) => ontoHere(x, things) }), grows }));
   if (!begun) return;
   // (What stands on the map now is what was worked out: it is not worked out again.)
@@ -234,7 +237,7 @@ function middleOf(b: Build): [number, number] {
 function lineFollows(): void {
   const b = build, c = kept;
   if (!b || !c?.frame || c.t.id !== b.town || c.world !== b.world || c.space !== b.space) return;
-  const now = new Map(c.frame.quarters.map((q) => [q.id, q.key]));
+  const now = new Map(c.frame.quarters.filter((q) => !q.held).map((q) => [q.id, q.key]));
   for (const q of b.line.frame.quarters) if (now.get(q.id) !== q.key) b.line.drop(q.id);
 }
 function pump(b: Build): void {

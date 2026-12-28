@@ -18,21 +18,24 @@ import { buildingClass } from './flat-kinds.ts';
 import { connectWay, type ConnectGround } from './flat-connect.ts';
 import { layoutDefaults, layoutLines, ringCentre, type LayoutGround, type LayoutId, type LayoutNumbers } from './flat-layout.ts';
 import { netOf } from './flat-net.ts';
-import { clipLine, mainLattice, mainsFrom, type TownAsk, type TownGround, type TownLine, type TownNumbers } from './flat-town.ts';
+import { clipLine, fromMark, mainLattice, mainsFrom, streetMark, type TownAsk, type TownGround, type TownLine, type TownNumbers } from './flat-town.ts';
 import { inRings, partTown, REST, ringsArea, ringsBox, type Rings } from './flat-town-parts.ts';
 import type { Recipe } from './flat-fill.ts';
+import { bornInTown, placesShut, TOWN_AT_ONCE } from './flat-town-hand.ts';
 import type { Paint } from './flat-paint.ts';
 import { easeFirst, groundFor, groundSaid, type Eased, type EaseTask } from './flat-town-ground.ts';
-import { centrePart, endOn, FRAME, hash, hashNumber, joinFor, lineLen, Lines, mainsKey, markOf, runsOf, wishNow, wishOf, type CityLayout, type Town } from './flat-town-plan.ts';
+import { goingOn, offLines } from './flat-town-lines.ts';
+import { closedRings, oldEdge, overEdge, THIN } from './flat-town-grow.ts';
+import { alongHeld, anyKept, Ground, heldGround, heldRoads, isKept, keptFrame, mostly, type KeptMarks } from './flat-town-keep.ts';
+import { bayFor, centrePart, endOn, FRAME, hash, hashNumber, joinFor, lineLen, Lines, mainsKey, markOf, partedOf, runsOf, wishNow, wishOf, type CityLayout, type Town } from './flat-town-plan.ts';
 
-/** Past this much ground a city without a layout is built in quarters too (up to it: in one go, as ever), m². */
-export const TOWN_AT_ONCE = 200e6;
+export { TOWN_AT_ONCE };
 /** Whether a city is built quarter by quarter. */
 export const inQuarters = (t: Pick<Town, 'mains' | 'layout' | 'rings'>): boolean => (t.mains === 'layout' && !!t.layout) || ringsArea(t.rings) > TOWN_AT_ONCE;
 
 type Water = { ring: number[]; box: BBox };
 /** A line that bounds quarters, or may not be crossed. `id`: its row, for one of the city's own that is on the map. */
-export interface CityLine extends TownLine { id?: string; pk?: string }
+export interface CityLine extends TownLine { id?: string; pk?: string; /** (D8046) Drawn through the built city: the blocks beside it make room for it, the quarters stay as they are. */ fit?: boolean }
 export interface CityLaid { rings: Rings; parts: Array<{ id: string; rings: Rings }> }
 export interface CityWish { recipe: Recipe; numbers: TownNumbers; seed: number; key: string }
 export interface CityAsk {
@@ -47,11 +50,19 @@ export interface CityAsk {
   /** The map's own main lines and barriers in the city's box, and the city's roads that are laid. */
   lines: CityLine[];
   widths: Record<string, number>; tall: string[];
+  /** (D8045) Main roads of the city's own that the user took away or moved: none is laid there again. */
+  gone?: number[][];
+  /** (D8048) Ground no build touches: quarters kept as they are, or made the user's own (each its outline and holes); the names of those kept one by one. */
+  held?: Rings[]; named?: string[];
   /** The city as its main roads were laid last: on that ground, and on the borders between those parts, they are left as they are (null: all are laid now). */
   laid: CityLaid | null;
 }
 /** A quarter: the ground between main roads. `sides[k]`: the line its side from point k to the next lies on (−1: none). */
-export interface Quarter { id: string; part: string; ring: number[]; sides: number[]; area: number; /** Its shape and the roads round it, as one word; with the wish of its part, what it is built from. */ geo: string; key: string }
+export interface Quarter { id: string; part: string; ring: number[]; sides: number[]; area: number; /** Its shape and the roads round it, as one word; with the wish of its part, what it is built from. */ geo: string; key: string; /** (D8048) It lies in ground no build touches: it stands as it is. */ held?: true; /** (D8049) It is old ground of a city painted larger: at most a street laid along the old edge is new to it. */ was?: true }
+/** The name of a main road that stays with held ground while the others are laid anew. */
+const STAYS = 'stays', ALONG = 18;
+/** (D8049) The mark of a short piece that carries an old main road on to the street along the old edge. */
+const CARRIED = 'x';
 export interface CityFrame {
   /** The roads to lay, and those of the city's own on the map that go. */
   roads: Array<{ geom: number[]; cls: string; pk: string }>; goes: string[];
@@ -65,23 +76,34 @@ export interface CityFrame {
 
 // ------------------------------------------------------------------------------------------------ read from the map
 
-const lineOf = (t: Thing): CityLine => { const k = roadClass(t.props.cls), pk = typeof t.props.pk === 'string' ? t.props.pk : ''; return { geom: smoothRoad(t), cls: k.id, width: Number(t.props.width ?? k.width), main: k.style === 'road' && (pk ? pk.startsWith('m:') : k.rank >= 5), barrier: k.style !== 'road' && k.style !== 'dash', ...(pk ? { pk } : {}) }; };
-/** What stands on a square that a town did not make itself: its lines and its buildings. */
-export interface Foreign { lines: CityLine[]; solids: number[][] }
-const NOTHING: Foreign = { lines: [], solids: [] };
-const foreigns = new WeakMap<FlatChunkRow, { town: string; f: Foreign }>();
-const readForeign = (things: Iterable<Thing>, mine: string): Foreign => {
+const lineOf = (t: Thing): CityLine => { const k = roadClass(t.props.cls), pk = typeof t.props.pk === 'string' ? t.props.pk : ''; return { geom: smoothRoad(t), cls: k.id, width: Number(t.props.width ?? k.width), main: k.style === 'road' && (pk ? pk.startsWith('m:') : k.rank >= 5), barrier: k.style !== 'road' && k.style !== 'dash', ...(pk ? { pk } : {}), ...(t.props.fit === 1 ? { fit: true } : {}) }; };
+/** Whether a line bounds quarters (one drawn through the built city does once the whole city is laid anew). */
+const bounds = (l: CityLine, anew: boolean): boolean => (l.main || !!l.barrier) && (anew || !l.fit);
+/** What stands on a square that a town did not make itself, or that is its own no longer: its lines and its buildings (`born`: those the town made and the user changed or locked). `gone`, `cut`: places of buildings and side streets the user took away or moved (D8045). */
+export interface Foreign { lines: CityLine[]; solids: number[][]; born: number[][]; gone?: number[][]; cut?: number[][] }
+const NOTHING: Foreign = { lines: [], solids: [], born: [] };
+const foreigns = new WeakMap<FlatChunkRow, { town: string; f: Foreign }>(), foreignsKept = new WeakMap<FlatChunkRow, { town: string; f: Foreign }>();
+const readForeign = (things: Iterable<Thing>, mine: string, kept: KeptMarks | null = null): Foreign => {
   let out: Foreign | null = null;
   for (const t of things) {
     const f = t.props.fill;
-    if (typeof f === 'string' && f.startsWith(mine) && t.props.locked !== true) continue;
-    if (t.kind === 'building' && t.geom.length >= 6) (out ??= { lines: [], solids: [] }).solids.push(t.geom);
-    else if (t.kind === 'road' && t.geom.length >= 4) (out ??= { lines: [], solids: [] }).lines.push(lineOf(t));
+    const own = typeof f === 'string' && f.startsWith(mine) && t.props.locked !== true;
+    if (own && !(kept && isKept(kept, t.props))) continue;
+    if (t.kind === 'building' && t.geom.length >= 6) (out ??= { lines: [], solids: [], born: [] })[bornInTown(t) && !own ? 'born' : 'solids'].push(t.geom);
+    else if (t.kind === 'area' && t.props.room === 1 && t.geom.length >= 6) (out ??= { lines: [], solids: [], born: [] }).solids.push(t.geom);
+    else if (t.kind === 'road' && t.geom.length >= 4) (out ??= { lines: [], solids: [], born: [] }).lines.push(lineOf(t));
   }
   return out ?? NOTHING;
 };
-/** The same of one square, read once (a square of nothing but the town's own things is quick to know from its properties). */
-export function foreignOf(row: FlatChunkRow, town: string): Foreign {
+/** The same of one square, read once (a square of nothing but the town's own things is quick to know from its properties). `kept`: with what the town made that is kept (D8048): it is built round like anything else that stands there. */
+export function foreignOf(row: FlatChunkRow, town: string, kept: KeptMarks | null = null): Foreign {
+  if (kept?.said.some((s) => row.data.includes(s))) {
+    const was = foreignsKept.get(row);
+    if (was?.town === kept.key) return was.f;
+    const f = readForeign(chunkThings(row), `${town}.`, kept);
+    foreignsKept.set(row, { town: kept.key, f });
+    return f;
+  }
   const had = foreigns.get(row);
   if (had?.town === town) return had.f;
   const f = headOf(row).own === town ? NOTHING : readForeign(chunkThings(row), `${town}.`);
@@ -122,18 +144,30 @@ export function cityAsk(world: World, spaceId: string, t: Town, o: { anew?: bool
     lines: [], widths, tall: [...tall], laid: anew ? null : o.laid ?? { rings: t.rings, parts: t.parts.map((p) => ({ id: p.id, rings: p.rings })) },
   };
   const near = (b: BBox) => b[0] <= wide[2] && b[2] >= wide[0] && b[1] <= wide[3] && b[3] >= wide[1];
+  const held = anyKept(t) ? heldGround(t, () => partedOf(t)) : [], roads: CityLine[] = [], named = (t.quarters ?? []).filter((q) => q.part === undefined).map((q) => q.id);
+  if (held.length) ask.held = held;
+  if (named.length) ask.named = named;
   for (const th of thingsOf(world, spaceId)) {
     if (th.kind === 'lake' && th.geom.length >= 6) { const b = bboxOf(th); if (near(b)) ask.lakes.push({ ring: th.geom, box: b }); }
     else if (th.kind === 'river' && th.geom.length >= 4) { const b = bboxOf(th); if (near(b)) ask.rivers.push({ ring: riverOutline(th), box: b }); }
     else if (th.kind === 'road' && th.geom.length >= 4) {
       const own = th.props.fill === frame && th.props.locked !== true;
-      if ((own && anew) || !near(bboxOf(th))) continue;
+      if ((own && anew && !held.length) || !near(bboxOf(th))) continue;
       const l = lineOf(th);
-      if (own) ask.lines.push({ ...l, join: Number(l.pk?.split(':')[2]) || undefined, id: th.id });
-      else if (l.main || l.barrier) ask.lines.push(l);
+      if (own && anew) { roads.push({ ...l, ...fromMark(l.pk), id: STAYS }); continue; }
+      if (own) ask.lines.push({ ...l, ...fromMark(l.pk), id: th.id });
+      else if (bounds(l, anew)) ask.lines.push(l);
     }
   }
-  for (const row of chunksIn(world, spaceId, wide)) for (const l of foreignOf(row, t.id).lines) if ((l.main || l.barrier) && near(ringsBox([l.geom]))) ask.lines.push(l);
+  for (const row of chunksIn(world, spaceId, wide)) for (const l of foreignOf(row, t.id).lines) if (bounds(l, false) && near(ringsBox([l.geom]))) ask.lines.push(l);
+  const gone = placesShut(world, spaceId, t.id).roads;
+  if (gone.length) ask.gone = gone;
+  if (held.length && anew) {
+    // (Laid anew, the main roads along held ground stay; those of a city built in one go before stand in the squares.)
+    if (!keptFrame(world, spaceId, t.id)) for (const row of new Set(held.flatMap((r) => chunksIn(world, spaceId, ringsBox(r))))) for (const th of chunkThings(row)) if (th.kind === 'road' && th.props.fill === frame && th.props.locked !== true) { const l = lineOf(th); roads.push({ ...l, ...fromMark(l.pk), id: STAYS }); }
+    const H = new Ground(held);
+    heldRoads(roads.map((l) => l.geom), ask.lines.map((l) => l.geom), (x, y) => H.at(x, y), ALONG).forEach((pieces, i) => { for (const geom of pieces) ask.lines.push({ ...roads[i], geom }); });
+  }
   return ask;
 }
 
@@ -244,7 +278,7 @@ class Bounds {
     this.outlineAt = new Lines(outlines.map((g) => ({ geom: g })));
     lines.forEach((l, at) => {
       if (!l.main || l.barrier || l.geom.length < 4) return;
-      for (const r of runsOf(l.geom, 6, 0, (x, y) => (inRings(rings, x, y) || this.outlineAt.near(x, y, l.width / 2 + 17) !== null ? 1 : 0))) if (r.said && lineLen(r.geom) > 15) this.add({ geom: r.geom, line: at });
+      for (const r of runsOf(l.geom, 6, 0, (x, y) => (inRings(rings, x, y) || this.outlineAt.near(x, y, l.width / 2 + 17) !== null ? 1 : 0))) if (r.said && lineLen(r.geom) > (l.pk?.startsWith(`m:${CARRIED}:`) ? 1 : 15)) this.add({ geom: r.geom, line: at });
     });
     for (const g of outlines) {
       // (Where a road runs along the edge, that road is the edge.)
@@ -255,6 +289,19 @@ class Bounds {
         if (r.said >= 0) return;
         const geom = r.geom.slice();
         for (const [j, end] of [[k - 1, false], [k + 1, true]] as const) { const on = runs[(j + runs.length) % runs.length].said, i = end ? geom.length - 2 : 0, n = on >= 0 ? this.taken.near(geom[i], geom[i + 1], 60, (q) => q === on) : null; if (n && n.d > 0.05) { if (end) geom.push(n.x, n.y); else geom.unshift(n.x, n.y); } }
+        this.add({ geom, line: edge ? edge(geom) : -1, outline: true });
+      });
+      // (D8049) A street along an old edge and another road are the edge in turn, and do not meet there: closed between them.
+      const old = (k: number) => k >= 0 && lines[this.list[k].line].pk?.startsWith('m:e') === true;
+      runs.forEach((r, k) => {
+        const s = runs[(k + 1) % runs.length], x = r.geom[r.geom.length - 2], y = r.geom[r.geom.length - 1];
+        if (r.said < 0 || s.said < 0 || r.said === s.said || !(old(r.said) || old(s.said))) return;
+        const a = this.taken.near(x, y, 60, (q) => q === r.said), b = this.taken.near(x, y, 60, (q) => q === s.said);
+        if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y) < 1) return;
+        // (They meet somewhere near: a corner.)
+        const other = new Lines([{ geom: this.list[s.said].geom }]);
+        if (runsOf(this.list[r.said].geom, 0.8, 0, (u, v) => (Math.hypot(u - x, v - y) < 70 && other.near(u, v, 1) ? 1 : 0)).some((q) => q.said)) return;
+        const geom = [a.x, a.y, b.x, b.y];
         this.add({ geom, line: edge ? edge(geom) : -1, outline: true });
       });
     }
@@ -294,32 +341,38 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
   if (eased) out.eased = eased;
   const parted = partTown(ask.rings, ask.parts);
   yield out;
+  const H = ask.held?.length ? new Ground(ask.held) : null, held = (x: number, y: number) => !!H && H.at(x, y);
   const wet = wetOf(ask), shore = shoreFor(ask), shoreAt = Math.max(SHORE_ROAD, 1.8 * shore.cell);
   yield out;
   const W = (id: string) => ask.wishes[id] ?? ask.wishes[REST], all = [REST, ...ask.parts.map((p) => p.id)], base = joinFor(all.map((id) => W(id).recipe));
-  for (const l of ask.lines) if (l.main && !l.join) l.join = base;
+  /** The ways of the parts a line runs through. */
+  const waysAt = (g: readonly number[]) => { const at = new Set<string>(); for (let i = 0; i < g.length; i += 2) { const p = parted.at(g[i], g[i + 1]); if (p) at.add(p); } return [...at].map((p) => W(p).recipe); }, bayAt = (g: readonly number[]) => { const r = waysAt(g); return bayFor(r.length ? r : all.map((id) => W(id).recipe)); };
+  for (const l of ask.lines) if (l.main && !l.join) { l.join = base; l.bay = bayAt(l.geom); }
   const laid = ask.laid?.rings ?? null, whole = !laid || !same(laid, ask.rings), moved = !ask.laid || whole || JSON.stringify(ask.laid.parts) !== JSON.stringify(ask.parts);
   if (!moved) out.lines.push(...ask.lines);
   else {
     const seams = parted.seams, before = ask.laid ? new Lines(partTown(ask.laid.rings, ask.laid.parts).seams) : null;
-    const lines: CityLine[] = ask.lines.slice(), joinAt = (g: readonly number[]) => { const at = new Set<string>(); for (let i = 0; i < g.length; i += 2) { const p = parted.at(g[i], g[i + 1]); if (p) at.add(p); } return joinFor([...at].map((p) => W(p).recipe)); };
-    const fresh = (geom: number[], cls: string, kind: string): number => { const join = joinAt(geom); return lines.push({ geom, cls, width: ask.widths[cls] ?? 8, main: true, join, pk: `m:${kind}:${r2(join)}` }) - 1; };
+    const lines: CityLine[] = ask.lines.slice(), joinAt = (g: readonly number[]) => joinFor(waysAt(g));
+    const fresh = (geom: number[], cls: string, kind: string): number => { const join = joinAt(geom), bay = bayAt(geom); return lines.push({ geom, cls, width: ask.widths[cls] ?? 8, main: true, join, bay, pk: streetMark(kind, join, bay) }) - 1; };
     const apart = ask.layout ? Math.max(200, Math.min(4000, ask.layout.numbers.apart ?? 1600)) : ask.every, room = Math.max(50, Math.min(260, 0.17 * apart)), seamAt = new Lines(seams);
-    for (const l of ask.lines) if (l.id && l.pk?.startsWith('m:s')) {
+    for (const l of ask.lines) if (l.id && l.id !== STAYS && l.pk?.startsWith('m:s') && !(H && alongHeld(l.geom, held, ALONG))) {
       // (A street on a border that is no more goes, once the ground there is built again.)
       if (runsOf(l.geom, 15, 45, (x, y) => (seamAt.near(x, y, 1.5 * parted.cell + room) ? 0 : 1)).some((r) => r.said)) { out.goes.push(l.id); lines[lines.indexOf(l)] = { ...l, geom: [], main: false }; }
     }
     const B = new Bounds(ask.rings, lines, ask.edge && whole ? (g) => fresh(g, 'road', 'e') : null), { taken } = B;
     // (A part laid out in rings and spokes keeps its own middle, unless it is a city in itself.)
     const own = new Set(all.filter((id) => W(id).numbers.pattern === 'rings' && (parted.parts.get(id)?.area ?? 0) < 12e6));
-    const kept = (x: number, y: number) => { if (inRings(ask.clear, x, y)) return true; const p = own.size ? parted.at(x, y) : null; return p !== null && own.has(p); };
-    const OUT = -3, OPEN = -1;
+    const kept = (x: number, y: number) => { if (inRings(ask.clear, x, y) || held(x, y)) return true; const p = own.size ? parted.at(x, y) : null; return p !== null && own.has(p); };
+    const OUT = -3, OPEN = -1, goneAt = ask.gone?.length ? new Lines(ask.gone.map((geom) => ({ geom }))) : null;
     /** A new road put in: cut to the city, out of what it stays out of, giving way to a line it runs along (nearer than `room`). */
+    const stays = ask.lines.filter((l) => l.id === STAYS), staysAt = stays.length ? new Lines(stays) : null;
     const lay = (line: readonly number[], cls: string, o: { room?: number; least?: number; not?: (x: number, y: number) => boolean; kind?: string } = {}) => {
       const near = o.room ?? 50, least = o.least ?? 90, not = o.not ?? ((x: number, y: number) => (laid !== null && inRings(laid, x, y)) || kept(x, y));
       for (const ring of ask.rings) for (const piece of clipLine(ring, line)) {
         if (lineLen(piece) < 20) continue;
-        const runs = runsOf(piece, 5, 0, (x, y) => (not(x, y) ? OUT : OPEN)).flatMap((f) => (f.said === OUT ? [f] : runsOf(f.geom, 10, Math.max(60, near), (x, y, ux, uy) => { const n = taken.near(x, y, near); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : OPEN; })));
+        // (Beside a line also where another crosses that one. A street along the old edge runs beside the bare new one.)
+        const real = o.kind === 'e' ? B.road : undefined, beside = (x: number, y: number, ux: number, uy: number) => { const n = taken.near(x, y, near, real); return n && Math.abs(n.ux * ux + n.uy * uy) > 0.85 ? n.line : taken.near(x, y, near, real, ux, uy)?.line ?? OPEN; };
+        const runs = runsOf(piece, 5, 0, (x, y, ux, uy) => (not(x, y) || goneAt?.near(x, y, 6, undefined, ux, uy) ? OUT : OPEN)).flatMap((f) => (f.said === OUT ? [f] : goingOn(runsOf(f.geom, 10, Math.max(60, near), beside), taken, OPEN)));
         runs.forEach((r, k) => {
           if (r.said !== OPEN || lineLen(r.geom) < least) return;
           const geom = r.geom.slice();
@@ -328,7 +381,7 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
             // (To the line it gives way to; to the line that bounds what it stays out of; an end of its own to a road close by.)
             if (b !== undefined && b >= 0) endOn(taken, geom, end, near + 40, (q) => q === b); else endOn(taken, geom, end, b === OUT ? 45 : 30, B.road);
           }
-          if (geom.length >= 4) B.add({ geom, line: fresh(geom, cls, o.kind ?? 'r') });
+          if (geom.length >= 4) for (const g of staysAt ? offLines(geom, staysAt) : [geom]) B.add({ geom: g, line: fresh(g, cls, o.kind ?? 'r') });
         });
       }
     };
@@ -337,6 +390,12 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
     if (whole && ask.mains !== 'none') {
       // The road along the water: it closes the quarters by the shore, and the main roads end on it.
       if (shore.any) { for (const g of shore.lines(shoreAt)) lay(g, 'road', { least: 200, kind: 'w' }); yield out; }
+    }
+    // (D8049) Painted larger: a street just outside the old edge, so that the quarters behind it stay as they are.
+    const edgeFrom = lines.length, offEdge = (ask.widths.road ?? 8) / 2 + 0.5;
+    if (whole && laid) { for (const e of oldEdge(laid, ask.rings, offEdge)) for (const g of ashore(e)) lay(g, 'road', { room: 24, least: 30, kind: 'e', not: (x, y) => inRings(ask.clear, x, y) || held(x, y) }); yield out; }
+    const edgeTo = lines.length, short = new Set<number>();
+    if (whole && ask.mains !== 'none') {
       // The main roads, the wide ones first.
       const over = overGround(ask, wet);
       for (const ring of ask.rings) {
@@ -360,8 +419,13 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
     // A street where two parts meet, unless a road runs near there already: then the border is that road. (Where the
     // border has not moved since, what is there stays.)
     const strong = (id: string) => { const s = W(id).recipe.street; return s === 'lane' || s === 'path' ? 0 : s === 'road' || s === 'main' ? 2 : 1; };
-    for (const s of seams) for (const g of ashore(s.geom)) lay(g, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', { room, least: 120, kind: 's', not: (x, y) => inRings(ask.clear, x, y) || !!before?.near(x, y, 1.5 * parted.cell + 12) });
+    for (const s of seams) for (const g of ashore(s.geom)) lay(g, Math.max(strong(s.a), strong(s.b)) === 2 ? 'main' : strong(s.a) + strong(s.b) === 0 ? 'street' : 'road', { room, least: 120, kind: 's', not: (x, y) => inRings(ask.clear, x, y) || held(x, y) || !!before?.near(x, y, 1.5 * parted.cell + 12) });
     yield out;
+    // (The old main roads that no new one goes on from end on the street along the old edge, or on the edge as it is now.)
+    if (whole && laid) {
+      const street = new Lines(B.list.filter((b) => b.outline || (b.line >= edgeFrom && b.line < edgeTo))), mine = ask.lines.filter((l) => l.id && l.id !== STAYS && l.main), next = (k: number) => B.list[k].line >= edgeTo;
+      for (const { of, geom } of overEdge(mine, new Lines(closedRings(laid)), street, THIN + 8)) if (!taken.near(geom[0], geom[1], 1, next)) { const line = fresh(geom, of.cls, CARRIED); short.add(line); B.add({ geom, line }); }
+    }
     let net = netOf(B.list, { reach: 1 });
     yield out;
     // What is left too large between them gets main streets of its own (with no main roads asked for: ordinary streets).
@@ -404,7 +468,7 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
       for (const s of net.stretches) up[root(s.from)] = root(s.to);
       const comps = new Map<number, { set: Set<number>; len: number; outline: boolean; ring: boolean }>();
       for (const s of net.stretches) { const k = root(s.from), c = comps.get(k) ?? comps.set(k, { set: new Set(), len: 0, outline: false, ring: false }).get(k)!; c.set.add(s.line); c.len += s.length; if (B.list[s.line].outline) c.outline = true; if (!s.loose) c.ring = true; }
-      const alone = [...comps.values()].sort((a, b) => b.len - a.len).filter((c, i) => i > 0 && !c.outline && c.ring && [...c.set].some((k) => { const l = B.list[k].line; return l >= 0 && lines[l].pk !== undefined && !lines[l].id; }));
+      const alone = [...comps.values()].sort((a, b) => b.len - a.len).filter((c, i) => i > 0 && !c.outline && c.ring && [...c.set].some((k) => { const l = B.list[k].line; return l >= 0 && lines[l].pk !== undefined && (!lines[l].id || lines[l].id === STAYS); }));
       let any = false;
       for (const c of alone) {
         const from: Array<{ x: number; y: number; n: NonNullable<ReturnType<Lines['near']>> }> = [];
@@ -426,36 +490,41 @@ export function* layingCity(ask: CityAsk): Generator<CityFrame, CityFrame> {
       if (last && lineLen(last) < 2500 && Math.hypot(last[last.length - 2] - s.geom[0], last[last.length - 1] - s.geom[1]) < 0.01) last.push(...s.geom.slice(2)); else list.push(s.geom.slice());
     }
     const goes = new Set(out.goes);
+    for (const l of ask.lines) if (l.id === STAYS) out.roads.push({ geom: l.geom, cls: l.cls, pk: l.pk! });
     for (const l of ask.lines) if (!(l.id && goes.has(l.id))) out.lines.push(l);
-    for (const [i, list] of [...runs].sort((a, b) => a[0] - b[0])) for (const g of list) if (lineLen(g) > 6) { const geom = g.map(r2), l = lines[i]; out.roads.push({ geom, cls: l.cls, pk: l.pk! }); out.lines.push({ ...l, geom }); }
+    for (const [i, list] of [...runs].sort((a, b) => a[0] - b[0])) for (const g of list) if (lineLen(g) > (short.has(i) ? 1 : 6)) { const geom = g.map(r2), l = lines[i]; out.roads.push({ geom, cls: l.cls, pk: l.pk! }); out.lines.push({ ...l, geom }); }
     yield out;
   }
   // The quarters: the ground between the lines as they stand now; each the part most of it belongs to. The strip
   // between the road along the water and the water is none.
   const B = new Bounds(ask.rings, out.lines, null), net = netOf(B.list, { reach: 1 }), ids = new Set<string>(), found: Quarter[] = [];
+  // (D8049) Whether an outline lies on the ground the city had before it was painted larger, or hardly beyond it.
+  const edgeWas = laid && whole ? new Lines(closedRings(laid)) : null, old = (g: number[]) => { if (!edgeWas) return false; for (let i = 0; i < g.length; i += 2) if (!inRings(laid!, g[i], g[i + 1]) && !edgeWas.near(g[i], g[i + 1], THIN + 6)) return false; return true; };
   yield out;
   let looked = 0;
   for (const b of net.blocks) {
     if (b.area < 400) continue;
     const votes = new Map<string, number>(), bb = ringsBox([b.ring]), step = Math.max(4, Math.sqrt(b.area / 90));
-    let dry = 0, n = 0;
+    let dry = 0, n = 0, h = 0;
     for (let x = bb[0] + step / 2; x < bb[2]; x += step) for (let y = bb[1] + step / 2; y < bb[3]; y += step) {
       if (!pointInRing(b.ring, x, y)) continue;
       const p = parted.at(x, y);
       if (p) votes.set(p, (votes.get(p) ?? 0) + 1);
       n++;
+      if (H?.at(x, y)) h++;
       if ((!shore.any || shore.at(x, y) > 0.85 * shoreAt) && !wet(x, y)) dry++;
     }
     if (++looked % 20 === 0) yield out;
     const top = [...votes].sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1))[0];
-    if (!top || dry < 0.3 * n) continue;
+    if (!top || (dry < 0.3 * n && 2 * h <= n)) continue;
     const c = cleaned(b.ring, b.lines.map((l) => B.list[l].line)), mid = ringCentre(c.ring);
     if (c.sides.length < 3) continue;
-    found.push({ id: `${Math.round(mid[0] / 10)}_${Math.round(mid[1] / 10)}`, part: top[0], ring: c.ring, sides: c.sides, area: b.area, geo: '', key: '' });
+    found.push({ id: `${Math.round(mid[0] / 10)}_${Math.round(mid[1] / 10)}`, part: top[0], ring: c.ring, sides: c.sides, area: b.area, geo: '', key: '', ...(2 * h > n ? { held: true } : {}), ...(old(c.ring) ? { was: true } : {}) });
   }
   found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : b.area - a.area));
   for (const q of found) {
-    while (ids.has(q.id)) q.id += 'b';
+    // (A name that what stands in a kept quarter carries is no other quarter's.)
+    while (ids.has(q.id) || (!q.held && ask.named?.includes(q.id))) q.id += 'b';
     ids.add(q.id);
     const clear = ask.clear.filter((r) => pointInRing(q.ring, r[0], r[1])), side = (l: number) => (l < 0 ? '' : `${out.lines[l].cls}|${out.lines[l].width}|${out.lines[l].join ?? 0}`);
     q.geo = hash(JSON.stringify([q.ring.map((v) => Math.round(v * 2)), q.sides.map(side), clear]));
@@ -530,7 +599,13 @@ export function roadsKey(ask: CityAsk): string {
   let h = 0;
   if (ask.hs && ask.lie === undefined) { const b = new Int32Array(ask.hs.h.buffer, ask.hs.h.byteOffset, ask.hs.h.length); for (let i = 0; i < b.length; i++) h = (Math.imul(h, 31) + b[i]) | 0; }
   const wish = (id: string) => { const w = ask.wishes[id], r = w.recipe, n = w.numbers; return [r.long, r.short, r.bent, r.streets, r.street, n.pattern, n.turn, n.bend, n.main]; };
-  return hash(JSON.stringify([ask.rings.map(sum), ask.clear.map(sum), ask.parts.map((p) => [p.id, p.rings.map(sum)]), Object.keys(ask.wishes).map(wish), ask.mains, ask.layout && [ask.layout.id, ask.layout.numbers, ask.layout.seed], ask.every, ask.edge, ask.centre, h, ask.hs?.cols, ask.sea, ask.lakes.map((w) => sum(w.ring)), ask.rivers.map((w) => sum(w.ring)), ask.lines.map((l) => [l.cls, l.width, l.join, l.id, sum(l.geom)]), ask.laid && [ask.laid.rings.map(sum), ask.laid.parts.map((p) => [p.id, p.rings.map(sum)])], ...(ask.lie === undefined ? [] : [ask.lie])]));
+  return hash(JSON.stringify([ask.rings.map(sum), ask.clear.map(sum), ask.parts.map((p) => [p.id, p.rings.map(sum)]), Object.keys(ask.wishes).map(wish), ask.mains, ask.layout && [ask.layout.id, ask.layout.numbers, ask.layout.seed], ask.every, ask.edge, ask.centre, h, ask.hs?.cols, ask.sea, ask.lakes.map((w) => sum(w.ring)), ask.rivers.map((w) => sum(w.ring)), ask.lines.map((l) => [l.cls, l.width, l.join, l.id, sum(l.geom)]), ask.laid && [ask.laid.rings.map(sum), ask.laid.parts.map((p) => [p.id, p.rings.map(sum)])], ...(ask.gone ? [ask.gone.map(sum)] : []), ...(ask.lie === undefined ? [] : [ask.lie])])) + (ask.held ? `/${hash(JSON.stringify([ask.held.map((r) => r.map(sum)), ask.named ?? []]))}` : '');
+}
+/** (D8048) The same roads and quarters where only what is kept has changed (`was`, `now`: their keys). Null: something else has, or there are roads to lay, which go by it. */
+export function asHeld(frame: CityFrame, ask: CityAsk, was: string, now: string): CityFrame | null {
+  if (was.split('/')[0] !== now.split('/')[0] || frame.roads.length || frame.goes.length) return null;
+  const H = ask.held?.length ? new Ground(ask.held) : null;
+  return { ...frame, quarters: frame.quarters.map((q) => { const { held: _h, ...rest } = q; void _h; return H && mostly(q.ring, (x, y) => H.at(x, y)) ? { ...rest, held: true as const } : rest; }) };
 }
 /** The same frame with its quarters asked for as the parts are now. */
 export const asWished = (frame: CityFrame, ask: CityAsk): CityFrame => ({ ...frame, quarters: frame.quarters.map((q) => ({ ...q, key: `${q.geo}.${(ask.wishes[q.part] ?? ask.wishes[REST]).key}` })) });
@@ -568,19 +643,20 @@ export function quarterAsk(ask: CityAsk, frame: CityFrame, q: Quarter, near: For
   const middle = (): [number, number] => ask.centre && (q.part === REST ? inRings(ask.rings, ...ask.centre) : part && inRings(part.rings, ...ask.centre)) ? ask.centre : (ringCentre((part?.rings ?? ask.rings).reduce((a, b) => (ringsArea([b]) > ringsArea([a]) ? b : a))) as [number, number]);
   return {
     outline: q.ring, recipe: w.recipe, numbers: { ...w.numbers, centre: rings ? w.numbers.centre ?? middle() : null, ...(ask.mains !== 'none' && w.numbers.main === 'main' ? { main: 'road' } : {}) }, seed: hashNumber(`${ask.id}|${q.part}|${w.seed}|${q.id}|${o.roll ?? 0}`) % 1_000_000_007,
-    ground: windowOf(ask, fb), lines: [...idx.map((i) => { const { id: _i, ...l } = frame.lines[i]; void _i; return l; }), ...near.lines.filter((l) => !l.main && !l.barrier && hits(ringsBox([l.geom]), 30))],
-    solids: [...near.solids.filter((g) => hits(ringsBox([g]), 5)), ...ask.clear.filter((g) => hits(ringsBox([g]), 5))], paint: o.paint ?? null, widths: ask.widths, sides: q.sides.map((l) => (l < 0 ? -1 : at.get(l) ?? -1)), trim: 40, tall: ask.tall, stage: o.stage ?? 'all',
+    ground: windowOf(ask, fb), lines: [...idx.map((i) => { const { id: _i, ...l } = frame.lines[i]; void _i; return l; }), ...near.lines.filter((l) => (l.fit || (!l.main && !l.barrier)) && hits(ringsBox([l.geom]), 30)).map((l) => (l.fit ? { ...l, main: false } : l))],
+    solids: [...near.solids.filter((g) => hits(ringsBox([g]), 5)), ...ask.clear.filter((g) => hits(ringsBox([g]), 5))], born: near.born, gone: near.gone ?? [], cut: near.cut ?? [], paint: o.paint ?? null, widths: ask.widths, sides: q.sides.map((l) => (l < 0 ? -1 : at.get(l) ?? -1)), trim: 40, tall: ask.tall, stage: o.stage ?? 'all',
   };
 }
 /** What stands in a box that the city did not make: from the squares there and from what is kept singly. */
-export function foreignIn(world: World, spaceId: string, town: string, b: BBox): Foreign {
-  const out: Foreign = { lines: [], solids: [] }, w: BBox = [b[0] - 30, b[1] - 30, b[2] + 30, b[3] + 30], meets = (g: readonly number[]) => { const q = ringsBox([g as number[]]); return q[0] <= w[2] && q[2] >= w[0] && q[1] <= w[3] && q[3] >= w[1]; };
-  for (const row of chunksIn(world, spaceId, w)) { const f = foreignOf(row, town); for (const l of f.lines) if (meets(l.geom)) out.lines.push(l); for (const g of f.solids) if (meets(g)) out.solids.push(g); }
+export function foreignIn(world: World, spaceId: string, town: string, b: BBox, kept: KeptMarks | null = null): Foreign {
+  const shut = placesShut(world, spaceId, town, [b[0] - 5, b[1] - 5, b[2] + 5, b[3] + 5]), out: Foreign = { lines: [], solids: [], born: [], gone: shut.gone, cut: shut.cut }, w: BBox = [b[0] - 30, b[1] - 30, b[2] + 30, b[3] + 30], meets = (g: readonly number[]) => { const q = ringsBox([g as number[]]); return q[0] <= w[2] && q[2] >= w[0] && q[1] <= w[3] && q[3] >= w[1]; };
+  for (const row of chunksIn(world, spaceId, w)) { const f = foreignOf(row, town, kept); for (const l of f.lines) if (meets(l.geom)) out.lines.push(l); for (const g of f.solids) if (meets(g)) out.solids.push(g); for (const g of f.born) if (meets(g)) out.born.push(g); }
   const mine = `${town}.`;
   for (const t of thingsOf(world, spaceId)) {
-    if ((t.kind !== 'road' && t.kind !== 'building') || (typeof t.props.fill === 'string' && t.props.fill.startsWith(mine))) continue;
+    if ((t.kind !== 'road' && t.kind !== 'building' && !(t.kind === 'area' && t.props.room === 1)) || (typeof t.props.fill === 'string' && t.props.fill.startsWith(mine))) continue;
     if (!meets(t.geom)) continue;
-    if (t.kind === 'building') { if (t.geom.length >= 6) out.solids.push(t.geom); } else if (t.geom.length >= 4) out.lines.push(lineOf(t));
+    // (D8046) Ground the user drew in the built city is kept free of it.
+    if (t.kind === 'area') { if (t.geom.length >= 6) out.solids.push(t.geom); } else if (t.kind === 'building') { if (t.geom.length >= 6) (bornInTown(t) ? out.born : out.solids).push(t.geom); } else if (t.geom.length >= 4) out.lines.push(lineOf(t));
   }
   return out;
 }

@@ -849,6 +849,128 @@ or ended in mid-stream, or met in a V; the tint that did not show, and with it o
   ("Nothing would be built there").
 - D8044 was not needed.
 
+## D8045 to D8049: changing a built city, step T5 (28 December 2026)
+
+**D8045: the user's hand is never lost.** A house or street of a built city that the user took away came back with the
+next Build, and the old place of one moved was built upon. Now both are remembered as gone, by the square kilometre,
+beside the squares themselves and in the same step of Undo as the change; the builders leave the place empty. The panel
+of a part says "3 taken away by hand. Bring them back": one click, one step, and they stand where they stood. A street
+that is gone counts while the others are laid and goes last, so that no other street changes for it; a house's place that
+is taken still draws its lot, so that no house beside it changes. For that each block is rolled from its own ground alone
+(its outline without the points where a street of the other side ends), which changes the roll of cities built from now
+on; those that stand stay as they are. Measured on a city in two parts and on one in quarters: a house changed, one
+moved, one taken away, one locked, a street changed and one taken away, all so still after ten builds of the quarter, the
+part and the whole city; every thing farther than 75 m from the street taken away is the very same.
+
+**D8046: the blocks beside a change by hand, refitted with one click.** An avenue, a park, a square or a building drawn
+into a built city stood on top of the houses. Now what the user draws, drags or takes away there marks the blocks beside
+it, and "Refit the blocks beside it" (under the thing's outline, and in the Town panel) builds only those again, by
+their part's way: plots and houses, and side streets only where a block has become too large. Never by itself; "Leave
+them" lets go. The blocks come from the net the streets make as they stand, whatever version laid them; each is given to
+the town builder alone, with its quarter's own roll. So a block that did not change comes out as it stood, and is not
+touched at all (to 3.5 cm). Small and great cities alike; the button shows the blocks in orange first.
+
+| Drawn or taken away, in the app (`kit/t5.mjs`, `kit/t5-great.mjs`) | time | blocks | houses gone, new | the very same |
+|---|---|---|---|---|
+| Avenue of 1.6 km, city of 4,900 things | 0.3 s | 37 | 328, 294 | 4,581 |
+| Park of 5 ha | 0.2 s | 1 | 167, 80 | 4,705 |
+| A building of the user's own | 0.1 s | (only room made) | 5, 0 | 4,794 |
+| A street taken away | 0.2 s | 10 | 299, 263 | 4,494 |
+| **Avenue of 4.6 km, city of 1.1 million things** | **1.7 s** | 118 | 1,295, 1,194 | 1,108,636 |
+
+The last takes 8 actions with the drawing; one Undo brings back exactly what stood. Pictures: `trials/T5/`. **Faults
+seen, left**: a new park gets no street along its edge, streets end at it as stubs and the ground round it becomes one
+or two large blocks; a main street under a park stays; now and then a gap between two houses at the avenue's sharp
+corners; a very long line shows a band instead of the blocks. The ground under it is the city's eased ground (D8080).
+
+**D8047: side streets go straight on across a main road.** Each quarter divided its own ground evenly, so its long
+streets met the neighbour's by chance only. Now a main road says where streets may meet it: each stretch from one
+junction to the next is divided evenly by the blocks that go along it (the road carries their two numbers in its mark,
+for the ways of both its sides), and a street runs straight from its place on the one side to its place on the other. So
+two quarters agree without knowing each other, in any order, by any side thread; a road that ends on another goes on as
+a street behind it. Streets turned one way by the user are one lattice through the whole part. One try was enough.
+
+| Ends of side streets at main roads that go straight on, per cent (`kit/t5-straight.mts`) | before | now |
+|---|---|---|
+| Small city, one way; two ways | 90; 56 | 99; 67 |
+| In quarters, a grid: blocks round courtyards; row houses | 52; 42 | 83; 61 |
+| In quarters, two ways, main roads on a grid; as a mesh | 41; 37 | 59; 53 |
+| In quarters, the old centre on both sides (tangled) | 0 | 37 |
+
+None is staggered by 3 to 18 m, but for a few; the rest end in a T (cross streets come at every second or third long
+street) or meet and turn there (slanting quarters). **Found on the way**: streets of the tangled ways had stopped 30 m
+short of every main road since T2, each being drawn on to a second place when it stood on one already: mended. A long
+hall could stand across a bend of a street (6 buildings in 48 hilly towns): the block now looks at its own corners too.
+Cities that stand stay as they are; a quarter built again in one keeps the old roads' marks and meets its old
+neighbours' streets less often than theirs met each other.
+
+**D8048: a part or a quarter can be kept as it is, or made the user's own.** In the part's menu "Keep <part> as it is":
+no Build touches it, whatever is built round it; its panel says so, with "Let it go". "Make <part> yours": its things
+become ordinary streets and buildings, the part leaves the list, and the city builds nothing on that ground until it is
+painted over again. A quarter of a great city has the same buttons in its panel. All of it is one Undo each.
+
+What is kept is known in two ways: by its things' marks (they never go) and by its exact outline, as it was when it was
+kept (nothing is laid or built in it). Main roads along it stay as they are; new ones end on them. The first try went by
+outlines read again from each new net of main roads: under rings and spokes 18 of 3,757 things were lost, because a new
+quarter took in ground of an old one. Now none: in the app a part of 2,359 streets and houses and a quarter came through
+five builds of the city (another way, crossing roads, rings, a grid, blocks round courtyards) to the last house; tests
+do the same for six layouts in a row. In a great city keeping and letting go is known at once, its roads are not laid
+again. Kept ground is not painted over; let it go first. Keep and Make it yours are off while a city is being built.
+
+**Found by looking at the pictures, mended**: (1) a part that lies wholly inside another, with one road leading to it,
+was built over by the other's way (7 to 45 houses among its own), because the net of streets swapped the two sides of a
+road it walked along twice: also without keeping; (2) old houses left just outside a kept quarter, where a new main road
+ran 40 m along its border road. **Left**: "The rest" as a whole has no Keep (its quarters have); a main road that ran
+through a kept quarter's edge ends there with a T; a kept part's streets keep their old places, so new streets meet its
+border road where they can, not always opposite. Pictures: `trials/T5/` (`kept`, `keep-menu`, `yours`).
+
+**D8049: a road drawn along a part no longer swallows it; main roads without hooks; an empty map opens on Town; a built
+city painted larger keeps what stands.**
+"Nothing would be built there": the border of a part gives way to a road that runs beside it, and where that road stopped
+a few metres short of the border's corners, or had a gap, the part ran out into its neighbour and was built as that
+(found by 180 cities by lot: 34 parts of 601 could not be built, the largest 21 hectares; now 10, slivers under a
+hectare). Short streets now close such a border, only where a part would run out. In the app: row houses with a main road
+drawn round them, 0 houses before, 2,259 now, and built again alone.
+
+Hooks: a main road or a border that came near another one broke off and went over to it by a right angle; now it goes
+straight on where it only crosses, keeps its own course where that soon meets the other, and else joins at a slant; it
+sees the road beside it also where a third one crosses there. In 90 cities by lot (`kit/t5-hooks.mts`): 1,078 hooked
+ends of some 10,300 before, 101 now; the parts' ground stays theirs (99.7 %); the roads of a city 42 km across take a
+tenth longer to lay. One try. Cities that stand stay as they are. Test: `test/flat-town-seams.test.ts`; pictures:
+`trials/T5/` (`road-round-a-part`, `main-roads-without-hooks`). **Left**: some 125 main roads under 200 m in those 90 cities.
+
+An empty map up to 50 km opens with the Town tool in hand (Layout stays in its place); larger ones on Ground as before;
+"Getting started" names Town first. "Crossing each other" in the list of main roads did nothing since T6 (it shared its
+name with a layout): mended.
+
+**Painted larger, nothing old moves.** The main roads and the blocks were laid out over the whole ground anew: in the app
+3 of 10 old streets and houses changed, at the desk up to 6 of 10. Now a built city that is painted larger gets a street
+just outside its old edge (4.5 m), as real cities have where their walls stood; its old streets run on to it, main
+streets go straight on over the new ground (small cities), and only the ground beyond is built. A strip of less than
+14 m gets no such street. A small city remembers with its plan how it was painted when its parts were built; a city in
+quarters knows its old quarters again by their ground, though their outlines are a few metres wider. The panel says
+"larger", and the sketch leaves what stands unveiled. "Build it" for one part, and a part whose way was changed as
+well, are built again as a whole, as before.
+
+| Painted larger by lot, one to three strokes each (`kit/t5-larger.mts`) | enlargements | all the very same | old things |
+|---|---|---|---|
+| Small cities | 53 | 51 | 99.99 % of 589,000 |
+| Cities in quarters (grid, rings, grown, mesh) | 67 | 65 | 99.98 % of 930,000 |
+
+In the four others one corner of 13 to 99 things at the old edge was built again; none is left bare (one was, on the
+way: a strip of 100 things where the new outline ran into the old one in a notch; mended). In the app (`kit/t5.mjs`,
+case `larger`): 4,934 of 4,934 and 5,833 of 5,833 the very same, 0.3 and 0.4 s; before 3,443 of 4,916 and 5,435 of 5,841.
+Tests: `test/flat-town-grow.test.ts`; code: `src/domain/flat-town-grow.ts`; picture: `trials/T5/painted-larger.jpg`.
+A part painted larger in a small city keeps its houses too; what stood on its new ground goes, and beside its new border
+some 30 houses of the neighbour. **Left**: the street along the old edge follows every wave of the brush; main roads of a
+layout (great cities) are laid new over the new ground and do not always go on from an old one's end; a part painted
+larger in a city in quarters: its quarters and those beside it are built again.
+
+**The step's checks**, on what is joined (this step alone on the joined copy, the templates of T7 not in it): type check
+and build clean, 3,062 tests pass, `e2e/city-maps.e2e.ts` 14 of 14; T2's script (16 actions, 24 s; one part again leaves
+8,818 things outside it identical), T6's two (stopped, opened again in the middle, taken back; a main road dragged and one
+taken away stay so) as before.
+
 ## D8080 to D8084: the ground under a city, step T4 (28 December 2026)
 
 The user: "sometimes also maybe I'd want to make some areas flat just for the city, but that's also too manual for me
@@ -883,8 +1005,9 @@ as changed.
 | Built in (the app before this step) | 87 s (84) | 70 s | 0.8 s (0.7) | 0.8 s |
 | Project file | 143 MB | 139 MB | 16 MB | 16 MB |
 
-Checked: of the great city's 105,381 cells of sea and 968 of river none moved or changed height; no house or street in
-water. Cities built by the app before open the same in every point of the picture; cities on Leave come out the same,
+Checked in the app, on the town and on the great city: after Undo, after Leave built over Ease, and with the city taken
+out the land is the same to the last bit. Of the great city's 105,381 cells of sea and 968 of river none moved or
+changed height; no house or street in water. Cities built by the app before open the same in every point of the picture; cities on Leave come out the same,
 thing by thing (`kit/t6-same.mts`). Tests: `flat-ease`, `flat-town-ground`. Pictures side by side: `trials/T4/`.
 
 **D8084: streets level across and houses on terraces, close in: tried twice, left out.** Banks round street ends and

@@ -130,6 +130,8 @@ try {
     // (On a flat map the Maps list waits behind Layers: the map's size is said in Properties.)
     assert.match((await page.getByTestId('map-kind-line').textContent()) ?? '', /flat map, 2 × 1\.2 km/);
     assert.equal(await page.getByTestId('basemap-toggle').count(), 0, 'no Earth geography for a flat map');
+    // (D8049) An empty map of a city's size opens on the Town tool.
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.flatTool.step), 'town', 'the Town tool is in hand');
     // The city tools are offered.
     for (const id of ['roads', 'buildings', 'land', 'years', 'find']) await page.getByTestId(`build-${id}`).waitFor();
     // ((flatcity-11, D573) The makers are chosen inside the step they make: Layout under Roads, Fill and Skyline under

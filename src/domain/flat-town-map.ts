@@ -15,7 +15,7 @@ import { buildTown, townSaid, type TownAsk, type TownGround, type TownLine, type
 export const TOWN_PREVIEW_ALL = 4_000_000;
 
 /** What the builder is given for a part: the ground under it and round it, and what is on the map there. `not`: things counted as not there. */
-export function townAsk(world: World, spaceId: string, outline: readonly number[], recipe: Recipe, numbers: TownNumbers, seed: number, o: { inset?: number; not?: (t: Thing) => boolean; shown?: (t: Thing) => boolean; stage?: 'streets' | 'all'; only?: string; /** (D8080) The ground to build on, where it is not the map's as it is now. */ hs?: Heights } = {}): TownAsk {
+export function townAsk(world: World, spaceId: string, outline: readonly number[], recipe: Recipe, numbers: TownNumbers, seed: number, o: { inset?: number; not?: (t: Thing) => boolean; shown?: (t: Thing) => boolean; stage?: 'streets' | 'all'; only?: string; /** (D8045) Buildings a town built itself, changed or locked by hand since. */ born?: (t: Thing) => boolean; /** (D8080) The ground to build on, where it is not the map's as it is now. */ hs?: Heights } = {}): TownAsk {
   const f = flatOf(world.get('map_space', spaceId));
   if (!f) throw new Error('That is not a flat map.');
   const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -32,22 +32,24 @@ export function townAsk(world: World, spaceId: string, outline: readonly number[
       Object.assign(ground, { x0: hs.x0 + c0 * hs.cell, y0: hs.y0 - r0 * hs.cell, cell: hs.cell, cols, rows, h });
     }
   }
-  const lines: TownLine[] = [], solids: number[][] = [];
+  const lines: TownLine[] = [], solids: number[][] = [], born: number[][] = [];
   for (const t of thingsIn(world, spaceId, wide)) {
     if (o.not?.(t) || (o.shown && !o.shown(t))) continue;
     if (t.kind === 'lake' && t.geom.length >= 6) ground.waters.push({ ring: t.geom, box: bboxOf(t) });
     else if (t.kind === 'river' && t.geom.length >= 4) ground.waters.push({ ring: riverOutline(t), box: bboxOf(t) });
-    else if (t.kind === 'building' && t.geom.length >= 6) solids.push(t.geom);
+    else if (t.kind === 'building' && t.geom.length >= 6) (o.born?.(t) ? born : solids).push(t.geom);
+    // (D8046) Ground the user drew in the built city: kept free of it from then on.
+    else if (o.born && t.kind === 'area' && t.props.room === 1 && t.geom.length >= 6) solids.push(t.geom);
     else if (t.kind === 'road' && t.geom.length >= 4) {
       const k = roadClass(t.props.cls), pk = typeof t.props.pk === 'string' ? t.props.pk : '';
       // (A main street: one the builder laid as such, or a road or main road drawn by hand or by another maker. A
       // side street another part built is none, whatever its kind. A wall, a hedge, a railway may not be crossed.)
-      lines.push({ geom: smoothRoad(t), cls: k.id, width: Number(t.props.width ?? k.width), main: k.style === 'road' && (pk ? pk.startsWith('m:') : k.rank >= 5), barrier: k.style !== 'road' && k.style !== 'dash' });
+      lines.push({ geom: smoothRoad(t), cls: k.id, width: Number(t.props.width ?? k.width), main: k.style === 'road' && (pk ? pk.startsWith('m:') : k.rank >= 5), barrier: k.style !== 'road' && k.style !== 'dash', ...(pk.startsWith('m:') && t.props.fill !== undefined ? { mine: true } : {}) });
     }
   }
   const widths: Record<string, number> = {};
   for (const id of [recipe.street, numbers.main, 'road', 'lane', 'path']) widths[id] = roadClass(id).width;
-  return { outline: outline.slice(), recipe, numbers, seed, ground, lines, solids, paint: paintOf(world, spaceId), widths, ...(o.inset ? { edgeHalf: Math.max(0.5, Math.max(0, recipe.fronts) / 2 - o.inset) } : {}), ...(o.stage ? { stage: o.stage } : {}), ...(o.only ? { only: o.only } : {}) };
+  return { outline: outline.slice(), recipe, numbers, seed, ground, lines, solids, ...(born.length ? { born } : {}), paint: paintOf(world, spaceId), widths, ...(o.inset ? { edgeHalf: Math.max(0.5, Math.max(0, recipe.fronts) / 2 - o.inset) } : {}), ...(o.stage ? { stage: o.stage } : {}), ...(o.only ? { only: o.only } : {}) };
 }
 
 /** What the builder made, as a fill's result: its main streets and side streets as the streets, with what it came to in words. */

@@ -16,6 +16,7 @@ import { historyToAsk, whatHappenedHere } from '../things.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
 import { FlatChosenBar } from './FlatChosenBar.tsx';
+import { FlatRefitChip } from './FlatRefit.tsx';
 import { WorkYearBadge } from './FlatBuild.tsx';
 import { MAIN_BRANCH } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
@@ -2807,6 +2808,7 @@ function TheMap() {
       {presentation && <PreviewExtras frame={frame} />}
       {/* (flatcity-42, D574) What is done most to the thing chosen, beside it on the map. */}
       {!presentation && !quiet && !side && <FlatChosenBar view={view} frame={frame} />}
+      {!presentation && !quiet && !side && <FlatRefitChip view={view} frame={frame} />}
       {!presentation && !quiet && <EmptySheetLine />}
       {!presentation && !quiet && <BlankPlanetLine />}
       {!presentation && !quiet && s.adjust && <SmartAdjustPanel />}

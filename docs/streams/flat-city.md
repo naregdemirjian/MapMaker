@@ -55,6 +55,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - **28 December 2026, 18:45 UTC**: L3 (more land and water) judged from its pictures and accepted: the land track's three
   steps are done. **Step T4 (the ground under a city) started in its own session** beside T5 (brief
   `briefs/T4-the-ground-under-a-city.md`, decisions D8080 to D8085). Left after these two: T7, a settlement from a template.
+- **28 December 2026, 20:09 UTC**: T4 (the ground under a city) judged from its pictures and accepted. **Step T7 (a whole
+  city from a template), the plan's last, started in its own session** beside T5 (brief
+  `briefs/T7-a-city-from-a-template.md`, decisions D8086 to D8090).
+- **On Windows 15 of 3,030 tests fail** (a build started by mistake on 06ed8626, 28 December): files still held open when a
+  test tidies up, line ends, and two tests of ours that start a shell script (`flat-linked.test.ts`). No fault of the app
+  was seen in them, but the installer is not made while they fail. To mend before the next Windows version.
 - **Towns track**: step T1 (the builder) built on 28 December (D8030 to D8032). **In the app**: Fill's panel
   has "On the land": the area is built by the town builder on the real ground (main streets found over the
   ground, quarters each from its own seed, five patterns: grid, rings and spokes, closes, tangled, along the
@@ -89,8 +95,24 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   tests `test/flat-town-city.test.ts`, `test/growing-step.test.ts`, the last step of `e2e/city-maps.e2e.ts`; scripts
   `kit/t6.mjs`, `t6-stops.mjs`, `t6-hand.mjs`, `t6-node.mts`, `t6-same.mts`; pictures `trials/T6/`. **Faults seen, not
   mended**: the list at the end of D8038 to D8043 (streets that do not go straight on across main roads, steep streets on
-  hills, single slow frames, at most some 7.5 million buildings a project). **Next in the plan's order**: T5, then T4 (the
-  ground made fit), T7.
+  hills, single slow frames, at most some 7.5 million buildings a project).
+  **Step T5 (changing a built city) built on 28 December** (D8045 to D8049; joined alone, T7 being under way beside it).
+  **In the app**: what the user took away by hand stays away when its part, its quarter or the whole city is built again,
+  with "3 taken away by hand. Bring them back" in the part's panel; what was moved leaves its old place empty; one such
+  change alters no other house. **Refit**: a street drawn, moved or taken away in a built city, a park, a square or a
+  building put there marks the blocks beside it (orange); "Refit the blocks beside it" (beside the change on the map, in
+  the bar of what is chosen, in the Town panel) builds only those again; an avenue of 4.6 km through a city of 1.1
+  million things: 8 actions, 1.7 s, all else the very same. **Keep a part or a quarter as it is, or make it yours**: in
+  the part's menu and the quarter's panel. **Streets go straight on across a main road** (cities built from now on): on a
+  grid 83 of 100 ends (52 before), between two ways 59 (41). **A built city painted larger**: what stands stays, a street
+  runs along the old edge, only the new ground is built. A road drawn along a part no longer swallows it; main roads join
+  without hooks. An empty map up to 50 km opens on Town. Code: `src/domain/flat-town-hand.ts` (the memory and the marks),
+  `flat-town-refit.ts`, `flat-town-keep.ts`, `flat-town-grow.ts` and `standing` in `flat-town-line.ts` (painted larger),
+  `flat-town-lines.ts` (tools for lines), `placesOn` and `latticeStreets` in `flat-town.ts`; `src/ui/flat-refit-tool.ts`,
+  `components/FlatRefit.tsx`; tests `test/flat-town-hand`, `-refit`, `-keep`, `-straight`, `-seams`, `-grow`; scripts
+  `kit/t5.mjs` (each change by the user's own actions), `t5-great.mjs`, `t5-straight.mts`, `t5-hooks.mts`,
+  `t5-larger.mts`; pictures `trials/T5/`. **Faults seen, not mended**: under "Left" in D8045 to D8049 (no street along a
+  new park's edge; T-ends between two ways; small stubs of main roads at the outline).
 - **Look and land track**: step T3 (the look) built on 28 December (D8050 to D8057; next free D8058). **In the
   app**: new maps draw their towns by size on screen (close: lit roofs, each a little different, shadows as long as
   the buildings are high; between: outlines; far: how built the town is under its main roads); the View menu's
@@ -130,8 +152,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   steep went from 5,457 km to 60 km. Code: `src/domain/flat-ease.ts` (the evening, pure), `flat-town-ground.ts` (what
   the plan asks of the ground), the layer in `flat-ground.ts`, `components/FlatTownGround.tsx`; tests
   `test/flat-ease.test.ts`, `test/flat-town-ground.test.ts`; pictures side by side `trials/T4/`, made by `kit/t4.mjs`.
-  **Left out after two tries**: streets level across and houses on terraces, close in. **Faults seen, not mended**: the
-  list at the end of D8080 to D8084.
+  **Left out after two tries**: streets level across and houses on terraces, close in. **Joined alone** (T5's pieces were
+  under way and are on this branch only). **Faults seen, not mended**: the list at the end of D8080 to D8084.
 - **Measured on 28 December** (`trials/scale/NOTES.md`): the app as it is holds 9.3 million buildings on 100 × 100
   km (671 MB, reopened in 13.5 s, 54 to 61 frames a second); **at 11 million the project is saved without a
   warning and cannot be opened again** (the project is read as one text; the edge is about 10.9 million plain
