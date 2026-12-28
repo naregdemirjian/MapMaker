@@ -258,6 +258,9 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
       }
     }
   }
+  // (Which of the two says where land is: by 60° N Mapterhorn from the first row on, though the heights go over: the old tiles have
+  // fjords filled there and a rim of false land along many shores. Beside a tile that keeps the old land, the nearer.)
+  const by60 = theirs && lat[0] > 59.2 && !seam && !island;
   const P = theirs && parts.parent !== 'sea' ? (parts.parent as Heights) : null, p0 = (y & 1) * N * 2 * N + (x & 1) * N;
   const south = theirs && lat[N - 1] < -60 ? { land: data.southLand, inner: data.southInner, in: data.coast ? landBy(data.coast, z, x, y) : null } : null;
   let wet = false;
@@ -278,9 +281,9 @@ export function composeTile(z: number, x: number, y: number, parts: TileParts, d
             h = Math.max(1, whole(v));
           }
         } else {
-          const own = Math.min(ownX[i], ownY[j]);
-          if (own >= 0.5 ? m > 0.5 : old >= 0.5 && !gone) h = Math.max(1, whole(m > 0.5 && old > 0.5 && own < 1 ? old * (1 - own) + m * own : own >= 0.5 ? m : old));
-          else if (own < 0.5 && old < -0.5 && !gone) low[o] = 1;
+          const own = Math.min(ownX[i], ownY[j]), first = by60 ? own > 0 : own >= 0.5;
+          if (first ? m > 0.5 : old >= 0.5 && !gone) h = Math.max(1, whole(m > 0.5 && old > 0.5 && own < 1 ? old * (1 - own) + m * own : first ? m : old));
+          else if (!first && old < -0.5 && !gone) low[o] = 1;
         }
       }
       out[o] = h;

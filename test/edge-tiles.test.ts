@@ -72,6 +72,9 @@ test('at the edges the land is Mapterhorn\'s: over 60° N the old goes over into
   const nordic = at(9, 10.6, 59.6), blend = make(nordic, parts(flat(100), flat(300, 2 * N)), d);
   assert.ok(blend[0] > blend[N * N - 1] && blend[N * N - 1] >= 100 && blend[0] <= 300, 'from 100 m in the south to 300 m in the north');
   assert.ok(every(blend, (h, i, j) => j === 0 || h <= blend[(j - 1) * N + i]), 'without a step');
+  // Where land is says Mapterhorn from the band's first row on: a fjord the old tile has filled is water, for certain, and low land it has not is land.
+  const fjord = make(nordic, parts(field((i) => (i < 128 ? 12 : -4)), field((i) => (i % 256 < 128 ? 0 : 3), 2 * N)), d);
+  assert.ok(every(fjord, (h, i) => (i < 128 ? h < 0 && !even(h) : h === 3)));
   // Mapterhorn out of reach: Norway as before, Greenland and Antarctica not had.
   assert.ok(every(make(at(8, 15, 66), parts(flat(320)), d), (h) => h === 320));
   assert.ok(every(make(at(8, -40, 72), parts(flat(-200)), d), (h) => h === MISSING));

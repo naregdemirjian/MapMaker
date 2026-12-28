@@ -100,7 +100,8 @@ def tile(z, x, y):
         for dx, dy, far in ((-1, 0, X[None, :]), (1, 0, e * N - X[None, :]), (0, -1, Y[:, None]), (0, 1, e * N - Y[:, None])):
             if not true_land(8, ((x >> k) + dx) % 256, (y >> k) + dy): f = np.minimum(f, np.clip(far / 24, 0, 1))
         own = f
-    first = own >= 0.5; land = np.where(first, m > 0.5, old_land); low = low & ~first; h = np.where((m > 0.5) & (mine > 0.5) & (own < 1), mine * (1 - own) + m * own, np.where(first, m, mine))
+    by60 = la.max() > 59.2 and not (seam or (z >= 8 and (x >> k, y >> k) in mends().islands)); first = own > 0 if by60 else own >= 0.5        # (by 60 N Mapterhorn says where land is from the band's first row on, though the heights go over: the old tiles have fjords filled there, Russell Fiord, and a rim of false land along many shores)
+    land = np.where(first, m > 0.5, old_land); low = low & ~first; h = np.where((m > 0.5) & (mine > 0.5) & (own < 1), mine * (1 - own) + m * own, np.where(first, m, mine))
     if la.min() < -60: out = antarctic(z, x, y); g = south_land(lon, lat); inner = ss(-lat, 84.6, 85.0); south = lat < -60; h = np.where(south, np.where(m > 0.5, m, g), h); h = np.where(south & (inner > 0), h * (1 - inner) + south_inner(lon, np.minimum(lat, -84.41)) * inner, h); land = np.where(south, out, land); low = low & ~south
     return whole(land, h, low)
 def beyond(lon, lat): return np.where(lat < 0, np.maximum(1, np.round(south_inner(lon, np.minimum(lat, -84.41)))), np.minimum(-1, np.round(north_sea(lon, lat))).astype(np.int32) | 1).astype(np.int16)
