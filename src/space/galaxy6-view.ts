@@ -517,8 +517,8 @@ export class View6 {
     const draw = (e: Eye6, pace: Pace6): void => { const trial = new Live6(card), pic = card.pic(e.width, e.height, gl.RGBA8, true); for (const j of trial.frame(r, { eye: e, look: w.look, dials: w.dials, sky: 1 }, pace, SIXTIETH, pic, true)) j.draw(0, j.units); trial.free(); card.free(pic); };
     const own = `now ${this.kindOf(r, eye).kind}`, first = asks ? (this.known.has(own) ? [] : [small()]) : left;
     if (first.length) { for (const e of first) for (const k of [0, 2]) draw(e, { ...PACES[k], stars: 2e5 }); if (asks) this.known.add(own); else for (const e of left) this.known.add(this.kindOf(r, e).kind); }
-    // (timed is only a card that is known to have done all it had: Way6.sent)
-    else if (idle) { const at = pacer.trial(this.counted(r, eye), whole), way = (this.way ??= new Way6(gl, pacer)), e = eyeAt(eye, PACES[at].scale), from = performance.now(); draw(e, PACES[at]); draw(e, PACES[at]); way.sent(-2 * this.counted(r, eye)(at), from, whole); this.leave(); return again(); }
+    // (timed is only a card that is known to have done all it had: Way6.sent; one known to be quick from its first frame on: it wakes with that)
+    else if (idle) { const at = pacer.trial(this.counted(r, eye), whole), way = (this.way ??= new Way6(gl, pacer)), e = eyeAt(eye, PACES[at].scale), from = performance.now(); if (pacer.known) { draw(e, PACES[at]); way.beside(); } draw(e, PACES[at]); draw(e, PACES[at]); way.sent(-2 * this.counted(r, eye)(at), from, whole); this.leave(); return again(); }
     this.laidOut = mark6(gl); gl.flush(); this.leave(); return again(first.length ? READY_MS : EARLY_MS);
   }
   private known = new Set<string>(); private trying: ReturnType<typeof setTimeout> | undefined; private laidOut: WebGLSync | null = null;

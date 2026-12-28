@@ -137,6 +137,11 @@ test('the pace: what the page has of every frame is not taken for the galaxy\'s 
     for (let i = 0; i < 40 && !held; i++) { const k = p.next(cost, i === 0); at.push(k); p.took(14 * cost(k), cost(k)); if (p.hopeless(least)) held = i; }
     if (!known) assert.ok(held > 0 && held < 16, `found out after ${held}`); assert.ok(at.slice(known ? 0 : 4).every((k) => k === PACES.length - 1), `${known}: ${at.join('')}`);
   }
+  // (judged at rest as it woke, four and twenty times too slow, as it was on GitHub's Mac: a frame's own time tells better within the first second; never is a picture made smaller before full size was tried)
+  for (const by of [4, 20]) for (const [name, w, h] of [['above', W, H], ['side', W, H], ['above', 2688, 1568]] as const) {
+    const p = new Pacer6(), cost = priced(seen(name, w, h)), least = cost(PACES.length - 1); p.hopeless(least); for (let i = 0; i < 5; i++) { p.learn(2 * by * least, 2 * least, true); p.hopeless(least); } const d = driven((c) => 6 + c, { name, w, h, seconds: 4, pacer: p }), told = `${name} ${w} ${by}: ${d.paces.slice(0, 60).join('')} ${d.last}`; if (process.env.TOLD) console.log(told);
+    if (by === 4) { assert.equal(PACES[d.last].scale, 1, told); assert.ok(d.fps >= 28, `${told}: ${d.fps}`); if (w === W) assert.ok(d.paces.every((k) => PACES[k].scale === 1), told); }
+  }
   // (a card that seemed three times slower at rest, where it slept, than it is)
   const slept = driven((c) => 4 + c * 0.5, { seconds: 8, pacer: rested('above', 1.5) }); assert.equal(slept.last, 0); assert.ok(slept.pacer.ratio < 1.5);
 });
@@ -169,11 +174,11 @@ test('the pace: a card that was quick with a galaxy still in the making is found
   const judged = drafted(); judged.learn(24, 16, true); judged.hopeless(least); for (let i = 0; i < 20; i++) { judged.took(400, least); assert.ok(!judged.hopeless(least), 'judged by the finished one: for good'); }
 });
 
-test('the pace: found quick by small frames nobody sees, a card is asked once more by two as fine as it should manage: a movement\'s very first frame is as at rest then (D3033)', () => {
+test('the pace: found quick by small frames nobody sees, a card is asked four times more by two as fine as it should manage, and the quickest counts: a movement\'s very first frame is as at rest then (D3033)', () => {
   const cost = priced(seen('above')), last = PACES.length - 1, mac = new Pacer6(); assert.equal(mac.trial(cost, true), last - 1, 'nothing known: a small one'); mac.hopeless(cost(last)); mac.learn(2.6 * cost(last - 1), 2 * cost(last - 1), true); assert.equal(mac.hopeless(cost(last)), false);
-  assert.ok(mac.asks(true) && !mac.asks()); assert.equal(mac.trial(cost, false), last - 1); assert.equal(mac.trial(cost, true), 0); mac.learn(2 * cost(0), 2 * cost(0), true); assert.equal(mac.hopeless(cost(last)), false); assert.ok(!mac.asks(true) && !mac.asks() && !mac.barred); assert.equal(mac.next(cost, true), 0);
+  assert.ok(mac.asks(true) && !mac.asks()); assert.equal(mac.trial(cost, false), last - 1); assert.equal(mac.trial(cost, true), 0); for (const by of [2.1, 5, 1, 1.4]) { assert.ok(mac.asks(true)); mac.learn(by * 2 * cost(0), 2 * cost(0), true); assert.equal(mac.hopeless(cost(last)), false); } assert.equal(mac.ratio, 1); assert.ok(!mac.asks(true) && !mac.asks() && !mac.barred); assert.equal(mac.next(cost, true), 0);
   // (a slow one is not asked for frames that hold the computer up)
-  const slow = new Pacer6(); slow.hopeless(cost(last)); slow.learn(6 * 2 * cost(last - 1), 2 * cost(last - 1), true); slow.hopeless(cost(last)); const k = slow.trial(cost, true); assert.ok(k > 0 && 6 * cost(k) <= 80, `${k}`); for (let i = 0; i < 4 && slow.asks(true); i++) { slow.learn(6 * 2 * cost(k), 2 * cost(k), true); slow.hopeless(cost(last)); } assert.ok(!slow.asks(true), 'once, not for ever');
+  const slow = new Pacer6(); slow.hopeless(cost(last)); slow.learn(6 * 2 * cost(last - 1), 2 * cost(last - 1), true); slow.hopeless(cost(last)); const k = slow.trial(cost, true); assert.ok(k > 0 && 6 * cost(k) <= 80, `${k}`); for (let i = 0; i < 6 && slow.asks(true); i++) { slow.learn(6 * 2 * cost(k), 2 * cost(k), true); slow.hopeless(cost(last)); } assert.ok(!slow.asks(true), 'some times, not for ever');
   // (one not judged yet begins with small frames, and has fine ones soon)
   const usual = driven((c) => c * 0.3); assert.ok(usual.paces[0] >= 6 && usual.paces[40] === 0 && usual.fps >= 57, usual.paces.slice(0, 60).join(' ')); for (let i = 0; i < 40; i++) mac.took(500, 7); assert.equal(mac.hopeless(cost(last)), false);
 });
