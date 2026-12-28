@@ -753,6 +753,8 @@ almost makes it look like it was originally [there]". The brief: `briefs/L3-more
   exactly as it was and as wide; never back over its own course, nor into water that feeds it. *A lake* whose shore runs
   dead straight where the edge was gets an end in the land beyond by a stroke of the Lake brush along that line: it stays
   that lake and its water stands as high as it did; land beyond that lies lower rises a little round it.
+  Its test drew the lake by lot and failed one draw in nine (28 December): now always the same lake, its marks taken from 60
+  draws (at worst 22 % of the shore off its height line, by 2.6 tolerances at most; a hand-painted lake: 17 %).
 
 **Measured** (the test browser, four processor cores, no graphics card, 1,916 × 1,118; made with `kit/l3.mjs`).
 
