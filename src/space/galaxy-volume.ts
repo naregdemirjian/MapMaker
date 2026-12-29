@@ -2265,7 +2265,7 @@ export class GalaxyVolume {
     const six = this.six, one = this.ok && six && !this.finals.size && !this.asked6 && !this.packing ? six.made(plan6Key(g), whole) : null; if (!one) return null;
     const made = one.now!.made; this.packing = one.lent = true; let p: ReturnType<typeof packing> | null = null;
     try {
-      p = packing(six!.card, made); const at = { n: 0 };
+      p = packing(six!.card, made, one.now!.h.facts.own); const at = { n: 0 };
       // (as small pictures have the card: the map comes first; whoever has it on loan too long loses it)
       while (p.list.length) { if (!this.ok || !one.lent) return null; const ms = this.allow('small', undefined, true); if (ms > 0) { const did = doJobs<Kind6>(p.list, at, ms, this.unit6); if (did.length) this.sent6(did); } await new Promise<void>((r) => setTimeout(r, 0)); this.tick++; }
       return { n: p.n, half: made.half, cells: p.cells };
