@@ -8,6 +8,23 @@ export const BAR_TURN = 15;
 /** The bar's height and the gap to what it stands under (pixels). */
 const BAR_H = 30, GAP = 18;
 
+/** How far a press on the bar may wander and still be a click on it, px. */
+const CLICK_PX = 5;
+/**
+ * (D8057) The bar stands where the next building is often begun: with a pen in hand, a drag begun on the bar goes on to
+ * the map from where it began (the bar's buttons take clicks only); the middle button's drag always does.
+ */
+export function dragToMap(from: PointerEvent, map: HTMLElement | null, pen: boolean): void {
+  if (!map || !(from.button === 1 || (from.button === 0 && pen))) return;
+  const move = (e: PointerEvent) => {
+    if (e.pointerId !== from.pointerId || Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) < CLICK_PX) return;
+    stop();
+    map.dispatchEvent(new PointerEvent('pointerdown', from));
+  };
+  const stop = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', stop, true); removeEventListener('pointercancel', stop, true); };
+  addEventListener('pointermove', move, true); addEventListener('pointerup', stop, true); addEventListener('pointercancel', stop, true);
+}
+
 /** The kind a thing has, as its kind chooser in the settings sets it (null: a thing whose kind is not chosen so). */
 export function kindOf(t: Thing): { block: 'road' | 'area' | 'building' | 'name'; prop: 'cls' | 'cover' | 'nk'; value: string; label: string } | null {
   if (t.kind === 'road') return { block: 'road', prop: 'cls', value: roadClass(t.props.cls).id, label: 'Change the road' };

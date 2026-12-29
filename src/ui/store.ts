@@ -4,6 +4,7 @@
 import { useKinds } from '../domain/flat-kinds.ts';
 import { DEFAULT_FLAT_TOOL, rememberedStep, type FlatToolState } from './flat-tool-state.ts';
 import { flatOf, flatFit, setFlatView as setFlatSeen, radiusOf, mapYears } from '../domain/flat.ts';
+import { carriedCamera } from '../domain/flat-size.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
 import { useSyncExternalStore } from 'react';
 import { WAIT_MOST, addMessage, keepInLog, openWindow, plainFailure, readingMs, groupText, quotedOnce, type Message, type MessageKind, type MessageAction, type MessageOptions } from './messages.ts';
@@ -19,7 +20,7 @@ import { appendAll } from './append-all.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
 import { bordersOver, movingFilm, broughtUpToDate, secondsFor, eventsOver, filmNow } from '../presentation/film-moves.ts';
-import { takeLockedSkipped, lockedSkippedIds, setLocked, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
+import { takeLockedSkipped, lockedSkippedIds, setLocked, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult, type GrowingStep } from '../domain/commands.ts';
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, isNoDate, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
@@ -36,7 +37,7 @@ import { planetTerrain } from '../terrain/planet-cache.ts';
 import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
 import { ownRock } from './mapcolour-source.ts';
 import { ReliefColouring } from './relief-colouring.ts';
-import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, coverMade, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
+import { loadEarthCover, loadEarthMapColour, loadEarthIce, coverSoon, coverAt, coverMade, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { landClimateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
 import type { EffectItem } from '../render-engine/effects-catalogue.ts';
@@ -1140,6 +1141,8 @@ export class AppStore {
   flatFromYear = false;
   /** The next drag on the map draws the side view's line. */
   flatSideDraw = false;
+  /** (D8064) The flat map whose frame has handles on the map, to change its size (flat-size-tool.ts). */
+  flatSizing: string | null = null;
   /** Skyline (D419): the peaks being tried: where, how high, how far the heights fall away. */
   flatSkyline: { space: string; peaks: Array<{ x: number; y: number; height: number; reach: number }> } | null = null;
   /** Years (D423): the outlines being tried, each the town's edge at a date. */
@@ -1324,6 +1327,9 @@ export class AppStore {
   /** (Map Studio, D4003) The Earth's land in the software's own colours, once loaded. */
   earthMapColour: TerrainCover | null = null;
   private mapColourLoading = false;
+  /** (D2001) The Earth's mapped ice, for the looks that colour the land by its height, once loaded. */
+  earthIce: TerrainCover | null = null;
+  private iceLoading = false;
   private coverLoading = false;
   // ---- star maps: the workspace's own state (never saved in the project)
   starMode: StarMode = 'stars';
@@ -1515,6 +1521,7 @@ export class AppStore {
   private restoreView(id: string) {
     const w = this.world!;
     this.cameras = new Map();
+    this.globeOf = new Map();
     this.galaxyModes = new Map();
     this.atHome = new Set();
     this.chosenBefore = null;
@@ -1819,6 +1826,16 @@ export class AppStore {
     // Coloured by the climate models (D169), once worked out (the simple colours meanwhile).
     if (terrainLook(space)?.climate) return this.quickCoverFor(params, radiusKm, ground) ?? simple;
     return simple;
+  }
+
+  /** (D2001) The Earth's mapped ice, laid over its land in the looks that colour it by its height, if ready (loaded on first use); null for any other world. */
+  earthIceOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): TerrainCover | null {
+    if (terrainSourceOf(space) !== 'earth') return null;
+    if (!this.earthIce && !this.iceLoading) {
+      this.iceLoading = true;
+      loadEarthIce().then((c) => { this.iceLoading = false; this.set({ earthIce: c }); }, (e: Error) => { this.iceLoading = false; this.toast(e.message, 'error'); });
+    }
+    return this.earthIce;
   }
 
   /**
@@ -2138,10 +2155,19 @@ export class AppStore {
     loadEarthTerrain().then((g) => { this.terrainLoading = false; this.set({ earthTerrain: g }); }, (e: Error) => { this.terrainLoading = false; this.toast(e.message, 'error'); });
   }
 
+  /** (D8065) A flat map grown past its first size lies on a larger hidden globe: its view stays on the same place, as near as before (after Undo and Redo too). */
+  private globeOf = new Map<string, number>();
+  private onItsGlobe(id: string, sp: { kind: string; radius_m: number | null } | undefined): void {
+    const R = sp?.kind === 'plane' ? sp.radius_m : null, was = this.globeOf.get(id), c = this.cameras.get(id);
+    if (!R || was === R) return;
+    if (was && c?.projection === 'flat') this.cameras.set(id, carriedCamera(c, was, R));
+    this.globeOf.set(id, R);
+  }
   get camera(): Camera {
     const key = this.cameraKey(), picture = key.endsWith('#picture');
-    let c = this.cameras.get(key);
     const here = this.world?.get('map_space', this.spaceId);
+    this.onItsGlobe(key, here);
+    let c = this.cameras.get(key);
     if (!picture && isStarMap(here)) {
       // A star map (D452 on) looks down at its plane, perhaps tilted; at first, all of it in view.
       if (c && c.projection !== 'starPlane') c = undefined;
@@ -2185,6 +2211,7 @@ export class AppStore {
   /** (D676) A map as it was last seen here; the whole of it where it was never open. */
   seenCamera(id: string): Camera {
     const sp = this.world?.get('map_space', id), picture = !!this.galaxyPicture(id), star = starMapSettings(sp), flat = picture || sp?.kind === 'plane', [w, h] = this.mapSize;
+    this.onItsGlobe(id, sp);
     const kept = this.cameras.get(picture ? `${id}#picture` : id), shape = star ? 'starPlane' : flat ? 'flat' : null;
     if (kept && (shape ? kept.projection === shape : kept.projection !== 'flat' && kept.projection !== 'starPlane')) return kept;
     if (picture) return pictureCamera();
@@ -3138,7 +3165,8 @@ export class AppStore {
       this.editedAt = Date.now();
       const g = this.gesture;
       if (g && g.world !== this.world) { clearTimeout(g.timer); this.gesture = null; }
-      if (this.gesture) {
+      // (D8041) A piece of a step that grows is no part of a gesture: what that has changed so far is saved before it.
+      if (r.grows) { this.saveGesture(); this.save(r.label, r.diffs, r.grows); } else if (this.gesture) {
         // (Within a gesture, D483: shown now, saved with the rest of it when it ends.)
         const held = this.gesture;
         // (D606) One by one: spread, the hundred thousand changes of adding every country overflowed the stack.
@@ -3156,7 +3184,7 @@ export class AppStore {
    * changes of a flat map's Close-up, Heights or Tilted is kept with the map by the service, apart from the step it
    * makes of the rest (world-model/view-fields.ts); a change of that alone is no step at all.
    */
-  private save(label: string, diffs: RowDiff[]): void {
+  private save(label: string, diffs: RowDiff[], grows?: GrowingStep): void {
     if (!this.projectId) return;
     const projectId = this.projectId;
     const world = this.world;
@@ -3170,7 +3198,7 @@ export class AppStore {
       const left = world && this.world !== world ? this.leftOpen.get(world) : undefined;
       if (left) {
         if (left.failed) return;
-        try { left.journal = (await Api.commit(projectId, label, diffs, left.journal.head)).journal; } catch (e) {
+        try { left.journal = (await Api.commit(projectId, label, diffs, left.journal.head, grows ? grows.seq : undefined)).journal; if (grows && left.journal.wrote) grows.seq = left.journal.wrote; } catch (e) {
           left.failed = true;
           this.toast(`${quotedOnce(label)} could not be saved as the project was closed: ${(e as Error).message}`, 'error');
         }
@@ -3181,8 +3209,9 @@ export class AppStore {
       if (this.halted) { if (this.offline && this.offline !== SERVICE_STOPPED) this.unsaved.push({ label, diffs }); return; }
       try {
         const was = this.journal.undoSeq;
-        const res = await Api.commit(projectId, label, diffs, this.journal.head);
+        const res = await Api.commit(projectId, label, diffs, this.journal.head, grows ? grows.seq : undefined);
         this.journal = res.journal;
+        if (grows && res.journal.wrote) grows.seq = res.journal.wrote;
         // (A change of view alone made no step: the step before keeps its place.)
         if (res.journal.undoSeq && res.journal.undoSeq !== was) { this.notePlace(projectId, res.journal.undoSeq, place); noteStep(projectId, res.journal.undoSeq, label, diffs); }
       } catch (e) {
@@ -3234,6 +3263,9 @@ export class AppStore {
     g.diffs = [];
     if (diffs.length) this.save(g.label, diffs);
   }
+
+  /** (D8041) No gesture, Undo or Redo is under way and changes can be made: work in the background may put its next piece on the map. */
+  get betweenSteps(): boolean { return !this.stepping && !this.gesture && !this.halted && !this.lookingOnly; }
 
   /** Wait until every pending save has reached the disk (what a gesture under way has changed so far among them, D483). */
   flush(): Promise<unknown> { this.saveGesture(); return this.queue; }

@@ -2,15 +2,15 @@
 // ("C4", "B2–B5"), alphabetical, for the sheet itself and as a CSV. Pure: the grid is the one the sheet draws (letters
 // across from the west, numbers down from the north, squares of an eighth of the longer side rounded down to a round
 // length), so a reference reads off the printed sheet.
-import { roundLength, flatOf, eachThing, shownThing, type FlatSettings, type Thing } from './flat.ts';
+import { roundLength, flatOf, frameOf, eachThing, shownThing, type FlatSettings, type Thing } from './flat.ts';
 import type { World } from '../world-model/world.ts';
 
 export interface Grid { step: number; cols: number; rows: number; west: number; north: number }
 
 /** The sheet's grid for a map: the squares' side in metres, how many across and down. */
-export function gridOf(f: Pick<FlatSettings, 'width' | 'height' | 'unit'>): Grid {
+export function gridOf(f: Pick<FlatSettings, 'width' | 'height' | 'unit' | 'at'>): Grid {
   const long = Math.max(f.width, f.height), step = roundLength(long / 8, f.unit).metres;
-  return { step, cols: Math.max(1, Math.ceil(f.width / step - 1e-9)), rows: Math.max(1, Math.ceil(f.height / step - 1e-9)), west: -f.width / 2, north: f.height / 2 };
+  return { step, cols: Math.max(1, Math.ceil(f.width / step - 1e-9)), rows: Math.max(1, Math.ceil(f.height / step - 1e-9)), west: frameOf(f)[0], north: frameOf(f)[3] };
 }
 
 /** The letter of a column (A to Z, then AA…). */

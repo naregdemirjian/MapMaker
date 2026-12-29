@@ -1,6 +1,7 @@
 // The Earth basemap: land, lakes, coastlines and present-day country borders from Natural Earth,
 // drawn beneath the territories. It is reference geography only: it is not part of the parcel map
-// and never changes history. Files are produced by scripts/fetch-natural-earth.mjs.
+// and never changes history. Files are produced by scripts/fetch-natural-earth.mjs; the coast of the far north and south
+// and of the small islands is then put in as it is (D2000: docs/research/earth-edges/kit/compose.py).
 import { geoArea, geoPath, geoEquirectangular } from 'd3-geo';
 import { screenToLonLat, lonLatToScreen, type View } from './camera.ts';
 import { makeRing, rankRing, addLine, type Ring, type Sheet } from './plane.ts';
@@ -10,8 +11,8 @@ import { riverWidth } from '../terrain/rivers.ts';
 
 export interface BasemapFile {
   format: string; dataset: string; version: string; scale: string; quantum: number;
-  /** (A rivers file's lines carry their Natural Earth scalerank in `ranks`.) */
-  layers: Record<string, { kind: 'polygons' | 'lines'; items: number[][][] | number[][]; ranks?: number[] }>;
+  /** (A rivers file's lines carry their Natural Earth scalerank in `ranks`. Lines of the kind `edges` are not in the file: see `edgesOf`.) */
+  layers: Record<string, { kind: 'polygons' | 'lines' | 'edges'; items?: number[][][] | number[][]; ranks?: number[]; cut?: number }>;
 }
 
 export interface BasemapScale {
@@ -65,6 +66,29 @@ function closeRing(r: number[][]): number[][] {
   return r;
 }
 
+/** Points of one line of a coastline made from the land's edges: short lines, so that a close view takes only what is near it. */
+const EDGE_POINTS = 400;
+/**
+ * (D2000) A coastline that is the land's own edge, but for the sides along which the land is cut into tiles of `cut` degrees
+ * (the 180th meridian and the pole among them). It shares its points with the land.
+ */
+function* edgesOf(land: GeoJSON.MultiPolygon, cut: number): Generator<void, GeoJSON.MultiLineString> {
+  const coordinates: GeoJSON.Position[][] = [];
+  for (const poly of land.coordinates) {
+    for (const ring of poly) {
+      let line: GeoJSON.Position[] = [];
+      for (let i = 1; i < ring.length; i++) {
+        const a = ring[i - 1], b = ring[i];
+        const cutHere = (a[0] === b[0] && a[0] % cut === 0) || (a[1] === b[1] && a[1] % cut === 0);
+        if (!cutHere) line.push(...(line.length ? [b] : [a, b]));
+        if (line.length && (cutHere || line.length >= EDGE_POINTS || i === ring.length - 1)) { coordinates.push(line); line = []; }
+      }
+    }
+    yield;
+  }
+  return { type: 'MultiLineString', coordinates };
+}
+
 /** Decoding, a few shapes at a time (each step is a pause point for decodeGently). */
 function* decodeSteps(file: BasemapFile): Generator<void, BasemapScale> {
   if (file.format !== 'mapmaker-basemap-1') throw new Error(`Unknown basemap format "${file.format}".`);
@@ -87,7 +111,8 @@ function* decodeSteps(file: BasemapFile): Generator<void, BasemapScale> {
     for (const l of (file.layers[name]?.items ?? []) as number[][]) { coordinates.push(decodeLine(l, q)); yield; }
     return { type: 'MultiLineString', coordinates };
   }
-  const land = yield* polygons('land'), lakes = yield* polygons('lakes'), coastline = yield* lines('coastline'), borders = yield* lines('borders');
+  const land = yield* polygons('land'), lakes = yield* polygons('lakes'), coast = file.layers.coastline;
+  const coastline = coast?.kind === 'edges' ? yield* edgesOf(land, coast.cut ?? 0) : yield* lines('coastline'), borders = yield* lines('borders');
   yield;
   return {
     scale: file.scale, land, lakes, coastline, borders,
@@ -122,7 +147,21 @@ async function gently<T>(steps: Generator<void, T>, slice = 5): Promise<T> {
 function* readySteps(b: BasemapScale): Generator<void, void> {
   const r = ringsOf(b);
   yield;
-  for (const list of [r.land, r.lakes, r.coastline, r.borders]) for (const ring of list) { rankRing(ring); yield; }
+  for (const list of [r.land, r.lakes]) for (const ring of list) { rankPiece(ring); yield; }
+  for (const list of [r.coastline, r.borders]) for (const ring of list) { rankRing(ring); yield; }
+}
+
+/**
+ * (D2002) Ranks the points of a piece of land or lake (rankRing), those on the sides it was cut along never to be left
+ * out: two pieces that meet keep the same side. Before, where one had lost the corner at the shore that the other still
+ * had, a hair of sea showed between them: thin straight lines on Antarctica's ice.
+ */
+export function rankPiece(r: Ring): void {
+  if (r.imp) return;
+  const imp = rankRing(r), n = r.lon.length;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    if ((r.lon[i] === r.lon[j] && onTileLine(r.lon[i])) || (r.lat[i] === r.lat[j] && onTileLine(r.lat[i]))) imp[i] = imp[j] = Infinity;
+  }
 }
 
 /** A dataset's record as kept in data/datasets.json (source, version, licence and credit line). */
@@ -634,7 +673,7 @@ export class BasemapPainter {
     let paths = sheet.cache.get(key) as Paths | undefined;
     const rings = ringsOf(b);
     if (!paths) {
-      const fill = (list: Ring[]) => { const p = sheet.blocks(); for (const r of list) { if (sheet.copies(r.box).length) { rankRing(r); sheet.ring(p, r); } } return p; };
+      const fill = (list: Ring[]) => { const p = sheet.blocks(); for (const r of list) { if (sheet.copies(r.box).length) { rankPiece(r); sheet.ring(p, r); } } return p; };
       sheet.touched = false;
       const shownLakes = this.lakesOf(rings);
       const land = fill(rings.land), lakes = fill(shownLakes);

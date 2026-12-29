@@ -10,7 +10,7 @@ import { MapRenderer, EXPORT_QUALITY } from '../render-engine/map-renderer.ts';
 import { planXform } from '../render-engine/flat-draw.ts';
 import { locatorKey, locatorKept, keepLocator } from '../render-engine/locator-cache.ts';
 import { flatOf, flatFit, lonLatOfPlan } from '../domain/flat.ts';
-import { placeOf, frameRing } from '../domain/map-place.ts';
+import { placeOf, frameRing, toWider } from '../domain/map-place.ts';
 import { defaultShot } from './sequence.ts';
 import { renderFrame, basemapFor, terrainFor, preloadShot, PASS_DEFS } from './export-driver.ts';
 
@@ -58,7 +58,8 @@ async function make(world: World, engine0: Engine | null, spaceId: string, t: In
     const fit = flatFit({ ...fOn, sheet: { ...fOn.sheet, on: false } }, place.R, W, H);
     camera = { lon: fit.lon, lat: fit.lat, zoom: fit.zoom, rotation: 0, projection: 'flat' };
   } else {
-    const [lon, lat] = place.flatOn ? lonLatOfPlan(place.c[0], place.c[1], place.R) : place.c;
+    // (The middle of its frame, which a change of its size moves, D8064.)
+    const c = place.at ? toWider(place, place.at[0], place.at[1]) : place.c, [lon, lat] = place.flatOn ? lonLatOfPlan(c[0], c[1], place.R) : c;
     const at0: Camera = { lon, lat, zoom: 0, rotation: 0, projection: place.flatOn ? 'flat' : 'mercator' };
     const span = place.flatOn ? 12 * longer : Math.max(12 * longer, 250_000);
     const mpp0 = metresPerPixel(makeView(at0, W, H), place.R / 1000);

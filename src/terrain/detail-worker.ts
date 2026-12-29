@@ -1,7 +1,7 @@
 // The worker that makes the Earth's finer heights (D357), built to dist/ui/detail-worker.js by scripts/build.mjs:
 // tiles fetched and decoded, grids built and their textures' heights made here, off the interface's thread; the
 // interface (detail-cache.ts) says what is wanted and what no longer is, and is handed each grid whole.
-import { make, makeBest, wantTiles, pump, type Base, type Wish, type ToMaker, type FromMaker } from './detail-maker.ts';
+import { make, makeBest, wantTiles, pump, loadShipped, type Base, type Wish, type ToMaker, type FromMaker } from './detail-maker.ts';
 
 const scope = self as unknown as { postMessage(m: FromMaker, transfer?: Transferable[]): void; onmessage: ((e: MessageEvent<ToMaker>) => void) | null };
 /** The heights kept that grids are built over (the last few given). */
@@ -12,6 +12,9 @@ const wishOf = (id: number) => {
   if (!w) { w = { alive: true, done: 0, total: 0, told: '' }; wishes.set(id, w); }
   return w;
 };
+
+// (D2001) The sea floor's mends are needed by every tile: read while the first are on their way.
+void loadShipped('mends');
 
 // How far each wish has come, told as it changes.
 setInterval(() => {

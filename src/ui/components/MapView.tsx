@@ -16,6 +16,7 @@ import { historyToAsk, whatHappenedHere } from '../things.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
 import { FlatChosenBar } from './FlatChosenBar.tsx';
+import { FlatRefitChip } from './FlatRefit.tsx';
 import { WorkYearBadge } from './FlatBuild.tsx';
 import { MAIN_BRANCH } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
@@ -81,7 +82,7 @@ import { paintedCover } from '../../terrain/cover.ts';
 import { riversSoon, runsRivers } from '../../terrain/river-cache.ts';
 import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
 import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
-import { closeColours } from '../../terrain/mapcolour-tiles.ts';
+import { closeColours, closeIce } from '../../terrain/mapcolour-tiles.ts';
 import { simCloseColours, wearColours } from '../mapcolour-sim.ts';
 import { ownRock, tintsMeanwhile } from '../mapcolour-source.ts';
 import { coloursComeIn } from '../mapcolour-fade.ts';
@@ -681,7 +682,8 @@ function TheMap() {
     // (With the biomes painted over it, D169.)
     // (Map Studio, D4018: while a look just chosen is on its way, the one it had, where that is made.)
     const bare = carved && terrainShown && look && PALETTES[look.palette].cover ? s.coverOf(space, carved, on('grain'), !!PALETTES[look.palette].own) ?? s.coverMeanwhile(space, carved, on('grain'), !!PALETTES[look.palette].own) : null;
-    const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000, !!look && !!PALETTES[look.palette].own) : null;
+    // (D2001: or, in the looks that colour the Earth's land by its height, its mapped ice, laid over it.)
+    const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000, !!look && !!PALETTES[look.palette].own) : carved && terrainShown && look && PALETTES[look.palette].glaciers ? s.earthIceOf(space) : null;
     // (Map Studio, D4018: and a dead or frozen world, before any of its colours are there, not in an Earth's green tints.)
     const tinted = !cover && simDef && carved && terrainShown && look && PALETTES[look.palette].cover ? tintsMeanwhile(simDef) : null, meanwhile = tinted && look ? { ...look, palette: tinted } : null;
     // (D338) A simulated planet's lakes on today's land in detail, as shapes (worked out a moment after its relief is there).
@@ -738,9 +740,10 @@ function TheMap() {
       // (Map Studio, D4004) With the satellite colours, each finer grid's land is coloured from its own heights (made
       // a moment after the grid; the far picture meanwhile). Any other choice: none.
       if (st) {
-        const ownLook = !!cover && !!PALETTES[look.palette].own;
+        // (D2001: and in the looks that colour it by its height, the mapped ice alone, laid over it.)
+        const iceLook = !!cover?.over, ownLook = iceLook || (!!cover && !!PALETTES[look.palette].own);
         let made = '';
-        for (const g of st.grids) { const c = ownLook ? closeColours(g, () => store.notify()) : null; if (c) g.colour = c; else delete g.colour; made += c ? '1' : '0'; }
+        for (const g of st.grids) { const c = iceLook ? closeIce(g, () => store.notify()) : ownLook ? closeColours(g, () => store.notify()) : null; if (c) g.colour = c; else delete g.colour; made += c ? '1' : '0'; }
         if (ownLook && terrain.nest) terrain.nest.key += `|own:${made}`;
         // (D4011) Colours that arrive on a grid already in the picture come in over a moment, not at once.
         if (ownLook && terrain.nest) { const come = coloursComeIn(st.grids, started); terrain.nest.colourFades = come.fades; terrain.nest.key += come.key; coloursComing = come.coming; }
@@ -2807,6 +2810,7 @@ function TheMap() {
       {presentation && <PreviewExtras frame={frame} />}
       {/* (flatcity-42, D574) What is done most to the thing chosen, beside it on the map. */}
       {!presentation && !quiet && !side && <FlatChosenBar view={view} frame={frame} />}
+      {!presentation && !quiet && !side && <FlatRefitChip view={view} frame={frame} />}
       {!presentation && !quiet && <EmptySheetLine />}
       {!presentation && !quiet && <BlankPlanetLine />}
       {!presentation && !quiet && s.adjust && <SmartAdjustPanel />}

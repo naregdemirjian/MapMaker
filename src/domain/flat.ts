@@ -8,8 +8,11 @@ import type { FlatThingRow, MapSpaceRow } from '../world-model/schema.ts';
 import { worldSettings, type MapLink } from '../world-model/world-settings.ts';
 import { linkProblem } from './links.ts';
 import { flatRadiusKm } from '../render-engine/camera.ts';
+import { TOWN_VERSION, type TownLook } from './flat-town-look.ts';
+import { cleanMaker, type LandMaker } from './flat-more-land.ts';
 import { cleanGuide, symmetryOf, expandSymmetry, siblingsOf, followed, type Sibling } from './flat-guides.ts';
 import { addPacked, changePacked, removePackedWhere, packedById, isPackedId, chunksOf, chunksIn, chunkThings, headOf, chunkYears } from './flat-chunks.ts';
+import { markHand, noteGone, putInCity } from './flat-town-hand.ts';
 
 export interface CommandResult<T = unknown> { label: string; diffs: import('../world-model/schema.ts').RowDiff[]; result: T }
 function run<T>(world: World, label: string, fn: (tx: Tx) => T): CommandResult<T> {
@@ -28,7 +31,7 @@ export function planOf(lon: number, lat: number, radiusM: number): [number, numb
 }
 /** A place of a flat map in words, in the map's own lengths: "1.2 km east, 400 m north of the middle". */
 export function whereOnFlat(space: MapSpaceRow, lon: number, lat: number): string {
-  const [x, y] = planOf(lon, lat, radiusOf(space)), u = unitOf(flatOf(space)?.unit);
+  const f = flatOf(space), [px, py] = planOf(lon, lat, radiusOf(space)), [mx, my] = f ? middleOf(f) : [0, 0], x = px - mx, y = py - my, u = unitOf(f?.unit);
   return `${formatLength(Math.abs(x), u)} ${x >= 0 ? 'east' : 'west'}, ${formatLength(Math.abs(y), u)} ${y >= 0 ? 'north' : 'south'} of the middle`;
 }
 /** Plan metres back to the hidden sphere (degrees). */
@@ -108,7 +111,7 @@ export const DRAW_ORDER: FlatGroup[] = ['ground', 'water', 'land', 'pictures', '
 export const groupName = (g: FlatGroup) => GROUPS.find((x) => x.id === g)!.name;
 
 /** The build bar's steps, in making order. */
-export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'fill' | 'strip' | 'site' | 'skyline' | 'years' | 'connect' | 'stamp' | 'repeat' | 'divide' | 'guides' | 'find';
+export type BuildStep = 'ground' | 'water' | 'land' | 'roads' | 'buildings' | 'symbols' | 'names' | 'pictures' | 'sheet' | 'layout' | 'fill' | 'strip' | 'site' | 'skyline' | 'years' | 'connect' | 'stamp' | 'repeat' | 'divide' | 'guides' | 'find' | 'town';
 export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
   { id: 'ground', name: 'Ground', hint: 'Heights: hills, valleys, the coast; contours, colours by height and hill shading are drawn for you' },
   { id: 'water', name: 'Water', hint: 'Rivers that run downhill and widen to their mouth, lakes, the sea' },
@@ -124,6 +127,8 @@ export const BUILD_STEPS: Array<{ id: BuildStep; name: string; hint: string }> =
 /** The makers (D394 on): tools that lay many things at once from a few choices; what they make is ordinary things. */
 /** (flatcity-55) Years last: it gives things years rather than making them. */
 export const MAKE_STEPS: Array<{ id: BuildStep; name: string; hint: string }> = [
+  // (D8037) A whole town, painted: the first of them, as the largest.
+  { id: 'town', name: 'Town', hint: 'Paint where a city is, paint parts of it and name them (downtown, row houses, gardens): each part is built its own way, on the real ground. The streets show first; nothing is made before Build. Any part can be built again alone' },
   { id: 'layout', name: 'Layout', hint: 'The main roads of a whole city, or of a part of one, in one of six ways real cities are laid out; then yours to change' },
   { id: 'fill', name: 'Fill', hint: 'An area, or a block between streets, filled with streets and buildings from a recipe: a template measured in real cities to start from, every number yours to change' },
   { id: 'strip', name: 'Strip', hint: 'Bands side by side along a line you draw, a shore, a bank, a road: sand, a walk, a road, a row of buildings; templates measured on real seafronts to start from, every band yours to change' },
@@ -183,7 +188,19 @@ export interface FlatGround {
   light: number;
   /** The sea by year (D424): from each year on the sea stands at its level; before the first of them, at `sea`. Sorted by year; left out when there is none. */
   seas?: Array<{ year: number; sea: number }>;
+  /** (D8064) The north-west corner of the lattice the cells are counted from, plan metres: written when the map's size is first changed (absent: the frame's own corner). */
+  origin?: [number, number];
+  /** (D8064) The parts of the lattice whose ground has been made, as cells [c0, r0, c1, r1] inclusive (absent: the frame's own): what lies outside a smaller frame is known by them. */
+  known?: CellRect[];
+  /** (D8066) How many times finer than the map's the cells are that its ground had before the cells became larger with the map, coarser first (absent: none). */
+  finer?: number[];
+  /** (D8064) The size of the map its land was made at, metres [width, height] (absent: the map's own): the heights its colours run to and the size of its hills go by it, so a change of size recolours nothing. */
+  made?: [number, number];
+  /** (D8068) How its land was made, so that new ground goes on with it when the map grows (absent: a map made before, or its heights came from elsewhere). */
+  maker?: LandMaker;
 }
+/** Cells of the ground's lattice, [c0, r0, c1, r1], inclusive. */
+export type CellRect = [number, number, number, number];
 export const DEFAULT_GROUND: FlatGround = { cell: 5, base: 20, sea: 0, interval: 0, colours: true, shading: true, contours: true, spots: true, light: 315 };
 /** The cell size for a map of this size: about a million cells (2 to 5 m for a town, coarser for a region). */
 export function groundCellFor(widthM: number, heightM: number): number {
@@ -191,10 +208,10 @@ export function groundCellFor(widthM: number, heightM: number): number {
   return Math.max(1, nice(raw));
 }
 
-/** (D8005) A ground brush that fits a map of this size: about a twenty-fifth of it wide; as strong as a fifteenth of the heights its colours run to. */
-export function brushFor(widthM: number, heightM: number): { radius: number; strength: number } {
-  const size = Math.sqrt(widthM * heightM);
-  return { radius: nice(size / 25), strength: nice(Math.max(100, Math.min(3000, 147 * Math.sqrt(size / 1000))) / 15) };
+/** (D8005) A ground brush that fits a map of this size: about a twenty-fifth of it wide; as strong as a fifteenth of the heights its colours run to (`exact`: not rounded up). */
+export function brushFor(widthM: number, heightM: number): { radius: number; strength: number; exact: number } {
+  const size = Math.sqrt(widthM * heightM), exact = Math.max(100, Math.min(3000, 147 * Math.sqrt(size / 1000))) / 15;
+  return { radius: nice(size / 25), strength: nice(exact), exact };
 }
 
 // ------------------------------------------------------------------------------------------------ a flat map's settings
@@ -206,6 +223,10 @@ export const CLOSE_VERSION = 2;
 export interface FlatSettings {
   /** Width and height, metres. */
   width: number; height: number;
+  /** (D8064) The grid of the painted density (D405) where the map's size was changed since: its corner, cell (metres), columns and rows (absent: by the map's size). */
+  dense?: [number, number, number, number, number];
+  /** (D8064) The middle of the map's frame, plan metres (absent: 0, 0, where every map begins): a size change moves the frame, never what lies on the map. Read it through `frameOf` and `middleOf`. */
+  at?: [number, number];
   unit: FlatUnit;
   layers: FlatLayer[];
   /** Whole groups hidden. */
@@ -218,6 +239,8 @@ export interface FlatSettings {
   own: string;
   /** The close-up (D416): the version of its routine this map shows near in (0: none; kept maps had none). */
   close: number;
+  /** (D8050) The version of the town drawing this map shows (flat-town-look.ts; 0: as before it, which is what kept maps have), and its look. */
+  town: number; townLook: TownLook;
   /** Heights seen (D419): buildings coloured by how high they stand, with their shadows at an hour of the day (5 to 19). */
   heights: boolean; hour: number;
   /** (D8003) The view: Flat (no heights), Light terrain (pale, gentle relief) or Terrain (heights in colour and light). */
@@ -266,6 +289,37 @@ const isGroup = (g: unknown): g is FlatGroup => GROUPS.some((x) => x.id === g);
 const isStep = (g: unknown): g is BuildStep => BUILD_STEPS.some((x) => x.id === g);
 const num = (v: unknown, d: number, lo = -Infinity, hi = Infinity) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
+const isPlace = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && Number.isFinite(x));
+const isRect = (v: unknown): v is CellRect => Array.isArray(v) && v.length === 4 && v.every(Number.isInteger) && v[2] >= v[0] && v[3] >= v[1];
+
+/**
+ * (D8064) The map's frame, plan metres [west, south, east, north]. The one place that says where the frame lies: since a
+ * map can grow or shrink at any side, its middle is no longer the plan's 0, 0. (Exactly half the size either side for
+ * a map whose size was never changed.)
+ */
+export function frameOf(f: Pick<FlatSettings, 'width' | 'height' | 'at'>): [number, number, number, number] {
+  const x = f.at?.[0] ?? 0, y = f.at?.[1] ?? 0;
+  return [x - f.width / 2, y - f.height / 2, x + f.width / 2, y + f.height / 2];
+}
+/** (D8064) The cells of the ground under the frame: how many, where the first lies on the lattice (`c0`, `r0`), and its north-west corner in plan metres. */
+export interface GroundGrid { cols: number; rows: number; c0: number; r0: number; x0: number; y0: number }
+export function groundGrid(f: Pick<FlatSettings, 'width' | 'height' | 'at'>, g: Pick<FlatGround, 'cell' | 'origin' | 'known'>): GroundGrid {
+  const cell = g.cell;
+  if (!g.origin) { const [w, , , n] = frameOf(f); return { cols: Math.max(2, Math.ceil(f.width / cell)), rows: Math.max(2, Math.ceil(f.height / cell)), c0: 0, r0: 0, x0: w, y0: n }; }
+  const [c0, r0, c1, r1] = groundCells(f, { cell, origin: g.origin, known: g.known });
+  return { cols: c1 - c0 + 1, rows: r1 - r0 + 1, c0, r0, x0: g.origin[0] + c0 * cell, y0: g.origin[1] - r0 * cell };
+}
+/** The cells of the lattice under a frame, and two more each way where there is ground: so the ground inside a smaller frame is joined at its edge as it was before, to the ground now outside. */
+export function groundCells(f: Pick<FlatSettings, 'width' | 'height' | 'at'>, g: { cell: number; origin: [number, number]; known?: CellRect[] }): CellRect {
+  const [w, s, e, n] = frameOf(f), { cell, origin: [ox, oy] } = g, k = g.known ?? [], PAD = 6;
+  // (A millionth of a cell of play: sums of round lengths are not quite round.)
+  const c0 = Math.floor((w - ox) / cell + 1e-6), r0 = Math.floor((oy - n) / cell + 1e-6), c1 = Math.max(c0 + 1, Math.ceil((e - ox) / cell - 1e-6) - 1), r1 = Math.max(r0 + 1, Math.ceil((oy - s) / cell - 1e-6) - 1);
+  return [Math.max(c0 - PAD, Math.min(c0, ...k.map((q) => q[0]))), Math.max(r0 - PAD, Math.min(r0, ...k.map((q) => q[1]))), Math.min(c1 + PAD, Math.max(c1, ...k.map((q) => q[2]))), Math.min(r1 + PAD, Math.max(r1, ...k.map((q) => q[3])))];
+}
+/** The middle of the map's frame, plan metres. */
+export const middleOf = (f: Pick<FlatSettings, 'at'>): [number, number] => [f.at?.[0] ?? 0, f.at?.[1] ?? 0];
+
+const makerOf = (m: unknown): { maker?: LandMaker } => { const maker = m ? cleanMaker(m) : null; return maker ? { maker } : {}; };
 /** A flat map's settings, cleaned (a flat map made before D381: its width, square, the plain look, no ground). */
 export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | null | undefined): FlatSettings | null {
   // (A star map with borders is flat too, in light-years, but none of this is its: D482.)
@@ -283,6 +337,11 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
     interval: num(gr.interval, 0, 0, 5000), colours: gr.colours !== false, shading: gr.shading !== false, contours: gr.contours !== false, spots: gr.spots !== false,
     light: num(gr.light, 315, 0, 360),
     ...(Array.isArray(gr.seas) && gr.seas.length ? { seas: cleanSeas(gr.seas) } : {}),
+    ...(isPlace(gr.origin) ? { origin: [gr.origin[0], gr.origin[1]] as [number, number] } : {}),
+    ...(Array.isArray(gr.known) && gr.known.some(isRect) ? { known: gr.known.filter(isRect).map((r) => [...r] as CellRect) } : {}),
+    ...(Array.isArray(gr.finer) && gr.finer.length && gr.finer.every((q) => Number.isInteger(q) && q > 1) ? { finer: [...gr.finer].sort((a, b) => a - b) } : {}),
+    ...(isPlace(gr.made) && gr.made[0] > 0 && gr.made[1] > 0 ? { made: [gr.made[0], gr.made[1]] as [number, number] } : {}),
+    ...makerOf(gr.maker),
   } : null;
   const looks: FlatLookId[] = ['plain', 'topographic', 'old', 'blueprint', 'film'];
   const sh: Partial<FlatSheet> = f.sheet ?? {};
@@ -290,8 +349,8 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
   const sy = f.symmetry, symGuide = sy && typeof sy.guide === 'string' && typeof sy.run === 'string' ? guides.find((g) => g.id === sy.guide) : null;
   const levels: FlatLevel[] = Array.isArray(f.levels) ? f.levels.filter((l) => l && typeof l.id === 'string' && l.id !== GROUND_LEVEL).map((l) => ({ id: l.id, name: String(l.name ?? '').slice(0, 80) || 'Level', z: num(l.z, 0, -1e6, 1e6) })) : [];
   return {
-    width, height, unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
-    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, marks: marksOf(f.marks), view: f.view === 'flat' || f.view === 'light' ? f.view : 'terrain', heights: f.heights === true, hour: num(f.hour, 13, 5, 19), tilt: f.tilt === true, step: isStep(f.step) ? f.step : 'ground',
+    width, height, ...(isPlace(f.at) && (f.at[0] || f.at[1]) ? { at: [f.at[0], f.at[1]] as [number, number] } : {}), ...(Array.isArray(f.dense) && f.dense.length === 5 && f.dense.every((v) => Number.isFinite(v)) && f.dense[2] > 0 ? { dense: [...f.dense] as [number, number, number, number, number] } : {}), unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
+    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, marks: marksOf(f.marks), view: f.view === 'flat' || f.view === 'light' ? f.view : 'terrain', heights: f.heights === true, hour: num(f.hour, 13, 5, 19), tilt: f.tilt === true, town: Number.isInteger(f.town) && (f.town as number) > 0 ? Math.min(99, f.town as number) : 0, townLook: f.townLook === 'plan' ? 'plan' : 'roofs', step: isStep(f.step) ? f.step : 'ground',
     levels, front: levels.some((l) => l.id === f.front) ? String(f.front) : GROUND_LEVEL, others: f.others === 'full' || f.others === 'hidden' ? f.others : 'faint',
     guides, guidesShown: f.guidesShown !== false, snap: f.snap !== false, symmetry: symGuide && (symGuide.kind === 'line' || symGuide.kind === 'ways') ? { guide: sy!.guide, run: sy!.run } : null,
     sheet: { on: !!sh.on, title: typeof sh.title === 'string' ? sh.title.slice(0, 200) : '', subtitle: typeof sh.subtitle === 'string' ? sh.subtitle.slice(0, 300) : '', frame: sh.frame !== false, legend: sh.legend !== false, scale: sh.scale !== false, north: sh.north !== false, grid: !!sh.grid, index: !!sh.index, locator: !!sh.locator },
@@ -304,22 +363,31 @@ export function flatSizeText(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'nam
   if (!f) return '';
   const st = worldSettings(space as MapSpaceRow) as { flat?: unknown };
   if (!st.flat) return `${formatLength(f.width, f.unit)} wide`;
-  const a = formatLength(f.width, f.unit), b = formatLength(f.height, f.unit);
-  // (One unit said once: "6 × 3 km".)
+  return sizeWords(f.width, f.height, f.unit);
+}
+/** A width and a height in words, one unit said once: "6 × 3 km". */
+export function sizeWords(width: number, height: number, unit: FlatUnit): string {
+  const a = formatLength(width, unit), b = formatLength(height, unit);
   const ua = a.replace(/^[\d.,]+ /, ''), ub = b.replace(/^[\d.,]+ /, '');
   return ua === ub ? `${a.split(' ')[0]} × ${b}` : `${a} × ${b}`;
 }
 
 /**
  * The zoom that shows the whole rectangle in a view of `w` × `h` pixels (D381; zoom 0 shows the longer side across
- * 96% of the view's width, D44). With a box (plan metres), the zoom that shows that box (the sheet, D386).
+ * 96% of the view's width, D44). With a box (plan metres), the zoom that shows that box (the sheet, D386). (D8064)
+ * `radiusM`: the hidden sphere's radius, which says what zoom 0 shows where the map's size was changed since.
  */
-export function flatFitZoom(f: Pick<FlatSettings, 'width' | 'height'>, w: number, h: number, box?: readonly [number, number, number, number]): number {
-  const long = Math.max(f.width, f.height), across = 0.96 * w;
+export function flatFitZoom(f: Pick<FlatSettings, 'width' | 'height'>, w: number, h: number, box?: readonly [number, number, number, number], radiusM?: number): number {
+  const long = acrossAtZero(f, radiusM), across = 0.96 * w;
   const bw = box ? box[2] - box[0] : f.width, bh = box ? box[3] - box[1] : f.height;
   // (flatcity-81) Clear of the zoom buttons at the map's lower left: at least some 46 px at either side.
-  const k = Math.min(box ? Infinity : 1, Math.min(0.94 * w, w - 92) / (across * (bw / long)), (0.9 * h) / (across * (bh / long)));
+  const k = Math.min(box || long !== Math.max(f.width, f.height) ? Infinity : 1, Math.min(0.94 * w, w - 92) / (across * (bw / long)), (0.9 * h) / (across * (bh / long)));
   return Math.log2(k);
+}
+/** The metres zoom 0 shows across 96% of a view's width: the map's longer side, for the sphere it was made with. */
+function acrossAtZero(f: Pick<FlatSettings, 'width' | 'height'>, radiusM?: number): number {
+  const long = Math.max(f.width, f.height), made = radiusM ? 2 * radiusM * 5 * RAD : long;
+  return Math.abs(made - long) < 1e-6 * long ? long : made;
 }
 
 /** The sheet's margins, as shares of the map's longer side: at the sides; above (the title) and below (scale, legend). */
@@ -331,18 +399,18 @@ export const indexWidth = (f: Pick<FlatSettings, 'width' | 'height' | 'sheet'>) 
  * What the whole of a flat map shows, plan metres [west, south, east, north]: its rectangle, and with the sheet on,
  * the paper round it with the title, the scale bar and the legend (D386).
  */
-export function sheetBox(f: Pick<FlatSettings, 'width' | 'height' | 'look' | 'sheet'>): [number, number, number, number] {
-  const W = f.width / 2, H = f.height / 2;
-  if (!f.sheet?.on) return [-W, -H, W, H];
+export function sheetBox(f: Pick<FlatSettings, 'width' | 'height' | 'look' | 'sheet' | 'at'>): [number, number, number, number] {
+  const [w, s, e, n] = frameOf(f);
+  if (!f.sheet?.on) return [w, s, e, n];
   const m = SHEET_MARGIN * Math.max(f.width, f.height);
-  return [-W - m, -H - SHEET_BOTTOM * m, W + m + indexWidth(f), H + SHEET_TOP * m];
+  return [w - m, s - SHEET_BOTTOM * m, e + m + indexWidth(f), n + SHEET_TOP * m];
 }
 /** The camera's middle and zoom that show the whole map (and its sheet) in a view of `w` × `h` pixels. */
 export function flatFit(f: FlatSettings, radiusM: number, w: number, h: number): { lon: number; lat: number; zoom: number } {
   // (A square map without its sheet keeps the view it always had.)
-  if (!f.sheet.on && f.width === f.height) return { lon: 0, lat: 0, zoom: 0 };
+  if (!f.sheet.on && f.width === f.height && !f.at && acrossAtZero(f, radiusM) === f.width) return { lon: 0, lat: 0, zoom: 0 };
   const box = sheetBox(f), [lon, lat] = lonLatOfPlan((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, radiusM);
-  return { lon, lat, zoom: flatFitZoom(f, w, h, f.sheet.on ? box : undefined) };
+  return { lon, lat, zoom: flatFitZoom(f, w, h, f.sheet.on ? box : undefined, radiusM) };
 }
 
 /** The radius of the hidden sphere of a flat map, metres. */
@@ -363,7 +431,7 @@ export function createFlatPlan(world: World, o: { name: string; width: number; h
   return run(world, `Create flat map "${o.name}"`, (tx) => {
     const id = makeSpace(tx, o.name, radiusKm, longer);
     const sp = tx.world.get('map_space', id)!;
-    const flat: Partial<FlatSettings> = { width: o.width, height: o.height, unit: o.unit ?? UNITS[0], look: 'topographic', close: CLOSE_VERSION, step: 'ground', ground: o.ground === false ? null : { ...DEFAULT_GROUND, cell: groundCellFor(o.width, o.height) } };
+    const flat: Partial<FlatSettings> = { width: o.width, height: o.height, unit: o.unit ?? UNITS[0], look: 'topographic', close: CLOSE_VERSION, town: TOWN_VERSION, step: 'ground', ground: o.ground === false ? null : { ...DEFAULT_GROUND, cell: groundCellFor(o.width, o.height), maker: { v: 1, recipe: 'even' } } };
     tx.update('map_space', { ...sp, ...(o.link ? { parent_space_id: o.link.on } : {}), settings: JSON.stringify({ ...worldSettings(sp), flat, ...(o.link ? { link: o.link.link } : {}) }) });
     return id;
   });
@@ -380,7 +448,6 @@ function makeSpace(tx: Tx, name: string, radiusKm: number, widthKm: number): str
   return spaceId;
 }
 
-/** Change a flat map's settings (size, unit, look, layers, ground, sheet): one undo step. */
 function cleanSeas(list: unknown[]): Array<{ year: number; sea: number }> {
   const by = new Map<number, number>();
   for (const e of list as Array<{ year?: unknown; sea?: unknown }>) if (e && Number.isFinite(Number(e.year)) && Number.isFinite(Number(e.sea))) by.set(Math.round(Number(e.year)), Math.max(-11000, Math.min(9000, Number(e.sea))));
@@ -422,17 +489,11 @@ export function seaYearMoved(world: World, spaceId: string, from: number, to: nu
   const seas = cleanSeas([...(now.ground.seas ?? []).filter((e) => e.year !== from && e.year !== y), { year: y, sea: had.sea }]);
   return setFlat(world, spaceId, { ground: { seas } }, `The sea's level of ${from} moved to ${y}`);
 }
-export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatSettings, 'ground' | 'sheet' | 'marks'>> & { marks?: Partial<FlatMarks>; ground?: Partial<FlatGround> | null; sheet?: Partial<FlatSheet> }, label = 'Change the flat map'): CommandResult<void> {
+/** Change a flat map's settings (unit, look, layers, ground, sheet): one undo step. Its size: `resizeFlat` (flat-size.ts). */
+export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatSettings, 'ground' | 'sheet' | 'marks' | 'width' | 'height' | 'at' | 'dense'>> & { marks?: Partial<FlatMarks>; ground?: Partial<FlatGround> | null; sheet?: Partial<FlatSheet> }, label = 'Change the flat map'): CommandResult<void> {
   const sp = world.get('map_space', spaceId);
   const now = flatOf(sp);
   if (!sp || !now) throw new Error('That is not a flat map.');
-  if (patch.width !== undefined || patch.height !== undefined) {
-    const w = patch.width ?? now.width, h = patch.height ?? now.height;
-    if (!(w > 0 && h > 0)) throw new Error('A flat map needs a width and a height.');
-    // (The hidden sphere stays as it is: the rectangle may grow up to its square, D44's 5° either side.)
-    const side = 2 * Math.tan(5 * RAD) * (sp.radius_m ?? 0);
-    if (Math.max(w, h) > side * 1.0001) throw new Error(`This map can be at most ${Math.round(side).toLocaleString('en')} m across.`);
-  }
   // A map newly set to a look takes the drawn parts that look carries (D631); one already in it keeps its own.
   const marks = patch.marks ? { ...now.marks, ...patch.marks } : patch.look && patch.look !== now.look ? { ...NO_MARKS, ...(LOOK_MARKS[patch.look] ?? {}), grain: now.marks.grain } : now.marks;
   const ground = patch.ground === null ? null : patch.ground ? { ...(now.ground ?? { ...DEFAULT_GROUND, cell: groundCellFor(now.width, now.height) }), ...patch.ground } : now.ground;
@@ -441,10 +502,10 @@ export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatS
 }
 
 /**
- * How a flat map is seen (D498): its close-up, heights (and their hour) or tilt set, and nothing else of its settings
+ * How a flat map is seen (D498): its close-up, heights (and their hour), tilt or the look of its towns set, and nothing else of its settings
  * touched or tidied, so that the change is of the view alone: kept with the map, no step of Undo (view-fields.ts).
  */
-export function setFlatView(world: World, spaceId: string, patch: Partial<Pick<FlatSettings, 'close' | 'heights' | 'hour' | 'tilt' | 'view'>>, label = 'Change how the map is seen'): CommandResult<void> {
+export function setFlatView(world: World, spaceId: string, patch: Partial<Pick<FlatSettings, 'close' | 'heights' | 'hour' | 'tilt' | 'view' | 'town' | 'townLook'>>, label = 'Change how the map is seen'): CommandResult<void> {
   const sp = world.get('map_space', spaceId);
   if (!sp || !flatOf(sp)) throw new Error('That is not a flat map.');
   const st = worldSettings(sp) as { flat?: object };
@@ -485,6 +546,9 @@ export function addThings(world: World, spaceId: string, things: NewThing[], lab
       return addPacked(tx, spaceId, things.map((t) => ({ kind: t.kind, layer: layerOf(t), name: (t.name ?? '').slice(0, 200), props: t.props ?? {}, geom: t.geom }))).slice(0, asked);
     }
     let seq = tx.world.nextSeq('flat_thing');
+    // (D8046) In a built city what is put there by hand is marked: the blocks beside it are fitted to it when asked for.
+    things = things.map((t) => putInCity(world, spaceId, t));
+    markHand(tx, spaceId, [], things);
     return things.map((t) => {
       const id = newId('ft');
       tx.insert('flat_thing', { id, space_id: spaceId, layer: layerFor(f, t.kind, t.layer), kind: t.kind, name: (t.name ?? '').slice(0, 200), props: JSON.stringify(t.props ?? {}), geom: JSON.stringify(t.geom.map(round2)), created_seq: seq++ });
@@ -534,6 +598,9 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
     return run(world, label ?? `Change ${th.name || `the ${th.kind}`}`, (tx) => {
       const all = new Map<string, Partial<Pick<Thing, 'name' | 'layer' | 'props' | 'geom'>> | null>([[id, c]]);
       if (typeof th.props.twin === 'string') partsFollow(tx, world, spaceOfThing(world, id), th, { name: c.name ?? th.name, layer: c.layer ?? th.layer, props: c.props ?? th.props, geom: c.geom ?? th.geom }, all);
+      const space = spaceOfThing(world, id);
+      if (c.geom) noteGone(tx, space, [th], true);
+      if (c.geom || (th.kind === 'road' && patch.props && ('cls' in patch.props || 'width' in patch.props))) markHand(tx, space, c.geom ? [th] : [], [{ ...th, props: c.props ?? th.props, geom: c.geom ?? th.geom }]);
       changePacked(tx, all);
     });
   }
@@ -549,6 +616,8 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
   // (As it was, to find its other parts where they lie.)
   const th = thingById(world, id);
   return run(world, label ?? `Change ${row.name || `the ${row.kind}`}`, (tx) => {
+    if (th && patch.geom) noteGone(tx, row.space_id, [th], true);
+    if (th && (patch.geom || (th.kind === 'road' && patch.props && ('cls' in patch.props || 'width' in patch.props)))) markHand(tx, row.space_id, patch.geom ? [th] : [], [{ kind: th.kind, props: propsOf(next), geom: geomOf(next) }]);
     tx.update('flat_thing', next);
     if (!th || typeof th.props.twin !== 'string') return;
     const packed = new Map<string, Partial<Pick<Thing, 'name' | 'layer' | 'props' | 'geom'>> | null>();
@@ -560,14 +629,16 @@ export function updateThing(world: World, id: string, patch: { name?: string; la
 /** Take things off a flat map (one undo step). */
 export function removeThings(world: World, ids: string[], label?: string): CommandResult<void> {
   // What is locked (D395) stays: by hand and for every maker.
-  const all = ids.length;
-  ids = ids.filter((id) => thingById(world, id)?.props.locked !== true);
+  const all = ids.length, found = new Map(ids.map((id) => [id, thingById(world, id)]));
+  ids = ids.filter((id) => found.get(id)?.props.locked !== true);
   // (With symmetry on, D399, a thing's other parts go with it.)
-  const marked = ids.map((id) => thingById(world, id)).filter((t): t is Thing => !!t && typeof t.props.twin === 'string');
+  const marked = ids.map((id) => found.get(id)).filter((t): t is Thing => !!t && typeof t.props.twin === 'string');
   if (marked.length) { const gone = new Set(ids); for (const sib of partsOfThings(world, spaceOfThing(world, marked[0].id), marked)) if (sib.thing.props.locked !== true && !gone.has(sib.thing.id)) { gone.add(sib.thing.id); ids.push(sib.thing.id); } }
   if (all && !ids.length) throw new Error(all === 1 ? 'It is locked: unlock it in its settings to delete it.' : 'They are locked: unlock them to delete them.');
   return run(world, label ?? (ids.length === 1 ? `Delete ${thingById(world, ids[0])?.name || 'a thing'}` : `Delete ${ids.length.toLocaleString('en')} things`), (tx) => {
     const packed = new Map<string, null>();
+    // (D8045) What a city made and the user takes away stays away when its part is built again.
+    if (ids.length) { const space = spaceOfThing(world, ids[0]), goes = ids.map((id) => found.get(id) ?? thingById(world, id)).filter((t): t is Thing => !!t); noteGone(tx, space, goes); markHand(tx, space, goes, []); }
     for (const id of ids) if (isPackedId(id)) packed.set(id, null); else tx.remove('flat_thing', id);
     if (packed.size) changePacked(tx, packed);
   });

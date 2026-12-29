@@ -15,7 +15,7 @@ let maker: ((spaceId: string) => void) | null = null;
 /** What a flat map's locator shows (it is made again when this changes): the wider map, the link, the map's size. */
 export function locatorKey(world: World, spaceId: string): string | null {
   const sp = world.get('map_space', spaceId), l = sp ? linkOf(world, sp) : null, f = flatOf(sp);
-  return l && f ? `${l.on.id}|${JSON.stringify(l.link)}|${f.width}x${f.height}` : null;
+  return l && f ? `${l.on.id}|${JSON.stringify(l.link)}|${f.width}x${f.height}${f.at ? `@${f.at.join()}` : ''}` : null;
 }
 
 /** The locator of a flat map ready to draw (an older one stands in while a new one is made). */

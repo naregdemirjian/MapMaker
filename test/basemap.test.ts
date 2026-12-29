@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { geoArea, geoContains } from 'd3-geo';
-import { decodeBasemap, visibleBounds, boxIntersects, lakeSizes, lakeCount, ringAreaKm2, type BasemapFile, type BasemapScale } from '../src/render-engine/basemap.ts';
+import { decodeBasemap, visibleBounds, boxIntersects, lakeSizes, lakeCount, ringAreaKm2, rankPiece, type BasemapFile, type BasemapScale } from '../src/render-engine/basemap.ts';
+import { makeRing } from '../src/render-engine/plane.ts';
 import { makeView, lonLatToScreen, type ProjectionName } from '../src/render-engine/camera.ts';
 import { rng } from './helpers.ts';
 import { basemapSourceOf, shown, minLakeKm2, worldSettings } from '../src/world-model/world-settings.ts';
@@ -57,6 +58,41 @@ for (const [scale, b] of Object.entries(scales)) {
     assert.ok(b.borders.coordinates.length > 300 && b.coastline.coordinates.length > 100);
   });
 }
+
+test("the Earth's edges (D2000): Antarctica has its ice shelves at every scale; islands lie where they are, and none is missing", () => {
+  const SHELVES: Array<[string, number, number]> = [['Ross', -178, -81], ['Ronne', -62, -78], ['Filchner', -40, -79.5], ['Amery', 71, -70], ['Larsen C', -62.5, -67.5], ['the South Pole', 0, -89.9]];
+  for (const [scale, b] of Object.entries(scales)) for (const [name, lon, lat] of SHELVES) assert.ok(geoContains(b.land, [lon, lat]), `${name} is land at ${scale}`);
+  const near = (lon: number, lat: number) => scales['10m'].land.coordinates.filter((_, i) => { const q = scales['10m'].boxes.land[i]; return q[0] <= lon && lon <= q[2] && q[1] <= lat && lat <= q[3]; }).some((p) => geoContains({ type: 'Polygon', coordinates: p }, [lon, lat]));
+  // (Natural Earth has Bouvet 2 km to the side, Macquarie more than one; the Île de l'Est of the Crozet Islands not at all.)
+  for (const [name, lon, lat] of [['Bouvet', 3.355, -54.42], ['Macquarie', 158.86, -54.62], ["the Île de l'Est", 52.2, -46.43], ['Heard', 73.5, -53.1], ['Alexandra Land', 45.5, 80.6], ['Kerguelen', 69.2, -49.4]] as Array<[string, number, number]>) assert.ok(near(lon, lat), `${name} is land`);
+  for (const [name, lon, lat] of [['east of Bouvet', 3.47, -54.42], ['the sea off the Ross shelf', -178, -76], ['the Weddell Sea', -45, -73]] as Array<[string, number, number]>) assert.ok(!near(lon, lat), `${name} is sea`);
+});
+
+test("the Earth's coastline close in is the land's own edge, without the sides where the land is cut into tiles (D2000)", () => {
+  const { land, coastline } = scales['10m'], cut = (a: number[], b: number[]) => (a[0] === b[0] && a[0] % 10 === 0) || (a[1] === b[1] && a[1] % 10 === 0);
+  let edges = 0, cuts = 0, coast = 0;
+  for (const p of land.coordinates) for (const r of p) for (let i = 1; i < r.length; i++) if (cut(r[i - 1], r[i])) cuts++; else edges++;
+  for (const l of coastline.coordinates) { assert.ok(l.length <= 401, `a line of ${l.length} points`); for (let i = 1; i < l.length; i++) { assert.ok(!cut(l[i - 1], l[i])); coast++; } }
+  assert.equal(coast, edges);
+  assert.ok(cuts > 1000, `${cuts} sides of tiles`);
+});
+
+test('the pieces the land is cut into share their sides whole at every zoom: no hair of sea between them (D2002)', () => {
+  for (const s of Object.values(scales)) {
+    let sides = 0;
+    for (const poly of [...s.land.coordinates, ...s.lakes.coordinates]) for (const ring of poly) {
+      const n = ring.length - 1, r = makeRing(Float64Array.from({ length: n }, (_, i) => ring[i][0]), Float64Array.from({ length: n }, (_, i) => ring[i][1]), true, false);
+      rankPiece(r);
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        if (!((r.lon[i] === r.lon[j] && r.lon[i] % 10 === 0) || (r.lat[i] === r.lat[j] && r.lat[i] % 10 === 0))) continue;
+        sides++;
+        assert.ok(r.imp![i] === Infinity && r.imp![j] === Infinity, `${s.scale}: a side at ${r.lon[i]}, ${r.lat[i]} may lose a corner`);
+      }
+    }
+    assert.ok(sides >= 3, `${s.scale}: ${sides} sides`);
+  }
+});
 
 test('basemap: the 1:50m lakes include Lake Victoria; Lake Victoria is not cut out of the land itself', () => {
   const b = scales['50m'];

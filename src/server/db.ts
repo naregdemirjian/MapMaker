@@ -42,7 +42,7 @@ export function listBackups(dir: string): BackupInfo[] {
 }
 
 /** `undoSeq`, `redoSeq`: the number of the step Undo or Redo would act on (the app keeps where each was made, D498). */
-export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null; undoSeq?: number | null; redoSeq?: number | null }
+export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null; undoSeq?: number | null; redoSeq?: number | null; /** (D8041) The step what was just saved belongs to, where that was asked. */ wrote?: number }
 export interface VersionInfo { id: number; label: string; kind: string; created_at: string; journal_seq: number }
 export interface BackupInfo { file: string; created_at: string; bytes: number }
 
@@ -57,6 +57,10 @@ export function unpackDiffs(text: string): RowDiff[] {
   if (text.startsWith('z1:')) return JSON.parse(inflateRawSync(Buffer.from(text.slice(3), 'base64')).toString('utf8')) as RowDiff[];
   return JSON.parse(text) as RowDiff[];
 }
+
+/** A changed row's table and key, as one word. */
+const rowName = (d: RowDiff): string => `${d.table} ${((d.after ?? d.before) as unknown as Record<string, unknown>)[TABLES[d.table].key]}`;
+const NO_DIFF = { table: 'flat_chunk', before: null, after: null } as unknown as RowDiff;
 
 const sqlType = (t: string) => (t.startsWith('int') ? 'INTEGER' : t.startsWith('real') ? 'REAL' : 'TEXT');
 
@@ -74,6 +78,10 @@ function ddl(): string {
   parts.push('CREATE INDEX IF NOT EXISTS star_space ON star(space_id);');
   parts.push(`CREATE TABLE IF NOT EXISTS journal (seq INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, created_at TEXT NOT NULL,
     diffs TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('fixed', 'done', 'undone'))) STRICT;`);
+  // (D8041) What was added to a step after it was made, piece by piece (a city built in the background). It goes with its step.
+  parts.push('CREATE TABLE IF NOT EXISTS journal_more (id INTEGER PRIMARY KEY AUTOINCREMENT, seq INTEGER NOT NULL, diffs TEXT NOT NULL) STRICT;');
+  parts.push('CREATE INDEX IF NOT EXISTS journal_more_seq ON journal_more(seq);');
+  parts.push('CREATE TRIGGER IF NOT EXISTS journal_more_gone AFTER DELETE ON journal BEGIN DELETE FROM journal_more WHERE seq = OLD.seq; END;');
   // (D680) What each step touched, for the diary: worked out from its diffs, never the only copy of anything.
   parts.push('CREATE TABLE IF NOT EXISTS touched (seq INTEGER PRIMARY KEY, what TEXT NOT NULL) STRICT;');
   parts.push(`CREATE TABLE IF NOT EXISTS version (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, kind TEXT NOT NULL,
@@ -318,16 +326,18 @@ export class ProjectDb {
    * `diffs`): which of them only change how a map is seen; those are written in their turn, and `journal` is told
    * only the others, the step.
    */
-  private applyAtomically(diffs: RowDiff[], journal: (done: RowDiff[]) => void, views?: boolean[]): RowDiff[] {
+  private applyAtomically(diffs: Iterable<RowDiff>, journal: (done: RowDiff[]) => void, views?: boolean[], keep: (d: RowDiff) => RowDiff = (d) => d): RowDiff[] {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const all: RowDiff[] = [], step: RowDiff[] = [];
-      diffs.forEach((d, i) => {
+      let i = -1;
+      for (const d of diffs) {
+        i++;
         if (!(d.table in TABLES)) throw new ConflictError(`Unknown table ${d.table}`);
-        const done = this.applyRow(d, !!views?.[i]);
+        const done = keep(this.applyRow(d, !!views?.[i]));
         all.push(done);
         if (!views?.[i]) step.push(done);
-      });
+      }
       journal(step);
       this.db.exec('COMMIT');
       return all;
@@ -349,24 +359,69 @@ export class ProjectDb {
    * set of how a map is seen (view-fields.ts) is written, but is no part of the step: Undo and Redo leave it alone.
    * Changes of that alone make no step at all, and leave what Redo can bring back.
    */
-  commit(label: string, diffs: RowDiff[], baseHead: number | null, fixed = false): JournalState {
-    return this.commitDone(label, diffs, baseHead, fixed).journal;
+  commit(label: string, diffs: RowDiff[], baseHead: number | null, fixed = false, join?: number | null): JournalState {
+    const { journal, wrote } = this.commitDone(label, diffs, baseHead, fixed, join);
+    return join === undefined || wrote === undefined ? journal : { ...journal, wrote };
   }
 
   /** As commit, giving back what was written too. */
-  private commitDone(label: string, diffs: RowDiff[], baseHead: number | null, fixed = false): { diffs: RowDiff[]; journal: JournalState } {
+  private commitDone(label: string, diffs: RowDiff[], baseHead: number | null, fixed = false, join?: number | null): { diffs: RowDiff[]; journal: JournalState; wrote?: number } {
     if (baseHead !== null && baseHead !== this.journalState().head) throw new ConflictError('The project changed since this edit was started. Reloading.');
     const parts = splitView(diffs);
+    let wrote: number | undefined;
     const done = this.applyAtomically(parts.map((p) => p.diff), (written) => {
       if (!written.length) return;
+      if (typeof join === 'number' && this.joined(join, written)) { wrote = join; return; }
       this.db.prepare("DELETE FROM touched WHERE seq IN (SELECT seq FROM journal WHERE state = 'undone')").run();
       this.db.prepare("DELETE FROM journal WHERE state = 'undone'").run();
       const at = this.db.prepare('INSERT INTO journal (label, created_at, diffs, state) VALUES (?, ?, ?, ?)').run(label, new Date().toISOString(), packDiffs(written), fixed ? 'fixed' : 'done');
       this.db.prepare('INSERT OR REPLACE INTO touched (seq, what) VALUES (?, ?)').run(Number(at.lastInsertRowid), packWork(touchedBy(written, (t, id) => this.rowNow(t, id))));
+      wrote = Number(at.lastInsertRowid);
     }, parts.map((p) => p.view));
     this.maybeBackup();
-    return { diffs: done, journal: this.journalState() };
+    return { diffs: done, journal: this.journalState(), wrote };
   }
+
+  /**
+   * (D8041) What was written, added to a step made before, as long as no step since touched any of the same rows (its
+   * Undo would find them changed): then it is a step of its own. What Redo can bring back stays, unless it touches them.
+   */
+  private joined(seq: number, written: RowDiff[]): boolean {
+    if ((this.db.prepare('SELECT state FROM journal WHERE seq = ?').get(seq) as { state: string } | undefined)?.state !== 'done') return false;
+    const mine = new Set(written.map(rowName));
+    let redo = false;
+    for (const l of this.db.prepare('SELECT seq, state FROM journal WHERE seq > ?').all(seq) as Array<{ seq: number; state: string }>) {
+      let meets = false;
+      for (const k of this.rowsOf(l.seq)) if (mine.has(k)) { meets = true; break; }
+      if (meets && l.state !== 'undone') return false;
+      redo ||= meets;
+    }
+    if (redo) { this.db.exec("DELETE FROM touched WHERE seq IN (SELECT seq FROM journal WHERE state = 'undone'); DELETE FROM journal WHERE state = 'undone';"); }
+    this.db.prepare('INSERT INTO journal_more (seq, diffs) VALUES (?, ?)').run(seq, packDiffs(written));
+    const known = this.stepRows.get(seq);
+    if (known) for (const k of mine) known.add(k);
+    return true;
+  }
+  private readonly stepRows = new Map<number, Set<string>>();
+  /** The rows a step touched, its later pieces among them. */
+  private rowsOf(seq: number): Set<string> {
+    let s = this.stepRows.get(seq);
+    if (!s) { this.stepRows.set(seq, (s = new Set())); for (const d of this.stepDiffs(seq, false)) s.add(rowName(d)); }
+    return s;
+  }
+  /** A step's changes with its later pieces, read bit by bit: as they were made, or (`back`) each turned round, the last first. */
+  private *stepDiffs(seq: number, back: boolean): Generator<RowDiff> {
+    const own = () => unpackDiffs((this.db.prepare('SELECT diffs FROM journal WHERE seq = ?').get(seq) as { diffs: string }).diffs), more = (this.db.prepare('SELECT id FROM journal_more WHERE seq = ? ORDER BY id').all(seq) as Array<{ id: number }>).map((r) => r.id);
+    const piece = (id: number) => unpackDiffs((this.db.prepare('SELECT diffs FROM journal_more WHERE id = ?').get(id) as { diffs: string }).diffs);
+    if (back) { for (const id of more.reverse()) yield* invertDiffs(piece(id)); yield* invertDiffs(own()); } else { yield* own(); for (const id of more) yield* piece(id); }
+  }
+  /** A step with later pieces undone or done again: the app is told each row once, as it is at the end, and of a square that goes only that it goes. */
+  private wholeStep(seq: number, back: boolean, state: 'undone' | 'done'): RowDiff[] {
+    const last = new Map<string, RowDiff>(), slim = (d: RowDiff): RowDiff => (d.table === 'flat_chunk' && d.before ? ({ ...d, before: { ...d.before, head: '', data: '' } } as RowDiff) : d);
+    this.applyAtomically(this.stepDiffs(seq, back), () => this.db.prepare('UPDATE journal SET state = ? WHERE seq = ?').run(state, seq), undefined, (d) => { const k = rowName(d), was = last.get(k); last.set(k, slim(was ? ({ ...d, before: was.before } as RowDiff) : d)); return NO_DIFF; });
+    return [...last.values()].filter((d) => d.before || d.after);
+  }
+  private grown(seq: number): boolean { return !!this.db.prepare('SELECT 1 FROM journal_more WHERE seq = ? LIMIT 1').get(seq); }
 
   /**
    * (D498) A project just built (an example) opens with nothing to undo, as a new project does: the steps that built it
@@ -380,6 +435,7 @@ export class ProjectDb {
   undo(): { diffs: RowDiff[]; label: string; journal: JournalState } | null {
     const e = this.db.prepare("SELECT seq, label, diffs FROM journal WHERE state = 'done' ORDER BY seq DESC LIMIT 1").get() as { seq: number; label: string; diffs: string } | undefined;
     if (!e) return null;
+    if (this.grown(e.seq)) return { diffs: this.wholeStep(e.seq, true, 'undone'), label: e.label, journal: this.journalState() };
     const inverse = invertDiffs(unpackDiffs(e.diffs));
     const done = this.applyAtomically(inverse, () => this.db.prepare("UPDATE journal SET state = 'undone' WHERE seq = ?").run(e.seq));
     return { diffs: done, label: e.label, journal: this.journalState() };
@@ -388,6 +444,7 @@ export class ProjectDb {
   redo(): { diffs: RowDiff[]; label: string; journal: JournalState } | null {
     const e = this.db.prepare("SELECT seq, label, diffs FROM journal WHERE state = 'undone' ORDER BY seq ASC LIMIT 1").get() as { seq: number; label: string; diffs: string } | undefined;
     if (!e) return null;
+    if (this.grown(e.seq)) return { diffs: this.wholeStep(e.seq, false, 'done'), label: e.label, journal: this.journalState() };
     const forward = unpackDiffs(e.diffs);
     const done = this.applyAtomically(forward, () => this.db.prepare("UPDATE journal SET state = 'done' WHERE seq = ?").run(e.seq));
     return { diffs: done, label: e.label, journal: this.journalState() };

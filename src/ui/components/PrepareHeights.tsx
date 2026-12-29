@@ -18,6 +18,8 @@ import type { PrepareJob } from '../../terrain/prepared.ts';
 const MOST_BYTES = 20e9, SPARE_BYTES = 1e9;
 /** A zoom-7 tile's mean size over the whole Earth, and our own overview made from them (D358's run). */
 const PIECE = 42200, OVERVIEW = 0.3e9;
+/** (D2001) The same of the far north's and south's land, which has a source of its own (EDGE_MEAN_BYTES). */
+const EDGE_PIECE = 44800;
 /** Metres a pixel of a zoom-0 tile covers at the equator. */
 const Z0 = (2 * Math.PI * 6378137) / 256;
 
@@ -92,8 +94,8 @@ export function PrepareHeightsDialog() {
   const view = shown && !shown.preview ? shown.view : null;
   const area = useMemo(() => {
     const b = view ? viewBounds(view, 0.1) : null;
-    // (The tiles reach 85° north and south; a view of more than the whole round of the planet is the whole round.)
-    return b && { ...(b.east - b.west >= 360 ? { west: -180, east: 180 } : { west: b.west, east: b.east }), south: Math.max(-85, b.south), north: Math.min(85, b.north) };
+    // (The tiles reach 85° north and south, D2001: what lies beyond ships with the app; a view of more than the whole round of the planet is the whole round.)
+    return b && { ...(b.east - b.west >= 360 ? { west: -180, east: 180 } : { west: b.west, east: b.east }), south: Math.max(-90, b.south), north: Math.min(90, b.north) };
   }, [view]);
   const areaKey = area ? [area.west, area.south, area.east, area.north].map((v) => v.toFixed(3)).join(',') : '';
   const [est, setEst] = useState<{ zooms: ZoomEstimate[]; free: number | null } | null>(null);
@@ -122,6 +124,8 @@ export function PrepareHeightsDialog() {
   const areaSize = area ? `${kmText((area.east - area.west) * 111.32 * cos)} × ${kmText((area.north - area.south) * 111.32)}` : '';
   const start = (req: Parameters<typeof startPreparing>[0]) => { setError(''); startPreparing(req).catch((e) => setError((e as Error).message)); };
   const worldLeft = st ? st.total - st.kept : 0;
+  // (D2001) The far north's and south's land, not yet here where the whole Earth was prepared before it had a source of its own.
+  const edgesLeft = st?.edges ? st.edges.total - st.edges.kept : 0;
   // (dialogs-62) The view takes in the whole round of the Earth (or nearly): no area to choose in it.
   const wholeInView = !!area && area.east - area.west >= 300;
   // (longwork-17, -18) How the last one ended, under the button that started it, with "Try again" when pieces failed.
@@ -145,10 +149,16 @@ export function PrepareHeightsDialog() {
       {!(running && job?.kind === 'world') && <section>
         <h3>The whole Earth, for wide views</h3>
         {st?.overview
-          ? <p data-testid="prepare-world-ready">Ready: every view wider than about {closest(7)} is drawn at once, also offline.</p>
+          ? <>
+            <p data-testid="prepare-world-ready">Ready: every view wider than about {closest(7)} is drawn at once, also offline.</p>
+            {edgesLeft > 0 && <>
+              <p data-testid="prepare-edges-size" title={`${edgesLeft.toLocaleString()} pieces`}>The far north and south have truer land now: about {sizeText(edgesLeft * EDGE_PIECE)} to download.</p>
+              <div className="modal-actions prepare-part"><button disabled={running} onClick={() => start({ kind: 'world' })} data-testid="prepare-edges">Download it</button></div>
+            </>}
+          </>
           : <>
             {/* (dialogs-86) The count of pieces in the hover only. */}
-            <p data-testid="prepare-world-size" title={`${(st?.total ?? 16384).toLocaleString()} pieces${st && st.kept ? `, ${st.kept.toLocaleString()} already here` : ''}`}>About {sizeText(Math.max(0, worldLeft) * PIECE + OVERVIEW)} to download{st && st.kept ? ', part of it already here' : ''}. Then every view wider than about {closest(7)} is drawn at once, also offline.</p>
+            <p data-testid="prepare-world-size" title={`${(st?.total ?? 16384).toLocaleString()} pieces${st && st.kept ? `, ${st.kept.toLocaleString()} already here` : ''}`}>About {sizeText(Math.max(0, worldLeft) * PIECE + edgesLeft * EDGE_PIECE + OVERVIEW)} to download{st && st.kept ? ', part of it already here' : ''}. Then every view wider than about {closest(7)} is drawn at once, also offline.</p>
             <div className="modal-actions prepare-part"><button className="primary" disabled={running || !st} onClick={() => start({ kind: 'world' })} data-testid="prepare-world">Prepare the whole Earth</button></div>
           </>}
         {lastLine('world')}

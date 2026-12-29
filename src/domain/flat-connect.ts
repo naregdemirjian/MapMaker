@@ -3,7 +3,7 @@
 // water is narrow or goes round), off buildings. What it lays is one ordinary line.
 import type { World } from '../world-model/world.ts';
 import type { CommandResult } from './commands.ts';
-import { flatOf, addThings, type NewThing } from './flat.ts';
+import { flatOf, frameOf, addThings, type NewThing } from './flat.ts';
 import { heightsOf, heightAt, type Heights } from './flat-ground.ts';
 import type { BBox } from './flat-things.ts';
 import { roadClass, overWater } from './flat-kinds.ts';
@@ -19,6 +19,8 @@ export interface ConnectAsk {
   width?: number;
   /** Which way: 0 the cheapest, 1 the next that keeps away from it, and so on. */
   alt: number;
+  /** (D8038) How finely the ground is read: so many cells in all (absent: 50,000); a city's many short stretches need few. */
+  cells?: number;
 }
 /** What of the map the way is found over. */
 export interface ConnectGround { hs: Heights | null; wet(x: number, y: number): boolean; built(x: number, y: number): boolean; bounds: BBox }
@@ -26,7 +28,7 @@ export function connectGround(world: World, spaceId: string, box: BBox, offBuilt
   const f = flatOf(world.get('map_space', spaceId));
   if (!f) throw new Error('That is not a flat map.');
   const g = repeatGround(world, spaceId, box, { water: true, built: offBuilt, lines: false });
-  return { hs: f.ground ? heightsOf(world, spaceId) : null, wet: g.water, built: (x, y) => g.built(x, y, 0.5), bounds: [-f.width / 2, -f.height / 2, f.width / 2, f.height / 2] };
+  return { hs: f.ground ? heightsOf(world, spaceId) : null, wet: g.water, built: (x, y) => g.built(x, y, 0.5), bounds: frameOf(f) };
 }
 /** The way found: its points, its length, the metres of it over water, its steepest slope (per cent), its climb (m). */
 export interface ConnectWay { line: number[]; length: number; over: number; steepest: number; climb: number; cell: number }
@@ -50,7 +52,7 @@ export function connectWay(g: ConnectGround, points: readonly number[], ask: Con
   if (n < 2) return null;
   const box = connectBox(points, g.bounds), W = box[2] - box[0], H = box[3] - box[1];
   if (!(W > 0) || !(H > 0)) return null;
-  const cell = Math.max(2, Math.sqrt((W * H) / 50000)), cols = Math.max(2, Math.ceil(W / cell) + 1), rows = Math.max(2, Math.ceil(H / cell) + 1), N = cols * rows;
+  const cell = Math.max(2, Math.sqrt((W * H) / (ask.cells ?? 50000))), cols = Math.max(2, Math.ceil(W / cell) + 1), rows = Math.max(2, Math.ceil(H / cell) + 1), N = cols * rows;
   const cx = (c: number) => box[0] + c * cell, cy = (r: number) => box[1] + r * cell;
   const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1], DD = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
   const hs = g.hs, hgt = new Float32Array(N), base = new Float32Array(N), wetc = new Uint8Array(N);
