@@ -16,7 +16,7 @@ import { MapCrumb } from '../components/Links.tsx';
 import { visiblePanels } from './dock.ts';
 import { firstMapOnly } from './Dock.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
-import { TOOLS, selectHint, toolSaid, solarMap } from '../tools.ts';
+import { TOOLS, selectHint, toolSaid, solarMap, handKeysOf } from '../tools.ts';
 import { STEP_HOW } from '../flat-tool-state.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, flatOf } from '../../domain/flat.ts';
 import { FlatTop } from '../components/FlatBuild.tsx';
@@ -266,7 +266,7 @@ export function StatusBar() {
           : tool?.id === 'build' && flatOf(s.world?.get('map_space', s.spaceId)) ? <><b>{[...BUILD_STEPS, ...MAKE_STEPS, ...HELP_STEPS].find((x) => x.id === s.flatTool.step)?.name ?? tool.name}</b> · {keyWords(STEP_HOW[s.flatTool.step] ?? tool.hint)}. To move the map: drag with the right or middle button.</>
           // (D578, history-18) The tool's name and its keys: how it is used is said once, in the strip above the map
           // (the Select tool's hint is all keys; the whole hint of any tool on hover there).
-          : tool ? <><b>{tool.name} ({tool.key})</b> · {tool.id === 'select' ? `${keyWords(selectHint(s.world, s.spaceId, page, s.viewNow() === 'row')).replace(/\.$/, '')} · \\: plan` : keyWords(toolKeys(tool.id))}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
+          : tool ? <><b>{tool.name} ({tool.key})</b> · {tool.id === 'select' ? `${keyWords(selectHint(s.world, s.spaceId, page, s.viewNow() === 'row')).replace(/\.$/, '')} · \\: plan` : keyWords(handKeysOf(tool.id, s.spaceId) ?? toolKeys(tool.id))}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
   // (The framing hint stays: present-12.)
   const named = s.home || presents(page) ? null : globeHere ? <b>Globe view</b> : !hasTools(page) ? <b>{room}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
   // (start-44, D552) Before the first map: no hints about countries, and no History Health.

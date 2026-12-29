@@ -85,3 +85,18 @@ export function mapGrounds(held: readonly HeldSystem[], reach: number, free: rea
 }
 /** By what grounds are kept: the galaxy (where its systems stand), who holds which and what it is beside that, how far one reaches, what is between two powers, and what was set. */
 export const groundsKey = (galaxy: string, held: readonly HeldSystem[], reach: number, { set, ties, leans, hand, sectors, coarse }: GroundsAsked = {}): string => `${galaxy}|${reach}|${held.map((s) => `${s.id}:${s.power}${s.by ? `>${s.by}` : s.rival ? `?${s.rival}` : s.sphere ? `~${s.sphere}` : ''}`).sort().join(',')}${leans?.length ? `|${leans.map((s) => `${s.id}~${s.sphere}`).sort().join(',')}` : ''}${ties?.length ? `|${ties.map((t) => `${t.kind}:${pairKey(t.a, t.b)}`).sort().join(',')}` : ''}${set ? `|${JSON.stringify(set)}` : ''}${hand ? `|${handKey(hand)}` : ''}${sectors ? `|${gridKey(sectors.grid)}` : ''}${coarse ? '|~' : ''}`;
+
+// ---- read off the grounds as they are (D3060)
+
+/** How deep a place lies in a power's ground (light-years; less than nothing: so far outside it; none: far off). */
+function depthIn(g: Pick<MapGrounds, 'unit' | 'h'>, t: Pick<MapGrounds['grounds'][number], 'win' | 'field'>, x: number, y: number): number | null {
+  const by = g.unit * g.h, i = Math.round(x / by) - t.win.i0, j = Math.round(y / by) - t.win.j0; return i >= 0 && j >= 0 && i < t.win.nx && j < t.win.ny ? t.field[j * t.win.nx + i] * g.unit : null;
+}
+/** Whose ground a place is (null: nobody's). */
+export const powerAt = (g: MapGrounds | null, x: number, y: number): string | null => g?.grounds.find((t) => (depthIn(g, t, x, y) ?? -1) > 0)?.id ?? null;
+/** The two powers that a line (x, y, x, y …) runs between: those whose ground it is in or nearest to along its way (null: there are not two on the map). */
+export function twoBeside(g: MapGrounds | null, line: readonly number[]): [string, string] | null {
+  if (!g || g.grounds.length < 2 || line.length < 2) return null; const spots: Array<[number, number]> = []; for (let i = 0; i + 1 < line.length; i += 2) { const [x, y, u = x, v = y] = line.slice(i, i + 4), n = i + 2 < line.length ? 8 : 1; for (let k = 0; k < n; k++) spots.push([x + ((u - x) * k) / n, y + ((v - y) * k) / n]); }
+  // (how near at all, as each spot has it: a line along a border counts its two evenly, whichever side of it a point is on)
+  const far = 12 * REACH * g.unit, near = g.grounds.map((t) => ({ id: t.id, off: spots.reduce((s, [x, y]) => { const d = depthIn(g, t, x, y); return s + (d === null ? far : Math.min(far, Math.max(0, -d))); }, 0) })).sort((a, b) => a.off - b.off || (a.id < b.id ? -1 : 1)); return [near[0].id, near[1].id];
+}

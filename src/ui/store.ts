@@ -89,7 +89,7 @@ import type { StrokeSettings } from '../render-engine/stroke.ts';
 import { type Page, type Studio, type Docks, type DockKey, PAGES, ofEvents, presents, studioOf, defaultDock, homeDock, listHome, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage, TIME_STRIP, TIME_TALL, timeHeight } from './shell/studios.ts';
 import { toggled } from './choose-things.ts';
 import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, heightOf, withHeight, holderById, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
-import { toolOnPage, SPACE_TOOLS } from './tools.ts';
+import { toolOnPage, SPACE_TOOLS, HAND_TOOLS, drawnOn } from './tools.ts';
 import { forgetWidths } from './label-width.ts';
 import { yearsToFit } from './timeline/rows.ts';
 import type { StorySettings } from '../domain/story.ts';
@@ -184,6 +184,8 @@ export type Selection =
   | { kind: 'change'; id: string }
   /** A star on a space map (D110), by its catalogue id. */
   | { kind: 'star'; id: number }
+  /** (D3060) Something drawn by hand on a galaxy's 2D map: ground, a place kept clear, a treaty line. */
+  | { kind: 'ground'; id: string; spaceId: string }
   /** A river drawn on a map (D220): its points shown to be moved, its settings in Properties. */
   | { kind: 'river'; id: string; spaceId: string }
   /** (D565) Another stroke of the sculpting brush (a mountain range, an island): moved, resized or taken away. */
@@ -728,6 +730,8 @@ export class AppStore {
   tool: Tool = 'select';
   selection: Selection = null;
   paintValue: string | null = null;
+  /** (D3060) On a galaxy's 2D map: the brush and the shape take away what was drawn by hand, until somebody is chosen in Give to. */
+  groundTakes = false;
   /** (D578, history-96) The countries last given land to (newest first), shown first in Give to (kept on this computer, by project). */
   recentOwners: string[] = [];
   private loadRecentOwners(): string[] { try { return JSON.parse(localStorage.getItem(`mapmaker.recentOwners.${this.projectId ?? ''}`) ?? '[]') ?? []; } catch { return []; } }
@@ -1095,7 +1099,7 @@ export class AppStore {
   }
   /** A galaxy map seen as its render, in three dimensions (D434) or as its 2D map (D3041). */
   setGalaxyMode(spaceId: string, mode: 'picture' | '3d' | 'map', fresh = false): void {
-    this.galaxyModes.set(spaceId, mode);
+    this.galaxyModes.set(spaceId, mode); if (mode !== 'map' && HAND_TOOLS.includes(this.tool) && spaceId === this.spaceId) this.tool = 'select';
     if (fresh) this.cameras.set(`${spaceId}#picture`, pictureCamera());
     this.notifyLive();
     this.saveViewSoon();
@@ -1197,7 +1201,7 @@ export class AppStore {
     const shotOf = (r: { settings: string }) => parseJSON<{ spaceId?: string } | null>(r.settings, null)?.spaceId;
     const shotRow = this.shotId ? w.get('sequence', this.shotId) : null;
     const shot = shotRow && shotOf(shotRow) !== id ? { shotId: w.all('sequence').filter((r) => shotOf(r) === id).sort((a, b) => a.created_seq - b.created_seq)[0]?.id ?? null, pickCallout: null } : {};
-    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: this.choiceKept(id), presentCamera: null, ...shot, ...(space !== SPACE_TOOLS.includes(this.tool) || this.tool === 'select' ? { tool: 'select' as const } : {}) });
+    this.set({ spaceId: id, layerId: layer?.id ?? '', selection: this.choiceKept(id), presentCamera: null, ...shot, ...(space !== SPACE_TOOLS.includes(this.tool) || this.tool === 'select' || this.tool === 'treaty' ? { tool: 'select' as const } : {}) });
     this.mapChanged(before);
   }
   /** The Advance and buffer zone tool (D222): what it makes, how far (km), and how much the land slows it (0 to 1). */
@@ -1655,6 +1659,7 @@ export class AppStore {
       const recent = (this.recentOwners.length ? this.recentOwners : this.loadRecentOwners()).find((v) => !!this.world!.get('entity', v));
       if (recent) patch = { ...patch, paintValue: recent };
     }
+    if (this.groundTakes && 'paintValue' in patch && !('groundTakes' in patch)) patch = { ...patch, groundTakes: false };
     // (D578, history-96) A country given land to goes to the top of Give to's recent ones.
     if (patch.paintValue && patch.paintValue !== this.recentOwners[0]) {
       if (!this.recentOwners.length) this.recentOwners = this.loadRecentOwners();
@@ -3563,6 +3568,7 @@ export class AppStore {
       if (!list.some((x) => x.id === s.id)) this.selection = null;
     }
     if (s.kind === 'entity' && !this.world.get('entity', s.id)) this.selection = null;
+    if (s.kind === 'ground' && !this.world.all('effect').some((f) => f.kind === 'ground' && f.space_id === s.spaceId && f.intent.includes(s.id))) this.selection = null;
     if (s.kind === 'event' && !this.world.get('event', s.id)) this.selection = null;
     if (s.kind === 'chapter' && !this.world.get('event_group', s.id)) this.selection = null;
     if (s.kind === 'period' && !periodThere(this.world, s.id)) this.selection = null;
@@ -3679,6 +3685,7 @@ export class AppStore {
 }
 
 export const store = new AppStore();
+drawnOn.galaxy = (spaceId) => store.galaxyMap(spaceId);
 // (D496) A drawing put aside: its note brings its question back.
 keptKind('drawing', {
   text: (_t, d) => ((d.work as PendingEdit).kind === 'vertex' ? 'The moved border point was put aside' : (d.work as PendingEdit).kind === 'split' ? 'The split was put aside' : 'The drawing was put aside'),

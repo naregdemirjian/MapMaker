@@ -105,6 +105,8 @@ export class GalaxyMapView {
     const all = changesIn(flow, { out: far(Math.max(r?.out ?? 0, 13), 13), in: far(r?.in, 1e6), parts: far(r?.parts, 1e6), line: far(r?.line, 2) }).flatMap(([i0, j0, i1, j1]): Box[] => { const b = boxOn(w, [(i0 - 3) * step, (j0 - 3) * step, (i1 + 2) * step, (j1 + 2) * step]), q: Box = [Math.max(0, Math.floor(b[0])), Math.max(0, Math.floor(b[1])), Math.min(w.width, Math.ceil(b[2])), Math.min(w.height, Math.ceil(b[3]))]; return q[0] < q[2] && q[1] < q[3] ? [q] : []; });
     return (this.seen = { key, flow, paint, boxes: fewer(all, WASTE) }).boxes;
   }
+  /** The borders drawn last, at rest or as they were before they went on their way (null: nobody holds anything). */
+  last: MapGrounds | null = null;
   /** Every power that was seen on the map, as it was last: one that has lost its last system is drawn until its ground has closed. */
   private known = new Map<string, { name: string; colour: string }>(); private knownOf: StarCatalogue | null = null;
 
@@ -115,7 +117,7 @@ export class GalaxyMapView {
     const size = m.few && !m.tile ? Math.max(0.5, Math.min(1, Math.min(view.width, view.height) / 620)) : 1, w = windowOf(view, W, H, size), key = [w.at, w.ly, w.turn, W, H].join(); if (key !== this.window) { if (this.window && !m.tile) this.moved = clock; this.window = key; }
     // ---- the borders: those of the date, or on their way there (without a card, or where a picture takes long and the map itself is moved, they stand still meanwhile)
     if (this.knownOf !== m.cat) { this.knownOf = m.cat; this.known.clear(); } const { known } = this, now = new Set<string>(); for (const [id, n] of m.content.named ?? []) known.set(id, n); for (const h of m.content.holdings.values()) if (h.owner && !now.has(h.owner)) { now.add(h.owner); known.set(h.owner, { name: h.name, colour: h.color }); }
-    const newest = groundsNow(m.cat, m.reach, m.content.holdings, m.more), slow = (design.own ? !!g?.soft : ((g?.pace(paint, !design.flat) ?? 0) * W * H) / 1e6 > FRAME_MS), rests = clock - this.moved >= REST_MS[0], { grounds, way } = this.motion.step(m.cat, newest, groundsDue(m.cat), g && !less?.matches ? m.when : undefined, clock, slow && !rests);
+    const newest = groundsNow(m.cat, m.reach, m.content.holdings, m.more), slow = (design.own ? !!g?.soft : ((g?.pace(paint, !design.flat) ?? 0) * W * H) / 1e6 > FRAME_MS), rests = clock - this.moved >= REST_MS[0], { grounds, way } = this.motion.step(m.cat, newest, groundsDue(m.cat), g && !less?.matches ? m.when : undefined, clock, slow && !rests); this.last = grounds;
     const state = way ? stateAt(way.flow, way.from, way.to, way.at) : grounds, goes = !!way && (rests || !slow), content: MapContent = { ...m.content, named: known, grounds, of: grounds ? madeOf(grounds) : undefined, ...(way ? { way: { state: state as MapState, from: way.from, of: way.from ? madeOf(way.from) : undefined } } : {}) };
     if (way) this.went = clock; if (goes && slow) leaveCard(REST_MS[0]);
     const { layers, making } = design.own ? { layers: null, making: null } : mapLayers(m.galaxy, content.radius), flat = design.flat ? flatGalaxy(m.galaxy, layers) : null; if (flat) { content.flat = flat; content.arms = armsIn(flat, m.content.arms); }

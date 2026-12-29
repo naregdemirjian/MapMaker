@@ -78,7 +78,7 @@ function QuickLooks() {
     </div></ManyThings></KeyThing>;
   }
   if (sel?.kind === 'group' && w.get('entity_group', sel.id)) return <div className="panel" data-testid="looks-group"><FillPart t={{ table: 'entity_group', ids: [sel.id] }} /></div>;
-  if (sel?.kind === 'layer' || sel?.kind === 'feature' || sel?.kind === 'event' || sel?.kind === 'star' || sel?.kind === 'flat' || sel?.kind === 'river') return null;
+  if (sel?.kind === 'layer' || sel?.kind === 'feature' || sel?.kind === 'event' || sel?.kind === 'star' || sel?.kind === 'ground' || sel?.kind === 'flat' || sel?.kind === 'river') return null;
   return <Hint />;
 }
 
