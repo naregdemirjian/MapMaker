@@ -18,6 +18,7 @@ import { makeSpaceView } from '../src/space/space-view.ts';
 import type { Holding } from '../src/space/space-renderer.ts';
 import { depthAt } from '../src/star-look/name-path.ts';
 import { groundsKey, mapGrounds, type HeldSystem, type MapGrounds } from '../src/space/galaxy-map-borders.ts';
+import { sectorAt, sectorCode, sectorRing } from '../src/space/galaxy-map-command.ts';
 import { DESIGNS, designOf } from '../src/space/galaxy-map-designs.ts';
 import { laneCurves, powersOf, ringStep, upTo, type LaneCurve, type MapLane } from '../src/space/galaxy-map-draw.ts';
 import { LAYER_NAMES, measured, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
@@ -174,7 +175,7 @@ test('the Atlas\'s sheet: no name is cut by its frame, nor by the boxes of its t
 });
 
 test('every sheet has the map\'s name, its date and a scale, keeps names off its frame and boxes, and leaves the middle and the app\'s own corner free', () => {
-  const said = { title: 'The Milky Way', under: 'Powers and their borders, 1 January 2150', powers: [{ name: 'Core Dominion', colour: [90, 120, 200] as [number, number, number] }], lanes: true, turn: 0.4 }, W = 1916, H = 1118, free = { left: 32, right: 116 };
+  const said = { title: 'The Milky Way', under: 'Powers and their borders, 1 January 2150', powers: [{ name: 'Core Dominion', colour: [90, 120, 200] as [number, number, number], held: 31 }], lanes: true, turn: 0.4, date: '1 January 2150', counts: { systems: 1234, lanes: 9 }, at: [21000, 9000] as const, radius: 60000 }, W = 1916, H = 1118, free = { left: 32, right: 116 };
   for (const d of DESIGNS) {
     if (!d.sheet) continue; const drawn: string[] = [], s = sheetOf(taking(drawn), d, said, { x: 0, y: 0, w: W, h: H, scale: 0.0128, size: 1, free })!; assert.equal(drawn.length, 0, `${d.name}: laid out, not drawn yet`);
     assert.ok(!s.cuts(W / 2 - 60, H / 2 - 6, W / 2 + 60, H / 2 + 6)); assert.ok(s.cuts(-20, 400, 5, 412) && s.cuts(W - 120, 60, W - 60, 74), `${d.name}: its edge and its title`); assert.ok(!s.cuts(W - 100, H - 40, W - 50, H - 30), `${d.name}: the app's buttons`);
@@ -182,6 +183,19 @@ test('every sheet has the map\'s name, its date and a scale, keeps names off its
     // (a small window has no room for boxes: its edge alone, or less)
     drawn.length = 0; sheetOf(taking(drawn), d, said, { x: 0, y: 0, w: 400, h: 300, scale: 0.0128, size: 1, free })!.draw(); assert.ok(drawn.length < 40);
   }
+});
+
+test('the Command table\'s sectors: five rings or more, each sector and part of one with a code of its own, the one a place lies in; its read-outs are the map\'s own facts', () => {
+  assert.deepEqual([60000, 36000, 5000, 1200, 750].map(sectorRing), [10000, 5000, 1000, 200, 100]); assert.equal(sectorCode(2, 6, 0), 'C07'); assert.equal(sectorCode(5, 13, 1), 'C07-4'); assert.equal(sectorCode(27, 0, 0), 'AB01');
+  for (const n of [0, 1, 2]) {
+    const all = new Set<string>(), step = sectorRing(R) / 2 ** n, by = (2 * Math.PI) / (12 * 2 ** n); let count = 0;
+    for (let i = 0; i * step < R; i++) for (let j = 0; j < 12 * 2 ** n; j++) { const code = sectorCode(i, j, n), r = Math.min((i + 0.5) * step, R * 0.999), a = (j + 0.5) * by; all.add(code); count++; assert.equal(sectorAt(r * Math.cos(a), r * Math.sin(a), R, n), code); if (n) assert.equal(sectorAt(r * Math.cos(a), r * Math.sin(a), R, n - 1)!.replace('-', ''), code.replace('-', '').slice(0, -1), 'a part\'s code begins with that of its whole'); }
+    assert.equal(all.size, count);
+  }
+  assert.equal(sectorAt(R * 1.01, 0, R, 0), null);
+  const drawn: string[] = [], box = { x: 0, y: 0, w: 1916, h: 1118, scale: 0.0128, size: 1 }, said = { title: 'Oruun', under: '', date: '3 May 2210', powers: [{ name: 'Karaz League', colour: [80, 120, 220] as [number, number, number], held: 64 }], lanes: true, counts: { systems: 1601, lanes: 35 }, at: [21000, 9000] as const, radius: R };
+  sheetOf(taking(drawn), designOf('command'), said, box)!.draw(); for (const t of ['ORUUN', '3 May 2210', '1,601', '35', '149,700 light-years', `sector ${sectorAt(21000, 9000, R, 0)}`, 'KARAZ LEAGUE', '64']) assert.ok(drawn.includes(t), t);
+  drawn.length = 0; sheetOf(taking(drawn), designOf('command'), { ...said, powers: [], counts: { systems: 1601, lanes: 0 } }, box)!.draw(); assert.ok(!drawn.includes('POWERS') && !drawn.includes('LANES') && !drawn.includes('SYSTEMS HELD'), 'nothing of what is not there');
 });
 
 test('names: none lies on what a design writes round the galaxy itself (the ring of degrees)', () => {
@@ -225,7 +239,7 @@ test('what a galaxy has of its own: a middle of old stars, dust; faint wisps are
 });
 
 test('the table of designs: each its own name, and a paint the card can be asked for', () => {
-  assert.deepEqual(DESIGNS.map((d) => d.id), ['luminous', 'atlas', 'photograph', 'relief', 'antique']); assert.equal(new Set(DESIGNS.map((d) => d.name)).size, DESIGNS.length);
+  assert.deepEqual(DESIGNS.map((d) => d.id), ['luminous', 'atlas', 'photograph', 'relief', 'antique', 'command']); assert.equal(new Set(DESIGNS.map((d) => d.name)).size, DESIGNS.length);
   for (const d of DESIGNS) {
     assert.match(d.id, /^[a-z0-9-]{1,40}$/); assert.match(d.ground.galaxy, /return /); assert.ok(d.ground.power.length > 0 && d.ground.power.every((p) => /return /.test(p.lay))); assert.equal(!!d.sheet, !['luminous', 'photograph'].includes(d.id)); assert.equal(!!d.sheetOf, !!d.ground.clear, `${d.name}: a ground that is seen through has a paper beneath it`);
     // (what is worked out once for a galaxy: a step looks at those before it alone, and a smoothed one is not the first)

@@ -19,7 +19,7 @@ export interface Written extends Lettering { colour: Rgb | ((own: Rgb) => Rgb); 
 export type Strokes = ReadonlyArray<{ width: number; alpha: number; colour?: Rgb }>;
 
 /** Where a design's own drawing on the galaxy stands (`MapDesign.marks`): pixels a light-year, the map's turn (radians), where the galaxy's middle is, how large the picture is, how many of its pixels one of the design's is; the galaxy's radius (light-years); the powers, and a power's border as a line. */
-export interface Marked { ctx: Ctx; scale: number; turn: number; middle: readonly [number, number]; width: number; height: number; size: number; radius: number; powers: ReadonlyArray<{ id: string; colour: Rgb }>; border(id: string): Path2D | null }
+export interface Marked { ctx: Ctx; scale: number; turn: number; middle: readonly [number, number]; width: number; height: number; size: number; radius: number; /** A small map: nothing on it that is to be read. */ few: boolean; powers: ReadonlyArray<{ id: string; colour: Rgb }>; border(id: string): Path2D | null }
 
 export interface MapDesign {
   id: string; name: string; hint: string;
@@ -32,15 +32,17 @@ export interface MapDesign {
   sheetOf?(ctx: Ctx, w: number, h: number, k: number): void; pane?(ctx: Ctx, w: number, h: number, k: number): void;
   /** What it draws on the galaxy that is neither ground nor sign: a ring of degrees, sectors, a border in its own strokes. */
   marks?(o: Marked): void;
+  /** Small words of its own that stand only where nothing else does (sectors' codes): drawn after the signs, under the names. `free`: whether a box (left, top, right, bottom) is so. */
+  small?(o: Marked, free: (l: number, t: number, r: number, b: number) => boolean): void;
   /** Where that has words of its own, or lines no name should lie on (`NamesAsked.taken`). */
   taken?(o: Pick<Marked, 'scale' | 'turn' | 'size' | 'radius'>): NonNullable<NamesAsked['taken']>;
   /** The rings round the middle and the lines of bearing (`spokes`: how strong, none without), how far out they go (`to`: of the galaxy's radius, where the design has a line of its own; 1.2). */
-  rings: { colour: Rgb; faint: number; strong: number; width: number; spokes?: number; to?: number };
+  rings: { colour: Rgb; faint: number; strong: number; width: number; spokes?: number; to?: number; /** How far apart they are, where the design has a grid of its own (at so many pixels a light-year, for a galaxy of this radius); and that their distances are not written. */ step?(scale: number, size: number, radius: number): number; bare?: boolean };
   lanes: { colour(own: Rgb | null): Rgb; strokes: Strokes; dash?: readonly [number, number] };
   /** The star systems: how large (pixels), in what colour (of whom they are held), the light round them; dots, small squares or stars of four points. */
   dots: { form?: 'square' | 'star'; r: number; colour(own: Rgb | null): Rgb; alpha: number; glow?: number; edge?: { colour: Rgb; alpha: number } };
-  /** A power's first system: a ring or a square round its dot, or a star of eight points. */
-  capital: { form: 'ring' | 'square' | 'star'; r: number; dot: number; line: number; colour: Rgb; fill: Rgb | null; glow?: number };
+  /** A power's first system: a ring or a square round its dot, a star of eight points, or a square on its corner with cross hairs. */
+  capital: { form: 'ring' | 'square' | 'star' | 'diamond'; r: number; dot: number; line: number; colour: Rgb; fill: Rgb | null; glow?: number };
   /** The famous places' signs (all in one colour, or each kind in its own). */
   places: { r: number; colour: Rgb | null };
   /** What is chosen. */

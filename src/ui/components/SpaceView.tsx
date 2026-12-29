@@ -19,7 +19,7 @@ import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
 import { appearanceOf, currentRender, galaxyShapeKey } from '../../space/galaxy-look.ts';
 import { draws6, galaxyLens, renderLens } from '../../space/galaxy6-view-on.ts';
 import { designOf } from '../../space/galaxy-map-designs.ts';
-import { ringStep, type MapLane } from '../../space/galaxy-map-draw.ts';
+import { ringsOf, type MapLane } from '../../space/galaxy-map-draw.ts';
 import { wantMapLayers } from '../../space/galaxy-map-source.ts';
 import { drawsMaps, GalaxyMapView } from '../../space/galaxy-map-view.ts';
 import { GalaxyMapDesigns } from './GalaxyMapDesigns.tsx';
@@ -516,7 +516,7 @@ export function SpaceView() {
 
   // (space-9, space-29, space-81) The caption: in full in the ☰ and on hover (no seed: the map's number is in its
   // Properties); on the map only what helps at a glance, the date or the rings' spacing.
-  const ring = design ? `${ringStep(view.scale).toLocaleString('en-GB')} light-years` : scene.rings?.[0]?.label ?? '';
+  const ring = design ? `${ringsOf(design, view.scale, scene.radius).toLocaleString('en-GB')} light-years` : scene.rings?.[0]?.label ?? '';
   const rowMoons = scene.row && settings?.row ? settings.row.moons !== 'none' : false;
   const note0 = settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, ring) : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · rings every ${ring}` : scene.own ? `${cat?.stars.length ? `${countWords(cat.stars)} on ${fmt(time)}` : 'Nothing in it yet'} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}` : scene.unit === 'au' ? (scene.row ? `The Sun and the planets${rowMoons ? ' with their large moons' : ''} side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 light-years` : 'Loading the stars…';
   // (space-90, D542) On a flat chart the numbers by the names are said once, in the caption's note.

@@ -5,8 +5,8 @@ import { blend, CORMORANT, glsl, type MapDesign, type Rgb } from './galaxy-map-d
 import type { MadeStep } from './galaxy-map-ground.ts';
 import { css, laying, scaleLength, type SheetMaker, WITHIN } from './galaxy-map-sheet.ts';
 
-/** The land's shape, worked out once for a galaxy. */
-const LAND: readonly MadeStep[] = [
+/** The land's shape, worked out once for a galaxy: how dense its stars are, as a height; how it slopes (a height by a thousand light-years); its hollows. */
+export const LAND: readonly MadeStep[] = [
   // What stands in it: the arms, by their young light (its clumps held back: they are no hills), the disc, the middle.
   { n: 1024, make: `
   vec4 a = near(at), b = wide(at), c = far(at);

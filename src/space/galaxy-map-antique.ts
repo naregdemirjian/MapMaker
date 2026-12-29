@@ -60,7 +60,7 @@ function marks(o: Marked): void {
   ring(r, 1.2); ring(r + 5 * k, 0.8); ring(r + 8.5 * k, 1.5);
   ctx.beginPath(); for (let d = 0; d < 360; d += 10) { ctx.moveTo(mx + r * Math.cos(on(d)), my + r * Math.sin(on(d))); ctx.arc(mx, my, r, on(d), on(d + 5), true); ctx.arc(mx, my, r + 5 * k, on(d + 5), on(d)); ctx.closePath(); } ctx.fill();
   ctx.lineWidth = 0.7 * k; ctx.beginPath(); if (rad * r > 4 * k) for (let d = 0; d < 360; d++) { const a = on(d), to = r + (d % 5 ? 11 : 13) * k; ctx.moveTo(mx + (r + 8.5 * k) * Math.cos(a), my + (r + 8.5 * k) * Math.sin(a)); ctx.lineTo(mx + to * Math.cos(a), my + to * Math.sin(a)); } ctx.stroke();
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (o.few) return; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const { d, a, ...at } of degrees(r, turn, k)) { const x = mx + at.x, y = my + at.y; if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue; ctx.save(); ctx.translate(x, y); ctx.rotate(a + (Math.sin(a) > 0.02 ? -Math.PI / 2 : Math.PI / 2)); ctx.font = `600 ${((d % 30 ? 12 : 14) * k).toFixed(1)}px ${CORMORANT}`; ctx.fillText(`${d}°`, 0, 0); ctx.restore(); }
 }
 
