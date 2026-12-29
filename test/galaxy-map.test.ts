@@ -29,6 +29,7 @@ import { comesInSight, covers, laidIn } from '../src/space/galaxy-map-plate.ts';
 import { FRAME, scaleLength, type Sheet, sheetOf, squares } from '../src/space/galaxy-map-sheet.ts';
 import { SHIPPED } from '../src/space/galaxy-map-source.ts';
 import { drawsMaps, groundsNow, windowOf } from '../src/space/galaxy-map-view.ts';
+import { GalaxyVolume, leaveCard } from '../src/space/galaxy-volume.ts';
 
 const MILKY_WAY: GalaxySettings = { ...DEFAULT_GALAXY, ...newMilkyWay() }, DAY = { day: 0, ms: 0 };
 const scene = spaceScene({ catalogue: 'galaxy', galaxy: MILKY_WAY } as never, DAY, () => {}), cat = scene.cat!, R = scene.radius, reach = scene.realmReach!;
@@ -296,6 +297,15 @@ test('a ground kept as a picture: moved, nearer or turned, every place lies wher
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) assert.equal(seen[y * W + x], x >= dx && x < W + dx && y >= dy && y < H + dy ? 0 : 1, `${[x, y]} after ${[dx, dy]}`);
   }
   assert.ok(covers(a, a) && covers(a, { ...a, ly: 20 }) && covers(a, { ...a, ly: 20, turn: 1.4 })); for (const w of [{ ...a, ly: 41 }, { ...a, at: [9100, -4000] }, { ...a, turn: 0.45 }] as MapWindow[]) assert.ok(!covers(a, w));
+});
+
+test('while a map is moved nothing is made beside it, until it rests; a render goes on', () => {
+  const was = performance.now; let now = 5000; performance.now = () => now;
+  try {
+    const v = Object.assign(Object.create(GalaxyVolume.prototype), { gl: { fenceSync: () => ({}) }, tick: 1, batch: null, under: null, wanting: new Map(), opened: 0, six: null }) as unknown as { allow(who: string, now?: number, six?: boolean): number };
+    const given = (): string => ['six', 'small', 'quick', 'final', 'render'].filter((who) => v.allow(who, now, who !== 'render') > 0).join(' ');
+    assert.equal(given(), 'six small quick final render'); leaveCard(150); assert.equal(given(), 'final render'); now += 100; leaveCard(150); now += 149; assert.equal(given(), 'final render'); now += 1; assert.equal(given(), 'six small quick final render');
+  } finally { performance.now = was; }
 });
 
 // ---- the view, the design, the layers

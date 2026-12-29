@@ -48,6 +48,9 @@ export const DETAIL = {
 const MOVING_MS = 140, DESIGN_MOVING_MS = 300, DESIGN_SETTLE_MS = 200;
 /** (D3041) A camera straight above a galaxy. */
 const ABOVE = { lon: 0, lat: 90, zoom: 0, rotation: 0, projection: 'equirectangular' } as const;
+/** (D3051) A galaxy's 2D map that is moved where its ground takes longer than a frame has: for so long (ms) nothing is made beside it (small pictures, the galaxy itself), or what comes in sight would wait behind each slice of that. (A render goes on.) */
+export const leaveCard = (ms: number): void => { leftUntil = performance.now() + ms; };
+let leftUntil = 0;
 /** (D3030) A view of a look before look 6 at rest that gives way to a picture made beside it: asked again after so long (ms). */
 const ASIDE_MS = 251;
 /**
@@ -778,6 +781,7 @@ export class GalaxyVolume {
    * further apart (a page busy drawing much else: the card would wait idle between short slices).
    */
   private allow(who: string, now = performance.now(), six = false): number {
+    if (performance.now() < leftUntil && who !== 'final' && who !== 'render') return 0;
     let b = this.batch, aim = SLICE_AIM;
     if (b && b.tick !== this.tick) {
       if (!this.landed(now)) {

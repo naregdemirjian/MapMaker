@@ -13,6 +13,7 @@ import { type GroundAsked, MapGround, type MapWindow, type PowerField } from './
 import { laidIn, MapPlates } from './galaxy-map-plate.ts';
 import { mapLayers } from './galaxy-map-source.ts';
 import { galaxyImageNow } from './galaxy-pictures.ts';
+import { leaveCard } from './galaxy-volume.ts';
 import { askMapGrounds } from './galaxy6-view-work.ts';
 import { hexRgb } from './sky-look.ts';
 import { makeSpaceView, spaceCamera, type SpaceView } from './space-view.ts';
@@ -132,7 +133,9 @@ export class GalaxyMapView {
 
   /** The ground where drawing it takes `need` ms, longer than a frame has: moved as a picture, with what comes in sight drawn to it; nearer, farther or turned, stretched, or drawn rough where that is the sharper; and drawn anew at rest. `of`: what it shows; `all`: the whole galaxy is in sight; `own`: it moves, and the galaxy is not drawn by this card at rest. When to draw again (ms; null: it is as it stays). */
   private moving(ctx: CanvasRenderingContext2D, g: MapGround, w: MapWindow, asked: GroundAsked, fields: readonly PowerField[], of: string, need: number, all: boolean, own = false): number | null {
-    const { width: W, height: H } = w, { plates } = this, rest = own ? REST_MS[0] : Math.max(REST_MS[0], Math.min(REST_MS[1], need / 2)), still = !own && performance.now() - this.moved >= rest, was = plates.now; let p = was?.of === of && was.w.ly === w.ly && was.w.turn === w.turn && was.w.width === W && was.w.height === H ? was : null, off = 0;
+    const { width: W, height: H } = w, { plates } = this, rest = own ? REST_MS[0] : Math.max(REST_MS[0], Math.min(REST_MS[1], need / 2)), since = performance.now() - this.moved, still = !own && since >= rest, was = plates.now; let p = was?.of === of && was.w.ly === w.ly && was.w.turn === w.turn && was.w.width === W && was.w.height === H ? was : null, off = 0;
+    // (small pictures of other galaxies, this one's own making: they wait until the map rests, or each strip would wait behind a slice of theirs)
+    if (since < rest) leaveCard(rest - since);
     if (p) {
       const m = laidIn(p.w, w), x = m[4] - W / 2, y = m[5] - H / 2, dx = Math.round(x), dy = Math.round(y); off = Math.max(Math.abs(x - dx), Math.abs(y - dy));
       if (Math.max(Math.abs(dx), Math.abs(dy)) > (BAND - 2) * ROUGH) p = null; else if (dx || dy) p = plates.shift(dx, dy, (to, at, box) => this.strip(g, to, at, box, asked, fields, need));
