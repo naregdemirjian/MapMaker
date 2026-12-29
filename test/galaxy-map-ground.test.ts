@@ -6,10 +6,11 @@ import assert from 'node:assert/strict';
 import * as cmd from '../src/domain/commands.ts';
 import { DEFAULT_GALAXY } from '../src/space/galaxy.ts';
 import { newMilkyWay } from '../src/space/galaxy6-view-on.ts';
-import { type MapGrounds, powerAt, twoBeside } from '../src/space/galaxy-map-borders.ts';
+import { type MapGrounds, mapGrounds, powerAt, twoBeside } from '../src/space/galaxy-map-borders.ts';
 import type { Marked } from '../src/space/galaxy-map-design.ts';
 import { DESIGNS } from '../src/space/galaxy-map-designs.ts';
 import { gridCodes, gridLines, sight } from '../src/space/galaxy-map-grid.ts';
+import { layNames } from '../src/space/galaxy-map-names.ts';
 import { codeOf, type MapSectors, middleOf, type SectorGrid, sectorOf, sectorsOf } from '../src/space/galaxy-map-sectors.ts';
 import { moreOf } from '../src/space/galaxy-map-states.ts';
 import { DEFAULT_SKY } from '../src/space/sky-look.ts';
@@ -35,6 +36,18 @@ test('whose ground a place is; a treaty line is between the two it runs beside',
   assert.deepEqual([1000, 3100, 5200, 9000, -500].map((x) => powerAt(g, x, 0)), ['a', 'b', 'c', null, null]); assert.equal(powerAt(null, 0, 0), null); assert.equal(powerAt(g, 1000, 5000), null, 'above them all');
   assert.deepEqual(twoBeside(g, [2050, -800, 2050, 800])!.sort(), ['a', 'b']); assert.deepEqual(twoBeside(g, [4150, 0])!.sort(), ['b', 'c']); assert.deepEqual(twoBeside(g, [2050, -800, 2050, 800, 2600, 900])!.sort(), ['a', 'b'], 'though it goes a little into one of them');
   assert.equal(twoBeside({ ...g, grounds: [g.grounds[0]] }, [0, 0, 1, 1]), null); assert.equal(twoBeside(null, [0, 0, 1, 1]), null);
+});
+
+test('a power\'s name stays by its systems when ground is painted for it elsewhere, unless it would be far smaller there; one that holds none has it on what is painted', () => {
+  // (a realm of systems at the left, 26,000 light-years long, or a small one; a broad strip painted at the right, longer)
+  const held = (n: number) => Array.from({ length: n * 5 }, (_, i) => ({ id: String(i), x: -46000 + (i % n) * 2600, y: -5200 + Math.floor(i / n) * 2600, power: 'a' })), hand = { layers: [{ id: 'g', who: 'a', parts: [{ p: [6000, 0, 50000, 0], r: 8000 }] }], lines: [] };
+  const middle = (systems: ReturnType<typeof held>, home: boolean): { x: number; size: number } => {
+    const grounds = mapGrounds(systems, 2200, [], { hand }), measure = (t: string, font: string): number => 0.56 * Number(/([\d.]+)px/.exec(font)![1]) * t.length;
+    const { bent } = layNames({ scale: 1 / 90, turn: 0, radius: R, size: 1, signs: [], powers: [{ id: 'a', name: 'Aurel Reach', ...(home ? { home: systems.map((s) => [s.x, s.y] as const) } : {}) }], grounds, arms: [], lanes: [], ring: null, letters: DESIGNS[0].letters, measure }), [n] = bent; assert.equal(bent.length, 1);
+    return { x: n.letters.reduce((q, l) => q + l.x, 0) / n.letters.length, size: n.size };
+  };
+  assert.ok(middle(held(11), false).x > 6000, 'the strip has the most room'); const own = middle(held(11), true); assert.ok(own.x > -47000 && own.x < -19000, `by its systems (${Math.round(own.x)})`); assert.ok(own.size > 0.55 * middle(held(11), false).size);
+  assert.ok(middle(held(2), true).x > 6000, 'too small a realm for it'); assert.ok(middle([], false).x > 6000);
 });
 
 /** A canvas that notes what is drawn on it: the points of its lines, its arcs, its words with their places. */

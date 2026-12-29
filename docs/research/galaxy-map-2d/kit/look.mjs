@@ -13,7 +13,8 @@
 //     ("straight": true: close in without having seen the whole galaxy in that design before)
 //   { "sectors": { "rings": { "kind": "rings", "size": 10000, "by": true } } } (D3059): each picture with that grid of sectors, and the borders by it
 //   { "hand": [{ "power": "Karaz League", "parts": [{ "p": [x, y, x, y], "r": 2500 }], "from": "stands" }, { "clear": true, "parts": [{ "ring": [...] }] },
-//     { "line": { "a": "Vostran Reach", "b": "Free Suns of Emer", "points": [...] } }] } (D3058): with that drawn by hand, in place of what was (from: the date it is there from)
+//     { "line": { "a": "Vostran Reach", "b": "Free Suns of Emer", "points": [...] } }] } (D3058): with that drawn by hand, in place of what was (from: the date it is there from;
+//     "drawn" is one at which nothing else changes); { "hand": { "shape": [...], "clear": [...], "none": [] } }: each picture with one of them
 //   { "move": ["stands", "later"] } (D3056): six pictures of the borders on their way from one of those dates to the other, evenly
 //     apart in time (milky-atlas-home-move0.png to 5); with "speed": pictures a second while they are on it, there and back, and while the date is played
 //   { "speed": true, "angle": "metal", "dpr": 2, "move": ["stands", "later"] } (D3058): on a real graphics card, in a window of its own (metal: a Mac;
@@ -59,7 +60,7 @@ async function open() {
 /** All that was changed is on the disk (a browser closed before that would leave the project without its last lanes). */
 const saved = () => page.evaluate(async () => { await window.__mapmaker.store.flush(); });
 /** What is between a galaxy's powers and what its systems are beside held (D3054, D3055), as the scene has it, from a date on, and what changes hands later: on the first of January 2000 there is none of it. (Relations are the project's, not one map's: those of one galaxy are there at a time.) */
-const WHEN = { plain: '2000-01-01', stands: '2000-06-01', later: '2010-06-01' }, dayOf = (d) => Math.round(Date.parse(d) / 86400000);
+const WHEN = { plain: '2000-01-01', stands: '2000-06-01', drawn: '2005-06-01', later: '2010-06-01' }, dayOf = (d) => Math.round(Date.parse(d) / 86400000);
 async function told(g) {
   await page.evaluate(({ q, from, later }) => {
     const m = window.__mapmaker, s = m.store, c = m.bench.commands, spaceId = s.world.all('map_space').find((x) => x.name === q.name).id, who = (n) => s.world.all('entity').find((e) => e.name === n).id, mode = (day) => ({ kind: 'change', t: { day, ms: 0 } });
@@ -123,12 +124,12 @@ const pace = (kind) => page.evaluate(async ({ kind, W, H }) => {
 /** A number of pictures a second, with (on a real card) the longest wait and the page's own work for a picture. */
 const told2 = (q) => `${q.rate.toFixed(1)}${ask.angle ? ` (longest wait ${q.longest.toFixed(0)} ms, the page's own work ${q.work.toFixed(1)}, one in ten over ${q.most.toFixed(1)})` : ''}`;
 
-/** What is set for the map, picture by picture: borders shaped so, or a grid of sectors. */
-const kinds = [...Object.entries(ask.borders ?? {}).map(([as, set]) => [as, { set }]), ...Object.entries(ask.sectors ?? {}).map(([as, grid]) => [as, { grid }])]; if (!kinds.length) kinds.push(['', {}]);
+/** What is set for the map, picture by picture: borders shaped so, a grid of sectors, or what is drawn by hand. */
+const kinds = [...Object.entries(ask.borders ?? {}).map(([as, set]) => [as, { set }]), ...Object.entries(ask.sectors ?? {}).map(([as, grid]) => [as, { grid }]), ...(Array.isArray(ask.hand) ? [] : Object.entries(ask.hand ?? {}).map(([as, hand]) => [as, { hand }]))]; if (!kinds.length) kinds.push(['', {}]);
 try {
   await open(); if (ask.angle) say(`${W} x ${H} points, ${ask.dpr ?? 1} pixels to a point; drawn by ${await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), i = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER)); })}`);
-  for (const g of ask.galaxies ?? ['milky']) for (const [i, d] of (ask.designs ?? DESIGNS.map((x) => x.id)).entries()) for (const [j, [as, { set, grid }]] of kinds.entries()) {
-    const [first = 'plain', then] = ask.move ?? [ask.date]; if (!i && !j && (then || first !== 'plain')) await told(g); if (!i && !j && ask.hand) await drawn(g, ask.hand); if (ask.straight) { await show(scene[g].name, d === 'atlas' ? 'schematic' : 'atlas'); await look(ask.spans[0], ask.at?.[ask.spans[0]] ?? [0, 0]); } await show(scene[g].name, d, set, grid); if (!(i || j) || then) await date(dayOf(WHEN[first]));
+  for (const g of ask.galaxies ?? ['milky']) for (const [i, d] of (ask.designs ?? DESIGNS.map((x) => x.id)).entries()) for (const [j, [as, { set, grid, hand }]] of kinds.entries()) {
+    const [first = 'plain', then] = ask.move ?? [ask.date]; if (!i && !j && (then || first !== 'plain')) await told(g); if (hand) await drawn(g, hand); else if (!i && !j && ask.hand) await drawn(g, ask.hand); if (ask.straight) { await show(scene[g].name, d === 'atlas' ? 'schematic' : 'atlas'); await look(ask.spans[0], ask.at?.[ask.spans[0]] ?? [0, 0]); } await show(scene[g].name, d, set, grid); if (!(i || j) || then) await date(dayOf(WHEN[first]));
     for (const span of ask.spans ?? [0]) {
       const name = `${g}-${d}-${span || 'home'}${as && `-${as}`}`; if (ask.speed && span && !ask.straight) { await look(0); await page.waitForTimeout(3000); } await look(span, ask.at?.[span] ?? [0, 0]);          // (come from the whole galaxy, as one does)
       if (ask.angle && d === 'photograph') await page.waitForFunction(() => window.__mapmaker.galaxyVolume()?.drawn?.done, null, { timeout: 300000, polling: 200 }).catch(() => say('(the galaxy in 3D is not finished yet)'));
