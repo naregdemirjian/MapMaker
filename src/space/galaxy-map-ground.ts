@@ -85,8 +85,8 @@ export class MapGround {
   private fields = new Map<Float32Array, WebGLTexture>();
   /** Programs being made beside the page, by what they are made of. */
   private begun = new Map<string, Begun>(); private beside: { COMPLETION_STATUS_KHR: number } | null;
-  /** What the canvas shows, so that the same is not drawn again; how long a million pixels of a paint take here (ms, the last few). */
-  private shows: { w: MapWindow; o: GroundAsked; of: unknown[] } | null = null; private paces = new WeakMap<GroundPaint, number[]>(); private count = 0;
+  /** What the canvas shows, so that the same is not drawn again; how long a million pixels of a paint take here, without the galaxy and with it (ms, the last few). */
+  private shows: { w: MapWindow; o: GroundAsked; of: unknown[] } | null = null; private paces = new WeakMap<GroundPaint, ReadonlyArray<{ n: number; took: number[] }>>();
   /** `gone`: told when the card lets go of everything (another is to be made then). */
   constructor(gone?: () => void) {
     this.canvas = new OffscreenCanvas(16, 16);
@@ -164,15 +164,15 @@ export class MapGround {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, f.nx, f.ny, 0, gl.RED, gl.FLOAT, f.inside); this.fields.set(f.inside, t); return t;
   }
 
-  /** How long a million pixels of a paint take here (ms; null: not known yet). */
-  pace(paint: GroundPaint): number | null { const p = this.paces.get(paint); return p ? Math.min(...p) : null; }
+  /** How long a million pixels of a paint take here, with the galaxy or without it (ms; null: not known yet). */
+  pace(paint: GroundPaint, galaxy: boolean): number | null { const p = this.paces.get(paint)?.[galaxy ? 1 : 0]; return p?.took.length ? Math.min(...p.took) : null; }
   /** Draws the ground for a window (`part`: only this box of it, for a picture made in pieces: its lower left corner and size, pixels from the lower left). What is returned is its own canvas, good until the next. */
   draw(w: MapWindow, o: GroundAsked, powers: readonly PowerField[], part?: readonly [number, number, number, number]): OffscreenCanvas {
     const gl = this.gl, [ox, oy, pw, ph] = part ?? [0, 0, w.width, w.height], c = this.canvas, { paint } = o, of = [paint, o.galaxy, o.sky, this.fine, this.face?.key, ox, oy, pw, ph, w.width, w.height, w.at[0], w.at[1], w.ly, w.turn, w.size, ...powers.flatMap((p) => [p.inside, ...p.colour])], was = this.shows;
     if (was && was.of.length === of.length && was.of.every((v, i) => v === of[i])) return c;
     this.shows = { w, o, of }; if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
-    // (now and then timed: read back, or the card would only have been asked)
-    const timed = pw * ph > 2e5 && this.count++ % 24 < 2, from = performance.now();
+    // (the first two of a kind are timed, and now and then two more: read back, or the card would only have been asked)
+    let known = this.paces.get(paint); if (!known) this.paces.set(paint, known = [{ n: 0, took: [] }, { n: 0, took: [] }]); const kind = known[o.galaxy ? 1 : 0], timed = pw * ph > 2e5 && kind.n++ % 24 < 2, from = performance.now();
     const cos = Math.cos(w.turn), sin = Math.sin(w.turn);
     const window = (g: Prog): void => { gl.useProgram(g.p); this.set(g, 'uSize', [w.width, w.height]); this.set(g, 'uAt', w.at); this.set(g, 'uTurn', [cos, sin]); this.set(g, 'uLy', w.ly); this.set(g, 'uOne', w.size); this.set(g, 'uOff', [ox, oy]); };
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.bindVertexArray(this.none); gl.disable(gl.BLEND);
@@ -197,7 +197,7 @@ export class MapGround {
       }
     }
     gl.disable(gl.BLEND);
-    if (timed) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, ONE); this.paces.set(paint, [...(this.paces.get(paint) ?? []), ((performance.now() - from) * 1e6) / (pw * ph)].slice(-3)); }
+    if (timed) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, ONE); kind.took = [...kind.took, ((performance.now() - from) * 1e6) / (pw * ph)].slice(-3); }
     return c;
   }
   free(): void { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
