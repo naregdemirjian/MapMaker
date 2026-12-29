@@ -95,7 +95,7 @@ function still(ctx: CanvasRenderingContext2D, d: MapDesign, what: 'sheetOf' | 'p
 
 export { groundsNow, moreOf } from './galaxy-map-states.ts';
 export class GalaxyMapView {
-  readonly painter = new GalaxyMapPainter(); private moved = -1e9; private went = -1e9; private window = ''; private plates = new MapPlates(); private busy = false; private motion = new MapMotion(askMapFlow, () => tell());
+  readonly painter = new GalaxyMapPainter(); private moved = -1e9; private swung = -1e9; private went = -1e9; private window = ''; private nearness = ''; private plates = new MapPlates(); private busy = false; private motion = new MapMotion(askMapFlow, () => tell());
   /** The galaxy as in 3D, as a window shows it, while borders are on their way there without a card. */
   private beneath: { key: string; on: OffscreenCanvas } | null = null;
   /** The boxes of a window in which a movement is seen, worked out once for both. */
@@ -115,6 +115,7 @@ export class GalaxyMapView {
     const { design } = m, paint = design.ground, own = !!design.own && !!beneath, { width: W, height: H } = ctx.canvas, g = cardNow(), clock = performance.now(); let later: number | null = null;
     // (a small map is drawn smaller, and its ground larger than it is and made small, or its lines would be too thin for its pixels)
     const size = m.few && !m.tile ? Math.max(0.5, Math.min(1, Math.min(view.width, view.height) / 620)) : 1, w = windowOf(view, W, H, size), key = [w.at, w.ly, w.turn, W, H].join(); if (key !== this.window) { if (this.window && !m.tile) this.moved = clock; this.window = key; }
+    const near = [w.ly, w.turn, W, H].join(); if (near !== this.nearness) { if (this.nearness && !m.tile && !m.few) this.swung = clock; this.nearness = near; } const swings = clock - this.swung < REST_MS[0];
     // ---- the borders: those of the date, or on their way there (without a card, or where a picture takes long and the map itself is moved, they stand still meanwhile)
     if (this.knownOf !== m.cat) { this.knownOf = m.cat; this.known.clear(); } const { known } = this, now = new Set<string>(); for (const [id, n] of m.content.named ?? []) known.set(id, n); for (const h of m.content.holdings.values()) if (h.owner && !now.has(h.owner)) { now.add(h.owner); known.set(h.owner, { name: h.name, colour: h.color }); }
     const newest = groundsNow(m.cat, m.reach, m.content.holdings, m.more), slow = (design.own ? !!g?.soft : ((g?.pace(paint, !design.flat) ?? 0) * W * H) / 1e6 > FRAME_MS), rests = clock - this.moved >= REST_MS[0], { grounds, way } = this.motion.step(m.cat, newest, groundsDue(m.cat), g && !less?.matches ? m.when : undefined, clock, slow && !rests); this.last = grounds;
@@ -152,7 +153,8 @@ export class GalaxyMapView {
       } else if (g) later = 30; else { this.plain(ctx, view, m, grounds, own); if (losses < 4) later = 500; }
     }
     if (design.pane) plain(() => still(ctx, design, 'pane', W / view.width));
-    this.painter.draw(ctx, view, design, { ...content, has: g && !design.flat ? layers?.has : null }, { selected: m.selected, size, few: m.few, bare: m.tile, free: m.free });
+    this.painter.draw(ctx, view, design, { ...content, has: g && !design.flat ? layers?.has : null }, { selected: m.selected, size, few: m.few, bare: m.tile, free: m.free, swings });
+    if (swings) later = Math.min(later ?? Infinity, REST_MS[0] + 1 - (clock - this.swung));
     if (!m.tile) { mapMoves.at = way ? way.at : null; mapMoves.due = groundsDue(m.cat); if (goes) mapMoves.drawn++; }
     return { later: goes ? 0 : !parted ? Math.min(later ?? 30, 30) : way ? Math.min(later ?? REST_MS[0], REST_MS[0]) : later, making: flat ? null : making };
   }

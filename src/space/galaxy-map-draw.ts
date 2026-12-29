@@ -40,8 +40,8 @@ export interface MapContent {
 }
 /** `held`: how many systems it holds now, those it occupies too, and not those of its own that another does; `capital`: -1: it has ground by hand alone. */
 export interface MapPower { id: string; name: string; colour: Rgb; held: number; capital: number }
-/** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the powers' and the capitals' names alone, as far as they have room, and no sheet; `bare`: not even those; `free`: what a sheet keeps free at its foot. */
-export interface MapDrawn { selected: number | null; size?: number; few?: boolean; bare?: boolean; free?: SheetBox['free'] }
+/** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the powers' and the capitals' names alone, as far as they have room, and no sheet; `bare`: not even those; `free`: what a sheet keeps free at its foot; `swings`: it is being brought nearer or farther, or turned (D3062: its bent letters are laid as pictures). */
+export interface MapDrawn { selected: number | null; size?: number; few?: boolean; bare?: boolean; free?: SheetBox['free']; swings?: boolean }
 
 /** The powers that hold anything, the greatest first; the capital: the system each has held longest (of several from one date, the first it was given). After them those that have ground by hand alone (`named`: their names). */
 export function powersOf(holdings: ReadonlyMap<number, Holding>, stands?: ReadonlyMap<number, Held>, hand?: Hand, known?: MapContent['named']): MapPower[] {
@@ -154,7 +154,7 @@ export class GalaxyMapPainter {
   /** What was drawn last: the systems and places (for the pointer), and the names written (for the tests). */
   lastStars: DrawnStar[] = []; lastNames: string[] = []; lastPowers: MapPower[] = [];
   private laid = new Map<string, Names>(); private latest = new WeakMap<object, { like: string; names: Names }>(); private widths = new Map<string, number>(); private letters = ''; private lanesKept: { key: string; of: readonly Star[]; curves: Array<LaneCurve | null>; points: number[][]; lines: { ends: string; tints: number; of: LaneLine[] } | null } | null = null;
-  private zonesKept = new WeakMap<object, { key: string; at: number[] }>(); private ids = new WeakMap<object, number>(); private count = 0;
+  private zonesKept = new WeakMap<object, { key: string; at: number[] }>(); private inked = new Map<string, { on: ImageBitmap; half: number }>(); private ids = new WeakMap<object, number>(); private count = 0;
   private id(o: object | null): number { if (!o) return 0; let n = this.ids.get(o); if (!n) this.ids.set(o, n = ++this.count); return n; }
 
   /** Draws all that stands on the map, over its ground. */
@@ -171,7 +171,7 @@ export class GalaxyMapPainter {
     design.flat?.(marked, c.flat ?? null); if (c.sectors) gridLines(marked, c.sectors, design.grid); else this.rings(ctx, design, c.radius, S, turn, [mx, my], [W, H], k); design.marks?.(marked);
     const stars = new Map<number, Star>(); for (const s of c.stars) stars.set(s.id, s);
     const laneKey = c.lanes.map((l) => `${l.a}-${l.b}-${l.colour ?? ''}`).join(); if (this.lanesKept?.key !== laneKey || this.lanesKept.of !== c.stars) { const curves = laneCurves(c.lanes, (id) => stars.get(id)); this.lanesKept = { key: laneKey, of: c.stars, curves, points: curves.flatMap((q) => (q ? [sampled(q)] : [])), lines: null }; }
-    const g = shown; if (g?.parts || g?.lines) this.between(marked, design, g, colourOf, (x, y) => px(x * g.unit, y * g.unit), c.way && { ...c.way, to: c.grounds });
+    const g = shown; if (g?.parts || g?.lines) this.between(marked, design, g, colourOf, (x, y) => px(x * g.unit, y * g.unit), c.way && { ...c.way, to: c.grounds }, o.swings);
 
     const lanes = this.lanesKept, stops = new Set(c.lanes.flatMap((l) => [l.a, l.b])), colours = new Map<string | null, LaneCurve[]>();
     c.lanes.forEach((l, i) => { let q = lanes.curves[i]; if (!q || l.progress <= 0) return; if (l.progress < 1) q = upTo(q, l.progress); const list = colours.get(l.colour); if (list) list.push(q); else colours.set(l.colour, [q]); });
@@ -197,6 +197,7 @@ export class GalaxyMapPainter {
       if (b.of !== kind) continue; const l = kind === 'arm' ? design.letters.arm : design.letters.power, own = kind === 'power' ? colourOf(b.id) : WHITE, fade = b.fade ?? 1;
       const size = b.size * (kind === 'power' ? grown : 1), at = b.letters.map((q) => px(q.x, q.y)); if (at.every(([x, y]) => x < -size || y < -size || x > W + size || y > H + size)) continue;
       ctx.font = fontOf(l, size); ctx.textAlign = 'center'; if (kind === 'power') this.lastNames.push(b.text); const e = 0.42 * size, whole = at.map(([x, y]) => (sheet ? clamp(sheet.clear(x - e, y - e, x + e, y + e) / (9 * k), 0, 1) : 1));
+      if (o.swings) { b.letters.forEach((q, i) => { if (whole[i]) this.lay(ctx, l, q.c, at[i][0], at[i][1], q.turn + turn - names.turn, size, whole[i] * fade, k, own); }); continue; }
       for (const stroke of [true, false]) { if (stroke && !l.halo.alpha) continue; ctx.fillStyle = css(of(l.colour, own), l.alpha); ctx.strokeStyle = css(of(l.halo.colour, own), l.halo.alpha); ctx.lineWidth = l.halo.width * k; b.letters.forEach((q, i) => { if (!whole[i]) return; ctx.save(); ctx.globalAlpha = whole[i] * fade; ctx.translate(at[i][0], at[i][1]); ctx.rotate(q.turn + turn - names.turn); if (stroke) ctx.strokeText(q.c, 0, 0.04 * size); else ctx.fillText(q.c, 0, 0.04 * size); ctx.restore(); }); }
     } ctx.textAlign = 'left'; };
     if (kind) bent(['arm', 'power']);
@@ -260,7 +261,7 @@ export class GalaxyMapPainter {
   }
 
   /** (D3055) What runs between two powers, and round a sphere of influence, over the ground; and "Neutral zone" written in one. */
-  private between(o: Marked, design: MapDesign, g: MapGrounds | MapState, colour: (id: string) => Rgb, at: (x: number, y: number) => [number, number], way?: ZoneWay): void {
+  private between(o: Marked, design: MapDesign, g: MapGrounds | MapState, colour: (id: string) => Rgb, at: (x: number, y: number) => [number, number], way?: ZoneWay, swings = false): void {
     const { ctx, size: k, width, height, middle: [mx, my] } = o, d = design.between, as = (ways: Between['ways'], own: Rgb, other: Rgb): Between => ({ ctx, ways, k, width, height, own, other }), seen = (p: object): number => (p as { fade?: number }).fade ?? 1;
     for (const p of g.parts ?? []) {
       if (p.kind !== 'sphere' || !p.rings.length) continue; const ways = p.rings.map((r) => wayOf(r, at, true)), clip = p.within ? o.border(p.own) : null; if (p.within && !clip) continue;
@@ -269,7 +270,7 @@ export class GalaxyMapPainter {
     for (const kind of ['open', 'closed', 'war'] as const) for (const l of g.lines ?? []) if (l.kind === kind) { ctx.globalAlpha = seen(l); d[kind](as(l.ways.map((w) => wayOf(w, at)), colour(l.a), colour(l.b))); } ctx.globalAlpha = 1;
     if (!o.few) for (const z of this.zones(ctx, design, g, o.radius, o.scale, o.turn, k, way)) {
       ctx.font = fontOf(d.zone, z.size); ctx.textAlign = 'center'; const put = (f: (c: string) => void): void => { for (const q of z.letters) { ctx.save(); ctx.globalAlpha = z.fade; ctx.translate(mx + q.x, my + q.y); ctx.rotate(q.turn); f(q.c); ctx.restore(); } }, y = 0.04 * z.size;
-      if (z.letters.every((q) => mx + q.x < -20 || my + q.y < -20 || mx + q.x > width + 20 || my + q.y > height + 20)) continue; ctx.strokeStyle = css(of(d.zone.halo.colour, WHITE), d.zone.halo.alpha); ctx.lineWidth = d.zone.halo.width * k; put((c) => ctx.strokeText(c, 0, y)); ctx.fillStyle = css(of(d.zone.colour, WHITE), d.zone.alpha); put((c) => ctx.fillText(c, 0, y)); ctx.textAlign = 'left';
+      if (z.letters.every((q) => mx + q.x < -20 || my + q.y < -20 || mx + q.x > width + 20 || my + q.y > height + 20)) continue; if (swings) { for (const q of z.letters) this.lay(ctx, d.zone, q.c, mx + q.x, my + q.y, q.turn, z.size, z.fade, k, WHITE); ctx.textAlign = 'left'; continue; } ctx.strokeStyle = css(of(d.zone.halo.colour, WHITE), d.zone.halo.alpha); ctx.lineWidth = d.zone.halo.width * k; put((c) => ctx.strokeText(c, 0, y)); ctx.fillStyle = css(of(d.zone.colour, WHITE), d.zone.alpha); put((c) => ctx.fillText(c, 0, y)); ctx.textAlign = 'left';
     }
   }
   /** Where that is written, about the middle of each zone where it has room, and again along a long one: pixels from the galaxy's middle. While borders are on their way a name goes from where it stood to where it will. */
@@ -315,6 +316,19 @@ export class GalaxyMapPainter {
 
   /** How wide a text is in a font (pixels). */
   private measured(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, text: string, font: string): number { const q = `${font}|${text}`; let w = this.widths.get(q); if (w === undefined) { ctx.save(); ctx.font = font; w = ctx.measureText(text).width; ctx.restore(); if (this.widths.size > 2e4) this.widths.clear(); this.widths.set(q, w); } return w; }
+  /**
+   * (D3062) A letter with its halo, its middle at a place, from a picture of itself that is kept (a little larger than it is seen):
+   * for a map that is brought nearer or turned. There every bent letter has another size or lean in every picture, and written it
+   * would be shaped anew each time by the browser, its halo too, which took longer than all else. A map at rest has them written.
+   */
+  private lay(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, l: Written, c: string, x: number, y: number, lean: number, size: number, alpha: number, k: number, own: Rgb): void {
+    const t = ctx.getTransform(), sharp = Math.hypot(t.a, t.b), em = 2 ** (Math.ceil(4 * Math.log2(size * sharp)) / 4), by = size / em, font = fontOf(l, em), ink = css(of(l.colour, own), l.alpha), halo = l.halo.alpha ? css(of(l.halo.colour, own), l.halo.alpha) : '', key = [font, c, ink, halo, l.halo.width * k].join('|');
+    let p = this.inked.get(key); if (!p) {
+      const line = (l.halo.width * k) / by, half = Math.ceil(0.8 * em + line), on = new OffscreenCanvas(2 * half, 2 * half), q = on.getContext('2d')!; q.translate(half, half + 0.04 * em); q.font = font; q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineJoin = 'round'; q.lineCap = 'round';
+      if (halo) { q.strokeStyle = halo; q.lineWidth = line; q.strokeText(c, 0, 0); } q.fillStyle = ink; q.fillText(c, 0, 0); this.inked.set(key, p = { on: on.transferToImageBitmap(), half }); if (this.inked.size > 500) { const [first] = this.inked.keys(); this.inked.get(first)!.on.close(); this.inked.delete(first); }
+    }
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate(lean); ctx.scale(by, by); ctx.drawImage(p.on, -p.half, -p.half); ctx.restore();
+  }
   private word(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, l: Written, text: string, x: number, y: number, k: number, own: Rgb): void {
     ctx.font = fontOf(l, l.size * k); ctx.strokeStyle = css(of(l.halo.colour, own), l.halo.alpha); ctx.lineWidth = l.halo.width * k; ctx.strokeText(text, x, y + 0.5 * k); ctx.fillStyle = css(of(l.colour, own), l.alpha); ctx.fillText(text, x, y + 0.5 * k);
   }

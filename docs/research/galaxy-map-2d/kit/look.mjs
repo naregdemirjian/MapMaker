@@ -20,6 +20,8 @@
 //   { "speed": true, "angle": "metal", "dpr": 2, "move": ["stands", "later"] } (D3058): on a real graphics card, in a window of its own (metal: a Mac;
 //     d3d11: Windows), with so many pixels to a point: all of these for each design, also into speed.txt, with a picture of the window for each
 //     ("angle": "swiftshader", "headless": true: to try it here)
+//   { …, "without": ["luminous"] } (D3062): of those designs, the whole galaxy also nearer and turned with a part of the drawing left out: its letters, its
+//     lines and fills, the ground the card draws: what each of them takes
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -36,6 +38,8 @@ await context.addInitScript(() => { const real = performance.now.bind(performanc
 /** (In the page) From now on: when each of its frames came, and how long its own work for it took (its script, its layout, what it hands to the card); given back: pictures a second, the longest wait between two, that work in the middle and one in ten over (ms). */
 await context.addInitScript(() => { window.__frames = () => { const at = [], work = [], c = new MessageChannel(); let on = true, t0 = 0; c.port1.onmessage = () => work.push(performance.now() - t0); const step = (t) => { if (!on) return; at.push(t); t0 = performance.now(); c.port2.postMessage(0); requestAnimationFrame(step); }; requestAnimationFrame(step);
   return () => { on = false; const gaps = at.slice(1).map((t, i) => t - at[i]), of = (l, q) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(q * l.length))] ?? NaN; return { rate: (1000 * gaps.length) / (at[at.length - 1] - at[0]), longest: Math.max(...gaps), work: of(work, 0.5), most: of(work, 0.9) }; }; }; });
+if (ask.without) await context.addInitScript(() => { window.__without = ''; const small = (p) => p.width < 400, parts = { letters: { strokeText: () => true, fillText: () => true, drawImage: small }, lines: { fill: () => true, stroke: () => true }, ground: { drawImage: (p) => !small(p) } };
+  for (const C of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) for (const n of ['strokeText', 'fillText', 'fill', 'stroke', 'drawImage']) { const was = C.prototype[n]; C.prototype[n] = function (...a) { if (window.__without && this.canvas.width > 1000 && parts[window.__without][n]?.(a[0])) return; return was.apply(this, a); }; } });
 const page = context.pages()[0] ?? await context.newPage(); page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
 const say = (s) => { console.log(s); if (ask.angle) appendFileSync(join(out, 'speed.txt'), `${s}\n`); };
 
@@ -133,7 +137,8 @@ try {
     for (const span of ask.spans ?? [0]) {
       const name = `${g}-${d}-${span || 'home'}${as && `-${as}`}`; if (ask.speed && span && !ask.straight) { await look(0); await page.waitForTimeout(3000); } await look(span, ask.at?.[span] ?? [0, 0]);          // (come from the whole galaxy, as one does)
       if (ask.angle && d === 'photograph') await page.waitForFunction(() => window.__mapmaker.galaxyVolume()?.drawn?.done, null, { timeout: 300000, polling: 200 }).catch(() => say('(the galaxy in 3D is not finished yet)'));
-      if (ask.angle) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { row.push(`${kind} ${told2(await pace(kind))}`); await page.waitForTimeout(1500); } say(`${name}: ${row.join('; ')}`); if (!then) continue; }
+      if (ask.angle) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { row.push(`${kind} ${told2(await pace(kind))}`); await page.waitForTimeout(1500); } say(`${name}: ${row.join('; ')}`);
+        if (!span && ask.without?.includes(d)) for (const part of ['', 'letters', 'lines', 'ground']) { const row = []; for (const kind of ['nearer', 'turned']) { await page.evaluate((p) => { window.__without = p; }, part); row.push(`${kind} ${told2(await pace(kind))}`); await page.evaluate(() => { window.__without = ''; }); await page.waitForTimeout(1000); } say(`${name}, ${part ? `without its ${part}` : 'once more, whole'}: ${row.join('; ')}`); } if (!then) continue; }
       if (ask.angle) { const day = [dayOf(WHEN[first]), dayOf(WHEN[then])]; await goes(...day); const q = await goes(...day), p = await goes(day[0] - 1000, day[1] + 1000, true); say(`${name}: borders on their way ${told2(q)}; while the date is played ${told2(p)}, ${(p.time / 1000).toFixed(1)} s of it`); await date(day[0]); await page.waitForTimeout(1500); await page.screenshot({ path: join(out, `${name}.png`) }); continue; }
       if (ask.speed && then) { await page.waitForTimeout(6000); await goes(dayOf(WHEN[first]), dayOf(WHEN[then])); const q = await goes(dayOf(WHEN[first]), dayOf(WHEN[then])), p = await goes(dayOf(WHEN[first]) - 1000, dayOf(WHEN[then]) + 1000, true); console.log(`${name}: borders on their way ${q.rate.toFixed(1)} pictures a second (longest wait ${q.longest.toFixed(0)} ms); while the date is played ${p.rate.toFixed(1)} (${p.longest.toFixed(0)} ms, ${(p.time / 1000).toFixed(1)} s of it)`); await date(dayOf(WHEN[first])); continue; }
       if (ask.speed) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { row.push(`${kind} ${told2(await pace(kind))}`); await page.waitForTimeout(2000); } console.log(`${name}: ${row.join(', ')} pictures a second`); continue; }
