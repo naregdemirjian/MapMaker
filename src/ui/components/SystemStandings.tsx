@@ -21,10 +21,10 @@ const nameOf = (id: string): string => store.world?.get('entity', id)?.name ?? '
 const galaxy = (spaceId: string): boolean => spaceSettingsOf(store.world?.get('map_space', spaceId))?.catalogue === 'galaxy';
 const asNow = (spaceId: string): As => (galaxy(spaceId) ? chosen : 'held');
 
-/** As what the power chosen is to have it (galaxy maps alone). */
-export function StandingChoice({ testId }: { testId: string }) {
+/** As what the power chosen is to have it (galaxy maps alone); `row`: in a panel, over the choice of the power. */
+export function StandingChoice({ testId, row }: { testId: string; row?: boolean }) {
   const s = useStore(); if (!galaxy(s.spaceId)) return null;
-  return <label className="inline" title={CHOICES.find((c) => c.as === chosen)!.title}>As
+  return <label className="inline" style={row ? { marginBottom: 4 } : undefined} title={CHOICES.find((c) => c.as === chosen)!.title}>As
     <select value={chosen} onChange={(e) => { chosen = e.target.value as As; s.notify(); }} data-testid={testId}>{CHOICES.map((c) => <option key={c.as} value={c.as} title={c.title}>{c.name}</option>)}</select>
   </label>;
 }

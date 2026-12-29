@@ -100,7 +100,7 @@ export function StarPanel({ id }: { id: number }) {
         ); })}
       </div>}
       {/* (space-51, D542) Given here, as the Star systems tool gives it: from the date viewed, its whole system. */}
-      <StandingChoice testId="star-as" />
+      <StandingChoice testId="star-as" row />
       <label className="inline" title={`From ${fmt(s.time)}${s.recordEventId ? ' (in the event being recorded)' : ''}; the ${solar ? 'Planets' : 'Star systems'} tool gives several at once`}>Give to…
         <select value="" onChange={(e) => { const v = e.target.value; if (v === '') return; const all = solar ? [id] : systemOf(cat, id); giveSystems(s.spaceId, all, v === '-' ? '' : v, st.name); }} data-testid="star-give">
           <option value="">Choose…</option>
