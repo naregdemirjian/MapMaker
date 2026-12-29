@@ -56,14 +56,14 @@ star maps' looks have.
 The star maps' rule holds: **the user says what a power holds; the software draws the border.**
 
 - **By reach** (A): every held system spreads a soft ground to its reach; grounds of one power merge; a gap between neighbours.
-  The controls of star maps: reach, roundness, bridging, strength, gap, tiny islands and holes.
+  The controls of star maps (built, G3a): reach, roundness, bridging, strength, gap, tiny islands and holes.
 - **By sectors** (C): the galaxy is cut into sectors (rings and wedges, squares, hexagons); a power holds whole sectors.
 - **By hand**: a brush and drawn areas for stretches of space with no named system; treaty lines; areas kept clear.
 - **Following the arms** (B): a dial that lets a power reach farther along dense arms than across the gaps. **In the sketch it
   changes little**, because the systems already lie along the arms. Not worth building unless the user wants it.
-- **Standing**: held, occupied, disputed, sphere of influence, neutral zone, alliance, as on star maps. Today a galaxy's system
-  has one holder only: the store grows by these.
-- **Through time**: borders change at dates and move smoothly, as they do now in 3D and on star maps.
+- **Standing** (built, G3a): held, occupied, disputed, sphere of influence, neutral zone, alliance, as on star maps, and fronts,
+  closed and open borders. Kept on what holdings are kept on; relations where the relationships are.
+- **Through time** (built, G3a): borders change at dates and move smoothly, as they do now in 3D and on star maps.
 
 ## 4. Lanes and routes
 
@@ -89,7 +89,8 @@ Each step a sub-session on `claude/galaxy`, with pictures from the app at the en
 |---|---|---|
 | G1, **done** (29 December, D3041 to D3044) | The Map view under View, with the first designs (Luminous, Atlas, Photograph) drawn by the app from the galaxy's own layers; today's powers, systems and lanes on it; borders by the star maps' engine; names by size of view | large |
 | G2, **done** (29 December, D3045 to D3052) | The other five: Relief, Antique chart, Command table, Route diagram, Schematic; the eight chosen by small pictures of the very galaxy; G1's faults; a kept picture moved where the card is slow | large |
-| G3 | Borders: sectors, brush and areas, the standings, each power's controls | large |
+| G3a, **done** (29 December, D3053 to D3057) | Borders shaped for the map and for each power; systems occupied, disputed, in a sphere of influence; fronts, allies, neutral zones, closed and open borders; each in all eight designs; borders that move with the date | large |
+| G3b | Borders by sectors; the brush and drawn areas, treaty lines, areas kept clear | large |
 | G4 | Routes: many stops, kinds, names, dates, through the systems on the way, journeys | middling |
 | G5 | Places, regions, text, grids, furniture | middling |
 | G6 | Settings of each design, pictures and posters out, speed with 5,000 systems, every starting galaxy looked at in every design | middling |

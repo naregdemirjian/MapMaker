@@ -16,4 +16,5 @@ old ones alone and makes its own:
 # Pictures of the designs, and their speed
 
 `look.mjs` photographs any design in the built app at any nearness on three galaxies (the Milky Way, a barred spiral, a round
-one without arms), each with five powers and four lanes (`scene.json`), or measures how fast it moves. How: at its head.
+one without arms), each with five powers and four lanes (`scene.json`), or measures how fast it moves; with the standings and
+relations of G3a, with any settings of the borders, or while borders are on their way between two dates. How: at its head.

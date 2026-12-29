@@ -3,6 +3,27 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3057 (29 December 2026): what looking at all eight showed, and G2's two small faults (G3a)
+
+**Names.**
+
+- A power's, a system's and a ring's name keep off a front and a closed border wherever they can stand elsewhere; also so that none runs between two letters of a word (on the Relief one stood between the C and the H of a power's name).
+- "Neutral zone" stood in the middle of its zone, under a lane or on systems. It now looks for the straightest stretch with neither, stands still on the galaxy, and glides while borders move.
+- *G2's fault*: on the Route diagram a lane could cut a letter in the smallest ground. The name is written smaller there, down to 8.4 pixels, before it is crossed.
+
+**Keys.** The samples of the Relief and the Command table show their stripes as the map does.
+
+**Speed without a graphics card** (1,916 x 1,118; pictures a second).
+
+- *G2's fault*, the Relief close in without the whole galaxy having been seen: turned 12 before, 25 to 34 now at 52,000 light-years across; 19 and 33 to 48 at 15,000 (the computer it is measured on is itself faster and slower from hour to hour). Once the map has rested, what lies round the view is kept too, a quarter as sharp. *Tried and mended*: drawn right after every movement of the borders, it halved the speed of the next one close in; it now waits until they have been still for two and a half seconds.
+- The Schematic had become slower than in G2, because the card laid its grounds. Plain borders are flat shapes again, as they were: 58 to 59 dragged. With standings on it 54 dragged, 23 brought nearer, 21 turned.
+
+**A map with none of it set, beside G2's**, pixel by pixel, whole and at 52,000 light-years across: Atlas, Relief, Antique chart, Route diagram and Schematic are the same to the pixel; Luminous too in one and the same project (between two projects made alike, only the order in which touching powers are laid differs); the Photograph (compared whole only) but for 21 of 2.1 million pixels, by one step of 255. The Command table's fine hatching lies some pixels elsewhere, knowingly: brought nearer, its lines used to jump by half their distance when more came in; now those there stay and others come between them.
+
+**Left as the star maps' engine has it.** Where a neighbour's reach is doubled, a system hard pressed may stand in the gap between the two borders. A power three times as strong moves its border by a few pixels only, where reaches overlap (the hint says so).
+
+**The pictures** (`docs/research/galaxy-map-2d/`): `g3a-eight-whole.jpg`, `g3a-eight-close.jpg`, each design at full size `g3a-full-*.jpg`, `g3a-controls.jpg`, `g3a-moving.jpg`, `g3a-studio.jpg`, `g3a-panels.jpg` (where each thing is set).
+
 ## D3056 (29 December 2026): the borders move with the date (G3a)
 
 **Why.** The brief's fifth part: when the date is played or dragged a border flows from where it was to where it will be, and at rest it is exactly that date's.
@@ -17,13 +38,13 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 
 | | on their way, whole | close in | date played, whole | close in |
 |---|---|---|---|---|
-| Atlas | 28 to 32 | 17 | 19 | 10 |
-| Luminous, Photograph | 27 | 18 | 18 to 20 | 11 |
-| Relief, Command, Schematic | 25 to 26 | 15 to 18 | 18 to 20 | 8 to 10 |
-| Route diagram | 30 | 19 | 22 | 11 |
-| Antique chart | 19 | 12 | 15 | 7 |
+| Atlas | 27 to 32 | 15 to 17 | 13 to 19 | 7 to 10 |
+| Luminous, Photograph | 24 to 27 | 14 to 18 | 13 to 20 | 6 to 11 |
+| Relief, Command, Schematic | 24 to 31 | 15 to 18 | 14 to 20 | 5 to 10 |
+| Route diagram | 30 to 34 | 19 | 18 to 22 | 8 to 11 |
+| Antique chart | 19 to 20 | 12 | 12 to 15 | 6 to 7 |
 
-It was 6 and 1 at first. What helped: the galaxy and all that stands still are kept, and only the boxes in which something looks otherwise are drawn again (the same to the pixel as a whole drawing, all eight designs); where a power lays nothing, or the same all round, one look at its cells in place of eight; the 3D galaxy's making waits.
+(Measured twice, when it was built and at the end of the step; the computer is itself faster and slower from hour to hour. The Photograph once.) It was 6 and 1 at first. What helped: the galaxy and all that stands still are kept, and only the boxes in which something looks otherwise are drawn again (the same to the pixel as a whole drawing, all eight designs); where a power lays nothing, or the same all round, one look at its cells in place of eight; the 3D galaxy's making waits.
 
 **Not done**: drawing the next moment ahead while the last is shown.
 
