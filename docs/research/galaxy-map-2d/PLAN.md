@@ -26,8 +26,9 @@ Not a new kind of map, and not a star map made huge. Why (read from the code, 29
 | The galaxy map has a flat chart today, three steps down in Looks; View offers only 3D and Picture | today's chart becomes the template "Photograph" and is found at last |
 
 So: the Map view is the galaxy area's own screen part, which **borrows** the star maps' border engine, their way of moving borders
-through time, and their idea of templates. What must change in the star maps' own files (a scale for the limits) is asked of that
-area through the control room; nothing of theirs is edited from here.
+through time, and their idea of templates. The one change in the star maps' own file (an optional scale for the engine's limits) is
+settled by the control room (D12016): this area may add it when building starts, with nothing passed giving the same borders as
+today, held by a test, and noted on the star maps' page.
 
 ## 2. How the galaxy looks: eight designs
 
