@@ -12,3 +12,8 @@ old ones alone and makes its own:
 2. `node docs/research/galaxy-map-2d/kit/layers.mjs <an empty folder>` (a minute and a half without a graphics card).
 3. Copy the four pictures to `data/galaxies/`, and set `made`, `n` and `half` of `SHIPPED` in
    `src/space/galaxy-map-source.ts` to what the script says.
+
+# Pictures of the designs, and their speed
+
+`look.mjs` photographs any design in the built app at any nearness on three galaxies (the Milky Way, a barred spiral, a round
+one without arms), each with five powers and four lanes (`scene.json`), or measures how fast it moves. How: at its head.

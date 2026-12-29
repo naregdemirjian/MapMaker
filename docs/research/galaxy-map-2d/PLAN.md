@@ -6,7 +6,7 @@ this out, how it will work, how borders and everything like that would work on t
 But most importantly: is how the actual galaxy would look. Come up with several different possible designs. Since there will also
 be several templates to choose from".
 
-**Nothing is built.** This is the plan and its sketches. The sketches are drawn by hand-written scripts (`trial/`) to show the
+**Built so far: G1 and G2 (part 6), all eight designs.** The rest is the plan. Its sketches are drawn by hand-written scripts (`trial/`) to show the
 direction: they are not the app's drawing. They use the app's own default Milky Way: its picture from above, its arms' lines and
 names, its 600 systems. The five powers and four lanes are invented examples.
 
@@ -88,7 +88,7 @@ Each step a sub-session on `claude/galaxy`, with pictures from the app at the en
 | Step | What | Size |
 |---|---|---|
 | G1, **done** (29 December, D3041 to D3044) | The Map view under View, with the first designs (Luminous, Atlas, Photograph) drawn by the app from the galaxy's own layers; today's powers, systems and lanes on it; borders by the star maps' engine; names by size of view | large |
-| G2 | The other designs the user chose, two or three a step | middling, each |
+| G2, **done** (29 December, D3045 to D3052) | The other five: Relief, Antique chart, Command table, Route diagram, Schematic; the eight chosen by small pictures of the very galaxy; G1's faults; a kept picture moved where the card is slow | large |
 | G3 | Borders: sectors, brush and areas, the standings, each power's controls | large |
 | G4 | Routes: many stops, kinds, names, dates, through the systems on the way, journeys | middling |
 | G5 | Places, regions, text, grids, furniture | middling |
@@ -98,8 +98,8 @@ Each step a sub-session on `claude/galaxy`, with pictures from the app at the en
 
 - **Checked**: the facts in part 1 (two readings of the code; the speeds by a made-up run of the border engine). In the app (G1)
   the borders of 535 held systems take 330 to 550 ms, beside the page.
-- **Checked in G1**: Luminous, Atlas and Photograph suit a round galaxy too. **Guess**: the sizes of the steps; that the other
-  designs suit galaxies without arms (round, ragged, dwarf): Schematic has little to draw there, the others should hold.
+- **Checked in G1 and G2**: all eight suit a round galaxy without arms too (the Schematic draws it by lines of equal light) and a
+  barred spiral of the Studio. **Not looked at yet**: the other starting galaxies in every design (G6). **Guess**: the sizes of the steps.
 - **Found**: close in, under some 10,000 light-years across, the galaxy's own layers have no finer detail (the dark dust goes
   soft in the last sketch). Lines and names stay sharp. That is where a star map takes over.
 - **Found, a fault of today**: the flat chart of a galaxy is hidden three steps down in Looks, and pictures sent out follow that

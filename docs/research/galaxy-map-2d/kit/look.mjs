@@ -1,0 +1,81 @@
+// Pictures of the galaxy's 2D map in the built app, or how fast it moves (D3051): the Milky Way, a barred spiral and a round
+// galaxy without arms, each with five powers and four lanes (scene.json). The folder keeps the project and the browser's store,
+// so that a Studio galaxy is made only once (some 100 s without a graphics card; the Photograph is finished after some 5 minutes there).
+//   npm run build && node docs/research/galaxy-map-2d/kit/look.mjs <folder> '<what, as JSON>'
+//   { "designs": ["relief"], "galaxies": ["milky", "ngc1300", "smooth"], "spans": [0, 52000, 15000], "at": { "15000": [21000, 9000] } }
+//     a picture of each in the folder, milky-relief-home.png and so on (spans: light-years across, 0 the home view; at: where its middle is)
+//   { "speed": true, "designs": ["relief"], "spans": [0, 52000] }
+//     pictures a second instead, while the map is dragged, brought nearer and turned, as on a computer without a graphics card
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { DESIGNS } from '../../../../src/space/galaxy-map-designs.ts';
+
+const [folder, json = '{}', port = '4631'] = process.argv.slice(2); if (!folder) throw new Error('Which folder? (See the head of this file.)');
+const ask = JSON.parse(json), scene = JSON.parse(readFileSync(join(import.meta.dirname, 'scene.json'), 'utf8')), out = resolve(folder), root = resolve(import.meta.dirname, '../../../..'), [W, H] = ask.size ?? [1916, 1118], MOST = ask.most ?? 400000;
+for (const d of ['projects', 'browser']) mkdirSync(join(out, d), { recursive: true });
+const app = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(root, 'dist', 'server.mjs'), '--port', port, '--projects', join(out, 'projects'), '--tile-source', 'none', '--photo-source', 'none'], { stdio: ['ignore', 'pipe', 'inherit'] });
+const url = await new Promise((yes, no) => { let t = ''; app.stdout.on('data', (d) => { t += d; const m = /running at (http:\/\/\S+)/.exec(t); if (m) yes(m[1]); }); app.on('exit', () => no(new Error(t))); });
+const context = await chromium.launchPersistentContext(join(out, 'browser'), { headless: true, viewport: { width: W, height: H }, deviceScaleFactor: 1, args: ['--enable-unsafe-swiftshader', ...(ask.speed ? [] : ['--use-angle=swiftshader', '--ignore-gpu-blocklist'])] });
+const page = context.pages()[0] ?? await context.newPage(); page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
+
+/** The project, made the first time: a map of each galaxy, its powers, what they hold, its lanes. */
+async function open() {
+  await page.goto(url); await page.waitForFunction(() => !!window.__mapmaker); await page.evaluate(() => window.__mapmaker.setLook6('shipped'));
+  const id = await page.evaluate(async () => { const r = await fetch('/api/projects').then((q) => q.json()); return (r.projects ?? r).find((p) => p.name === 'Bench')?.id ?? null; });
+  if (id) { await page.evaluate((i) => window.__mapmaker.store.openProject(i), id); await page.waitForFunction(() => !!window.__mapmaker.store.world); return; }
+  await page.getByTestId('project-new').click(); await page.getByTestId('project-name').fill('Bench'); await page.getByTestId('project-create').click(); await page.getByTestId('map-gallery').waitFor();
+  await page.getByTestId('new-map-galaxies').check(); await page.getByTestId('new-map-milkyway').check(); await page.getByTestId('new-map-create').click(); await page.waitForFunction(() => !!window.__mapmaker.starToPage(1000));
+  await page.evaluate((scene) => {
+    const m = window.__mapmaker, s = m.store, c = m.bench.commands, mode = { kind: 'correct', t: { day: -Infinity, ms: 0 } }, type = (s.world.all('entity_type').find((t) => /country|state/i.test(t.name)) ?? s.world.all('entity_type')[0]).id, who = {};
+    for (const p of scene.milky.powers) { s.execute((w) => c.createEntity(w, { type_id: type, name: p.name, color: p.colour })); who[p.name] = s.world.all('entity').find((e) => e.name === p.name).id; }
+    for (const [id, q] of Object.entries(scene)) {
+      if (id !== 'milky') s.execute((w) => c.createSpaceMap(w, q.name, 'galaxy', undefined, q.galaxy)); const spaceId = s.world.all('map_space').find((x) => x.name === q.name).id;
+      for (const p of q.powers) { for (const stars of [[p.capital], p.stars]) s.execute((w) => c.holdStars(w, { spaceId, stars, entity: who[p.name], mode })); }          // (the capital first: it is the system held longest)
+      for (const l of q.lanes) for (let i = 1; i < l.length; i++) s.execute((w) => c.setLane(w, { spaceId, a: l[i - 1], b: l[i], on: true, entity: '', mode }));
+    }
+  }, scene);
+  await saved();
+}
+/** All that was changed is on the disk (a browser closed before that would leave the project without its last lanes). */
+const saved = () => page.evaluate(async () => { await window.__mapmaker.store.flush(); });
+/** A galaxy's map in a design, its canvas as large as asked for. */
+async function show(name, design) {
+  await page.evaluate(({ name, design }) => {
+    const m = window.__mapmaker, s = m.store, sp = s.world.all('map_space').find((x) => x.name === name), look = JSON.parse(sp.settings).space.look ?? {};
+    if (s.spaceId !== sp.id) s.set({ spaceId: sp.id, layerId: s.world.all('layer').find((l) => l.space_id === sp.id)?.id ?? '', tool: 'select' }); s.set({ selection: null });
+    if (s.galaxyModes.get(sp.id) !== 'map') { s.galaxyModes.set(sp.id, 'map'); s.notifyLive(); } s.execute((w) => m.bench.commands.setSkyLook(w, sp.id, { ...look, galaxyMap: { design } }));
+  }, { name, design });
+  for (let i = 0; i < 4; i++) { await page.waitForTimeout(150); const r = await page.getByTestId('map-canvas').boundingBox(), v = page.viewportSize(); if (Math.round(r.width) === W && Math.round(r.height) === H) return; await page.setViewportSize({ width: v.width + W - Math.round(r.width), height: v.height + H - Math.round(r.height) }); }
+}
+const look = (span, at) => page.evaluate(({ span, at, W, H }) => { const s = window.__mapmaker.store, home = s.spaceHome(), R = JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.radiusLy * 1.2; s.setCamera(span ? { ...home, rotation: 0, zoom: Math.log2(((W / span) * R) / (Math.min(W, H) * 0.46)), target: [at[0], at[1], 0] } : home); }, { span, at, W, H });
+/** Waits until the galaxy is there and the picture stays the same (a map's first one for longer: its borders are made beside the page; the Photograph's until the 3D has all its samples). */
+const known = new Set();
+async function rest(g, own) {
+  const end = Date.now() + MOST; let was = null; for (let same = 0; same < (known.has(g) ? 6 : 20);) {
+    if (Date.now() > end) return ' (not at rest yet)'; await page.waitForTimeout(260);
+    const now = await page.evaluate((own) => { if (document.querySelector('[data-testid=galaxy-coming]') || (own && !(window.__mapmaker.galaxyVolume()?.drawn?.samples >= 40))) return null; const c = document.querySelector('[data-testid=map-canvas]'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 7; for (let i = 0; i < d.length; i++) h = (h * 31 + d[i]) | 0; return h; }, own);
+    same = now !== null && now === was ? same + 1 : 0; was = now;
+  } known.add(g); return '';
+}
+/** Pictures a second while the map moves for some seconds, by the browser's own clock (the canvas is not read: that would slow it for good). */
+const pace = (kind) => page.evaluate(async ({ kind, W, H }) => {
+  const s = window.__mapmaker.store, c = { ...s.camera, target: s.camera.target ?? [0, 0, 0] }, R = JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.radiusLy * 1.2, px = ((Math.min(W, H) * 0.46) / R) * 2 ** c.zoom; let from = 0, n = -1, e = 0;
+  await new Promise((yes) => { const step = (t) => { from ||= t; n++; e = t - from; if (e > 2500) { yes(); return; } const d = 0.55 * e;
+    s.setCamera(kind === 'dragged' ? { ...c, target: [c.target[0] - Math.round(260 * Math.sin(d / 260)) / px, c.target[1] + Math.round(150 * (1 - Math.cos(d / 200))) / px, 0] } : kind === 'nearer' ? { ...c, zoom: c.zoom + 0.9 * (1 - Math.cos(e / 700)) } : { ...c, rotation: 25 * Math.sin(e / 900) }); requestAnimationFrame(step); }; requestAnimationFrame(step); });
+  s.setCamera(c); return (1000 * n) / e;
+}, { kind, W, H });
+
+try {
+  await open();
+  for (const g of ask.galaxies ?? ['milky']) for (const d of ask.designs ?? DESIGNS.map((x) => x.id)) {
+    await show(scene[g].name, d);
+    for (const span of ask.spans ?? [0]) {
+      const name = `${g}-${d}-${span || 'home'}`; if (ask.speed && span) { await look(0); await page.waitForTimeout(3000); } await look(span, ask.at?.[span] ?? [0, 0]);          // (come from the whole galaxy, as one does)
+      if (ask.speed) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { row.push(`${kind} ${(await pace(kind)).toFixed(1)}`); await page.waitForTimeout(2000); } console.log(`${name}: ${row.join(', ')} pictures a second`); continue; }
+      const late = await rest(g, d === 'photograph'), data = await page.evaluate(() => document.querySelector('[data-testid=map-canvas]').toDataURL('image/png')); writeFileSync(join(out, `${name}.png`), Buffer.from(data.slice(data.indexOf(',') + 1), 'base64')); console.log(`${name}.png${late}`);
+    }
+  }
+  await saved();
+} finally { await context.close(); app.kill('SIGTERM'); }
