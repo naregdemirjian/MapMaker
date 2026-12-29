@@ -85,7 +85,7 @@ export const RELIEF: MapDesign = {
   // the land's colours, from its lowlands to its tops
   vec3 l = ${glsl(TINTS[0][2])}; ${TINTS.slice(1).map(([from, to, c]) => `l = mix(l, ${glsl(c)}, smoothstep(${from.toFixed(2)}, ${to.toFixed(2)}, v));`).join(' ')}
   // the light, from the sheet's upper left however the map is turned
-  vec3 n = normalize(vec3(-tilt * 1.5, 1.0)), sun = vec3(vec2(-uTurn.x - uTurn.y, uTurn.x - uTurn.y) * 0.5, 0.7071); float s = dot(n, sun) / 0.7071 - 1.0;
+  vec3 n = normalize(vec3(-tilt * 1.5, 1.0)), sun = vec3(vec2(-uSheet.x - uSheet.y, uSheet.x - uSheet.y) * 0.5, 0.7071); float s = dot(n, sun) / 0.7071 - 1.0;
   l = mix(l, rgb(255.0, 249.0, 228.0), 0.72 * clamp(1.5 * s, 0.0, 1.0)); l *= mix(vec3(1.0), rgb(98.0, 102.0, 132.0), 0.85 * (1.0 - exp(-1.9 * max(-s, 0.0))));
   l *= 1.0 - 0.30 * clamp(2.0 * m.w, 0.0, 1.0);
   // fine lines of equal height, a darker one at every fourth; none where they would crowd
@@ -108,7 +108,7 @@ export const RELIEF: MapDesign = {
   letters: {
     power: { family: CORMORANT, weight: 700, size: 26, most: 42, track: 0.9, caps: true, colour: (own) => blend(own, [26, 20, 16], 0.68), alpha: 0.96, halo: { colour: [255, 250, 236], alpha: 0.55, width: 4 } },
     arm: { family: CORMORANT, weight: 600, italic: true, size: 16, track: 0.2, colour: [62, 48, 34], alpha: 0.95, halo: { colour: [255, 250, 236], alpha: 0.55, width: 3 } },
-    ring: { family: CORMORANT, weight: 600, italic: true, size: 13.5, colour: [48, 44, 40], alpha: 0.95, halo: { colour: [255, 250, 238], alpha: 0.6, width: 3 } },
+    ring: { family: CORMORANT, weight: 600, italic: true, size: 14, colour: [40, 36, 32], alpha: 1, halo: { colour: [255, 250, 238], alpha: 0.82, width: 3.2 } },
     capital: { family: CORMORANT, weight: 700, size: 18, colour: [28, 20, 14], alpha: 1, halo: { colour: [255, 251, 240], alpha: 0.85, width: 3.6 } },
     place: { family: CORMORANT, weight: 600, italic: true, size: 14.5, colour: [44, 36, 28], alpha: 1, halo: { colour: [255, 251, 240], alpha: 0.8, width: 3.2 } },
     system: { family: CORMORANT, weight: 600, size: 14.5, colour: [26, 20, 14], alpha: 1, halo: { colour: [255, 251, 240], alpha: 0.82, width: 3.2 } },

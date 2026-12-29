@@ -37,7 +37,8 @@ const LUMINOUS: MapDesign = {
     power: [{ lay: `
   float in_ = within(p), q = max(p, 0.0), edge = line(p, 0.6, 1.3);
   vec3 lit = mix(own, vec3(1.0), 0.42), light = own * in_ * (0.05 + 0.20 * exp(-q / 9.0) + 0.16 * exp(-q / 42.0)) + own * 0.62 * exp(-p * p / 15.0);
-  return vec4(light * (1.0 - edge) + lit * edge, max(0.06 * in_, edge));` }],
+  // (the glow lies over what is beneath as far as it is strong: beside a bright middle it stays the power's own colour)
+  return vec4(light * (1.0 - edge) + lit * edge, max(max(0.06 * in_, 0.85 * max(max(light.r, light.g), light.b)), edge));` }],
   },
   rings: { colour: [150, 180, 230], faint: 0.13, strong: 0.27, width: 1 },
   lanes: { colour: (own) => (own ? blend([255, 226, 170], blend(own, WHITE, 0.45), 0.35) : [255, 226, 170]), strokes: [{ width: 7, alpha: 0.1 }, { width: 3.4, alpha: 0.24 }, { width: 1.5, alpha: 0.95 }] },
@@ -111,7 +112,8 @@ const ATLAS: MapDesign = {
 const PHOTOGRAPH: MapDesign = {
   id: 'photograph', name: 'Photograph', hint: 'The galaxy itself, seen from straight above.', sky: [2, 3, 7], own: true,
   ground: {
-    galaxy: 'vec3 l = face(at); return pow(l, vec3(1.0 / 2.2)) * 0.92;',
+    // (as the 3D view lays the same picture: light over the sky's colour)
+    galaxy: 'vec3 l = face(at), s = mix(12.92 * l, 1.055 * pow(max(l, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, l)); return 1.0 - (1.0 - s) * (1.0 - uSky);',
     power: [{ lay: `
   float in_ = within(p), q = max(p, 0.0), edge = line(p, 0.6, 1.2);
   vec3 lit = mix(own, vec3(1.0), 0.5), l = (own * (0.12 * in_ + 0.22 * in_ * exp(-q / 14.0) + 0.42 * exp(-p * p / 26.0))) * (1.0 - edge) + lit * edge;

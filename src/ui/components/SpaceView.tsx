@@ -242,7 +242,7 @@ export function SpaceView() {
     const mapFrame = map && map.draw(ctx, view, {
       galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly, free: bare || quiet ? undefined : { left: 32, right: 116 },
       content: { radius: scene.radius, stars: cat!.stars, arms: scene.armNames ?? [], holdings: holdings ?? new Map(), lanes: mapLanes, title: space?.name ?? '', date: fmt(time) },
-    }, volumeOk ? () => renderer.current.render(ctx, view, null, { grid: false, dropLines: false, transparent: false, live: true, names: 'none', look, volume: { galaxy: galaxy!, look: appearanceOf(galaxy!.appearance), first: () => firstSight(galaxy!) } }) : undefined);
+    }, volumeOk ? { sky: (look ?? DEFAULT_SKY).background, draw: () => { renderer.current.render(ctx, view, null, { grid: false, dropLines: false, transparent: false, live: true, names: 'none', look, volume: { galaxy: galaxy!, look: appearanceOf(galaxy!.appearance), first: () => firstSight(galaxy!) } }); return !renderer.current.lastVolume?.done; } } : undefined);
     if (map) { const r = renderer.current; r.lastStars = map.painter.lastStars; r.lastNames = map.painter.lastNames; r.lastArms = []; if (!volumeOk) r.lastVolume = null; }
     else renderer.current.render(ctx, view, cat, {
       transparent: !!shot?.transparent, grid: !scene.row && (shot ? shot.graticule : true), dropLines: scene.dropLines !== false, row: scene.row, live: true,

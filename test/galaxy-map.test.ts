@@ -23,7 +23,9 @@ import { DESIGNS, designOf } from '../src/space/galaxy-map-designs.ts';
 import { armsIn, DISC, flatGalaxy, levelsOf } from '../src/space/galaxy-map-flat.ts';
 import { laneCurves, laneLines, powersOf, ringStep, upTo, type LaneCurve, type MapLane } from '../src/space/galaxy-map-draw.ts';
 import { LAYER_NAMES, measured, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
+import type { MapWindow } from '../src/space/galaxy-map-ground.ts';
 import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
+import { comesInSight, covers, laidIn } from '../src/space/galaxy-map-plate.ts';
 import { FRAME, scaleLength, sheetOf, squares } from '../src/space/galaxy-map-sheet.ts';
 import { SHIPPED } from '../src/space/galaxy-map-source.ts';
 import { drawsMaps, groundsNow, windowOf } from '../src/space/galaxy-map-view.ts';
@@ -253,6 +255,18 @@ test('the window the card draws is the view\'s: moved, near or far, turned', () 
     const v = makeSpaceView({ lon: -60, lat: 28, projection: 'equirectangular', ...camera } as never, 1000, 700, R, true), w = windowOf(v, 2000, 1400); assert.equal(w.size, 2, 'a sharp screen has two of its pixels for one of a design'); assert.equal(windowOf(v, 1000, 700, 0.5).size, 0.5);
     for (const [x, y] of [[0, 0], [20000, -5000], [-7000, 31000]]) { const dx = (x - w.at[0]) / w.ly, dy = (y - w.at[1]) / w.ly, sx = dx * Math.cos(w.turn) + dy * Math.sin(w.turn) + 1000, sy = 700 - (dy * Math.cos(w.turn) - dx * Math.sin(w.turn)), [px, py] = v.project([x, y, 0])!; assert.ok(Math.hypot(sx - 2 * px, sy - 2 * py) < 1e-6, `${[sx, sy]} for ${[2 * px, 2 * py]}`); }
   }
+});
+
+test('a ground kept as a picture: moved, nearer or turned, every place lies where the map has it; a shift uncovers each new pixel once', () => {
+  const a = { width: 1000, height: 700, at: [9000, -4000], ly: 40, turn: 0.4, size: 1 } as const, on = (w: MapWindow, x: number, y: number): [number, number] => { const dx = (x - w.at[0]) / w.ly, dy = (y - w.at[1]) / w.ly, c = Math.cos(w.turn), s = Math.sin(w.turn); return [w.width / 2 + dx * c + dy * s, w.height / 2 + dx * s - dy * c]; };
+  for (const b of [a, { ...a, at: [9400, -3700] }, { ...a, ly: 22, at: [7000, -5000] }, { ...a, turn: -0.9 }, { ...a, width: 500, height: 900, ly: 71 }] as MapWindow[]) {
+    const m = laidIn(a, b); for (const [x, y] of [[0, 0], [12000, -9000], [-3000, 8000]]) { const [p, q] = on(a, x, y), [r, s] = on(b, x, y), u = p - 500, v = q - 350; assert.ok(Math.hypot(m[0] * u + m[2] * v + m[4] - r, m[1] * u + m[3] * v + m[5] - s) < 1e-6); }
+  }
+  for (const [dx, dy] of [[0, 0], [30, 0], [0, -12], [-45, 18], [7, 9], [-2000, 5], [3, 60]]) {
+    const W = 100, H = 60, seen = new Uint8Array(W * H); for (const [l, t, w, h] of comesInSight(dx, dy, W, H)) for (let y = t; y < t + h; y++) for (let x = l; x < l + w; x++) seen[y * W + x]++;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) assert.equal(seen[y * W + x], x >= dx && x < W + dx && y >= dy && y < H + dy ? 0 : 1, `${[x, y]} after ${[dx, dy]}`);
+  }
+  assert.ok(covers(a, a) && covers(a, { ...a, ly: 20 }) && covers(a, { ...a, ly: 20, turn: 1.4 })); for (const w of [{ ...a, ly: 41 }, { ...a, at: [9100, -4000] }, { ...a, turn: 0.45 }] as MapWindow[]) assert.ok(!covers(a, w));
 });
 
 // ---- the view, the design, the layers

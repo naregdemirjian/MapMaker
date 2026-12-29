@@ -4,8 +4,8 @@
 // map's view keeps it at speed: galaxy-map-view.ts.
 import { LAYERS, type MapLayers } from './galaxy-map-layers.ts';
 
-/** The window a map is seen through: `width` by `height` pixels, `at` (light-years) in its middle, `ly` light-years a pixel, turned by `turn` (radians, as the camera's); how many of its pixels one of a design's is, in which its lines are measured (`size`: 1 as on a plain screen, 2 on a sharp one). */
-export interface MapWindow { width: number; height: number; at: readonly [number, number]; ly: number; turn: number; size: number }
+/** The window a map is seen through: `width` by `height` pixels, `at` (light-years) in its middle, `ly` light-years a pixel, turned by `turn` (radians, as the camera's); how many of its pixels one of a design's is, in which its lines are measured (`size`: 1 as on a plain screen, 2 on a sharp one). `sheet`: how the sheet is turned, where the window is drawn turned against it. */
+export interface MapWindow { width: number; height: number; at: readonly [number, number]; ly: number; turn: number; size: number; sheet?: number }
 /** A power's ground: its colour (0 to 1); how far each cell lies inside its border (in units of `by` light-years; less than 0: outside), the lower row first; `x`, `y`: where the first cell lies, `step`: from one cell to the next (light-years). */
 export interface PowerField { colour: readonly [number, number, number]; nx: number; ny: number; x: number; y: number; step: number; inside: Float32Array; by: number }
 /** What a design writes for the card (GLSL). `galaxy`: the body of `vec3 paint(vec2 at, float px)`: its colour (0 to 1, as shown) where `at` is, `px` light-years a pixel of the design's. `power`: the bodies of `vec4 lay(float p, vec3 own)`, one after the other: what a power's ground lays there, `p` of those pixels inside its border, `own` its colour; the opacity is laid in already, so that light may be added by leaving it out; `place`: where that is (light-years). `times`: it is multiplied with what is below. `made`: what is worked out for a galaxy once (`MadeStep`); `paint` looks at the last of it by `made(at)`. `clear`: `paint` gives four numbers, its opacity laid in already: the paper beneath is seen through it. `helps`: functions that both may use. */
@@ -27,7 +27,7 @@ vec4 smooth4(sampler2D t, vec2 uv, float lod) {
 }`;
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform vec2 uSize; uniform vec2 uAt; uniform vec2 uTurn; uniform float uLy, uOne; uniform vec2 uOff;
+uniform vec2 uSize; uniform vec2 uAt; uniform vec2 uTurn, uSheet; uniform float uLy, uOne; uniform vec2 uOff;
 out vec4 shown;
 vec2 here() { vec2 q = (gl_FragCoord.xy + uOff - 0.5 * uSize) * uLy; return uAt + vec2(q.x * uTurn.x - q.y * uTurn.y, q.y * uTurn.x + q.x * uTurn.y); }
 ${SMOOTH}`;
@@ -40,7 +40,7 @@ const MEANT = 65231.57;
 /** What a design's galaxy is painted with. All in the galaxy's own measure (`uNorm`): 1 is much of it, for this galaxy. x: old light, y: young light, z: dust, w: glowing gas. */
 const GALAXY = `${HEAD}${TOLD}
 #define MEANT ${MEANT.toFixed(2)}
-uniform sampler2D uFine, uNear, uWide, uFar, uFace; uniform float uHalf, uCell, uFaceHalf; uniform vec4 uNorm; uniform float uRadius;
+uniform sampler2D uFine, uNear, uWide, uFar, uFace; uniform float uHalf, uCell, uFaceHalf; uniform vec4 uNorm; uniform float uRadius; uniform vec3 uSky;
 vec2 spot(vec2 at) { return vec2(0.5 + at.x / (2.0 * uHalf), 0.5 - at.y / (2.0 * uHalf)); }
 /** The layers as fine as they are (or as the pixel is). */
 vec4 fine(vec2 at) { float l = clamp(log2(uLy / uCell), 0.0, 6.0), i = floor(l); vec2 s = spot(at); vec4 a = smooth4(uFine, s, i); if (l > i) a = mix(a, smooth4(uFine, s, i + 1.0), l - i); return told(a) / uNorm; }
@@ -88,6 +88,8 @@ const CALM = [{ n: 1024, ly: 250 }, { n: 512, ly: 800 }, { n: 256, ly: 2600 }] a
 
 export class MapGround {
   readonly canvas: OffscreenCanvas; private gl: WebGL2RenderingContext;
+  /** Whether it is no card at all: the processor draws in its place. */
+  readonly soft: boolean;
   private programs = new Map<string, Prog>(); private none: WebGLVertexArrayObject | null = null;
   private fine: { key: string; tex: WebGLTexture; n: number; half: number; norm: readonly number[]; radius: number } | null = null; private calm: Soft[] = [];
   private face: { key: unknown; tex: WebGLTexture; half: number } | null = null;
@@ -104,6 +106,7 @@ export class MapGround {
     const gl = this.canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (!gl || !gl.getExtension('EXT_color_buffer_float')) throw new Error('No graphics card for the map');
     this.gl = gl; this.none = gl.createVertexArray(); this.beside = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+    const info = gl.getExtension('WEBGL_debug_renderer_info'); this.soft = /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? ''));
     if (gone) this.canvas.addEventListener('webglcontextlost', gone);
   }
   /** Whether the card has let go of everything (another is to be made). */
@@ -191,18 +194,18 @@ export class MapGround {
 
   /** How long a million pixels of a paint take here, with the galaxy or without it (ms; null: not known yet). */
   pace(paint: GroundPaint, galaxy: boolean): number | null { const p = this.paces.get(paint)?.[galaxy ? 1 : 0]; return p?.took.length ? Math.min(...p.took) : null; }
-  /** Draws the ground for a window (`part`: only this box of it, for a picture made in pieces: its lower left corner and size, pixels from the lower left). What is returned is its own canvas, good until the next. */
-  draw(w: MapWindow, o: GroundAsked, powers: readonly PowerField[], part?: readonly [number, number, number, number]): OffscreenCanvas {
-    const gl = this.gl, [ox, oy, pw, ph] = part ?? [0, 0, w.width, w.height], c = this.canvas, { paint } = o, of = [paint, o.galaxy, o.sky, this.fine, this.face?.key, ox, oy, pw, ph, w.width, w.height, w.at[0], w.at[1], w.ly, w.turn, w.size, ...powers.flatMap((p) => [p.inside, ...p.colour])], was = this.shows;
+  /** Draws the ground for a window (`part`: only this box of it, for a picture made in pieces: its lower left corner and size, pixels from the lower left; `room`: the canvas is so large, the box in its lower left corner, for many small ones one after the other: another measure each time costs more than they do). What is returned is its own canvas, good until the next. */
+  draw(w: MapWindow, o: GroundAsked, powers: readonly PowerField[], part?: readonly [number, number, number, number], room?: readonly [number, number]): OffscreenCanvas {
+    const gl = this.gl, [ox, oy, pw, ph] = part ?? [0, 0, w.width, w.height], c = this.canvas, [cw, ch] = room ?? [pw, ph], { paint } = o, of = [paint, o.galaxy, o.sky, this.fine, this.face?.key, ox, oy, pw, ph, cw, ch, w.width, w.height, w.at[0], w.at[1], w.ly, w.turn, w.size, w.sheet, ...powers.flatMap((p) => [p.inside, ...p.colour])], was = this.shows;
     if (was && was.of.length === of.length && was.of.every((v, i) => v === of[i])) return c;
-    this.shows = { w, o, of }; if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+    this.shows = { w, o, of }; if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     // (the first two of a kind are timed, and now and then two more: read back, or the card would only have been asked)
     let known = this.paces.get(paint); if (!known) this.paces.set(paint, known = [{ n: 0, took: [] }, { n: 0, took: [] }]); const kind = known[o.galaxy ? 1 : 0], timed = pw * ph > 2e5 && kind.n++ % 24 < 2, from = performance.now();
-    const cos = Math.cos(w.turn), sin = Math.sin(w.turn);
-    const window = (g: Prog): void => { gl.useProgram(g.p); this.set(g, 'uSize', [w.width, w.height]); this.set(g, 'uAt', w.at); this.set(g, 'uTurn', [cos, sin]); this.set(g, 'uLy', w.ly); this.set(g, 'uOne', w.size); this.set(g, 'uOff', [ox, oy]); };
+    const cos = Math.cos(w.turn), sin = Math.sin(w.turn), sheet = w.sheet ?? w.turn;
+    const window = (g: Prog): void => { gl.useProgram(g.p); this.set(g, 'uSize', [w.width, w.height]); this.set(g, 'uAt', w.at); this.set(g, 'uTurn', [cos, sin]); this.set(g, 'uSheet', [Math.cos(sheet), Math.sin(sheet)]); this.set(g, 'uLy', w.ly); this.set(g, 'uOne', w.size); this.set(g, 'uOff', [ox, oy]); };
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.bindVertexArray(this.none); gl.disable(gl.BLEND);
     if (o.galaxy) {
-      const g = this.program(galaxyOf(paint)); window(g); this.set(g, 'uBox', [-1, -1, 1, 1]); this.galaxy(g); const own = paint.made && this.worked.get(paint.made); if (own?.done) this.look(g, 'uMade', own.steps[0].tex, 5);
+      const g = this.program(galaxyOf(paint)); window(g); this.set(g, 'uBox', [-1, -1, 1, 1]); this.set(g, 'uSky', (o.sky ?? [0, 0, 0]).map((v) => v / 255)); this.galaxy(g); const own = paint.made && this.worked.get(paint.made); if (own?.done) this.look(g, 'uMade', own.steps[0].tex, 5);
       if (this.face) { this.look(g, 'uFace', this.face.tex, 4); this.set(g, 'uFaceHalf', this.face.half); }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     } else { const [r, g, b] = o.sky ?? [0, 0, 0]; gl.clearColor(r / 255, g / 255, b / 255, o.sky ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); }

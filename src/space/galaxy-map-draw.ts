@@ -26,8 +26,8 @@ export interface MapContent {
   flat?: FlatGalaxy | null;
 }
 export interface MapPower { id: string; name: string; colour: Rgb; held: number; capital: number }
-/** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the powers' and the capitals' names alone, as far as they have room, and no sheet; `free`: what a sheet keeps free at its foot. */
-export interface MapDrawn { selected: number | null; size?: number; few?: boolean; free?: SheetBox['free'] }
+/** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the powers' and the capitals' names alone, as far as they have room, and no sheet; `bare`: not even those; `free`: what a sheet keeps free at its foot. */
+export interface MapDrawn { selected: number | null; size?: number; few?: boolean; bare?: boolean; free?: SheetBox['free'] }
 
 /** The powers that hold anything, the greatest first; the capital: the system each has held longest (of several from one date, the first it was given). */
 export function powersOf(holdings: ReadonlyMap<number, Holding>): MapPower[] {
@@ -118,7 +118,7 @@ const writtenOf = (d: MapDesign, n: { kind: 'capital' | 'place' | 'system'; stop
 export class GalaxyMapPainter {
   /** What was drawn last: the systems and places (for the pointer), and the names written (for the tests). */
   lastStars: DrawnStar[] = []; lastNames: string[] = []; lastPowers: MapPower[] = [];
-  private laid = new Map<string, Names>(); private widths = new Map<string, number>(); private lanesKept: { key: string; of: readonly Star[]; curves: Array<LaneCurve | null>; points: number[][]; lines: { ends: string; tints: number; of: LaneLine[] } | null } | null = null;
+  private laid = new Map<string, Names>(); private widths = new Map<string, number>(); private letters = ''; private lanesKept: { key: string; of: readonly Star[]; curves: Array<LaneCurve | null>; points: number[][]; lines: { ends: string; tints: number; of: LaneLine[] } | null } | null = null;
   private ids = new WeakMap<object, number>(); private count = 0;
   private id(o: object | null): number { if (!o) return 0; let n = this.ids.get(o); if (!n) this.ids.set(o, n = ++this.count); return n; }
 
@@ -148,7 +148,7 @@ export class GalaxyMapPainter {
     const dot = design.dots.r * k * grow, sized = Math.min(1.35, 0.85 + 0.15 * grow);
     for (const [r, , s] of order) signs.push({ id: s.id, name: s.name, kind: r === 0 ? 'capital' : r === 1 ? 'place' : 'system', x: s.x, y: s.y, r: r === 0 ? design.capital.r * sized : r === 1 ? design.places.r * sized : r === 2 && kind ? (ends.has(s.id) ? kind.end : kind.stop) * wideOf(grow) : (design.dots.r * grow * (r === 2 ? 1.5 : 1)), stop: r === 2, end: r === 2 && ends.has(s.id), first: s.kind === 'our star' || s.kind === 'home system' });
     // (a very small map has neither the capitals' names nor the other systems: they would be dust on it)
-    const tiny = !!o.few && Math.min(W, H) < 360, named = o.few ? signs.filter((s) => s.kind === 'capital').map((s) => (tiny ? { ...s, name: '' } : s)) : signs, names = this.names(ctx, design, c, named, S, turn, k, `${[...capitals].join()}|${laneKey}|${o.few ? (tiny ? 'tiny' : 'few') : ''}`, o.few);
+    const tiny = !!o.few && Math.min(W, H) < 360, named = o.few ? signs.filter((s) => s.kind === 'capital').map((s) => (tiny ? { ...s, name: '' } : s)) : signs, names: Names = o.bare ? { scale: S, turn, bent: [], beside: [], rings: [] } : this.names(ctx, design, c, named, S, turn, k, `${[...capitals].join()}|${laneKey}|${o.few ? (tiny ? 'tiny' : 'few') : ''}`, o.few);
     const said = new Map(names.beside.map((n) => [n.id, n]));
 
     this.lastStars = []; this.lastNames = [];
@@ -221,7 +221,9 @@ export class GalaxyMapPainter {
   /** The names' places at (about) this nearness: kept, so that nothing is laid out again while the map is moved. */
   private names(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, design: MapDesign, c: MapContent, signs: Sign[], S: number, turn: number, k: number, more: string, few = false): Names {
     const scale = 2 ** (Math.round(Math.log2(S) * 6) / 6), way = (Math.round(turn / (Math.PI / 36)) * Math.PI) / 36, step = ringsOf(design, scale, c.radius, k), powers = powersNamed(c.holdings);
-    const key = [design.id, scale, way, k, this.id(c.stars), this.id(c.arms), this.id(c.grounds), more, powers.map((p) => `${p.id}:${p.name}`).join(), typeof document !== 'undefined' && document.fonts ? document.fonts.size + document.fonts.status : ''].join('|'), kept = this.laid.get(key);
+    // (what was measured before all letters were there is measured again)
+    const letters = typeof document !== 'undefined' && document.fonts ? `${document.fonts.size}${document.fonts.status}` : ''; if (letters !== this.letters) { this.letters = letters; this.widths.clear(); this.laid.clear(); }
+    const key = [design.id, scale, way, k, this.id(c.stars), this.id(c.arms), this.id(c.grounds), more, powers.map((p) => `${p.id}:${p.name}`).join()].join('|'), kept = this.laid.get(key);
     if (kept) { this.laid.delete(key); this.laid.set(key, kept); return kept; }
     const measure = (text: string, font: string): number => { const q = `${font}|${text}`; let w = this.widths.get(q); if (w === undefined) { ctx.save(); ctx.font = font; w = ctx.measureText(text).width; ctx.restore(); if (this.widths.size > 2e4) this.widths.clear(); this.widths.set(q, w); } return w; };
     const made = layNames({ scale, turn: way, radius: c.radius, size: k, signs, powers, grounds: c.grounds, arms: few ? [] : c.arms.flatMap((a) => (a.path && a.path.length > 2 ? [{ name: a.name, path: a.path }] : [])), lanes: this.lanesKept?.points ?? [], ring: few || design.rings.bare ? null : { step, count: design.rings.to ? Math.ceil((design.rings.to * c.radius) / step - 1e-6) - 1 : Math.floor((1.2 * c.radius) / step + 1e-6) }, taken: few ? undefined : design.taken?.({ scale, turn: way, size: k, radius: c.radius }), few, armsFirst: !!design.flat, letters: design.letters, lane: design.lanes.room, measure });
