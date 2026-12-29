@@ -62,6 +62,7 @@ const SIGN_LOOK: SignLook = { own: [96, 124, 176], other: [226, 234, 247], groun
 export const SCHEMATIC: MapDesign = {
   id: 'schematic', name: 'Schematic', hint: 'The galaxy as a diagram: its arms as clean ribbons, its bar and middle as flat shapes.', sky: SKY, sheet, flat,
   ground: {
+    reach: { in: 3, parts: 4 },
     power: [{ lay: `
   float edge = line(p, 0.0, mix(1.0, 2.0, alone)) * mix(0.5, 1.0, alone), fill = 0.27 * within(p); return vec4(own * fill * (1.0 - edge) + mix(own, vec3(1.0), 0.3) * edge, fill * (1.0 - edge) + edge);` }],
     parts: `

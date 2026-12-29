@@ -99,7 +99,7 @@ const SIGN_LOOK: SignLook = { own: [70, 132, 140], other: [212, 246, 242], groun
 export const COMMAND: MapDesign = {
   id: 'command', name: 'Command table', hint: 'A lit display: the galaxy in glowing lines, sectors with codes, the powers hatched.', sky: DARK, pane, marks: grid, small: codes, sheet,
   ground: {
-    made: LAND,
+    made: LAND, reach: { out: 31, in: 286, parts: 52 },
     galaxy: `
   // (smoothed a little, so that no line breaks up into crumbs)
   float h = smooth4(uMade, spot(at), 2.0).x, g = max(slope(h) * uOne, 1e-7), near_ = clamp(1.2 + 0.62 * log2(117.0 / px), 0.0, 7.0), step_ = 0.32 * exp2(-floor(near_)), some = smoothstep(0.05, 0.15, h);

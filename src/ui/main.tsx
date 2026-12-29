@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { moveableWindows } from './window-drag.ts';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow, MILKY_WAY_FACE } from '../space/galaxy-pictures.ts';
+import { mapMoves } from '../space/galaxy-map-view.ts';
 import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf, faceShot } from '../space/galaxy-volume.ts';
 import { runGalaxyCardTest } from '../space/galaxy-card-test.ts';
 import { galaxyLens, type Look6On, newMilkyWay, setLook6 } from '../space/galaxy6-view-on.ts';
@@ -122,6 +123,8 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   resetJobs,
   /** The Galaxy Studio's draft for the tests (D491): 'quick', 'low' (the 3D at low detail, as on a graphics card) or null (by the card). */
   setDesignDraft,
+  /** (D3056) Whether the borders of a galaxy's 2D map are on their way from one date to another. */
+  mapMoves() { return { ...mapMoves }; },
   galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false, finalBusy: v.finalBusy } : null; },
   /**
    * A galaxy drawn at once by the graphics card (its `still`, as exports draw it) in a view, `w` by `h`, with the default

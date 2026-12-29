@@ -112,7 +112,7 @@ function swords(o: Between): void {
 export const ANTIQUE: MapDesign = {
   id: 'antique', name: 'Antique chart', hint: 'Parchment, the stars engraved as fine dots, watercolour along the borders.', paper: true, sky: PAPER, sheetOf: parchment, marks, taken, sheet,
   ground: {
-    clear: true, helps: HELPS,
+    clear: true, helps: HELPS, reach: { in: 54, parts: 84 },
     galaxy: `
   vec4 f = fine(at), a = near(at), b = wide(at), c = far(at); float mid = smoothstep(1.2, 4.2, b.x), close = smoothstep(60.0, 12.0, px), whole = smoothstep(36.0, 105.0, px);
   float arms = mix(0.25, 0.55, close) * f.y + mix(0.50, 0.33, close) * a.y + mix(0.25, 0.12, close) * b.y, dust = 1.0 - exp(-0.85 * (mix(0.35, 0.7, close) * f.z + mix(0.65, 0.3, close) * a.z));

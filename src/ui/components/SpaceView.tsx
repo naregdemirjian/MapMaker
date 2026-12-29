@@ -245,7 +245,7 @@ export function SpaceView() {
     // (D3041) The 2D map: its own drawing, the galaxy itself beneath it where its design shows it as it looks.
     const map = design && galaxy && cat ? mapView.current : null;
     const mapFrame = map && map.draw(ctx, view, {
-      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, more: { set: look?.galaxyMap?.borders, stands: stands?.stands, ties: stands?.ties }, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly, free: bare || quiet ? undefined : { left: 32, right: 116 },
+      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, more: { set: look?.galaxyMap?.borders, stands: stands?.stands, ties: stands?.ties }, when: lookOnly ? undefined : time.day + time.ms / 864e5, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly, free: bare || quiet ? undefined : { left: 32, right: 116 },
       content: { radius: scene.radius, stars: cat!.stars, arms: scene.armNames ?? [], holdings: stands?.holdings ?? new Map(), stands: stands?.stands, named: stands?.named, lanes: mapLanes, title: space?.name ?? '', date: fmt(time) },
     }, volumeOk ? { sky: (look ?? DEFAULT_SKY).background, draw: () => { renderer.current.render(ctx, view, null, { grid: false, dropLines: false, transparent: false, live: true, names: 'none', look, volume: { galaxy: galaxy!, look: appearanceOf(galaxy!.appearance), first: () => firstSight(galaxy!) } }); return !renderer.current.lastVolume?.done; } } : undefined);
     if (map) { const r = renderer.current; r.lastStars = map.painter.lastStars; r.lastNames = map.painter.lastNames; r.lastArms = []; if (!volumeOk) r.lastVolume = null; }
@@ -268,7 +268,9 @@ export function SpaceView() {
     // ((D3011) `later`: nothing new for so long (ms), while a galaxy at rest is made: the page's own drawing would only slow that.)
     // ((D3030) And then only if there is something new, or the line at the foot is due.)
     const ask = (): void => { const due = coming === null && !!comingFrom.current && performance.now() - comingFrom.current >= 1000, ms = due ? 0 : galaxyVolume()?.waits() ?? 0; if (ms) laterAsked.current = window.setTimeout(ask, ms); else force((n) => n + 1); };
-    if (lv && !lv.done && lv.later) laterAsked.current = window.setTimeout(ask, lv.later);
+    // (D3056: borders on their way are drawn in every frame of the screen; while the date is played each has its own drawing already)
+    if (mapFrame?.later === 0) { if (!s.timePlaying) soon(); }
+    else if (lv && !lv.done && lv.later) laterAsked.current = window.setTimeout(ask, lv.later);
     else if (lv && !lv.done) soon();
     else if (mapFrame && mapFrame.later !== null) laterAsked.current = window.setTimeout(() => force((n) => n + 1), mapFrame.later);
     // The box being drawn with the Star systems tool.

@@ -19,8 +19,8 @@ export interface PartSystem { x: number; y: number; power: string; by?: string; 
 
 /** So far off that it is nowhere near (units). */
 const FAR = 256;
-const gridOf = (w: Win, h: number): Grid => ({ x0: w.i0 * h, y0: w.j0 * h, h, nx: w.nx, ny: w.ny });
-const spanOf = (all: readonly Win[]): Win => { const i0 = Math.min(...all.map((w) => w.i0)), j0 = Math.min(...all.map((w) => w.j0)); return { i0, j0, nx: Math.max(...all.map((w) => w.i0 + w.nx)) - i0, ny: Math.max(...all.map((w) => w.j0 + w.ny)) - j0 }; };
+export const gridOf = (w: Win, h: number): Grid => ({ x0: w.i0 * h, y0: w.j0 * h, h, nx: w.nx, ny: w.ny });
+export const spanOf = (all: readonly Win[]): Win => { const i0 = Math.min(...all.map((w) => w.i0)), j0 = Math.min(...all.map((w) => w.j0)); return { i0, j0, nx: Math.max(...all.map((w) => w.i0 + w.nx)) - i0, ny: Math.max(...all.map((w) => w.j0 + w.ny)) - j0 }; };
 /** A field over another window (where it has no cells: as far outside as can be). */
 export function over(win: Win, from: Win, f: Float32Array, none = -FAR): Float32Array {
   const out = new Float32Array(win.nx * win.ny).fill(none), i0 = Math.max(0, from.i0 - win.i0), i1 = Math.min(win.nx, from.i0 + from.nx - win.i0); if (i1 <= i0) return out;
@@ -32,17 +32,29 @@ export function regrid(t: Ground, from: number, to: number): Ground {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const u = (i + i0) * by - win.i0, v = (j + j0) * by - win.j0, a = Math.min(win.nx - 2, Math.floor(u)), b = Math.min(win.ny - 2, Math.floor(v)), p = u - a, q = v - b, k = b * win.nx + a; out[j * nx + i] = (field[k] * (1 - p) + field[k + 1] * p) * (1 - q) + (field[k + win.nx] * (1 - p) + field[k + win.nx + 1] * p) * q; }
   return { id: t.id, win: { i0, j0, nx, ny }, field: out };
 }
+/** The pieces a window's cells fall into where `is` holds: each cell's piece (-1: none), how many cells each has, whether it goes to the window's edge. */
+export function pieces(win: Win, is: (k: number) => boolean): { of: Int32Array; size: number[]; open: boolean[] } {
+  const { nx, ny } = win, of = new Int32Array(nx * ny).fill(-1), size: number[] = [], open: boolean[] = [], todo: number[] = [];
+  for (let first = 0; first < of.length; first++) {
+    if (of[first] >= 0 || !is(first)) continue; const id = size.length; size.push(0); open.push(false); of[first] = id; todo.push(first);
+    while (todo.length) {
+      const k = todo.pop()!, i = k % nx, j = (k - i) / nx; size[id]++; if (!i || !j || i === nx - 1 || j === ny - 1) open[id] = true;
+      for (const [q, there] of [[k - 1, i > 0], [k + 1, i < nx - 1], [k - nx, j > 0], [k + nx, j < ny - 1]] as const) if (there && of[q] < 0 && is(q)) { of[q] = id; todo.push(q); }
+    }
+  }
+  return { of, size, open };
+}
 /** Each of the first's cells changed by the second's. */
 const each = (a: Float32Array, b: Float32Array, f: (x: number, y: number) => number): Float32Array => { for (let k = 0; k < a.length; k++) a[k] = f(a[k], b[k]); return a; };
 const less = (a: Float32Array, b: Float32Array): Float32Array => { for (let k = 0; k < a.length; k++) if (b[k] < a[k]) a[k] = b[k]; return a; };
 const more = (a: Float32Array, b: Float32Array): Float32Array => { for (let k = 0; k < a.length; k++) if (b[k] > a[k]) a[k] = b[k]; return a; };
 const turned = (a: Float32Array, by = 0): Float32Array => a.map((v) => -v - by);
 /** A field's corners taken off (each cell the mean of itself and its neighbours, lightly, so many times). */
-function eased(f: Float32Array, { nx, ny }: Win, times: number): Float32Array {
+export function eased(f: Float32Array, { nx, ny }: Win, times: number): Float32Array {
   let a = f; for (let n = 0; n < times; n++) { const b = new Float32Array(a.length), c = new Float32Array(a.length); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; b[k] = 0.5 * a[k] + 0.25 * (a[i ? k - 1 : k] + a[i < nx - 1 ? k + 1 : k]); } for (let k = 0; k < c.length; k++) c[k] = 0.5 * b[k] + 0.25 * (b[k >= nx ? k - nx : k] + b[k < c.length - nx ? k + nx : k]); a = c; } return a;
 }
 /** How far each cell lies inside an outline (outside: less than 0), told as far as `BAND` cells from it; beyond that it is all as far. */
-const BAND = 12;
+export const BAND = 12;
 function depths(win: Win, h: number, rings: Ring[], inside: (k: number) => boolean): Float32Array {
   const { nx, ny, i0, j0 } = win, d = new Float32Array(nx * ny).fill(BAND * BAND), s = ringSegments(rings);
   for (let q = 0; q < s.length; q += 4) {
@@ -84,7 +96,7 @@ function meeting(win: Win, h: number, a: Float32Array, b: Float32Array, wide: nu
   const g = gridOf(win, h), near = more(a.slice(), b), out: Float64Array[] = [], at = (x: number, y: number): number => { const u = x / h - win.i0, v = y / h - win.j0, i = Math.min(win.nx - 2, Math.max(0, Math.floor(u))), j = Math.min(win.ny - 2, Math.max(0, Math.floor(v))), p = u - i, q = v - j, k = j * win.nx + i; return (near[k] * (1 - p) + near[k + 1] * p) * (1 - q) + (near[k + win.nx] * (1 - p) + near[k + win.nx + 1] * p) * q; };
   for (const r of contour(g, each(a.slice(), b, (x, y) => x - y))) {
     // (a place where the strip is a little wider breaks no line; but its ends are where it begins to be)
-    const n = r.length / 2, off = Array.from({ length: n }, (_, i) => -at(r[2 * i], r[2 * i + 1]) - wide / 2), ok = off.map((v) => v < 1.25 * h), first = ok.indexOf(false), ways: number[][] = [], end = (way: number[]): number[] => { let l = 0, m = way.length; while (l < m && off[way[l]] > 0.3 * h) l++; while (m > l && off[way[m - 1]] > 0.3 * h) m--; return way.slice(l, m); };
+    const n = r.length / 2, edge = (v: number, from: number, many: number): boolean => { const q = v / h - from; return q < 1.01 || q > many - 2.01; }, off = Array.from({ length: n }, (_, i) => (edge(r[2 * i], win.i0, win.nx) || edge(r[2 * i + 1], win.j0, win.ny) ? FAR : -at(r[2 * i], r[2 * i + 1]) - wide / 2)), ok = off.map((v) => v < 1.25 * h), first = ok.indexOf(false), ways: number[][] = [], end = (way: number[]): number[] => { let l = 0, m = way.length; while (l < m && off[way[l]] > 0.3 * h) l++; while (m > l && off[way[m - 1]] > 0.3 * h) m--; return way.slice(l, m); };
     if (first < 0) ways.push([...Array(n + 1).keys()].map((i) => i % n)); else { let way: number[] = []; for (let q = 1; q <= n; q++) { const i = (first + q) % n; if (ok[i]) way.push(i); else { way = end(way); if (way.length > 2) ways.push(way); way = []; } } }
     for (const way of ways) {
       let p = Float64Array.from(way.flatMap((i) => [r[2 * i], r[2 * i + 1]])); const m = way.length, round = first < 0; let long = 0; for (let i = 1; i < m; i++) long += Math.hypot(p[2 * i] - p[2 * i - 2], p[2 * i + 1] - p[2 * i - 1]); if (long < least) continue;
@@ -92,6 +104,19 @@ function meeting(win: Win, h: number, a: Float32Array, b: Float32Array, wide: nu
     }
   }
   return out;
+}
+/** What can tell of each cell of a window how far inside it lies (`none`: what it says beyond its own). */
+export interface Told { win: Win; over(win: Win, none?: number): Float32Array }
+/** The lines between powers: where two of them meet, and how wide the strip is that they keep between them. A front runs between what each of the two holds, an occupied part with its occupier. `within`: they are looked for in this window alone. */
+export function linesBetween({ h, reach, ties, wide, ground, occupied, within }: { h: number; reach: number; ties: readonly Tie[]; wide(a: string, b: string): number; ground(id: string): Told | null; occupied: ReadonlyArray<Told & { own: string; other: string }>; within?: Win }): MapLine[] {
+  return ties.flatMap(({ kind, a, b }) => {
+    if (kind === 'alliance' || a === b) return [];
+    // (only where the windows of both reach: beyond that they are nowhere near each other)
+    const by = (id: string): Array<Told & { own: string; other: string }> => (kind === 'war' ? occupied.filter((p) => p.own === id || p.other === id) : []), span = (id: string): Win | null => { const all = [ground(id), ...by(id).filter((p) => p.other === id)].flatMap((t) => (t ? [t.win] : [])); return all.length ? spanOf(all) : null; }, p = span(a), q = span(b); if (!p || !q) return [];
+    const all = [p, q, ...(within ? [within] : [])], i0 = Math.max(...all.map((w) => w.i0)), j0 = Math.max(...all.map((w) => w.j0)), win: Win = { i0, j0, nx: Math.min(...all.map((w) => w.i0 + w.nx)) - i0, ny: Math.min(...all.map((w) => w.j0 + w.ny)) - j0 }; if (win.nx < 3 || win.ny < 3) return [];
+    const whole = (id: string): Float32Array => ground(id)?.over(win) ?? new Float32Array(win.nx * win.ny).fill(-FAR), held = (id: string): Float32Array => { const f = whole(id); for (const o of by(id)) if (o.own === id) less(f, turned(o.over(win, FAR))); else more(f, less(o.over(win), whole(o.own))); return f; };
+    const between = wide(a, b), ways = meeting(win, h, held(a), held(b), between, 0.3 * reach); return ways.length ? [{ kind, a, b, ways, wide: between }] : [];
+  });
 }
 /** Those of some powers that are all allied with each other, as large groups as there are. */
 export function alliances(ties: readonly Tie[], there: ReadonlySet<string>): string[][] {
@@ -125,14 +150,9 @@ export function partsOf({ h, grounds, systems, reach, gap, ties, strips, leaning
   }
   if (!grounds.length || !ties.length) return { parts, lines, blocs };
 
-  // ---- between two: where they meet. A front runs between what each of the two holds, an occupied part with its occupier
-  const all = spanOf(grounds.map((t) => t.win)), fields = new Map<string, Float32Array>(), whole = (id: string): Float32Array => { let f = fields.get(id); if (!f) { const t = byId.get(id); fields.set(id, f = t ? over(all, t.win, t.field) : new Float32Array(all.nx * all.ny).fill(-FAR)); } return f; };
-  const holds = new Map<string, Float32Array>(), held = (id: string): Float32Array => {
-    let f = holds.get(id); if (f) return f; f = whole(id).slice(); for (const p of parts) if (p.kind === 'occupied') { if (p.own === id) less(f, turned(over(all, p.win, p.field, FAR))); else if (p.other === id) more(f, less(over(all, p.win, p.field), whole(p.own))); } holds.set(id, f); return f;
-  };
-  for (const { kind, a, b } of ties) {
-    if (kind === 'alliance' || a === b) continue; const of = kind === 'war' ? held : whole, wide = gap(a, b), ways = meeting(all, h, of(a), of(b), wide, 0.3 * reach); if (ways.length) lines.push({ kind, a, b, ways, wide });
-  }
+  // ---- between two: where they meet
+  const told = (t: Ground): Told => ({ win: t.win, over: (win, none) => over(win, t.win, t.field, none) });
+  lines.push(...linesBetween({ h, reach, ties, wide: gap, ground: (id) => { const t = byId.get(id); return t ? told(t) : null; }, occupied: parts.filter((p) => p.kind === 'occupied').map((p) => ({ own: p.own, other: p.other, ...told({ id: '', win: p.win, field: p.field }) })) }));
   // ---- allies: one outline round them and the gaps between them
   const joined = (ids: readonly string[]): Shape & { win: Win } => {
     const wins = ids.map((id) => byId.get(id)!.win), win = spanOf(wins), f = over(win, wins[0], byId.get(ids[0])!.field); for (const id of ids.slice(1)) more(f, over(win, byId.get(id)!.win, byId.get(id)!.field)); let wide = 0; for (const a of ids) for (const b of ids) if (a !== b) wide = Math.max(wide, gap(a, b)); const by = wide / 2 + 1.5 * h, field = exact(win, h, filled(win, h, f.map((v) => v + by), (3 * reach ** 2) / h ** 2)).field.map((v) => v - by); return { win, field, rings: contour(gridOf(win, h), field) };

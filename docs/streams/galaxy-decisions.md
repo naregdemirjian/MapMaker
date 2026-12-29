@@ -3,6 +3,30 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3056 (29 December 2026): the borders move with the date (G3a)
+
+**Why.** The brief's fifth part: when the date is played or dragged a border flows from where it was to where it will be, and at rest it is exactly that date's.
+
+**What** (`galaxy-map-motion.ts`). When the date is another and its borders are too, the map goes there in nine tenths of a second (a third of that where the next change waits already). Every border leaves its old line at once and reaches the new one everywhere at the same time. Ground won apart from the rest (an outpost, a new power) swells from its own middle and those round it give way; ground lost shrinks so. Occupied, disputed and leaning stretches roll in from the power they are with; a neutral zone opens from the border between its two sides; a front runs where the borders are now. A power's name goes along letter by letter; where it would have to turn over, it goes out and comes in, as every other name does. Names, capitals and the key are those of the borders seen.
+
+**At once**, without a movement: what the user changes at a date (a system given, a control dragged, a relationship), another map, the first sight of one, and everywhere where the computer is set to show less movement.
+
+**How.** Both states are made beside the page as ever; each tells how far inside its border a place lies. What is between them is a mean of the two: so two grounds never lie on each other and the gap between them stays, at every moment, and at both ends the border is that of the date to the point (tests). At rest the picture is the same to the byte as that of a project opened at that date (browser test). The star maps let a change begin some days before its date and arrive on it; here a date at rest shows its own borders, as the brief asks, so the way there runs by the clock. A film of the 2D map (G6) can ask for the same moments by the date (`stateAt`).
+
+**Speed without a graphics card** (1,916 x 1,118; pictures a second, `kit/look.mjs` with `move` and `speed`), the whole galaxy and 52,000 light-years across; with a card it could not be measured here.
+
+| | on their way, whole | close in | date played, whole | close in |
+|---|---|---|---|---|
+| Atlas | 28 to 32 | 17 | 19 | 10 |
+| Luminous, Photograph | 27 | 18 | 18 to 20 | 11 |
+| Relief, Command, Schematic | 25 to 26 | 15 to 18 | 18 to 20 | 8 to 10 |
+| Route diagram | 30 | 19 | 22 | 11 |
+| Antique chart | 19 | 12 | 15 | 7 |
+
+It was 6 and 1 at first. What helped: the galaxy and all that stands still are kept, and only the boxes in which something looks otherwise are drawn again (the same to the pixel as a whole drawing, all eight designs); where a power lays nothing, or the same all round, one look at its cells in place of eight; the 3D galaxy's making waits.
+
+**Not done**: drawing the next moment ahead while the last is shown.
+
 ## D3055 (29 December 2026): what is between two powers, drawn where their grounds meet (G3a)
 
 **Why.** The brief's third part: a front, allies, a neutral zone, a closed or an open border.

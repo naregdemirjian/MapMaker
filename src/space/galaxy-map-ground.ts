@@ -7,14 +7,18 @@ import type { PartKind } from './galaxy-map-parts.ts';
 
 /** The window a map is seen through: `width` by `height` pixels, `at` (light-years) in its middle, `ly` light-years a pixel, turned by `turn` (radians, as the camera's); how many of its pixels one of a design's is, in which its lines are measured (`size`: 1 as on a plain screen, 2 on a sharp one). `sheet`: how the sheet is turned, where the window is drawn turned against it. */
 export interface MapWindow { width: number; height: number; at: readonly [number, number]; ly: number; turn: number; size: number; sheet?: number }
-/** A power's ground: its colour (0 to 1); how far each cell lies inside its border (in units of `by` light-years; less than 0: outside), the lower row first; `x`, `y`: where the first cell lies, `step`: from one cell to the next (light-years). (D3054) `bloc`: how far inside itself and its allies together: where that is more, its border is one towards an ally, or an open one. `part`: no ground, but what is drawn over it or beside it (galaxy-map-parts.ts): `inside` is then how far inside the part, `ground` how far inside the ground it is a part of (none: it is a shape of its own), `colour` whose that ground is, `other` whom it is with. */
-export interface PowerField { colour: readonly [number, number, number]; nx: number; ny: number; x: number; y: number; step: number; inside: Float32Array; by: number; bloc?: Float32Array; part?: { kind: PartKind; other: readonly [number, number, number]; ground?: Float32Array } }
-/** What a design writes for the card (GLSL). `galaxy`: the body of `vec3 paint(vec2 at, float px)`: its colour (0 to 1, as shown) where `at` is, `px` light-years a pixel of the design's. `power`: the bodies of `vec4 lay(float p, vec3 own)`, one after the other: what a power's ground lays there, `p` of those pixels inside its border, `own` its colour; the opacity is laid in already, so that light may be added by leaving it out; `place`: where that is (light-years); `alone`: 1, or less where the border is one towards an ally, or an open one. `times`: it is multiplied with what is below. `parts` (D3054): the body of `vec4 lay(int kind, float p, float q, vec3 own, vec3 other)`: what a part lays there (`PowerField.part`): `kind` OCCUPIED, DISPUTED, SPHERE, NEUTRAL or ALLIED, `p` pixels inside the border of the ground it is in, `q` inside the part itself; with `hatch`, `bands` and `dots` to do it with. `made`: what is worked out for a galaxy once (`MadeStep`); `paint` looks at the last of it by `made(at)`. `clear`: `paint` gives four numbers, its opacity laid in already: the paper beneath is seen through it. `helps`: functions that all may use. Without `galaxy` that is drawn by others, beneath. */
-export interface GroundPaint { galaxy?: string; power: ReadonlyArray<{ lay: string; times?: boolean }>; parts?: string; made?: readonly MadeStep[]; clear?: boolean; helps?: string }
+/** A box of the map (light-years: from the left, from below, to the right, upwards), or of a picture (its pixels, from the lower left). */
+export type Box = readonly [number, number, number, number];
+/** A power's ground: its colour (0 to 1); how far each cell lies inside its border (in units of `by` light-years; less than 0: outside), the lower row first; `x`, `y`: where the first cell lies, `step`: from one cell to the next (light-years). `lies`: the box all of it lies in (none: anywhere in its cells). (D3054) `bloc`: how far inside itself and its allies together: where that is more, its border is one towards an ally, or an open one. `part`: no ground, but what is drawn over it or beside it (galaxy-map-parts.ts): `inside` is then how far inside the part, `ground` how far inside the ground it is a part of (none: it is a shape of its own), `colour` whose that ground is, `other` whom it is with, `fade` how much is seen of it (none: all). (D3056) `stamp`: its cells are worked out anew in the same place for every moment, and these are those of this one (`part.stamp`: the same of its `ground`). */
+export interface PowerField { colour: readonly [number, number, number]; nx: number; ny: number; x: number; y: number; step: number; inside: Float32Array; by: number; lies?: Box; bloc?: Float32Array; stamp?: number; part?: { kind: PartKind; other: readonly [number, number, number]; ground?: Float32Array; stamp?: number; fade?: number } }
+/** What a power's ground lays, one after the other: the body of `vec4 lay(float p, vec3 own)`, `p` of the design's pixels inside its border, `own` its colour; the opacity is laid in already, so that light may be added by leaving it out; `place`: where that is (light-years); `alone`: 1, or less where the border is one towards an ally, or an open one. `times`: it is multiplied with what is below. `only`: farther inside than so many pixels it lays nothing (its line alone). */
+export interface PowerLay { lay: string; times?: boolean; only?: number }
+/** What a design writes for the card (GLSL). `galaxy`: the body of `vec3 paint(vec2 at, float px)`: its colour (0 to 1, as shown) where `at` is, `px` light-years a pixel of the design's. `power`: what a power's ground lays there. `parts` (D3054): the body of `vec4 lay(int kind, float p, float q, vec3 own, vec3 other)`: what a part lays there (`PowerField.part`): `kind` OCCUPIED, DISPUTED, SPHERE, NEUTRAL or ALLIED, `p` pixels inside the border of the ground it is in, `q` inside the part itself; with `hatch`, `bands` and `dots` to do it with. `reach` (D3056): how far from a border something of it is seen, to half a step of a colour, in the design's pixels: `out` outside it (none: 12); `in`: farther inside a ground is the same everywhere but for what stands still on the galaxy (none: nowhere), `parts`: and so is a part; `line`: so far inside goes the line round allies (none: 2). `made`: what is worked out for a galaxy once (`MadeStep`); `paint` looks at the last of it by `made(at)`. `clear`: `paint` gives four numbers, its opacity laid in already: the paper beneath is seen through it. `helps`: functions that all may use. Without `galaxy` that is drawn by others, beneath. */
+export interface GroundPaint { galaxy?: string; power: readonly PowerLay[]; parts?: string; reach?: { out?: number; in?: number; parts?: number; line?: number }; made?: readonly MadeStep[]; clear?: boolean; helps?: string }
 /** (D3045) A step of what a paint has made for a galaxy, once, as a picture of its layers' own measure: `n` cells a side, by the body of `vec4 make(vec2 at)`, that may look at the layers and at the steps before (`step0(at)`, `step1(at)` …; `ly(v)`: a length meant for a galaxy of the Milky Way's size); or the step before, smoothed over so many light-years. */
 export type MadeStep = { n: number; make: string } | { blur: number };
-/** What is painted: a design's paint; with the galaxy, or without it (it is being made, or drawn beneath by another); what is seen where there is none (0 to 255; null: what lies beneath). */
-export interface GroundAsked { paint: GroundPaint; galaxy: boolean; sky: readonly [number, number, number] | null }
+/** What is painted: a design's paint; with the galaxy, or without it (it is being made, or drawn beneath by another); what is seen where there is none (0 to 255; null: what lies beneath). (D3056) `rests`: the map does, so the galaxy alone is kept for what comes; `moved`: the boxes of the picture in which powers that are on their way (`PowerField.stamp`) look otherwise than the moment before (none: anywhere). */
+export interface GroundAsked { paint: GroundPaint; galaxy: boolean; sky: readonly [number, number, number] | null; rests?: boolean; moved?: readonly Box[] }
 
 const VS = `#version 300 es
 precision highp float; uniform vec4 uBox; void main() { vec2 q = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)); gl_Position = vec4(mix(uBox.xy, uBox.zw, q), 0.0, 1.0); }`;
@@ -68,7 +72,7 @@ float line(float p, float at, float w) { return clamp((0.5 * w - abs(p - at)) * 
 /** What a part is drawn with beside that: all of it stands still on the galaxy, and more of it comes in between as it is brought nearer. */
 export const PART_KINDS: readonly PartKind[] = ['occupied', 'disputed', 'sphere', 'neutral', 'allied'];
 const PART = `
-uniform sampler2D uGround; uniform vec3 uOther; uniform int uKind;
+uniform sampler2D uGround; uniform vec3 uOther; uniform int uKind; uniform bool uIn; uniform float uFade;
 ${PART_KINDS.map((k, i) => `#define ${k.toUpperCase()} ${i}`).join('\n')}
 #define SLANT vec2(0.70710678, -0.70710678)
 #define OTHER_SLANT vec2(0.70710678, 0.70710678)
@@ -103,13 +107,32 @@ const stepName = (i: number): string => `uStep${i}`;
 /** A step of what a paint has made: it may look at those before it. */
 const makeOf = (make: string, before: number): string => `${GALAXY}\n${Array.from({ length: before }, (_, i) => `uniform sampler2D ${stepName(i)}; vec4 step${i}(vec2 at) { return smooth4(${stepName(i)}, spot(at), 0.0); }`).join('\n')}\nvec4 make(vec2 at) {${make}}\nvoid main() { vec2 q = gl_FragCoord.xy * uLy; shown = make(vec2(q.x - uHalf, uHalf - q.y)); }`;
 const AT = 'vec2 at = here(), uv = (at - uGrid.xy) / uGrid.zw; if (min(uv.x, uv.y) < 0.0 || max(uv.x, uv.y) > 1.0) discard; place = at;';
+/** How far outside a border the most of the designs still draw something of it; a part. */
+const OUT = 12, OUT_PART = 13, LINE = 2;
+// (D3056) Where a ground or a part lays nothing, or the same as all round, one look tells so in place of eight (`cell`: the smooth
+// curve is nowhere farther from it than two cells). By loops that are not begun: a processor that draws in a card's place works out
+// both ways of a condition.
+const LOOK = 'float by = uBy / (uLy * uOne), cell = 2.0 * uGrid.z / (float(textureSize(uField, 0).x) * uLy * uOne) + 1.0; shown = vec4(0.0);', far = (v: number): string => `${v.toFixed(1)} + cell`, once = (v: string, not: string): string => `for (int ${v} = ${not} ? 0 : 1; ${v} > 0; ${v}--)`;
 // (`uBloc`: from how much farther in, in the field's own units, a border is one towards an ally)
-const powerOf = (lay: string, helps = ''): string => `${POWER}${helps}\nvec4 lay(float p, vec3 own) {${lay}}\nvoid main() { ${AT} vec2 f = smooth4(uField, uv, 0.0).xy; alone = uBloc > 0.0 ? 1.0 - smoothstep(uBloc, 2.2 * uBloc, f.y - f.x) : 1.0; shown = lay(f.x * uBy / (uLy * uOne), uOwn); }`;
-const partOf = (lay: string, helps = ''): string => `${POWER}${helps}${PART}\nvec4 lay(int kind, float p, float q, vec3 own, vec3 other) {${lay}}\nvoid main() { ${AT} float by = uBy / (uLy * uOne); alone = 1.0; shown = lay(uKind, smooth4(uGround, uv, 0.0).x * by, smooth4(uField, uv, 0.0).x * by, uOwn, uOther); }`;
+const powerOf = ({ helps = '', reach }: GroundPaint, { lay, only }: PowerLay): string => `${POWER}${helps}\nvec4 lay(float p, vec3 own) {${lay}}\nvoid main() { ${AT} ${LOOK} vec2 f = textureLod(uField, uv, 0.0).xy; float p = f.x * by;
+  ${once('n', `p < -(${far(reach?.out ?? OUT)})${only === undefined ? '' : ` || p > ${far(only)}`}`)} { ${once('k', reach?.in === undefined ? 'false' : `p > ${far(reach.in)}`)} { f = smooth4(uField, uv, 0.0).xy; p = f.x * by; } alone = uBloc > 0.0 ? 1.0 - smoothstep(uBloc, 2.2 * uBloc, f.y - f.x) : 1.0; shown = lay(p, uOwn); } }`;
+const partOf = ({ helps = '', parts, reach }: GroundPaint): string => `${POWER}${helps}${PART}\nvec4 lay(int kind, float p, float q, vec3 own, vec3 other) {${parts}}\nvoid main() { ${AT} ${LOOK} float q = textureLod(uField, uv, 0.0).x * by, p = uIn ? textureLod(uGround, uv, 0.0).x * by : q; alone = 1.0;
+  ${once('n', `min(p, q) < -(${far(OUT_PART)}) || (uKind == ALLIED && p > ${far(reach?.line ?? LINE)})`)} { ${once('k', reach?.parts === undefined ? 'false' : `min(p, q) > ${far(reach.parts)}`)} { q = p = smooth4(uField, uv, 0.0).x * by; ${once('m', '!uIn')} p = smooth4(uGround, uv, 0.0).x * by; } shown = uFade * lay(uKind, p, q, uOwn, uOther); } }`;
 interface Begun { p: WebGLProgram; parts: WebGLShader[] }
 interface Prog { p: WebGLProgram; at: Map<string, WebGLUniformLocation | null> }
 interface Soft { tex: WebGLTexture; n: number }
+interface Kept { key: readonly unknown[] | null; tex: WebGLTexture | null; on: WebGLFramebuffer | null }
 const ONE = new Uint8Array(4);
+/** The box of a window's picture that a box of the map lies in. */
+export function boxOn(w: MapWindow, [x0, y0, x1, y1]: Box, ox = 0, oy = 0): Box {
+  const cos = Math.cos(w.turn), sin = Math.sin(w.turn); let l = Infinity, b = Infinity, r = -Infinity, t = -Infinity; for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) { const dx = (x - w.at[0]) / w.ly, dy = (y - w.at[1]) / w.ly, sx = dx * cos + dy * sin + w.width / 2 - ox, sy = dy * cos - dx * sin + w.height / 2 - oy; l = Math.min(l, sx); r = Math.max(r, sx); b = Math.min(b, sy); t = Math.max(t, sy); } return [l, b, r, t];
+}
+const meet = (a: Box, b: Box): boolean => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+/** Boxes made fewer: two are one where that takes in no more than `waste` beside them. */
+export function fewer(boxes: readonly Box[], waste: number): Box[] {
+  const all = [...boxes], size = (b: Box): number => (b[2] - b[0]) * (b[3] - b[1]), both = (a: Box, b: Box): Box => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+  for (;;) { let least = waste, i = -1, j = -1; for (let p = 0; p < all.length; p++) for (let q = p + 1; q < all.length; q++) { const w = size(both(all[p], all[q])) - size(all[p]) - size(all[q]); if (w <= least) { least = w; i = p; j = q; } } if (i < 0) return all; all[i] = both(all[i], all[j]); all.splice(j, 1); }
+}
 /** How far the calm pictures of the layers are smoothed (light-years for a galaxy of the Milky Way's size), and their cells across. */
 const CALM = [{ n: 1024, ly: 250 }, { n: 512, ly: 800 }, { n: 256, ly: 2600 }] as const;
 
@@ -120,13 +143,15 @@ export class MapGround {
   private programs = new Map<string, Prog>(); private none: WebGLVertexArrayObject | null = null;
   private fine: { key: string; tex: WebGLTexture; n: number; half: number; norm: readonly number[]; radius: number } | null = null; private calm: Soft[] = [];
   private face: { key: unknown; tex: WebGLTexture; half: number } | null = null;
-  private fields = new Map<Float32Array, WebGLTexture>();
+  private fields = new Map<Float32Array, { tex: WebGLTexture; stamp?: number; both?: Float32Array }>();
+  /** (D3056) The galaxy alone as a window shows it, and with all on it that stands still, kept from when borders move there until the map itself is moved. */
+  private bare: Kept = { key: null, tex: null, on: null }; private under: Kept = { key: null, tex: null, on: null };
   /** What the paints have made for this galaxy: the steps so far, then the last alone. */
   private worked = new Map<readonly MadeStep[], { steps: Soft[]; done: boolean }>();
   /** Programs being made beside the page, by what they are made of. */
   private begun = new Map<string, Begun>(); private beside: { COMPLETION_STATUS_KHR: number } | null;
   /** What the canvas shows, so that the same is not drawn again; how long a million pixels of a paint take here, without the galaxy and with it (ms, the last few). */
-  private shows: { w: MapWindow; o: GroundAsked; of: unknown[] } | null = null; private paces = new WeakMap<GroundPaint, ReadonlyArray<{ n: number; took: number[] }>>();
+  private shows: { base: readonly unknown[]; all: readonly unknown[]; at: readonly unknown[]; on: OffscreenCanvas } | null = null; private copy: OffscreenCanvasRenderingContext2D | null = null; private paces = new WeakMap<GroundPaint, ReadonlyArray<{ n: number; took: number[] }>>();
   /** `gone`: told when the card lets go of everything (another is to be made then). */
   constructor(gone?: () => void) {
     this.canvas = new OffscreenCanvas(16, 16);
@@ -153,7 +178,7 @@ export class MapGround {
   }
   /** Whether all that a paint is drawn with is made (`parts`: also what draws the parts); it is begun, if it is not (so that the page does not stand still for it). */
   ready(paint: GroundPaint, parts = false): boolean {
-    const all = [...(paint.galaxy === undefined ? [] : [FEWER, BLUR, galaxyOf(paint)]), ...(paint.made ?? []).flatMap((s, i) => ('make' in s ? [makeOf(s.make, i)] : [])), ...paint.power.map((p) => powerOf(p.lay, paint.helps)), ...(parts && paint.parts ? [partOf(paint.parts, paint.helps)] : [])].filter((fs) => !this.programs.has(fs)).map((fs) => this.begin(fs)), done = this.beside?.COMPLETION_STATUS_KHR;
+    const all = [...(paint.galaxy === undefined ? [] : [FEWER, BLUR, galaxyOf(paint)]), ...(paint.made ?? []).flatMap((s, i) => ('make' in s ? [makeOf(s.make, i)] : [])), ...paint.power.map((p) => powerOf(paint, p)), ...(parts && paint.parts ? [partOf(paint)] : [])].filter((fs) => !this.programs.has(fs)).map((fs) => this.begin(fs)), done = this.beside?.COMPLETION_STATUS_KHR;
     return !done || all.every((q) => this.gl.getProgramParameter(q.p, done) !== false);
   }
   private set(g: Prog, name: string, v: number | readonly number[]): void {
@@ -215,48 +240,75 @@ export class MapGround {
     const tex = this.texture(gl.LINEAR, gl.LINEAR_MIPMAP_LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D); this.face = { key, tex, half };
   }
   private drop(): void { const gl = this.gl; if (this.fine) gl.deleteTexture(this.fine.tex); for (const c of this.calm) gl.deleteTexture(c.tex); for (const w of this.worked.values()) for (const s of w.steps) gl.deleteTexture(s.tex); this.fine = null; this.calm = []; this.worked.clear(); }
-  private field(f: PowerField, inside = f.inside): WebGLTexture {
-    let t = this.fields.get(inside); if (t) return t; const gl = this.gl, { bloc } = f; t = this.texture(gl.LINEAR); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    if (bloc) { const both = new Float32Array(2 * inside.length); for (let k = 0; k < inside.length; k++) { both[2 * k] = inside[k]; both[2 * k + 1] = bloc[k]; } gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, f.nx, f.ny, 0, gl.RG, gl.FLOAT, both); } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, f.nx, f.ny, 0, gl.RED, gl.FLOAT, inside);
-    this.fields.set(inside, t); return t;
+  private field(f: PowerField, inside = f.inside, stamp = f.stamp): WebGLTexture {
+    const gl = this.gl, bloc = inside === f.inside ? f.bloc : undefined; let had = this.fields.get(inside); if (had && bloc && !had.both) { gl.deleteTexture(had.tex); this.fields.delete(inside); had = undefined; } if (had && had.stamp === stamp) return had.tex;
+    const t = had ?? { tex: this.texture(gl.LINEAR), both: bloc && new Float32Array(2 * inside.length) }, { both } = t; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    if (both && bloc) for (let k = 0; k < inside.length; k++) { both[2 * k] = inside[k]; both[2 * k + 1] = bloc[k]; }
+    if (had) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, f.nx, f.ny, both ? gl.RG : gl.RED, gl.FLOAT, both ?? inside); else gl.texImage2D(gl.TEXTURE_2D, 0, both ? gl.RG16F : gl.R16F, f.nx, f.ny, 0, both ? gl.RG : gl.RED, gl.FLOAT, both ?? inside);
+    t.stamp = stamp; if (!had) this.fields.set(inside, t); return t.tex;
   }
 
   /** How long a million pixels of a paint take here, with the galaxy or without it (ms; null: not known yet). */
   pace(paint: GroundPaint, galaxy: boolean): number | null { const p = this.paces.get(paint)?.[galaxy ? 1 : 0]; return p?.took.length ? Math.min(...p.took) : null; }
-  /** Draws the ground for a window (`part`: only this box of it, for a picture made in pieces: its lower left corner and size, pixels from the lower left; `room`: the canvas is so large, the box in its lower left corner, for many small ones one after the other: another measure each time costs more than they do). What is returned is its own canvas, good until the next. */
+  /** Draws the ground for a window (`part`: only this box of it, for a picture made in pieces: its lower left corner and size, pixels from the lower left; `room`: the canvas is so large, the box in its lower left corner, for many small ones one after the other: another measure each time costs more than they do). What is returned is its own canvas, good until the next. (D3056) While borders move over a map that rests, the galaxy and all on it that stands still are drawn once, and then no more than what looks otherwise. */
   draw(w: MapWindow, o: GroundAsked, powers: readonly PowerField[], part?: readonly [number, number, number, number], room?: readonly [number, number]): OffscreenCanvas {
-    const gl = this.gl, [ox, oy, pw, ph] = part ?? [0, 0, w.width, w.height], c = this.canvas, [cw, ch] = room ?? [pw, ph], { paint } = o, of = [paint, o.galaxy, o.sky, this.fine, this.face?.key, ox, oy, pw, ph, cw, ch, w.width, w.height, w.at[0], w.at[1], w.ly, w.turn, w.size, w.sheet, ...powers.flatMap((p) => [p.inside, ...p.colour, ...(p.part?.other ?? [])])], was = this.shows;
-    if (was && was.of.length === of.length && was.of.every((v, i) => v === of[i])) return c;
-    this.shows = { w, o, of }; if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    const gl = this.gl, [ox, oy, pw, ph] = part ?? [0, 0, w.width, w.height], c = this.canvas, [cw, ch] = room ?? [pw, ph], { paint, moved } = o, was = this.shows, told = (l: readonly PowerField[]): unknown[] => l.flatMap((p) => [p.inside, ...p.colour, ...(p.part?.other ?? [])]), alike = (a?: readonly unknown[], b?: readonly unknown[]): boolean => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
+    const base = [paint, o.galaxy, o.sky, this.fine, this.face?.key, ox, oy, pw, ph, cw, ch, w.width, w.height, w.at[0], w.at[1], w.ly, w.turn, w.size, w.sheet], all = told(powers), at = powers.flatMap((p) => [p.stamp, p.part?.fade]), there = alike(was?.base, base), drawn = there && alike(was?.all, all); if (drawn && alike(was?.at, at)) return was!.on;
+    this.shows = { base, all, at, on: c }; if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    const cos = Math.cos(w.turn), sin = Math.sin(w.turn), sheet = w.sheet ?? w.turn, full: Box = [0, 0, pw, ph], pixel = w.ly * w.size;
+    /** The box of the picture in which a field lays something (a little more: where its smooth curve may be). */
+    const laid = (f: PowerField): Box => { const x0 = f.x - f.step / 2, y0 = f.y - f.step / 2, x1 = x0 + f.nx * f.step, y1 = y0 + f.ny * f.step, m = ((f.part ? OUT_PART : paint.reach?.out ?? OUT) + 2) * pixel + 3 * f.step, q = f.lies ?? [x0, y0, x1, y1], [l, b, r, t] = boxOn(w, [Math.max(x0, q[0] - m), Math.max(y0, q[1] - m), Math.min(x1, q[2] + m), Math.min(y1, q[3] + m)], ox, oy); return [Math.max(0, l), Math.max(0, b), Math.min(pw, r), Math.min(ph, t)]; };
+    // (borders on their way over a map that rests: the galaxy, and it with all that stands still, are kept. What lies over or beside the grounds is drawn after them, as ever)
+    const goes = !part && !room && there && powers.some((p) => p.stamp !== undefined) ? powers.filter((p) => p.stamp !== undefined || p.part?.stamp !== undefined || (!!p.part && (moved ?? [full]).some((b) => meet(laid(p), b)))) : [], stands = goes.length ? powers.filter((p) => !goes.includes(p)) : powers, under = goes.length ? [...base, ...told(stands)] : null; this.keep(this.bare, base); if (under) this.keep(this.under, under);
+    const boxes = moved && goes.length && drawn && this.under.key ? moved : [full], apart = boxes[0] !== full;
     // (the first two of a kind are timed, and now and then two more: read back, or the card would only have been asked)
-    let known = this.paces.get(paint); if (!known) this.paces.set(paint, known = [{ n: 0, took: [] }, { n: 0, took: [] }]); const kind = known[o.galaxy ? 1 : 0], timed = pw * ph > 2e5 && kind.n++ % 24 < 2, from = performance.now();
-    const cos = Math.cos(w.turn), sin = Math.sin(w.turn), sheet = w.sheet ?? w.turn;
+    let known = this.paces.get(paint); if (!known) this.paces.set(paint, known = [{ n: 0, took: [] }, { n: 0, took: [] }]); const kind = known[o.galaxy ? 1 : 0], timed = !goes.length && !this.bare.key && pw * ph > 2e5 && kind.n++ % 24 < 2, from = performance.now();
     const window = (g: Prog): void => { gl.useProgram(g.p); this.set(g, 'uSize', [w.width, w.height]); this.set(g, 'uAt', w.at); this.set(g, 'uTurn', [cos, sin]); this.set(g, 'uSheet', [Math.cos(sheet), Math.sin(sheet)]); this.set(g, 'uLy', w.ly); this.set(g, 'uOne', w.size); this.set(g, 'uOff', [ox, oy]); };
+    /** Lays powers' grounds, and then what is drawn over them, in a box of the picture. */
+    const lay = (l: readonly PowerField[], box: Box): void => {
+      const here = l.flatMap((f) => { const b = laid(f); return meet(b, box) ? [{ f, b }] : []; }), grounds = here.filter(({ f }) => !f.part), parts = paint.parts ? here.filter(({ f }) => f.part) : []; gl.enable(gl.BLEND);
+      // (the grounds first, so that a ground's own picture with its allies is laid on the card and not a part's of it)
+      for (const p of [...(grounds.length ? paint.power.map((q) => ({ fs: powerOf(paint, q), times: q.times, of: grounds })) : []), ...(parts.length ? [{ fs: partOf(paint), times: false, of: parts }] : [])]) {
+        const prog = this.program(p.fs); window(prog);
+        if (p.times) gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        for (const { f, b: [x0, y0, x1, y1] } of p.of) {
+          this.set(prog, 'uBox', [(2 * x0) / pw - 1, (2 * y0) / ph - 1, (2 * x1) / pw - 1, (2 * y1) / ph - 1]);
+          if (f.part) { this.look(prog, 'uGround', f.part.ground ? this.field(f, f.part.ground, f.part.stamp) : this.field(f), 1); this.whole(prog, 'uIn', f.part.ground ? 1 : 0); this.set(prog, 'uOther', f.part.other); this.set(prog, 'uFade', f.part.fade ?? 1); this.whole(prog, 'uKind', PART_KINDS.indexOf(f.part.kind)); } else this.set(prog, 'uBloc', f.bloc ? 0.7 : 0);
+          this.look(prog, 'uField', this.field(f), 0); this.set(prog, 'uGrid', [f.x - f.step / 2, f.y - f.step / 2, f.nx * f.step, f.ny * f.step]); this.set(prog, 'uOwn', f.colour); this.set(prog, 'uBy', f.by); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      } gl.disable(gl.BLEND);
+    };
+    for (const [q, t] of this.fields) if (!powers.some((f) => f.inside === q || f.part?.ground === q)) { gl.deleteTexture(t.tex); this.fields.delete(q); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.bindVertexArray(this.none); gl.disable(gl.BLEND);
-    if (o.galaxy) {
-      const g = this.program(galaxyOf(paint)); window(g); this.set(g, 'uBox', [-1, -1, 1, 1]); this.set(g, 'uSky', (o.sky ?? [0, 0, 0]).map((v) => v / 255)); this.galaxy(g); const own = paint.made && this.worked.get(paint.made); if (own?.done) this.look(g, 'uMade', own.steps[0].tex, 5);
-      if (this.face) { this.look(g, 'uFace', this.face.tex, 4); this.set(g, 'uFaceHalf', this.face.half); }
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    } else { const [r, g, b] = o.sky ?? [0, 0, 0]; gl.clearColor(r / 255, g / 255, b / 255, o.sky ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); }
-    for (const [q, t] of this.fields) if (!powers.some((f) => f.inside === q || f.part?.ground === q)) { gl.deleteTexture(t); this.fields.delete(q); }
-    gl.enable(gl.BLEND); const grounds = powers.filter((f) => !f.part), parts = paint.parts ? powers.filter((f) => f.part) : [];
-    // (the grounds first, so that a ground's own picture with its allies is laid on the card and not a part's of it)
-    for (const p of [...paint.power.map((q) => ({ fs: powerOf(q.lay, paint.helps), times: q.times, of: grounds })), ...(parts.length ? [{ fs: partOf(paint.parts!, paint.helps), times: false, of: parts }] : [])]) {
-      const prog = this.program(p.fs); window(prog);
-      if (p.times) gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      for (const f of p.of) {
-        // (the box of the window its cells lie in, so that nothing else is touched)
-        const x0 = f.x - f.step / 2, y0 = f.y - f.step / 2, x1 = x0 + f.nx * f.step, y1 = y0 + f.ny * f.step; let l = Infinity, b = Infinity, r = -Infinity, u = -Infinity;
-        for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) { const dx = (x - w.at[0]) / w.ly, dy = (y - w.at[1]) / w.ly, sx = dx * cos + dy * sin + w.width / 2 - ox, sy = dy * cos - dx * sin + w.height / 2 - oy; l = Math.min(l, sx); r = Math.max(r, sx); b = Math.min(b, sy); u = Math.max(u, sy); }
-        if (r < 0 || l > pw || u < 0 || b > ph) continue;
-        this.set(prog, 'uBox', [Math.max(-1, (2 * l) / pw - 1), Math.max(-1, (2 * b) / ph - 1), Math.min(1, (2 * r) / pw - 1), Math.min(1, (2 * u) / ph - 1)]);
-        this.look(prog, 'uField', this.field(f), 0); this.set(prog, 'uGrid', [x0, y0, x1 - x0, y1 - y0]); this.set(prog, 'uOwn', f.colour); this.set(prog, 'uBy', f.by);
-        if (f.part) { this.look(prog, 'uGround', f.part.ground ? this.field(f, f.part.ground) : this.field(f), 1); this.set(prog, 'uOther', f.part.other); this.whole(prog, 'uKind', PART_KINDS.indexOf(f.part.kind)); } else this.set(prog, 'uBloc', f.bloc ? 0.7 : 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (!apart && !(under && this.again(this.under, full))) {
+      if (!this.again(this.bare, full)) {
+        if (o.galaxy) {
+          const g = this.program(galaxyOf(paint)); window(g); this.set(g, 'uBox', [-1, -1, 1, 1]); this.set(g, 'uSky', (o.sky ?? [0, 0, 0]).map((v) => v / 255)); this.galaxy(g); const own = paint.made && this.worked.get(paint.made); if (own?.done) this.look(g, 'uMade', own.steps[0].tex, 5);
+          if (this.face) { this.look(g, 'uFace', this.face.tex, 4); this.set(g, 'uFaceHalf', this.face.half); }
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); if (under || o.rests) this.take(this.bare, base, pw, ph);
+        } else { const [r, g, b] = o.sky ?? [0, 0, 0]; gl.clearColor(r / 255, g / 255, b / 255, o.sky ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); }
       }
+      lay(stands, full); if (under) this.take(this.under, under, pw, ph);
     }
-    gl.disable(gl.BLEND);
+    if (goes.length) { gl.enable(gl.SCISSOR_TEST); for (const b of boxes) { gl.scissor(b[0], b[1], b[2] - b[0], b[3] - b[1]); if (apart) this.again(this.under, b); lay(goes, b); } gl.disable(gl.SCISSOR_TEST); if (this.soft) return (this.shows.on = this.fetch(apart && was!.on !== c ? boxes : null)); }
     if (timed) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, ONE); kind.took = [...kind.took, ((performance.now() - from) * 1e6) / (pw * ph)].slice(-3); }
     return c;
+  }
+  /** A kept picture of the canvas is let go of when it is not of this. */
+  private keep(k: Kept, key: readonly unknown[]): void { if (!k.key || (k.key.length === key.length && k.key.every((v, i) => v === key[i]))) return; const gl = this.gl; gl.deleteFramebuffer(k.on); gl.deleteTexture(k.tex); k.key = null; }
+  /** Keeps what the canvas shows; lays a box of that on it again (false: there is none). */
+  private take(k: Kept, key: readonly unknown[], w: number, h: number): void {
+    const gl = this.gl; k.tex = this.texture(gl.NEAREST); k.on = gl.createFramebuffer(); gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 0, 0, w, h, 0); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, k.on); gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, k.tex, 0); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); k.key = key;
+  }
+  private again(k: Kept, [a, b, c, d]: Box): boolean { if (!k.key) return false; const gl = this.gl; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, k.on); gl.blitFramebuffer(a, b, c, d, a, b, c, d, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); return true; }
+  /** Without a card, handing its canvas on takes as long as all of it does to copy: a plain canvas of the same is kept, and only what looks otherwise is copied to it (boxes, from the lower left; none: all). */
+  private fetch(boxes: readonly Box[] | null): OffscreenCanvas {
+    const gl = this.gl, { width: W, height: H } = this.canvas; let x = this.copy; if (!x || x.canvas.width !== W || x.canvas.height !== H) { x = this.copy = new OffscreenCanvas(W, H).getContext('2d')!; boxes = null; } if (!boxes) { x.globalCompositeOperation = 'copy'; x.drawImage(this.canvas, 0, 0); return x.canvas; }
+    for (const [l, b, r, t] of boxes) {
+      const w = r - l, h = t - b, up = new Uint32Array(w * h), img = new ImageData(w, h), to = new Uint32Array(img.data.buffer); gl.readPixels(l, b, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(up.buffer)); for (let j = 0; j < h; j++) to.set(up.subarray((h - 1 - j) * w, (h - j) * w), j * w);
+      // (what lets the sheet through: the card has its colours by how much is there already, a plain picture has not)
+      const d = img.data; for (let k = 3; k < d.length; k += 4) { const a = d[k]; if (a && a < 255) { d[k - 3] = (d[k - 3] * 255) / a; d[k - 2] = (d[k - 2] * 255) / a; d[k - 1] = (d[k - 1] * 255) / a; } } x.putImageData(img, l, H - t);
+    } return x.canvas;
   }
   free(): void { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }

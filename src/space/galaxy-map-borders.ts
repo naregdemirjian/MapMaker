@@ -2,9 +2,9 @@
 // (star-borders/generate.ts), which knows no scale. A galaxy's systems are given to it in units of a quarter of what one
 // system reaches, so that a galaxy of any size asks of it what a star map does, and what it gives is scaled back here. How they
 // are shaped is the map's own (D3053, galaxy-map-settings.ts); what is drawn beside them (D3054): galaxy-map-parts.ts.
-import { generateBorders, type BorderInput, type BorderResult, type Territory, type Win } from '../star-borders/generate.ts';
+import { generateBorders, type BorderInput, type BorderResult, type Territory } from '../star-borders/generate.ts';
 import { pairKey } from '../star-borders/settings.ts';
-import { type MapLine, type MapPart, partsOf, regrid, type Tie } from './galaxy-map-parts.ts';
+import { type MapLine, type MapPart, partsOf, pieces, regrid, type Tie } from './galaxy-map-parts.ts';
 import { type MapBorders, pairOf, shapeOf } from './galaxy-map-settings.ts';
 
 /** A system with a holder: where it stands (light-years from the galaxy's middle), and whose it is; (D3054) who occupies it, who claims it too, or whom it leans to. */
@@ -36,18 +36,6 @@ export function borderInput(held: readonly HeldSystem[], reach: number, free: re
   };
 }
 
-/** The pieces a window's cells fall into where `is` holds: each cell's piece (-1: none), how many cells each has, whether it goes to the window's edge. */
-function pieces(win: Win, is: (k: number) => boolean): { of: Int32Array; size: number[]; open: boolean[] } {
-  const { nx, ny } = win, of = new Int32Array(nx * ny).fill(-1), size: number[] = [], open: boolean[] = [], todo: number[] = [];
-  for (let first = 0; first < of.length; first++) {
-    if (of[first] >= 0 || !is(first)) continue; const id = size.length; size.push(0); open.push(false); of[first] = id; todo.push(first);
-    while (todo.length) {
-      const k = todo.pop()!, i = k % nx, j = (k - i) / nx; size[id]++; if (!i || !j || i === nx - 1 || j === ny - 1) open[id] = true;
-      for (const [q, there] of [[k - 1, i > 0], [k + 1, i < nx - 1], [k - nx, j > 0], [k + nx, j < ny - 1]] as const) if (there && of[q] < 0 && is(q)) { of[q] = id; todo.push(q); }
-    }
-  }
-  return { of, size, open };
-}
 /** (D3053) The systems whose ground is too small an island for the map's settings (a power's largest piece is none), and the systems nobody holds whose hole is too small: the grounds are made again without them. */
 function tooSmall(r: BorderResult, held: readonly HeldSystem[], free: readonly Spot[], reach: number, set: MapBorders): { held: Set<HeldSystem>; free: Set<Spot> } {
   const by = REACH / reach / r.h, out = { held: new Set<HeldSystem>(), free: new Set<Spot>() };

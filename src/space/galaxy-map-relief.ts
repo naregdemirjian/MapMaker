@@ -80,7 +80,7 @@ const SIGN_LOOK: SignLook = { own: [196, 168, 122], other: [104, 62, 44], ground
 export const RELIEF: MapDesign = {
   id: 'relief', name: 'Relief', hint: 'The stars as a land: arms as mountain ranges, the emptiness as the sea.', paper: true, sky: [31, 56, 79],
   ground: {
-    made: LAND,
+    made: LAND, reach: { in: 16, parts: 24 },
     galaxy: `
   vec4 m = made(at), c = far(at); float h = m.x, g = slope(h), shore = 0.22, v = h - shore, close = smoothstep(46.0, 14.0, px); vec2 tilt = m.yz;
   // (close in the dust's finest threads cut in too)
@@ -100,7 +100,7 @@ export const RELIEF: MapDesign = {
   w += rgb(26.0, 30.0, 30.0) * max(max(line(deep, 1.55, gd, 0.8), line(deep, 2.15, gd, 0.8)), max(line(deep, 2.85, gd, 0.8), max(line(deep, 3.7, gd, 0.8), line(deep, 4.8, gd, 0.8))));
   l = mix(w, l, past(h, shore, g)); return mix(l, rgb(36.0, 52.0, 66.0), 0.85 * line(h, shore, g, 1.2));`,
     power: [{ times: true, lay: `
-  float in_ = within(p), band = in_ * (1.0 - smoothstep(6.0, 15.0, p)) * mix(0.3, 1.0, alone); vec3 m = mix(vec3(1.0), 0.72 * own + 0.28, 0.85 * band); return vec4(m * in_, in_);` }, { lay: `
+  float in_ = within(p), band = in_ * (1.0 - smoothstep(6.0, 15.0, p)) * mix(0.3, 1.0, alone); vec3 m = mix(vec3(1.0), 0.72 * own + 0.28, 0.85 * band); return vec4(m * in_, in_);` }, { only: 3, lay: `
   float edge = line(p, mix(0.5, 0.9, alone), mix(1.0, 1.9, alone)) * mix(0.55, 1.0, alone); return vec4(own * 0.42 * edge, edge);` }],
     parts: `
   float in_ = within(min(p - 2.6, q)), rim = min(p, q); vec3 dark = other * 0.46, ivory = rgb(250.0, 244.0, 226.0);

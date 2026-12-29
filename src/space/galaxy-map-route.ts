@@ -49,7 +49,7 @@ const SIGN_LOOK: SignLook = { own: [158, 172, 190], other: [84, 104, 134], groun
 export const ROUTE: MapDesign = {
   id: 'route', name: 'Route diagram', hint: 'The lanes as the lines of a transit map, all else pale beneath them.', paper: true, sky: PAPER, sheet,
   ground: {
-    made: LAND,
+    made: LAND, reach: { in: 3, parts: 4 },
     galaxy: `
   // three flat tints for the galaxy, one for its old middle
   float h = smooth4(uMade, spot(at), 3.0).x, g = slope(h), m = log(1.0 + wide(at).x), gm = slope(m); vec3 l = ${glsl(PAPER)};

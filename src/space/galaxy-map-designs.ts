@@ -16,6 +16,7 @@ import { atlasSheet } from './galaxy-map-sheet.ts';
 const LUMINOUS: MapDesign = {
   id: 'luminous', name: 'Luminous', hint: 'Calm light: deep blue, pale blue and a golden middle.', sky: [5, 8, 17],
   ground: {
+    reach: { in: 190, parts: 48, line: 9 },
     galaxy: `
   vec4 f = fine(at), a = near(at), b = wide(at), c = far(at);
   // (close in the finer layers count for more, and the brightest stretches hold back, so that what is written there can be read)
@@ -79,6 +80,7 @@ const ATLAS_SIGNS: SignLook = { own: [150, 176, 206], other: [72, 84, 108], grou
 const ATLAS: MapDesign = {
   id: 'atlas', name: 'Atlas', hint: 'Paper, flat tints by how dense the stars are, a frame and a key.', paper: true, sky: [246, 243, 235],
   ground: {
+    reach: { in: 12, parts: 4 },
     galaxy: `
   vec4 a = near(at), b = wide(at), c = far(at);
   float close = smoothstep(60.0, 12.0, px), mid = smoothstep(1.0, 4.0, b.x);
@@ -103,7 +105,7 @@ const ATLAS: MapDesign = {
     power: [{ times: true, lay: `
   float in_ = within(p), band = in_ * (1.0 - smoothstep(9.0, 11.0, p)) * mix(0.25, 1.0, alone);
   vec3 m = mix(vec3(1.0), 0.5 * own + 0.5, 0.62) * mix(vec3(1.0), 0.6 * own + 0.4, 0.42 * band);
-  return vec4(m * in_, in_);` }, { lay: `
+  return vec4(m * in_, in_);` }, { only: 3, lay: `
   float edge = line(p, mix(0.5, 0.8, alone), mix(0.9, 1.7, alone)) * mix(0.55, 1.0, alone); return vec4(own * 0.55 * edge, edge);` }],
     parts: `
   float in_ = within(min(p - 2.4, q)); vec3 paper = rgb(250.0, 248.0, 242.0), dark = other * 0.58;
@@ -146,6 +148,7 @@ const ATLAS: MapDesign = {
 const PHOTOGRAPH: MapDesign = {
   id: 'photograph', name: 'Photograph', hint: 'The galaxy itself, seen from straight above.', sky: [2, 3, 7], own: true,
   ground: {
+    reach: { in: 70, parts: 4 },
     // (as the 3D view lays the same picture: light over the sky's colour)
     galaxy: 'vec3 l = face(at), s = mix(12.92 * l, 1.055 * pow(max(l, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, l)); return 1.0 - (1.0 - s) * (1.0 - uSky);',
     power: [{ lay: `
