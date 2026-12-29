@@ -6,8 +6,11 @@
 //     a picture of each in the folder, milky-relief-home.png and so on (spans: light-years across, 0 the home view; at: where its middle is)
 //   { "date": "stands" } (G3a): with systems occupied, disputed and in a sphere of influence, a war, allies, a neutral zone, a
 //     closed and an open border ("later": ten years on, when some have changed hands; "plain", or nothing: with none of it)
+//   { "borders": { "far": { "powers": { "Karaz League": { "reach": 2 } } }, "round": { "all": { "roundness": 1 } } } } (D3053): each picture
+//     with those settings of the borders (galaxy-map-settings.ts, the powers by their names), milky-atlas-home-far.png and so on
 //   { "speed": true, "designs": ["relief"], "spans": [0, 52000] }
 //     pictures a second instead, while the map is dragged, brought nearer and turned, as on a computer without a graphics card
+//     ("straight": true: close in without having seen the whole galaxy in that design before)
 //   { "move": ["stands", "later"] } (D3056): six pictures of the borders on their way from one of those dates to the other, evenly
 //     apart in time (milky-atlas-home-move0.png to 5); with "speed": pictures a second while they are on it, there and back, and while the date is played
 import { spawn } from 'node:child_process';
@@ -73,12 +76,13 @@ const goes = (from, to, play) => page.evaluate(async ({ from, to, play }) => {
 /** The date seen. */
 const date = (day) => page.evaluate((day) => window.__mapmaker.store.setTime({ day, ms: 0 }), day);
 /** A galaxy's map in a design, its canvas as large as asked for. */
-async function show(name, design) {
-  await page.evaluate(({ name, design }) => {
-    const m = window.__mapmaker, s = m.store, sp = s.world.all('map_space').find((x) => x.name === name), look = JSON.parse(sp.settings).space.look ?? {};
+async function show(name, design, set) {
+  await page.evaluate(({ name, design, set }) => {
+    const m = window.__mapmaker, s = m.store, sp = s.world.all('map_space').find((x) => x.name === name), look = JSON.parse(sp.settings).space.look ?? {}, who = (n) => s.world.all('entity').find((e) => e.name === n).id;
+    const borders = set && { ...set, ...(set.powers ? { powers: Object.fromEntries(Object.entries(set.powers).map(([n, v]) => [who(n), v])) } : {}) };
     if (s.spaceId !== sp.id) s.set({ spaceId: sp.id, layerId: s.world.all('layer').find((l) => l.space_id === sp.id)?.id ?? '', tool: 'select' }); s.set({ selection: null });
-    if (s.galaxyModes.get(sp.id) !== 'map') { s.galaxyModes.set(sp.id, 'map'); s.notifyLive(); } s.execute((w) => m.bench.commands.setSkyLook(w, sp.id, { ...look, galaxyMap: { design } }));
-  }, { name, design });
+    if (s.galaxyModes.get(sp.id) !== 'map') { s.galaxyModes.set(sp.id, 'map'); s.notifyLive(); } s.execute((w) => m.bench.commands.setSkyLook(w, sp.id, { ...look, galaxyMap: { design, ...(borders ? { borders } : {}) } }));
+  }, { name, design, set });
   for (let i = 0; i < 4; i++) { await page.waitForTimeout(150); const r = await page.getByTestId('map-canvas').boundingBox(), v = page.viewportSize(); if (Math.round(r.width) === W && Math.round(r.height) === H) return; await page.setViewportSize({ width: v.width + W - Math.round(r.width), height: v.height + H - Math.round(r.height) }); }
 }
 const look = (span, at) => page.evaluate(({ span, at, W, H }) => { const s = window.__mapmaker.store, home = s.spaceHome(), R = JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.radiusLy * 1.2; s.setCamera(span ? { ...home, rotation: 0, zoom: Math.log2(((W / span) * R) / (Math.min(W, H) * 0.46)), target: [at[0], at[1], 0] } : home); }, { span, at, W, H });
@@ -101,10 +105,10 @@ const pace = (kind) => page.evaluate(async ({ kind, W, H }) => {
 
 try {
   await open();
-  for (const g of ask.galaxies ?? ['milky']) for (const [i, d] of (ask.designs ?? DESIGNS.map((x) => x.id)).entries()) {
-    const [first = 'plain', then] = ask.move ?? [ask.date]; if (!i && (then || first !== 'plain')) await told(g); await show(scene[g].name, d); if (!i || then) await date(dayOf(WHEN[first]));
+  for (const g of ask.galaxies ?? ['milky']) for (const [i, d] of (ask.designs ?? DESIGNS.map((x) => x.id)).entries()) for (const [j, [as, set]] of Object.entries(ask.borders ?? { '': undefined }).entries()) {
+    const [first = 'plain', then] = ask.move ?? [ask.date]; if (!i && !j && (then || first !== 'plain')) await told(g); if (ask.straight) { await show(scene[g].name, d === 'atlas' ? 'schematic' : 'atlas'); await look(ask.spans[0], ask.at?.[ask.spans[0]] ?? [0, 0]); } await show(scene[g].name, d, set); if (!(i || j) || then) await date(dayOf(WHEN[first]));
     for (const span of ask.spans ?? [0]) {
-      const name = `${g}-${d}-${span || 'home'}`; if (ask.speed && span) { await look(0); await page.waitForTimeout(3000); } await look(span, ask.at?.[span] ?? [0, 0]);          // (come from the whole galaxy, as one does)
+      const name = `${g}-${d}-${span || 'home'}${as && `-${as}`}`; if (ask.speed && span && !ask.straight) { await look(0); await page.waitForTimeout(3000); } await look(span, ask.at?.[span] ?? [0, 0]);          // (come from the whole galaxy, as one does)
       if (ask.speed && then) { await page.waitForTimeout(6000); await goes(dayOf(WHEN[first]), dayOf(WHEN[then])); const q = await goes(dayOf(WHEN[first]), dayOf(WHEN[then])), p = await goes(dayOf(WHEN[first]) - 1000, dayOf(WHEN[then]) + 1000, true); console.log(`${name}: borders on their way ${q.rate.toFixed(1)} pictures a second (longest wait ${q.longest.toFixed(0)} ms); while the date is played ${p.rate.toFixed(1)} (${p.longest.toFixed(0)} ms, ${(p.time / 1000).toFixed(1)} s of it)`); await date(dayOf(WHEN[first])); continue; }
       if (ask.speed) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { row.push(`${kind} ${(await pace(kind)).toFixed(1)}`); await page.waitForTimeout(2000); } console.log(`${name}: ${row.join(', ')} pictures a second`); continue; }
       if (then) { await rest(g, d === 'photograph'); await moved(dayOf(WHEN[then]), name); await date(dayOf(WHEN[first])); continue; }

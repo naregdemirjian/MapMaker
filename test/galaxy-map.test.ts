@@ -25,7 +25,7 @@ import { GalaxyMapPainter, laneCurves, laneLines, powersOf, ringStep, upTo, type
 import { LAYER_NAMES, measured, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
 import type { MapWindow } from '../src/space/galaxy-map-ground.ts';
 import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
-import { comesInSight, covers, laidIn } from '../src/space/galaxy-map-plate.ts';
+import { comesInSight, covers, goesRound, laidIn, roundOf } from '../src/space/galaxy-map-plate.ts';
 import { FRAME, scaleLength, type Sheet, sheetOf, squares } from '../src/space/galaxy-map-sheet.ts';
 import { SHIPPED } from '../src/space/galaxy-map-source.ts';
 import { drawsMaps, groundsNow, windowOf } from '../src/space/galaxy-map-view.ts';
@@ -152,12 +152,12 @@ test('names: where the lanes are the subject, none runs through a power\'s name,
   const scale = (1118 * 0.46) / R, px = pixels(scale, 0), route = designOf('route'), size = route.letters.power.size, inner = grounds.grounds.map((g) => held.filter((s) => s.power === g.id).sort((a, b) => deep(grounds, g.id, b.x, b.y) - deep(grounds, g.id, a.x, a.y))[0]);
   let clear = 0;
   for (let turn = 0; turn < 12; turn++) {
-    // (a lane through the deepest place of every ground; the smallest has no other way for its name)
+    // (a lane through the deepest place of every ground, the smallest too, where the name is written smaller for it)
     const a = (turn * Math.PI) / 12, lanes = inner.map((s) => [s.x - 9000 * Math.cos(a), s.y - 9000 * Math.sin(a), s.x + 9000 * Math.cos(a), s.y + 9000 * Math.sin(a)]), n = laidClear(asked(scale, { lanes, lane: route.lanes.room, letters: route.letters, signs: [], arms: [], ring: null }));
     for (const g of grounds.grounds) assert.ok(n.bent.some((b) => b.id === g.id), `${g.id} is named`);
-    for (const b of n.bent) if (b.size > 12 && ++clear) for (const c of b.letters) for (const l of lanes) for (let k = 0; k <= 200; k++) { const [x, y] = px(l[0] + ((l[2] - l[0]) * k) / 200, l[1] + ((l[3] - l[1]) * k) / 200), [u, v] = px(c.x, c.y); assert.ok(Math.hypot(x - u, y - v) > 0.3 * b.size, `lanes turned by ${turn * 15} degrees: “${c.c}” of “${b.text}” (${b.size.toFixed(0)} of ${size} pixels)`); }
+    for (const b of n.bent) if (++clear) for (const c of b.letters) for (const l of lanes) for (let k = 0; k <= 200; k++) { const [x, y] = px(l[0] + ((l[2] - l[0]) * k) / 200, l[1] + ((l[3] - l[1]) * k) / 200), [u, v] = px(c.x, c.y); assert.ok(Math.hypot(x - u, y - v) > 0.3 * b.size, `lanes turned by ${turn * 15} degrees: “${c.c}” of “${b.text}” (${b.size.toFixed(0)} of ${size} pixels)`); }
   }
-  assert.ok(clear >= 48, `${clear} names looked at`);
+  assert.ok(clear >= 60, `${clear} names looked at`);
 });
 
 test('names: a small map has those of the powers that have room and can be read, and no others', () => {
@@ -304,6 +304,14 @@ test('a ground kept as a picture: moved, nearer or turned, every place lies wher
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) assert.equal(seen[y * W + x], x >= dx && x < W + dx && y >= dy && y < H + dy ? 0 : 1, `${[x, y]} after ${[dx, dy]}`);
   }
   assert.ok(covers(a, a) && covers(a, { ...a, ly: 20 }) && covers(a, { ...a, ly: 20, turn: 1.4 })); for (const w of [{ ...a, ly: 41 }, { ...a, at: [9100, -4000] }, { ...a, turn: 0.45 }] as MapWindow[]) assert.ok(!covers(a, w));
+});
+
+test('what is kept of what lies round a window covers it however it is turned, a little moved or stepped back, for a fraction of its cost', () => {
+  for (const w of [{ width: 1916, height: 1118, at: [9000, -4000], ly: 27, turn: 0.4, size: 1 }, { width: 900, height: 1500, at: [0, 0], ly: 3, turn: -2, size: 2 }] as MapWindow[]) {
+    const r = roundOf(w), far = (w.width / 6) * w.ly; assert.ok(r.width * r.height < 0.3 * w.width * w.height && goesRound(r, w)); assert.ok(Math.abs(r.size * r.ly - w.size * w.ly) < 1e-9, 'its lines as broad on the galaxy as the window\'s own');
+    for (let t = 0; t < 6.3; t += 0.1) for (const at of [w.at, [w.at[0] + far * Math.cos(2 * t), w.at[1] + far * Math.sin(2 * t)]] as Array<[number, number]>) assert.ok(covers(r, { ...w, at, turn: w.turn + t }), `turned by ${t}`);
+    assert.ok(covers(r, { ...w, ly: 1.2 * w.ly, turn: w.turn + 1 }) && goesRound(r, { ...w, turn: 1, ly: 1.2 * w.ly })); assert.ok(!goesRound(r, { ...w, at: [w.at[0] + 3 * far, w.at[1]] }), 'too far off'); assert.ok(!goesRound(r, { ...w, ly: w.ly / 2 }), 'too rough for a window so much nearer');
+  }
 });
 
 test('while a map is moved nothing is made beside it, until it rests; a render goes on', () => {

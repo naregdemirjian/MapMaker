@@ -11,7 +11,8 @@ import { groundsKey, type GroundsAsked, type HeldSystem, mapGrounds, type MapGro
 import { DESIGNS, designOf } from '../src/space/galaxy-map-designs.ts';
 import { othersOn, powersOf, signsOn } from '../src/space/galaxy-map-draw.ts';
 import { PART_KINDS } from '../src/space/galaxy-map-ground.ts';
-import { along, onWay, placesOn, wayOf, wordsOn } from '../src/space/galaxy-map-lines.ts';
+import { along, barred, onWay, placesOn, wayOf, wordsOn } from '../src/space/galaxy-map-lines.ts';
+import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
 import { alliances, type MapPart, type Tie } from '../src/space/galaxy-map-parts.ts';
 import { SIGNS, type SignKind, sheetOf } from '../src/space/galaxy-map-sheet.ts';
 import { holdingsAt } from '../src/space/realms.ts';
@@ -172,6 +173,19 @@ test('lines on the map: marks at equal steps that stand still, one at the least;
   assert.ok(level([0, 0, 900, 0]) > 0); assert.ok(level([900, 0, 0, 0]) > 0, 'a way that runs to the left is written on to the right'); assert.equal(wordsOn(wayOf([0, 0, 50, 0], (x, y) => [x, y]), 25, 'Neutral zone', () => 8, 2), null, 'none where there is no room');
   // (the same places however near the map is)
   const bent = [0, 0, 200, 0, 260, 120, 320, 0, 700, 0], share = (s: number): number => { const q = wayOf(bent, (x, y) => [s * x, s * y]); return placesOn(q, 1e6)[0] / q.long; }; assert.ok(Math.abs(share(1) - share(3)) < 1e-9); const f = share(1) * wayOf(bent, (x, y) => [x, y]).long; assert.ok(f > 200 + 268 + 40 || f < 160, 'not over the bend');
+});
+
+test('names keep off a front and a closed border: a power\'s, a system\'s and a ring\'s distance, wherever they can stand elsewhere', () => {
+  const signs: Sign[] = cat.stars.filter((s) => s.name).map((s) => ({ id: s.id, name: s.name, kind: 'system', x: s.x, y: s.y, r: 3 })), measure = (t: string, font: string): number => 0.56 * Number(/([\d.]+)px/.exec(font)![1]) * t.length, lines = all.lines!; assert.ok(barred(lines, all.unit, 100).length >= 2); assert.deepEqual(barred(lines.filter((l) => l.kind === 'neutral' || l.kind === 'open'), all.unit, 100), []);
+  for (const l of barred(lines, 1, 0.7)) for (let i = 2; i < l.length; i += 2) assert.ok(Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]) < 1.1, 'points as close as is asked');
+  /** How many of a map's names run across one: of the powers', of the others. */
+  const across = (d: (typeof DESIGNS)[number], scale: number, keep: boolean): { powers: number; others: number; named: number } => {
+    const fronts = barred(lines, all.unit, 14 / scale), o: NamesAsked = { scale, turn: 0, radius: R, size: 1, signs, powers: all.grounds.map((g) => ({ id: g.id, name: `The ${g.id} realm` })), grounds: all, arms: [], lanes: [], ...(keep ? { fronts } : {}), ring: { step: 5000, count: 14 }, letters: d.letters, lane: d.lanes.room, measure }, n = layNames(o), at = new Map(signs.map((s) => [s.id, s]));
+    const spots = fronts.flatMap((l) => Array.from({ length: l.length / 2 }, (_, i) => [l[2 * i] * scale, -l[2 * i + 1] * scale])), hit = (x0: number, y0: number, x1: number, y1: number): boolean => spots.some(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1);
+    return { powers: n.bent.filter((b) => b.letters.some((c) => hit(c.x * scale - 0.34 * b.size, -c.y * scale - 0.34 * b.size, c.x * scale + 0.34 * b.size, -c.y * scale + 0.34 * b.size))).length, named: n.beside.length, others: n.beside.filter((b) => { const s = at.get(b.id)!, h = 0.4 * o.letters.system.size; return hit(s.x * scale + b.dx, -s.y * scale + b.dy - h, s.x * scale + b.dx + b.w, -s.y * scale + b.dy + h); }).length + n.rings.filter((q) => hit(q.x * scale + q.dx, -q.y * scale + q.dy - 5, q.x * scale + q.dx + q.w, -q.y * scale + q.dy + 5)).length };
+  };
+  const was = { powers: 0, others: 0, named: 0 }, now = { powers: 0, others: 0, named: 0 }; for (const d of DESIGNS) for (const scale of [(1118 * 0.46) / R, 1 / 27]) for (const [sum, keep] of [[was, false], [now, true]] as const) { const q = across(d, scale, keep); sum.powers += q.powers; sum.others += q.others; sum.named += q.named; }
+  assert.ok(was.powers >= 5 && was.others >= 5, `of names that do not know of them some do (${was.powers} and ${was.others})`); assert.deepEqual([now.powers, now.others], [0, 0]); assert.ok(now.named > was.named - 20, `and as many systems are named (${now.named} of ${was.named})`);
 });
 
 test('the Holdings a map draws are never those of the 3D changed', () => {

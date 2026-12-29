@@ -11,7 +11,7 @@ import { armsIn, flatGalaxy } from './galaxy-map-flat.ts';
 import { GalaxyMapPainter, type MapContent, type MapDrawn } from './galaxy-map-draw.ts';
 import { type Box, boxOn, fewer, type GroundAsked, type GroundPaint, MapGround, type MapWindow, type PowerField } from './galaxy-map-ground.ts';
 import { type Cells, changesIn, type MapFlow, MapMotion, type MapState, stateAt } from './galaxy-map-motion.ts';
-import { laidIn, MapPlates } from './galaxy-map-plate.ts';
+import { laidIn, MapPlates, roundOf } from './galaxy-map-plate.ts';
 import { mapLayers } from './galaxy-map-source.ts';
 import { groundsDue, groundsNow, madeOf, type MapMore, onStates } from './galaxy-map-states.ts';
 import { galaxyImageNow } from './galaxy-pictures.ts';
@@ -50,7 +50,7 @@ export const mapMoves: { at: number | null; drawn: number } = { at: null, drawn:
 /** A frame of a moving map that would take longer than this on the card (ms) is not drawn anew: its ground is moved as a picture; how long what comes in sight may take then; how long after the last move it rests (ms), at the least and, where the sharp picture takes long, at the most. */
 const FRAME_MS = 13, STRIP_MS = 7, REST_MS = [150, 600] as const;
 /** What comes in sight is drawn in a canvas so many pixels high, always the same (another measure, and a computer without a card makes the program anew: a sixth of a second), at most so many times as rough. */
-const BAND = 96, ROUGH = 5;
+const BAND = 96, ROUGH = 5, ROUGHEST = 1 / ROUGH;
 /** While borders move, two boxes in which they do are drawn as one where that takes in no more than so many pixels beside them. */
 const WASTE = 20000;
 /** Whether the computer is set to show less movement: then the borders of another date are there at once. */
@@ -139,8 +139,9 @@ export class GalaxyMapView {
     } else {
       plain(() => { ctx.fillStyle = `rgb(${design.sky.join(',')})`; ctx.fillRect(0, 0, W, H); still(ctx, design, 'sheetOf', W / view.width); });
       if (design.flat) {
-        // (the galaxy's flat shapes are the painter's; the powers are laid over them by the card, or are flat shapes too)
-        const asked: GroundAsked = { paint, galaxy: false, sky: null }, need = m.few ? 0 : ((g?.pace(paint, false) ?? 0) * W * H) / 1e6; if (g?.ready(paint)) content.lay = () => { if (need <= FRAME_MS || goes) plain(() => ground(ctx, asked)); else later = this.moving(ctx, g, w, asked, fields, `${design.id}|${held}`, need, all); }; else if (g) later = 30; else if (losses < 4) later = 500;
+        // (the galaxy's flat shapes are the painter's, and so are the powers' where borders at rest are all there is: crisp, and nothing for the card to do; all else of theirs the card lays over the galaxy's)
+        const asked: GroundAsked = { paint, galaxy: false, sky: null }, need = m.few ? 0 : ((g?.pace(paint, false) ?? 0) * W * H) / 1e6, ready = g?.ready(paint);
+        if (!way && !fields.some((f) => f.part || f.bloc)) { /* the painter's */ } else if (g && ready) content.lay = () => { if (need <= FRAME_MS || goes) plain(() => ground(ctx, asked)); else later = this.moving(ctx, g, w, asked, fields, `${design.id}|${held}`, need, all); }; else if (g) later = 30; else if (losses < 4) later = 500;
       } else if (g?.ready(paint)) {
         if (layers) g.layers(layers); const made = !layers || g.make(paint), galaxy = design.own ? faceOn(g, m.galaxy, m.tile ? 1024 : 4096) : !!layers && made, asked: GroundAsked = { paint, galaxy, sky: design.sheetOf ? null : design.sky };
         const need = m.few ? 0 : ((g.pace(paint, galaxy) ?? 0) * W * H) / 1e6; if (need <= FRAME_MS || goes) plain(() => { ctx.imageSmoothingQuality = 'high'; ground(ctx, asked); }); else later = this.moving(ctx, g, w, asked, fields, `${design.id}|${galaxy ? layers?.key ?? 'own' : ''}|${held}`, need, all); if (!made) later = 0;
@@ -162,9 +163,12 @@ export class GalaxyMapView {
       if (Math.max(Math.abs(dx), Math.abs(dy)) > (BAND - 2) * ROUGH) p = null; else if (dx || dy) p = plates.shift(dx, dy, (to, at, box) => this.strip(g, to, at, box, asked, fields, need));
     }
     const as = (): boolean => p?.fine === 1 && off < 0.05; if (still && !as()) { p = plates.keep(of, w, 1, (x) => x.drawImage(g.draw(w, { ...asked, rests: true }, fields), 0, 0), all); off = 0; }
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const share = need > FRAME_MS ? Math.max(0.2, Math.sqrt(FRAME_MS / need)) : 1;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const share = need > FRAME_MS ? Math.max(ROUGHEST, Math.sqrt(FRAME_MS / need)) : 1;
     if (p) ctx.drawImage(p.on, 0, 0); else if (!plates.lay(ctx, of, w, share)) { const rw = Math.round(W * share), rough = g.draw({ ...w, width: rw, height: Math.round(H * share), ly: (w.ly * W) / rw, size: (w.size * rw) / W }, asked, fields); ctx.drawImage(rough, 0, 0, W, H); if (was?.of !== of || was.fine <= share) plates.keep(of, w, share, (x) => x.drawImage(rough, 0, 0, W, H)); }
-    ctx.restore(); return as() ? null : rest;
+    ctx.restore(); if (!as()) return rest;
+    // (where even the roughest drawing takes longer than a frame has: once the map has rested a while, what lies round the window is kept too, for a turn to have something in its corners)
+    if (!still || all || need * ROUGHEST ** 2 <= FRAME_MS || plates.hasRound(of, w)) return null; const due = rest + REST_MS[1] - since; if (due > 0) return due;
+    const r = roundOf(w); plates.keepRound(of, r, (x) => x.drawImage(g.draw(r, asked, fields), 0, 0)); return null;
   }
 
   /** What of a ground comes in sight, laid on a picture of it: as rough as it must be to be there in time (how sharp: `Plate.fine`). */

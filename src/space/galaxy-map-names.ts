@@ -16,8 +16,8 @@ export interface NamesAsked {
   scale: number; turn: number; radius: number; size: number;
   signs: readonly Sign[]; /** The powers, the greatest first; the sign that is each one's capital. */ powers: ReadonlyArray<{ id: string; name: string; capital?: number }>; grounds: MapGrounds | null;
   arms: ReadonlyArray<{ name: string; path: ReadonlyArray<readonly number[]> }>;
-  /** The lanes' lines (light-years: x, y, x, y…). */
-  lanes: ReadonlyArray<ArrayLike<number>>;
+  /** The lanes' lines (light-years: x, y, x, y…); those of fronts and closed borders, that no name runs across if it can stand elsewhere. */
+  lanes: ReadonlyArray<ArrayLike<number>>; fronts?: ReadonlyArray<ArrayLike<number>>;
   /** The rings that have their distance written: from one to the next, how many. */
   ring: { step: number; count: number } | null;
   letters: { power: Lettering & { most: number }; arm: Lettering; ring: Lettering; capital: Lettering; place: Lettering; system: Lettering; stop?: Lettering; end?: Lettering };
@@ -100,19 +100,20 @@ export function layNames(o: NamesAsked): Names {
   const spots = o.signs.map((s) => px(s.x, s.y));
   o.signs.forEach((s, i) => { const [x, y] = spots[i], r = s.r * k + 1.5; room.put(x - r, y - r, x + r, y + r, s.kind === 'capital' ? 1e9 : s.first ? 4 : s.kind === 'place' ? 0.6 : 0.35); });
   for (const [l, t, r, b, cost] of o.taken ?? []) room.put(l, t, r, b, cost);
-  const half = o.lane ? o.lane.half * k : 2, ways = new Room(); for (const l of o.lanes) for (let i = 2; i + 1 < l.length; i += 2) {
+  const ways = new Room(), fronts = new Room(), along = (lines: ReadonlyArray<ArrayLike<number>>, half: number, cost: number, alike: Room[]): void => { for (const l of lines) for (let i = 2; i + 1 < l.length; i += 2) {
     const [ax, ay] = px(l[i - 2], l[i - 1]), [bx, by] = px(l[i], l[i + 1]), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 14));
-    for (let q = 0; q <= n; q++) { const x = ax + ((bx - ax) * q) / n, y = ay + ((by - ay) * q) / n; if (q < n) room.put(x - half, y - half, x + half, y + half, o.lane?.cost ?? 0.22); ways.put(x - 6, y - 6, x + 6, y + 6, 1); }
-  }
+    for (let q = 0; q <= n; q++) { const x = ax + ((bx - ax) * q) / n, y = ay + ((by - ay) * q) / n; if (q < n) room.put(x - half, y - half, x + half, y + half, cost); for (const r of alike) r.put(x - 6, y - 6, x + 6, y + 6, 1); }
+  } };
+  along(o.lanes, o.lane ? o.lane.half * k : 2, o.lane?.cost ?? 0.22, [ways]); along(o.fronts ?? [], 5 * k, 0.5, [ways, fronts]);
   /** Letters set along a line, `way`: 1 as the line runs, -1 against it; their boxes, and each one's with the way to it from the letter before in its word. (`long`: how many pixels one of the line's own lengths is.) */
   const set = (chars: string[], widths: number[], gap: number, from: number, way: 1 | -1, on: (s: number) => [number, number, number], size: number, long: number): { letters: Bent['letters']; boxes: number[][]; joined: number[][] } => {
     const letters: Bent['letters'] = [], boxes: number[][] = [], joined: number[][] = []; let s = from, before: [number, number] | null = null;
     chars.forEach((c, i) => { const [x, y, a] = on(s + (way * widths[i]) / 2); s += way * (widths[i] + gap); if (c === ' ') { before = null; return; } const t = -(way > 0 ? a : a + Math.PI) + o.turn, q = px(x, y), e = 0.36 * size, w = (widths[i] * long) / 2, bx = Math.abs(Math.cos(t)) * w + Math.abs(Math.sin(t)) * e, by = Math.abs(Math.sin(t)) * w + Math.abs(Math.cos(t)) * e; letters.push({ c, x, y, turn: t }); const b = [q[0] - bx, q[1] - by, q[0] + bx, q[1] + by], [u, v] = before ?? q; boxes.push(b); joined.push([Math.min(b[0], u), Math.min(b[1], v), Math.max(b[2], u), Math.max(b[3], v)]); before = q; });
     return { letters, boxes, joined };
   };
-  /** What letters cover, each no more than 1 (Infinity: something that may not be); and how often a lane they should keep off runs through a letter or between two of one word. */
+  /** What letters cover, each no more than 1 (Infinity: something that may not be); and how often a front runs through a letter, or a lane they should keep off through one or between two of one word. */
   const covered = (boxes: number[][]): number => { let s = 0; for (const b of boxes) { const c = room.cost(b[0], b[1], b[2], b[3]); if (c >= 1e8) return Infinity; s += Math.min(1, c); } return s; };
-  const hidden = (r: { boxes: number[][]; joined: number[][] }): number => { let s = 0; if (o.lane) for (const all of o.lane.over ? [r.boxes, r.joined] : [r.boxes]) for (const b of all) if (ways.cost(b[0], b[1], b[2], b[3])) s++; return s; };
+  const hidden = (r: { boxes: number[][]; joined: number[][] }): number => { let s = 0; if (o.lane) for (const all of o.lane.over ? [r.boxes, r.joined] : [r.boxes]) for (const b of all) if (ways.cost(b[0], b[1], b[2], b[3])) s++; for (const b of r.boxes) if (fronts.cost(b[0], b[1], b[2], b[3])) s++; return s; };
   const wide = (l: Lettering, s: string, space = 0.42): number[] => { const f = fontOf(l, 100); return [...s].map((c) => (c === ' ' ? space : o.measure(c, f) / 100)); };
 
   /** The eight places a sign's name may stand at (its left end and the middle of its height, from the sign's middle; its box) with what each costs, the best first. */
@@ -178,8 +179,9 @@ export function layNames(o: NamesAsked): Names {
       }
       return chosen;
     };
-    // (as large as it finds room; beneath a lane rather a little smaller, if it is clear of all lanes so)
+    // (as large as it finds room; beneath a lane rather a little smaller, if it is clear of all lanes so: in the smallest ground too)
     let chosen: ReturnType<typeof find> = null; for (let size = aim; size >= least * 0.999 && (!chosen || (chosen.under && o.lane?.over && size > 0.6 * aim)); size = size > least ? Math.max(least, size * 0.84) : 0) { const at = find(size); if (at && (!chosen || at.under < chosen.under)) chosen = at; }
+    if (chosen?.under && o.lane?.over) for (let size = Math.min(0.92 * chosen.size, least); size >= 8.4 * k && chosen.under; size *= 0.92) { const at = find(size); if (at && at.under < chosen.under) chosen = at; }
     if (chosen) {
       const { size } = chosen, need = (0.62 * size + 2 * k) / S; placed = size; middles.push(chosen.middle); bent.push({ of: 'power', id: p.id, text, size, letters: chosen.letters.map(({ c, x, y, turn }) => ({ c, x, y, turn })) }); for (const b of chosen.boxes) room.put(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, 1e9); if (own) own.now = put(own.i, o.letters.capital, Infinity);
       // Close in, where one name would mostly be out of sight: again at even distances along the same arcs.

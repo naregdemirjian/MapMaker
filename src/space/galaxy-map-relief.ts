@@ -76,7 +76,7 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
   return on.done();
 };
 
-const SIGN_LOOK: SignLook = { own: [196, 168, 122], other: [104, 62, 44], ground: 0.9, rim: { colour: [250, 244, 226], width: 1 }, lines: [4.6, 1.5, 0.95], stripes: [8, 0.75], dots: [5.6, 0.95, 1], sphere: 0.45, zone: { colour: IVORY, alpha: 0.9, mark: DARK }, allied: { colour: [255, 252, 240], width: 2.4 }, land: [206, 180, 134] };
+const SIGN_LOOK: SignLook = { own: [196, 168, 122], other: [104, 62, 44], ground: 0.9, rim: { colour: [250, 244, 226], width: 1 }, lines: [4.6, 1.5, 0.95], stripes: [8, 0.75], dots: [5.6, 0.95, 1], sphere: 0.45, zone: { colour: IVORY, alpha: 0.9, mark: DARK }, allied: { colour: [255, 252, 240], width: 2.4 }, land: [206, 180, 134], level: 'occupied' };
 export const RELIEF: MapDesign = {
   id: 'relief', name: 'Relief', hint: 'The stars as a land: arms as mountain ranges, the emptiness as the sea.', paper: true, sky: [31, 56, 79],
   ground: {

@@ -95,7 +95,7 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
 /** A power's colour as this display shows it: light enough for the dark. */
 const bright = (c: Rgb): Rgb => { const most = Math.max(...c, 1), up = Math.max(1, 225 / most); return blend([c[0] * up, c[1] * up, c[2] * up], [255, 255, 255], 0.16); };
 
-const SIGN_LOOK: SignLook = { own: [70, 132, 140], other: [212, 246, 242], ground: 0.5, rim: { colour: [120, 206, 206], width: 1.2 }, lines: [4.4, 1.2, 0.95], stripes: [7, 0.55], dots: [5, 0.9, 1], sphere: 0.3, zone: { colour: DARK, alpha: 1, mark: PALE, as: 'level' }, allied: { colour: LIGHT, width: 1.2, twice: true } };
+const SIGN_LOOK: SignLook = { own: [70, 132, 140], other: [212, 246, 242], ground: 0.5, rim: { colour: [120, 206, 206], width: 1.2 }, lines: [4.4, 1.2, 0.95], stripes: [7, 0.55], dots: [5, 0.9, 1], sphere: 0.3, zone: { colour: DARK, alpha: 1, mark: PALE, as: 'level' }, allied: { colour: LIGHT, width: 1.2, twice: true }, level: 'disputed' };
 export const COMMAND: MapDesign = {
   id: 'command', name: 'Command table', hint: 'A lit display: the galaxy in glowing lines, sectors with codes, the powers hatched.', sky: DARK, pane, marks: grid, small: codes, sheet,
   ground: {

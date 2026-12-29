@@ -23,23 +23,31 @@ export function covers(p: MapWindow, w: MapWindow): boolean {
 export interface Plate { on: OffscreenCanvas; of: string; w: MapWindow; fine: number }
 type Draws = OffscreenCanvasRenderingContext2D;
 
-/** The pictures of one map's ground: the latest, and the latest that shows the whole galaxy, for what the other does not reach. */
+/** The window round another, square and a quarter as sharp, that covers it however it is turned, and moved by a sixth of its breadth or stepped back a little besides. */
+export const roundOf = (w: MapWindow): MapWindow => { const side = Math.ceil((1.3 * Math.hypot(w.width, w.height)) / 4); return { ...w, width: side, height: side, ly: 4 * w.ly, size: w.size / 4 }; };
+/** Whether a picture covers all that a window sees when it is turned where it is. */
+export const goesRound = (p: MapWindow, w: MapWindow): boolean => { const d = Math.hypot(w.width, w.height) * w.ly, x = p.at[0] - w.at[0], y = p.at[1] - w.at[1]; return p.ly <= 4.01 * w.ly && Math.hypot(x, y) + d / 2 <= (Math.min(p.width, p.height) * p.ly) / 2; };
+
+/** The pictures of one map's ground: the latest; for what that does not reach what lies round it, and the latest that shows the whole galaxy. */
 export class MapPlates {
-  now: Plate | null = null; private whole: Plate | null = null; private spare: OffscreenCanvas | null = null;
+  now: Plate | null = null; private whole: Plate | null = null; private round: Plate | null = null; private spare: OffscreenCanvas | null = null;
   private empty(w: number, h: number): Draws { const c = this.spare ?? new OffscreenCanvas(w, h), x = c.getContext('2d')!; this.spare = null; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); } return x; }
   private set(p: Plate): Plate { if (this.now && this.now !== this.whole) this.spare = this.now.on; return (this.now = p); }
   /** Keeps a ground: `draw` lays it on an empty canvas. `whole`: it shows the whole galaxy, and is kept for that too. */
   keep(of: string, w: MapWindow, fine: number, draw: (x: Draws) => void, whole = false): Plate {
     const x = this.empty(w.width, w.height); draw(x); const p = this.set({ on: x.canvas, of, w, fine }); if (whole) this.whole = p; return p;
   }
+  /** Whether what lies round a window is kept; keeps it (`draw`: lays it on an empty canvas of `roundOf`'s measure). */
+  hasRound(of: string, w: MapWindow): boolean { return this.round?.of === of && goesRound(this.round.w, w); }
+  keepRound(of: string, w: MapWindow, draw: (x: Draws) => void): void { const on = this.round?.on.width === w.width ? this.round.on : new OffscreenCanvas(w.width, w.height), x = on.getContext('2d')!; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w.width, w.height); draw(x); this.round = { on, of, w, fine: 1 }; }
   /** Shifts the latest by whole pixels; `draw` lays what comes in sight, a box of its window as it is now, and tells how sharp. */
   shift(dx: number, dy: number, draw: (x: Draws, w: MapWindow, box: readonly [number, number, number, number]) => number): Plate {
     const p = this.now!, { width: W, height: H, ly, turn } = p.w, x = this.empty(W, H), c = Math.cos(turn), n = Math.sin(turn), w: MapWindow = { ...p.w, at: [p.w.at[0] - (dx * c + dy * n) * ly, p.w.at[1] - (dx * n - dy * c) * ly] };
     x.drawImage(p.on, dx, dy); return this.set({ ...p, on: x.canvas, w, fine: Math.min(p.fine, ...comesInSight(dx, dy, W, H).map((box) => draw(x, w, box))) });
   }
-  /** Lays the latest on a canvas, stretched and turned to another window, and the whole galaxy's round it. Not (false) where they do not cover it, or where one of them would be less sharp there than `least`. `sky`: round the whole galaxy there is nothing but this colour. */
+  /** Lays the latest on a canvas, stretched and turned to another window, and round it what is kept of that (the whole galaxy's, where the other does not reach). Not (false) where they do not cover it, or where one of them would be less sharp there than `least`. `sky`: round the whole galaxy there is nothing but this colour. */
   lay(ctx: CanvasRenderingContext2D, of: string, w: MapWindow, least: number, sky?: string): boolean {
-    const good = (q: Plate | null): Plate | null => (q?.of === of && q.fine * w.ly >= least * q.w.ly ? q : null), p = good(this.now), all = good(this.whole), alone = !!p && covers(p.w, w); if (!p || !(alone || (all && (sky || covers(all.w, w))))) return false;
+    const good = (q: Plate | null): Plate | null => (q?.of === of && q.fine * w.ly >= least * q.w.ly ? q : null), p = good(this.now), near = sky ? null : good(this.round), all = near && covers(near.w, w) ? near : good(this.whole), alone = !!p && covers(p.w, w); if (!p || !(alone || (all && (sky || covers(all.w, w))))) return false;
     const { width: W, height: H } = w, m = laidIn(p.w, w), [a, b] = m, u = p.w.width / 2, v = p.w.height / 2; ctx.save(); ctx.imageSmoothingQuality = 'low';
     if (!alone && sky) { ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H); }
     if (!alone && all && all !== p) {
