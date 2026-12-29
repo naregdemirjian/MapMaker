@@ -1,0 +1,159 @@
+// A galaxy's 2D map (D3041 to D3044, docs/research/galaxy-map-2d/PLAN.md): the powers' borders, the names, the lanes, the
+// design kept with the map's look, the view offered, and the layers that come with the software.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { World } from '../src/world-model/world.ts';
+import * as cmd from '../src/domain/commands.ts';
+import { spaceSettingsOf } from '../src/world-model/world-settings.ts';
+import { viewsOf } from '../src/ui/map-views.ts';
+import { DEFAULT_GALAXY, type GalaxySettings } from '../src/space/galaxy.ts';
+import { draws6, newMilkyWay } from '../src/space/galaxy6-view-on.ts';
+import { MADE } from '../src/space/galaxy6-shelf.ts';
+import { workGalaxies6With } from '../src/space/galaxy6-view-work.ts';
+import { DEFAULT_SKY, skyLookOf } from '../src/space/sky-look.ts';
+import { spaceScene } from '../src/space/scene.ts';
+import { makeSpaceView } from '../src/space/space-view.ts';
+import type { Holding } from '../src/space/space-renderer.ts';
+import { depthAt } from '../src/star-look/name-path.ts';
+import { groundsKey, mapGrounds, type HeldSystem, type MapGrounds } from '../src/space/galaxy-map-borders.ts';
+import { DESIGNS, designOf } from '../src/space/galaxy-map-designs.ts';
+import { laneCurves, powersOf, ringStep, upTo, type LaneCurve, type MapLane } from '../src/space/galaxy-map-draw.ts';
+import { LAYER_NAMES, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
+import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
+import { scaleLength, squares } from '../src/space/galaxy-map-sheet.ts';
+import { SHIPPED } from '../src/space/galaxy-map-source.ts';
+import { drawsMaps, groundsNow, windowOf } from '../src/space/galaxy-map-view.ts';
+
+const MILKY_WAY: GalaxySettings = { ...DEFAULT_GALAXY, ...newMilkyWay() }, DAY = { day: 0, ms: 0 };
+const scene = spaceScene({ catalogue: 'galaxy', galaxy: MILKY_WAY } as never, DAY, () => {}), cat = scene.cat!, R = scene.radius, reach = scene.realmReach!;
+/** Five powers: a middle one and four round it, some systems left free. */
+const powerAt = (x: number, y: number): string => { const r = Math.hypot(x, y); return r > 0.8 * R ? '' : r < 0.17 * R ? 'middle' : ['east', 'north', 'west', 'south'][Math.floor((((Math.atan2(y, x) / Math.PI) * 2 + 4) % 4))]; };
+const systems = cat.stars.filter((s) => s.minor), held: HeldSystem[] = systems.flatMap((s, i) => { const power = i % 9 ? powerAt(s.x, s.y) : ''; return power ? [{ id: String(s.id), x: s.x, y: s.y, power }] : []; });
+const free = systems.filter((s) => !held.some((h) => h.id === String(s.id))).map(({ x, y }) => ({ x, y }));
+const grounds = mapGrounds(held, reach, free);
+const deep = (g: MapGrounds, id: string, x: number, y: number): number => { const t = g.grounds.find((q) => q.id === id)!; return depthAt(t, g.h, x / g.unit, y / g.unit) * g.unit; };
+/** The area a ring goes round (light-years, over 0: a ground's own edge; under: a hole's). */
+const area = (r: ArrayLike<number>, by: number): number => { let s = 0; for (let i = 0, n = r.length / 2; i < n; i++) { const j = (i + 1) % n; s += r[2 * i] * r[2 * j + 1] - r[2 * j] * r[2 * i + 1]; } return (s / 2) * by * by; };
+const inside = (r: ArrayLike<number>, x: number, y: number): boolean => { let is = false; for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) if (r[2 * i + 1] > y !== r[2 * j + 1] > y && x < ((r[2 * j] - r[2 * i]) * (y - r[2 * i + 1])) / (r[2 * j + 1] - r[2 * i + 1]) + r[2 * i]) is = !is; return is; };
+
+test('the borders: every held system inside its own power\'s ground, a gap between neighbours, smooth, no specks', () => {
+  assert.deepEqual(grounds.grounds.map((g) => g.id).sort(), ['east', 'middle', 'north', 'south', 'west']);
+  for (const s of held) { assert.ok(deep(grounds, s.power, s.x, s.y) > 0, `${s.id} lies in ${s.power}`); for (const g of grounds.grounds) if (g.id !== s.power) assert.ok(deep(grounds, g.id, s.x, s.y) < 0, `${s.id} does not lie in ${g.id}`); }
+  let least = Infinity, neighbours = 0;
+  for (const g of grounds.grounds) {
+    const own = held.filter((s) => s.power === g.id);
+    for (const r of g.rings) {
+      const n = r.length / 2, a = area(r, grounds.unit); assert.ok(n > 8);
+      // (an island has a system in it, a hole is no speck or has a free system in it: SHAPE's `tidy`, 1,200 square units)
+      const in_ = (q: { x: number; y: number }): boolean => inside(r, q.x / grounds.unit, q.y / grounds.unit);
+      if (a > 0) assert.ok(own.some(in_), 'an island of a power\'s has a system of its own in it'); else assert.ok(-a > 1000 * grounds.unit ** 2 || free.some(in_) || held.some((s) => s.power !== g.id && in_(s)), 'a hole is no speck');
+      let bends = 0; for (let i = 0; i < n; i++) {
+        const p = [(i + n - 1) % n, i, (i + 1) % n].map((k) => [r[2 * k], r[2 * k + 1]]), ux = p[1][0] - p[0][0], uy = p[1][1] - p[0][1], vx = p[2][0] - p[1][0], vy = p[2][1] - p[1][1], bend = Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)); if (bend > 0.9) bends++;
+        const x = r[2 * i] * grounds.unit, y = r[2 * i + 1] * grounds.unit; for (const o of grounds.grounds) if (o !== g) { const d = -deep(grounds, o.id, x, y); if (d < 3 * reach) { least = Math.min(least, d); neighbours++; } }
+      }
+      assert.ok(bends / n < 0.02, `${g.id}: a line that hardly ever turns sharply (${bends} of ${n})`);
+    }
+  }
+  assert.ok(neighbours > 300 && least > 0.2 * 0.6 * grounds.unit, `neighbours keep apart (${(least / grounds.unit).toFixed(2)} units at the closest)`);
+});
+
+test('the borders follow who holds what, and nothing else: another system given is another state; a galaxy of another size is drawn alike', () => {
+  const given = held.map((s) => (s.power === 'east' && deep(grounds, 'east', s.x, s.y) < 2 * reach ? { ...s, power: 'north' } : s)), then = mapGrounds(given, reach, free);
+  assert.notEqual(groundsKey('g', given, reach), groundsKey('g', held, reach)); assert.equal(groundsKey('g', [...held].reverse(), reach), groundsKey('g', held, reach), 'whatever order they are given in');
+  const size = (g: MapGrounds, id: string): number => g.grounds.find((q) => q.id === id)!.area * g.unit ** 2; assert.ok(size(then, 'north') > size(grounds, 'north') && size(then, 'east') < size(grounds, 'east'));
+  const by = 0.1, small = mapGrounds(held.map((s) => ({ ...s, x: s.x * by, y: s.y * by })), reach * by, free.map(({ x, y }) => ({ x: x * by, y: y * by })));
+  for (const g of grounds.grounds) { const q = small.grounds.find((o) => o.id === g.id)!; assert.equal(q.rings.length, g.rings.length); assert.ok(Math.abs(q.area / g.area - 1) < 1e-6); }
+  assert.deepEqual(mapGrounds([], reach).grounds, []);
+});
+
+test('a pocket with a system nobody holds stays open; without one it is filled', () => {
+  const round: HeldSystem[] = Array.from({ length: 20 }, (_, i) => ({ id: String(i), x: 3.2 * reach * Math.cos((i * Math.PI) / 10), y: 3.2 * reach * Math.sin((i * Math.PI) / 10), power: 'a' }));
+  assert.equal(mapGrounds(round, reach).grounds[0].rings.length, 1); assert.equal(mapGrounds(round, reach, [{ x: 0, y: 0 }]).grounds[0].rings.length, 2);
+});
+
+test('the grounds are made beside the page: those before are seen meanwhile, the newest state asked for comes next, and each is made once', async () => {
+  const asked: Array<{ held: HeldSystem[]; done: (g: MapGrounds) => void }> = []; workGalaxies6With((_task, args) => new Promise((done) => { asked.push({ held: (args as { held: HeldSystem[] }).held, done: done as never }); }));
+  const states = [100, 200, 300, 400].map((n) => new Map(systems.slice(0, n).map((s) => [s.id, { owner: 'a', name: 'A', color: '#ff0000' } as Holding]))), made = (n: number): MapGrounds => ({ unit: n, h: 1, grounds: [] }), settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+  let told = 0; const end = drawsMaps(() => told++);
+  assert.equal(groundsNow(cat, reach, new Map()), null); assert.equal(groundsNow(cat, reach, states[0]), null); assert.equal(asked.length, 1); groundsNow(cat, reach, states[0]); assert.equal(asked.length, 1, 'asked for once');
+  asked[0].done(made(1)); await settle(); assert.equal(told, 1); assert.equal(groundsNow(cat, reach, states[0])!.unit, 1);
+  assert.equal(groundsNow(cat, reach, states[1])!.unit, 1, 'the ones before, while these are made'); groundsNow(cat, reach, states[2]); groundsNow(cat, reach, states[3]); assert.equal(asked.length, 2, 'one at a time');
+  asked[1].done(made(2)); await settle(); assert.equal(asked.length, 3); assert.equal(asked[2].held.length, 400, 'then the newest, not those passed over'); asked[2].done(made(4)); await settle();
+  assert.equal(groundsNow(cat, reach, states[3])!.unit, 4); assert.equal(groundsNow(cat, reach, states[0])!.unit, 1); assert.equal(asked.length, 3, 'kept'); end(); workGalaxies6With(null as never);
+});
+
+// ---- names
+
+const rank = (s: (typeof cat.stars)[number]): number => (held[0].id === String(s.id) ? 0 : s.minor ? 2 : 1), measure = (t: string, font: string): number => 0.56 * Number(/([\d.]+)px/.exec(font)![1]) * t.length;
+const signs: Sign[] = [...cat.stars].sort((a, b) => rank(a) - rank(b)).map((s) => ({ id: s.id, name: s.name, kind: rank(s) === 0 ? 'capital' : rank(s) === 1 ? 'place' : 'system', x: s.x, y: s.y, r: 3 }));
+const asked = (scale: number, o: Partial<NamesAsked> = {}): NamesAsked => ({ scale, turn: 0, radius: R, size: 1, signs, powers: grounds.grounds.map((g) => ({ id: g.id, name: `The ${g.id} realm` })), grounds, arms: (scene.armNames ?? []).flatMap((a) => (a.path ? [{ name: a.name, path: a.path }] : [])), lanes: [], ring: { step: ringStep(scale), count: Math.floor((1.2 * R) / ringStep(scale)) }, letters: DESIGNS[0].letters, measure, ...o });
+
+test('names: none lies on another, at any nearness and turn; every power is named, and the nearer, the more systems are', () => {
+  let before = 0;
+  for (const [scale, turn] of [[1118 * 0.46 / R, 0], [1 / 78, 0.5], [1 / 27, 0], [1 / 7.8, -2]] as const) {
+    const o = asked(scale, { turn }), n = layNames(o), at = new Map(signs.map((s) => [s.id, s])), px = (x: number, y: number): [number, number] => [scale * (x * Math.cos(turn) + y * Math.sin(turn)), scale * (x * Math.sin(turn) - y * Math.cos(turn))], boxes: Array<{ of: string; l: number; t: number; r: number; b: number }> = [];
+    for (const b of n.beside) { const s = at.get(b.id)!, [x, y] = px(s.x, s.y), h = 0.42 * o.letters[b.kind].size; boxes.push({ of: `${b.name} ${b.id}`, l: x + b.dx, r: x + b.dx + b.w, t: y + b.dy - h, b: y + b.dy + h }); }
+    for (const q of n.rings) { const [x, y] = px(q.x, q.y), h = 0.42 * o.letters.ring.size; boxes.push({ of: q.text, l: x + q.dx, r: x + q.dx + q.w, t: y + q.dy - h, b: y + q.dy + h }); }
+    n.bent.forEach((b, i) => { for (const c of b.letters) { const [x, y] = px(c.x, c.y), h = 0.3 * b.size; boxes.push({ of: `${b.text} ${i}`, l: x - h, r: x + h, t: y - h, b: y + h }); } });
+    boxes.sort((a, b) => a.l - b.l); for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length && boxes[j].l < boxes[i].r; j++) { const a = boxes[i], b = boxes[j]; assert.ok(a.of === b.of || a.t >= b.b || b.t >= a.b, `at ${(1 / scale).toFixed(0)} light-years a pixel “${a.of}” lies on “${b.of}”`); }
+    for (const g of grounds.grounds) assert.ok(n.bent.some((b) => b.of === 'power' && b.id === g.id), `${g.id} is named`); const count = n.beside.filter((b) => b.kind === 'system').length; assert.ok(count >= before, `${count} systems named`); before = count; assert.ok(n.beside.some((b) => b.kind === 'capital'));
+  }
+  assert.ok(before > 0.9 * systems.length, `close in nearly all are (${before} of ${systems.length})`);
+});
+
+// ---- lanes, capitals, rings
+
+const lane = (a: number, b: number, colour: string | null = null): MapLane => ({ a, b, colour, progress: 1 });
+test('lanes: smooth through the systems they go on through, bowed a little alone, and grown as far as they are', () => {
+  const at = new Map([[1, { x: 0, y: 0 }], [2, { x: 100, y: 20 }], [3, { x: 190, y: 90 }], [4, { x: 100, y: 120 }]]), [p, q, side] = laneCurves([lane(1, 2), lane(2, 3), lane(2, 4)], (id) => at.get(id)) as LaneCurve[];
+  const ends = (c: LaneCurve): number[] => [c[0], c[1], c[6], c[7]]; assert.deepEqual(ends(p), [0, 0, 100, 20]); assert.deepEqual(ends(q), [100, 20, 190, 90]); assert.deepEqual(ends(side), [100, 20, 100, 120]);
+  assert.ok(Math.abs(Math.atan2(p[7] - p[5], p[6] - p[4]) - Math.atan2(q[3] - q[1], q[2] - q[0])) < 1e-9, 'one line through the second system');
+  const [alone] = laneCurves([lane(1, 2)], (id) => at.get(id)) as LaneCurve[], bow = Math.abs((alone[2] - alone[0]) * 20 - (alone[3] - alone[1]) * 100); assert.ok(bow > 1, 'a lane alone is no ruled line');
+  const half = upTo(q, 0.5); assert.deepEqual([half[0], half[1]], [100, 20]); assert.ok(Math.hypot(half[6] - 145, half[7] - 55) < 25); assert.deepEqual(upTo(q, 1).map((v) => Math.round(v * 1e6)), q.map((v) => Math.round(v * 1e6)));
+  assert.deepEqual(laneCurves([lane(1, 99)], (id) => at.get(id)), [null], 'to a system that is not there');
+});
+
+test('a power\'s capital is the system it has held longest; rings, squares and the scale are round numbers that read well', () => {
+  const h = (owner: string, day: number | null): Holding => ({ owner, name: owner, color: '#112233', since: day === null ? null : { day, ms: 0 } }) as Holding;
+  const p = powersOf(new Map([[5, h('a', 10)], [6, h('a', 3)], [7, h('a', 3)], [8, h('b', null)], [9, h('b', 1)]])); assert.deepEqual(p.map((q) => [q.id, q.held, q.capital]), [['a', 3, 6], ['b', 2, 8]]);
+  for (const s of [1e-3, 0.0086, 0.013, 0.037, 0.13, 1.2]) { const step = ringStep(s); assert.ok(step * s >= 100 && step * s < 250); assert.match(String(step), /^[125]0*$/); const l = scaleLength(s, 260); assert.ok(l * s <= 260 && l * s > 100); }
+  assert.deepEqual(squares(1872, 1074), { across: 10, down: 6 }); const q = squares(5000, 300); assert.ok(q.across <= 26 && q.down >= 2);
+});
+
+test('the window the card draws is the view\'s: moved, near or far, turned', () => {
+  for (const camera of [{ zoom: 0, rotation: 0, target: [0, 0, 0] }, { zoom: 2.3, rotation: 40, target: [12000, -9000, 0] }]) {
+    const v = makeSpaceView({ lon: -60, lat: 28, projection: 'equirectangular', ...camera } as never, 1000, 700, R, true), w = windowOf(v, 2000, 1400);
+    for (const [x, y] of [[0, 0], [20000, -5000], [-7000, 31000]]) { const dx = (x - w.at[0]) / w.ly, dy = (y - w.at[1]) / w.ly, sx = dx * Math.cos(w.turn) + dy * Math.sin(w.turn) + 1000, sy = 700 - (dy * Math.cos(w.turn) - dx * Math.sin(w.turn)), [px, py] = v.project([x, y, 0])!; assert.ok(Math.hypot(sx - 2 * px, sy - 2 * py) < 1e-6, `${[sx, sy]} for ${[2 * px, 2 * py]}`); }
+  }
+});
+
+// ---- the view, the design, the layers
+
+test('Map is offered beside 3D and Picture where the galaxy is of the new look, while working', () => {
+  const w = new World(), map = (g: GalaxySettings) => w.get('map_space', cmd.createSpaceMap(w, 'G', 'galaxy', undefined, g).result as string)!, ids = (sp: ReturnType<typeof map>, presenting = false) => viewsOf(sp, presenting, true).map((v) => v.id);
+  const now = map(MILKY_WAY); assert.ok(draws6(spaceSettingsOf(now)!.galaxy)); assert.deepEqual(ids(now), ['3d', 'map', 'picture']); assert.deepEqual(ids(now, true), ['3d', 'picture'], 'not in Presentation, whose shots do not have it yet');
+  const older = map(DEFAULT_GALAXY); assert.ok(!draws6(spaceSettingsOf(older)!.galaxy)); assert.deepEqual(ids(older), ['3d', 'picture'], 'an older galaxy is as it was');
+});
+
+test('the design is kept with the map\'s look, one step of Undo; a look without one is written as it always was', () => {
+  for (const l of [undefined, JSON.parse(JSON.stringify(DEFAULT_SKY))]) assert.deepEqual(Object.keys(skyLookOf(l)).sort(), Object.keys(DEFAULT_SKY).sort());
+  for (const bad of [null, 3, {}, { design: 4 }, { design: '<b>' }, { design: '' }]) assert.ok(!('galaxyMap' in skyLookOf({ ...DEFAULT_SKY, galaxyMap: bad } as never)));
+  const w = new World(), id = cmd.createSpaceMap(w, 'G', 'galaxy', undefined, MILKY_WAY).result as string, look = (): unknown => spaceSettingsOf(w.get('map_space', id))?.look?.galaxyMap, before = w.get('map_space', id)!.settings;
+  assert.equal(look(), undefined); assert.equal(designOf(undefined), DESIGNS[0]); assert.equal(DESIGNS[0].id, 'luminous');
+  cmd.setSkyLook(w, id, { ...DEFAULT_SKY, galaxyMap: { design: 'atlas' } }); assert.deepEqual(look(), { design: 'atlas' }); assert.equal(designOf('atlas').name, 'Atlas');
+  cmd.setSkyLook(w, id, { ...DEFAULT_SKY, galaxyMap: { design: 'of-a-later-version' } }); assert.deepEqual(look(), { design: 'of-a-later-version' }, 'kept, though this version draws the first for it'); assert.equal(designOf('of-a-later-version'), DESIGNS[0]);
+  assert.notEqual(w.get('map_space', id)!.settings, before);
+});
+
+test('the table of designs: each its own name, and a paint the card can be asked for', () => {
+  assert.deepEqual(DESIGNS.map((d) => d.id), ['luminous', 'atlas', 'photograph']); assert.equal(new Set(DESIGNS.map((d) => d.name)).size, DESIGNS.length);
+  for (const d of DESIGNS) { assert.match(d.id, /^[a-z0-9-]{1,40}$/); assert.match(d.ground.galaxy, /return /); assert.ok(d.ground.power.length > 0 && d.ground.power.every((p) => /return /.test(p.lay))); assert.equal(!!d.sheet, d.id === 'atlas'); }
+});
+
+test('the Milky Way\'s layers that come with the software are of the galaxy as it is made now, and small', () => {
+  assert.equal(SHIPPED.made, MADE, 'how galaxies are made has changed: make them again (docs/research/galaxy-map-2d/kit/README.md)'); let bytes = 0;
+  SHIPPED.files.forEach((f, i) => { const b = readFileSync(join(import.meta.dirname, '..', f)), at = b.indexOf('VP8 '); assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP'); const wide = b.readUInt16LE(at + 14) & 0x3fff; assert.equal(wide, i < 2 ? SHIPPED.n / 2 : SHIPPED.n, f); bytes += b.length; });
+  assert.ok(bytes < 1.2e6, `${bytes} bytes`); for (const l of LAYER_NAMES) for (const v of [0, 0.01, 0.5, 40]) { const b = toByte(l, v); assert.ok(Math.abs(toByte(l, ofByte(l, b)) - b) <= 1); }
+});

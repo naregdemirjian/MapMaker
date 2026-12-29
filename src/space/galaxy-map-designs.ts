@@ -31,8 +31,8 @@ export interface MapDesign {
   /** What is chosen. */
   chosen: Rgb;
   letters: { power: Written & { most: number }; arm: Written; ring: Written; capital: Written; place: Written; system: Written };
-  /** A map sheet's frame, title, key and scale: its ink, its paper, its tints from few stars to many. */
-  sheet?: { ink: Rgb; paper: Rgb; tints: readonly Rgb[]; swatch(own: Rgb): { fill: Rgb; line: Rgb } };
+  /** A map sheet's frame, title, key and scale (galaxy-map-sheet.ts): its ink, its paper, its letters; in the key a power's colours, and what the ground's own mean, each in one or more tints. */
+  sheet?: { ink: Rgb; paper: Rgb; family: string; swatch(own: Rgb): { fill: Rgb; line: Rgb }; tints: ReadonlyArray<{ name: string; of: readonly Rgb[] }> };
 }
 
 const INTER = 'Inter, "Helvetica Neue", Arial, sans-serif', RAJDHANI = 'Rajdhani, Inter, Arial, sans-serif';
@@ -57,7 +57,7 @@ const LUMINOUS: MapDesign = {
   l += mix(rgb(222.0, 142.0, 66.0), rgb(255.0, 226.0, 178.0), smoothstep(1.6, 4.1, log(1.0 + b.x))) * mid * (0.35 + 0.30 * log(1.0 + b.x));
   // dust: calm lanes, deep blue in the disc, brown before the middle
   float k = mix(0.22, 0.72, close) * f.z + mix(0.78, 0.28, close) * a.z, shade = (1.0 - exp(-0.60 * k)) * smoothstep(0.04, 0.4, disc + mid);
-  l = mix(l, l * mix(rgb(52.0, 70.0, 112.0), rgb(112.0, 66.0, 38.0), mid), shade);
+  l = mix(l, l * mix(rgb(52.0, 70.0, 112.0), rgb(142.0, 90.0, 56.0), mid), shade);
   // glowing clouds
   l += rgb(255.0, 84.0, 146.0) * (1.0 - exp(-0.9 * mix(a.w, 0.5 * f.w + 0.5 * a.w, close))) * mix(0.26, 0.30, close);
   return 1.04 * (1.0 - exp(-l * 1.3));`,
@@ -95,7 +95,8 @@ const ATLAS: MapDesign = {
   float s = pow(mix(0.20, 0.36, close) * a.y + mix(0.58, 0.44, close) * b.y + 0.42 * min(c.x, 3.0) * (1.0 - 0.5 * mid) + 0.12 * c.y, 0.72), g = slope(s);
   vec3 l = rgb(246.0, 243.0, 235.0), ink = rgb(88.0, 110.0, 140.0);
   ${[0.14, 0.38, 0.66, 0.94, 1.24, 1.62].map((v, i) => `l = mix(l, ${glsl(TINTS[i])}, past(s, ${v.toFixed(2)}, g));`).join('\n  ')}
-  float w = log(1.0 + b.x), gw = slope(w);
+  // (the middle's alone: a bright cloud of old stars out in the disc is no middle)
+  float w = log(1.0 + min(b.x, 0.85 * c.x)), gw = slope(w);
   float t = max(max(max(line(s, 0.14, g, 0.9), line(s, 0.38, g, 0.9)), max(line(s, 0.66, g, 0.9), line(s, 0.94, g, 0.9))), max(line(s, 1.24, g, 0.9), line(s, 1.62, g, 0.9)));
   l = mix(l, ink, 0.42 * t);
   // dust: two soft browns
@@ -127,7 +128,10 @@ const ATLAS: MapDesign = {
     place: { family: INTER, weight: 400, italic: true, size: 11, colour: [48, 56, 72], alpha: 1, halo: { colour: [250, 248, 242], alpha: 0.88, width: 3.2 } },
     system: { family: INTER, weight: 400, size: 11, colour: [26, 28, 34], alpha: 1, halo: { colour: [250, 248, 242], alpha: 0.88, width: 3.2 } },
   },
-  sheet: { ink: [60, 70, 86], paper: [250, 248, 242], tints: TINTS, swatch: (own) => ({ fill: blend(WHITE, own, 0.42), line: blend(own, [0, 0, 0], 0.42) }) },
+  sheet: {
+    ink: [44, 52, 68], paper: [250, 248, 242], family: INTER, swatch: (own) => ({ fill: blend(WHITE, own, 0.42), line: blend(own, [0, 0, 0], 0.42) }),
+    tints: [{ name: 'Few stars to many', of: TINTS }, { name: 'Old stars of the middle', of: [[238, 217, 168], [249, 237, 204]] }, { name: 'Dust', of: [[206, 190, 168], [176, 154, 130]] }],
+  },
 };
 
 // ---- Photograph

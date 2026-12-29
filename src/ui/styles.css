@@ -1557,7 +1557,13 @@ p.small { font-size: 11px; }
 .galaxy-render-panel label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .galaxy-render-panel select { flex: 1; max-width: 170px; }
 .galaxy-render-panel .row-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+/* (D3044) A galaxy's 2D map with a sheet's frame round it: what lies over the map stands inside that. */
+.map-wrap.on-sheet > :is(.quiet-menu, .space-find.folded, .galaxy-bar) { margin: 22px 0 0 22px; }
+.map-wrap.on-sheet > .map-hud { margin: 0 0 22px 22px; }
+.map-wrap.on-sheet > .hud-corner { margin: 0 22px 22px 0; }
+.map-wrap.on-sheet > .space-find.folded:not(:focus-within):not(.has-text) input { opacity: 1; background: var(--over); }
 /* (D3041) The designs of a galaxy's 2D map, each a small picture of it. */
+[data-testid=map-design] svg { margin-left: 6px; vertical-align: -2px; }
 .map-designs { display: grid; grid-template-columns: repeat(auto-fill, 178px); gap: 6px; }
 .map-design { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 4px; font-size: 12px; background: none; }
 .map-design canvas { display: block; border-radius: 2px; }

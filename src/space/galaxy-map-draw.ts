@@ -1,12 +1,13 @@
 // What stands on a galaxy's 2D map over its ground (D3044): rings, lines of bearing, lanes, star systems, places, capitals and
-// names, as its design says (galaxy-map-designs.ts); and a map sheet's frame, title, key and scale. Plain drawing on a
-// canvas, sharp at any size.
+// names, as its design says (galaxy-map-designs.ts); a printed one's sheet over it all (galaxy-map-sheet.ts). Plain drawing on
+// a canvas, sharp at any size.
 import type { SpaceView, Vec3 } from './space-view.ts';
 import type { DrawnStar, Holding } from './space-renderer.ts';
 import type { Star } from './catalogue.ts';
 import type { MapGrounds } from './galaxy-map-borders.ts';
 import { blend, type MapDesign, type Rgb, type Written } from './galaxy-map-designs.ts';
 import { fontOf, layNames, type Names, type Sign } from './galaxy-map-names.ts';
+import { drawSheet, type SheetBox } from './galaxy-map-sheet.ts';
 import { placeMark } from './galaxy-marks.ts';
 import { hexRgb } from './sky-look.ts';
 
@@ -20,8 +21,8 @@ export interface MapContent {
   title: string; date: string;
 }
 export interface MapPower { id: string; name: string; colour: Rgb; held: number; capital: number }
-/** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the greatest names alone and no sheet. */
-export interface MapDrawn { selected: number | null; size?: number; few?: boolean }
+/** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the greatest names alone and no sheet; `free`: what a sheet keeps free at its foot. */
+export interface MapDrawn { selected: number | null; size?: number; few?: boolean; free?: SheetBox['free'] }
 
 /** The powers that hold anything, the greatest first; the capital: the system each has held longest (of several from one date, the first it was given). */
 export function powersOf(holdings: ReadonlyMap<number, Holding>): MapPower[] {
@@ -141,6 +142,7 @@ export class GalaxyMapPainter {
       ctx.strokeStyle = css(design.paper ? [255, 255, 255] : [0, 0, 0], 0.6); ctx.lineWidth = 4 * k; ctx.beginPath(); ctx.arc(chosen.x, chosen.y, Math.max(chosen.r + 4 * k, 8 * k), 0, 2 * Math.PI); ctx.stroke(); ctx.strokeStyle = css(design.chosen); ctx.lineWidth = 1.8 * k; ctx.stroke();
       if (!said.has(chosen.id)) this.word(ctx, design.letters.system, stars.get(chosen.id)?.name ?? '', chosen.x + Math.max(chosen.r + 4 * k, 8 * k) + 5 * k, chosen.y, k, WHITE);
     }
+    if (design.sheet && !o.few) drawSheet(ctx, design, { title: c.title, under: powers.length ? `Powers and their borders, ${c.date}` : '', powers, lanes: c.lanes.length > 0 }, { ...(view.own ?? { x: 0, y: 0, w: W, h: H }), scale: S, size: k, free: o.free });
     ctx.restore();
   }
 

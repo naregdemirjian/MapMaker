@@ -6,7 +6,7 @@ import type { StarCatalogue } from './catalogue.ts';
 import type { GalaxySettings } from './galaxy.ts';
 import { groundsKey, type HeldSystem, type MapGrounds } from './galaxy-map-borders.ts';
 import type { MapDesign } from './galaxy-map-designs.ts';
-import { GalaxyMapPainter, type MapContent } from './galaxy-map-draw.ts';
+import { GalaxyMapPainter, type MapContent, type MapDrawn } from './galaxy-map-draw.ts';
 import { MapGround, type MapWindow, type PowerField } from './galaxy-map-ground.ts';
 import { mapLayers } from './galaxy-map-source.ts';
 import { galaxyImageNow } from './galaxy-pictures.ts';
@@ -15,7 +15,7 @@ import { hexRgb } from './sky-look.ts';
 import type { SpaceView } from './space-view.ts';
 
 /** What a map shows now: its galaxy and all that stands in it, how far a held system reaches (light-years, as in the 3D), and its design. */
-export interface MapSeen { galaxy: GalaxySettings; cat: StarCatalogue; reach: number; design: MapDesign; content: Omit<MapContent, 'grounds'>; selected: number | null; few?: boolean }
+export interface MapSeen { galaxy: GalaxySettings; cat: StarCatalogue; reach: number; design: MapDesign; content: Omit<MapContent, 'grounds'>; selected: number | null; few?: boolean; free?: MapDrawn['free'] }
 /** After a frame: draw again so many milliseconds from now (null: nothing more is coming by itself); how far the galaxy is that it is drawn from (of 1; null: it is there, or not to be had). */
 export interface MapFrame { later: number | null; making: number | null }
 
@@ -32,7 +32,7 @@ function cardNow(): MapGround | null {
 /** Somebody draws maps (`changed`: told when there is something new to draw: grounds made, the card back after a loss): what they are drawn with is kept until a while after nobody does. What it gives back ends it. */
 export function drawsMaps(changed: () => void): () => void {
   users.add(changed); clearTimeout(closing);
-  return () => { users.delete(changed); if (!users.size) closing = setTimeout(() => { card?.free(); card = null; }, 20000) as unknown as number; };
+  return () => { users.delete(changed); if (!users.size && card) closing = setTimeout(() => { card?.free(); card = null; }, 20000) as unknown as number; };
 }
 /** (Tests) Whether the card is there, and how long a million pixels of a design take on it (ms). */
 export const mapCardState = (d: MapDesign): { there: boolean; pace: number | null } => ({ there: !!card && !card.lost, pace: card?.pace(d.ground) ?? null });
@@ -80,10 +80,12 @@ export function groundsNow(cat: StarCatalogue, reach: number, holdings: MapConte
 }
 
 /** A small picture of the whole map in a design, for choosing one: its galaxy and the powers' grounds. False: what it is drawn from is not there yet. */
-export function mapTile(ctx: CanvasRenderingContext2D, m: Omit<MapSeen, 'selected' | 'few'>): boolean {
+export function mapTile(ctx: CanvasRenderingContext2D, m: Omit<MapSeen, 'selected' | 'few' | 'free'>): boolean {
   const { design } = m, g = cardNow(), { width: W, height: H } = ctx.canvas, layers = design.own ? null : mapLayers(m.galaxy, m.content.radius).layers; ctx.fillStyle = `rgb(${design.sky.join(',')})`; ctx.fillRect(0, 0, W, H);
   if (!g?.ready(design.ground) || !(design.own ? faceOn(g, m.galaxy, 1024) : layers)) return false; if (layers) g.layers(layers);
-  ctx.drawImage(g.draw({ width: W, height: H, at: [0, 0], ly: (2.1 * m.content.radius) / Math.min(W, H), turn: 0 }, { paint: design.ground, galaxy: true, sky: design.sky }, fieldsOf(groundsNow(m.cat, m.reach, m.content.holdings), m.content.holdings)), 0, 0); return true;
+  // (drawn as a map some 500 pixels wide would be, and made small: its lines are as thin as they are on the map)
+  const by = Math.max(1, 520 / W), pic = g.draw({ width: Math.round(W * by), height: Math.round(H * by), at: [0, 0], ly: (1.9 * m.content.radius) / (Math.min(W, H) * by), turn: 0 }, { paint: design.ground, galaxy: true, sky: design.sky }, fieldsOf(groundsNow(m.cat, m.reach, m.content.holdings), m.content.holdings));
+  ctx.imageSmoothingQuality = 'high'; ctx.drawImage(pic, 0, 0, W, H); return true;
 }
 
 export class GalaxyMapView {
@@ -100,7 +102,7 @@ export class GalaxyMapView {
       const need = ((g.pace(design.ground) ?? 0) * W * H) / 1e6, share = need > FRAME_MS && now - this.moved < REST_MS ? Math.max(0.2, Math.sqrt(FRAME_MS / need)) : 1, rw = Math.round(W * share); if (share < 1) later = REST_MS;
       const pic = g.draw({ ...w, width: rw, height: Math.round(H * share), ly: (w.ly * W) / rw }, { paint: design.ground, galaxy: design.own ? !own && faceOn(g, m.galaxy, 4096) : !!layers, sky: own ? null : design.sky }, fieldsOf(grounds, content.holdings)); plain(() => ctx.drawImage(pic, 0, 0, W, H));
     } else if (g) later = 30; else { this.plain(ctx, view, m, grounds); if (losses < 4) later = 500; }
-    this.painter.draw(ctx, view, design, content, { selected: m.selected, few: m.few });
+    this.painter.draw(ctx, view, design, content, { selected: m.selected, few: m.few, free: m.free });
     return { later, making };
   }
 

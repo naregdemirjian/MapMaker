@@ -240,7 +240,7 @@ export function SpaceView() {
     // (D3041) The 2D map: its own drawing, the galaxy itself beneath it where its design shows it as it looks.
     const map = design && galaxy && cat ? mapView.current : null;
     const mapFrame = map && map.draw(ctx, view, {
-      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly,
+      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly, free: bare || quiet ? undefined : { left: 32, right: 116 },
       content: { radius: scene.radius, stars: cat!.stars, arms: scene.armNames ?? [], holdings: holdings ?? new Map(), lanes: mapLanes, title: space?.name ?? '', date: fmt(time) },
     }, volumeOk ? () => renderer.current.render(ctx, view, null, { grid: false, dropLines: false, transparent: false, live: true, names: 'none', look, volume: { galaxy: galaxy!, look: appearanceOf(galaxy!.appearance), first: () => firstSight(galaxy!) } }) : undefined);
     if (map) { const r = renderer.current; r.lastStars = map.painter.lastStars; r.lastNames = map.painter.lastNames; r.lastArms = []; if (!volumeOk) r.lastVolume = null; }
@@ -556,7 +556,7 @@ export function SpaceView() {
   const finder = cat && !empty ? <StarFinder cat={cat} kind={scene.own ? 'own' : scene.unit === 'au' ? 'solar' : galaxy ? 'galaxy' : 'stars'} folded={!quiet} onPick={(st) => { store.set({ selection: { kind: 'star', id: st.id } }); store.setCamera(centredOn(st, true)); }} /> : null;
 
   return (
-    <div className="map-wrap" ref={wrapRef}>
+    <div className={design?.sheet && !lookOnly ? 'map-wrap on-sheet' : 'map-wrap'} ref={wrapRef}>
       <canvas ref={canvasRef} className="map-canvas" style={{ width: size.w, height: size.h, cursor: planDraws ? cursorNow() : 'grab' }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onDoubleClick={onDoubleClick} onContextMenu={(e) => e.preventDefault()} data-testid="map-canvas" data-space="stars"
         // (D618, views-100) A map from the Maps list dropped on a planet, moon, star or star system: linked as that one.
         onDragOver={(e) => { if (plan || presentation || lookOnly || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE)) return; e.preventDefault(); const p = local(e); e.dataTransfer.dropEffect = renderer.current.starAt(p[0], p[1]) !== null ? 'link' : 'none'; }}
