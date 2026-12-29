@@ -6,7 +6,7 @@ import { NO_DATE } from '../core-time/instant.ts';
 export type { VertexRow, SegmentRow, FaceRow };
 
 export type LayerKind = 'partition' | 'area' | 'line' | 'point' | 'field' | 'track';
-export type EffectKind = 'assign' | 'annex' | 'set_attribute' | 'place' | 'rename' | 'shape' | 'relate' | 'system' | 'lane' | 'claim';
+export type EffectKind = 'assign' | 'annex' | 'set_attribute' | 'place' | 'rename' | 'shape' | 'relate' | 'system' | 'lane' | 'ground' | 'claim';
 export type Json = string; // stored JSON text
 
 export interface MetaRow { key: string; value: string }

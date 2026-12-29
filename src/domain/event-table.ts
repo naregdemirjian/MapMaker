@@ -19,6 +19,7 @@ const CHANGE_NAMES: Record<string, [string, string]> = {
   relate: ['relationship', 'relationships'],
   system: ['star system', 'star systems'],
   lane: ['lane', 'lanes'],
+  ground: ['ground drawn by hand', 'grounds drawn by hand'],
 };
 
 const facts = new WeakMap<World, { key: string; map: Map<string, EventFacts> }>();

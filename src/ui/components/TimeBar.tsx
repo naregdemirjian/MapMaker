@@ -104,7 +104,7 @@ function changesAt(s: ReturnType<typeof useLive>, w: World): Map<string, string[
     if (f.kind === 'assign') {
       const owners = changeOwners(s as never, f, false);
       what = owners.length === 1 ? (owners[0].id ? `${owners[0].name} gains land` : 'land left to nobody') : owners.length > 1 ? `${owners.length} countries gain land` : '';
-    } else if (f.kind === 'annex' || f.kind === 'rename' || f.kind === 'place' || f.kind === 'shape' || f.kind === 'relate') what = describeEffect(s as never, f).replace(/ \(at .*\)$/, '');
+    } else if (f.kind === 'annex' || f.kind === 'rename' || f.kind === 'place' || f.kind === 'shape' || f.kind === 'relate' || f.kind === 'ground') what = describeEffect(s as never, f).replace(/ \(at .*\)$/, '');
     const b = byEvent.get(bk) ?? { name: ev.name, t, what: [] };
     if (what && !b.what.includes(what)) b.what.push(what);
     byEvent.set(bk, b);

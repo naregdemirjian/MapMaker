@@ -9,6 +9,7 @@ import { type Vec3, angle, e7ToVec, lonLatToVec } from '../geo-kernel/vec.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { inTurn, keepsLength, nextFollowing, nextStep, stageArrival, type MoveRecord } from '../domain/border-moves.ts';
 import { borderMovesOf, type BorderMoveSettings } from '../domain/border-settings.ts';
+import { type GroundIntent, groundOf, standing } from '../space/galaxy-map-hand.ts';
 
 /**
  * How a change animates. border ("Advancing front"): through the land from the border with the new owner's
@@ -132,6 +133,8 @@ export interface LaneIntent { op: 'lane'; a: number; b: number; on: boolean; ent
 export interface LaneStep { t: Instant; on: boolean; a: number; b: number; entity: string; growEnd: Instant | null; effectId: string; eventId: string; precedence: number; eventSeq: number; ordinal: number }
 /** A lane as it is at a moment: its stars (from `a` toward `b`), who it belongs to, and how far it has grown (1: whole). */
 export interface LaneAt { a: number; b: number; entity: string; progress: number; effectId: string }
+/** (D3058) One compiled step of what is drawn by hand on a galaxy's 2D map (an effect of kind 'ground', space/galaxy-map-hand.ts). */
+export interface GroundStep { t: Instant; ground: GroundIntent; effectId: string; eventId: string; precedence: number; eventSeq: number; ordinal: number }
 /** The key of a lane: its two stars in order. */
 export const laneKey = (a: number, b: number) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
@@ -341,6 +344,8 @@ export class Engine {
   private systems = new Map<string, Map<number, SystemStep[]>>();
   /** The lanes between stars (D112): map -> lane key -> steps in time order (one per moment). */
   private lanes = new Map<string, Map<string, LaneStep[]>>();
+  /** (D3058) What is drawn by hand on each galaxy's 2D map, in the order it lies there. */
+  private grounds = new Map<string, GroundStep[]>();
   /** Every feature's shapes over time, by layer then feature (in time order; one step per moment). */
   private shapes = new Map<string, Map<string, ShapeStep[]>>();
   private effectAssignments = new Map<string, Assignment[]>();
@@ -696,10 +701,10 @@ export class Engine {
     this.shapes.clear();
     this.relates.clear();
     this.systems.clear();
-    this.lanes.clear();
+    this.lanes.clear(); this.grounds.clear();
     const count = (t: Instant) => { if (t.day !== -Infinity) { this.pointTimes.push(t); this.countTime(t, 1, false); } };
     for (const ef of effects) {
-      if (ef.kind !== 'rename' && ef.kind !== 'place' && ef.kind !== 'shape' && ef.kind !== 'relate' && ef.kind !== 'system' && ef.kind !== 'lane') continue;
+      if (ef.kind !== 'rename' && ef.kind !== 'place' && ef.kind !== 'shape' && ef.kind !== 'relate' && ef.kind !== 'system' && ef.kind !== 'lane' && ef.kind !== 'ground') continue;
       this.broken.delete(ef.id);
       const ev = events.get(ef.event_id);
       const problem = (message: string) => this.broken.set(ef.id, [{ kind: 'broken', effectId: ef.id, eventId: ev ? ev.id : ef.event_id, message }]);
@@ -724,6 +729,14 @@ export class Engine {
         }
         steps.push({ t, on: !!it.on, a: it.a, b: it.b, entity: it.entity ?? '', growEnd, effectId: ef.id, eventId: ev.id, precedence: isUntracked(ef) ? UNTRACKED_PRECEDENCE : ev.precedence, eventSeq: ev.created_seq, ordinal: ef.ordinal });
         count(t);
+        continue;
+      }
+      if (ef.kind === 'ground') {
+        const ground = groundOf(parseJSON<unknown>(ef.intent, null)), whose = ground?.line ? [ground.line.a, ground.line.b] : ground?.entity ? [ground.entity] : [];
+        if (!ground || !ef.space_id || !w.get('map_space', ef.space_id)) { problem('This ground drawn by hand refers to a map that no longer exists.'); continue; }
+        if (whose.some((id) => !w.get('entity', id))) { problem('This ground drawn by hand is of a country or faction that no longer exists.'); continue; }
+        const t = effectTime(ef, ev), step: GroundStep = { t, ground, effectId: ef.id, eventId: ev.id, precedence: isUntracked(ef) ? UNTRACKED_PRECEDENCE : ev.precedence, eventSeq: ev.created_seq, ordinal: ef.ordinal }, steps = this.grounds.get(ef.space_id);
+        if (steps) steps.push(step); else this.grounds.set(ef.space_id, [step]); count(t);
         continue;
       }
       if (ef.kind === 'system') {
@@ -813,6 +826,7 @@ export class Engine {
       steps.sort((a, b) => compare(a.t, b.t) || a.precedence - b.precedence || a.eventSeq - b.eventSeq || a.ordinal - b.ordinal);
       for (let i = steps.length - 2; i >= 0; i--) if (compare(steps[i].t, steps[i + 1].t) === 0) steps.splice(i, 1);
     }
+    for (const steps of this.grounds.values()) steps.sort((a, b) => compare(a.t, b.t) || a.precedence - b.precedence || a.eventSeq - b.eventSeq || a.ordinal - b.ordinal);
     for (const bySpace of this.lanes.values()) for (const steps of bySpace.values()) {
       steps.sort((a, b) => compare(a.t, b.t) || a.precedence - b.precedence || a.eventSeq - b.eventSeq || a.ordinal - b.ordinal);
       for (let i = steps.length - 2; i >= 0; i--) if (compare(steps[i].t, steps[i + 1].t) === 0) steps.splice(i, 1);
@@ -854,7 +868,7 @@ export class Engine {
       if (s.table === 'vertex' || s.table === 'face') { spaces.add(((s.after ?? s.before) as { space_id: string }).space_id); continue; }
       if (s.table === 'effect') {
         effects.add(((s.after ?? s.before) as EffectRow).id);
-        for (const r of [s.before, s.after] as Array<EffectRow | null>) if (r && (r.kind === 'rename' || r.kind === 'place' || r.kind === 'shape' || r.kind === 'relate' || r.kind === 'system' || r.kind === 'lane')) points = true;
+        for (const r of [s.before, s.after] as Array<EffectRow | null>) if (r && (r.kind === 'rename' || r.kind === 'place' || r.kind === 'shape' || r.kind === 'relate' || r.kind === 'system' || r.kind === 'lane' || r.kind === 'ground')) points = true;
         for (const r of [s.before, s.after] as Array<EffectRow | null>) if (r && starSide(r)) claims = true;
         continue;
       }
@@ -874,7 +888,7 @@ export class Engine {
       if (!(before && now && sameStanding(before, now))) moved.add(id);
     }
     const all = moved.size || points ? w.all('effect') : null;
-    if (moved.size) for (const ef of all!) if (moved.has(ef.event_id)) { effects.add(ef.id); if (ef.kind === 'rename' || ef.kind === 'place' || ef.kind === 'shape' || ef.kind === 'relate' || ef.kind === 'system' || ef.kind === 'lane') points = true; if (starSide(ef)) claims = true; }
+    if (moved.size) for (const ef of all!) if (moved.has(ef.event_id)) { effects.add(ef.id); if (ef.kind === 'rename' || ef.kind === 'place' || ef.kind === 'shape' || ef.kind === 'relate' || ef.kind === 'system' || ef.kind === 'lane' || ef.kind === 'ground') points = true; if (starSide(ef)) claims = true; }
     // Parcels: one that is gone may not be referred to; land whose outline changed may change how far an animation reaches.
     const again = new Set<string>();
     const gone: number[] = [];
@@ -1715,6 +1729,10 @@ export class Engine {
     }
     return out;
   }
+
+  /** (D3058) What is drawn by hand on a galaxy's 2D map and there at instant t, in the order it lies; all that ever was, with its ends. */
+  groundsAt(spaceId: string, t: Instant): GroundStep[] { this.ensure(); return standing((this.grounds.get(spaceId) ?? []).filter((s) => compare(s.t, t) <= 0)); }
+  groundSteps(spaceId: string): GroundStep[] { this.ensure(); return this.grounds.get(spaceId) ?? []; }
 
   /** A lane's steps (opened and closed), in time order (D112). */
   laneSteps(spaceId: string, a: number, b: number): LaneStep[] {

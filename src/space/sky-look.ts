@@ -3,6 +3,7 @@
 // dimensions or as a flat chart (D131), and how realms are drawn (D132). Kept with the map; presets to start
 // from, every part adjustable.
 import { mapBordersOf, type MapBorders } from './galaxy-map-settings.ts';
+import { type MapSectors, mapSectorsOf } from './galaxy-map-sectors.ts';
 
 export type StarColours = 'natural' | 'vivid' | 'pastel' | 'mono' | 'temperature' | 'owner';
 export type StarShape = 'disc' | 'soft' | 'diamond' | 'sparkle4' | 'sparkle6' | 'ring' | 'square' | 'cross' | 'dot';
@@ -80,8 +81,8 @@ export interface SkyLook {
   galaxySystems: 'all' | 'held' | 'none';
   /** The Sun seen as a star (D217): a blazing point of light with rays, as a telescope sees it from far off, not a disc. */
   sunAsStar: boolean;
-  /** (D3041) Its 2D map's design (galaxy-map-designs.ts), and how its borders are shaped (D3053). Each kept only once it was chosen: a map without it is written as it always was, and shows the first, with the borders it always had. */
-  galaxyMap?: { design?: string; borders?: MapBorders };
+  /** (D3041) Its 2D map's design (galaxy-map-designs.ts), how its borders are shaped (D3053), and the grid of sectors laid over it (D3059). Each kept only once it was chosen: a map without it is written as it always was, and shows the first, with the borders it always had. */
+  galaxyMap?: { design?: string; borders?: MapBorders; sectors?: MapSectors };
 }
 
 export const DEFAULT_SKY: SkyLook = {
@@ -178,8 +179,8 @@ export function skyLookOf(o: unknown): SkyLook {
 }
 /** (D3041) The 2D map's design and its borders as kept: a design this version does not know stays kept, too. */
 function galaxyMapOf(o: unknown): Pick<SkyLook, 'galaxyMap'> {
-  const { design: d, borders: b } = (o ?? {}) as { design?: unknown; borders?: unknown }, design = typeof d === 'string' && /^[a-z0-9-]{1,40}$/.test(d) ? d : undefined, borders = mapBordersOf(b);
-  return design || borders ? { galaxyMap: { ...(design ? { design } : {}), ...(borders ? { borders } : {}) } } : {};
+  const { design: d, borders: b, sectors: g } = (o ?? {}) as { design?: unknown; borders?: unknown; sectors?: unknown }, design = typeof d === 'string' && /^[a-z0-9-]{1,40}$/.test(d) ? d : undefined, borders = mapBordersOf(b), sectors = mapSectorsOf(g);
+  return design || borders || sectors ? { galaxyMap: { ...(design ? { design } : {}), ...(borders ? { borders } : {}), ...(sectors ? { sectors } : {}) } } : {};
 }
 
 /** A preset's whole look. */

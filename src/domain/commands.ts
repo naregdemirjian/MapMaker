@@ -27,6 +27,8 @@ import { definitionOf, definitionProblems, canonicalDefinition, type PlanetDefin
 import { skyLookOf, presetLook, type SkyLook } from '../space/sky-look.ts';
 import { mapBordersOf, unset, withoutPowers } from '../space/galaxy-map-settings.ts';
 import { asKept, type Held } from '../space/system-standing.ts';
+import { type GroundIntent, groundOf, type GroundPart, touches } from '../space/galaxy-map-hand.ts';
+import { gridKey } from '../space/galaxy-map-sectors.ts';
 import { solarRowOf, NEW_SOLAR_ROW, type SolarRow } from '../space/solar-row.ts';
 import { FIRST_OWN_ID } from '../space/own-system.ts';
 import { terrainLookOf, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
@@ -2247,8 +2249,9 @@ export function deleteEntities(world: World, ids: string[]): CommandResult {
 }
 
 function purgeFromHistory(tx: Tx, gone: Set<string>): number {
-  let n = 0;
+  let n = 0; const drawn = new Set<string>(); // (D3058: what was drawn by hand on a galaxy's map for one that is gone; its end goes with it)
   for (const ef of tx.world.all('effect')) {
+    if (ef.kind === 'ground') { if (groundWho(ef).some((id) => gone.has(id))) { drawn.add(`${ef.space_id}|${groundOf(parseJSON<unknown>(ef.intent, null))?.id}`); tx.remove('effect', ef.id); n++; } continue; }
     if (ef.kind === 'place' || ef.kind === 'rename' || ef.kind === 'system' || ef.kind === 'lane') {
       const it = parseJSON<{ entity?: string } | null>(ef.intent, null);
       if (it?.entity && gone.has(it.entity)) { tx.remove('effect', ef.id); n++; }
@@ -2268,6 +2271,7 @@ function purgeFromHistory(tx: Tx, gone: Set<string>): number {
     if (kept.length) tx.patch('effect', ef.id, { resolution: JSON.stringify({ ...res, set: kept }) });
     else tx.remove('effect', ef.id);
   }
+  if (drawn.size) for (const ef of tx.world.all('effect')) { const g = ef.kind === 'ground' ? groundOf(parseJSON<unknown>(ef.intent, null)) : null; if (g?.end && drawn.has(`${ef.space_id}|${g.id}`)) tx.remove('effect', ef.id); }
   return n;
 }
 
@@ -2278,7 +2282,7 @@ export function purgeDeletedOwners(world: World): CommandResult<number> {
   for (const ef of world.all('effect')) {
     for (const [, v] of parseJSON<Resolution>(ef.resolution, { set: [] }).set ?? []) if (v && !exists.has(v)) gone.add(v);
     const it = parseJSON<{ entity?: string; from?: string; to?: string; owner?: string; rival?: string; sphere?: string } | null>(ef.intent, null);
-    for (const v of [it?.entity, it?.from, it?.to, ...(ef.kind === 'system' ? [it?.owner, it?.rival, it?.sphere] : [])]) if (v && !exists.has(v) && (ef.kind === 'place' || ef.kind === 'annex' || ef.kind === 'rename' || ef.kind === 'system' || ef.kind === 'lane')) gone.add(v);
+    for (const v of [it?.entity, it?.from, it?.to, ...(ef.kind === 'system' ? [it?.owner, it?.rival, it?.sphere] : []), ...(ef.kind === 'ground' ? groundWho(ef) : [])]) if (v && !exists.has(v) && (ef.kind === 'place' || ef.kind === 'annex' || ef.kind === 'rename' || ef.kind === 'system' || ef.kind === 'lane' || ef.kind === 'ground')) gone.add(v);
   }
   return run(world, 'Remove deleted countries from history', (tx) => purgeFromHistory(tx, gone));
 }
@@ -4341,6 +4345,64 @@ export function setLane(world: World, o: { spaceId: string; a: number; b: number
     });
     return id;
   });
+}
+
+/** (D3058) Whose something drawn by hand is; of a treaty line the two it is between. */
+const groundWho = (ef: EffectRow): string[] => { const { entity, line } = parseJSON<Partial<GroundIntent> | null>(ef.intent, null) ?? {}; return line ? [line.a, line.b] : entity ? [entity] : []; };
+/**
+ * (D3058) What is drawn by hand on a galaxy's 2D map, there from a date on (space/galaxy-map-hand.ts): ground for a country
+ * or faction (`entity`), a place kept clear of all (`clear`), or, with neither, what was drawn there taken away; or a treaty
+ * line. One undo step. What touches the last thing drawn at the same moment, in the same event, and is of the same,
+ * becomes a part of that; whole sectors, and what is taken away, also where they do not touch it.
+ */
+export function drawGround(world: World, o: { spaceId: string; mode: EditMode; entity?: string; clear?: boolean; parts?: GroundPart[]; line?: { a: string; b: string; points: number[] } }): CommandResult<string> {
+  const space = world.get('map_space', o.spaceId), called = (id: string): string => { const e = world.get('entity', id); if (!e) throw new Error('That country or faction no longer exists.'); return e.name; };
+  if (!space || space.kind !== 'space') throw new Error('Ground is drawn by hand on the map of a galaxy.');
+  const who = o.entity ? called(o.entity) : '', id = newId('gnd'), intent = groundOf({ op: 'ground', id, ...(o.line ? { line: o.line } : { entity: o.entity, clear: o.clear, parts: o.parts }) });
+  if (!intent) throw new Error(o.line ? 'A treaty line has two points at the least, and two powers it is between.' : 'There is nothing drawn yet.');
+  const what = intent.line ? `A treaty line between ${called(intent.line.a)} and ${called(intent.line.b)}` : who ? `Ground for ${who}` : intent.clear ? 'A place kept clear' : 'Take away ground drawn by hand';
+  return run(world, what, (tx) => {
+    if (o.mode.kind === 'new' && !tx.world.get('event', o.mode.eventId)) throw new Error('That event no longer exists.');
+    const eventId = eventForMode(tx, o.mode), t: Instant | null = o.mode.kind === 'new' ? o.mode.at ?? null : o.mode.t, at = t && t.day !== -Infinity ? toStore(t) : null;
+    recordable(tx.world, eventId, at);
+    const drawn = groundRows(tx.world, o.spaceId), last = drawn.filter(({ ef }) => ef.event_id === eventId && ef.at_day === (at ? at[0] : null) && ef.at_ms === (at ? at[1] : null)).sort((a, b) => a.ef.ordinal - b.ef.ordinal).pop(), was = last?.ground;
+    if (was?.parts && intent.parts && was.entity === intent.entity && was.clear === intent.clear && !drawn.some(({ ground }) => ground.end && ground.id === was.id)) {
+      const had = was.parts, free = !intent.entity && !intent.clear;
+      if (free || intent.parts.every((q) => ('cells' in q ? had.some((h) => 'cells' in h) : touches(q, had)))) { tx.patch('effect', last!.ef.id, { intent: JSON.stringify({ ...was, parts: joined([...had, ...intent.parts]) }) }); return was.id; }
+    }
+    tx.insert('effect', { id: newId('eff'), event_id: eventId, ordinal: nextOrdinal(tx.world, eventId), kind: 'ground', space_id: o.spaceId, layer_id: null, at_day: at ? at[0] : null, at_ms: at ? at[1] : null, transition: '', intent: JSON.stringify(intent), resolution: JSON.stringify({ set: [] }), basis_hash: '' });
+    return id;
+  });
+}
+/** Sectors of one grid as one piece, each once. */
+function joined(parts: GroundPart[]): GroundPart[] {
+  const out: GroundPart[] = [], grids = new Map<string, { cells: number[]; had: Set<string> }>();
+  for (const q of parts) { if (!('cells' in q)) { out.push(q); continue; } const key = gridKey(q.of); let g = grids.get(key); if (!g) { grids.set(key, g = { cells: [], had: new Set() }); out.push({ cells: g.cells, of: q.of }); } for (let k = 0; k < q.cells.length; k += 2) { const c = `${q.cells[k]},${q.cells[k + 1]}`; if (!g.had.has(c)) { g.had.add(c); g.cells.push(q.cells[k], q.cells[k + 1]); } } }
+  return out;
+}
+/** All that was ever drawn by hand on a galaxy's map, with its ends. */
+const groundRows = (world: World, spaceId: string): Array<{ ef: EffectRow; ground: GroundIntent }> => world.all('effect').flatMap((ef) => { const ground = ef.kind === 'ground' && ef.space_id === spaceId ? groundOf(parseJSON<unknown>(ef.intent, null)) : null; return ground ? [{ ef, ground }] : []; });
+const groundRow = (world: World, spaceId: string, id: string): { ef: EffectRow; ground: GroundIntent } => { const q = groundRows(world, spaceId).find(({ ground }) => ground.id === id && !ground.end); if (!q) throw new Error('That is no longer on the map.'); return q; };
+/** (D3058) Something drawn by hand changed, for as long as it is there: whose it is (`entity`, or `clear`), its shape, the points of a treaty line, or the two it is between. */
+export function changeGround(world: World, o: { spaceId: string; id: string; entity?: string; clear?: boolean; parts?: GroundPart[]; line?: Partial<{ a: string; b: string; points: number[] }> }): CommandResult {
+  const { ef, ground } = groundRow(world, o.spaceId, o.id), { entity, clear, ...rest } = ground, whose = o.entity || o.clear ? { ...(o.entity ? { entity: o.entity } : { clear: true as const }) } : { ...(entity ? { entity } : {}), ...(clear ? { clear } : {}) };
+  if (o.entity && !world.get('entity', o.entity)) throw new Error('That country or faction no longer exists.');
+  const next = groundOf(ground.line ? { ...ground, line: { ...ground.line, ...o.line } } : { ...rest, ...whose, ...(o.parts ? { parts: o.parts } : {}) }); if (!next) throw new Error('There would be nothing left of it.');
+  return run(world, o.entity || o.clear ? 'Whose the ground is' : ground.line ? 'Change the treaty line' : 'Change the ground\'s shape', (tx) => tx.patch('effect', ef.id, { intent: JSON.stringify(next) }));
+}
+/** (D3058) Something drawn by hand is there no more from a date on (`mode`; null: it goes on). */
+export function endGround(world: World, o: { spaceId: string; id: string; mode: EditMode | null }): CommandResult {
+  const { ef } = groundRow(world, o.spaceId, o.id), { mode } = o, t = !mode ? null : mode.kind === 'new' ? mode.at ?? (world.get('event', mode.eventId) ? eventStart(world.get('event', mode.eventId)!) : null) : mode.t;
+  if (mode) { const ev = world.get('event', ef.event_id); if (!t || (ev && compare(t, effectTime(ef, ev)) <= 0)) throw new Error('It begins on this date: go to a later one to end it, or delete it.'); }
+  return run(world, mode ? 'It ends' : 'It goes on', (tx) => {
+    for (const q of groundRows(tx.world, o.spaceId)) if (q.ground.end && q.ground.id === o.id) tx.remove('effect', q.ef.id); if (!mode) return;
+    const eventId = eventForMode(tx, mode), own = mode.kind === 'new' ? mode.at ?? null : mode.t, at = own ? toStore(own) : null; recordable(tx.world, eventId, at);
+    tx.insert('effect', { id: newId('eff'), event_id: eventId, ordinal: nextOrdinal(tx.world, eventId), kind: 'ground', space_id: o.spaceId, layer_id: null, at_day: at ? at[0] : null, at_ms: at ? at[1] : null, transition: '', intent: JSON.stringify({ op: 'ground', id: o.id, end: true } satisfies GroundIntent), resolution: JSON.stringify({ set: [] }), basis_hash: '' });
+  });
+}
+/** (D3058) Something drawn by hand deleted: as if it had never been drawn. */
+export function deleteGround(world: World, spaceId: string, id: string): CommandResult {
+  const { ground } = groundRow(world, spaceId, id); return run(world, ground.line ? 'Delete the treaty line' : ground.clear ? 'Delete the place kept clear' : 'Delete the ground drawn by hand', (tx) => { for (const q of groundRows(tx.world, spaceId)) if (q.ground.id === id) tx.remove('effect', q.ef.id); });
 }
 
 /** A character leaves the map from a date on (until placed again). */
