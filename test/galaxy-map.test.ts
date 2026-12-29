@@ -20,6 +20,7 @@ import { depthAt } from '../src/star-look/name-path.ts';
 import { groundsKey, mapGrounds, type HeldSystem, type MapGrounds } from '../src/space/galaxy-map-borders.ts';
 import { sectorAt, sectorCode, sectorRing } from '../src/space/galaxy-map-command.ts';
 import { DESIGNS, designOf } from '../src/space/galaxy-map-designs.ts';
+import { armsIn, DISC, flatGalaxy, levelsOf } from '../src/space/galaxy-map-flat.ts';
 import { laneCurves, laneLines, powersOf, ringStep, upTo, type LaneCurve, type MapLane } from '../src/space/galaxy-map-draw.ts';
 import { LAYER_NAMES, measured, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
 import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
@@ -218,6 +219,26 @@ test('the Command table\'s sectors: five rings or more, each sector and part of 
   drawn.length = 0; sheetOf(taking(drawn), designOf('command'), { ...said, powers: [], counts: { systems: 1601, lanes: 0 } }, box)!.draw(); assert.ok(!drawn.includes('POWERS') && !drawn.includes('LANES') && !drawn.includes('SYSTEMS HELD'), 'nothing of what is not there');
 });
 
+test('the galaxy as flat shapes: its arms from the bar\'s ends to where the disc ends, none a hair or a ring round the rim, each named in its own ribbon', () => {
+  const g = flatGalaxy(MILKY_WAY, null)!, arms = g.ribbons.filter((r) => r.kind === 'arm'), end = DISC * R, bar = g.bar!, far = (r: ArrayLike<number>) => Math.max(...Array.from({ length: r.length / 2 }, (_, i) => Math.hypot(r[2 * i], r[2 * i + 1])));
+  assert.equal(arms.length, 4); assert.equal(arms.filter((a) => a.firm > 0.9).length, 2, 'two great arms'); assert.equal(g.levels.length, 0); assert.ok(g.discs[0] === end && g.discs.every((r, i) => !i || r < g.discs[i - 1]));
+  assert.ok(far(bar) > 11000 && far(bar) < 17000, `the bar's half length ${far(bar)}`); assert.ok(far(g.middle!) < 0.5 * far(bar)); for (let i = 0; i < g.middle!.length; i += 2) assert.ok(inside(bar, 0.97 * g.middle![i], 0.97 * g.middle![i + 1]) || Math.hypot(g.middle![i], g.middle![i + 1]) < 6000, 'the middle lies in the bar');
+  for (const r of g.ribbons) {
+    const n = r.outline.length / 4, wide = Array.from({ length: n }, (_, i) => Math.hypot(r.outline[2 * i] - r.outline[4 * n - 2 - 2 * i], r.outline[2 * i + 1] - r.outline[4 * n - 1 - 2 * i])), most = Math.max(...wide), mid = (i: number): [number, number] => [(r.outline[2 * i] + r.outline[4 * n - 2 - 2 * i]) / 2, (r.outline[2 * i + 1] + r.outline[4 * n - 1 - 2 * i]) / 2];
+    assert.ok(far(r.outline) <= 1.01 * end, 'nothing beyond the disc'); assert.ok(most > (r.kind === 'arm' ? 1200 : 450) && most < 3500, `${r.kind}: ${most.toFixed(0)} light-years wide`); if (r.kind !== 'arm') continue;
+    assert.ok(Math.min(...wide) > 0.1 * most, 'ended before it is a hair'); for (let i = 1; i < n; i++) assert.ok(Math.abs(wide[i] - wide[i - 1]) < 0.12 * most, 'its width goes over slowly'); if (r.firm > 0.9) assert.ok(inside(bar, ...mid(0)), 'a great arm begins under the bar\'s end');
+    let round = 0; for (let i = 1; i < n; i++) { const [x, y] = mid(i), [u, v] = mid(i - 1); if (Math.hypot(x, y) > 0.8 * end) round += Math.abs(Math.atan2(u * y - v * x, u * x + v * y)); } assert.ok(round < 0.55 * Math.PI, `it runs ${((round * 180) / Math.PI).toFixed(0)}° along the rim`);
+  }
+  const named = armsIn(g, scene.armNames!); assert.equal(named.length, 5); assert.equal(new Set(named.map((a) => a.path[Math.floor(a.path.length / 2)].join())).size, 5, 'each in a ribbon of its own'); assert.equal(armsIn(g, scene.armNames!), named, 'worked out once');
+  for (const a of named) { const own = scene.armNames!.find((q) => q.name === a.name)!.path!; const off = own.map((p) => Math.min(...a.path.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1])))).sort((x, y) => x - y); assert.ok(off[Math.floor(off.length / 2)] < 1500, `${a.name}: ${off[Math.floor(off.length / 2)].toFixed(0)} light-years off its own line`); }
+});
+
+test('the galaxy as flat shapes: one without arms by its lines of equal light, each inside the one before, and nothing until they are there', () => {
+  const n = 256, half = 40000, cells = new Uint8Array(n * n * 4), radius = 36000, at = (i: number): number => ((i + 0.5) / n) * 2 * half - half; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) cells[4 * (j * n + i)] = toByte('old', 900 * Math.exp(-Math.hypot(at(i), 1.6 * at(j)) / 7000));
+  const levels = levelsOf({ key: 'x', n, half, cells, radius, norm: [1, 1, 1, 1], has: [] }); assert.equal(levels.length, 6);
+  levels.forEach((rings, k) => { assert.equal(rings.length, 1); const r = rings[0]; let wide = 0, high = 0; for (let i = 0; i < r.length; i += 2) { wide = Math.max(wide, Math.abs(r[i])); high = Math.max(high, Math.abs(r[i + 1])); } assert.ok(Math.abs(wide / high - 1.6) < 0.16, `its true shape: ${(wide / high).toFixed(2)}`); if (k) for (let i = 0; i < r.length; i += 20) assert.ok(inside(levels[k - 1][0], r[i], r[i + 1])); const as = Math.sqrt(area(r, 1) / Math.PI) / radius; assert.ok(Math.abs(as - [0.86, 0.68, 0.52, 0.37, 0.235, 0.12][k]) < 0.02); });
+});
+
 test('names: none lies on what a design writes round the galaxy itself (the ring of degrees)', () => {
   let some = 0; for (const d of DESIGNS) for (const [scale, turn] of [[(1118 * 0.46) / R, 0], [1 / 40, 0.7], [1 / 7.8, -2]] as const) {
     const taken = d.taken?.({ scale, turn, size: 1, radius: R }); if (!taken) continue; some += taken.length; const n = layNames(asked(scale, { turn, letters: d.letters, taken })), px = pixels(scale, turn), at = new Map(signs.map((s) => [s.id, s]));
@@ -259,9 +280,10 @@ test('what a galaxy has of its own: a middle of old stars, dust; faint wisps are
 });
 
 test('the table of designs: each its own name, and a paint the card can be asked for', () => {
-  assert.deepEqual(DESIGNS.map((d) => d.id), ['luminous', 'atlas', 'photograph', 'relief', 'antique', 'command', 'route']); assert.equal(new Set(DESIGNS.map((d) => d.name)).size, DESIGNS.length);
+  assert.deepEqual(DESIGNS.map((d) => d.id), ['luminous', 'atlas', 'photograph', 'relief', 'antique', 'command', 'route', 'schematic']); assert.equal(new Set(DESIGNS.map((d) => d.name)).size, DESIGNS.length);
   for (const d of DESIGNS) {
-    assert.match(d.id, /^[a-z0-9-]{1,40}$/); assert.match(d.ground.galaxy, /return /); assert.ok(d.ground.power.length > 0 && d.ground.power.every((p) => /return /.test(p.lay))); assert.equal(!!d.sheet, !['luminous', 'photograph'].includes(d.id)); assert.equal(!!d.sheetOf, !!d.ground.clear, `${d.name}: a ground that is seen through has a paper beneath it`);
+    assert.match(d.id, /^[a-z0-9-]{1,40}$/); assert.equal(!d.ground, !!d.flat, `${d.name}: drawn by the card or as flat shapes`); assert.equal(!!d.sheet, !['luminous', 'photograph'].includes(d.id)); if (!d.ground) continue;
+    assert.match(d.ground.galaxy, /return /); assert.ok(d.ground.power.length > 0 && d.ground.power.every((p) => /return /.test(p.lay))); assert.equal(!!d.sheetOf, !!d.ground.clear, `${d.name}: a ground that is seen through has a paper beneath it`);
     // (what is worked out once for a galaxy: a step looks at those before it alone, and a smoothed one is not the first)
     d.ground.made?.forEach((s, i) => { if ('blur' in s) { assert.ok(i > 0 && s.blur > 0); return; } assert.match(s.make, /return /); for (const m of s.make.matchAll(/\bu?[sS]tep(\d+)\b/g)) assert.ok(Number(m[1]) < i, `${d.name}: step ${i} looks at step ${m[1]}`); });
   }

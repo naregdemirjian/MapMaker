@@ -21,10 +21,12 @@ export interface NamesAsked {
   /** The rings that have their distance written: from one to the next, how many. */
   ring: { step: number; count: number } | null;
   letters: { power: Lettering & { most: number }; arm: Lettering; ring: Lettering; capital: Lettering; place: Lettering; system: Lettering; stop?: Lettering; end?: Lettering };
-  /** Lanes drawn as thick lines: how far to each side of its middle one reaches (pixels), what a name on it costs, how close their stops are named. */
+  /** Lanes the great names keep off: how far to each side of its middle one reaches (pixels), what a name on it costs, how close their stops are named. */
   lane?: { half: number; cost: number; stops: number };
   /** Where the design writes or draws something itself (pixels from the galaxy's middle, as the map is turned: left, top, right, bottom, and what covering it costs; 1e9: not at all). */
   taken?: ReadonlyArray<readonly [number, number, number, number, number]>;
+  /** Whether the arms are named before the powers, whose names then keep off theirs. */
+  armsFirst?: boolean;
   /** A small map: of the powers' names only those that have room in their grounds. */
   few?: boolean;
   /** How wide a text is in a font (pixels). */
@@ -108,7 +110,7 @@ export function layNames(o: NamesAsked): Names {
     chars.forEach((c, i) => { const [x, y, a] = on(s + (way * widths[i]) / 2); s += way * (widths[i] + gap); if (c === ' ') return; const t = -(way > 0 ? a : a + Math.PI) + o.turn, q = px(x, y), e = 0.36 * size, w = (widths[i] * long) / 2, bx = Math.abs(Math.cos(t)) * w + Math.abs(Math.sin(t)) * e, by = Math.abs(Math.sin(t)) * w + Math.abs(Math.cos(t)) * e; letters.push({ c, x, y, turn: t }); boxes.push([q[0] - bx, q[1] - by, q[0] + bx, q[1] + by]); });
     return { letters, boxes };
   };
-  /** What letters cover, each no more than 1 (Infinity: something that may not be); and how many lie under a thick lane, which hides them. */
+  /** What letters cover, each no more than 1 (Infinity: something that may not be); and how many lie on a lane they should keep off. */
   const covered = (boxes: number[][]): number => { let s = 0; for (const b of boxes) { const c = room.cost(b[0], b[1], b[2], b[3]); if (c >= 1e8) return Infinity; s += Math.min(1, c); } return s; };
   const hidden = (boxes: number[][]): number => (o.lane ? boxes.reduce((s, b) => s + (ways.cost(b[0], b[1], b[2], b[3]) ? 1 : 0), 0) : 0);
   const wide = (l: Lettering, s: string): number[] => { const f = fontOf(l, 100); return [...s].map((c) => (c === ' ' ? 0.42 : o.measure(c, f) / 100)); };
@@ -126,6 +128,25 @@ export function layNames(o: NamesAsked): Names {
 
   // ---- the capitals: their names keep their places clear of the powers', but for each one's own power, which may have its capital's name stand elsewhere
   const capitals = new Map<number, { i: number; now: ReturnType<typeof put> }>(); o.signs.forEach((s, i) => { if (s.kind === 'capital' && s.name) capitals.set(s.id, { i, now: put(i, o.letters.capital, Infinity) }); });
+
+  /** Whether a border runs through a box: some of it lies inside a ground, some of it not. */
+  const bordered = (l: number, t: number, r: number, b: number): boolean => { const g = o.grounds; return !!g && g.grounds.some((q) => { let ins = 0; for (let i = 0; i < 15; i++) { const [x, y] = back(l + ((r - l) * (i % 5)) / 4, t + ((b - t) * Math.floor(i / 5)) / 2); if (depthAt(q, g.h, x / g.unit, y / g.unit) > 0) ins++; } return ins > 0 && ins < 15; }); };
+  // ---- the arms, along their lines, again after a while close in
+  const nameArms = (): void => {
+    for (const a of o.arms) {
+      if (a.path.length < 3) continue; const l = o.letters.arm, size = l.size * k, text = said(l, a.name), chars = [...text], em = wide(l, text).map((w) => w * size), gap = (l.track ?? 0.3) * size, w = em.reduce((x, y) => x + y, 0) + gap * (chars.length - 1);
+      const pts = a.path.map((q) => px(q[0], q[1])), at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const all = at[at.length - 1]; if (all < w * 1.04) continue;
+      // (a point of the line at a length along it, in light-years and as it runs there, y up)
+      const on = (s: number): [number, number, number] => { let lo = 1, hi = at.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (at[m] < s) lo = m + 1; else hi = m; } const i = lo, f = Math.max(0, Math.min(1, (s - at[i - 1]) / Math.max(1e-6, at[i] - at[i - 1]))), p = a.path[i - 1], q = a.path[i], u = a.path[Math.max(0, i - 2)], v = a.path[Math.min(a.path.length - 1, i + 1)]; return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, Math.atan2(v[1] - u[1], v[0] - u[0])]; };
+      const tried: Array<[number, ReturnType<typeof set>, number]> = [], stride = Math.max(w * 0.2, all / 400);
+      for (let mid = w / 2 + 4; mid <= all - w / 2 - 4; mid += stride) {
+        const dir = on(mid)[2] - o.turn, way = readable(dir) ? 1 : -1, r = set(chars, em, gap, mid - (way * w) / 2, way, on, size, 1); let cost = 0.25 * Math.abs(mid / all - 0.5) + 0.35 * Math.abs(Math.sin(dir)) ** 2, last: number | null = null;
+        for (const q of r.letters) { if (last !== null && Math.abs(norm(q.turn - last)) > 0.42) cost = Infinity; last = q.turn; } for (const b of r.boxes) cost += Math.min(1e9, room.cost(b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1)) * 0.5 + (o.armsFirst && bordered(b[0], b[1], b[2], b[3]) ? 0.7 : 0); if (cost < (o.armsFirst ? 6 : 2.4)) tried.push([cost, r, mid]);
+      }
+      const done: number[] = []; for (const [, r, mid] of tried.sort((x, y) => x[0] - y[0])) { if (done.some((d) => Math.abs(d - mid) < 1450 * k)) continue; done.push(mid); bent.push({ of: 'arm', id: a.name, text, size, letters: r.letters }); for (const b of r.boxes) room.put(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, 1e9); }
+    }
+  };
+  if (o.armsFirst) nameArms();
 
   // ---- the powers
   const outside: Array<{ id: string; text: string; size: number }> = [];
@@ -187,22 +208,8 @@ export function layNames(o: NamesAsked): Names {
     bent.push({ of: 'power', id: p.id, text: p.text, size: p.size, letters }); room.put(at[0] - w / 2 - 3, at[1] - h - 1, at[0] + w / 2 + 3, at[1] + h + 1, 1e9);
   }
 
-  // ---- the arms, along their lines, again after a while close in
-  for (const a of o.arms) {
-    if (a.path.length < 3) continue; const l = o.letters.arm, size = l.size * k, text = said(l, a.name), chars = [...text], em = wide(l, text).map((w) => w * size), gap = (l.track ?? 0.3) * size, w = em.reduce((x, y) => x + y, 0) + gap * (chars.length - 1);
-    const pts = a.path.map((q) => px(q[0], q[1])), at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const all = at[at.length - 1]; if (all < w * 1.04) continue;
-    // (a point of the line at a length along it, in light-years and as it runs there, y up)
-    const on = (s: number): [number, number, number] => { let lo = 1, hi = at.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (at[m] < s) lo = m + 1; else hi = m; } const i = lo, f = Math.max(0, Math.min(1, (s - at[i - 1]) / Math.max(1e-6, at[i] - at[i - 1]))), p = a.path[i - 1], q = a.path[i], u = a.path[Math.max(0, i - 2)], v = a.path[Math.min(a.path.length - 1, i + 1)]; return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, Math.atan2(v[1] - u[1], v[0] - u[0])]; };
-    const tried: Array<[number, ReturnType<typeof set>, number]> = [], stride = Math.max(w * 0.2, all / 400);
-    for (let mid = w / 2 + 4; mid <= all - w / 2 - 4; mid += stride) {
-      const dir = on(mid)[2] - o.turn, way = readable(dir) ? 1 : -1, r = set(chars, em, gap, mid - (way * w) / 2, way, on, size, 1); let cost = 0.25 * Math.abs(mid / all - 0.5) + 0.35 * Math.abs(Math.sin(dir)) ** 2, last: number | null = null;
-      for (const q of r.letters) { if (last !== null && Math.abs(norm(q.turn - last)) > 0.42) cost = Infinity; last = q.turn; } for (const b of r.boxes) cost += Math.min(1e9, room.cost(b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1)) * 0.5; if (cost < 2.4) tried.push([cost, r, mid]);
-    }
-    const done: number[] = []; for (const [, r, mid] of tried.sort((x, y) => x[0] - y[0])) { if (done.some((d) => Math.abs(d - mid) < 1450 * k)) continue; done.push(mid); bent.push({ of: 'arm', id: a.name, text, size, letters: r.letters }); for (const b of r.boxes) room.put(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, 1e9); }
-  }
+  if (!o.armsFirst) nameArms();
 
-  /** Whether a border runs through a box: some of it lies inside a ground, some of it not. */
-  const bordered = (l: number, t: number, r: number, b: number): boolean => { const g = o.grounds; return !!g && g.grounds.some((q) => { let ins = 0; for (let i = 0; i < 15; i++) { const [x, y] = back(l + ((r - l) * (i % 5)) / 4, t + ((b - t) * Math.floor(i / 5)) / 2); if (depthAt(q, g.h, x / g.unit, y / g.unit) > 0) ins++; } return ins > 0 && ins < 15; }); };
   // ---- the rings' distances, on the line up from the middle; close in on others too, so that one of them is in sight; none with a lane through it, nor on a border if it can stand beside it
   if (o.ring) {
     const l = o.letters.ring, size = l.size * k, f = fontOf(l, size), h = 0.5 * size, apart = [360, 90, 30, 15, 10, 5, 2, 1].find((d, i, all) => i === all.length - 1 || (d * Math.PI * 0.5 * o.radius * S) / 180 < 2600 * k)!;

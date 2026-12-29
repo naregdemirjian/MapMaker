@@ -1,11 +1,12 @@
 // What stands on a galaxy's 2D map over its ground (D3044): rings, lines of bearing, lanes, star systems, places, capitals and
 // names, as its design says (galaxy-map-designs.ts); a printed one's sheet over it all (galaxy-map-sheet.ts). Plain drawing on
 // a canvas, sharp at any size.
-import type { SpaceView, Vec3 } from './space-view.ts';
+import type { SpaceView } from './space-view.ts';
 import type { DrawnStar, Holding } from './space-renderer.ts';
 import type { Star } from './catalogue.ts';
 import { starOutline } from '../star-look/chart-marks.ts';
 import type { MapGrounds } from './galaxy-map-borders.ts';
+import { type FlatGalaxy, softPath } from './galaxy-map-flat.ts';
 import { blend, type MapDesign, type Marked, type Rgb, WHITE, type Written } from './galaxy-map-design.ts';
 import type { LayerName } from './galaxy-map-layers.ts';
 import { fontOf, layNames, type Names, type Sign } from './galaxy-map-names.ts';
@@ -17,10 +18,12 @@ import { hexRgb } from './sky-look.ts';
 export interface MapLane { a: number; b: number; colour: string | null; progress: number }
 /** What a map shows: what is on it, whatever it is drawn like. */
 export interface MapContent {
-  radius: number; stars: readonly Star[]; arms: ReadonlyArray<{ name: string; path?: Vec3[] }>;
+  radius: number; stars: readonly Star[]; arms: ReadonlyArray<{ name: string; path?: ReadonlyArray<readonly number[]> }>;
   holdings: ReadonlyMap<number, Holding>; lanes: readonly MapLane[]; grounds: MapGrounds | null;
   /** The map's name and the date it is seen at, for a sheet's title; what the galaxy has of its own, for its key. */
   title: string; date: string; has?: readonly LayerName[] | null;
+  /** The galaxy's flat shapes, for a design that draws it by them (null: not there yet). */
+  flat?: FlatGalaxy | null;
 }
 export interface MapPower { id: string; name: string; colour: Rgb; held: number; capital: number }
 /** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the powers' and the capitals' names alone, as far as they have room, and no sheet; `free`: what a sheet keeps free at its foot. */
@@ -88,12 +91,15 @@ export function upTo(c: LaneCurve, t: number): LaneCurve {
 }
 const sampled = (c: LaneCurve): number[] => Array.from({ length: 13 }, (_, i) => { const t = i / 12, u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [0, 1].map((k) => w.reduce((s, v, j) => s + v * c[2 * j + k], 0)); }).flat();
 
+/** A closed line with the small corners taken off that it has from the cells it was traced on. */
+function eased(r: ArrayLike<number>): ArrayLike<number> {
+  const n = r.length / 2; if (n < 10) return r; let a = Float64Array.from(r); for (let k = 0; k < 2; k++) { const b = new Float64Array(2 * n); for (let i = 0; i < n; i++) for (const o of [0, 1]) b[2 * i + o] = 0.5 * a[2 * i + o] + 0.25 * (a[2 * ((i + 1) % n) + o] + a[2 * ((i + n - 1) % n) + o]); a = b; } return a;
+}
 const borders = new WeakMap<MapGrounds, Map<string, Path2D>>();
 /** A power's border as a smooth line, in light-years: through the middles between its points (made once). */
 function borderOf(g: MapGrounds, id: string): Path2D | null {
-  let all = borders.get(g); if (!all) borders.set(g, all = new Map()); const had = all.get(id); if (had) return had; const t = g.grounds.find((q) => q.id === id); if (!t) return null; const p = new Path2D(), u = g.unit / 2;
-  for (const r of t.rings) { const n = r.length / 2; for (let i = 0; i <= n; i++) { const a = 2 * (i % n), b = 2 * ((i + 1) % n), x = (r[a] + r[b]) * u, y = (r[a + 1] + r[b + 1]) * u; if (i) p.quadraticCurveTo(r[a] * g.unit, r[a + 1] * g.unit, x, y); else p.moveTo(x, y); } p.closePath(); }
-  all.set(id, p); return p;
+  let all = borders.get(g); if (!all) borders.set(g, all = new Map()); const had = all.get(id); if (had) return had; const t = g.grounds.find((q) => q.id === id); if (!t) return null;
+  const p = softPath(t.rings.map(eased), g.unit); all.set(id, p); return p;
 }
 
 /** The distance between rings, and between the thinner ones among them: round numbers, no closer on the screen than reads well. */
@@ -125,8 +131,8 @@ export class GalaxyMapPainter {
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     const powers = this.lastPowers = powersOf(c.holdings), byId = new Map(powers.map((p) => [p.id, p])), capitals = new Set(powers.map((p) => p.capital));
 
-    this.rings(ctx, design, c.radius, S, turn, [mx, my], [W, H], k);
-    const marked: Marked = { ctx, scale: S, turn, middle: [mx, my], width: W, height: H, size: k, radius: c.radius, powers, few: !!o.few, border: (id) => { const b = c.grounds && borderOf(c.grounds, id); if (!b) return null; const p = new Path2D(); p.addPath(b, new DOMMatrix([S * cos, S * sin, S * sin, -S * cos, mx, my])); return p; } }; design.marks?.(marked);
+    const marked: Marked = { ctx, scale: S, turn, middle: [mx, my], width: W, height: H, size: k, radius: c.radius, powers, few: !!o.few, border: (id) => { const b = c.grounds && borderOf(c.grounds, id); if (!b) return null; const p = new Path2D(); p.addPath(b, new DOMMatrix([S * cos, S * sin, S * sin, -S * cos, mx, my])); return p; }, ground: (id) => c.grounds && borderOf(c.grounds, id) };
+    design.flat?.(marked, c.flat ?? null); this.rings(ctx, design, c.radius, S, turn, [mx, my], [W, H], k); design.marks?.(marked);
 
     const stars = new Map<number, Star>(); for (const s of c.stars) stars.set(s.id, s);
     const laneKey = c.lanes.map((l) => `${l.a}-${l.b}-${l.colour ?? ''}`).join(); if (this.lanesKept?.key !== laneKey || this.lanesKept.of !== c.stars) { const curves = laneCurves(c.lanes, (id) => stars.get(id)); this.lanesKept = { key: laneKey, of: c.stars, curves, points: curves.flatMap((q) => (q ? [sampled(q)] : [])), lines: null }; }
@@ -218,7 +224,7 @@ export class GalaxyMapPainter {
     const key = [design.id, scale, way, k, this.id(c.stars), this.id(c.arms), this.id(c.grounds), more, powers.map((p) => `${p.id}:${p.name}`).join(), typeof document !== 'undefined' && document.fonts ? document.fonts.size + document.fonts.status : ''].join('|'), kept = this.laid.get(key);
     if (kept) { this.laid.delete(key); this.laid.set(key, kept); return kept; }
     const measure = (text: string, font: string): number => { const q = `${font}|${text}`; let w = this.widths.get(q); if (w === undefined) { ctx.save(); ctx.font = font; w = ctx.measureText(text).width; ctx.restore(); if (this.widths.size > 2e4) this.widths.clear(); this.widths.set(q, w); } return w; };
-    const made = layNames({ scale, turn: way, radius: c.radius, size: k, signs, powers, grounds: c.grounds, arms: few ? [] : c.arms.flatMap((a) => (a.path && a.path.length > 2 ? [{ name: a.name, path: a.path }] : [])), lanes: this.lanesKept?.points ?? [], ring: few || design.rings.bare ? null : { step, count: design.rings.to ? Math.ceil((design.rings.to * c.radius) / step - 1e-6) - 1 : Math.floor((1.2 * c.radius) / step + 1e-6) }, taken: few ? undefined : design.taken?.({ scale, turn: way, size: k, radius: c.radius }), few, letters: design.letters, lane: design.lanes.lines ? { half: 5, cost: 0.7, stops: 24 } : undefined, measure });
+    const made = layNames({ scale, turn: way, radius: c.radius, size: k, signs, powers, grounds: c.grounds, arms: few ? [] : c.arms.flatMap((a) => (a.path && a.path.length > 2 ? [{ name: a.name, path: a.path }] : [])), lanes: this.lanesKept?.points ?? [], ring: few || design.rings.bare ? null : { step, count: design.rings.to ? Math.ceil((design.rings.to * c.radius) / step - 1e-6) - 1 : Math.floor((1.2 * c.radius) / step + 1e-6) }, taken: few ? undefined : design.taken?.({ scale, turn: way, size: k, radius: c.radius }), few, armsFirst: !!design.flat, letters: design.letters, lane: design.lanes.room, measure });
     this.laid.set(key, made); if (this.laid.size > 24) this.laid.delete(this.laid.keys().next().value!); return made;
   }
 

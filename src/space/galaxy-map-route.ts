@@ -53,7 +53,7 @@ export const ROUTE: MapDesign = {
   float in_ = within(p), edge = line(p, 0.6, 1.2); vec3 thin = mix(own, vec3(1.0), 0.22), pale = mix(own, vec3(1.0), 0.18); return vec4(pale * 0.13 * in_ * (1.0 - edge) + thin * 0.9 * edge, 0.13 * in_ * (1.0 - edge) + 0.9 * edge);` }],
   },
   rings: { colour: [96, 108, 122], faint: 0.10, strong: 0.17, width: 0.8, bare: true },
-  lanes: { colour: () => TINTS[0], strokes: [{ width: 9.4, alpha: 1, colour: [255, 255, 255] }, { width: 5.4, alpha: 1 }], lines: { tints: TINTS, stop: 4, end: 7, ink: INK } },
+  lanes: { colour: () => TINTS[0], strokes: [{ width: 9.4, alpha: 1, colour: [255, 255, 255] }, { width: 5.4, alpha: 1 }], room: { half: 5, cost: 0.7, stops: 24 }, lines: { tints: TINTS, stop: 4, end: 7, ink: INK } },
   dots: { r: 1.15, colour: () => [150, 157, 166], alpha: 0.9 },
   capital: { form: 'ring', r: 7.6, dot: 2.7, line: 2.8, colour: INK, fill: [255, 255, 255] },
   places: { r: 3.4, colour: [132, 140, 150] }, chosen: [222, 40, 60],

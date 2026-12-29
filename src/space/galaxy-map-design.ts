@@ -1,6 +1,7 @@
 // What a design of a galaxy's 2D map says (D3041, D3045): how the card draws the galaxy and the powers' grounds
 // (galaxy-map-ground.ts), how the rings, lanes, signs and names stand over them (galaxy-map-draw.ts), and what frame it has
 // (galaxy-map-sheet.ts). The designs themselves: galaxy-map-designs.ts.
+import type { FlatGalaxy } from './galaxy-map-flat.ts';
 import type { GroundPaint } from './galaxy-map-ground.ts';
 import type { Lettering, NamesAsked } from './galaxy-map-names.ts';
 import type { Ctx, SheetMaker } from './galaxy-map-sheet.ts';
@@ -19,7 +20,7 @@ export interface Written extends Lettering { colour: Rgb | ((own: Rgb) => Rgb); 
 export type Strokes = ReadonlyArray<{ width: number; alpha: number; colour?: Rgb }>;
 
 /** Where a design's own drawing on the galaxy stands (`MapDesign.marks`): pixels a light-year, the map's turn (radians), where the galaxy's middle is, how large the picture is, how many of its pixels one of the design's is; the galaxy's radius (light-years); the powers, and a power's border as a line. */
-export interface Marked { ctx: Ctx; scale: number; turn: number; middle: readonly [number, number]; width: number; height: number; size: number; radius: number; /** A small map: nothing on it that is to be read. */ few: boolean; powers: ReadonlyArray<{ id: string; colour: Rgb }>; border(id: string): Path2D | null }
+export interface Marked { ctx: Ctx; scale: number; turn: number; middle: readonly [number, number]; width: number; height: number; size: number; radius: number; /** A small map: nothing on it that is to be read. */ few: boolean; powers: ReadonlyArray<{ id: string; colour: Rgb }>; border(id: string): Path2D | null; /** The same line in light-years, y up (for a canvas set to them). */ ground(id: string): Path2D | null }
 
 export interface MapDesign {
   id: string; name: string; hint: string;
@@ -27,7 +28,8 @@ export interface MapDesign {
   paper?: boolean; sky: Rgb;
   /** The galaxy itself is drawn as in the 3D view, from straight above; `ground` then only when that is not to be had. */
   own?: boolean;
-  ground: GroundPaint;
+  /** How the card draws it all; or, without one, how the painter draws the galaxy's own flat shapes (null: not there yet) and the powers over them, crisp at any nearness. */
+  ground?: GroundPaint; flat?(o: Marked, galaxy: FlatGalaxy | null): void;
   /** What lies still whatever the map does, drawn once for a size (`w` by `h` pixels, `k` of them one of the design's) and kept: its paper beneath the ground, the ground being see-through then (`GroundPaint.clear`); the glass over it, under all signs. */
   sheetOf?(ctx: Ctx, w: number, h: number, k: number): void; pane?(ctx: Ctx, w: number, h: number, k: number): void;
   /** What it draws on the galaxy that is neither ground nor sign: a ring of degrees, sectors, a border in its own strokes. */
@@ -39,7 +41,7 @@ export interface MapDesign {
   /** The rings round the middle and the lines of bearing (`spokes`: how strong, none without), how far out they go (`to`: of the galaxy's radius, where the design has a line of its own; 1.2). */
   rings: { colour: Rgb; faint: number; strong: number; width: number; spokes?: number; to?: number; /** How far apart they are, where the design has a grid of its own (at so many pixels a light-year, for a galaxy of this radius); and that their distances are not written. */ step?(scale: number, size: number, radius: number): number; bare?: boolean };
   /** The lanes; or, where they are the subject, whole lines, each in one of its own colours (`tints`), with rings for its stops and larger ones for its ends (their radius, pixels) in ink, the great names beneath them. */
-  lanes: { colour(own: Rgb | null): Rgb; strokes: Strokes; dash?: readonly [number, number]; lines?: { tints: readonly Rgb[]; stop: number; end: number; ink: Rgb } };
+  lanes: { colour(own: Rgb | null): Rgb; strokes: Strokes; dash?: readonly [number, number]; /** How the names keep off them, where they do so more than off a thin line. */ room?: NamesAsked['lane']; lines?: { tints: readonly Rgb[]; stop: number; end: number; ink: Rgb } };
   /** The star systems: how large (pixels), in what colour (of whom they are held), the light round them; dots, small squares or stars of four points. */
   dots: { form?: 'square' | 'star'; r: number; colour(own: Rgb | null): Rgb; alpha: number; glow?: number; edge?: { colour: Rgb; alpha: number } };
   /** A power's first system: a ring or a square round its dot, a star of eight points, or a square on its corner with cross hairs. */
