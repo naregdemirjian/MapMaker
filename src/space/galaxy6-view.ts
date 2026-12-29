@@ -212,6 +212,8 @@ export class View6 {
   has(key: string): boolean { return this.galaxy?.key === key && this.settled(performance.now()); }
   /** (D3030) Whether this galaxy, once finished, is still to be laid away on this computer: a few seconds; what else is made of it then waits for that. */
   lays(key: string): boolean { const g = this.galaxy; return g?.key === key && !!g.name && !g.kept6 && !g.error; }
+  /** (D3041) This galaxy as far as it is made, for the layers of its 2D map; null: there is not more than a soft picture of it yet (`whole`: not the finished one), or another picture has it. */
+  made(key: string, whole: boolean): Galaxy6 | null { const g = this.galaxy; return g?.key === key && !g.error && !g.lent && g.now && !g.now.faint && (!whole || (g.whole && !g.next)) ? g : null; }
   /** (D3030) This galaxy as the map has it, finished and at rest, for a small picture to be taken of it; 'soon': it or its picture is still on its way; null: the map has another, or is no longer looked at. (`mine`: it is lent for that small picture already.) */
   rested(key: string, mine = false): Galaxy6 | 'soon' | null {
     const g = this.galaxy, now = performance.now(); if (!g || g.key !== key || g.error) return null;

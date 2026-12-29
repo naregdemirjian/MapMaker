@@ -189,8 +189,8 @@ export function layNames(o: NamesAsked): Names {
   const systems = Math.max(1, o.signs.reduce((c, s) => c + (s.kind === 'system' ? 1 : 0), 0)), apart = (S * o.radius * Math.sqrt(Math.PI / systems)) / k;
   o.signs.forEach((s, i) => {
     const [x, y] = spots[i]; if (s.kind === 'capital') { keep(x, y); return; } if (!s.name) return;
-    const d = s.kind === 'place' ? 34 : s.stop ? 52 : apart < 62 ? Infinity : Math.max(26, 150 - 1.1 * (apart - 62)); if (d === Infinity || near(x, y, Math.min(d, 160) * k)) return;
-    if (put(i, s.kind === 'place' ? o.letters.place : o.letters.system, s.kind === 'place' ? 1.3 : s.stop ? 1.1 : 0.75)) keep(x, y);
+    const d = s.kind === 'place' ? 34 : s.stop ? 52 : apart < 62 ? Infinity : Math.max(20, 150 - 1.9 * (apart - 62)); if (d === Infinity || near(x, y, Math.min(d, 160) * k)) return;
+    if (put(i, s.kind === 'place' ? o.letters.place : o.letters.system, s.kind === 'place' ? 1.3 : s.stop ? 1.1 : apart < 95 ? 0.75 : 1)) keep(x, y);
   });
   return { scale: S, turn: o.turn, bent, beside, rings };
 }

@@ -6,7 +6,7 @@
 // a picture as large as wanted. Close in, a finer map of the part of the disc in view is painted besides (D435), so
 // that a close view is as sharp as a far one. Where WebGL2 or float targets are missing there is no volume (the
 // caller draws the galaxy's flat picture instead).
-import { ownFrame, type SpaceView, type Vec3 } from './space-view.ts';
+import { makeSpaceView, ownFrame, type SpaceView, type Vec3 } from './space-view.ts';
 import { drawnModel, galaxyLookOf, noiseSeedOf, type GalaxyModel, type GalaxySettings, type StudioModel } from './galaxy.ts';
 import type { GalaxyLook } from './galaxy-design.ts';
 import { starCloudsOf, CLOUD_FLOATS } from './galaxy-clouds.ts';
@@ -25,7 +25,8 @@ import { clusterData, type AroundPart } from './galaxy-around.ts';
 import { clearTouches, touchPieces } from './galaxy-touches.ts';
 import { armUniforms, cloudData, DEFAULT_APPEARANCE, innerOf, lastMeter, METER, meterLight, noiseLayers, noiseVolume, starData, streakWinding, volumeParams, type GalaxyAppearance, type VolumeParams } from './galaxy-content.ts';
 import { guessCosts, seedCosts, SLICE_AIM, SLICE_MOST, SliceCosts, sliceRows, sliceUnits, splitTime, type SliceKind } from './galaxy-slices.ts';
-import { Card6 } from './galaxy6-card.ts';
+import { Card6, doJobs } from './galaxy6-card.ts';
+import { packing } from './galaxy-map-pack.ts';
 import { LOST_MS } from './galaxy6-marks.ts';
 import { type About6, Final6, type FinalAsk6 } from './galaxy6-final.ts';
 import { Galaxy6, guessCosts6, type Kind6, type Parts6 } from './galaxy6-ready.ts';
@@ -33,7 +34,7 @@ import { SHELF, View6 } from './galaxy6-view.ts';
 import { Costs6 } from './galaxy6-view-costs.ts';
 import { eyeOfShot } from './galaxy6-view-eye.ts';
 import { Small6 } from './galaxy6-small.ts';
-import { draws6, finesOf, look6, plan6Key, plan6Of, small6 } from './galaxy6-view-on.ts';
+import { draws6, finesOf, galaxyLens, look6, plan6Key, plan6Of, small6 } from './galaxy6-view-on.ts';
 import { askOlder } from './galaxy6-view-work.ts';
 
 /** How finely a galaxy is prepared: while working, or for a render. */
@@ -45,6 +46,8 @@ export const DETAIL = {
 } as const;
 /** How long after the last change a view counts as moving (ms): the map's, the Galaxy Studio's at least (D491). */
 const MOVING_MS = 140, DESIGN_MOVING_MS = 300, DESIGN_SETTLE_MS = 200;
+/** (D3041) A camera straight above a galaxy. */
+const ABOVE = { lon: 0, lat: 90, zoom: 0, rotation: 0, projection: 'equirectangular' } as const;
 /** (D3030) A view of a look before look 6 at rest that gives way to a picture made beside it: asked again after so long (ms). */
 const ASIDE_MS = 251;
 /**
@@ -2207,7 +2210,7 @@ export class GalaxyVolume {
   /** (D3014) A final picture of a galaxy of look 6 begun (galaxy6-final.ts): of the galaxy the map's view has, or of one made for it. */
   private async final6(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, ask: FinalAsk6, turn: () => Promise<void>, check: () => void, ready?: (share: number) => void, about?: ShotsAbout): Promise<Final6> {
     // (one at a time: they share the galaxy and what is kept of it on the card; D3030: with a small picture too, which gives it back at once)
-    this.asked6++; try { while ([...this.finals].some((f) => f instanceof Final6) || this.smalls?.borrows) await turn(); } finally { this.asked6--; }
+    this.asked6++; try { while ([...this.finals].some((f) => f instanceof Final6) || this.smalls?.borrows || this.packing) await turn(); } finally { this.asked6--; }
     // (of a galaxy the map does not show only the finished one is made)
     // (the map's view may have begun a picture while this one waited: what that draws into is let go of when this one ends)
     this.six?.rest();
@@ -2249,6 +2252,26 @@ export class GalaxyVolume {
       return c;
     } catch (e) { if (this.ok) console.warn('A small picture of a galaxy could not be made:', e); return null; }
   }
+  /**
+   * (D3041) The map's own galaxy made on while the map is seen as a 2D one (galaxy-map-source.ts), in the way the 3D view has it made: it is asked for a picture of a few pixels, from straight
+   * above, that nobody sees. How far it is (of 1); null: it cannot be made here.
+   */
+  makes6(g: GalaxySettings, now = performance.now()): number | null {
+    if (!this.ok || !draws6(g)) return null; const r = this.view(g, DEFAULT_APPEARANCE, makeSpaceView(ABOVE, 64, 64, pictureExtent(drawnModel(g)), true, galaxyLens(g)), 1, false, now);
+    return this.six?.failed(plan6Key(g)) ? null : r?.share ?? this.six?.state?.done ?? 0;
+  }
+  /** (D3041) The layers of a galaxy's 2D map, taken of the map's own galaxy, a draft or (`whole`) the finished one; null: that is not there, or a picture is being made of it. */
+  async layers6(g: GalaxySettings, whole: boolean): Promise<{ n: number; half: number; cells: Uint8Array } | null> {
+    const six = this.six, one = this.ok && six && !this.finals.size && !this.asked6 && !this.packing ? six.made(plan6Key(g), whole) : null; if (!one) return null;
+    const made = one.now!.made; this.packing = one.lent = true; let p: ReturnType<typeof packing> | null = null;
+    try {
+      p = packing(six!.card, made); const at = { n: 0 };
+      // (as small pictures have the card: the map comes first; whoever has it on loan too long loses it)
+      while (p.list.length) { if (!this.ok || !one.lent) return null; const ms = this.allow('small', undefined, true); if (ms > 0) { const did = doJobs<Kind6>(p.list, at, ms, this.unit6); if (did.length) this.sent6(did); } await new Promise<void>((r) => setTimeout(r, 0)); this.tick++; }
+      return { n: p.n, half: made.half, cells: p.cells };
+    } finally { if (this.ok) p?.free(); this.packing = one.lent = false; if (one.orphan) one.free(); }
+  }
+  private packing = false;
   /** (D3020) Whether the map's view has all of this galaxy of look 6 (or cannot make it): what else is made of it no longer keeps it waiting. */
   finished6(g: GalaxySettings): boolean { const key = plan6Key(g); return !this.ok || !!this.six?.failed(key) || !!this.six?.has(key); }
   /** (D3030) Whether the map's galaxy of look 6, once finished, is still to be kept on this computer. */

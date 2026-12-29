@@ -44,21 +44,22 @@ const LUMINOUS: MapDesign = {
   ground: {
     galaxy: `
   vec4 f = fine(at), a = near(at), b = wide(at), c = far(at);
-  float mid = smoothstep(0.9, 5.5, b.x);
+  // (close in the finer layers count for more, and the brightest stretches hold back, so that what is written there can be read)
+  float mid = smoothstep(0.9, 5.5, b.x), close = smoothstep(64.0, 11.0, px);
   // the disc's own calm light, its arms, their brightest stretches
   float disc = 1.0 - exp(-0.62 * (0.5 * min(c.x, 2.5) * (1.0 - 0.8 * mid) + 0.6 * c.y));
-  float y = 0.12 * f.y + 0.46 * a.y + 0.42 * b.y, arms = y * y / (0.40 + y), top = smoothstep(0.9, 4.6, 0.25 * f.y + 0.75 * a.y);
+  float y = mix(0.12, 0.42, close) * f.y + mix(0.46, 0.40, close) * a.y + mix(0.42, 0.18, close) * b.y, arms = y * y / (0.40 + y), top = smoothstep(0.9, 4.6, mix(0.25, 0.55, close) * f.y + mix(0.75, 0.45, close) * a.y);
   vec3 l = rgb(6.0, 9.0, 20.0) + rgb(10.0, 17.0, 40.0) * (1.0 - exp(-2.0 * (c.x + c.y)));
   l += rgb(24.0, 46.0, 96.0) * disc * 1.15 * (1.0 - 0.6 * mid);
-  l += mix(rgb(52.0, 112.0, 196.0), rgb(104.0, 178.0, 230.0), smoothstep(0.3, 2.0, arms)) * min(arms, 2.6) * 0.44 * (1.0 - 0.85 * mid);
-  l += rgb(150.0, 205.0, 240.0) * top * 0.40 * (1.0 - mid);
+  l += mix(rgb(52.0, 112.0, 196.0), rgb(104.0, 178.0, 230.0), smoothstep(0.3, 2.0, arms)) * min(arms, mix(2.6, 1.9, close)) * mix(0.47, 0.36, close) * (1.0 - 0.85 * mid);
+  l += rgb(150.0, 205.0, 240.0) * top * mix(0.42, 0.12, close) * (1.0 - mid);
   // the old middle: gold, paler where it is densest
   l += mix(rgb(222.0, 142.0, 66.0), rgb(255.0, 226.0, 178.0), smoothstep(1.6, 4.1, log(1.0 + b.x))) * mid * (0.35 + 0.30 * log(1.0 + b.x));
   // dust: calm lanes, deep blue in the disc, brown before the middle
-  float k = 0.22 * f.z + 0.78 * a.z, shade = (1.0 - exp(-0.60 * k)) * smoothstep(0.04, 0.4, disc + mid);
+  float k = mix(0.22, 0.72, close) * f.z + mix(0.78, 0.28, close) * a.z, shade = (1.0 - exp(-0.60 * k)) * smoothstep(0.04, 0.4, disc + mid);
   l = mix(l, l * mix(rgb(52.0, 70.0, 112.0), rgb(112.0, 66.0, 38.0), mid), shade);
   // glowing clouds
-  l += rgb(255.0, 84.0, 146.0) * (1.0 - exp(-0.9 * a.w)) * 0.26;
+  l += rgb(255.0, 84.0, 146.0) * (1.0 - exp(-0.9 * mix(a.w, 0.5 * f.w + 0.5 * a.w, close))) * mix(0.26, 0.30, close);
   return 1.04 * (1.0 - exp(-l * 1.3));`,
     power: [{ out: 14, lay: `
   float p = d / px, in_ = clamp(p + 0.5, 0.0, 1.0), q = max(p, 0.0), line = clamp(1.15 - abs(p - 0.6), 0.0, 1.0);

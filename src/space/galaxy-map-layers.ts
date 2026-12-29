@@ -28,3 +28,14 @@ export function measured(cells: Uint8Array, n: number, half: number, radius: num
   const old = Math.max(at(0, MUCH.old), LEAST.old);
   return [old, Math.max(at(1, MUCH.young), 0.12 * old), Math.max(at(2, MUCH.dust), LEAST.dust), Math.max(at(3, MUCH.glow), LEAST.glow)];
 }
+
+/** (A worker's part) Layers read out of the pictures they are shipped as: one for each, in grey. */
+export async function layersRead(files: readonly string[], n: number): Promise<Uint8Array> {
+  const out = new Uint8Array(n * n * 4), c = new OffscreenCanvas(n, n), ctx = c.getContext('2d', { willReadFrequently: true })!; ctx.imageSmoothingQuality = 'high';
+  for (let k = 0; k < files.length; k++) {
+    const r = await fetch(files[k]); if (!r.ok) throw new Error(`${files[k]}: ${r.status}`);
+    const pic = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); ctx.drawImage(pic, 0, 0, n, n); pic.close();
+    for (let y = 0; y < n; y += 256) { const px = ctx.getImageData(0, y, n, Math.min(256, n - y)).data; for (let i = 0, o = y * n * 4 + k; i < px.length; i += 4, o += 4) out[o] = px[i]; }
+  }
+  return out;
+}

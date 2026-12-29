@@ -1,6 +1,8 @@
 // Look 6 in the app (D3011): the processor's part of a galaxy's making, done by the app's workers so that the map goes on
 // meanwhile (planet/worker/tasks.ts; ui/galaxy-workers.ts hands them over): its foundation; the clusters of two groups of
 // ages at a time, each as soon as the card has brought its gas back; all of them gathered, as the card takes them.
+import { type HeldSystem, type MapGrounds, mapGrounds } from './galaxy-map-borders.ts';
+import { layersRead } from './galaxy-map-layers.ts';
 import { olderParts, type OlderParts } from './galaxy-older.ts';
 import type { GalaxySettings } from './galaxy.ts';
 import { AGES, birthGround, gathered, groundFor, groupBorn, oneIn, type BirthGround, type Clusters6, type GasMap, type Group6 } from './galaxy6-births.ts';
@@ -67,6 +69,9 @@ export const GALAXY6_TASKS = {
   // (D3030: the processor's part of a galaxy of a look before look 6)
   galaxyOlder: (a: { g: GalaxySettings; stars: number; clusters: boolean; front: boolean }): OlderParts => olderParts(a.g, a.stars, a.clusters, a.front),
   galaxy6Lay: async (a: { name: string; cells: Cells; few: number }): Promise<number> => { const v = a.few ? halves(firstOf(a.cells as Float32Array, a.few)) : a.cells; await BROWSER.put(a.name, v); return v.byteLength; },
+  // (D3041, D3042: the 2D map's: the layers that come with the software, out of their pictures; the powers' grounds)
+  galaxyMapLayers: (a: { files: readonly string[]; n: number }): Promise<Uint8Array> => layersRead(a.files, a.n),
+  galaxyMapGrounds: (a: { held: HeldSystem[]; reach: number; free: Array<{ x: number; y: number }> }): MapGrounds => mapGrounds(a.held, a.reach, a.free),
   galaxy6Fetch: (a: { names: readonly string[] }): Promise<Array<Cells | undefined>> => Promise.all(a.names.map((n) => BROWSER.get(n) as Promise<Cells | undefined>)),
 };
 /** Of four numbers a cell the first few. */
@@ -86,6 +91,8 @@ async function ask<K extends keyof Tasks6>(task: K, args: Parameters<Tasks6[K]>[
 /** (D3030) Lays a part of a galaxy away on this computer, and how many bytes it has there; fetches some. */
 export const askLay = (a: { name: string; cells: Cells; few: number }): Promise<number> => ask('galaxy6Lay', a);
 export const askFetch = (a: { names: readonly string[] }): Promise<Array<Cells | undefined>> => ask('galaxy6Fetch', a);
+export const askMapLayers = (files: readonly string[], n: number): Promise<Uint8Array> => ask('galaxyMapLayers', { files, n });
+export const askMapGrounds = (held: HeldSystem[], reach: number, free: Array<{ x: number; y: number }>): Promise<MapGrounds> => ask('galaxyMapGrounds', { held, reach, free });
 export const BESIDE: Beside6 = { haze: (s, hand, a) => ask('galaxy6Haze', { s, hand, a }), clouds: (s, glow, n) => ask('galaxy6Clouds', { s, glow, n }) };
 export const askShrunk = (...of: Parameters<typeof shrunk>): Promise<ReturnType<typeof shrunk>> => ask('galaxy6Shrunk', { of });
 export const askBright = (...of: Parameters<typeof measured>): Promise<ReturnType<typeof measured>> => ask('galaxy6Bright', { of });
