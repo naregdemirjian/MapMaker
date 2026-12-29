@@ -104,9 +104,9 @@ Each step a sub-session on `claude/galaxy`, with pictures from the app at the en
 - **Found, a fault of today**: the flat chart of a galaxy is hidden three steps down in Looks, and pictures sent out follow that
   setting, not the View button.
 
-## 8. The user's to decide
+## 8. Decided by the user
 
-Which designs to build, and which two first. Recommended first: Luminous and Atlas (one for beauty, one for reading).
+29 December: "Build all eight". First Luminous and Atlas, with Photograph, in G1 (`BRIEF_G1.md`); the other five in G2.
 
 ## The scripts
 
