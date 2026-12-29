@@ -3,6 +3,61 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3044 (29 December 2026): what stands on a galaxy's 2D map: rings, lanes, signs, the Atlas's sheet (G1)
+
+**What** (`galaxy-map-draw.ts`, `galaxy-map-sheet.ts`).
+
+- *Lanes*: one smooth curve through the systems they go on through; a lane alone is bowed a little. (In the sketches they were jagged.) A lane coming into being grows from its first system, as in 3D.
+- *Capitals*: the system a power has held longest at the map's date; held alike long, the one given first. Nothing is stored for it. A capital of the user's own choice belongs to G3.
+- *Rings* finer the closer in (1, 2 or 5 times a power of ten, some 100 pixels apart or more), lines of bearing in the Atlas and the Photograph.
+- *The Atlas's sheet*: a frame with letters and numbers, a title, a key (it leaves out dust, or a golden middle, where a galaxy has none), a scale. The title stands top right and the key above the app's own line, for the app's buttons have the other corners. A name that the frame or a box would cut is left out.
+- *The Timeline page's small map*: thinner lines, capitals and lanes, of the powers' names those that have room and can be read (none under 8.5 pixels), no other systems: they were dust there.
+- *A sharp screen* shows the same map, finer: every line is measured in the design's own pixels, not the screen's.
+- *Wars' fronts* are not drawn on Map yet (G3).
+
+**Checked.** Tests of the lanes, capitals, rings and the sheet's cuts; the app's rooms walked through with Map chosen (History, Timeline, Looks, Plan, a saved view, the map's own find).
+
+## D3043 (29 December 2026): names on a galaxy's 2D map that never lie on one another (G1)
+
+**Why.** In the sketches names collided here and there; the brief asks for none.
+
+**What** (`galaxy-map-names.ts`). For each nearness (six steps to a doubling) and turn all names are laid out once for the whole map and stand still while it is moved. The order says who gives way: capitals, the powers' names, the arms', the rings' distances, places, systems on a lane, held systems, the rest. The Sun (or an invented galaxy's home) is always named. A power's name is bent as the galaxy is, along the deepest stretch of its ground, as large as the ground allows, and goes round its capital and the capital's name; where it has no room it stands beside its ground. Close in it is said again every so far. A system gets the best of eight places about its sign, or no name yet: the nearer, the more.
+
+**Measured** (633 systems, five powers, four lanes): 11 to 24 ms for a layout; when only moved, nothing. Not one name on another in the tests: at four nearnesses and turns, and in each design with every capital at twelve places of its ground.
+
+**Found by looking, mended.** A power's name over its capital and the capital's name; a system named whose sign lay under a letter; a lane through a ring's distance; the Pleiades named and not the Sun beside them. **Speed**: laid out four times as fast as at first (a step of the wheel close in took 100 ms).
+
+## D3042 (29 December 2026): true borders on a galaxy's 2D map, by the star maps' engine (G1)
+
+**What** (`galaxy-map-borders.ts`). `generateBorders` as it is, nothing changed in the star maps' files: a galaxy's systems are given to it in units of a quarter of what one reaches, and its shapes are scaled back. So a galaxy of any size asks of it what a star map does. A held system reaches as far as in the 3D's realms (2,205 light-years in the Milky Way). Closed and smooth, a gap between neighbours, no specks; a pocket with a system in it that nobody holds stays open, one without is filled.
+
+**Speed.** 330 to 550 ms for 535 held systems: so made beside the page, one state at a time and the newest asked for next; those before are seen meanwhile. 16 states are kept, by who holds what.
+
+**Tried, not kept.** Less round and less joined shapes at the same reach: knobbly, and full of holes between a power's own systems.
+
+## D3041 (29 December 2026): a galaxy map has a third view, *Map*: the galaxy itself drawn as a map, in three designs (G1)
+
+**Why.** The user, 29 December: "more of just a 2d real 'map' like kind of view to it, instead of directly looking at a 3d object ... But most importantly: is how the actual galaxy would look"; "Build all eight". The brief: `docs/research/galaxy-map-2d/BRIEF_G1.md`.
+
+**What.**
+
+- ***Map* under View**, beside 3D and Picture: the same powers, systems, lanes and dates; Select, Star systems and Lanes work on it. Its own place and nearness; a saved view brings both back. For galaxies of the new look only, and only while working: Presentation, posters and pictures sent out still show the 3D or the Picture (G6).
+- **Three designs** (`galaxy-map-designs.ts`), one table where a new one is one more entry: *Luminous* (the first seen), *Atlas*, *Photograph*. The one chosen is kept with the map's look, one step of Undo; a map without one is saved as it always was (no new number of the project's format).
+- **The galaxy's layers behind one door** (`galaxy-map-source.ts`): old starlight, young starlight, dust, glowing gas, 3,072 cells a side. The default Milky Way's come with the software (0.84 MB); any other galaxy's are taken from the finished galaxy the 3D shows, a draft's before, and kept on the computer. `kit/README.md` says how to make the shipped ones again; a test fails when that is due.
+- **The ground** (`galaxy-map-ground.ts`) is drawn by the graphics card with smooth curves through the cells, every line worked out where it is seen: sharp at any nearness and in any size. Without WebGL: plain grounds on the galaxy's painted picture, in the Atlas on bare paper.
+
+**Measured.** Layers made by the app beside the study's own: mean difference 0, at most 1 of 255. A Studio galaxy's are there after 95 to 110 s here, without a graphics card. 3D and Picture are as before to the byte (seven views, against the build before the step).
+
+**Speed, all here, without a graphics card**, 1,916 x 1,118, five powers, dragged: Luminous 23 to 26 frames a second, Atlas 19 to 22, Photograph 6 (the 3D lies beneath it); with the wheel 17 to 25, 11 to 18, 8 to 12; sharp again 0.2 to 0.6 s after the hand rests, in one go that takes 0.3 to 1.3 s. The page's own work is 2 to 6 ms a frame. **On a real card: not measured**; reckoned from what a pixel reads, a few ms a frame.
+
+**Looked at in the app at full size** (`g1-*.jpg`): `g1-designs.jpg`, each design beside its sketch; `g1-closer.jpg`, the sketches' three nearnesses beside the app's; `g1-studio.jpg`, a barred spiral and a round galaxy without arms, made in the Studio. By eye each is better than its sketch: lanes smooth, names clear of one another, dust crisp where the sketches were blurred.
+
+**Found and mended on the way: finished galaxies were never kept on some computers.** Two parts of the software opened the same store in the browser, each making only its own place in it. Where the picture of a galaxy of an older look had been painted first, the finished new ones had no place: every map made its galaxy anew each time it was opened. One opener now (`galaxy-store.ts`), which also mends a store already there.
+
+**Found by looking, mended.** Round galaxies had an empty map (their stars stand in a body laid only for photographs); the map stood nearly still when dragged without a card (its speed was learnt from an empty first picture); on the Timeline page's small map names and signs far too large; without WebGL a photograph without its galaxy.
+
+**Falls short.** Close in (15,000 light-years across) Luminous is soft: its layers have 42 light-years a cell; there a star map takes over. A border beside a very bright middle glows nearly white. A saved view's small picture shows the 3D, not the map. Without a graphics card a Studio galaxy's first map is a draft for one to two minutes, and Photograph is coarse for long: the first finished picture came after three and a half minutes here (other work beside it), one of another place after about one.
+
 ## D3040 (29 December 2026): 2D galaxy maps are planned: a third view of the same galaxy map, eight designs sketched
 
 **Why.** The user, 29 December: "Ok now it's time for us to work on 2d galaxy maps ... more of just a 2d real 'map' like kind of view to it, instead of directly looking at a 3d object. So first, lets plan this out, how it will work, how borders and everything like that would work on this and routes. Check out the star maps one ... But most importantly: is how the actual galaxy would look. Come up with several different possible designs."

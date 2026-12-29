@@ -87,7 +87,7 @@ Each step a sub-session on `claude/galaxy`, with pictures from the app at the en
 
 | Step | What | Size |
 |---|---|---|
-| G1 | The Map view under View, with the first two designs drawn by the app from the galaxy's own layers; today's powers, systems and lanes on it; borders by the star maps' engine; names by size of view | large |
+| G1, **done** (29 December, D3041 to D3044) | The Map view under View, with the first designs (Luminous, Atlas, Photograph) drawn by the app from the galaxy's own layers; today's powers, systems and lanes on it; borders by the star maps' engine; names by size of view | large |
 | G2 | The other designs the user chose, two or three a step | middling, each |
 | G3 | Borders: sectors, brush and areas, the standings, each power's controls | large |
 | G4 | Routes: many stops, kinds, names, dates, through the systems on the way, journeys | middling |
@@ -96,9 +96,10 @@ Each step a sub-session on `claude/galaxy`, with pictures from the app at the en
 
 ## 7. Known, guessed, found
 
-- **Checked**: the facts in part 1 (two readings of the code; the speeds by a made-up run of the border engine, not in the app).
-- **Guess**: the sizes of the steps; that every design suits galaxies without arms (round, ragged, dwarf): Schematic has little
-  to draw there, the others should hold.
+- **Checked**: the facts in part 1 (two readings of the code; the speeds by a made-up run of the border engine). In the app (G1)
+  the borders of 535 held systems take 330 to 550 ms, beside the page.
+- **Checked in G1**: Luminous, Atlas and Photograph suit a round galaxy too. **Guess**: the sizes of the steps; that the other
+  designs suit galaxies without arms (round, ragged, dwarf): Schematic has little to draw there, the others should hold.
 - **Found**: close in, under some 10,000 light-years across, the galaxy's own layers have no finer detail (the dark dust goes
   soft in the last sketch). Lines and names stay sharp. That is where a star map takes over.
 - **Found, a fault of today**: the flat chart of a galaxy is hidden three steps down in Looks, and pictures sent out follow that
