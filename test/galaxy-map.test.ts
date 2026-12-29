@@ -22,7 +22,7 @@ import { DESIGNS, designOf } from '../src/space/galaxy-map-designs.ts';
 import { laneCurves, powersOf, ringStep, upTo, type LaneCurve, type MapLane } from '../src/space/galaxy-map-draw.ts';
 import { LAYER_NAMES, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
 import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
-import { scaleLength, squares } from '../src/space/galaxy-map-sheet.ts';
+import { FRAME, scaleLength, sheetOf, squares } from '../src/space/galaxy-map-sheet.ts';
 import { SHIPPED } from '../src/space/galaxy-map-source.ts';
 import { drawsMaps, groundsNow, windowOf } from '../src/space/galaxy-map-view.ts';
 
@@ -90,17 +90,41 @@ const rank = (s: (typeof cat.stars)[number]): number => (held[0].id === String(s
 const signs: Sign[] = [...cat.stars].sort((a, b) => rank(a) - rank(b)).map((s) => ({ id: s.id, name: s.name, kind: rank(s) === 0 ? 'capital' : rank(s) === 1 ? 'place' : 'system', x: s.x, y: s.y, r: 3 }));
 const asked = (scale: number, o: Partial<NamesAsked> = {}): NamesAsked => ({ scale, turn: 0, radius: R, size: 1, signs, powers: grounds.grounds.map((g) => ({ id: g.id, name: `The ${g.id} realm` })), grounds, arms: (scene.armNames ?? []).flatMap((a) => (a.path ? [{ name: a.name, path: a.path }] : [])), lanes: [], ring: { step: ringStep(scale), count: Math.floor((1.2 * R) / ringStep(scale)) }, letters: DESIGNS[0].letters, measure, ...o });
 
+const pixels = (scale: number, turn: number) => (x: number, y: number): [number, number] => [scale * (x * Math.cos(turn) + y * Math.sin(turn)), scale * (x * Math.sin(turn) - y * Math.cos(turn))];
+/** Lays the names out and has none lie on another, nor on a capital's sign. */
+function laidClear(o: NamesAsked): ReturnType<typeof layNames> {
+  const n = layNames(o), at = new Map(o.signs.map((s) => [s.id, s])), px = pixels(o.scale, o.turn), boxes: Array<{ of: string; l: number; t: number; r: number; b: number }> = [];
+  for (const s of o.signs) if (s.kind === 'capital') { const [x, y] = px(s.x, s.y), r = 0.8 * s.r; boxes.push({ of: `the sign of ${s.name}`, l: x - r, r: x + r, t: y - r, b: y + r }); }
+  for (const b of n.beside) { const s = at.get(b.id)!, [x, y] = px(s.x, s.y), h = 0.42 * o.letters[b.kind].size; boxes.push({ of: `${b.name} ${b.id}`, l: x + b.dx, r: x + b.dx + b.w, t: y + b.dy - h, b: y + b.dy + h }); }
+  for (const q of n.rings) { const [x, y] = px(q.x, q.y), h = 0.42 * o.letters.ring.size; boxes.push({ of: q.text, l: x + q.dx, r: x + q.dx + q.w, t: y + q.dy - h, b: y + q.dy + h }); }
+  n.bent.forEach((b, i) => { for (const c of b.letters) { const [x, y] = px(c.x, c.y), h = 0.3 * b.size; boxes.push({ of: `${b.text} ${i}`, l: x - h, r: x + h, t: y - h, b: y + h }); } });
+  boxes.sort((a, b) => a.l - b.l); for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length && boxes[j].l < boxes[i].r; j++) { const a = boxes[i], b = boxes[j]; assert.ok(a.of === b.of || a.t >= b.b || b.t >= a.b, `at ${(1 / o.scale).toFixed(0)} light-years a pixel “${a.of}” lies on “${b.of}”`); }
+  return n;
+}
+
 test('names: none lies on another, at any nearness and turn; every power is named, and the nearer, the more systems are', () => {
   let before = 0;
   for (const [scale, turn] of [[1118 * 0.46 / R, 0], [1 / 78, 0.5], [1 / 27, 0], [1 / 7.8, -2]] as const) {
-    const o = asked(scale, { turn }), n = layNames(o), at = new Map(signs.map((s) => [s.id, s])), px = (x: number, y: number): [number, number] => [scale * (x * Math.cos(turn) + y * Math.sin(turn)), scale * (x * Math.sin(turn) - y * Math.cos(turn))], boxes: Array<{ of: string; l: number; t: number; r: number; b: number }> = [];
-    for (const b of n.beside) { const s = at.get(b.id)!, [x, y] = px(s.x, s.y), h = 0.42 * o.letters[b.kind].size; boxes.push({ of: `${b.name} ${b.id}`, l: x + b.dx, r: x + b.dx + b.w, t: y + b.dy - h, b: y + b.dy + h }); }
-    for (const q of n.rings) { const [x, y] = px(q.x, q.y), h = 0.42 * o.letters.ring.size; boxes.push({ of: q.text, l: x + q.dx, r: x + q.dx + q.w, t: y + q.dy - h, b: y + q.dy + h }); }
-    n.bent.forEach((b, i) => { for (const c of b.letters) { const [x, y] = px(c.x, c.y), h = 0.3 * b.size; boxes.push({ of: `${b.text} ${i}`, l: x - h, r: x + h, t: y - h, b: y + h }); } });
-    boxes.sort((a, b) => a.l - b.l); for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length && boxes[j].l < boxes[i].r; j++) { const a = boxes[i], b = boxes[j]; assert.ok(a.of === b.of || a.t >= b.b || b.t >= a.b, `at ${(1 / scale).toFixed(0)} light-years a pixel “${a.of}” lies on “${b.of}”`); }
+    const n = laidClear(asked(scale, { turn }));
     for (const g of grounds.grounds) assert.ok(n.bent.some((b) => b.of === 'power' && b.id === g.id), `${g.id} is named`); const count = n.beside.filter((b) => b.kind === 'system').length; assert.ok(count >= before, `${count} systems named`); before = count; assert.ok(n.beside.some((b) => b.kind === 'capital'));
   }
   assert.ok(before > 0.9 * systems.length, `close in nearly all are (${before} of ${systems.length})`);
+});
+
+test('names: a power\'s goes round its capital and the capital\'s name, wherever in its ground that is', () => {
+  // (each of twelve places in every ground, from the one deepest inside it outwards)
+  const inner = grounds.grounds.map((g) => held.filter((s) => s.power === g.id).sort((a, b) => deep(grounds, g.id, b.x, b.y) - deep(grounds, g.id, a.x, a.y)));
+  for (let k = 0; k < 12; k++) for (const design of DESIGNS) {
+    const capitals = new Set(inner.map((l) => Number(l[Math.floor((k * l.length) / 14)].id))), first = (s: Sign): number => (capitals.has(s.id) ? 0 : 1);
+    const n = laidClear(asked((1118 * 0.46) / R, { letters: design.letters, powers: grounds.grounds.map((g, i) => ({ id: g.id, name: `The ${g.id} realm`, capital: Number(inner[i][Math.floor((k * inner[i].length) / 14)].id) })), signs: [...signs].sort((a, b) => first(a) - first(b)).map((s) => (capitals.has(s.id) ? { ...s, kind: 'capital', r: design.capital.r } : { ...s, kind: s.kind === 'capital' ? 'system' : s.kind })) }));
+    assert.equal(n.beside.filter((b) => b.kind === 'capital').length, 5); for (const g of grounds.grounds) assert.ok(n.bent.some((b) => b.of === 'power' && b.id === g.id), `${g.id} is named`);
+  }
+});
+
+test('names: a small map has those of the powers that have room and can be read, and no others', () => {
+  const at = (height: number): ReturnType<typeof layNames> => laidClear(asked((height * 0.46) / R, { few: true, size: Math.max(0.5, Math.min(1, height / 620)), signs: signs.filter((s) => s.kind === 'capital').map((s) => ({ ...s, name: '' })), arms: [], ring: null })), named = [155, 360, 560].map((h) => at(h).bent);
+  for (const l of named) for (const b of l) assert.ok(b.of === 'power' && b.size >= 8.5 && b.letters.every((c) => deep(grounds, b.id, c.x, c.y) > 0), `${b.text}, ${b.size} pixels large`);
+  assert.equal(named[0].length, 0); assert.ok(named[2].length >= 3 && named[2].length >= named[1].length, `${named[1].length}, then ${named[2].length} named`);
 });
 
 // ---- lanes, capitals, rings
@@ -122,9 +146,17 @@ test('a power\'s capital is the system it has held longest; rings, squares and t
   assert.deepEqual(squares(1872, 1074), { across: 10, down: 6 }); const q = squares(5000, 300); assert.ok(q.across <= 26 && q.down >= 2);
 });
 
+test('the Atlas\'s sheet: no name is cut by its frame, nor by the boxes of its title, key and scale', () => {
+  const drawn: string[] = [], ctx = new Proxy({} as Record<string, unknown>, { get: (o, k) => o[k as string] ?? (k === 'measureText' ? (t: string) => ({ width: 6 * t.length }) : k === 'fillText' ? (t: string) => { drawn.push(t); } : () => undefined), set: (o, k, v) => { o[k as string] = v; return true; } }) as unknown as CanvasRenderingContext2D;
+  const W = 1916, H = 1118, atlas = designOf('atlas'), said = { title: 'The Milky Way', under: 'Powers and their borders, 1 January 2150', powers: Array.from({ length: 40 }, (_, i) => ({ name: `Power ${i}`, colour: [90, 120, 200] as [number, number, number] })), lanes: true }, box = { x: 0, y: 0, w: W, h: H, scale: 0.0128, size: 1 };
+  const s = sheetOf(ctx, atlas, said, box)!, name = (x: number, y: number): boolean => s.cuts(x, y - 6, x + 50, y + 6); assert.equal(drawn.length, 0, 'laid out, not drawn yet'); assert.ok(!name(W / 2, H / 2));
+  for (const [x, y] of [[FRAME - 10, 500], [W - FRAME - 40, 500], [900, FRAME + 2], [900, H - FRAME - 2], [W - 60, 60], [60, H - 60], [W - 80, H - 50]]) assert.ok(name(x, y), `${x}, ${y}`);
+  s.draw(); for (const t of ['THE MILKY WAY', 'Power 0', 'Capital', 'Lane', 'Dust', '20,000 light-years', 'A', '1']) assert.ok(drawn.includes(t), t); assert.ok(drawn.some((t) => /^and \d+ more$/.test(t)), 'more powers than the key has room for'); assert.equal(sheetOf(ctx, designOf('luminous'), said, box), null);
+});
+
 test('the window the card draws is the view\'s: moved, near or far, turned', () => {
   for (const camera of [{ zoom: 0, rotation: 0, target: [0, 0, 0] }, { zoom: 2.3, rotation: 40, target: [12000, -9000, 0] }]) {
-    const v = makeSpaceView({ lon: -60, lat: 28, projection: 'equirectangular', ...camera } as never, 1000, 700, R, true), w = windowOf(v, 2000, 1400);
+    const v = makeSpaceView({ lon: -60, lat: 28, projection: 'equirectangular', ...camera } as never, 1000, 700, R, true), w = windowOf(v, 2000, 1400); assert.equal(w.size, 2, 'a sharp screen has two of its pixels for one of a design'); assert.equal(windowOf(v, 1000, 700, 0.5).size, 0.5);
     for (const [x, y] of [[0, 0], [20000, -5000], [-7000, 31000]]) { const dx = (x - w.at[0]) / w.ly, dy = (y - w.at[1]) / w.ly, sx = dx * Math.cos(w.turn) + dy * Math.sin(w.turn) + 1000, sy = 700 - (dy * Math.cos(w.turn) - dx * Math.sin(w.turn)), [px, py] = v.project([x, y, 0])!; assert.ok(Math.hypot(sx - 2 * px, sy - 2 * py) < 1e-6, `${[sx, sy]} for ${[2 * px, 2 * py]}`); }
   }
 });

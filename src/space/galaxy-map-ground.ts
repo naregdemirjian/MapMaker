@@ -4,11 +4,11 @@
 // map's view keeps it at speed: galaxy-map-view.ts.
 import { LAYERS, type MapLayers } from './galaxy-map-layers.ts';
 
-/** The window a map is seen through: `width` by `height` pixels, `at` (light-years) in its middle, `ly` light-years a pixel, turned by `turn` (radians, as the camera's). */
-export interface MapWindow { width: number; height: number; at: readonly [number, number]; ly: number; turn: number }
+/** The window a map is seen through: `width` by `height` pixels, `at` (light-years) in its middle, `ly` light-years a pixel, turned by `turn` (radians, as the camera's); how many of its pixels one of a design's is, in which its lines are measured (`size`: 1 as on a plain screen, 2 on a sharp one). */
+export interface MapWindow { width: number; height: number; at: readonly [number, number]; ly: number; turn: number; size: number }
 /** A power's ground: its colour (0 to 1); how far each cell lies inside its border (in units of `by` light-years; less than 0: outside), the lower row first; `x`, `y`: where the first cell lies, `step`: from one cell to the next (light-years). */
 export interface PowerField { colour: readonly [number, number, number]; nx: number; ny: number; x: number; y: number; step: number; inside: Float32Array; by: number }
-/** What a design writes for the card (GLSL). `galaxy`: the body of `vec3 paint(vec2 at, float px)`: its colour (0 to 1, as shown) where `at` is, `px` light-years a pixel. `power`: the bodies of `vec4 lay(float d, float px, vec3 own)`, one after the other: what a power's ground lays there, `d` light-years inside its border, `own` its colour; the opacity is laid in already, so that light may be added by leaving it out. `times`: it is multiplied with what is below. */
+/** What a design writes for the card (GLSL). `galaxy`: the body of `vec3 paint(vec2 at, float px)`: its colour (0 to 1, as shown) where `at` is, `px` light-years a pixel of the design's. `power`: the bodies of `vec4 lay(float p, vec3 own)`, one after the other: what a power's ground lays there, `p` of those pixels inside its border, `own` its colour; the opacity is laid in already, so that light may be added by leaving it out. `times`: it is multiplied with what is below. */
 export interface GroundPaint { galaxy: string; power: ReadonlyArray<{ lay: string; times?: boolean }> }
 /** What is painted: a design's paint; with the galaxy, or without it (it is being made, or drawn beneath by another); what is seen where there is none (0 to 255; null: what lies beneath). */
 export interface GroundAsked { paint: GroundPaint; galaxy: boolean; sky: readonly [number, number, number] | null }
@@ -25,7 +25,7 @@ vec4 smooth4(sampler2D t, vec2 uv, float lod) {
 }`;
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform vec2 uSize; uniform vec2 uAt; uniform vec2 uTurn; uniform float uLy; uniform vec2 uOff;
+uniform vec2 uSize; uniform vec2 uAt; uniform vec2 uTurn; uniform float uLy, uOne; uniform vec2 uOff;
 out vec4 shown;
 vec2 here() { vec2 q = (gl_FragCoord.xy + uOff - 0.5 * uSize) * uLy; return uAt + vec2(q.x * uTurn.x - q.y * uTurn.y, q.y * uTurn.x + q.x * uTurn.y); }
 ${SMOOTH}`;
@@ -47,13 +47,15 @@ vec4 far(vec2 at) { return smooth4(uFar, spot(at), 0.0); }
 vec3 face(vec2 at) { vec2 s = vec2(0.5 + at.x / (2.0 * uFaceHalf), 0.5 - at.y / (2.0 * uFaceHalf)); if (min(s.x, s.y) < 0.0 || max(s.x, s.y) > 1.0) return vec3(0.0); float l = clamp(log2(uLy * float(textureSize(uFace, 0).x) / (2.0 * uFaceHalf)), 0.0, 6.0); return l > 0.0 ? textureLod(uFace, s, l).rgb : smooth4(uFace, s, 0.0).rgb; }
 /** A colour as it is shown, from 0 to 255. */
 vec3 rgb(float r, float g, float b) { return vec3(r, g, b) / 255.0; }
-/** The line where a value passes a level, \`w\` pixels wide; how far it is past it, with a sharp edge. (\`f\`: a smooth value; \`g\`: how much it changes from pixel to pixel.) */
-float line(float f, float level, float g, float w) { return clamp(w * 0.5 + 0.5 - abs(f - level) / max(g, 1e-7), 0.0, 1.0); }
+/** The line where a value passes a level, \`w\` of the design's pixels wide; how far it is past it, with a sharp edge. (\`f\`: a smooth value; \`g\`: how much it changes from pixel to pixel.) */
+float line(float f, float level, float g, float w) { return clamp(w * 0.5 * uOne + 0.5 - abs(f - level) / max(g, 1e-7), 0.0, 1.0); }
 float past(float f, float level, float g) { return clamp((f - level) / max(g, 1e-7) + 0.5, 0.0, 1.0); }
 float slope(float f) { return length(vec2(dFdx(f), dFdy(f))); }`;
 const POWER = `${HEAD}
 uniform sampler2D uField; uniform vec4 uGrid; uniform vec3 uOwn; uniform float uBy;
-vec3 rgb(float r, float g, float b) { return vec3(r, g, b) / 255.0; }`;
+/** How much of a pixel lies inside the border (\`p\`: as a design is told); a line \`w\` pixels wide, its middle so many inside the border. */
+float within(float p) { return clamp(p * uOne + 0.5, 0.0, 1.0); }
+float line(float p, float at, float w) { return clamp((0.5 * w - abs(p - at)) * uOne + 0.5, 0.0, 1.0); }`;
 /** A picture blurred along one direction (a bell curve), or made from the bytes, a mean of 3 by 3 cells in true strength. */
 const BLUR = `#version 300 es
 precision highp float; precision highp sampler2D; uniform sampler2D uFrom; uniform vec2 uStep; uniform float uSigma; out vec4 o;
@@ -64,8 +66,8 @@ precision highp float; precision highp sampler2D; uniform sampler2D uFrom; unifo
 void main() { vec2 n = vec2(textureSize(uFrom, 0)), by = n / uTo; vec2 at = floor(gl_FragCoord.xy) * by; ivec2 m = ivec2(ceil(by - 0.001)); vec4 s = vec4(0.0); float w = 0.0;
   for (int j = 0; j < m.y; j++) for (int i = 0; i < m.x; i++) { vec4 v = texelFetch(uFrom, min(ivec2(at) + ivec2(i, j), ivec2(n) - 1), 0); s += uBytes > 0.5 ? told(v) / uNorm : v; w += 1.0; } o = s / w; }`;
 
-const galaxyOf = (p: GroundPaint): string => `${GALAXY}\nvec3 paint(vec2 at, float px) {${p.galaxy}}\nvoid main() { shown = vec4(paint(here(), uLy), 1.0); }`;
-const powerOf = (lay: string): string => `${POWER}\nvec4 lay(float d, float px, vec3 own) {${lay}}\nvoid main() { vec2 at = here(), uv = (at - uGrid.xy) / uGrid.zw; if (min(uv.x, uv.y) < 0.0 || max(uv.x, uv.y) > 1.0) discard; shown = lay(smooth4(uField, uv, 0.0).x * uBy, uLy, uOwn); }`;
+const galaxyOf = (p: GroundPaint): string => `${GALAXY}\nvec3 paint(vec2 at, float px) {${p.galaxy}}\nvoid main() { shown = vec4(paint(here(), uLy * uOne), 1.0); }`;
+const powerOf = (lay: string): string => `${POWER}\nvec4 lay(float p, vec3 own) {${lay}}\nvoid main() { vec2 at = here(), uv = (at - uGrid.xy) / uGrid.zw; if (min(uv.x, uv.y) < 0.0 || max(uv.x, uv.y) > 1.0) discard; shown = lay(smooth4(uField, uv, 0.0).x * uBy / (uLy * uOne), uOwn); }`;
 interface Begun { p: WebGLProgram; parts: WebGLShader[] }
 interface Prog { p: WebGLProgram; at: Map<string, WebGLUniformLocation | null> }
 interface Soft { tex: WebGLTexture; n: number }
@@ -166,13 +168,13 @@ export class MapGround {
   pace(paint: GroundPaint): number | null { const p = this.paces.get(paint); return p ? Math.min(...p) : null; }
   /** Draws the ground for a window (`part`: only this box of it, for a picture made in pieces: its lower left corner and size, pixels from the lower left). What is returned is its own canvas, good until the next. */
   draw(w: MapWindow, o: GroundAsked, powers: readonly PowerField[], part?: readonly [number, number, number, number]): OffscreenCanvas {
-    const gl = this.gl, [ox, oy, pw, ph] = part ?? [0, 0, w.width, w.height], c = this.canvas, { paint } = o, of = [paint, o.galaxy, o.sky, this.fine, this.face?.key, ox, oy, pw, ph, w.width, w.height, w.at[0], w.at[1], w.ly, w.turn, ...powers.flatMap((p) => [p.inside, ...p.colour])], was = this.shows;
+    const gl = this.gl, [ox, oy, pw, ph] = part ?? [0, 0, w.width, w.height], c = this.canvas, { paint } = o, of = [paint, o.galaxy, o.sky, this.fine, this.face?.key, ox, oy, pw, ph, w.width, w.height, w.at[0], w.at[1], w.ly, w.turn, w.size, ...powers.flatMap((p) => [p.inside, ...p.colour])], was = this.shows;
     if (was && was.of.length === of.length && was.of.every((v, i) => v === of[i])) return c;
     this.shows = { w, o, of }; if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
     // (now and then timed: read back, or the card would only have been asked)
     const timed = pw * ph > 2e5 && this.count++ % 24 < 2, from = performance.now();
     const cos = Math.cos(w.turn), sin = Math.sin(w.turn);
-    const window = (g: Prog): void => { gl.useProgram(g.p); this.set(g, 'uSize', [w.width, w.height]); this.set(g, 'uAt', w.at); this.set(g, 'uTurn', [cos, sin]); this.set(g, 'uLy', w.ly); this.set(g, 'uOff', [ox, oy]); };
+    const window = (g: Prog): void => { gl.useProgram(g.p); this.set(g, 'uSize', [w.width, w.height]); this.set(g, 'uAt', w.at); this.set(g, 'uTurn', [cos, sin]); this.set(g, 'uLy', w.ly); this.set(g, 'uOne', w.size); this.set(g, 'uOff', [ox, oy]); };
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.bindVertexArray(this.none); gl.disable(gl.BLEND);
     if (o.galaxy) {
       const g = this.program(galaxyOf(paint)); window(g); this.set(g, 'uBox', [-1, -1, 1, 1]); const f = this.fine;

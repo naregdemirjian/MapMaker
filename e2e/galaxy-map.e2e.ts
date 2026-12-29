@@ -77,7 +77,8 @@ try {
     await h.setDate('2150'); await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null })); await rest(); await h.screenshot('at-2150');
   });
 
-  await h.step('Its pointer: a click chooses, a click on nothing lets go; a double click brings the system to the middle; a right click asks; the wheel nears what is under it; a drag moves, a right drag turns', async () => {
+  await h.step('Its pointer: a click chooses, a click on nothing lets go; a double click brings the system to the middle; a right click asks; the wheel nears what is under it; a drag moves, a right drag turns; the map\'s find', async () => {
+    if (await st<string>('s.viewNow()') !== 'map') { await see('map'); await rest(); }
     const c = await h.centre(), [a] = await clearOnes(0.6, 0.6); await clickStar(a); assert.deepEqual(await st('s.selection'), { kind: 'star', id: a });
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null })); let p = await where(a); await page.mouse.dblclick(p[0], p[1]); await rest(); p = await where(a); assert.ok(Math.hypot(p[0] - c.cx, p[1] - c.cy) < 1.5, `brought to the middle (${p})`);
     await page.mouse.click(p[0], p[1], { button: 'right' }); await page.getByTestId('space-menu-properties').waitFor(); await page.keyboard.press('Escape'); const [q] = await clearOnes(0.7, 0.4), at = await where(q), zoom = await st<number>('s.camera.zoom');
@@ -86,6 +87,8 @@ try {
     const drag = async (button: 'left' | 'right', dx: number, dy: number): Promise<void> => { await page.mouse.move(c.cx, c.cy - 150); await page.mouse.down({ button }); await page.mouse.move(c.cx + dx, c.cy - 150 + dy, { steps: 6 }); await page.mouse.up({ button }); };
     const was = await where(q); await drag('left', -90, 60); const is = await where(q); assert.ok(Math.abs(is[0] - was[0] + 90) < 1.5 && Math.abs(is[1] - was[1] - 60) < 1.5, `moved (${was} then ${is})`); await drag('right', 160, 0); assert.ok(Math.abs(await st<number>('s.camera.rotation')) > 1, 'turned'); await rest(); await h.screenshot('turned');
     assert.equal(await st<string>('JSON.stringify([...s.cameras].find((c) => c[0].endsWith("#map"))[1])'), await st<string>('JSON.stringify(s.camera)'));
+    // (the map's own find: what is looked for is chosen, and brought to the middle)
+    await (await h.quiet('space-find')).fill('crab neb'); await page.getByTestId('space-find-result').first().waitFor(); await page.keyboard.press('Enter'); await rest(); const found = await st<{ kind: string; id: number }>('s.selection'), there = await where(found.id); assert.equal(found.kind, 'star'); assert.ok(Math.hypot(there[0] - c.cx, there[1] - c.cy) < 1.5, `found, in the middle (${there})`); await h.screenshot('found');
   });
 
   await h.step('The designs: their small pictures; each one step of Undo, and kept with the map', async () => {

@@ -39,10 +39,10 @@ export const mapCardState = (d: MapDesign): { there: boolean; pace: number | nul
 
 /** Frames of a moving map that would take longer than this on the card (ms) are drawn rough; how long after the last move it rests (ms). */
 const FRAME_MS = 13, REST_MS = 150;
-/** The window of the map a view shows, in the pixels of its canvas. */
-export function windowOf(v: SpaceView, width: number, height: number): MapWindow {
+/** The window of the map a view shows, in the pixels of its canvas; how large its design is drawn there (1: as on a screen). */
+export function windowOf(v: SpaceView, width: number, height: number, size = 1): MapWindow {
   const [mx, my] = v.project([0, 0, 0])!, turn = (v.camera.rotation * Math.PI) / 180, cos = Math.cos(turn), sin = Math.sin(turn), a = (v.width / 2 - mx) / v.scale, b = (v.height / 2 - my) / v.scale;
-  return { width, height, at: [a * cos + b * sin, a * sin - b * cos], ly: v.width / (width * v.scale), turn };
+  return { width, height, at: [a * cos + b * sin, a * sin - b * cos], ly: v.width / (width * v.scale), turn, size: (size * width) / v.width };
 }
 /** The powers' grounds as the card wants them, in their colours now. */
 function fieldsOf(g: MapGrounds | null, holdings: MapContent['holdings']): PowerField[] {
@@ -84,7 +84,7 @@ export function mapTile(ctx: CanvasRenderingContext2D, m: Omit<MapSeen, 'selecte
   const { design } = m, g = cardNow(), { width: W, height: H } = ctx.canvas, layers = design.own ? null : mapLayers(m.galaxy, m.content.radius).layers; ctx.fillStyle = `rgb(${design.sky.join(',')})`; ctx.fillRect(0, 0, W, H);
   if (!g?.ready(design.ground) || !(design.own ? faceOn(g, m.galaxy, 1024) : layers)) return false; if (layers) g.layers(layers);
   // (drawn as a map some 500 pixels wide would be, and made small: its lines are as thin as they are on the map)
-  const by = Math.max(1, 520 / W), pic = g.draw({ width: Math.round(W * by), height: Math.round(H * by), at: [0, 0], ly: (1.9 * m.content.radius) / (Math.min(W, H) * by), turn: 0 }, { paint: design.ground, galaxy: true, sky: design.sky }, fieldsOf(groundsNow(m.cat, m.reach, m.content.holdings), m.content.holdings));
+  const by = Math.max(1, 520 / W), pic = g.draw({ width: Math.round(W * by), height: Math.round(H * by), at: [0, 0], ly: (1.9 * m.content.radius) / (Math.min(W, H) * by), turn: 0, size: 1 }, { paint: design.ground, galaxy: true, sky: design.sky }, fieldsOf(groundsNow(m.cat, m.reach, m.content.holdings), m.content.holdings));
   ctx.imageSmoothingQuality = 'high'; ctx.drawImage(pic, 0, 0, W, H); return true;
 }
 
@@ -97,12 +97,14 @@ export class GalaxyMapView {
     const { layers, making } = design.own ? { layers: null, making: null } : mapLayers(m.galaxy, content.radius);
     const plain = (f: () => void): void => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); f(); ctx.restore(); };
     if (own) beneath(); else plain(() => { ctx.fillStyle = `rgb(${design.sky.join(',')})`; ctx.fillRect(0, 0, W, H); });
+    // (a small map is drawn smaller, and its ground larger than it is and made small, or its lines would be too thin for its pixels)
+    const size = m.few ? Math.max(0.5, Math.min(1, Math.min(view.width, view.height) / 620)) : 1;
     if (g?.ready(design.ground)) {
-      if (layers) g.layers(layers); const w = windowOf(view, W, H), key = [w.at, w.ly, w.turn, W, H].join(), now = performance.now(); if (key !== this.window) { if (this.window) this.moved = now; this.window = key; }
-      const need = ((g.pace(design.ground) ?? 0) * W * H) / 1e6, share = need > FRAME_MS && now - this.moved < REST_MS ? Math.max(0.2, Math.sqrt(FRAME_MS / need)) : 1, rw = Math.round(W * share); if (share < 1) later = REST_MS;
-      const pic = g.draw({ ...w, width: rw, height: Math.round(H * share), ly: (w.ly * W) / rw }, { paint: design.ground, galaxy: design.own ? !own && faceOn(g, m.galaxy, 4096) : !!layers, sky: own ? null : design.sky }, fieldsOf(grounds, content.holdings)); plain(() => ctx.drawImage(pic, 0, 0, W, H));
+      if (layers) g.layers(layers); const w = windowOf(view, W, H, size), over = m.few ? Math.ceil(1 / w.size) : 1, key = [w.at, w.ly, w.turn, W, H].join(), now = performance.now(); if (key !== this.window) { if (this.window) this.moved = now; this.window = key; }
+      const need = ((g.pace(design.ground) ?? 0) * W * H) / 1e6, share = need > FRAME_MS && now - this.moved < REST_MS ? Math.max(0.2, Math.sqrt(FRAME_MS / need)) : 1, rw = Math.round(W * share * over); if (share < 1) later = REST_MS;
+      const pic = g.draw({ ...w, width: rw, height: Math.round(H * share * over), ly: (w.ly * W) / rw, size: (w.size * rw) / W }, { paint: design.ground, galaxy: design.own ? !own && faceOn(g, m.galaxy, 4096) : !!layers, sky: own ? null : design.sky }, fieldsOf(grounds, content.holdings)); plain(() => { if (over > 1) ctx.imageSmoothingQuality = 'high'; ctx.drawImage(pic, 0, 0, W, H); });
     } else if (g) later = 30; else { this.plain(ctx, view, m, grounds); if (losses < 4) later = 500; }
-    this.painter.draw(ctx, view, design, content, { selected: m.selected, few: m.few, free: m.free });
+    this.painter.draw(ctx, view, design, content, { selected: m.selected, size, few: m.few, free: m.free });
     return { later, making };
   }
 

@@ -16,31 +16,35 @@ export const squares = (w: number, h: number, size = 1): { across: number; down:
 /** The longest round distance that a scale of at most so many pixels shows (light-years). */
 export const scaleLength = (scale: number, most: number): number => { let best = 0; for (let p = 1; p < 1e7; p *= 10) for (const m of [1, 2, 5]) if (m * p * scale <= most) best = m * p; return best; };
 
-export function drawSheet(ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox): void {
-  const s = d.sheet; if (!s) return; const { x, y, w, h, size: k } = box, ink = css(s.ink), f = FRAME * k, font = (weight: number, size: number, italic = false): string => `${italic ? 'italic ' : ''}${weight} ${(size * k).toFixed(2)}px ${s.family}`;
+/** A sheet laid out: whether something of the map there (left, top, right, bottom) would be cut by its frame or lie half under one of its boxes; and its drawing. */
+export interface Sheet { cuts(l: number, t: number, r: number, b: number): boolean; draw(): void }
+export function sheetOf(ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox): Sheet | null {
+  const s = d.sheet; if (!s) return null; const { x, y, w, h, size: k } = box, boxes: Array<[number, number, number, number]> = [], parts: Array<() => void> = [], ink = css(s.ink), f = FRAME * k, font = (weight: number, size: number, italic = false): string => `${italic ? 'italic ' : ''}${weight} ${(size * k).toFixed(2)}px ${s.family}`;
   const spaced = (v: number): void => { ctx.letterSpacing = `${(v * k).toFixed(2)}px`; }, wide = (text: string, font_: string, space = 0): number => { ctx.font = font_; spaced(space); const m = ctx.measureText(text).width; spaced(0); return m; };
   const short = (text: string, font_: string, most: number, space = 0): string => { if (wide(text, font_, space) <= most) return text; let t = text; while (t.length > 1 && wide(`${t}…`, font_, space) > most) t = t.slice(0, -1).trimEnd(); return `${t}…`; };
-  ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.textBaseline = 'middle';
+  ctx.save();
 
   // ---- the frame, its squares lettered along the top and foot, numbered down the sides
-  ctx.fillStyle = css(s.paper); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.rect(x + f, y + f, w - 2 * f, h - 2 * f); ctx.fill('evenodd');
-  ctx.strokeStyle = ink; const o = 5 * k; ctx.lineWidth = 0.9 * k; ctx.strokeRect(x + o, y + o, w - 2 * o, h - 2 * o); ctx.lineWidth = 1.7 * k; ctx.strokeRect(x + f, y + f, w - 2 * f, h - 2 * f);
-  const q = squares(w - 2 * f, h - 2 * f, k), across = (w - 2 * f) / q.across, down = (h - 2 * f) / q.down, mid = (o + f) / 2;
-  ctx.lineWidth = 0.9 * k; ctx.beginPath();
-  for (let i = 1; i < q.across; i++) { const at = x + f + i * across; ctx.moveTo(at, y + o); ctx.lineTo(at, y + f); ctx.moveTo(at, y + h - o); ctx.lineTo(at, y + h - f); }
-  for (let i = 1; i < q.down; i++) { const at = y + f + i * down; ctx.moveTo(x + o, at); ctx.lineTo(x + f, at); ctx.moveTo(x + w - o, at); ctx.lineTo(x + w - f, at); }
-  ctx.stroke(); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = font(600, 9);
-  for (let i = 0; i < q.across; i++) { const at = x + f + (i + 0.5) * across, c = String.fromCharCode(65 + i); ctx.fillText(c, at, y + mid + 0.4 * k); ctx.fillText(c, at, y + h - mid + 0.4 * k); }
-  for (let i = 0; i < q.down; i++) { const at = y + f + (i + 0.5) * down; ctx.fillText(String(i + 1), x + mid, at); ctx.fillText(String(i + 1), x + w - mid, at); }
+  parts.push(() => {
+    ctx.fillStyle = css(s.paper); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.rect(x + f, y + f, w - 2 * f, h - 2 * f); ctx.fill('evenodd');
+    ctx.strokeStyle = ink; const o = 5 * k; ctx.lineWidth = 0.9 * k; ctx.strokeRect(x + o, y + o, w - 2 * o, h - 2 * o); ctx.lineWidth = 1.7 * k; ctx.strokeRect(x + f, y + f, w - 2 * f, h - 2 * f);
+    const q = squares(w - 2 * f, h - 2 * f, k), across = (w - 2 * f) / q.across, down = (h - 2 * f) / q.down, mid = (o + f) / 2;
+    ctx.lineWidth = 0.9 * k; ctx.beginPath();
+    for (let i = 1; i < q.across; i++) { const at = x + f + i * across; ctx.moveTo(at, y + o); ctx.lineTo(at, y + f); ctx.moveTo(at, y + h - o); ctx.lineTo(at, y + h - f); }
+    for (let i = 1; i < q.down; i++) { const at = y + f + i * down; ctx.moveTo(x + o, at); ctx.lineTo(x + f, at); ctx.moveTo(x + w - o, at); ctx.lineTo(x + w - f, at); }
+    ctx.stroke(); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = font(600, 9);
+    for (let i = 0; i < q.across; i++) { const at = x + f + (i + 0.5) * across, c = String.fromCharCode(65 + i); ctx.fillText(c, at, y + mid + 0.4 * k); ctx.fillText(c, at, y + h - mid + 0.4 * k); }
+    for (let i = 0; i < q.down; i++) { const at = y + f + (i + 0.5) * down; ctx.fillText(String(i + 1), x + mid, at); ctx.fillText(String(i + 1), x + w - mid, at); }
+  });
 
-  const paper = (l: number, t: number, bw: number, bh: number): void => { ctx.fillStyle = css(s.paper, 0.95); ctx.fillRect(l, t, bw, bh); ctx.strokeStyle = ink; ctx.lineWidth = 0.9 * k; ctx.strokeRect(l, t, bw, bh); };
-  const room = f + WITHIN * k, pad = 13 * k; ctx.textAlign = 'left';
+  const paper = (l: number, t: number, bw: number, bh: number): void => { ctx.fillStyle = css(s.paper, 0.95); ctx.fillRect(l, t, bw, bh); ctx.strokeStyle = ink; ctx.lineWidth = 0.9 * k; ctx.strokeRect(l, t, bw, bh); ctx.textAlign = 'left'; };
+  const room = f + WITHIN * k, pad = 13 * k, put = (l: number, t: number, bw: number, bh: number, within: () => void): void => { boxes.push([l, t, l + bw, t + bh]); parts.push(() => { paper(l, t, bw, bh); within(); }); };
 
   // ---- the title, in the right upper corner
   if (said.title && w >= 520 * k) {
     const big = font(700, 15), small = font(400, 10.5), most = 0.38 * w - 2 * pad, title = short(said.title.toUpperCase(), big, most, 2.1), under = said.under ? short(said.under, small, most) : '';
-    const bw = Math.max(wide(title, big, 2.1) - 2.1 * k, under ? wide(under, small) : 0) + 2 * pad, bh = (under ? 52 : 34) * k, l = x + w - room - bw, t = y + room; paper(l, t, bw, bh);
-    ctx.fillStyle = ink; ctx.font = big; spaced(2.1); ctx.fillText(title, l + pad, t + (under ? 19 : 17.5) * k); spaced(0); if (under) { ctx.font = small; ctx.fillStyle = css(s.ink, 0.82); ctx.fillText(under, l + pad, t + 37 * k); }
+    const bw = Math.max(wide(title, big, 2.1) - 2.1 * k, under ? wide(under, small) : 0) + 2 * pad, bh = (under ? 52 : 34) * k, l = x + w - room - bw, t = y + room;
+    put(l, t, bw, bh, () => { ctx.fillStyle = ink; ctx.font = big; spaced(2.1); ctx.fillText(title, l + pad, t + (under ? 19 : 17.5) * k); spaced(0); if (under) { ctx.font = small; ctx.fillStyle = css(s.ink, 0.82); ctx.fillText(under, l + pad, t + 37 * k); } });
   }
 
   // ---- the key, in the left lower corner: the powers, the signs, what the ground's colours mean
@@ -53,14 +57,18 @@ export function drawSheet(ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox
     if (said.lanes) rows.push({ text: 'Lane', draw: (l, m) => { ctx.strokeStyle = css(d.lanes.colour(null)); ctx.lineWidth = 1.7 * k; ctx.beginPath(); ctx.moveTo(l, m); ctx.lineTo(l + swatch, m); ctx.stroke(); } });
     for (const { name, of } of s.tints) rows.push({ text: name, draw: (l, m) => of.forEach((c, i) => { ctx.fillStyle = css(c); ctx.fillRect(l + (i * swatch) / of.length, m - 5 * k, swatch / of.length + 0.5, 10 * k); }) });
     const most = 0.24 * w - 2 * pad - swatch - 9 * k, texts = rows.map((r) => short(r.text, font(400, 10.5, r.italic), most)), bw = Math.max(...rows.map((r, i) => wide(texts[i], font(400, 10.5, r.italic)))) + swatch + 9 * k + 2 * pad, bh = rows.length * line + 2 * pad - 6 * k, l = x + room, t = foot - (box.free?.left ?? 0) - bh;
-    paper(l, t, bw, bh); rows.forEach((r, i) => { const m = t + pad - 3 * k + (i + 0.5) * line; r.draw(l + pad, m); ctx.font = r.italic ? font(400, 10.5, true) : plain; ctx.fillStyle = ink; ctx.fillText(texts[i], l + pad + swatch + 9 * k, m + 0.5 * k); });
+    put(l, t, bw, bh, () => rows.forEach((r, i) => { const m = t + pad - 3 * k + (i + 0.5) * line; r.draw(l + pad, m); ctx.font = r.italic ? font(400, 10.5, true) : plain; ctx.fillStyle = ink; ctx.fillText(texts[i], l + pad + swatch + 9 * k, m + 0.5 * k); }));
   }
 
   // ---- the scale, in the right lower corner
   const ly = scaleLength(box.scale, Math.min(260 * k, 0.2 * w));
   if (ly && w >= 520 * k) {
-    const len = ly * box.scale, text = `${ly.toLocaleString('en-GB')} light-year${ly === 1 ? '' : 's'}`, small = font(400, 10.5), bw = Math.max(len, wide(text, small)) + 2 * pad, bh = 38 * k, l = x + w - room - (box.free?.right ?? 0) - bw, t = foot - bh, m = l + bw / 2, base = t + 28 * k; paper(l, t, bw, bh);
-    ctx.font = small; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.fillText(text, m, t + 13.5 * k); ctx.strokeStyle = ink; ctx.lineWidth = 1.3 * k; ctx.beginPath(); ctx.moveTo(m - len / 2, base - 5 * k); ctx.lineTo(m - len / 2, base); ctx.lineTo(m + len / 2, base); ctx.lineTo(m + len / 2, base - 5 * k); ctx.moveTo(m, base - 3.5 * k); ctx.lineTo(m, base); ctx.stroke();
+    const len = ly * box.scale, text = `${ly.toLocaleString('en-GB')} light-year${ly === 1 ? '' : 's'}`, small = font(400, 10.5), bw = Math.max(len, wide(text, small)) + 2 * pad, bh = 38 * k, l = x + w - room - (box.free?.right ?? 0) - bw, t = foot - bh, m = l + bw / 2, base = t + 28 * k;
+    put(l, t, bw, bh, () => { ctx.font = small; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.fillText(text, m, t + 13.5 * k); ctx.strokeStyle = ink; ctx.lineWidth = 1.3 * k; ctx.beginPath(); ctx.moveTo(m - len / 2, base - 5 * k); ctx.lineTo(m - len / 2, base); ctx.lineTo(m + len / 2, base); ctx.lineTo(m + len / 2, base - 5 * k); ctx.moveTo(m, base - 3.5 * k); ctx.lineTo(m, base); ctx.stroke(); });
   }
   ctx.restore();
+  return {
+    cuts: (l, t, r, b) => { const o = 2 * k; return l < x + f + o || r > x + w - f - o || t < y + f + o || b > y + h - f - o || boxes.some((q) => l < q[2] + o && r > q[0] - o && t < q[3] + o && b > q[1] - o); },
+    draw: () => { ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.textBaseline = 'middle'; for (const p of parts) p(); ctx.restore(); },
+  };
 }
