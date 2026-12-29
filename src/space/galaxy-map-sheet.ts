@@ -4,8 +4,8 @@ import type { MapDesign, Rgb } from './galaxy-map-designs.ts';
 import type { LayerName } from './galaxy-map-layers.ts';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-/** What a sheet says: its title and the line under it, the powers in its key (the greatest first), whether there are lanes; what the galaxy has of its own (not known yet: undefined), so that the key says nothing that is not there. */
-export interface SheetSaid { title: string; under: string; powers: ReadonlyArray<{ name: string; colour: Rgb }>; lanes: boolean; has?: readonly LayerName[] }
+/** What a sheet says: its title and the line under it, the powers in its key (the greatest first), whether there are lanes; what the galaxy has of its own (not known yet: undefined; null: the galaxy itself is not drawn), so that the key says nothing that is not there. */
+export interface SheetSaid { title: string; under: string; powers: ReadonlyArray<{ name: string; colour: Rgb }>; lanes: boolean; has?: readonly LayerName[] | null }
 /** Where it is drawn (pixels): its box; pixels a light-year; how large its letters are (1: as on a screen); what is kept free above its foot for what lies over the map there, on the left and on the right. */
 export interface SheetBox { x: number; y: number; w: number; h: number; scale: number; size: number; free?: { left: number; right: number } }
 /** How wide the frame is (pixels at size 1), and how far what lies within it keeps from it. */
@@ -51,7 +51,7 @@ export function sheetOf(ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox):
   // ---- the key, in the left lower corner: the powers, the signs, what the ground's colours mean
   const foot = y + h - room;
   if (w >= 700 * k && h >= 420 * k) {
-    const tints = s.tints.filter((t) => !t.needs || !said.has || said.has.includes(t.needs)), line = 17 * k, plain = font(400, 10.5), swatch = 24 * k, rest = (said.powers.length ? 1 : 0) + (said.lanes ? 1 : 0) + tints.length, fit = Math.max(3, Math.floor((0.56 * h) / line) - rest), shown = said.powers.length > fit ? fit - 1 : said.powers.length;
+    const tints = s.tints.filter((t) => said.has !== null && (!t.needs || !said.has || said.has.includes(t.needs))), line = 17 * k, plain = font(400, 10.5), swatch = 24 * k, rest = (said.powers.length ? 1 : 0) + (said.lanes ? 1 : 0) + tints.length, fit = Math.max(3, Math.floor((0.56 * h) / line) - rest), shown = said.powers.length > fit ? fit - 1 : said.powers.length;
     const rows: Array<{ text: string; italic?: boolean; draw: (l: number, m: number) => void }> = said.powers.slice(0, shown).map((p) => ({ text: p.name, draw: (l, m) => { const c = s.swatch(p.colour); ctx.fillStyle = css(c.fill); ctx.fillRect(l, m - 5 * k, swatch, 10 * k); ctx.strokeStyle = css(c.line); ctx.lineWidth = 1.2 * k; ctx.strokeRect(l, m - 5 * k, swatch, 10 * k); } }));
     if (shown < said.powers.length) rows.push({ text: `and ${said.powers.length - shown} more`, italic: true, draw: () => undefined });
     if (said.powers.length) rows.push({ text: 'Capital', draw: (l, m) => { const c = d.capital, r = 4.6 * k; ctx.fillStyle = css(c.fill ?? s.paper); ctx.beginPath(); if (c.form === 'ring') ctx.arc(l + swatch / 2, m, r, 0, 2 * Math.PI); else ctx.rect(l + swatch / 2 - r, m - r, 2 * r, 2 * r); ctx.fill(); ctx.strokeStyle = css(c.colour); ctx.lineWidth = 1.2 * k; ctx.stroke(); ctx.fillStyle = css(c.colour); ctx.beginPath(); ctx.arc(l + swatch / 2, m, 1.9 * k, 0, 2 * Math.PI); ctx.fill(); } });

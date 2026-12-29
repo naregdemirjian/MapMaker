@@ -168,6 +168,7 @@ test('the Atlas\'s sheet: no name is cut by its frame, nor by the boxes of its t
   for (const [x, y] of [[FRAME - 10, 500], [W - FRAME - 40, 500], [900, FRAME + 2], [900, H - FRAME - 2], [W - 60, 60], [60, H - 60], [W - 80, H - 50]]) assert.ok(name(x, y), `${x}, ${y}`);
   s.draw(); for (const t of ['THE MILKY WAY', 'Power 0', 'Capital', 'Lane', 'Dust', '20,000 light-years', 'A', '1']) assert.ok(drawn.includes(t), t); assert.ok(drawn.some((t) => /^and \d+ more$/.test(t)), 'more powers than the key has room for'); assert.equal(sheetOf(ctx, designOf('luminous'), said, box), null);
   drawn.length = 0; sheetOf(ctx, atlas, { ...said, has: ['old'] }, box)!.draw(); assert.ok(drawn.includes('Old stars of the middle') && !drawn.includes('Dust'), 'the key of a galaxy without dust says none');
+  drawn.length = 0; sheetOf(ctx, atlas, { ...said, has: null }, box)!.draw(); assert.ok(drawn.includes('Capital') && !drawn.includes('Few stars to many') && !drawn.includes('Dust'), 'nor any tint where the galaxy is not drawn');
 });
 
 test('the window the card draws is the view\'s: moved, near or far, turned', () => {

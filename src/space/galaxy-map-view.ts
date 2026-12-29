@@ -103,15 +103,15 @@ export class GalaxyMapView {
       if (layers) g.layers(layers); const w = windowOf(view, W, H, size), over = m.few ? Math.ceil(1 / w.size) : 1, key = [w.at, w.ly, w.turn, W, H].join(), now = performance.now(); if (key !== this.window) { if (this.window) this.moved = now; this.window = key; }
       const galaxy = design.own ? !own && faceOn(g, m.galaxy, 4096) : !!layers, need = ((g.pace(design.ground, galaxy) ?? 0) * W * H) / 1e6, rest = Math.max(REST_MS[0], Math.min(REST_MS[1], need / 2)), share = need > FRAME_MS && now - this.moved < rest ? Math.max(0.2, Math.sqrt(FRAME_MS / need)) : 1, rw = Math.round(W * share * over); if (share < 1) later = rest;
       const pic = g.draw({ ...w, width: rw, height: Math.round(H * share * over), ly: (w.ly * W) / rw, size: (w.size * rw) / W }, { paint: design.ground, galaxy, sky: own ? null : design.sky }, fieldsOf(grounds, content.holdings)); plain(() => { if (over > 1) ctx.imageSmoothingQuality = 'high'; ctx.drawImage(pic, 0, 0, W, H); });
-    } else if (g) later = 30; else { this.plain(ctx, view, m, grounds); if (losses < 4) later = 500; }
-    this.painter.draw(ctx, view, design, { ...content, has: layers?.has }, { selected: m.selected, size, few: m.few, free: m.free });
+    } else if (g) later = 30; else { this.plain(ctx, view, m, grounds, own); if (losses < 4) later = 500; }
+    this.painter.draw(ctx, view, design, { ...content, has: g ? layers?.has : null }, { selected: m.selected, size, few: m.few, free: m.free });
     return { later, making };
   }
 
-  /** Without a card: the galaxy's painted picture under a dark design, and the powers' grounds as plain shapes. */
-  private plain(ctx: CanvasRenderingContext2D, view: SpaceView, m: MapSeen, g: MapGrounds | null): void {
-    const at = (x: number, y: number): [number, number] => { const p = view.project([x, y, 0])!; return [p[0], p[1]]; }, pic = m.design.paper || m.design.own ? null : galaxyImageNow(m.galaxy);
-    if (pic) { const [x, y] = at(0, 0), h = pic.extent * view.scale; ctx.save(); ctx.globalAlpha = 0.7; ctx.translate(x, y); ctx.rotate((view.camera.rotation * Math.PI) / 180); ctx.drawImage(pic.levels[0].image, -h, -h, 2 * h, 2 * h); ctx.restore(); }
+  /** Without a card: the galaxy's painted picture under a dark design (`there`: the galaxy is drawn already), and the powers' grounds as plain shapes. */
+  private plain(ctx: CanvasRenderingContext2D, view: SpaceView, m: MapSeen, g: MapGrounds | null, there: boolean): void {
+    const at = (x: number, y: number): [number, number] => { const p = view.project([x, y, 0])!; return [p[0], p[1]]; }, pic = m.design.paper || there ? null : galaxyImageNow(m.galaxy);
+    if (pic) { const [x, y] = at(0, 0), h = pic.extent * view.scale; ctx.save(); ctx.globalAlpha = m.design.own ? 1 : 0.7; ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y); ctx.rotate((view.camera.rotation * Math.PI) / 180); ctx.drawImage(pic.levels[0].image, -h, -h, 2 * h, 2 * h); ctx.restore(); }
     if (!g) return; const colours = new Map([...m.content.holdings.values()].map((h) => [h.owner, h.color]));
     for (const t of g.grounds) {
       const c = colours.get(t.id); if (!c) continue; ctx.beginPath(); for (const r of t.rings) { for (let i = 0; i + 1 < r.length; i += 2) { const [x, y] = at(r[i] * g.unit, r[i + 1] * g.unit); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.closePath(); }

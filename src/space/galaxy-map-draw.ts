@@ -19,7 +19,7 @@ export interface MapContent {
   radius: number; stars: readonly Star[]; arms: ReadonlyArray<{ name: string; path?: Vec3[] }>;
   holdings: ReadonlyMap<number, Holding>; lanes: readonly MapLane[]; grounds: MapGrounds | null;
   /** The map's name and the date it is seen at, for a sheet's title; what the galaxy has of its own, for its key. */
-  title: string; date: string; has?: readonly LayerName[];
+  title: string; date: string; has?: readonly LayerName[] | null;
 }
 export interface MapPower { id: string; name: string; colour: Rgb; held: number; capital: number }
 /** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the powers' and the capitals' names alone, as far as they have room, and no sheet; `free`: what a sheet keeps free at its foot. */
