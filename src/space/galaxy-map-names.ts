@@ -10,7 +10,7 @@ export interface Lettering { family: string; weight: 400 | 600 | 700; italic?: b
 export const fontOf = (l: Lettering, size = l.size): string => `${l.italic ? 'italic ' : ''}${l.weight} ${size.toFixed(2)}px ${l.family}`;
 export type SignKind = 'capital' | 'place' | 'system';
 /** A sign on the map with a name to it, those named first at the front: what it is, where (light-years), how large it is drawn (pixels). */
-export interface Sign { id: number; name: string; kind: SignKind; x: number; y: number; r: number; /** On a lane: named before the others of its kind. */ stop?: boolean }
+export interface Sign { id: number; name: string; kind: SignKind; x: number; y: number; r: number; /** On a lane: named before the others of its kind. */ stop?: boolean; /** The one to be found on any map of its galaxy, whatever dots its name covers: the Sun. */ first?: boolean }
 export interface NamesAsked {
   /** Pixels a light-year; the map's turn (radians); the galaxy's radius (light-years); how large everything is written (1: as on a screen). */
   scale: number; turn: number; radius: number; size: number;
@@ -92,10 +92,10 @@ export function layNames(o: NamesAsked): Names {
   const said = (l: Lettering, s: string): string => (l.caps ? s.toUpperCase() : s);
   // What is there already: every sign (a little dear), the capitals' (not to be covered), the lanes.
   const spots = o.signs.map((s) => px(s.x, s.y));
-  o.signs.forEach((s, i) => { const [x, y] = spots[i], r = s.r * k + 1.5; room.put(x - r, y - r, x + r, y + r, s.kind === 'capital' ? 1e9 : s.kind === 'place' ? 0.6 : 0.35); });
-  for (const l of o.lanes) for (let i = 2; i + 1 < l.length; i += 2) {
+  o.signs.forEach((s, i) => { const [x, y] = spots[i], r = s.r * k + 1.5; room.put(x - r, y - r, x + r, y + r, s.kind === 'capital' ? 1e9 : s.first ? 4 : s.kind === 'place' ? 0.6 : 0.35); });
+  const ways = new Room(); for (const l of o.lanes) for (let i = 2; i + 1 < l.length; i += 2) {
     const [ax, ay] = px(l[i - 2], l[i - 1]), [bx, by] = px(l[i], l[i + 1]), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 14));
-    for (let q = 0; q < n; q++) { const x = ax + ((bx - ax) * q) / n, y = ay + ((by - ay) * q) / n; room.put(x - 2, y - 2, x + 2, y + 2, 0.22); }
+    for (let q = 0; q <= n; q++) { const x = ax + ((bx - ax) * q) / n, y = ay + ((by - ay) * q) / n; if (q < n) room.put(x - 2, y - 2, x + 2, y + 2, 0.22); ways.put(x - 6, y - 6, x + 6, y + 6, 1); }
   }
   /** Letters set along a line, `way`: 1 as the line runs, -1 against it; their boxes. (`long`: how many pixels one of the line's own lengths is.) */
   const set = (chars: string[], widths: number[], gap: number, from: number, way: 1 | -1, on: (s: number) => [number, number, number], size: number, long: number): { letters: Bent['letters']; boxes: number[][] } => {
@@ -195,12 +195,15 @@ export function layNames(o: NamesAsked): Names {
     const done: number[] = []; for (const [, r, mid] of tried.sort((x, y) => x[0] - y[0])) { if (done.some((d) => Math.abs(d - mid) < 1450 * k)) continue; done.push(mid); bent.push({ of: 'arm', id: a.name, text, size, letters: r.letters }); for (const b of r.boxes) room.put(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, 1e9); }
   }
 
-  // ---- the rings' distances, on the line up from the middle; close in on others too, so that one of them is in sight
+  /** Whether a border runs through a box: some of it lies inside a ground, some of it not. */
+  const bordered = (l: number, t: number, r: number, b: number): boolean => { const g = o.grounds; return !!g && g.grounds.some((q) => { let ins = 0; for (let i = 0; i < 15; i++) { const [x, y] = back(l + ((r - l) * (i % 5)) / 4, t + ((b - t) * Math.floor(i / 5)) / 2); if (depthAt(q, g.h, x / g.unit, y / g.unit) > 0) ins++; } return ins > 0 && ins < 15; }); };
+  // ---- the rings' distances, on the line up from the middle; close in on others too, so that one of them is in sight; none with a lane through it, nor on a border if it can stand beside it
   if (o.ring) {
     const l = o.letters.ring, size = l.size * k, f = fontOf(l, size), h = 0.5 * size, apart = [360, 90, 30, 15, 10, 5, 2, 1].find((d, i, all) => i === all.length - 1 || (d * Math.PI * 0.5 * o.radius * S) / 180 < 2600 * k)!;
     for (let d = 90; d < 450; d += apart) for (let i = 1; i <= o.ring.count; i++) {
       const r = i * o.ring.step, a = (d * Math.PI) / 180, x = r * Math.cos(a), y = r * Math.sin(a), [sx, sy] = px(x, y), text = `${r.toLocaleString('en-GB')} light-years`, w = o.measure(text, f); if (apart < 360 && ((apart * Math.PI) / 180) * r * S < 700 * k && (d - 90) % 90) continue;
-      for (const [dx, dy] of [[4 * k, -h - 3 * k], [-4 * k - w, -h - 3 * k], [4 * k, h + 3 * k]]) { if (room.cost(sx + dx - 2, sy + dy - h, sx + dx + w + 2, sy + dy + h) > 0.3) continue; rings.push({ text, x, y, dx, dy, w }); room.put(sx + dx - 3, sy + dy - h - 1, sx + dx + w + 3, sy + dy + h + 1, 1e9); break; }
+      const free = [[4 * k, -h - 3 * k], [-4 * k - w, -h - 3 * k], [4 * k, h + 3 * k]].filter(([dx, dy]) => room.cost(sx + dx - 2, sy + dy - h, sx + dx + w + 2, sy + dy + h) <= 0.3 && !ways.cost(sx + dx, sy + dy - h, sx + dx + w, sy + dy + h)), at = free.find(([dx, dy]) => !bordered(sx + dx, sy + dy - h, sx + dx + w, sy + dy + h)) ?? free[0];
+      if (at) { const [dx, dy] = at; rings.push({ text, x, y, dx, dy, w }); room.put(sx + dx - 3, sy + dy - h - 1, sx + dx + w + 3, sy + dy + h + 1, 1e9); }
     }
   }
 
@@ -212,7 +215,7 @@ export function layNames(o: NamesAsked): Names {
   o.signs.forEach((s, i) => {
     const [x, y] = spots[i], e = 0.7 * s.r * k; if (s.kind === 'capital') { keep(x, y); return; } if (!s.name || room.cost(x - e, y - e, x + e, y + e) >= 1e8) return;          // (one that lies under a name itself has none)
     const d = s.kind === 'place' ? 34 : s.stop ? 52 : apart < 62 ? Infinity : Math.max(20, 150 - 1.9 * (apart - 62)); if (d === Infinity || near(x, y, Math.min(d, 160) * k)) return;
-    if (put(i, s.kind === 'place' ? o.letters.place : o.letters.system, s.kind === 'place' ? 1.3 : s.stop ? 1.1 : apart < 95 ? 0.75 : 1)) keep(x, y);
+    if (put(i, s.kind === 'place' ? o.letters.place : o.letters.system, s.first ? 1e8 : s.kind === 'place' ? 1.3 : s.stop ? 1.1 : apart < 95 ? 0.75 : 1)) keep(x, y);
   });
   return { scale: S, turn: o.turn, bent, beside, rings };
 }

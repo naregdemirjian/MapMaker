@@ -20,7 +20,7 @@ import { depthAt } from '../src/star-look/name-path.ts';
 import { groundsKey, mapGrounds, type HeldSystem, type MapGrounds } from '../src/space/galaxy-map-borders.ts';
 import { DESIGNS, designOf } from '../src/space/galaxy-map-designs.ts';
 import { laneCurves, powersOf, ringStep, upTo, type LaneCurve, type MapLane } from '../src/space/galaxy-map-draw.ts';
-import { LAYER_NAMES, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
+import { LAYER_NAMES, measured, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
 import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
 import { FRAME, scaleLength, sheetOf, squares } from '../src/space/galaxy-map-sheet.ts';
 import { SHIPPED } from '../src/space/galaxy-map-source.ts';
@@ -121,6 +121,21 @@ test('names: a power\'s goes round its capital and the capital\'s name, wherever
   }
 });
 
+test('names: the Sun is named on the Milky Way at any nearness, turn and design, whatever crowds round it', () => {
+  const sun = signs.find((s) => s.name === 'Sun')!, first = signs.map((s) => (s === sun ? { ...s, first: true } : s));
+  for (const d of DESIGNS) for (let i = 0; i <= 12; i++) for (const turn of [0, 1.1]) for (const names of ['The %s realm', 'Reach']) {
+    const scale = (1118 * 0.4 / R) * 1.4 ** i, n = laidClear(asked(scale, { signs: first, turn, letters: d.letters, powers: grounds.grounds.map((g) => ({ id: g.id, name: names.replace('%s', g.id) })) }));
+    assert.ok(n.beside.some((b) => b.id === sun.id), `${d.name}, ${(1 / scale).toFixed(0)} light-years a pixel, turned ${turn}, ${names}`);
+  }
+});
+
+test('names: no lane runs through a ring\'s distance; the rings beside it keep theirs', () => {
+  const scale = 1 / 7.8, px = pixels(scale, 0), h = 0.5 * DESIGNS[0].letters.ring.size, said = (lanes: number[][]) => layNames(asked(scale, { lanes, signs: [], arms: [], powers: [] })).rings, through = (l: number[], q: ReturnType<typeof said>[number]): boolean => {
+    const [x, y] = px(q.x, q.y); for (let i = 0; i + 3 < l.length; i += 2) for (let k = 0; k <= 400; k++) { const [a, b] = px(l[i] + ((l[i + 2] - l[i]) * k) / 400, l[i + 1] + ((l[i + 3] - l[i + 1]) * k) / 400); if (a > x + q.dx && a < x + q.dx + q.w && b > y + q.dy - h && b < y + q.dy + h) return true; } return false; };
+  // (lanes that would run through it at every slant)
+  for (let turn = 0; turn < 12; turn++) for (const off of [-300, 0, 250]) { const a = (turn * Math.PI) / 12, lane = [350 + off - 9000 * Math.cos(a), 30060 - 9000 * Math.sin(a), 350 + off + 9000 * Math.cos(a), 30060 + 9000 * Math.sin(a)], all = said([lane]); assert.ok(!all.some((q) => through(lane, q)), `lane ${turn}, ${off}`); assert.ok(all.length > 0.8 * said([]).length); }
+});
+
 test('names: a small map has those of the powers that have room and can be read, and no others', () => {
   const at = (height: number): ReturnType<typeof layNames> => laidClear(asked((height * 0.46) / R, { few: true, size: Math.max(0.5, Math.min(1, height / 620)), signs: signs.filter((s) => s.kind === 'capital').map((s) => ({ ...s, name: '' })), arms: [], ring: null })), named = [155, 360, 560].map((h) => at(h).bent);
   for (const l of named) for (const b of l) assert.ok(b.of === 'power' && b.size >= 8.5 && b.letters.every((c) => deep(grounds, b.id, c.x, c.y) > 0), `${b.text}, ${b.size} pixels large`);
@@ -152,6 +167,7 @@ test('the Atlas\'s sheet: no name is cut by its frame, nor by the boxes of its t
   const s = sheetOf(ctx, atlas, said, box)!, name = (x: number, y: number): boolean => s.cuts(x, y - 6, x + 50, y + 6); assert.equal(drawn.length, 0, 'laid out, not drawn yet'); assert.ok(!name(W / 2, H / 2));
   for (const [x, y] of [[FRAME - 10, 500], [W - FRAME - 40, 500], [900, FRAME + 2], [900, H - FRAME - 2], [W - 60, 60], [60, H - 60], [W - 80, H - 50]]) assert.ok(name(x, y), `${x}, ${y}`);
   s.draw(); for (const t of ['THE MILKY WAY', 'Power 0', 'Capital', 'Lane', 'Dust', '20,000 light-years', 'A', '1']) assert.ok(drawn.includes(t), t); assert.ok(drawn.some((t) => /^and \d+ more$/.test(t)), 'more powers than the key has room for'); assert.equal(sheetOf(ctx, designOf('luminous'), said, box), null);
+  drawn.length = 0; sheetOf(ctx, atlas, { ...said, has: ['old'] }, box)!.draw(); assert.ok(drawn.includes('Old stars of the middle') && !drawn.includes('Dust'), 'the key of a galaxy without dust says none');
 });
 
 test('the window the card draws is the view\'s: moved, near or far, turned', () => {
@@ -177,6 +193,12 @@ test('the design is kept with the map\'s look, one step of Undo; a look without 
   cmd.setSkyLook(w, id, { ...DEFAULT_SKY, galaxyMap: { design: 'atlas' } }); assert.deepEqual(look(), { design: 'atlas' }); assert.equal(designOf('atlas').name, 'Atlas');
   cmd.setSkyLook(w, id, { ...DEFAULT_SKY, galaxyMap: { design: 'of-a-later-version' } }); assert.deepEqual(look(), { design: 'of-a-later-version' }, 'kept, though this version draws the first for it'); assert.equal(designOf('of-a-later-version'), DESIGNS[0]);
   assert.notEqual(w.get('map_space', id)!.settings, before);
+});
+
+test('what a galaxy has of its own: a middle of old stars, dust; faint wisps are none', () => {
+  const n = 128, half = 60000, cells = (dust: number, middle: number): Uint8Array => { const out = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.hypot((i + 0.5) / n - 0.5, (j + 0.5) / n - 0.5) * 2, o = (j * n + i) * 4; out[o] = toByte('old', 1.2 * Math.exp(-r * 2) + (r < 0.12 ? middle : 0)); out[o + 1] = toByte('young', 0.3); out[o + 2] = toByte('dust', Math.floor(i / 8) % 5 === 0 ? dust * (0.5 + (i % 8) / 8) : 0); } return out; };
+  const has = (dust: number, middle: number): string => measured(cells(dust, middle), n, half, half).has.join();
+  assert.equal(has(1.5, 20), 'old,dust'); assert.equal(has(0.05, 20), 'old'); assert.equal(has(1.5, 0), 'dust'); assert.equal(has(0, 0), '');
 });
 
 test('the table of designs: each its own name, and a paint the card can be asked for', () => {

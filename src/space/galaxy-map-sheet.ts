@@ -1,10 +1,11 @@
 // The sheet of a galaxy's 2D map drawn as a printed one (D3044): a frame with letters and numbers to find a place by, the
 // map's title, a key to its colours and signs, and a scale. Drawn over everything, at any size.
 import type { MapDesign, Rgb } from './galaxy-map-designs.ts';
+import type { LayerName } from './galaxy-map-layers.ts';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-/** What a sheet says: its title and the line under it, the powers in its key (the greatest first), whether there are lanes. */
-export interface SheetSaid { title: string; under: string; powers: ReadonlyArray<{ name: string; colour: Rgb }>; lanes: boolean }
+/** What a sheet says: its title and the line under it, the powers in its key (the greatest first), whether there are lanes; what the galaxy has of its own (not known yet: undefined), so that the key says nothing that is not there. */
+export interface SheetSaid { title: string; under: string; powers: ReadonlyArray<{ name: string; colour: Rgb }>; lanes: boolean; has?: readonly LayerName[] }
 /** Where it is drawn (pixels): its box; pixels a light-year; how large its letters are (1: as on a screen); what is kept free above its foot for what lies over the map there, on the left and on the right. */
 export interface SheetBox { x: number; y: number; w: number; h: number; scale: number; size: number; free?: { left: number; right: number } }
 /** How wide the frame is (pixels at size 1), and how far what lies within it keeps from it. */
@@ -50,12 +51,12 @@ export function sheetOf(ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox):
   // ---- the key, in the left lower corner: the powers, the signs, what the ground's colours mean
   const foot = y + h - room;
   if (w >= 700 * k && h >= 420 * k) {
-    const line = 17 * k, plain = font(400, 10.5), swatch = 24 * k, rest = (said.powers.length ? 1 : 0) + (said.lanes ? 1 : 0) + s.tints.length, fit = Math.max(3, Math.floor((0.56 * h) / line) - rest), shown = said.powers.length > fit ? fit - 1 : said.powers.length;
+    const tints = s.tints.filter((t) => !t.needs || !said.has || said.has.includes(t.needs)), line = 17 * k, plain = font(400, 10.5), swatch = 24 * k, rest = (said.powers.length ? 1 : 0) + (said.lanes ? 1 : 0) + tints.length, fit = Math.max(3, Math.floor((0.56 * h) / line) - rest), shown = said.powers.length > fit ? fit - 1 : said.powers.length;
     const rows: Array<{ text: string; italic?: boolean; draw: (l: number, m: number) => void }> = said.powers.slice(0, shown).map((p) => ({ text: p.name, draw: (l, m) => { const c = s.swatch(p.colour); ctx.fillStyle = css(c.fill); ctx.fillRect(l, m - 5 * k, swatch, 10 * k); ctx.strokeStyle = css(c.line); ctx.lineWidth = 1.2 * k; ctx.strokeRect(l, m - 5 * k, swatch, 10 * k); } }));
     if (shown < said.powers.length) rows.push({ text: `and ${said.powers.length - shown} more`, italic: true, draw: () => undefined });
     if (said.powers.length) rows.push({ text: 'Capital', draw: (l, m) => { const c = d.capital, r = 4.6 * k; ctx.fillStyle = css(c.fill ?? s.paper); ctx.beginPath(); if (c.form === 'ring') ctx.arc(l + swatch / 2, m, r, 0, 2 * Math.PI); else ctx.rect(l + swatch / 2 - r, m - r, 2 * r, 2 * r); ctx.fill(); ctx.strokeStyle = css(c.colour); ctx.lineWidth = 1.2 * k; ctx.stroke(); ctx.fillStyle = css(c.colour); ctx.beginPath(); ctx.arc(l + swatch / 2, m, 1.9 * k, 0, 2 * Math.PI); ctx.fill(); } });
     if (said.lanes) rows.push({ text: 'Lane', draw: (l, m) => { ctx.strokeStyle = css(d.lanes.colour(null)); ctx.lineWidth = 1.7 * k; ctx.beginPath(); ctx.moveTo(l, m); ctx.lineTo(l + swatch, m); ctx.stroke(); } });
-    for (const { name, of } of s.tints) rows.push({ text: name, draw: (l, m) => of.forEach((c, i) => { ctx.fillStyle = css(c); ctx.fillRect(l + (i * swatch) / of.length, m - 5 * k, swatch / of.length + 0.5, 10 * k); }) });
+    for (const { name, of } of tints) rows.push({ text: name, draw: (l, m) => of.forEach((c, i) => { ctx.fillStyle = css(c); ctx.fillRect(l + (i * swatch) / of.length, m - 5 * k, swatch / of.length + 0.5, 10 * k); }) });
     const most = 0.24 * w - 2 * pad - swatch - 9 * k, texts = rows.map((r) => short(r.text, font(400, 10.5, r.italic), most)), bw = Math.max(...rows.map((r, i) => wide(texts[i], font(400, 10.5, r.italic)))) + swatch + 9 * k + 2 * pad, bh = rows.length * line + 2 * pad - 6 * k, l = x + room, t = foot - (box.free?.left ?? 0) - bh;
     put(l, t, bw, bh, () => rows.forEach((r, i) => { const m = t + pad - 3 * k + (i + 0.5) * line; r.draw(l + pad, m); ctx.font = r.italic ? font(400, 10.5, true) : plain; ctx.fillStyle = ink; ctx.fillText(texts[i], l + pad + swatch + 9 * k, m + 0.5 * k); }));
   }

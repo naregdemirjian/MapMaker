@@ -33,7 +33,7 @@ function keptOf(g: GalaxySettings, radius: number): Kept {
   (isShipped(g) ? askMapLayers(SHIPPED.files.map((f) => new URL(assetUrl(f), document.baseURI).href), SHIPPED.n).then((cells) => laid(key, cells, SHIPPED.n, SHIPPED.half, radius)) : fromStore(g, key, radius)).then(there, () => there(null));
   return k;
 }
-const laid = (key: string, cells: Uint8Array, n: number, half: number, radius: number): MapLayers => ({ key, n, half, cells, norm: measured(cells, n, half, radius), radius });
+const laid = (key: string, cells: Uint8Array, n: number, half: number, radius: number): MapLayers => ({ key, n, half, cells, ...measured(cells, n, half, radius), radius });
 
 /**
  * The layers of a galaxy as they are now. Asked for the first time they are fetched; `wantMapLayers` has them made, and tells

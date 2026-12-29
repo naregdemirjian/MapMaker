@@ -1,6 +1,7 @@
 // The designs of a galaxy's 2D map (D3041): each one entry of the table at the end, that says how the card draws the galaxy and
 // the powers' grounds (galaxy-map-ground.ts), and how the rings, lanes, signs and names stand over them (galaxy-map-draw.ts).
 import type { GroundPaint } from './galaxy-map-ground.ts';
+import type { LayerName } from './galaxy-map-layers.ts';
 import type { Lettering } from './galaxy-map-names.ts';
 
 /** A colour, red, green and blue from 0 to 255. */
@@ -31,8 +32,8 @@ export interface MapDesign {
   /** What is chosen. */
   chosen: Rgb;
   letters: { power: Written & { most: number }; arm: Written; ring: Written; capital: Written; place: Written; system: Written };
-  /** A map sheet's frame, title, key and scale (galaxy-map-sheet.ts): its ink, its paper, its letters; in the key a power's colours, and what the ground's own mean, each in one or more tints. */
-  sheet?: { ink: Rgb; paper: Rgb; family: string; swatch(own: Rgb): { fill: Rgb; line: Rgb }; tints: ReadonlyArray<{ name: string; of: readonly Rgb[] }> };
+  /** A map sheet's frame, title, key and scale (galaxy-map-sheet.ts): its ink, its paper, its letters; in the key a power's colours, and what the ground's own mean, each in one or more tints (`needs`: said only of a galaxy that has it). */
+  sheet?: { ink: Rgb; paper: Rgb; family: string; swatch(own: Rgb): { fill: Rgb; line: Rgb }; tints: ReadonlyArray<{ name: string; of: readonly Rgb[]; needs?: LayerName }> };
 }
 
 const INTER = 'Inter, "Helvetica Neue", Arial, sans-serif', RAJDHANI = 'Rajdhani, Inter, Arial, sans-serif';
@@ -130,7 +131,7 @@ const ATLAS: MapDesign = {
   },
   sheet: {
     ink: [44, 52, 68], paper: [250, 248, 242], family: INTER, swatch: (own) => ({ fill: blend(WHITE, own, 0.42), line: blend(own, [0, 0, 0], 0.42) }),
-    tints: [{ name: 'Few stars to many', of: TINTS }, { name: 'Old stars of the middle', of: [[238, 217, 168], [249, 237, 204]] }, { name: 'Dust', of: [[206, 190, 168], [176, 154, 130]] }],
+    tints: [{ name: 'Few stars to many', of: TINTS }, { name: 'Old stars of the middle', of: [[238, 217, 168], [249, 237, 204]], needs: 'old' }, { name: 'Dust', of: [[206, 190, 168], [176, 154, 130]], needs: 'dust' }],
   },
 };
 

@@ -6,6 +6,7 @@ import type { DrawnStar, Holding } from './space-renderer.ts';
 import type { Star } from './catalogue.ts';
 import type { MapGrounds } from './galaxy-map-borders.ts';
 import { blend, type MapDesign, type Rgb, type Written } from './galaxy-map-designs.ts';
+import type { LayerName } from './galaxy-map-layers.ts';
 import { fontOf, layNames, type Names, type Sign } from './galaxy-map-names.ts';
 import { sheetOf, type SheetBox } from './galaxy-map-sheet.ts';
 import { placeMark } from './galaxy-marks.ts';
@@ -17,8 +18,8 @@ export interface MapLane { a: number; b: number; colour: string | null; progress
 export interface MapContent {
   radius: number; stars: readonly Star[]; arms: ReadonlyArray<{ name: string; path?: Vec3[] }>;
   holdings: ReadonlyMap<number, Holding>; lanes: readonly MapLane[]; grounds: MapGrounds | null;
-  /** The map's name and the date it is seen at, for a sheet's title. */
-  title: string; date: string;
+  /** The map's name and the date it is seen at, for a sheet's title; what the galaxy has of its own, for its key. */
+  title: string; date: string; has?: readonly LayerName[];
 }
 export interface MapPower { id: string; name: string; colour: Rgb; held: number; capital: number }
 /** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the powers' and the capitals' names alone, as far as they have room, and no sheet; `free`: what a sheet keeps free at its foot. */
@@ -106,7 +107,7 @@ export class GalaxyMapPainter {
     const place = (s: Star): boolean => !s.minor && s.kind !== 'star system', signs: Sign[] = [], rank = (s: Star): number => (capitals.has(s.id) ? 0 : place(s) ? 1 : stops.has(s.id) ? 2 : c.holdings.has(s.id) ? 3 : 4);
     const order = c.stars.map((s, i) => [rank(s), rank(s) > 1 ? (Math.imul(s.id + 77, 2654435761) >>> 0) : i, s] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const dot = design.dots.r * k * grow, sized = Math.min(1.35, 0.85 + 0.15 * grow);
-    for (const [r, , s] of order) signs.push({ id: s.id, name: s.name, kind: r === 0 ? 'capital' : r === 1 ? 'place' : 'system', x: s.x, y: s.y, r: r === 0 ? design.capital.r * sized : r === 1 ? design.places.r * sized : (design.dots.r * grow * (r === 2 ? 1.5 : 1)), stop: r === 2 });
+    for (const [r, , s] of order) signs.push({ id: s.id, name: s.name, kind: r === 0 ? 'capital' : r === 1 ? 'place' : 'system', x: s.x, y: s.y, r: r === 0 ? design.capital.r * sized : r === 1 ? design.places.r * sized : (design.dots.r * grow * (r === 2 ? 1.5 : 1)), stop: r === 2, first: s.kind === 'our star' || s.kind === 'home system' });
     // (a very small map has neither the capitals' names nor the other systems: they would be dust on it)
     const tiny = !!o.few && Math.min(W, H) < 360, named = o.few ? signs.filter((s) => s.kind === 'capital').map((s) => (tiny ? { ...s, name: '' } : s)) : signs, names = this.names(ctx, design, c, named, S, turn, k, `${[...capitals].join()}|${laneKey}|${o.few ? (tiny ? 'tiny' : 'few') : ''}`, o.few);
     const said = new Map(names.beside.map((n) => [n.id, n]));
@@ -130,7 +131,7 @@ export class GalaxyMapPainter {
     for (const { x, y, capital } of special) if (capital) this.capital(ctx, design, x, y, k * sized);
 
     // ---- names: the arms' under the powers', the systems' over both; on a sheet none that its frame or its boxes would cut
-    const sheet = design.sheet && !o.few ? sheetOf(ctx, design, { title: c.title, under: powers.length ? `Powers and their borders, ${c.date}` : '', powers, lanes: c.lanes.length > 0 }, { ...(view.own ?? { x: 0, y: 0, w: W, h: H }), scale: S, size: k, free: o.free }) : null;
+    const sheet = design.sheet && !o.few ? sheetOf(ctx, design, { title: c.title, under: powers.length ? `Powers and their borders, ${c.date}` : '', powers, lanes: c.lanes.length > 0, has: c.has }, { ...(view.own ?? { x: 0, y: 0, w: W, h: H }), scale: S, size: k, free: o.free }) : null;
     const cut = (x: number, y: number, w: number, size: number): boolean => !!sheet?.cuts(x, y - 0.5 * size, x + w, y + 0.5 * size);
     const grown = S / names.scale; for (const kind of ['arm', 'power'] as const) for (const b of names.bent) {
       if (b.of !== kind) continue; const l = kind === 'arm' ? design.letters.arm : design.letters.power, own = kind === 'power' ? byId.get(b.id)?.colour : WHITE; if (!own) continue;
