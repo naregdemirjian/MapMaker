@@ -212,7 +212,8 @@ const OTHERS = '#6e7177';
 /** A map through a camera, filling a picture `w` by `h`. */
 function mapShot(of: Exclude<PictureOf, { shot: string }>, space: MapSpaceRow, w: number, h: number): ShotSettings {
   const [ws, hs] = of.size ?? store.mapSize, now = store.seenSpace(space), { meridian: _held, ...cam } = of.camera;
-  const seen = now && of.seen && space.kind === 'space' ? { ...now, layout: of.seen === 'row' ? 'side-by-side' as const : 'orbits' as const, look: { ...(now.look ?? DEFAULT_SKY), chart: of.seen === 'chart' } } : now;
+  // (D3041: a galaxy's 2D map is told by the galaxy from straight above, at the same place.)
+  const seen = now && of.seen && space.kind === 'space' ? { ...now, layout: of.seen === 'row' ? 'side-by-side' as const : 'orbits' as const, look: { ...(now.look ?? DEFAULT_SKY), chart: of.seen === 'chart' || of.seen === 'map' } } : now;
   const camera = of.fit ? cam : cam.projection === 'globe' ? posterCamera(cam, [ws, hs], [w, h]) : { ...cam, zoom: cam.zoom + (seen?.layout === 'side-by-side' ? 0 : Math.log2(Math.max(1, (h * ws) / (w * hs)))) };
   return { ...defaultShot(of.space, camera, of.t, of.t, 24, 0), width: w, height: h, overlays: [], branch: of.branch, labels: false, cities: false, characters: false, graticule: false, ...(space.kind === 'space' && seen ? { spaceSeen: seen } : {}) };
 }
