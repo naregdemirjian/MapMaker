@@ -1,8 +1,29 @@
-# Invented land built from the real Earth: the plan and its trials (D4037)
+# Invented land built from the real Earth: the plan and its trials (D4037, D4038)
 
 The user's idea of 29 December 2026: a library of labelled pieces of the real Earth, and every invented map built
-out of them in layers. **`PLAN.pdf` is the plan as the user got it** (12 pages; `plan.html` is its source,
-`pictures/` its pictures, `node kit/pdf.mjs plan.html PLAN.pdf` makes it again). Nothing is built in the app.
+out of them in layers. **`PLAN.pdf` is the plan as the user got it, in its second version** (14 pages, D4038;
+`plan.html` is its source, `pictures/` its pictures and the first version's, `node kit/pdf.mjs plan.html PLAN.pdf`
+makes it again). The
+user's words: `REQUEST.md`. Nothing is built in the app.
+
+## The design in short (second version)
+
+1. **One choice, followed down.** The largest real piece that fits is chosen once, at cells of 10 km. Its recipe
+   (which real place, turned and mirrored how, cut where, stretched how much) then lays every finer level from the
+   same place: no new choice. Smaller pieces only where a piece does not fit, the kind of land changes, along joins,
+   or where the user paints.
+2. **Where the heights come from**: for choosing, the app's shipped Earth (10 km); down to 1 km, a packed library of
+   the Earth's land (step 2); closer, the Terrain Tiles through the Earth map's own local data service (to zoom 12).
+3. **A piece keeps its own sea level** (rule `scale` in `kit/dress2.py`): its heights times a smooth factor that
+   brings its broad height to the map's. The stretch must stay small (seen: 2.4 times looks false close in), so
+   pieces of about the right height are preferred.
+4. **First pieces of about 1,300 km**, the map's own shape trusted only above some 600 km for a simulated planet (its
+   foundation's cells are 223 km); closer for a coast the user drew; "as drawn" adds nothing.
+5. **Two labels on every place of the Earth**: how it looks (measured from the heights) and why (from maps of the
+   Earth: kind of ground, plate line nearby, climate, ice). A simulated planet knows the same "why" per place.
+6. **Joins**: neighbours agree in kind, the cut runs along a natural line, small pieces close it; a valley cut off
+   gets an outlet carved or becomes a lake by the climate; rivers are traced again on the finished land.
+7. **The marks come first** (page 13 of the PDF), the same at every step.
 
 ## What the trials showed (all outside the app, rough)
 
@@ -12,36 +33,76 @@ out of them in layers. **`PLAN.pdf` is the plan as the user got it** (12 pages; 
 | Landscape layer on the Earth, by shape alone | The Alps (760 km, cells of 1 km), every shape under some 80 km smoothed away, rebuilt from 160 km blocks of 50 other regions | Soft: middle slope 0.75° and steepest tenth 4.1°, against the true 2.2° and 14.6° |
 | The same, told how rough each place should be | The roughness of the true land, block by block of 20 km, as a second thing to match | Sharp: 1.7° and 10.0°. Fault: the plain by the sea broke into pools |
 | A planet's continents (planet 11, High) | Three squares of 4,960 km | Real bays, capes, islands, plains; coast 35,200 to 40,630 km, 20,460 to 36,110 km, 57,750 to 76,610 km |
-| A planet's range | 1,240 km at 1 km, from 54 regions | Steepest tenth 15.2° against 9.4° today; 9 s. Its ranges are like Tibet (to 8 km high), so the Himalaya and the Tien Shan were taken first |
+| A planet's range | 1,240 km at 1 km, from 54 regions | Steepest tenth 15.2° against 9.4° today; 9 s |
 | Water | Hollows filled lowest first, rivers traced | 6.5 to 10.2 % of rebuilt land in hollows over 10 m (the real Alps' raw heights: 7.1 %; the planet today: 1.1 %); rivers cross filled hollows in straight lines |
+| **A: how a piece is brought to the map's broad shape** (`trialA.py`) | The Alps (1 km, told the roughness) and Europe (10 km): the piece's detail added (`add`, the first trials); added but faded near sea level (`anchor`); the piece's own heights times a smooth factor (`scale`); chosen as `add`, laid as `scale` (`mix`) | Alps, small pools shut in by land as a share of the land: truth 0.049 %, `add` 0.541, `anchor` 0.207, **`scale` 0.039**, `mix` 0.217. Hollows: truth 7.1 %, `add` 9.9, `anchor` 9.7, **`scale` 7.4**, `mix` 9.8. Slopes `scale` 1.61° and 9.82° (`add` 1.7 and 10.04). Europe: `scale` coast 65,670 km (86 %), 71 of 75 islands, pools 0.110 % (truth 0.112); `anchor` 77,650 km but 114 islands. Seen with `scale`: one straight join where sharp mountains met soft hills |
+| **B: follow down** (`trialB.py`) | Europe's country layer at 10 km (`scale`); a window of 960 km laid again at 1 km from the same real places by the same recipe | 4 s from 9 pieces of 6 regions; real hills, valleys and river networks; faint joins; hollows 10.1 % (the true window 5.9 %), pools 0.025 % |
+| **C: are the planet's heights out of proportion?** (`trialC.py`) | Smoothed land heights by share of land, planet 11 beside the Earth | No: 20/45/70/90/95/99 % of land below 120/277/465/1,560/2,519/4,247 m (the Earth 155/353/689/1,376/1,942/4,465). What differs is the form: patches, not belts. A remap to the Earth's proportions changed little: not kept |
+| **D: larger first pieces** (`trialD.py`) | Pieces of 1,280 km under a handover of some 600 km (σ 20 cells), beside 640 km under 300 km, on the same 4,160 km | Europe: coast 56,760 km and 66 islands of the true 65,070 and 70 (640 km: 55,970 and 66). Planet 11's continent: coast 45,290 → 59,530 km, islands 21 → 81, land 60 → 54 % (640 km: 55,150 km, 56, 56 %); laid in 0.2 s |
+| **E: one land from far to very close** (`trialE.py`) | The continent of D; windows of 960 km, 96 km and 29 km inside one piece (south-west Alaska, mirrored and turned) laid at 1 km, 100 m and 30 m from the Terrain Tiles, by the same recipe | 0.8 s, 0.7 s, 1.3 s (tiles fetched); real valleys and single mountains at 30 m. Where the factor was 2.4 (a window in the Katmai mountains) the steepest tenth of slopes was 45° at 100 m: false. Thin straight edges between surveys show in places (the real data's own) |
 
 What made it work where November's borrowing failed (`docs/PLANET_DETAIL_RESEARCH.md` §10.4): whole large blocks
 chosen once (not 8 × 8-cell patches at every halving), cut in along the cheapest line through the overlap (not
-averaged), a library from the whole Earth (171,704 windows at the country size).
+averaged), a library from the whole Earth.
 
-**The lesson that shapes the design**: the broad shape alone does not say what kind of land a place is. Each piece
-needs labels, and each place of the invented map a kind of land, before anything is laid.
+**The lessons that shape the design**: the broad shape alone does not say what kind of land a place is (labels);
+a real piece must keep its own sea level (water); a planet's foundation knows nothing under some 450 km (larger
+first pieces); the same real place can supply every finer level (one choice).
+
+## Looked up for the plan (29 December 2026)
+
+- **The relief**: `makeRelief` (`src/ui/planet-relief.ts`), `RELIEF_VERSION` 10. A valid relief file of another
+  maker would be shown; the ground's colours, lakes, frozen sea and the map's rivers are made again from its heights
+  on loading, and the globe draws the map's heights. Four reliefs are kept a project.
+- **Close-ups never read the relief's heights**: `closeUpStack` and `closeGrid` (`src/ui/planet-closeups.ts`) call
+  `makeCloseUp` (`src/planet/detail/closeup.ts`), which runs the erosion model again for each tile (levels 5 to 8,
+  about 1.2 km to 150 m), keyed by the foundation, the relief's version and `CLOSEUP_VERSION`. New land needs its
+  own provider there and its own key.
+- **After sculpting, close-ups are off** (`MapView.tsx`: `!strokes.length`; exports alike).
+- **A quick planet** is 2,048 × 1,024 cells (some 20 km), made again from its settings, only smoothed close in.
+- **The Earth's richer relief (D359)** is kept from planets by one line of `src/domain/commands.ts`.
+- **The Earth map's close detail** (`src/terrain/detail.ts`, the Earth area's: use, do not edit): Terrain Tiles on AWS
+  Open Data, zoom 6 to 12 (38 m at the equator), through the local data service, which keeps what it fetched; the
+  whole Earth at zoom 7 can be prepared (0.7 GB, `src/server/terrain-prepare.ts`); zoom 6 and coarser are smoothed
+  by their maker (D355); beyond 59.2° N and 41° S the app lays other tiles (D2001).
+- **What a simulated planet knows of each place** (10,242 cells of some 223 km): plate, kind and age of crust, its
+  thickness and sediment, the kind and rate of a plate boundary, tags of the crust's origin, the boundaries as
+  lines, volcanoes as points, 12 kinds of rock, monthly climate, ice, runoff, rivers, lakes, biome.
+- **Size, measured** on the 54 regions (mountain-heavy; lzma on predicted differences): all the Earth's land at
+  cells of 1 km 104 MB at steps of 1 m, 87 MB at 2 m, 72 MB at 4 m; at 2 km 31, 27, 22 MB.
+- **Hosts a cloud session reaches** (asked for headers only): the Copernicus 90 m heights, USGS GMTED2010 (public
+  domain), GEBCO, SRTM15+, zenodo, the Terrain Tiles. NOAA's ETOPO 2022 file host gave no answer. Licences are to be
+  confirmed at step 2: only data that may be sold with the app.
 
 ## The kit (`kit/`)
 
-Python 3 with numpy, scipy and Pillow; run with `python3 -I`. Scratch folders by environment: `LBE_OUT` (results;
-default `out`), `LBE_TILES` (fetched height tiles), `LBE_EARTH` (the app's Earth as plain numbers).
+Python 3 with numpy, scipy and Pillow; run with `python3 -I`. Scratch folders by environment: `LBE_OUT` (results and
+the trials' inputs; default `out`), `LBE_TILES` (fetched height tiles), `LBE_EARTH` (the app's Earth as plain numbers).
 
 ```sh
 node kit/earth-heights.mts $LBE_EARTH                       # the app's shipped Earth (4096 x 2048) as int16
 python3 -I kit/sources.py                                   # 54 real regions of 800 km at 1 km (fetches Terrain Tiles)
 python3 -I kit/trial2.py earth 15 42 e1 lin                 # the country layer's test on the Earth
-node kit/planet-heights.mts <a kept planet's .mmr> 72 14 2480 10 $LBE_OUT/p.f32    # a planet's land as a square
-python3 -I kit/trial2.py planet $LBE_OUT/p.f32 496 b1 lin   # ... dressed in country pieces
+node kit/planet-heights.mts <a kept planet's .mmr> 12 12 2480 10 $LBE_OUT/p11-A.f32   # a planet's land as a square (B: 72 14, C: 20 -42)
+python3 -I kit/trial2.py planet $LBE_OUT/p11-A.f32 496 a1 lin   # ... dressed in country pieces
 python3 -I kit/trial1.py region alps ea alps,apennines,dinarides,pyrenees          # the Alps by shape alone
 KIND=true python3 -I kit/trial1.py region alps eb alps,apennines,dinarides,pyrenees # ... told the roughness
-node kit/planet-heights.mts <.mmr> 140 33 650 1.0 $LBE_OUT/c.f32 && python3 -I kit/trial1.py planet $LBE_OUT/c.f32 1300 t1c
 python3 -I kit/figures.py layers; python3 -I kit/figures.py page                   # the two explaining pictures
+python3 -I kit/trialA.py alps add anchor scale mix; python3 -I kit/trialA.py europe add anchor scale mix
+python3 -I kit/trialB.py 112 208; python3 -I kit/trialC.py A B; python3 -I kit/trialD.py A
+python3 -I kit/trialE.py build; python3 -I kit/trialE.py win z2b 0 320 96 960 z3b 61.2 362.2 9.6 960 z4c 65.36 367.76 2.88 960
 ```
 
-`dress.py` is the trial's builder (the handover by a smoothing, the match by coarse shape and roughness, the cut,
-eight turnings), `rivers.py` the water test, `shade.py` a stand-in for the terrain view. A planet's kept land comes
-from `satellite-colours/kit/planet-close.e2e.ts` with `KEEP=` (planet 11 at High: 9 minutes here).
+`dress.py` is the first trials' builder (the handover by a smoothing, the match by coarse shape and roughness, the
+cut, eight turnings); `dress2.py` the second (the ways to bring a piece to the map's shape, each block's weights
+kept for laying finer cells, the count of pools); `rivers.py` the water test, `shade.py` a stand-in for the terrain
+view, `tiles.py` the Terrain Tiles. A planet's kept land comes from `satellite-colours/kit/planet-close.e2e.ts` with
+`KEEP=` (planet 11 at High: 9 minutes here). Checked after the move into the kit: `trialA.py` gives the table's
+numbers, `trialE.py` the picture's very heights.
 
-Tried in the trials and not kept: splitting heights as square roots (coasts smoother, fewer islands: 51,910 km and
-47 against 76,610 and 64 on the same continent); a sharp kind of land everywhere (lowlands break into pools).
+## Tried and not kept
+
+Splitting heights as square roots (coasts smoother, fewer islands: 51,910 km and 47 against 76,610 and 64 on the
+same continent). A sharp kind of land everywhere (lowlands break into pools). `anchor` (pools only halved, and 114
+islands where the truth has 75) and `mix` (the range stays continuous, the pools come back). Bringing a planet's
+heights to the Earth's proportions before dressing (they are close already: land over 3 km 7.0 → 5.2 %).

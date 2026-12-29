@@ -182,17 +182,25 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   - An island sculpted into the sea of a *simulated* planet was sea-blue in the look from space: mended (D4036), on the user's word.
   - **Not built, for the user to ask for**: the same tool on maps of the real Earth (the lights of an invented history there);
     a whole country lit at a click.
-- 29 December 2026: **invented land built from the real Earth: judged a good idea, planned, nothing built (D4037).** The
-  plan as the user got it: `docs/research/map-studio/land-by-example/PLAN.pdf` (12 pages); its trials, numbers and kit: the
-  `README.md` beside it. Rough trials outside the app back it: a continent rebuilt from country-sized pieces of other continents
-  got back 89 % of its coast length; the Alps came back sharp only when the builder was told the kind of land (the labels).
-  **Waits for the user**: a yes to step 1 (the proof in the app: one planet, country and landscape layers, a first small
-  library, in the real terrain view at the user's map size; the gate).
-  **The steps, each a sub-session, one at a time** (`docs/STREAMS.md`, "Sub-sessions" and "Effort"): 1 the proof in the app,
-  2 the reference library, 3 the reader (kinds of land; ranges along plate lines), 4 the builder for whole planets, 5 water,
-  6 close in, 7 the user's tools, 8 the big test. **Named beforehand for `max` on the most able model: steps 1 and 4** (the look
-  that all else stands on); 3 and 5 `xhigh`; 2, 6, 7, 8 `high`. On the second model every step runs at `max`. Until 31 December
-  08:00 UTC a sub-session names the second model outright (the parent runs on the most able one and must not hand it down).
+- 29 December 2026: **invented land built from the real Earth: judged a good idea, planned twice, nothing built (D4037,
+  D4038).** The plan as the user got it, second version: `docs/research/map-studio/land-by-example/PLAN.pdf` (14 pages); its
+  trials, numbers, what was looked up in the code, and the kit: the `README.md` beside it. In short: the largest real piece
+  that fits is chosen once and the same real place supplies every finer level (to 1 km from a packed library, closer through
+  the Earth map's own tile service); a piece keeps its own sea level; first pieces of about 1,300 km; every place of the Earth
+  labelled twice (how it looks, why); the pass marks set first.
+  **Waits for the user**: a yes to step 1 (the proof in the app: the builder's core for one simulated planet and one map made
+  by hand, from far away to the closest zoom, with no new data; the marks' kit; the richer shading on; photographed beside the
+  Earth at the user's map size; the gate: the user says go on or stop).
+  **The steps, each a sub-session** (`docs/STREAMS.md`, "Sub-sessions" and "Effort"): 1 the proof in the app and the marks,
+  2 the reference library (the Earth's land at 1 km packed, cleaned, labelled twice, families), 3 the reader, 4 the builder
+  complete, 5 water and sea floor, 6 close in (beside step 5: they share no files), 7 the user's tools, 8 the big test.
+  **Model and effort (D4038)**: steps 1, 2, 6, 7, 8 on the second model at `max`; steps 3, 4, 5 on the most able model at
+  `xhigh`; **none is named for `max` on the most able model** (a part that falls short of its marks twice goes one level
+  higher, that part alone). Until 31 December 08:00 UTC a sub-session names the second model outright (the parent runs on the
+  most able one and must not hand it down); step 1 can start before then.
+  **A brief for a step carries**: the way of working (the README's "design in short"), the trial code as a model (`kit/dress2.py`,
+  `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
+  rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
 
 ## What the user asked for
 
@@ -235,6 +243,14 @@ In the user's words, added to as they give the tasks.
   idea of the system, how we will build it, every component of it. [...] The number one goal is to make the terrain map of
   invented planets to look just as good as the terrain map of earth that we have. I am not limiting you just to the terrain map
   as well, if this project needs stuff from other parts of the software, like the actual map studio as well, then so be it."
+- 29 December 2026, on the plan (answered by its second version, D4038): "Go over the entire plan, make sure the entire plan is
+  perfect and makes your workflow for this most efficient and quickest, and usage cost is efficient, all whilst making sure the
+  quality of the end result will be top notch quality. Go over each step, think more about what could improve what we are trying
+  to make, and reach the goal closer. I want you to put full effort into trying to plan this out, and design a perfect,
+  world-class and professional system for map making. Acheiving the goal of creating beautiful in-detail and realistic
+  earth-like maps, that achieve the same level of quality and beauty as the earth terrain map that we already have." Earlier
+  the same day the user asked whether the steps on the most able model truly need `max`: "be brutally honest [...] double
+  check" (the answer: none does).
 
 So the area is the Map Studio and the making of a map's ground itself: heights, sculpting, rivers, seas, the planet
 maker, whatever map it is for. **The terrain view comes first; the satellite view is not worked on** (the user, 22
@@ -310,10 +326,15 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   must take hundredths of a second a picture (a table) or go to the workers. `kit/page-held.e2e.ts` shows what holds the page.
 - **A test that fails by the clock** (22 December): `test/planet-tectonics.test.ts`, "fast enough for a preview", misses its
   mark now and then when the whole suite runs on a cloud session's four cores; it passes alone. Not mended.
-- **Land from the real Earth, the trials' tools** (D4037): `docs/research/map-studio/land-by-example/kit/` (the `README.md` one
-  folder up): a planet's kept land as a square of heights (`planet-heights.mts`), the app's Earth as plain numbers, real regions
-  from the Terrain Tiles, the trial's builder (`dress.py`), a water test (`rivers.py`). A trial picture is drawn by a stand-in for
-  the terrain view (`shade.py`): say so on every one shown, the user once took first samples for the final look. Close in, a
-  planet's mountains in the app are one feathery pattern (the close-up levels); its ranges on planet 11 reach 8 km.
+- **Land from the real Earth, the trials' tools** (D4037, D4038): `docs/research/map-studio/land-by-example/kit/` (the `README.md`
+  one folder up): a planet's kept land as a square of heights (`planet-heights.mts`), the app's Earth as plain numbers, real
+  regions from the Terrain Tiles, the trials' builders (`dress.py`, `dress2.py`), a water test (`rivers.py`), one land laid from
+  far to very close (`trialE.py`). A trial picture is drawn by a stand-in for the terrain view (`shade.py`): say so on every one
+  shown, the user once took first samples for the final look. Close in, a planet's mountains in the app are one feathery
+  pattern (the close-up levels).
+- **How land is made and drawn today, looked up for that plan** (29 December; the README's "Looked up for the plan"): close-ups
+  never read the relief's heights (the model runs again a tile); after sculpting they are off; a quick planet has cells of 20 km
+  and no detail; the Earth's richer relief is kept from planets by one line; the Earth map's close detail comes from the Terrain
+  Tiles through the local data service (the Earth area's files).
 - **The standing-wishes page (`CLAUDE.md`) is at its word limit**: the wish "the satellite view is not worked on" is
   on this page only, until the control room puts it there.

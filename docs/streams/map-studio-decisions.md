@@ -3,6 +3,45 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4038. Invented land from the real Earth: the plan gone over, second version (29 December 2026)
+
+**Why.** The user, 29 December: "Go over the entire plan, make sure the entire plan is perfect and makes your workflow for this
+most efficient and quickest, and usage cost is efficient, all whilst making sure the quality of the end result will be top notch
+[...] Go over each step, think more about what could improve what we are trying to make". Still nothing built: "Don't build
+anything yet" stands, and no yes to step 1 has been given.
+
+**What.** `docs/research/map-studio/land-by-example/PLAN.pdf`, second version (14 pages); five more rough trials outside the app
+and a look through the code (the `README.md` there has every number, what was looked up, and the kit). Seven changes:
+1. **One choice, followed down** (was: a new choice at each of three layers). The largest piece that fits is chosen once at
+   10 km; its recipe lays every finer level from the same real place. Trials B and E: 960 km at 1 km in 4 s; 96 km at 100 m and
+   29 km at 30 m in about a second each, with real valleys and single mountains.
+2. **The closest zooms from the Earth map's own source**: finer than 1 km the same places are read through the local data
+   service that draws the Earth map (Terrain Tiles, to zoom 12), kept once fetched. Nothing is shipped for them, close in the
+   land is as sharp as the Earth map, and step 1 needs no new data. (Was: a shipped set of close pieces, to 150 m.)
+3. **A piece keeps its own sea level** (rule `scale`: its heights times a smooth factor; was: its detail added to the map's
+   broad shape). Trial A, the Alps: small pools shut in by land 0.54 % → 0.04 % of the land (truth 0.05); hollows 9.9 → 7.4 %
+   (truth 7.1). Europe's coast 86 % of its length (was 89), 71 of its 75 islands (was 64).
+4. **First pieces of about 1,300 km**, a planet's own shape trusted only above some 600 km (was 640 km and 300): its
+   foundation's cells are 223 km. Trial D, planet 11's continent: coast 45,290 → 59,530 km, islands 21 → 81; Europe 87 %.
+5. **Two labels**: how a place looks (measured) and why (from maps of the Earth). A simulated planet knows the same "why" of
+   each place (looked up: rock, plate lines, tags of the crust's origin, climate, ice), so the rules are read off the Earth.
+6. **The pass marks first**, set from the real Earth, the same at every step (the PDF's page 13).
+7. **The build**: eight steps, about 4 to 5 days. Steps 1, 2, 6, 7, 8 on the second model at `max`; 3, 4, 5 on the most able at
+   `xhigh`, none at `max` there (a part that falls short twice goes one level higher, alone). Step 6 beside step 5.
+
+**Corrected.** D4037 held planet 11's ranges out of proportion ("like Tibet, to 8 km"). Trial C: its smoothed heights are in
+proportion with the Earth's (95 % of the land below 2,519 m; the Earth 1,942 m). What differs is the form: patches, not belts.
+Shapes above 600 km stay the planet's own: a matter of the planet's history, outside this plan.
+
+**Seen, and in the plan as hard parts**: a straight join where sharp mountains met soft hills (neighbours must agree in kind);
+hollows still 10 % along the joins of large pieces (the true window 6 %); a piece stretched 2.4 times looks false close in
+(steepest tenth of slopes 45°), so pieces of about the right height and a small stretch; thin straight edges between surveys
+in the real data. Offline and unprepared the new land would be sharp to 1 km only (the Earth map alike needs the internet).
+
+**Tried and not kept**: `anchor` and `mix` (the pools stay or come back); a planet's heights brought to the Earth's proportions.
+**Not done**: anything in the app; belts along plate lines; the reader; rivers made to fit; the data's licences (step 2).
+**Waits for the user**: a yes to step 1.
+
 ### D4037. Invented land built from the real Earth: judged a good idea, planned, nothing built (29 December 2026)
 
 **Why.** The user, 29 December: "a big database of references from the earth terrain map, each labelled by the conditions that made
