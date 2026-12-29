@@ -11,7 +11,7 @@ import { groundsKey, type GroundsAsked, type HeldSystem, mapGrounds, type MapGro
 import { DESIGNS, designOf } from '../src/space/galaxy-map-designs.ts';
 import { othersOn, powersOf, signsOn } from '../src/space/galaxy-map-draw.ts';
 import { PART_KINDS } from '../src/space/galaxy-map-ground.ts';
-import { along, barred, onWay, placesOn, wayOf, wordsOn } from '../src/space/galaxy-map-lines.ts';
+import { along, barred, lainOn, onWay, placesOn, wayOf, wordsOn } from '../src/space/galaxy-map-lines.ts';
 import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
 import { alliances, type MapPart, type Tie } from '../src/space/galaxy-map-parts.ts';
 import { SIGNS, type SignKind, sheetOf } from '../src/space/galaxy-map-sheet.ts';
@@ -175,17 +175,33 @@ test('lines on the map: marks at equal steps that stand still, one at the least;
   const bent = [0, 0, 200, 0, 260, 120, 320, 0, 700, 0], share = (s: number): number => { const q = wayOf(bent, (x, y) => [s * x, s * y]); return placesOn(q, 1e6)[0] / q.long; }; assert.ok(Math.abs(share(1) - share(3)) < 1e-9); const f = share(1) * wayOf(bent, (x, y) => [x, y]).long; assert.ok(f > 200 + 268 + 40 || f < 160, 'not over the bend');
 });
 
+test('a zone\'s name keeps clear of a lane through its zone and of the systems in it, about its middle, wherever it can', () => {
+  const zone = wayOf([0, 0, 900, 0], (x, y) => [x, y]), say = (far: number) => wordsOn(zone, far, 'Neutral zone', () => 8, 2)!, lane = [[430, -200, 455, 0, 470, 200]], crowd = [[380, 2, 1.2], [402, -3, 1.2], [520, 1, 1.2]] as const, cost = (far: number, lanes = lane, signs: typeof crowd | readonly [] = []): number => lainOn(say(far), 11, lanes, 1, signs);
+  assert.equal(placesOn(zone, 1000)[0], 450, 'the middle, with nothing in the way'); assert.equal(cost(450, [], []), 0); assert.ok(cost(450) >= 0.5, 'a lane through a letter'); assert.equal(cost(455 + 72 - 57, lane), cost(470), 'the same place');
+  const clear = placesOn(zone, 1000, (f) => cost(f))[0]; assert.ok(clear !== 450 && cost(clear) === 0 && Math.abs(clear - 450) < 180, `clear of the lane at ${clear}`);
+  const both = placesOn(zone, 1000, (f) => cost(f, lane, crowd))[0]; assert.equal(cost(both, lane, crowd), 0); assert.ok(both < 360 || both > 520, `and of the systems at ${both}`);
+  const firsts = new Set<number>(); placesOn(zone, 200, (_, first) => { firsts.add(first); return 0; }); assert.deepEqual([...firsts].sort((a, b) => a - b), [2, 4], 'the one in the middle is there first');
+});
+
 test('names keep off a front and a closed border: a power\'s, a system\'s and a ring\'s distance, wherever they can stand elsewhere', () => {
   const signs: Sign[] = cat.stars.filter((s) => s.name).map((s) => ({ id: s.id, name: s.name, kind: 'system', x: s.x, y: s.y, r: 3 })), measure = (t: string, font: string): number => 0.56 * Number(/([\d.]+)px/.exec(font)![1]) * t.length, lines = all.lines!; assert.ok(barred(lines, all.unit, 100).length >= 2); assert.deepEqual(barred(lines.filter((l) => l.kind === 'neutral' || l.kind === 'open'), all.unit, 100), []);
   for (const l of barred(lines, 1, 0.7)) for (let i = 2; i < l.length; i += 2) assert.ok(Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]) < 1.1, 'points as close as is asked');
+  const named = (d: (typeof DESIGNS)[number], scale: number, fronts: number[][] | undefined, some = signs, name = (id: string): string => `The ${id} realm`) => layNames({ scale, turn: 0, radius: R, size: 1, signs: some, powers: all.grounds.map((g) => ({ id: g.id, name: name(g.id) })), grounds: all, arms: [], lanes: [], ...(fronts ? { fronts } : {}), ring: { step: 5000, count: 14 }, letters: d.letters, lane: d.lanes.room, measure }), home = (1118 * 0.46) / R;
   /** How many of a map's names run across one: of the powers', of the others. */
   const across = (d: (typeof DESIGNS)[number], scale: number, keep: boolean): { powers: number; others: number; named: number } => {
-    const fronts = barred(lines, all.unit, 14 / scale), o: NamesAsked = { scale, turn: 0, radius: R, size: 1, signs, powers: all.grounds.map((g) => ({ id: g.id, name: `The ${g.id} realm` })), grounds: all, arms: [], lanes: [], ...(keep ? { fronts } : {}), ring: { step: 5000, count: 14 }, letters: d.letters, lane: d.lanes.room, measure }, n = layNames(o), at = new Map(signs.map((s) => [s.id, s]));
+    const fronts = barred(lines, all.unit, 14 / scale), n = named(d, scale, keep ? fronts : undefined), at = new Map(signs.map((s) => [s.id, s]));
     const spots = fronts.flatMap((l) => Array.from({ length: l.length / 2 }, (_, i) => [l[2 * i] * scale, -l[2 * i + 1] * scale])), hit = (x0: number, y0: number, x1: number, y1: number): boolean => spots.some(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1);
-    return { powers: n.bent.filter((b) => b.letters.some((c) => hit(c.x * scale - 0.34 * b.size, -c.y * scale - 0.34 * b.size, c.x * scale + 0.34 * b.size, -c.y * scale + 0.34 * b.size))).length, named: n.beside.length, others: n.beside.filter((b) => { const s = at.get(b.id)!, h = 0.4 * o.letters.system.size; return hit(s.x * scale + b.dx, -s.y * scale + b.dy - h, s.x * scale + b.dx + b.w, -s.y * scale + b.dy + h); }).length + n.rings.filter((q) => hit(q.x * scale + q.dx, -q.y * scale + q.dy - 5, q.x * scale + q.dx + q.w, -q.y * scale + q.dy + 5)).length };
+    return { powers: n.bent.filter((b) => b.letters.some((c) => hit(c.x * scale - 0.34 * b.size, -c.y * scale - 0.34 * b.size, c.x * scale + 0.34 * b.size, -c.y * scale + 0.34 * b.size))).length, named: n.beside.length, others: n.beside.filter((b) => { const s = at.get(b.id)!, h = 0.4 * d.letters.system.size; return hit(s.x * scale + b.dx, -s.y * scale + b.dy - h, s.x * scale + b.dx + b.w, -s.y * scale + b.dy + h); }).length + n.rings.filter((q) => hit(q.x * scale + q.dx, -q.y * scale + q.dy - 5, q.x * scale + q.dx + q.w, -q.y * scale + q.dy + 5)).length };
   };
-  const was = { powers: 0, others: 0, named: 0 }, now = { powers: 0, others: 0, named: 0 }; for (const d of DESIGNS) for (const scale of [(1118 * 0.46) / R, 1 / 27]) for (const [sum, keep] of [[was, false], [now, true]] as const) { const q = across(d, scale, keep); sum.powers += q.powers; sum.others += q.others; sum.named += q.named; }
+  const was = { powers: 0, others: 0, named: 0 }, now = { powers: 0, others: 0, named: 0 }; for (const d of DESIGNS) for (const scale of [home, 1 / 27]) for (const [sum, keep] of [[was, false], [now, true]] as const) { const q = across(d, scale, keep); sum.powers += q.powers; sum.others += q.others; sum.named += q.named; }
   assert.ok(was.powers >= 5 && was.others >= 5, `of names that do not know of them some do (${was.powers} and ${was.others})`); assert.deepEqual([now.powers, now.others], [0, 0]); assert.ok(now.named > was.named - 20, `and as many systems are named (${now.named} of ${was.named})`);
+  // (nor between two letters of a word: a front laid there through every power's name, and the names laid again)
+  let through = 0, still = 0; for (const d of DESIGNS) for (const scale of [home, 1.6 * home, 1 / 27]) for (const b of named(d, scale, undefined, [], () => 'Reach').bent) {
+    const [, p, q] = b.letters, x = (p.x + q.x) / 2, y = (p.y + q.y) / 2, dx = q.x - p.x, dy = q.y - p.y, front = Array.from({ length: 41 }, (_, j) => [x - (dy * (j - 20)) / 10, y + (dx * (j - 20)) / 10]);
+    const cut = (l: ReadonlyArray<{ x: number; y: number }>, text: string): boolean => { let k = 0, was: { x: number; y: number } | null = null; for (const c of text) { if (c === ' ') { was = null; continue; } const at = l[k++]; if (was) { const a = was, side = (v: number[]): number => (at.x - a.x) * (v[1] - a.y) - (at.y - a.y) * (v[0] - a.x), over = (v: { x: number; y: number }): number => (v.x - x) * dx + (v.y - y) * dy; if (over(a) * over(at) < 0 && front.some((v, j) => j && side(v) * side(front[j - 1]) <= 0)) return true; } was = at; } return false; };
+    assert.ok(cut(b.letters, b.text)); through++; const again = named(d, scale, [front.flat()], [], () => 'Reach').bent.find((o) => o.id === b.id); assert.ok(again, 'it is written all the same'); if (cut(again.letters, again.text)) still++;
+  }
+  assert.ok(through >= 75 && still <= 2, `${still} of ${through}`);
 });
 
 test('the Holdings a map draws are never those of the 3D changed', () => {

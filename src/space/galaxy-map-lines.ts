@@ -61,11 +61,11 @@ export function ticks(o: Between, every: number, lines: ReadonlyArray<readonly [
   const { ctx, k } = o; ctx.strokeStyle = `rgba(${colour.map(Math.round).join(',')},${alpha})`; ctx.lineWidth = width * k; ctx.lineCap = 'butt'; ctx.beginPath();
   along(o, every * k, (x, y, tx, ty, grown) => { const at = (a: number, b: number): [number, number] => [x + (a * tx + b * ty) * k * grown, y + (a * ty - b * tx) * k * grown]; for (const [a, b, c, d] of lines) { ctx.moveTo(...at(a, b)); ctx.lineTo(...at(c, d)); } }); ctx.stroke(); ctx.lineCap = 'round';
 }
-/** Where on a way words are to stand, `every` pixels to twice that apart, one of them near its middle at the least: each at the straightest and most level place about there. (By the way's own length alone, so that a place stays where it is however near the map is.) */
-export function placesOn(w: Way, every: number): number[] {
+/** Where on a way words are to stand, `every` pixels to twice that apart, one of them near its middle at the least: each at the straightest and most level place about there. (By the way's own length alone, so that a place stays where it is however near the map is.) `more`: what else one costs (0.2: a sign on a letter), so far along it; `first`: it is there from when the way is so many times `every` long. */
+export function placesOn(w: Way, every: number, more?: (far: number, first: number) => number): number[] {
   const n = 2 ** Math.max(1, Math.floor(Math.log2(w.long / every))), out: number[] = []; for (let i = 1; i < n; i++) {
     let level = n, at = i; while (at % 2 === 0) { at /= 2; level /= 2; } let best = Infinity, far = 0;
-    for (let q = -6; q <= 6; q++) { const f = (at / level + (q / 6) * (0.4 / level)) * w.long, a = runs(w, f - 0.06 * w.long, 0.05 * w.long), b = runs(w, f + 0.06 * w.long, 0.05 * w.long), cost = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])) + 0.25 * Math.abs(a[1] + b[1]) + 0.03 * Math.abs(q); if (cost < best) { best = cost; far = f; } } out.push(far);
+    for (let q = -6; q <= 6; q++) { const f = (at / level + (q / 6) * (0.4 / level)) * w.long, a = runs(w, f - 0.06 * w.long, 0.05 * w.long), b = runs(w, f + 0.06 * w.long, 0.05 * w.long), cost = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])) + 0.25 * Math.abs(a[1] + b[1]) + 0.03 * Math.abs(q), all = cost < best && more ? cost + more(f, level) : cost; if (all < best) { best = all; far = f; } } out.push(far);
   } return out;
 }
 /** Words along a way, their middle so far along it (or as near to that as they have room): each letter's place, and how it leans; never upside down. `wide`: how wide each letter is. None where the way is too short for them. */
@@ -74,6 +74,13 @@ export function wordsOn(w: Way, far: number, text: string, wide: (c: string) => 
   far = Math.min(w.long - long / 2, Math.max(long / 2, far)); const [mx] = runs(w, far, long / 2), back = mx < 0 ? -1 : 1, out: Array<{ c: string; x: number; y: number; turn: number }> = [], soft = 0.16 * long; let at = -long / 2;
   // (a small bend of the way does not throw the letters about: each stands where the way is about it on the average)
   each.forEach((v, i) => { const f = far + back * (at + v / 2); let x = 0, y = 0; for (let q = -2; q <= 2; q++) { const p = onWay(w, Math.min(w.long, Math.max(0, f + (q * soft) / 2))); x += p[0] / 5; y += p[1] / 5; } const [tx, ty] = runs(w, f, soft); out.push({ c: text[i], x, y, turn: Math.atan2(ty * back, tx * back) }); at += v + track; }); return out;
+}
+/** What letters of such a word would be hard to read for (`size`: how high they are): lanes (points: x, y, x, y …; `half` as wide as they are) that run through one, signs (x, y, how far each reaches) that stand on one. */
+export function lainOn(letters: ReadonlyArray<{ c: string; x: number; y: number }>, size: number, lanes: ReadonlyArray<ArrayLike<number>>, half: number, signs: ReadonlyArray<readonly [number, number, number]>): number {
+  const r = 0.42 * size; let cost = 0; for (const { c, x, y } of letters) {
+    if (c === ' ') continue; for (const [a, b, far] of signs) if (Math.hypot(a - x, b - y) < r + far) cost += 0.2;
+    if (lanes.some((l) => { for (let i = 2; i + 1 < l.length; i += 2) { const dx = l[i] - l[i - 2], dy = l[i + 1] - l[i - 1], t = Math.max(0, Math.min(1, ((x - l[i - 2]) * dx + (y - l[i - 1]) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(l[i - 2] + t * dx - x, l[i - 1] + t * dy - y) < r + half) return true; } return false; })) cost += 0.5;
+  } return cost;
 }
 
 /** A map's fronts and closed borders as names keep off them, like lanes: points about `step` apart (light-years: x, y, x, y …). */

@@ -111,9 +111,9 @@ export function layNames(o: NamesAsked): Names {
     chars.forEach((c, i) => { const [x, y, a] = on(s + (way * widths[i]) / 2); s += way * (widths[i] + gap); if (c === ' ') { before = null; return; } const t = -(way > 0 ? a : a + Math.PI) + o.turn, q = px(x, y), e = 0.36 * size, w = (widths[i] * long) / 2, bx = Math.abs(Math.cos(t)) * w + Math.abs(Math.sin(t)) * e, by = Math.abs(Math.sin(t)) * w + Math.abs(Math.cos(t)) * e; letters.push({ c, x, y, turn: t }); const b = [q[0] - bx, q[1] - by, q[0] + bx, q[1] + by], [u, v] = before ?? q; boxes.push(b); joined.push([Math.min(b[0], u), Math.min(b[1], v), Math.max(b[2], u), Math.max(b[3], v)]); before = q; });
     return { letters, boxes, joined };
   };
-  /** What letters cover, each no more than 1 (Infinity: something that may not be); and how often a front runs through a letter, or a lane they should keep off through one or between two of one word. */
+  /** What letters cover, each no more than 1 (Infinity: something that may not be); and how often a front, or a lane they should keep off, runs through a letter or between two of one word. */
   const covered = (boxes: number[][]): number => { let s = 0; for (const b of boxes) { const c = room.cost(b[0], b[1], b[2], b[3]); if (c >= 1e8) return Infinity; s += Math.min(1, c); } return s; };
-  const hidden = (r: { boxes: number[][]; joined: number[][] }): number => { let s = 0; if (o.lane) for (const all of o.lane.over ? [r.boxes, r.joined] : [r.boxes]) for (const b of all) if (ways.cost(b[0], b[1], b[2], b[3])) s++; for (const b of r.boxes) if (fronts.cost(b[0], b[1], b[2], b[3])) s++; return s; };
+  const hidden = (r: { boxes: number[][]; joined: number[][] }): number => { let s = 0; if (o.lane) for (const all of o.lane.over ? [r.boxes, r.joined] : [r.boxes]) for (const b of all) if (ways.cost(b[0], b[1], b[2], b[3])) s++; for (const all of [r.boxes, r.joined]) for (const b of all) if (fronts.cost(b[0], b[1], b[2], b[3])) s++; return s; };
   const wide = (l: Lettering, s: string, space = 0.42): number[] => { const f = fontOf(l, 100); return [...s].map((c) => (c === ' ' ? space : o.measure(c, f) / 100)); };
 
   /** The eight places a sign's name may stand at (its left end and the middle of its height, from the sign's middle; its box) with what each costs, the best first. */
