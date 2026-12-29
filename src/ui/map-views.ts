@@ -9,6 +9,7 @@ import { terrainSourceOf, terrainLook, shown, spaceSettingsOf, type SpaceSetting
 import { DEFAULT_TERRAIN_LOOK, terrainLookOf, type TerrainLook } from '../terrain/look.ts';
 import { flatOf } from '../domain/flat.ts';
 import { DEFAULT_SKY } from '../space/sky-look.ts';
+import { draws6 } from '../space/galaxy6-view-on.ts';
 
 export type ViewId = 'map' | 'flat' | 'light' | 'terrain' | 'globe' | 'orbits' | 'row' | '3d' | 'chart' | 'picture';
 /** The flat views of a planet map. */
@@ -107,6 +108,8 @@ export function viewsOf(space: MapSpaceRow | null | undefined, presenting: boole
     if (cat === 'galaxy') {
       return [
         { id: '3d', name: '3D', hint: 'The galaxy in 3D, to turn around.' },
+        // (D3041) Drawn as a 2D map, by the design chosen on it; galaxies of the new look alone have what it is drawn from.
+        ...(!presenting && draws6(spaceSettingsOf(space)?.galaxy) ? [{ id: 'map' as const, name: 'Map', hint: 'The galaxy drawn as a map, in the design you choose.' }] : []),
         // (D551, views-49) Without a picture, choosing it opens the Render… choices (the store does it).
         { id: 'picture', name: 'Picture', hint: rendered ? 'Your render, shown flat.' : 'No picture yet: choose this to make one (Photo-like picture…)' },
       ];

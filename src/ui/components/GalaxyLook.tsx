@@ -8,7 +8,9 @@ import * as cmd from '../../domain/commands.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { DEFAULT_SKY, NAME_FONTS, type SkyLook, type NameFont, type RealmStyle } from '../../space/sky-look.ts';
 import { APPEARANCE_PARTS, DEFAULT_APPEARANCE, appearanceOf, sameAppearance, currentRender, type GalaxyAppearance } from '../../space/galaxy-look.ts';
+import { designOf } from '../../space/galaxy-map-designs.ts';
 import { placeMark, ATLAS_COLOURS } from '../../space/galaxy-marks.ts';
+import { GalaxyMapTiles } from './GalaxyMapDesigns.tsx';
 import { Slider } from './LabelStyles.tsx';
 import { Help } from './Help.tsx';
 import { Icon } from './Icon.tsx';
@@ -58,6 +60,8 @@ export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; in
   const look = settings.look ?? DEFAULT_SKY;
   const app = appearanceOf(g.appearance);
   const render = currentRender(g);
+  // (D3041) While its 2D map is seen: the map's design, and of the rest what that design shows (the galaxy as it looks, or nothing).
+  const mapped = s.galaxyMap(space.id), shows = !mapped || !!designOf(look.galaxyMap?.design).own;
   const close = () => s.set({ dialog: null });
   const setApp = (patch: Partial<GalaxyAppearance>, label?: string) => s.execute((w) => cmd.setGalaxyAppearance(w, space.id, { ...app, ...patch }, label));
   const setLook = (patch: Partial<SkyLook>) => s.execute((w) => cmd.setSkyLook(w, space.id, { ...look, ...patch }, 'Change how the galaxy map is drawn'));
@@ -79,16 +83,17 @@ export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; in
         {!inPanel && <div className="modal-head"><h2>How the galaxy looks</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>}
         <p className="muted">The galaxy's look{'\u00a0'}<Help text="Changes show at once in 3D; a render keeps its look until rendered again." /></p>
 
-        <h4>The galaxy</h4>
+        {mapped && <><h4>The map's design</h4><GalaxyMapTiles spaceId={space.id} /></>}
+        {shows && <><h4>The galaxy</h4>
         {APPEARANCE_PARTS.map((p) => (
           <label key={p.key} className="sky-row" title={p.key === 'core' ? `Bulge and bar: ${p.tip}` : p.tip}>{p.key === 'core' ? 'The bright middle' : p.label}
             <Slider value={app[p.key]} def={DEFAULT_APPEARANCE[p.key]} min={p.min} max={p.max} step={p.key === 'exposure' ? 0.05 : 0.05} onCommit={(v) => setApp({ [p.key]: v }, `Galaxy: ${p.label.toLowerCase()}`)} format={pct} testId={`galaxy-look-${p.key}`} />
           </label>
         ))}
         {!sameAppearance(app, DEFAULT_APPEARANCE) && <div className="sky-actions"><button onClick={() => setApp({ ...DEFAULT_APPEARANCE }, 'Galaxy look reset')} data-testid="galaxy-look-reset" title="Reset all the galaxy's sliders">As at first</button></div>}
-        {stale && <p className="muted small-note" data-testid="galaxy-look-stale">The render is out of date: render again from the 3D view.</p>}
+        {stale && <p className="muted small-note" data-testid="galaxy-look-stale">The render is out of date: render again from the 3D view.</p>}</>}
 
-        <h4>The map</h4>
+        {!mapped && <><h4>The map</h4>
         {choice('Places drawn as', 'galaxyMarks', [['atlas', 'Symbols by kind'], ['stars', 'Stars']], 'Each kind its own symbol, or all as stars')}
         {look.galaxyMarks === 'atlas' && <Legend background={look.background} />}
         {look.galaxyMarks === 'stars' && <div className="sky-actions"><button onClick={onStars} data-testid="galaxy-look-stars" title="Their colours, shapes, glows and spikes">How the stars are drawn…</button></div>}
@@ -105,7 +110,7 @@ export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; in
           {slider('Fill', 'realmFill', 0, 1, 0.02)}
           {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, (v) => (v ? v.toFixed(1) : 'none'))}
           {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, (v) => (v ? v.toFixed(2) : 'none'))}
-        </>}
+        </>}</>}
         {!inPanel && <div className="modal-actions"><button onClick={close} data-testid="galaxy-look-close">Done</button></div>}
       </div>
     </div>

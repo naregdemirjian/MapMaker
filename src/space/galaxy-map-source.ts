@@ -17,8 +17,8 @@ const isShipped = (g: GalaxySettings): boolean => isNewMilkyWay(g) && SHIPPED.ma
 
 /** The most that are kept on this computer (some 10 MB each), and of those in hand. */
 const MOST = 8, IN_HAND = 3;
-/** How often the engine is asked to go on with a galaxy that is being made (ms). */
-const EVERY_MS = 40;
+/** How often the engine is asked to go on with a galaxy that is being made (ms): as often as the 3D view would, and no more often than it has something to do. */
+const EVERY_MS = 12;
 
 /** A galaxy's layers: those there now (`draft`: of a galaxy not finished yet), or how far they are (`making`, of 1; null: they are there, or not to be had). */
 interface Kept { layers: MapLayers | null; draft: boolean; making: number | null; asks: boolean; taking: boolean }
@@ -36,7 +36,7 @@ function keptOf(g: GalaxySettings, radius: number): Kept {
 const laid = (key: string, cells: Uint8Array, n: number, half: number, radius: number): MapLayers => ({ key, n, half, cells, norm: measured(cells, n, half, radius), radius });
 
 /**
- * The layers of a galaxy as they are now. Asked for the first time they are fetched; \`wantMapLayers\` has them made, and tells
+ * The layers of a galaxy as they are now. Asked for the first time they are fetched; `wantMapLayers` has them made, and tells
  * when there are others.
  */
 export const mapLayers = (g: GalaxySettings, radius: number): { layers: MapLayers | null; making: number | null } => { const { layers, making } = keptOf(g, radius); return { layers, making }; };
@@ -58,9 +58,14 @@ export function wantMapLayers(g: GalaxySettings, radius: number, changed: () => 
         if (got) { k.layers = laid(whole ? plan6Key(g) : `${plan6Key(g)} draft`, got.cells, got.n, got.half, radius); k.draft = !whole; if (whole) { k.making = null; void keep(g, k.layers); } tell(); }
       } finally { k.taking = false; }
     }
-    if (!ended && (k.asks || !k.layers || k.draft)) timer = window.setTimeout(() => { void go(); }, EVERY_MS);
+    if (!ended && (k.asks || !k.layers || k.draft)) timer = window.setTimeout(() => { void go(); }, Math.max(EVERY_MS, watch ? 250 : Math.min(vol?.later ?? 0, 250)));
   };
   void go(); return () => { ended = true; window.clearTimeout(timer); told.delete(changed); };
+}
+
+/** A galaxy's layers out of its finished galaxy, waited for: for the pictures that come with the software, and for tests (null: it cannot be made here). */
+export async function layersMade(g: GalaxySettings): Promise<{ n: number; half: number; cells: Uint8Array } | null> {
+  for (;;) { const vol = galaxyVolume(); if (!vol || vol.makes6(g) === null) return null; const l = await vol.layers6(g, true); if (l) return l; await new Promise((r) => setTimeout(r, EVERY_MS)); }
 }
 
 // ---- kept on this computer

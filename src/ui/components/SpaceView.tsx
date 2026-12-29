@@ -18,6 +18,11 @@ import type { GalaxySettings } from '../../space/galaxy.ts';
 import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
 import { appearanceOf, currentRender, galaxyShapeKey } from '../../space/galaxy-look.ts';
 import { draws6, galaxyLens, renderLens } from '../../space/galaxy6-view-on.ts';
+import { designOf } from '../../space/galaxy-map-designs.ts';
+import { ringStep, type MapLane } from '../../space/galaxy-map-draw.ts';
+import { wantMapLayers } from '../../space/galaxy-map-source.ts';
+import { drawsMaps, GalaxyMapView } from '../../space/galaxy-map-view.ts';
+import { GalaxyMapDesigns } from './GalaxyMapDesigns.tsx';
 import { pictureView, panPicture, zoomPicture, turnPicture, pictureCamera, isPictureCamera, pictureFit, toPicture } from '../../space/galaxy-picture-view.ts';
 import { faceLater } from '../studio-drafts.ts';
 import { galaxyRenderJob, onGalaxyRender, renderGalaxy, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST, renderPace, renderUnits } from '../galaxy-render-job.ts';
@@ -87,6 +92,8 @@ export function SpaceView() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderer = useRef(new SpaceRenderer());
+  // (D3041) What draws a galaxy seen as its 2D map.
+  const mapView = useRef(new GalaxyMapView());
   // (D666) The size of the map's box, and what it shows beyond the frame Work gives it (in Plan), as on every map.
   const size = useMapBox(wrapRef, 800, 600), plan = useSides().on;
   const [, force] = useState(0);
@@ -158,8 +165,10 @@ export function SpaceView() {
   const rendering = !!job && job.spaceId === space?.id && !shot && !job.paused;
   const renderHeld = !!job && job.spaceId === space?.id && !shot && job.paused;
   const picture = render && (shot ? isPictureCamera(stored) : !!s.galaxyPicture()) ? render : null;
+  // (D3041) The 2D map, in the design kept with the map's look: flat, and drawn in place of the 3D.
+  const design = galaxy && !shot && !rendering && s.galaxyMap() ? designOf(look?.galaxyMap?.design) : null;
   // (Side by side, D133: always flat.)
-  const chart = !picture && (!!look?.chart || !!scene.row);
+  const chart = !picture && (!!look?.chart || !!scene.row || !!design);
   // (The working view in three dimensions is always level, D215: a turn given to the chart is kept for the chart, not
   // carried into the stars seen in three dimensions. A shot's own Rotation still turns its picture. A picture's
   // camera on a map without its render: the start.)
@@ -181,16 +190,24 @@ export function SpaceView() {
     const st = best && cat?.byId.get(best.id);
     return st ? placeOf(st) : null;
   }
-  const volumeOk = !!galaxy && !picture && !!galaxyVolume();
+  const volumeOk = !!galaxy && !picture && (!design || !!design.own) && !!galaxyVolume();
+  // (D3041) While the 2D map is seen, what of its galaxy it is drawn from is made, and drawn as it comes.
+  const mapOf = design && galaxy ? `${galaxyShapeKey(galaxy)}|${design.own && volumeOk ? 'own' : ''}` : '';
+  useEffect(() => {
+    if (!mapOf || !galaxy) return; const draw = () => force((n) => n + 1), card = drawsMaps(draw), layers = wantMapLayers(galaxy, scene.radius, draw, mapOf.endsWith('own'));
+    return () => { card(); layers(); };
+  }, [mapOf]);
   // (D909) A poster of a galaxy, or another map's render, being made: this map's 3D view waits for it (the card is the
   // final picture's), its latest picture held; said at the foot of the map.
   const jobsNow = useJobs();
-  const finalElsewhere = !!galaxy && !rendering && !!galaxyVolume()?.finalBusy ? (jobsNow.running.some((j) => j.kind === 'poster') ? 'A poster is being drawn' : 'A render is being made') : null;
+  const finalElsewhere = !!galaxy && !rendering && (!design || !!design.own) && !!galaxyVolume()?.finalBusy ? (jobsNow.running.some((j) => j.kind === 'poster') ? 'A poster is being drawn' : 'A render is being made') : null;
   // Realms and lanes at the moment shown (in a shot, a star newly held grows into its realm).
   // (In a shot, history as the shot's timeline has it, D150.)
   const eng = s.engine && shot ? s.engineFor(shot.branch) : s.engine;
   const holdings = space && eng ? holdingsAt(s.world!, eng, space.id, time, shot ? (t0) => screenSecondsSince(shot, s.shotFrame, t0) : undefined) : undefined;
   const lanes = space && eng ? lanesFor(s.world!, eng, space.id, time) : undefined;
+  // (D3041: the 2D map draws nobody's in its design's own colour)
+  const mapLanes: MapLane[] = design && space && eng ? eng.lanesAt(space.id, time).map((l) => ({ a: l.a, b: l.b, colour: (l.entity && s.world!.get('entity', l.entity)?.color) || null, progress: l.progress })) : [];
   const wars = s.world && eng ? warsAmong(s.world, eng, time) : undefined;
   // The Lanes tool: the first star clicked, waiting for the second.
   const [laneFrom, setLaneFrom] = useState<number | null>(null);
@@ -220,7 +237,14 @@ export function SpaceView() {
     ctx.setTransform(dpr, 0, 0, dpr, frame.x * dpr, frame.y * dpr);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, frame.w, frame.h); ctx.clip();
-    renderer.current.render(ctx, view, cat, {
+    // (D3041) The 2D map: its own drawing, the galaxy itself beneath it where its design shows it as it looks.
+    const map = design && galaxy && cat ? mapView.current : null;
+    const mapFrame = map && map.draw(ctx, view, {
+      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly,
+      content: { radius: scene.radius, stars: cat!.stars, arms: scene.armNames ?? [], holdings: holdings ?? new Map(), lanes: mapLanes, title: space?.name ?? '', date: fmt(time) },
+    }, volumeOk ? () => renderer.current.render(ctx, view, null, { grid: false, dropLines: false, transparent: false, live: true, names: 'none', look, volume: { galaxy: galaxy!, look: appearanceOf(galaxy!.appearance), first: () => firstSight(galaxy!) } }) : undefined);
+    if (map) { const r = renderer.current; r.lastStars = map.painter.lastStars; r.lastNames = map.painter.lastNames; r.lastArms = []; if (!volumeOk) r.lastVolume = null; }
+    else renderer.current.render(ctx, view, cat, {
       transparent: !!shot?.transparent, grid: !scene.row && (shot ? shot.graticule : true), dropLines: scene.dropLines !== false, row: scene.row, live: true,
       names: shot && !shot.labels ? 'none' : lookOnly ? 'few' : 'auto', selected: shot ? null : laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), holdings, lanes,
       rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, armNames: scene.armNames, planets: scene.planets, atlas: scene.atlas && !shot && (s.tool === 'systems' || s.tool === 'lanes') ? { ...scene.atlas, pick: true } : scene.atlas,
@@ -232,15 +256,16 @@ export function SpaceView() {
       look, wars, seconds: shot ? s.shotFrame / shot.fps : undefined,
     });
     // (Not yet as smooth as it gets: drawn again next frame.)
-    const lv = renderer.current.lastVolume;
+    const lv = renderer.current.lastVolume, made = lv?.making ?? mapFrame?.making ?? undefined;
     // (D3029) The galaxy still being made after a second: said at the foot of the map, in steps of five in a hundred.
-    if (lv?.making === undefined) comingFrom.current = 0; else comingFrom.current ||= performance.now();
-    setComing(lv?.making === undefined || performance.now() - comingFrom.current < 1000 ? null : 5 * Math.floor(20 * lv.making));
+    if (made === undefined) comingFrom.current = 0; else comingFrom.current ||= performance.now();
+    setComing(made === undefined || performance.now() - comingFrom.current < 1000 ? null : 5 * Math.floor(20 * made));
     // ((D3011) `later`: nothing new for so long (ms), while a galaxy at rest is made: the page's own drawing would only slow that.)
     // ((D3030) And then only if there is something new, or the line at the foot is due.)
     const ask = (): void => { const due = coming === null && !!comingFrom.current && performance.now() - comingFrom.current >= 1000, ms = due ? 0 : galaxyVolume()?.waits() ?? 0; if (ms) laterAsked.current = window.setTimeout(ask, ms); else force((n) => n + 1); };
     if (lv && !lv.done && lv.later) laterAsked.current = window.setTimeout(ask, lv.later);
     else if (lv && !lv.done) soon();
+    else if (mapFrame && mapFrame.later !== null) laterAsked.current = window.setTimeout(() => force((n) => n + 1), mapFrame.later);
     // The box being drawn with the Star systems tool.
     const d = drag.current;
     if (d.kind === 'box') {
@@ -491,7 +516,7 @@ export function SpaceView() {
 
   // (space-9, space-29, space-81) The caption: in full in the ☰ and on hover (no seed: the map's number is in its
   // Properties); on the map only what helps at a glance, the date or the rings' spacing.
-  const ring = scene.rings?.[0]?.label ?? '';
+  const ring = design ? `${ringStep(view.scale).toLocaleString('en-GB')} light-years` : scene.rings?.[0]?.label ?? '';
   const rowMoons = scene.row && settings?.row ? settings.row.moons !== 'none' : false;
   const note0 = settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, ring) : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · rings every ${ring}` : scene.own ? `${cat?.stars.length ? `${countWords(cat.stars)} on ${fmt(time)}` : 'Nothing in it yet'} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}` : scene.unit === 'au' ? (scene.row ? `The Sun and the planets${rowMoons ? ' with their large moons' : ''} side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 light-years` : 'Loading the stars…';
   // (space-90, D542) On a flat chart the numbers by the names are said once, in the caption's note.
@@ -553,7 +578,8 @@ export function SpaceView() {
       {bodyDraft && seen?.own && <BodyDragNote sys={seen.own} draft={bodyDraft} time={time} frame={frame} />}
       {/* (space-4) Not on the Timeline's small map: adding is Map Studio's and History's. */}
       {!bare && calm.adds && !calm.lookOnly && scene.own && space && <div className="on-map plan-away"><OwnBar spaceId={space.id} /></div>}
-      {!bare && !quiet && calm.remakes && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}>
+      {!bare && !quiet && calm.remakes && design && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}><GalaxyMapDesigns spaceId={space.id} /></div>}
+      {!bare && !quiet && calm.remakes && !design && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}>
         <GalaxyButtons spaceId={space.id} galaxy={galaxy} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume() && !finalElsewhere} open={renderPanel} setOpen={setRenderPanel}
             start={(scale, samples) => {
               setRenderPanel(false);

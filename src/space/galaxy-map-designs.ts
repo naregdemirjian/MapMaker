@@ -61,7 +61,7 @@ const LUMINOUS: MapDesign = {
   // glowing clouds
   l += rgb(255.0, 84.0, 146.0) * (1.0 - exp(-0.9 * mix(a.w, 0.5 * f.w + 0.5 * a.w, close))) * mix(0.26, 0.30, close);
   return 1.04 * (1.0 - exp(-l * 1.3));`,
-    power: [{ out: 14, lay: `
+    power: [{ lay: `
   float p = d / px, in_ = clamp(p + 0.5, 0.0, 1.0), q = max(p, 0.0), line = clamp(1.15 - abs(p - 0.6), 0.0, 1.0);
   vec3 lit = mix(own, vec3(1.0), 0.42), light = own * in_ * (0.05 + 0.20 * exp(-q / 9.0) + 0.16 * exp(-q / 42.0)) + own * 0.62 * exp(-p * p / 15.0);
   return vec4(light * (1.0 - line) + lit * line, max(0.06 * in_, line));` }],
@@ -108,10 +108,10 @@ const ATLAS: MapDesign = {
   l = mix(l, warm, past(w, 1.45, gw));
   l = mix(l, rgb(150.0, 116.0, 62.0), 0.55 * max(line(w, 1.45, gw, 0.9), 0.6 * line(w, 2.25, gw, 0.9)));
   return l;`,
-    power: [{ out: 2, times: true, lay: `
+    power: [{ times: true, lay: `
   float p = d / px, in_ = clamp(p + 0.5, 0.0, 1.0), band = in_ * (1.0 - smoothstep(9.0, 11.0, p));
   vec3 m = mix(vec3(1.0), 0.5 * own + 0.5, 0.62) * mix(vec3(1.0), 0.6 * own + 0.4, 0.42 * band);
-  return vec4(m * in_, in_);` }, { out: 2, lay: `
+  return vec4(m * in_, in_);` }, { lay: `
   float line = clamp(1.35 - abs(d / px - 0.8), 0.0, 1.0); return vec4(own * 0.55 * line, line);` }],
   },
   rings: { colour: [60, 70, 86], faint: 0.2, strong: 0.5, width: 0.9, spokes: 0.42 },
@@ -136,10 +136,11 @@ const PHOTOGRAPH: MapDesign = {
   id: 'photograph', name: 'Photograph', hint: 'The galaxy itself, seen from straight above.', sky: [2, 3, 7], own: true,
   ground: {
     galaxy: 'vec3 l = face(at); return pow(l, vec3(1.0 / 2.2)) * 0.92;',
-    power: [{ out: 14, lay: `
+    power: [{ lay: `
   float p = d / px, in_ = clamp(p + 0.5, 0.0, 1.0), q = max(p, 0.0), line = clamp(1.1 - abs(p - 0.6), 0.0, 1.0);
-  vec3 lit = mix(own, vec3(1.0), 0.5), light = own * in_ * 0.22 * exp(-q / 14.0) + own * 0.42 * exp(-p * p / 26.0);
-  return vec4(own * 0.12 * in_ + light * (1.0 - line) + lit * line, max(0.12 * in_, line));` }],
+  vec3 lit = mix(own, vec3(1.0), 0.5), l = (own * (0.12 * in_ + 0.22 * in_ * exp(-q / 14.0) + 0.42 * exp(-p * p / 26.0))) * (1.0 - line) + lit * line;
+  // (never lighter than it is opaque: it lies over the galaxy's own picture)
+  return vec4(l, max(max(max(l.r, l.g), l.b), 0.12 * in_));` }],
   },
   rings: { colour: [200, 215, 240], faint: 0.13, strong: 0.26, width: 0.9, spokes: 0.2 },
   lanes: { colour: (own) => (own ? blend(own, WHITE, 0.72) : [255, 255, 255]), strokes: [{ width: 4, alpha: 0.3, colour: [0, 0, 0] }, { width: 1.5, alpha: 0.95 }], dash: [6, 4] },

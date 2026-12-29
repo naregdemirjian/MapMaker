@@ -1557,6 +1557,12 @@ p.small { font-size: 11px; }
 .galaxy-render-panel label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .galaxy-render-panel select { flex: 1; max-width: 170px; }
 .galaxy-render-panel .row-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+/* (D3041) The designs of a galaxy's 2D map, each a small picture of it. */
+.map-designs { display: grid; grid-template-columns: repeat(auto-fill, 178px); gap: 6px; }
+.map-design { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 4px; font-size: 12px; background: none; }
+.map-design canvas { display: block; border-radius: 2px; }
+.map-design-panel { width: max-content; max-width: min(572px, calc(100vw - 80px)); }
+.map-design-panel .map-designs { width: 546px; max-width: 100%; }
 
 /* Number boxes that can be dragged up and down (D228). */
 input[type=number]:not(:focus):not(:disabled) { cursor: ns-resize; }

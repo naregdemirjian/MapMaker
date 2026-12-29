@@ -60,7 +60,7 @@ import { DEFAULT_SKY } from '../space/sky-look.ts';
 import type { TerrainLook } from '../terrain/look.ts';
 import { pictureCamera } from '../space/galaxy-picture-view.ts';
 import { spaceCamera } from '../space/space-view.ts';
-import { galaxyOpens } from '../space/galaxy6-view-on.ts';
+import { draws6, galaxyOpens } from '../space/galaxy6-view-on.ts';
 import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject, defaultWorkers } from './planet-engine.ts';
 import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, makeLakes, bestLoaded, QUALITIES, GROUND_VERSION, reliefParts, reliefSeconds, finerFromKept, type ReliefQuality } from './planet-relief.ts';
 import type { PlanetLakes } from '../planet/detail/lakes.ts';
@@ -991,7 +991,7 @@ export class AppStore {
     if (!presenting && this.globeShown()) return 'globe';
     if (space.kind === 'space') {
       const st = spaceSettingsOf(space);
-      if (st?.catalogue === 'galaxy') return this.galaxyPicture() ? 'picture' : '3d';
+      if (st?.catalogue === 'galaxy') return this.galaxyMap() ? 'map' : this.galaxyPicture() ? 'picture' : '3d';
       // (D498) While working, the view chosen on this computer; in Presentation, the map's own.
       const seen = this.seenSpace(space);
       if (seen?.catalogue === 'solar') return seen.layout === 'side-by-side' ? 'row' : seen.look?.chart ? 'chart' : 'orbits';
@@ -1035,8 +1035,8 @@ export class AppStore {
       // (D498) A view of a map of space is kept on this computer and is no step of Undo; only in Presentation, where
       // it is what the shots show, is it the map's own (a step there, as a planet map's Map or Terrain is).
       // (D551, views-49) A galaxy without a picture: Picture opens the Render… choices.
-      if (st?.catalogue === 'galaxy' && id === 'picture' && !this.galaxyRenderOf(space.id)) { this.set({ galaxyRenderAsk: this.galaxyRenderAsk + 1 }); return; }
-      if (st?.catalogue === 'galaxy' && (id === 'picture' || id === '3d')) this.setGalaxyMode(space.id, id);
+      if (st?.catalogue === 'galaxy' && id === 'picture' && !this.galaxyRenderOf(space.id)) { if (this.galaxyMap()) this.setGalaxyMode(space.id, '3d'); /* (D3041: it is taken of the 3D) */ this.set({ galaxyRenderAsk: this.galaxyRenderAsk + 1 }); return; }
+      if (st?.catalogue === 'galaxy' && (id === 'picture' || id === '3d' || id === 'map')) this.setGalaxyMode(space.id, id);
       else if (st?.catalogue === 'solar' && (id === 'orbits' || id === 'chart')) {
         // (D548, space-20) Orbits and Chart: the orbits, in three dimensions or as a flat chart.
         if (!presenting) { this.setSpaceLayout(space.id, 'orbits'); this.setSpaceChart(space.id, id === 'chart'); }
@@ -1070,8 +1070,16 @@ export class AppStore {
    * kept on this computer with the view. Its flat picture has a camera of its own (`<map>#picture`), so that each
    * keeps where it was.
    */
-  galaxyModes = new Map<string, 'picture' | '3d'>();
+  galaxyModes = new Map<string, 'picture' | '3d' | 'map'>();
   private renderSeen: { settings: string; render: GalaxyRender | null } = { settings: '', render: null };
+  private mapSeen = { settings: '', can: false };
+  /** (D3041) Whether a galaxy map is seen as its 2D map: a view of this computer, as the others; while working alone. */
+  galaxyMap(spaceId = this.spaceId): boolean {
+    if (this.mode === 'present' || this.galaxyModes.get(spaceId) !== 'map') return false;
+    const space = this.world?.get('map_space', spaceId); if (!space || space.kind !== 'space') return false;
+    if (this.mapSeen.settings !== space.settings) this.mapSeen = { settings: space.settings, can: draws6(spaceSettingsOf(space)?.galaxy) };
+    return this.mapSeen.can;
+  }
   /** A galaxy map's render, if it has one that shows the galaxy as it is (whichever way the map is seen). */
   galaxyRenderOf(spaceId = this.spaceId): GalaxyRender | null {
     const space = this.world?.get('map_space', spaceId);
@@ -1081,11 +1089,12 @@ export class AppStore {
   }
   /** The render a galaxy map shows flat now (null: it is seen in three dimensions). */
   galaxyPicture(spaceId = this.spaceId): GalaxyRender | null {
-    const r = this.galaxyRenderOf(spaceId);
-    return r && (this.galaxyModes.get(spaceId) ?? 'picture') === 'picture' ? r : null;
+    const r = this.galaxyRenderOf(spaceId), mode = this.galaxyModes.get(spaceId);
+    // (D3041: in Presentation, which has no 2D map, one seen so is as one nothing was chosen for.)
+    return r && ((mode ?? 'picture') === 'picture' || (mode === 'map' && this.mode === 'present')) ? r : null;
   }
-  /** A galaxy map seen as its render or in three dimensions (D434). */
-  setGalaxyMode(spaceId: string, mode: 'picture' | '3d', fresh = false): void {
+  /** A galaxy map seen as its render, in three dimensions (D434) or as its 2D map (D3041). */
+  setGalaxyMode(spaceId: string, mode: 'picture' | '3d' | 'map', fresh = false): void {
     this.galaxyModes.set(spaceId, mode);
     if (fresh) this.cameras.set(`${spaceId}#picture`, pictureCamera());
     this.notifyLive();
@@ -1095,6 +1104,7 @@ export class AppStore {
   /** (D518, timeline-13) The Timeline's small map has a place and zoom of its own: moving it leaves History's map alone. */
   cameraKey(): string {
     if (this.galaxyPicture()) return `${this.spaceId}#picture`;
+    if (this.galaxyMap()) return `${this.spaceId}#${this.atEvents() ? 'mappreview' : 'map'}`;
     // (D5000) The solar system side by side is another picture than its orbits: a place and zoom of its own.
     const row = this.seesRow() ? 'row' : '';
     return this.atEvents() ? `${this.spaceId}#${row}preview` : row ? `${this.spaceId}#${row}` : this.spaceId;
@@ -1546,14 +1556,14 @@ export class AppStore {
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
-        const space = typeof k === 'string' ? w.get('map_space', k.replace(/#(picture|preview|row|rowpreview)$/, '')) : undefined;
+        const space = typeof k === 'string' ? w.get('map_space', k.replace(/#(picture|preview|row|rowpreview|map|mappreview)$/, '')) : undefined;
         // (A star map's camera looks down at its plane, D452 on; a flat map's is in plan; a round map's has a projection.)
         const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n))
           && (isStarMap(space) ? c.projection === 'starPlane' : c.projection === 'flat' || PROJECTIONS.some((p) => p.id === c.projection));
         // (A galaxy's render has a camera of its own, D434: `<map>#picture`.)
         if (ok && space) this.cameras.set(k, c);
       }
-      if (Array.isArray(v.galaxyModes)) for (const e of v.galaxyModes) if (Array.isArray(e) && typeof e[0] === 'string' && (e[1] === 'picture' || e[1] === '3d') && w.get('map_space', e[0])) this.galaxyModes.set(e[0], e[1]);
+      if (Array.isArray(v.galaxyModes)) for (const e of v.galaxyModes) if (Array.isArray(e) && typeof e[0] === 'string' && (e[1] === 'picture' || e[1] === '3d' || e[1] === 'map') && w.get('map_space', e[0])) this.galaxyModes.set(e[0], e[1]);
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
       if (v.storyBy === 'date') this.storyBy = 'date';
       if (v.castBy === 'date' || v.castBy === 'name') this.castBy = v.castBy;
@@ -2222,7 +2232,7 @@ export class AppStore {
   /** The view a map of space opens with, all of it in sight; (D3015) a galaxy of the new look a little nearer, as the map's panel (or a shot's frame) allows. */
   spaceHome(id = this.spaceId, [w, h] = this.mapSize): Camera {
     const st = this.seenSpace(this.world?.get('map_space', id));
-    return spaceCamera(st?.look?.chart ? 0 : galaxyOpens(st?.galaxy, w, h));
+    return spaceCamera(st?.look?.chart || this.galaxyMap(id) ? 0 : galaxyOpens(st?.galaxy, w, h));
   }
   setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
   /** (D7010) The view put on something elsewhere, at once: where nothing of the picture before can be carried there, it is drawn finely straight away (MapView). */

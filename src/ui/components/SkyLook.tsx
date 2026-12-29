@@ -102,7 +102,7 @@ export function SkyLookDialog({ inPanel, part }: { inPanel?: boolean; part?: str
   const save = (next: SkyLook, label?: string) => s.execute((w) => cmd.setSkyLook(w, space.id, next, label));
   const set = (patch: Partial<SkyLook>) => save({ ...look, ...patch });
   // (A preset of a look keeps the map flat or not as it is; a chart's preset makes it a chart.)
-  const preset = (id: string) => { const p = presetLook(id); save({ ...p, chart: p.chart || look.chart }, `Stars: ${SKY_PRESETS.find((x) => x.id === id)?.name ?? id}`); };
+  const preset = (id: string) => { const p = presetLook(id); save({ ...p, chart: p.chart || look.chart, ...(look.galaxyMap ? { galaxyMap: look.galaxyMap } : {}) }, `Stars: ${SKY_PRESETS.find((x) => x.id === id)?.name ?? id}`); };
   // (space-63, D545) "Back to …" only once something was changed since the look was picked.
   const base = SKY_PRESETS.some((p) => p.id === look.preset) ? presetLook(look.preset) : null;
   const changedFromPreset = !base ? look.preset !== 'natural' : (Object.keys(base) as Array<keyof SkyLook>).some((k) => k !== 'chart' && k !== 'preset' && JSON.stringify(base[k]) !== JSON.stringify(look[k]));

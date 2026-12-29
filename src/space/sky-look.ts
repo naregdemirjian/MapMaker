@@ -79,6 +79,8 @@ export interface SkyLook {
   galaxySystems: 'all' | 'held' | 'none';
   /** The Sun seen as a star (D217): a blazing point of light with rays, as a telescope sees it from far off, not a disc. */
   sunAsStar: boolean;
+  /** (D3041) Its 2D map's design (galaxy-map-designs.ts). Kept only once one was chosen: a map without it is written as it always was, and shows the first. */
+  galaxyMap?: { design: string };
 }
 
 export const DEFAULT_SKY: SkyLook = {
@@ -170,7 +172,12 @@ export function skyLookOf(o: unknown): SkyLook {
     realmFill: num(x.realmFill, 0, 1, d.realmFill), realmBorder: num(x.realmBorder, 0, 8, d.realmBorder), realmGlow: num(x.realmGlow, 0, 2, d.realmGlow),
     galaxyMarks: pick(x.galaxyMarks, ['atlas', 'stars'] as const, d.galaxyMarks), galaxyGrid: pick(x.galaxyGrid, ['atlas', 'rings', 'none'] as const, d.galaxyGrid),
     galaxySystems: pick(x.galaxySystems, ['all', 'held', 'none'] as const, d.galaxySystems),
+    ...galaxyMapOf(x.galaxyMap),
   };
+}
+/** (D3041) The 2D map's design as kept: one this version does not know stays kept, too. */
+function galaxyMapOf(o: unknown): Pick<SkyLook, 'galaxyMap'> {
+  const d = (o as { design?: unknown } | null | undefined)?.design; return typeof d === 'string' && /^[a-z0-9-]{1,40}$/.test(d) ? { galaxyMap: { design: d } } : {};
 }
 
 /** A preset's whole look. */

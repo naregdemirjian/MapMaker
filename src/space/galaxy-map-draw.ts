@@ -20,8 +20,8 @@ export interface MapContent {
   title: string; date: string;
 }
 export interface MapPower { id: string; name: string; colour: Rgb; held: number; capital: number }
-/** The ground as the card drew it, laid under everything; what is chosen; how large all signs and letters are (1: as on a screen); what the sheet's frame leaves free for what lies over the map there. */
-export interface MapDrawn { ground: CanvasImageSource | null; selected: number | null; size?: number; few?: boolean; clear?: { left: number; top: number; right: number; bottom: number } }
+/** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the greatest names alone and no sheet. */
+export interface MapDrawn { selected: number | null; size?: number; few?: boolean }
 
 /** The powers that hold anything, the greatest first; the capital: the system each has held longest (of several from one date, the first it was given). */
 export function powersOf(holdings: ReadonlyMap<number, Holding>): MapPower[] {
@@ -77,13 +77,13 @@ export class GalaxyMapPainter {
   private ids = new WeakMap<object, number>(); private count = 0;
   private id(o: object | null): number { if (!o) return 0; let n = this.ids.get(o); if (!n) this.ids.set(o, n = ++this.count); return n; }
 
+  /** Draws all that stands on the map, over its ground. */
   draw(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, view: SpaceView, design: MapDesign, c: MapContent, o: MapDrawn): void {
     const k = o.size ?? 1, S = view.scale, turn = (view.camera.rotation * Math.PI) / 180, cos = Math.cos(turn), sin = Math.sin(turn), W = view.width, H = view.height, [mx, my] = view.project([0, 0, 0])!;
     const px = (x: number, y: number): [number, number] => [mx + S * (x * cos + y * sin), my + S * (x * sin - y * cos)];
     // How much nearer than the whole galaxy it is seen (0: all of it): dots and signs grow a little with it.
     const nearer = Math.log2((S * c.radius) / (0.46 * 1118 * k)), grow = 1 + 0.2 * clamp(nearer, 0, 5);
-    ctx.save(); ctx.fillStyle = css(design.sky); ctx.fillRect(0, 0, W, H); if (o.ground) ctx.drawImage(o.ground, 0, 0, W, H);
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     const powers = this.lastPowers = powersOf(c.holdings), byId = new Map(powers.map((p) => [p.id, p])), capitals = new Set(powers.map((p) => p.capital));
 
     this.rings(ctx, design, c.radius, S, turn, [mx, my], [W, H], k);
