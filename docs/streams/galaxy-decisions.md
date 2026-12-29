@@ -3,6 +3,27 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3040 (29 December 2026): 2D galaxy maps are planned: a third view of the same galaxy map, eight designs sketched
+
+**Why.** The user, 29 December: "Ok now it's time for us to work on 2d galaxy maps ... more of just a 2d real 'map' like kind of view to it, instead of directly looking at a 3d object. So first, lets plan this out, how it will work, how borders and everything like that would work on this and routes. Check out the star maps one ... But most importantly: is how the actual galaxy would look. Come up with several different possible designs."
+
+**What.** A plan and sketches only; nothing is built. `docs/research/galaxy-map-2d/PLAN.md`, four sheets beside it, the scripts in `trial/`.
+
+- **A view, not a new kind of map**: *Map* beside 3D and Picture under View; the same powers, held systems, lanes and dates (D438).
+- **Not the star maps' screen made huge**: it ends at 200 light-years by its geometry (a piece of a sphere, 1,000 light-years a unit) and hangs on star rows; a galaxy's systems are made from settings and numbered. Borrowed instead: the star maps' border engine (one pure routine, no star limit, only its limits in light-years), their moving borders, their idea that a template is a different drawing. What their files need (a scale) is asked through the control room.
+- **Eight designs of the galaxy itself**, each drawn from the galaxy's own layers (star density, dust, young stars, glowing clouds, the arms' lines): Photograph (today's flat chart), Luminous, Atlas, Relief, Antique chart, Command table, Route diagram, Schematic.
+- **Borders**: by reach as on star maps, by whole sectors, by brush and drawn areas; the star maps' standings; through time.
+- **Routes**: many stops, kinds, names, dates, laid through the systems on the way so that they run along the arms.
+- **Steps** G1 to G6 in the plan.
+
+**Read from the code** (two readings, 29 December): the facts above; View on a galaxy offers 3D and Picture only, the flat chart lies three steps down in Looks, and pictures sent out follow that setting, not View (a fault of today). **Measured** by a made-up run of the border engine, not in the app: 2,000 systems 0.6 s, 5,000 systems 1.6 s, uncached.
+
+**Tried in the sketches, weak.** A dial "following the arms" (reach farther in dense space): it changes little, because the systems already lie along the arms. Close in, under some 10,000 light-years across, the galaxy's layers have no finer detail: there a star map takes over by a link.
+
+**The sketches** are by hand-written scripts from the app's own Milky Way (its picture from above, its arm lines, names and 600 systems); the powers and lanes are invented examples. They are not the app's drawing.
+
+**Waits for the user**: which designs to build, and which two first (recommended: Luminous and Atlas).
+
 ## D3039 (28 December 2026): no hard white flecks in thick dust: a gap seen aslant closes, the more, the more dust lies on the way
 
 **Why.** Seen while judging the moving view on GitHub's Mac (the user's wish of 28 December: the look above all, D3034): in the *finished* picture hard-edged white flecks, dotted white lines and squiggles stood in thick dust, seen from 10 to 50 degrees over the disc; plainest at 28, as a new map opens. So before step 9 too.

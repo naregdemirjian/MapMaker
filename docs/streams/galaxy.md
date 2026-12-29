@@ -6,6 +6,8 @@ Branch `claude/galaxy` · decisions in `docs/streams/galaxy-decisions.md`, D3000
 
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
+- **2D galaxy maps (the user, 29 December; D3040)**: planned, nothing built. A third view *Map* of the same galaxy map; eight designs of the galaxy sketched; borders by reach, sectors and brush through the star maps' border engine; routes with stops. The plan, its sheets and scripts: `docs/research/galaxy-map-2d/`. **Waits for the user**: which designs to build, and which two first. Then step G1 as a sub-session; what the star maps' files need (a scale for the border engine's limits) goes through the control room.
+
 - **What it is about**: the look of all galaxies is made anew (the user's wish below). The study is closed (seven rounds; its page-by-page history: `docs/research/galaxy-look/ROUNDS.md`); the plan the building goes by is
   `docs/research/galaxy-look/PLAN.md` (D3008), nine steps, one sub-session each. **Every galaxy made from now on has it ("look 6")**: new maps of the Milky Way since 24 December, the studio's and *Make one now*'s since 26 December (D3029). Every map made before keeps the look it had (`draws6` in `src/space/galaxy6-view-on.ts` says who has which; "The switch", below).
 - **Decided by the user (22 December)**: the default Milky Way gets layout (b), two great arms from the bar, the Sun in a gap.
