@@ -105,7 +105,7 @@ function namedBy(world: World, given: readonly EffectRow[]): string[] {
   for (const f of effects) {
     const i = parseJSON<Record<string, unknown>>(f.intent, {}) ?? {};
     if (i.op === 'shift') continue;
-    add(i.to); add(i.from); add(i.entity);
+    add(i.to); add(i.from); add(i.entity); add(i.owner); add(i.rival); add(i.sphere);
     if (f.kind === 'relate' && typeof i.relation === 'string') { const r = world.get('relation', i.relation); if (r) { add(r.a); add(r.b); } }
     if (f.kind === 'shape' && typeof i.feature === 'string') add(world.get('feature', i.feature)?.entity_id);
     const res = parseJSON<{ set?: unknown }>(f.resolution, {})?.set;

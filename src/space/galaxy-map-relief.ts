@@ -3,7 +3,8 @@
 // light falls from the upper left.
 import { blend, CORMORANT, glsl, type MapDesign, type Rgb } from './galaxy-map-design.ts';
 import type { MadeStep } from './galaxy-map-ground.ts';
-import { css, laying, scaleLength, type SheetMaker, WITHIN } from './galaxy-map-sheet.ts';
+import { signIn, type SignLook, stroke, ticks } from './galaxy-map-lines.ts';
+import { css, laying, scaleLength, type SheetMaker, SIGNS, WITHIN } from './galaxy-map-sheet.ts';
 
 /** The land's shape, worked out once for a galaxy: how dense its stars are, as a height; how it slopes (a height by a thousand light-years); its hollows. */
 export const LAND: readonly MadeStep[] = [
@@ -48,7 +49,7 @@ export const LAND: readonly MadeStep[] = [
 /** The land's colours by how high it lies over the shore: from where to where each comes in. */
 const TINTS: ReadonlyArray<readonly [number, number, Rgb]> = [[0, 0, [134, 165, 138]], [0, 0.18, [164, 186, 146]], [0.14, 0.4, [205, 209, 161]], [0.36, 0.66, [228, 209, 160]], [0.62, 1.0, [207, 173, 128]], [0.98, 1.36, [226, 207, 186]], [1.3, 1.72, [253, 251, 247]]];
 
-const DEEP: Rgb = [27, 49, 70], IVORY: Rgb = [250, 244, 226];
+const DEEP: Rgb = [27, 49, 70], IVORY: Rgb = [250, 244, 226], FRONT: Rgb = [164, 20, 14], DARK: Rgb = [46, 34, 24];
 /** Its frame: a narrow margin of deep sea with a fine double line, the title, what its heights mean, the scale. */
 const sheet: SheetMaker = (ctx, _, said, box) => {
   const { x, y, w, h, size: k } = box, on = laying(ctx, box, CORMORANT, 15), { f, font, spaced, wide, short } = on, room = f + (WITHIN + 5) * k, pad = 14 * k, foot = y + h - room;
@@ -59,10 +60,11 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
     plate(l, t, bw, bh, () => { ctx.textAlign = 'left'; ctx.font = big; spaced(3); ctx.fillText(title, l + pad, t + (under ? 22 : 21) * k); spaced(0); ctx.font = small; ctx.fillText(under, l + pad, t + 43 * k); });
   }
   const words = font(600, 14, true);
-  if (said.has !== null && w >= 700 * k && h >= 420 * k) {
-    const dust = !said.has || said.has.includes('dust'), long = 190 * k, bw = long + 2 * pad, bh = (dust ? 64 : 46) * k, l = x + room, t = foot - (box.free?.left ?? 0) - bh, top = TINTS[TINTS.length - 1][1];
+  if ((said.has !== null || said.signs?.length) && w >= 700 * k && h >= 420 * k) {
+    const heights = said.has !== null, dust = heights && (!said.has || said.has.includes('dust')), long = 190 * k, signs = said.signs ?? [], row = 20 * k, land = heights ? (dust ? 64 : 46) * k : 8 * k, bw = long + 2 * pad, bh = land + (signs.length ? signs.length * row + 6 * k : 0), l = x + room, t = foot - (box.free?.left ?? 0) - bh, top = TINTS[TINTS.length - 1][1];
     plate(l, t, bw, bh, () => {
-      ctx.font = words; ctx.textAlign = 'left'; ctx.fillText('Few stars', l + pad, t + 15 * k); ctx.textAlign = 'right'; ctx.fillText('Many', l + pad + long, t + 15 * k); if (dust) { ctx.textAlign = 'left'; ctx.fillText('Dust lies in the valleys', l + pad, t + 50 * k); }
+      ctx.font = words; ctx.textAlign = 'left'; signs.forEach((q, i) => { const at = t + land + (i + 0.5) * row; ctx.save(); ctx.translate(l + pad, at - 5.5 * k); signIn(ctx, SIGN_LOOK, RELIEF.between, q, 30 * k, 11 * k, k); ctx.restore(); ctx.fillStyle = css(IVORY); ctx.fillText(SIGNS[q], l + pad + 40 * k, at); }); if (!heights) return;
+      ctx.fillText('Few stars', l + pad, t + 15 * k); ctx.textAlign = 'right'; ctx.fillText('Many', l + pad + long, t + 15 * k); if (dust) { ctx.textAlign = 'left'; ctx.fillText('Dust lies in the valleys', l + pad, t + 50 * k); }
       const g = ctx.createLinearGradient(l + pad, 0, l + pad + long, 0); for (const [, to, c] of TINTS) g.addColorStop(to / top, css(c)); ctx.fillStyle = g; ctx.fillRect(l + pad, t + 26 * k, long, 9 * k); ctx.strokeStyle = css(IVORY, 0.7); ctx.lineWidth = 0.8 * k; ctx.strokeRect(l + pad, t + 26 * k, long, 9 * k);
     });
   }
@@ -74,6 +76,7 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
   return on.done();
 };
 
+const SIGN_LOOK: SignLook = { own: [196, 168, 122], other: [104, 62, 44], ground: 0.9, rim: { colour: [250, 244, 226], width: 1 }, lines: [4.6, 1.5, 0.95], stripes: [8, 0.75], dots: [5.6, 0.95, 1], sphere: 0.45, zone: { colour: IVORY, alpha: 0.9, mark: DARK }, allied: { colour: [255, 252, 240], width: 2.4 }, land: [206, 180, 134] };
 export const RELIEF: MapDesign = {
   id: 'relief', name: 'Relief', hint: 'The stars as a land: arms as mountain ranges, the emptiness as the sea.', paper: true, sky: [31, 56, 79],
   ground: {
@@ -97,8 +100,24 @@ export const RELIEF: MapDesign = {
   w += rgb(26.0, 30.0, 30.0) * max(max(line(deep, 1.55, gd, 0.8), line(deep, 2.15, gd, 0.8)), max(line(deep, 2.85, gd, 0.8), max(line(deep, 3.7, gd, 0.8), line(deep, 4.8, gd, 0.8))));
   l = mix(w, l, past(h, shore, g)); return mix(l, rgb(36.0, 52.0, 66.0), 0.85 * line(h, shore, g, 1.2));`,
     power: [{ times: true, lay: `
-  float in_ = within(p), band = in_ * (1.0 - smoothstep(6.0, 15.0, p)); vec3 m = mix(vec3(1.0), 0.72 * own + 0.28, 0.85 * band); return vec4(m * in_, in_);` }, { lay: `
-  float edge = line(p, 0.9, 1.9); return vec4(own * 0.42 * edge, edge);` }],
+  float in_ = within(p), band = in_ * (1.0 - smoothstep(6.0, 15.0, p)) * mix(0.3, 1.0, alone); vec3 m = mix(vec3(1.0), 0.72 * own + 0.28, 0.85 * band); return vec4(m * in_, in_);` }, { lay: `
+  float edge = line(p, mix(0.5, 0.9, alone), mix(1.0, 1.9, alone)) * mix(0.55, 1.0, alone); return vec4(own * 0.42 * edge, edge);` }],
+    parts: `
+  float in_ = within(min(p - 2.6, q)), rim = min(p, q); vec3 dark = other * 0.46, ivory = rgb(250.0, 244.0, 226.0);
+  // occupied: level lines and a ribbon along the line it is held to; disputed: a ribbon and stripes of both colours; a sphere: a dotted ribbon; a neutral zone: a pale strip, dotted; allies: a cased pale line round them all
+  if (kind == OCCUPIED) return over(ink(mix(other, vec3(1.0), 0.15), in_ * (0.16 + 0.40 * (1.0 - smoothstep(5.0, 13.0, q)))), ink(dark, max(0.88 * in_ * hatch(vec2(0.0, 1.0), 6.5, 1.8), line(q, 0.0, 2.0) * within(p))));
+  if (kind == DISPUTED) { float b = bands(OTHER_SLANT, 21.0); return over(ink(mix(mix(own, ivory, 0.25), other, b), in_ * (0.46 + 0.30 * (1.0 - smoothstep(6.0, 15.0, rim)))), ink(mix(own, other, 0.5) * 0.45, 0.8 * line(q, 0.0, 1.1) * within(p))); }
+  if (kind == SPHERE) return over(ink(mix(other, ivory, 0.25), in_ * (0.17 + 0.20 * (1.0 - smoothstep(8.0, 22.0, rim)))), ink(dark, 0.9 * in_ * dots(9.0, 1.2)));
+  if (kind == NEUTRAL) { in_ = within(q); return over(ink(ivory, 0.66 * in_), ink(rgb(70.0, 54.0, 40.0), max(0.9 * in_ * dots(6.0, 0.95), line(q, 0.4, 1.1)))); }
+  return over(ink(rgb(46.0, 34.0, 24.0), line(p, -2.6, 4.6)), ink(ivory, line(p, -2.6, 2.2)));`,
+  },
+  between: {
+    // a front as a line of trenches, short strokes to both sides; a border closed by crosses, as old sheets mark it; an open one in dashes and points
+    war: (o) => { stroke(o, IVORY, 0.8, 6); stroke(o, FRONT, 1, 3); ticks(o, 9.5, [[-2.2, 0, -2.2, 6.6], [2.2, 0, 2.2, -6.6]], FRONT, 1, 1.9); },
+    closed: (o) => { stroke(o, IVORY, 0.75, 4.8); stroke(o, DARK, 1, 1.5); ticks(o, 13, [[0, -4.6, 0, 4.6], [-3.4, 0, 3.4, 0]], DARK, 1, 2.6); },
+    open: (o) => { stroke(o, IVORY, 0.7, 3.8); stroke(o, DARK, 1, 1.7, [8, 4, 1.8, 4]); }, sphere: (o) => { stroke(o, blend(o.own, [0, 0, 0], 0.5), 1, 1.8, [7, 4]); },
+    zone: { family: CORMORANT, weight: 700, italic: true, size: 16, track: 0.1, colour: DARK, alpha: 1, halo: { colour: IVORY, alpha: 0.95, width: 3.8 } },
+    sign: (ctx, kind, w, h, k) => signIn(ctx, SIGN_LOOK, RELIEF.between, kind, w, h, k),
   },
   rings: { colour: [255, 255, 250], faint: 0.16, strong: 0.36, width: 0.9, spokes: 0.22 },
   lanes: { colour: (own) => (own ? blend(own, [150, 30, 22], 0.6) : [168, 38, 28]), strokes: [{ width: 4.2, alpha: 0.85, colour: [255, 250, 238] }, { width: 1.9, alpha: 1 }] },

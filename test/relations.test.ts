@@ -57,7 +57,7 @@ test('a war: begins, ends, begins again; the same relationship either way round;
   assert.throws(() => cmd.relate(s.world, { kind: 'nonsense' as never, a: s.a, b: s.b, mode: { kind: 'change', t: Y(1) } }), /what kind/);
   assert.throws(() => cmd.endRelation(s.world, { relation: part, mode: { kind: 'correct', t: NEG_INF } }), /delete it/);
   assert.deepEqual(s.engine.conflicts, []);
-  assert.equal(RELATION_KINDS.length, 8);
+  assert.equal(RELATION_KINDS.length, 11);
 });
 
 test('relationships in events: begun and ended by them, moved with them, undone, reloaded, switched by alternative versions', () => {

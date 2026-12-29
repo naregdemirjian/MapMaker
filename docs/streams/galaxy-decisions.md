@@ -3,6 +3,33 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3055 (29 December 2026): what is between two powers, drawn where their grounds meet (G3a)
+
+**Why.** The brief's third part: a front, allies, a neutral zone, a closed or an open border.
+
+**What.** War and alliance were there (the relationships, D72). Added to them, where they are kept and set (a power's panel, "Relationships"): **a neutral zone, a closed border, an open border**, begun and ended by a date or an event as a war is. They go for any two countries; only a galaxy's 2D map draws them, and their hints say so. Kept in the same rows, so an older version reads the project and shows the bare word (neutral, closed, open). No new format number.
+
+**On the map** (`galaxy-map-parts.ts`, made beside the page with the borders):
+
+- *At war*: a front between what each of the two **holds**: round an occupied stretch, not along the border it was taken over. Of a war, a zone, a closed and an open border the first is drawn.
+- *Allied*: one line round them and the gap between them; their border between them is drawn weak. All that are allied with each other are one; an ally's ally is not.
+- *A neutral zone*: a strip as wide as one system reaches (set for the whole map or for two powers under "Borders", where a zone is), taken from both sides alike, as on the star maps: a system close to the border may stand in it. Its name stands in it where it has room.
+- *A closed border*: bars or ticks across; *an open one*: the two grounds' borders are weak towards each other.
+
+**Tried and mended.** Fronts first ran on past the corner of a ground, where the gap widens: they end where it begins to.
+
+## D3054 (29 December 2026): a system can be occupied, disputed or in a sphere of influence (G3a)
+
+**Why.** The brief's second part. "Held" alone cannot tell of a war.
+
+**What.** The Star systems tool and a system's panel have "As" beside the power: Held, Occupied, Disputed, Sphere of influence. *Occupied*: the power holds it now and it stays its owner's. *Disputed*: the power claims it, its holder stays. *Sphere of influence*: it leans to the power, whoever holds it or nobody. A stretch is given in one step; those of it that cannot be so are left (a free system has no owner to be occupied from), and where none can the software says why.
+
+**Kept** on what holdings are kept on, dated and undone as they are, with one word more in the same record (`owner`, `rival` or `sphere`; `space/system-standing.ts`). A map without it reads as before; an older version reads the holder and passes over the word. **No new format number.** `entity` is always who holds the system now: so the 3D and the Picture show an occupied system as its occupier's, as the brief asks. A power that is deleted takes its claims with it; what it occupied goes back to its owner.
+
+**On the map** an occupied stretch stays in its owner's ground and border, marked with the occupier's colour, its systems' dots in it too; the numbers of a key count who holds now. A sphere among free systems is the ground the power would have more if they were its own.
+
+**All eight designs draw each in their own hand.** One sense runs through them, so that what was learnt on one is read on the next: thin lines are an occupied stretch, broad stripes in both colours a disputed one, dots with a broken outline a sphere. Colours, weights, edges and what a zone is filled with are each design's own, and so is every line between two powers: a front is a glowing line with sparks (Luminous), teeth (Atlas), a white-edged line with diamonds (Photograph), a line of trenches (Relief), red strokes with crossed swords (Antique chart), chevrons on an alarm line (Command table), a zigzag (Route diagram), large teeth (Schematic). Written as one small paint per design for the graphics card (`GroundPaint.parts`) and one hand for its lines (`MapDesign.between`, `galaxy-map-lines.ts`). All of it stands still on the galaxy, and more of it comes in between as it is brought nearer. The keys of the five designs that have one name what is on the map and only that, each with a sample drawn as the map draws it.
+
 ## D3053 (29 December 2026): the borders of a galaxy's 2D map are shaped by the user (G3a)
 
 **Why.** The brief's first part: the star maps let one shape a border, the galaxy's map did not.

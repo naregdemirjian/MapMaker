@@ -4,6 +4,8 @@
 //   npm run build && node docs/research/galaxy-map-2d/kit/look.mjs <folder> '<what, as JSON>'
 //   { "designs": ["relief"], "galaxies": ["milky", "ngc1300", "smooth"], "spans": [0, 52000, 15000], "at": { "15000": [21000, 9000] } }
 //     a picture of each in the folder, milky-relief-home.png and so on (spans: light-years across, 0 the home view; at: where its middle is)
+//   { "date": "stands" } (G3a): with systems occupied, disputed and in a sphere of influence, a war, allies, a neutral zone, a
+//     closed and an open border ("later": ten years on, when some have changed hands; "plain", or nothing: with none of it)
 //   { "speed": true, "designs": ["relief"], "spans": [0, 52000] }
 //     pictures a second instead, while the map is dragged, brought nearer and turned, as on a computer without a graphics card
 import { spawn } from 'node:child_process';
@@ -40,6 +42,20 @@ async function open() {
 }
 /** All that was changed is on the disk (a browser closed before that would leave the project without its last lanes). */
 const saved = () => page.evaluate(async () => { await window.__mapmaker.store.flush(); });
+/** What is between a galaxy's powers and what its systems are beside held (D3054, D3055), as the scene has it, from a date on, and what changes hands later: on the first of January 2000 there is none of it. (Relations are the project's, not one map's: those of one galaxy are there at a time.) */
+const WHEN = { plain: '2000-01-01', stands: '2000-06-01', later: '2010-06-01' }, dayOf = (d) => Math.round(Date.parse(d) / 86400000);
+async function told(g) {
+  await page.evaluate(({ q, from, later }) => {
+    const m = window.__mapmaker, s = m.store, c = m.bench.commands, spaceId = s.world.all('map_space').find((x) => x.name === q.name).id, who = (n) => s.world.all('entity').find((e) => e.name === n).id, mode = (day) => ({ kind: 'change', t: { day, ms: 0 } });
+    if (s.world.all('relation').length) s.execute((w) => c.deleteRelations(w, s.world.all('relation').map((r) => r.id))); for (const [kind, a, b] of q.relations ?? []) s.execute((w) => c.relate(w, { kind, a: who(a), b: who(b), mode: mode(from) }));
+    if (s.world.all('effect').some((f) => f.kind === 'system' && f.space_id === spaceId && f.at_day !== null && f.at_day >= from)) return;
+    const give = (l, day) => { for (const { as, power, stars } of l) { const holds = new Map(s.engine.systemsAt(spaceId, { day, ms: 0 })), id = who(power); s.execute((w) => c.holdStars(w, { spaceId, stars, entity: as ? '' : id, mode: mode(day), ...(as ? { each: new Map(stars.map((x) => [x, as === 'occupied' ? { entity: id, standing: { kind: as, other: holds.get(x) } } : { entity: holds.get(x) ?? '', standing: { kind: as, other: id } }])) } : {}) })); } };
+    give(q.stands ?? [], from); if (q.later) give(q.later.gives, later);
+  }, { q: scene[g], from: dayOf(WHEN.stands), later: dayOf(scene[g].later?.date ?? WHEN.later) });
+  await saved();
+}
+/** The date seen. */
+const date = (day) => page.evaluate((day) => window.__mapmaker.store.setTime({ day, ms: 0 }), day);
 /** A galaxy's map in a design, its canvas as large as asked for. */
 async function show(name, design) {
   await page.evaluate(({ name, design }) => {
@@ -69,8 +85,8 @@ const pace = (kind) => page.evaluate(async ({ kind, W, H }) => {
 
 try {
   await open();
-  for (const g of ask.galaxies ?? ['milky']) for (const d of ask.designs ?? DESIGNS.map((x) => x.id)) {
-    await show(scene[g].name, d);
+  for (const g of ask.galaxies ?? ['milky']) for (const [i, d] of (ask.designs ?? DESIGNS.map((x) => x.id)).entries()) {
+    if (!i && ask.date && ask.date !== 'plain') await told(g); await show(scene[g].name, d); if (!i) await date(dayOf(WHEN[ask.date ?? 'plain']));
     for (const span of ask.spans ?? [0]) {
       const name = `${g}-${d}-${span || 'home'}`; if (ask.speed && span) { await look(0); await page.waitForTimeout(3000); } await look(span, ask.at?.[span] ?? [0, 0]);          // (come from the whole galaxy, as one does)
       if (ask.speed) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { row.push(`${kind} ${(await pace(kind)).toFixed(1)}`); await page.waitForTimeout(2000); } console.log(`${name}: ${row.join(', ')} pictures a second`); continue; }

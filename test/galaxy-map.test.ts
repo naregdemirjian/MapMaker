@@ -342,8 +342,8 @@ test('what a galaxy has of its own: a middle of old stars, dust; faint wisps are
 test('the table of designs: each its own name, and a paint the card can be asked for', () => {
   assert.deepEqual(DESIGNS.map((d) => d.id), ['luminous', 'atlas', 'photograph', 'relief', 'antique', 'command', 'route', 'schematic']); assert.equal(new Set(DESIGNS.map((d) => d.name)).size, DESIGNS.length);
   for (const d of DESIGNS) {
-    assert.match(d.id, /^[a-z0-9-]{1,40}$/); assert.equal(!d.ground, !!d.flat, `${d.name}: drawn by the card or as flat shapes`); assert.equal(!!d.sheet, !['luminous', 'photograph'].includes(d.id)); if (!d.ground) continue;
-    assert.match(d.ground.galaxy, /return /); assert.ok(d.ground.power.length > 0 && d.ground.power.every((p) => /return /.test(p.lay))); assert.equal(!!d.sheetOf, !!d.ground.clear, `${d.name}: a ground that is seen through has a paper beneath it`);
+    assert.match(d.id, /^[a-z0-9-]{1,40}$/); assert.equal(d.ground.galaxy === undefined, !!d.flat, `${d.name}: its galaxy drawn by the card or as flat shapes`); assert.equal(!!d.sheet, !['luminous', 'photograph'].includes(d.id));
+    if (!d.flat) assert.match(d.ground.galaxy!, /return /); assert.ok(d.ground.power.length > 0 && d.ground.power.every((p) => /return /.test(p.lay))); assert.equal(!!d.sheetOf, !!d.ground.clear, `${d.name}: a ground that is seen through has a paper beneath it`);
     // (what is worked out once for a galaxy: a step looks at those before it alone, and a smoothed one is not the first)
     d.ground.made?.forEach((s, i) => { if ('blur' in s) { assert.ok(i > 0 && s.blur > 0); return; } assert.match(s.make, /return /); for (const m of s.make.matchAll(/\bu?[sS]tep(\d+)\b/g)) assert.ok(Number(m[1]) < i, `${d.name}: step ${i} looks at step ${m[1]}`); });
   }

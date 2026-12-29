@@ -1,13 +1,15 @@
 // The powers' grounds on a galaxy's 2D map as the map needs them (D3042, D3053): made beside the page (galaxy-map-borders.ts, by a
 // worker) for who holds what, and kept, so that the date can go to and fro. While they are made, those before are seen.
 import type { StarCatalogue } from './catalogue.ts';
-import { type GroundsAsked, groundsKey, type HeldSystem, type MapGrounds } from './galaxy-map-borders.ts';
+import { type GroundsAsked, groundsKey, type HeldSystem, type LeaningSystem, type MapGrounds } from './galaxy-map-borders.ts';
 import type { MapContent } from './galaxy-map-draw.ts';
+import type { Tie } from './galaxy-map-parts.ts';
 import type { MapBorders } from './galaxy-map-settings.ts';
 import { askMapGrounds } from './galaxy6-view-work.ts';
+import type { Held } from './system-standing.ts';
 
-/** What a map's borders hang on beside who holds what: how they are shaped (galaxy-map-settings.ts). */
-export interface MapMore { set?: MapBorders }
+/** What a map's borders hang on beside who holds what: how they are shaped (galaxy-map-settings.ts); what systems are beside "held", and what is between two powers (system-standing.ts). */
+export interface MapMore { set?: MapBorders; stands?: ReadonlyMap<number, Held>; ties?: readonly Tie[] }
 
 /** Of how many states of who holds what they are kept. */
 const KEPT = 16;
@@ -21,16 +23,20 @@ export function onStates(f: () => void): void { told = f; }
 /** (D3053) A control of the borders is being dragged: quick, coarser borders follow it; let go, they are made as fine as they are. */
 export function bordersInHand(on: boolean): void { if (on === inHand) return; inHand = on; if (!on) told(); }
 
+/** What a system is beside held, as the borders have it. */
+const said = (h: Held | undefined): Pick<HeldSystem, 'by' | 'rival' | 'sphere'> => (!h?.standing ? {} : h.standing.kind === 'occupied' ? { by: h.entity } : { [h.standing.kind === 'disputed' ? 'rival' : 'sphere']: h.standing.other });
+
 /** The powers' grounds for who holds what now; while they are made, those before (null: none yet, or nobody holds anything). One state is made at a time, and after it the newest asked for. */
-export function groundsNow(cat: StarCatalogue, reach: number, holdings: MapContent['holdings'], { set }: MapMore = {}): MapGrounds | null {
-  const held: HeldSystem[] = []; for (const [star, h] of holdings) { const s = h.owner ? cat.byId.get(star) : undefined; if (s) held.push({ id: String(star), x: s.x, y: s.y, power: h.owner }); }
-  if (!held.length) { shown.delete(cat); next = null; return null; }
-  const more: GroundsAsked = set ? { set } : {}, fine = groundsKey(String(idOf(cat)), held, reach, more), had = kept.get(fine);
+export function groundsNow(cat: StarCatalogue, reach: number, holdings: MapContent['holdings'], { set, stands, ties }: MapMore = {}): MapGrounds | null {
+  const held: HeldSystem[] = [], leans: LeaningSystem[] = [], there = new Set<string>(); for (const [star, h] of holdings) { const s = h.owner ? cat.byId.get(star) : undefined; if (s) { held.push({ id: String(star), x: s.x, y: s.y, power: h.owner, ...said(stands?.get(star)) }); there.add(h.owner); } }
+  for (const [star, h] of stands ?? []) { const s = cat.byId.get(star); if (!s) continue; if (h.entity) there.add(h.entity); else if (h.standing?.kind === 'sphere') leans.push({ id: String(star), x: s.x, y: s.y, sphere: h.standing.other }); }
+  if (!held.length && !leans.length) { shown.delete(cat); next = null; return null; }
+  const between = ties?.filter((t) => there.has(t.a) && there.has(t.b)), more: GroundsAsked = { ...(set ? { set } : {}), ...(between?.length ? { ties: between } : {}), ...(leans.length ? { leans } : {}) }, fine = groundsKey(String(idOf(cat)), held, reach, more), had = kept.get(fine);
   if (had) { next = null; kept.delete(fine); kept.set(fine, had); shown.set(cat, had); return had; }
   const coarse = inHand, key = coarse ? groundsKey(String(idOf(cat)), held, reach, { ...more, coarse }) : fine; if (coarse && quick?.key === key) { next = null; shown.set(cat, quick.g); return quick.g; }
   if (making !== key) {
     const go = (): void => {
-      making = key; const free = cat.stars.filter((s) => s.minor && !holdings.get(s.id)?.owner).map(({ x, y }) => ({ x, y })), keep = (g: MapGrounds): void => { if (coarse) quick = { key, g }; else { kept.set(key, g); if (kept.size > KEPT) kept.delete(kept.keys().next().value!); } };
+      making = key; const lean = new Set(leans.map((s) => s.id)), free = cat.stars.filter((s) => s.minor && !holdings.get(s.id)?.owner && !lean.has(String(s.id))).map(({ x, y }) => ({ x, y })), keep = (g: MapGrounds): void => { if (coarse) quick = { key, g }; else { kept.set(key, g); if (kept.size > KEPT) kept.delete(kept.keys().next().value!); } };
       askMapGrounds(held, reach, free, coarse ? { ...more, coarse } : more).then(keep, (e) => { console.warn('The borders of the map could not be made:', e); keep({ unit: 1, h: 1, grounds: [] }); })
         .finally(() => { making = ''; const n = next; next = null; n?.(); told(); });
     };

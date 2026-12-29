@@ -3,6 +3,7 @@
 // degrees. The parchment belongs to the sheet and lies still; dots and washes belong to the galaxy and move with it.
 import { billows, lot, lumps } from '../star-look/chart-marks.ts';
 import { blend, CINZEL, CORMORANT, type MapDesign, type Marked, type Rgb } from './galaxy-map-design.ts';
+import { along, type Between, stroke } from './galaxy-map-lines.ts';
 import { css, type Ctx, laying, scaleLength, type SheetMaker, WITHIN } from './galaxy-map-sheet.ts';
 
 const INK: Rgb = [64, 41, 22], PAPER: Rgb = [232, 213, 172], RED: Rgb = [138, 42, 24];
@@ -100,6 +101,14 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
 };
 
 const HALO: Rgb = [240, 224, 188];
+/** Two swords crossed, their points up, at steps along a front. */
+function swords(o: Between): void {
+  const { ctx, k } = o; along(o, 74 * k, (x, y, _a, _b, grown) => {
+    if (grown < 0.3) return; const r = 8.6 * k * grown; ctx.save(); ctx.translate(x, y); ctx.fillStyle = css(HALO, 0.92); ctx.beginPath(); ctx.arc(0, 0, r * 1.12, 0, 2 * Math.PI); ctx.fill(); ctx.lineCap = 'round';
+    for (const s of [1, -1]) { ctx.save(); ctx.rotate((s * Math.PI) / 4); ctx.strokeStyle = css(INK); ctx.lineWidth = 1.5 * k * grown; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(0, 0.92 * r); ctx.stroke(); ctx.strokeStyle = css(RED); ctx.lineWidth = 1.7 * k * grown; ctx.beginPath(); ctx.moveTo(-0.3 * r, 0.52 * r); ctx.lineTo(0.3 * r, 0.52 * r); ctx.stroke(); ctx.restore(); }
+    ctx.restore();
+  });
+}
 export const ANTIQUE: MapDesign = {
   id: 'antique', name: 'Antique chart', hint: 'Parchment, the stars engraved as fine dots, watercolour along the borders.', paper: true, sky: PAPER, sheetOf: parchment, marks, taken, sheet,
   ground: {
@@ -114,7 +123,24 @@ export const ANTIQUE: MapDesign = {
   return o * (1.0 - ink) + vec4(rgb(52.0, 32.0, 16.0), 1.0) * ink;`,
     power: [{ lay: `
   float in_ = within(p); if (in_ <= 0.0) return vec4(0.0); float px = uLy * uOne, wide = mix(16.0, 52.0, lumpy(place, px, 46.0, 21)), band = 1.0 - smoothstep(0.25 * wide, wide, p), pool = exp(-p * p / 7.0);
-  float a = in_ * (0.09 + 0.33 * band + 0.20 * pool) * (0.80 + 0.40 * lumpy(place, px, 7.0, 33)); return vec4(mix(own * 0.92, vec3(0.55, 0.38, 0.22), 0.16) * a, a);` }],
+  float a = in_ * (0.09 + (0.33 * band + 0.20 * pool) * mix(0.3, 1.0, alone)) * (0.80 + 0.40 * lumpy(place, px, 7.0, 33)); return vec4(mix(own * 0.92, vec3(0.55, 0.38, 0.22), 0.16) * a, a);` }],
+    parts: `
+  float px = uLy * uOne, shake = lumpy(place, px, 13.0, 51) - 0.5, slow = lumpy(place, px, 40.0, 57) - 0.5, uneven = 0.72 + 0.56 * lumpy(place, px, 9.0, 61); vec2 stood = place;
+  float in_ = within(min(p - 2.4, q + 2.0 * shake)); vec3 pen = mix(other, rgb(44.0, 24.0, 10.0), 0.45), wash = mix(other * 0.92, vec3(0.55, 0.38, 0.22), 0.14);
+  // occupied: hatched by hand with a pen, over a wash along the line it is held to; disputed: washes in stripes; a sphere: rows of points; a neutral zone: stippled; allies: a double line in ink round them all
+  if (kind == OCCUPIED) { place += px * vec2(3.0 * slow, 2.2 * shake); float h = hatch(SLANT, 7.0, 1.6); place = stood; return over(ink(wash, in_ * (0.13 + 0.32 * exp(-max(q, 0.0) / 16.0))), ink(pen, max(min(1.0, 1.1 * uneven) * in_ * h, 0.95 * line(q + 2.0 * shake, 0.0, 1.5) * within(p)))); }
+  if (kind == DISPUTED) { place += px * vec2(11.0 * slow, 5.0 * shake); float b = bands(OTHER_SLANT, 25.0); place = stood; return over(ink(wash, in_ * b * 0.52 * uneven), ink(pen, 0.55 * line(q + 2.0 * shake, 0.0, 1.0) * within(p))); }
+  if (kind == SPHERE) return over(ink(wash, in_ * (0.10 + 0.24 * exp(-max(min(p, q), 0.0) / 15.0))), ink(pen, in_ * 0.92 * uneven * dots(8.0, 1.1)));
+  if (kind == NEUTRAL) { in_ = within(q + shake); return over(ink(rgb(244.0, 231.0, 198.0), 0.45 * in_), ink(rgb(64.0, 41.0, 22.0), max(0.85 * uneven * in_ * dots(4.6, 0.75), 0.75 * line(q + shake, 0.4, 0.8)))); }
+  return over(ink(rgb(240.0, 224.0, 188.0), 0.5 * line(p, -3.0, 5.0)), ink(rgb(52.0, 32.0, 16.0), 0.95 * max(line(p + 0.7 * shake, -2.2, 1.5), line(p + 0.7 * shake, -5.0, 0.9))));`,
+  },
+  between: {
+    // a front in red strokes with crossed swords; a wall with its battlements; small rings
+    war: (o) => { stroke(o, HALO, 0.6, 5.4); stroke(o, RED, 1, 2.7, [9, 4.2]); swords(o); },
+    closed: (o) => { stroke(o, HALO, 0.6, 5); stroke(o, INK, 0.95, 1.5, [], 1.5); stroke(o, INK, 0.95, 3, [3.6, 3.6], -0.6); },
+    open: (o) => { const { ctx, k } = o; stroke(o, HALO, 0.55, 3.6); ctx.strokeStyle = css(INK, 0.95); ctx.lineWidth = 1 * k; ctx.beginPath(); along(o, 8 * k, (x, y, _a, _b, g) => { ctx.moveTo(x + 1.9 * k * g, y); ctx.arc(x, y, 1.9 * k * g, 0, 2 * Math.PI); }); ctx.stroke(); },
+    sphere: (o) => { stroke(o, blend(o.own, [44, 24, 10], 0.5), 0.95, 1.6, [1.7, 3.6]); },
+    zone: { family: CORMORANT, weight: 700, italic: true, size: 16.5, track: 0.1, colour: INK, alpha: 1, halo: { colour: [244, 231, 198], alpha: 1, width: 6 } },
   },
   rings: { colour: INK, faint: 0.2, strong: 0.45, width: 0.8, spokes: 0.4, to: 1 },
   lanes: { colour: (own) => (own ? blend(own, RED, 0.7) : RED), strokes: [{ width: 4.4, alpha: 0.5, colour: [240, 224, 188] }, { width: 2.3, alpha: 1 }], dash: [2.6, 3.2] },

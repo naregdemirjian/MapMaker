@@ -40,7 +40,9 @@ import { finishLook } from '../../presentation/looks.ts';
 import { currentShot, frameRect } from './MapView.tsx';
 import { PreviewExtras } from './Presentation.tsx';
 import { placementMode } from './Characters.tsx';
+import { giveSystems } from './SystemStandings.tsx';
 import { holdingsAt, lanesFor, warsAmong } from '../../space/realms.ts';
+import { standsAt } from '../../space/system-standing.ts';
 import { DEFAULT_SKY } from '../../space/sky-look.ts';
 import { OwnBar, ownMenuItems } from './OwnSystem.tsx';
 import { dragWay, draggedAlong, draggedOut, type BodyDrag, type DragWay } from '../own-drag.ts';
@@ -209,6 +211,8 @@ export function SpaceView() {
   const lanes = space && eng ? lanesFor(s.world!, eng, space.id, time) : undefined;
   // (D3041: the 2D map draws nobody's in its design's own colour)
   const mapLanes: MapLane[] = design && space && eng ? eng.lanesAt(space.id, time).map((l) => ({ a: l.a, b: l.b, colour: (l.entity && s.world!.get('entity', l.entity)?.color) || null, progress: l.progress })) : [];
+  // (D3054: what the 2D map tells beside "held", and between two powers; in 3D a system is its holder's)
+  const stands = design && space && eng && holdings ? standsAt(s.world!, eng, space.id, time, holdings) : null;
   const wars = s.world && eng ? warsAmong(s.world, eng, time) : undefined;
   // The Lanes tool: the first star clicked, waiting for the second.
   const [laneFrom, setLaneFrom] = useState<number | null>(null);
@@ -241,8 +245,8 @@ export function SpaceView() {
     // (D3041) The 2D map: its own drawing, the galaxy itself beneath it where its design shows it as it looks.
     const map = design && galaxy && cat ? mapView.current : null;
     const mapFrame = map && map.draw(ctx, view, {
-      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, more: { set: look?.galaxyMap?.borders }, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly, free: bare || quiet ? undefined : { left: 32, right: 116 },
-      content: { radius: scene.radius, stars: cat!.stars, arms: scene.armNames ?? [], holdings: holdings ?? new Map(), lanes: mapLanes, title: space?.name ?? '', date: fmt(time) },
+      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, more: { set: look?.galaxyMap?.borders, stands: stands?.stands, ties: stands?.ties }, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly, free: bare || quiet ? undefined : { left: 32, right: 116 },
+      content: { radius: scene.radius, stars: cat!.stars, arms: scene.armNames ?? [], holdings: stands?.holdings ?? new Map(), stands: stands?.stands, named: stands?.named, lanes: mapLanes, title: space?.name ?? '', date: fmt(time) },
     }, volumeOk ? { sky: (look ?? DEFAULT_SKY).background, draw: () => { renderer.current.render(ctx, view, null, { grid: false, dropLines: false, transparent: false, live: true, names: 'none', look, volume: { galaxy: galaxy!, look: appearanceOf(galaxy!.appearance), first: () => firstSight(galaxy!) } }); return !renderer.current.lastVolume?.done; } } : undefined);
     if (map) { const r = renderer.current; r.lastStars = map.painter.lastStars; r.lastNames = map.painter.lastNames; r.lastArms = []; if (!volumeOk) r.lastVolume = null; }
     else renderer.current.render(ctx, view, cat, {
@@ -379,7 +383,7 @@ export function SpaceView() {
     const primaries = [...new Set(ids.map(primaryOf))];
     const all = [...new Set(primaries.flatMap(systemOf))];
     const label = primaries.length === 1 ? cat?.byId.get(primaries[0])?.name ?? 'a star' : `${primaries.length} star systems`;
-    store.execute((w) => cmd.holdStars(w, { spaceId: space.id, stars: all, entity: store.paintValue ?? '', mode: placementMode(), label }));
+    giveSystems(space.id, all, store.paintValue ?? '', label);
   };
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current, p = local(e);

@@ -116,9 +116,11 @@ export interface RelateIntent { op: 'relate'; relation: string; on: boolean }
  * A star of a space map held by a country or faction from a date on (an effect of kind 'system', D111):
  * `entity` '' when nobody holds it from then on.
  */
-export interface SystemIntent { op: 'system'; star: number; entity: string }
+export interface SystemIntent extends SystemWords { op: 'system'; star: number; entity: string }
+/** (D3054) One word more on a galaxy's system: whose it is while `entity` occupies it, who claims it too, or to whom it leans (space/system-standing.ts). */
+export interface SystemWords { owner?: string; rival?: string; sphere?: string }
 /** One compiled step of who holds a star: from a moment on. */
-export interface SystemStep { t: Instant; entity: string; effectId: string; eventId: string; precedence: number; eventSeq: number; ordinal: number }
+export interface SystemStep extends SystemWords { t: Instant; entity: string; effectId: string; eventId: string; precedence: number; eventSeq: number; ordinal: number }
 
 /**
  * A lane between two stars of a space map from a date on (an effect of kind 'lane', D112): open (`on`)
@@ -733,7 +735,8 @@ export class Engine {
         let steps = bySpace.get(it.star);
         if (!steps) bySpace.set(it.star, (steps = []));
         const t = effectTime(ef, ev);
-        steps.push({ t, entity: it.entity ?? '', effectId: ef.id, eventId: ev.id, precedence: isUntracked(ef) ? UNTRACKED_PRECEDENCE : ev.precedence, eventSeq: ev.created_seq, ordinal: ef.ordinal });
+        const word = (['owner', 'rival', 'sphere'] as const).find((k) => it[k] && w.get('entity', it[k]!));
+        steps.push({ t, entity: it.entity ?? '', ...(word ? { [word]: it[word] } : {}), effectId: ef.id, eventId: ev.id, precedence: isUntracked(ef) ? UNTRACKED_PRECEDENCE : ev.precedence, eventSeq: ev.created_seq, ordinal: ef.ordinal });
         count(t);
         continue;
       }

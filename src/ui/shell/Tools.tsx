@@ -29,6 +29,7 @@ import { SplitToolOptions } from '../components/SplitMerge.tsx';
 import { SmartBrushControls } from '../components/SmartBrush.tsx';
 import { RegionToolOptions } from '../components/Regions.tsx';
 import { ReachToolOptions } from '../components/Reach.tsx';
+import { givenWords, StandingChoice } from '../components/SystemStandings.tsx';
 import { RangeReset } from './Reset.tsx';
 import { TOOLS, toolsFor, stackOf, toolSaid, solarMap, type ToolInfo } from '../tools.ts';
 import { ToolIcon } from './ToolIcon.tsx';
@@ -267,7 +268,8 @@ export function ToolOptions() {
               <option value="__new">New country or faction…</option>
             </select>
           </label>
-          <span className="muted" data-testid="systems-hint">{solar ? 'Click a planet' : 'Click a star'}, or hold Ctrl and drag a box around several: {s.paintValue ? `held by ${w.get('entity', s.paintValue)?.name ?? '?'}` : 'held by nobody'} from {rec ? `"${rec.name}"` : fmt(s.time)}.</span>
+          <StandingChoice testId="systems-as" />
+          <span className="muted" data-testid="systems-hint">{solar ? 'Click a planet' : 'Click a star'}, or hold Ctrl and drag a box around several: {givenWords(s.spaceId, s.paintValue)} from {rec ? `"${rec.name}"` : fmt(s.time)}.</span>
         </div>
       )}
       {s.tool === 'lanes' && isSpaceMap(w.get('map_space', s.spaceId)) && (

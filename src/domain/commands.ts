@@ -26,6 +26,7 @@ import { borderShiftSteps, shiftDates, MAX_SHIFT_STEPS, type ShiftStep } from '.
 import { definitionOf, definitionProblems, canonicalDefinition, type PlanetDefinition } from '../planet/model/definition.ts';
 import { skyLookOf, presetLook, type SkyLook } from '../space/sky-look.ts';
 import { mapBordersOf, unset, withoutPowers } from '../space/galaxy-map-settings.ts';
+import { asKept, type Held } from '../space/system-standing.ts';
 import { solarRowOf, NEW_SOLAR_ROW, type SolarRow } from '../space/solar-row.ts';
 import { FIRST_OWN_ID } from '../space/own-system.ts';
 import { terrainLookOf, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
@@ -2251,6 +2252,8 @@ function purgeFromHistory(tx: Tx, gone: Set<string>): number {
     if (ef.kind === 'place' || ef.kind === 'rename' || ef.kind === 'system' || ef.kind === 'lane') {
       const it = parseJSON<{ entity?: string } | null>(ef.intent, null);
       if (it?.entity && gone.has(it.entity)) { tx.remove('effect', ef.id); n++; }
+      // (D3054: a system occupied, claimed or influenced by, or taken from, one that is gone is simply held.)
+      else if (ef.kind === 'system' && it) { const { owner, rival, sphere, ...held } = it as SystemIntent; if ([owner, rival, sphere].some((v) => v && gone.has(v))) { tx.patch('effect', ef.id, { intent: JSON.stringify(held) }); n++; } }
       continue;
     }
     if (ef.kind === 'annex') {
@@ -2274,8 +2277,8 @@ export function purgeDeletedOwners(world: World): CommandResult<number> {
   const gone = new Set<string>();
   for (const ef of world.all('effect')) {
     for (const [, v] of parseJSON<Resolution>(ef.resolution, { set: [] }).set ?? []) if (v && !exists.has(v)) gone.add(v);
-    const it = parseJSON<{ entity?: string; from?: string; to?: string } | null>(ef.intent, null);
-    for (const v of [it?.entity, it?.from, it?.to]) if (v && !exists.has(v) && (ef.kind === 'place' || ef.kind === 'annex' || ef.kind === 'rename' || ef.kind === 'system' || ef.kind === 'lane')) gone.add(v);
+    const it = parseJSON<{ entity?: string; from?: string; to?: string; owner?: string; rival?: string; sphere?: string } | null>(ef.intent, null);
+    for (const v of [it?.entity, it?.from, it?.to, ...(ef.kind === 'system' ? [it?.owner, it?.rival, it?.sphere] : [])]) if (v && !exists.has(v) && (ef.kind === 'place' || ef.kind === 'annex' || ef.kind === 'rename' || ef.kind === 'system' || ef.kind === 'lane')) gone.add(v);
   }
   return run(world, 'Remove deleted countries from history', (tx) => purgeFromHistory(tx, gone));
 }
@@ -4261,9 +4264,10 @@ export function addCities(world: World, o: { spaceId: string; places: TodayPlace
  * Stars of a space map held by a country or faction from a date on (D111): without an event (mode
  * 'change'), in an event (mode 'new'), or from the beginning (mode 'correct' at NEG_INF). `entity` ''
  * gives them to nobody from then on. One undo step; giving a star again at the same moment, in the
- * same event, replaces that change. `label` names them for the undo list.
+ * same event, replaces that change. `label` names them for the undo list. `each` (D3054): what each becomes, its
+ * standing in it, in place of all given to one; `said`: the step's whole name.
  */
-export function holdStars(world: World, o: { spaceId: string; stars: number[]; entity: string; mode: EditMode; label?: string }): CommandResult<number> {
+export function holdStars(world: World, o: { spaceId: string; stars: number[]; entity: string; mode: EditMode; label?: string; each?: ReadonlyMap<number, Held>; said?: string }): CommandResult<number> {
   const space = world.get('map_space', o.spaceId);
   if (!space || space.kind !== 'space') throw new Error('Stars are held on star maps.');
   const e = o.entity ? world.get('entity', o.entity) : null;
@@ -4271,7 +4275,7 @@ export function holdStars(world: World, o: { spaceId: string; stars: number[]; e
   const stars = [...new Set(o.stars.filter((x) => Number.isInteger(x) && x >= 0))];
   if (!stars.length) throw new Error('Choose at least one star.');
   const what = o.label ?? (stars.length === 1 ? 'a star' : `${stars.length} stars`);
-  return run(world, e ? `Give ${what} to ${e.name}` : `${what[0].toUpperCase()}${what.slice(1)} held by nobody`, (tx) => {
+  return run(world, o.said ?? (e ? `Give ${what} to ${e.name}` : `${what[0].toUpperCase()}${what.slice(1)} held by nobody`), (tx) => {
     if (o.mode.kind === 'new' && !tx.world.get('event', o.mode.eventId)) throw new Error('That event no longer exists.');
     const eventId = eventForMode(tx, o.mode);
     const t: Instant | null = o.mode.kind === 'new' ? o.mode.at ?? null : o.mode.t;
@@ -4289,7 +4293,7 @@ export function holdStars(world: World, o: { spaceId: string; stars: number[]; e
       if (star !== undefined && !same.has(star)) same.set(star, f.id);
     }
     for (const star of stars) {
-      const intent: SystemIntent = { op: 'system', star, entity: o.entity };
+      const own = o.each?.get(star), intent: SystemIntent = { op: 'system', star, ...(own ? asKept(own) : { entity: o.entity }) };
       const id = same.get(star);
       if (id) { tx.patch('effect', id, { intent: JSON.stringify(intent) }); continue; }
       tx.insert('effect', {

@@ -1,7 +1,7 @@
 // Kinds of relationship between entities (Stage 4, D72): what each means and how it reads from either
 // side. A relationship holds over periods given by dated changes (temporal-engine RelateIntent).
 
-export type RelationKind = 'war' | 'alliance' | 'part' | 'vassal' | 'member' | 'leads' | 'successor' | 'travels';
+export type RelationKind = 'war' | 'alliance' | 'part' | 'vassal' | 'member' | 'leads' | 'successor' | 'travels' | 'neutral' | 'closed' | 'open';
 
 export interface RelationKindInfo {
   id: RelationKind;
@@ -19,6 +19,10 @@ export interface RelationKindInfo {
 export const RELATION_KINDS: RelationKindInfo[] = [
   { id: 'war', mutual: true, fromA: 'at war with', fromB: 'at war with', sentence: 'is at war with', hint: 'Hostility between two countries or factions. Its front lines are drawn where a layer has them on (the layer\'s Looks › Front lines).' },
   { id: 'alliance', mutual: true, fromA: 'allied with', fromB: 'allied with', sentence: 'is allied with', hint: 'An alliance, a treaty of friendship, a union of crowns.' },
+  // (D3055) Drawn on a galaxy's 2D map (space/galaxy-map-parts.ts).
+  { id: 'neutral', mutual: true, fromA: 'a neutral zone with', fromB: 'a neutral zone with', sentence: 'has a neutral zone with', hint: 'A strip between the two that is neither\'s. A galaxy\'s 2D map draws it where their grounds meet; how wide it is is set there, under Borders.' },
+  { id: 'closed', mutual: true, fromA: 'a closed border with', fromB: 'a closed border with', sentence: 'has a closed border with', hint: 'Nobody passes it. A galaxy\'s 2D map draws it where their grounds meet.' },
+  { id: 'open', mutual: true, fromA: 'an open border with', fromB: 'an open border with', sentence: 'has an open border with', hint: 'Anybody passes it. A galaxy\'s 2D map draws it where their grounds meet.' },
   { id: 'part', mutual: false, fromA: 'part of', fromB: 'has as a part', sentence: 'is part of', hint: 'A province, a member state, a part of a larger whole.' },
   { id: 'vassal', mutual: false, fromA: 'vassal of', fromB: 'overlord of', sentence: 'is a vassal of', hint: 'A vassal, a client state, a protectorate, a puppet.' },
   { id: 'member', mutual: false, fromA: 'member of', fromB: 'has as a member', sentence: 'is a member of', hint: 'A person in a faction, an army, a dynasty.' },

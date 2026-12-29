@@ -3,8 +3,9 @@
 // (galaxy-map-sheet.ts). The designs themselves: galaxy-map-designs.ts.
 import type { FlatGalaxy } from './galaxy-map-flat.ts';
 import type { GroundPaint } from './galaxy-map-ground.ts';
+import type { Between } from './galaxy-map-lines.ts';
 import type { Lettering, NamesAsked } from './galaxy-map-names.ts';
-import type { Ctx, SheetMaker } from './galaxy-map-sheet.ts';
+import type { Ctx, SheetMaker, SignKind } from './galaxy-map-sheet.ts';
 
 /** A colour, red, green and blue from 0 to 255. */
 export type Rgb = readonly [number, number, number];
@@ -20,7 +21,7 @@ export interface Written extends Lettering { colour: Rgb | ((own: Rgb) => Rgb); 
 export type Strokes = ReadonlyArray<{ width: number; alpha: number; colour?: Rgb }>;
 
 /** Where a design's own drawing on the galaxy stands (`MapDesign.marks`): pixels a light-year, the map's turn (radians), where the galaxy's middle is, how large the picture is, how many of its pixels one of the design's is; the galaxy's radius (light-years); the powers, and a power's border as a line. */
-export interface Marked { ctx: Ctx; scale: number; turn: number; middle: readonly [number, number]; width: number; height: number; size: number; radius: number; /** A small map: nothing on it that is to be read. */ few: boolean; powers: ReadonlyArray<{ id: string; colour: Rgb }>; border(id: string): Path2D | null; /** The same line in light-years, y up (for a canvas set to them). */ ground(id: string): Path2D | null }
+export interface Marked { ctx: Ctx; scale: number; turn: number; middle: readonly [number, number]; width: number; height: number; size: number; radius: number; /** A small map: nothing on it that is to be read. */ few: boolean; powers: ReadonlyArray<{ id: string; colour: Rgb }>; border(id: string): Path2D | null; /** The same line in light-years, y up (for a canvas set to them). */ ground(id: string): Path2D | null; /** Lays the powers' grounds as the card has drawn them, over what a design draws flat (none: there is no card, or it is not ready). */ lay?(): void }
 
 export interface MapDesign {
   id: string; name: string; hint: string;
@@ -28,8 +29,10 @@ export interface MapDesign {
   paper?: boolean; sky: Rgb;
   /** The galaxy itself is drawn as in the 3D view, from straight above; `ground` then only when that is not to be had. */
   own?: boolean;
-  /** How the card draws it all; or, without one, how the painter draws the galaxy's own flat shapes (null: not there yet) and the powers over them, crisp at any nearness. */
-  ground?: GroundPaint; flat?(o: Marked, galaxy: FlatGalaxy | null): void;
+  /** How the card draws it all; or the powers alone, and the painter the galaxy's own flat shapes beneath them (null: not there yet), crisp at any nearness. */
+  ground: GroundPaint; flat?(o: Marked, galaxy: FlatGalaxy | null): void;
+  /** (D3055) What runs between two powers, over the ground: the front of a war, a closed and an open border; the broken outline of a sphere of influence; how "Neutral zone" is written in one; and all of it, and the standings of systems, as signs for a key (`s`: a box so wide and high, pixels, its left upper corner at 0, 0). */
+  between: { war(o: Between): void; closed(o: Between): void; open(o: Between): void; sphere(o: Between): void; zone: Written; sign?(ctx: Ctx, kind: SignKind, w: number, h: number, k: number): void };
   /** What lies still whatever the map does, drawn once for a size (`w` by `h` pixels, `k` of them one of the design's) and kept: its paper beneath the ground, the ground being see-through then (`GroundPaint.clear`); the glass over it, under all signs. */
   sheetOf?(ctx: Ctx, w: number, h: number, k: number): void; pane?(ctx: Ctx, w: number, h: number, k: number): void;
   /** What it draws on the galaxy that is neither ground nor sign: a ring of degrees, sectors, a border in its own strokes. */

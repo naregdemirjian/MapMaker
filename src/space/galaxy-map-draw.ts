@@ -9,35 +9,47 @@ import type { MapGrounds } from './galaxy-map-borders.ts';
 import { type FlatGalaxy, softPath } from './galaxy-map-flat.ts';
 import { blend, type MapDesign, type Marked, type Rgb, WHITE, type Written } from './galaxy-map-design.ts';
 import type { LayerName } from './galaxy-map-layers.ts';
+import { type Between, placesOn, wayOf, wordsOn } from './galaxy-map-lines.ts';
 import { fontOf, layNames, type Names, type Sign } from './galaxy-map-names.ts';
-import { sheetOf, type SheetBox } from './galaxy-map-sheet.ts';
+import { type SheetBox, sheetOf, type SignKind, SIGNS } from './galaxy-map-sheet.ts';
 import { placeMark } from './galaxy-marks.ts';
 import { hexRgb } from './sky-look.ts';
+import type { Held } from './system-standing.ts';
 
 /** A lane on the map: the two systems it joins, whose it is (its colour; null: nobody's), and how far it has grown from the first (1: whole). */
 export interface MapLane { a: number; b: number; colour: string | null; progress: number }
 /** What a map shows: what is on it, whatever it is drawn like. */
 export interface MapContent {
   radius: number; stars: readonly Star[]; arms: ReadonlyArray<{ name: string; path?: ReadonlyArray<readonly number[]> }>;
-  holdings: ReadonlyMap<number, Holding>; lanes: readonly MapLane[]; grounds: MapGrounds | null;
+  /** Whose each system is (an occupied one its owner's: its ground is); what each is beside "held", and the powers named in that (system-standing.ts). */
+  holdings: ReadonlyMap<number, Holding>; stands?: ReadonlyMap<number, Held>; named?: ReadonlyMap<string, { name: string; colour: string }>; lanes: readonly MapLane[]; grounds: MapGrounds | null;
   /** The map's name and the date it is seen at, for a sheet's title; what the galaxy has of its own, for its key. */
   title: string; date: string; has?: readonly LayerName[] | null;
-  /** The galaxy's flat shapes, for a design that draws it by them (null: not there yet). */
-  flat?: FlatGalaxy | null;
+  /** The galaxy's flat shapes, for a design that draws it by them (null: not there yet); lays the powers' grounds over them, as the card draws them (none: it cannot). */
+  flat?: FlatGalaxy | null; lay?(): void;
 }
+/** `held`: how many systems it holds now, those it occupies too, and not those of its own that another does. */
 export interface MapPower { id: string; name: string; colour: Rgb; held: number; capital: number }
 /** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the powers' and the capitals' names alone, as far as they have room, and no sheet; `bare`: not even those; `free`: what a sheet keeps free at its foot. */
 export interface MapDrawn { selected: number | null; size?: number; few?: boolean; bare?: boolean; free?: SheetBox['free'] }
 
 /** The powers that hold anything, the greatest first; the capital: the system each has held longest (of several from one date, the first it was given). */
-export function powersOf(holdings: ReadonlyMap<number, Holding>): MapPower[] {
+export function powersOf(holdings: ReadonlyMap<number, Holding>, stands?: ReadonlyMap<number, Held>): MapPower[] {
   const all = new Map<string, MapPower & { since: number }>();
   for (const [star, h] of holdings) {
     if (!h.owner) continue; const since = h.since ? h.since.day + h.since.ms / 864e5 : -Infinity, p = all.get(h.owner);
     if (!p) all.set(h.owner, { id: h.owner, name: h.name, colour: hexRgb(h.color), held: 1, capital: star, since }); else { p.held++; if (since < p.since) { p.since = since; p.capital = star; } }
   }
-  return [...all.values()].sort((a, b) => b.held - a.held || (a.id < b.id ? -1 : 1)).map(({ since: _, ...p }) => p);
+  const sorted = [...all.values()].sort((a, b) => b.held - a.held || (a.id < b.id ? -1 : 1)).map(({ since: _, ...p }) => p);
+  for (const h of stands?.values() ?? []) if (h.standing?.kind === 'occupied') { const by = all.get(h.entity), of = all.get(h.standing.other); for (const p of sorted) { if (p.id === by?.id) p.held++; if (p.id === of?.id) p.held--; } } return sorted;
 }
+/** The powers that have no ground on a map, but occupy or claim some, or systems lean to them: with how many they hold now, the greatest first. */
+export function othersOn(c: Pick<MapContent, 'stands' | 'named'>, powers: readonly MapPower[]): Array<Pick<MapPower, 'id' | 'name' | 'colour' | 'held'>> {
+  const all = new Map<string, number>(); for (const h of c.stands?.values() ?? []) { if (!h.standing) continue; if (h.standing.kind === 'occupied') all.set(h.entity, (all.get(h.entity) ?? 0) + 1); else if (!all.has(h.standing.other)) all.set(h.standing.other, 0); }
+  return [...all].flatMap(([id, held]) => { const n = powers.some((p) => p.id === id) ? undefined : c.named?.get(id); return n ? [{ id, name: n.name, colour: hexRgb(n.colour), held }] : []; }).sort((a, b) => b.held - a.held || (a.id < b.id ? -1 : 1));
+}
+/** What there is on a map beside grounds held, in the order of a key. */
+export const signsOn = (g: MapGrounds | null): SignKind[] => { const there = new Set<string>([...(g?.parts ?? []), ...(g?.lines ?? [])].map((p) => p.kind)); return (Object.keys(SIGNS) as SignKind[]).filter((k) => there.has(k)); };
 
 /** A lane as a curve (light-years: where it begins, two points it bends to, where it ends). */
 export type LaneCurve = readonly [number, number, number, number, number, number, number, number];
@@ -129,10 +141,11 @@ export class GalaxyMapPainter {
     // How much nearer than the whole galaxy it is seen (0: all of it): dots and signs grow a little with it.
     const nearer = Math.log2((S * c.radius) / (0.46 * 1118 * k)), grow = 1 + 0.2 * clamp(nearer, 0, 5);
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    const powers = this.lastPowers = powersOf(c.holdings), byId = new Map(powers.map((p) => [p.id, p])), capitals = new Set(powers.map((p) => p.capital));
+    const powers = this.lastPowers = powersOf(c.holdings, c.stands), byId = new Map(powers.map((p) => [p.id, p])), capitals = new Set(powers.map((p) => p.capital));
 
-    const marked: Marked = { ctx, scale: S, turn, middle: [mx, my], width: W, height: H, size: k, radius: c.radius, powers, few: !!o.few, border: (id) => { const b = c.grounds && borderOf(c.grounds, id); if (!b) return null; const p = new Path2D(); p.addPath(b, new DOMMatrix([S * cos, S * sin, S * sin, -S * cos, mx, my])); return p; }, ground: (id) => c.grounds && borderOf(c.grounds, id) };
+    const marked: Marked = { ctx, scale: S, turn, middle: [mx, my], width: W, height: H, size: k, radius: c.radius, powers, few: !!o.few, border: (id) => { const b = c.grounds && borderOf(c.grounds, id); if (!b) return null; const p = new Path2D(); p.addPath(b, new DOMMatrix([S * cos, S * sin, S * sin, -S * cos, mx, my])); return p; }, ground: (id) => c.grounds && borderOf(c.grounds, id), lay: c.lay };
     design.flat?.(marked, c.flat ?? null); this.rings(ctx, design, c.radius, S, turn, [mx, my], [W, H], k); design.marks?.(marked);
+    const g = c.grounds; if (g?.parts || g?.lines) this.between(marked, design, g, (id) => byId.get(id)?.colour ?? hexRgb(c.named?.get(id)?.colour ?? '#888888'), (x, y) => px(x * g.unit, y * g.unit));
 
     const stars = new Map<number, Star>(); for (const s of c.stars) stars.set(s.id, s);
     const laneKey = c.lanes.map((l) => `${l.a}-${l.b}-${l.colour ?? ''}`).join(); if (this.lanesKept?.key !== laneKey || this.lanesKept.of !== c.stars) { const curves = laneCurves(c.lanes, (id) => stars.get(id)); this.lanesKept = { key: laneKey, of: c.stars, curves, points: curves.flatMap((q) => (q ? [sampled(q)] : [])), lines: null }; }
@@ -153,7 +166,7 @@ export class GalaxyMapPainter {
 
     this.lastStars = []; this.lastNames = [];
     // (a great name's letters pale before a box or the frame of a sheet would cut them; other names it would cut are left out)
-    const sheet = design.sheet && !o.few ? sheetOf(ctx, design, { title: c.title, under: kind && lines.length ? `Lanes between the star systems, ${c.date}` : powers.length ? `Powers and their borders, ${c.date}` : '', lines: kind ? lines.map((l) => ({ colour: kind.tints[l.tint], from: stars.get(l.stops[0])!.name, to: stars.get(l.stops[l.stops.length - 1])!.name, stops: l.stops.length, round: l.stops[0] === l.stops[l.stops.length - 1] })) : undefined, powers, lanes: c.lanes.length > 0, has: c.has, turn, date: c.date, counts: { systems: c.stars.reduce((n, s) => n + (place(s) && s.kind !== 'our star' && s.kind !== 'home system' ? 0 : 1), 0), lanes: c.lanes.length }, at: [((W / 2 - mx) * cos + (H / 2 - my) * sin) / S, ((W / 2 - mx) * sin - (H / 2 - my) * cos) / S], radius: c.radius }, { ...(view.own ?? { x: 0, y: 0, w: W, h: H }), scale: S, size: k, free: o.free }) : null;
+    const sheet = design.sheet && !o.few ? sheetOf(ctx, design, { title: c.title, under: kind && lines.length ? `Lanes between the star systems, ${c.date}` : powers.length ? `Powers and their borders, ${c.date}` : '', lines: kind ? lines.map((l) => ({ colour: kind.tints[l.tint], from: stars.get(l.stops[0])!.name, to: stars.get(l.stops[l.stops.length - 1])!.name, stops: l.stops.length, round: l.stops[0] === l.stops[l.stops.length - 1] })) : undefined, powers: [...powers, ...othersOn(c, powers)], signs: signsOn(c.grounds), lanes: c.lanes.length > 0, has: c.has, turn, date: c.date, counts: { systems: c.stars.reduce((n, s) => n + (place(s) && s.kind !== 'our star' && s.kind !== 'home system' ? 0 : 1), 0), lanes: c.lanes.length }, at: [((W / 2 - mx) * cos + (H / 2 - my) * sin) / S, ((W / 2 - mx) * sin - (H / 2 - my) * cos) / S], radius: c.radius }, { ...(view.own ?? { x: 0, y: 0, w: W, h: H }), scale: S, size: k, free: o.free }) : null;
     const grown = S / names.scale, bent = (all: ReadonlyArray<'arm' | 'power'>): void => { for (const kind of all) for (const b of names.bent) {
       if (b.of !== kind) continue; const l = kind === 'arm' ? design.letters.arm : design.letters.power, own = kind === 'power' ? byId.get(b.id)?.colour : WHITE; if (!own) continue;
       const size = b.size * (kind === 'power' ? grown : 1), at = b.letters.map((q) => px(q.x, q.y)); if (at.every(([x, y]) => x < -size || y < -size || x > W + size || y > H + size)) continue;
@@ -177,7 +190,7 @@ export class GalaxyMapPainter {
     // ---- systems, places, capitals
     const seen: Array<{ s: Star; x: number; y: number; own: Rgb | null; stop: boolean }> = [], special: Array<{ s: Star; x: number; y: number; capital: boolean }> = [];
     for (const [r, , s] of order) {
-      const [x, y] = px(s.x, s.y); if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue; const h = c.holdings.get(s.id), own = h?.owner ? byId.get(h.owner)!.colour : null;
+      const [x, y] = px(s.x, s.y); if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue; const h = c.holdings.get(s.id), by = c.stands?.get(s.id), own = by?.standing?.kind === 'occupied' ? hexRgb(c.named?.get(by.entity)?.colour ?? h?.color ?? '#888888') : h?.owner ? byId.get(h.owner)!.colour : null;
       this.lastStars.push({ id: s.id, x, y, r: r === 0 ? design.capital.r * k * sized : r === 1 ? design.places.r * k * sized : r === 2 && kind ? (ends.has(s.id) ? kind.end : kind.stop) * k * wideOf(grow) : dot });
       // (a place whose name has no room yet is a dot like the others)
       if (r === 0 || (r === 1 && (said.has(s.id) || o.selected === s.id))) special.push({ s, x, y, capital: r === 0 }); else if (!tiny && (!names.out.has(s.id) || o.selected === s.id)) seen.push({ s, x, y, own, stop: r === 2 });
@@ -219,6 +232,28 @@ export class GalaxyMapPainter {
     ctx.restore();
   }
 
+  /** (D3055) What runs between two powers, and round a sphere of influence, over the ground; and "Neutral zone" written in one. */
+  private between(o: Marked, design: MapDesign, g: MapGrounds, colour: (id: string) => Rgb, at: (x: number, y: number) => [number, number]): void {
+    const { ctx, size: k, width, height, middle: [mx, my] } = o, d = design.between, as = (ways: Between['ways'], own: Rgb, other: Rgb): Between => ({ ctx, ways, k, width, height, own, other });
+    for (const p of g.parts ?? []) {
+      if (p.kind !== 'sphere' || !p.rings.length) continue; const ways = p.rings.map((r) => wayOf(r, at, true)), clip = p.within ? o.border(p.own) : null; if (p.within && !clip) continue;
+      if (clip) { ctx.save(); ctx.clip(clip, 'evenodd'); } d.sphere(as(ways, colour(p.other), WHITE)); if (clip) ctx.restore();
+    }
+    for (const kind of ['open', 'closed', 'war'] as const) for (const l of g.lines ?? []) if (l.kind === kind) d[kind](as(l.ways.map((w) => wayOf(w, at)), colour(l.a), colour(l.b)));
+    if (!o.few) for (const z of this.zones(ctx, design, g, o.scale, o.turn, k)) {
+      ctx.font = fontOf(d.zone, z.size); ctx.textAlign = 'center'; const put = (f: (c: string) => void): void => { for (const q of z.letters) { ctx.save(); ctx.translate(mx + q.x, my + q.y); ctx.rotate(q.turn); f(q.c); ctx.restore(); } }, y = 0.04 * z.size;
+      if (z.letters.every((q) => mx + q.x < -20 || my + q.y < -20 || mx + q.x > width + 20 || my + q.y > height + 20)) continue; ctx.strokeStyle = css(of(d.zone.halo.colour, WHITE), d.zone.halo.alpha); ctx.lineWidth = d.zone.halo.width * k; put((c) => ctx.strokeText(c, 0, y)); ctx.fillStyle = css(of(d.zone.colour, WHITE), d.zone.alpha); put((c) => ctx.fillText(c, 0, y)); ctx.textAlign = 'left';
+    }
+  }
+  /** Where that is written, in the middle of each zone where it has room, and again along a long one: pixels from the galaxy's middle. */
+  private zones(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, design: MapDesign, g: MapGrounds, S: number, turn: number, k: number): Array<{ size: number; letters: Array<{ c: string; x: number; y: number; turn: number }> }> {
+    const l = design.between.zone, cos = Math.cos(turn), sin = Math.sin(turn), u = S * g.unit, out: Array<{ size: number; letters: Array<{ c: string; x: number; y: number; turn: number }> }> = [], text = l.caps ? SIGNS.neutral.toUpperCase() : SIGNS.neutral;
+    for (const q of g.lines ?? []) {
+      const size = Math.min(l.size * k, 0.7 * q.wide * u); if (q.kind !== 'neutral' || size < 8 * k) continue; ctx.save(); ctx.font = fontOf(l, size); const wide = new Map([...new Set(text)].map((c) => [c, ctx.measureText(c).width])); ctx.restore();
+      for (const w of q.ways) { const way = wayOf(w, (x, y) => [u * (x * cos + y * sin), u * (x * sin - y * cos)]); for (const far of placesOn(way, 620 * k)) { const letters = wordsOn(way, far, text, (c) => wide.get(c)!, (l.track ?? 0) * size); if (letters) out.push({ size, letters }); } }
+    } return out;
+  }
+
   /** The names' places at (about) this nearness: kept, so that nothing is laid out again while the map is moved. */
   private names(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, design: MapDesign, c: MapContent, signs: Sign[], S: number, turn: number, k: number, more: string, few = false): Names {
     const scale = 2 ** (Math.round(Math.log2(S) * 6) / 6), way = (Math.round(turn / (Math.PI / 36)) * Math.PI) / 36, step = ringsOf(design, scale, c.radius, k), powers = powersNamed(c.holdings);
@@ -227,7 +262,7 @@ export class GalaxyMapPainter {
     const key = [design.id, scale, way, k, this.id(c.stars), this.id(c.arms), this.id(c.grounds), more, powers.map((p) => `${p.id}:${p.name}`).join()].join('|'), kept = this.laid.get(key);
     if (kept) { this.laid.delete(key); this.laid.set(key, kept); return kept; }
     const measure = (text: string, font: string): number => { const q = `${font}|${text}`; let w = this.widths.get(q); if (w === undefined) { ctx.save(); ctx.font = font; w = ctx.measureText(text).width; ctx.restore(); if (this.widths.size > 2e4) this.widths.clear(); this.widths.set(q, w); } return w; };
-    const made = layNames({ scale, turn: way, radius: c.radius, size: k, signs, powers, grounds: c.grounds, arms: few ? [] : c.arms.flatMap((a) => (a.path && a.path.length > 2 ? [{ name: a.name, path: a.path }] : [])), lanes: this.lanesKept?.points ?? [], ring: few || design.rings.bare ? null : { step, count: design.rings.to ? Math.ceil((design.rings.to * c.radius) / step - 1e-6) - 1 : Math.floor((1.2 * c.radius) / step + 1e-6) }, taken: few ? undefined : design.taken?.({ scale, turn: way, size: k, radius: c.radius }), few, armsFirst: !!design.flat, letters: design.letters, lane: design.lanes.room, measure });
+    const made = layNames({ scale, turn: way, radius: c.radius, size: k, signs, powers, grounds: c.grounds, arms: few ? [] : c.arms.flatMap((a) => (a.path && a.path.length > 2 ? [{ name: a.name, path: a.path }] : [])), lanes: this.lanesKept?.points ?? [], ring: few || design.rings.bare ? null : { step, count: design.rings.to ? Math.ceil((design.rings.to * c.radius) / step - 1e-6) - 1 : Math.floor((1.2 * c.radius) / step + 1e-6) }, taken: few ? undefined : [...(design.taken?.({ scale, turn: way, size: k, radius: c.radius }) ?? []), ...(c.grounds ? this.zones(ctx, design, c.grounds, scale, way, k).flatMap((z) => z.letters.map((q) => [q.x - 0.5 * z.size, q.y - 0.6 * z.size, q.x + 0.5 * z.size, q.y + 0.6 * z.size, 1e9] as const)) : [])], few, armsFirst: !!design.flat, letters: design.letters, lane: design.lanes.room, measure });
     this.laid.set(key, made); if (this.laid.size > 24) this.laid.delete(this.laid.keys().next().value!); return made;
   }
 

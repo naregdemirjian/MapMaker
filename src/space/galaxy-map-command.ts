@@ -2,10 +2,11 @@
 // galaxy; rings and wedges cut it into sectors, each with its code, and into parts of sectors the nearer it is seen; the powers
 // are hatched. What its corners tell is so: the date, what the map holds, where and how much of it is in sight.
 import { blend, glsl, type MapDesign, type Marked, MONO, RAJDHANI, type Rgb } from './galaxy-map-design.ts';
+import { signIn, type SignLook, stroke, ticks } from './galaxy-map-lines.ts';
 import { LAND } from './galaxy-map-relief.ts';
-import { css, type Ctx, laying, scaleLength, type SheetMaker, WITHIN } from './galaxy-map-sheet.ts';
+import { css, type Ctx, laying, scaleLength, type SheetMaker, SIGNS, WITHIN } from './galaxy-map-sheet.ts';
 
-const DARK: Rgb = [4, 11, 16], LIGHT: Rgb = [104, 236, 224], GRID: Rgb = [86, 196, 196], AMBER: Rgb = [255, 190, 84], PALE: Rgb = [222, 250, 247];
+const DARK: Rgb = [4, 11, 16], LIGHT: Rgb = [104, 236, 224], GRID: Rgb = [86, 196, 196], AMBER: Rgb = [255, 190, 84], PALE: Rgb = [222, 250, 247], ALARM: Rgb = [255, 74, 62];
 
 // ---- sectors: rings lettered from the middle outwards, twelve wedges numbered from the right round to the left as bearings are; nearer in each is four, told by a figure more
 
@@ -72,13 +73,15 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
     const shown = h >= 420 * k ? rows : rows.slice(0, 1), most = 0.4 * w - 2 * pad, title = short(said.title.toUpperCase(), big, most, 2.4), gap = 62 * k, bw = Math.max(wide(title, big, 2.4) - 2.4 * k, 216 * k, ...shown.map(([, v]) => gap + wide(v, small))) + 2 * pad, bh = 42 * k + shown.length * row + 5 * k, l = x + w - room - bw, t = y + room;
     on.put(l, t, bw, bh, () => { panel(l, t, bw, bh); ctx.textAlign = 'left'; ctx.fillStyle = value; ctx.font = big; spaced(2.4); ctx.fillText(title, l + pad, t + 21 * k); spaced(0); ctx.fillStyle = css(GRID, 0.42); ctx.fillRect(l + pad, t + 36 * k, bw - 2 * pad, 1 * k); ctx.font = small; shown.forEach(([a, b], i) => { const at = t + 42 * k + (i + 0.5) * row; ctx.fillStyle = key; ctx.fillText(a, l + pad, at); ctx.fillStyle = value; ctx.fillText(b, l + pad + gap, at); }); });
   }
-  const powers = said.powers.filter((p) => p.held !== undefined), fit = Math.max(0, Math.floor((0.46 * h) / row) - 2), shown = powers.length > fit ? powers.slice(0, Math.max(0, fit - 1)) : powers;
+  const signs = said.signs ?? [], powers = said.powers.filter((p) => p.held !== undefined), fit = Math.max(0, Math.floor((0.46 * h) / row) - 2 - signs.length), shown = powers.length > fit ? powers.slice(0, Math.max(0, fit - 1)) : powers;
   if (shown.length && w >= 700 * k && h >= 420 * k) {
-    const name = font(600, 14), more = powers.length > shown.length ? `and ${powers.length - shown.length} more` : '', most = 190 * k, texts = shown.map((p) => short(p.name.toUpperCase(), name, most, 0.6)), longest = Math.max(...texts.map((v) => wide(v, name, 0.6)), wide('SYSTEMS HELD', small)), figures = Math.max(...shown.map((p) => wide(number(p.held!), small))), bw = 2 * pad + 18 * k + longest + 26 * k + figures, bh = (shown.length + (more ? 1 : 0)) * row * 1.12 + 30 * k, l = x + room, t = foot - (box.free?.left ?? 0) - bh;
+    const name = font(600, 14), more = powers.length > shown.length ? `and ${powers.length - shown.length} more` : '', most = 190 * k, texts = shown.map((p) => short(p.name.toUpperCase(), name, most, 0.6)), longest = Math.max(...texts.map((v) => wide(v, name, 0.6)), wide('SYSTEMS HELD', small)), figures = Math.max(...shown.map((p) => wide(number(p.held!), small))), bw = Math.max(2 * pad + 18 * k + longest + 26 * k + figures, ...signs.map((q) => 2 * pad + 32 * k + wide(SIGNS[q].toUpperCase(), name, 0.6))), list = 24 * k + (shown.length + (more ? 1 : 0)) * row * 1.12, bh = list + 6 * k + (signs.length ? signs.length * row * 1.12 + 7 * k : 0), l = x + room, t = foot - (box.free?.left ?? 0) - bh;
     on.put(l, t, bw, bh, () => {
       panel(l, t, bw, bh); ctx.textAlign = 'left'; ctx.font = small; ctx.fillStyle = key; ctx.fillText('SYSTEMS HELD', l + pad, t + 14 * k);
       shown.forEach((p, i) => { const at = t + 24 * k + (i + 0.5) * row * 1.12, c = bright(p.colour); ctx.fillStyle = css(c, 0.28); ctx.fillRect(l + pad, at - 4.5 * k, 9 * k, 9 * k); ctx.strokeStyle = css(c); ctx.lineWidth = 1.2 * k; ctx.strokeRect(l + pad, at - 4.5 * k, 9 * k, 9 * k); ctx.fillStyle = value; ctx.font = name; spaced(0.6); ctx.fillText(texts[i], l + pad + 18 * k, at); spaced(0); ctx.font = small; ctx.textAlign = 'right'; ctx.fillText(number(p.held!), l + bw - pad, at); ctx.textAlign = 'left'; });
       if (more) { ctx.font = small; ctx.fillStyle = key; ctx.fillText(more, l + pad + 18 * k, t + 24 * k + (shown.length + 0.5) * row * 1.12); }
+      if (signs.length) { ctx.fillStyle = css(GRID, 0.42); ctx.fillRect(l + pad, t + list + 3 * k, bw - 2 * pad, 1 * k); }
+      signs.forEach((q, i) => { const at = t + list + 7 * k + (i + 0.5) * row * 1.12; ctx.save(); ctx.translate(l + pad, at - 4.5 * k); signIn(ctx, SIGN_LOOK, COMMAND.between, q, 23 * k, 9 * k, k); ctx.restore(); ctx.textAlign = 'left'; ctx.fillStyle = value; ctx.font = name; spaced(0.6); ctx.fillText(SIGNS[q].toUpperCase(), l + pad + 32 * k, at); spaced(0); });
     });
   }
   const ly = scaleLength(box.scale, Math.min(260 * k, 0.2 * w));
@@ -92,6 +95,7 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
 /** A power's colour as this display shows it: light enough for the dark. */
 const bright = (c: Rgb): Rgb => { const most = Math.max(...c, 1), up = Math.max(1, 225 / most); return blend([c[0] * up, c[1] * up, c[2] * up], [255, 255, 255], 0.16); };
 
+const SIGN_LOOK: SignLook = { own: [70, 132, 140], other: [212, 246, 242], ground: 0.5, rim: { colour: [120, 206, 206], width: 1.2 }, lines: [4.4, 1.2, 0.95], stripes: [7, 0.55], dots: [5, 0.9, 1], sphere: 0.3, zone: { colour: DARK, alpha: 1, mark: PALE, as: 'level' }, allied: { colour: LIGHT, width: 1.2, twice: true } };
 export const COMMAND: MapDesign = {
   id: 'command', name: 'Command table', hint: 'A lit display: the galaxy in glowing lines, sectors with codes, the powers hatched.', sky: DARK, pane, marks: grid, small: codes, sheet,
   ground: {
@@ -111,10 +115,26 @@ export const COMMAND: MapDesign = {
     power: [{ lay: `
   float in_ = within(p), px = uLy * uOne, l = log2(px * 6.0), i = ceil(l), big = exp2(i), q = (place.x + place.y) * 0.70710678 / big;
   // hatched on the slant; the lines stand still on the galaxy, and between them others come in as it is brought nearer
-  float a = abs(fract(q) - 0.5) * big / px, b = abs(fract(q + 0.5) - 0.5) * big / px, hatch = max(clamp((0.55 - a) * uOne + 0.5, 0.0, 1.0), smoothstep(0.3, 1.0, i - l) * clamp((0.55 - b) * uOne + 0.5, 0.0, 1.0));
+  float a = abs(fract(q + 0.5) - 0.5) * big / px, b = abs(fract(q) - 0.5) * big / px, hatch = max(clamp((0.55 - a) * uOne + 0.5, 0.0, 1.0), smoothstep(0.3, 1.0, i - l) * clamp((0.55 - b) * uOne + 0.5, 0.0, 1.0));
   float most = max(max(own.r, own.g), max(own.b, 0.004)); vec3 lit = mix(own * max(1.0, 0.88 / most), vec3(1.0), 0.12);
-  float edge = line(p, 1.0, 2.3), halo = exp(-max(p, 0.0) / 11.0), out_ = (1.0 - in_) * exp(min(p, 0.0) / 6.0), amount = in_ * (0.10 + hatch * (0.24 + 0.22 * exp(-p / 60.0)) + 0.36 * halo) + 0.30 * out_;
+  float near_ = mix(0.35, 1.0, alone), edge = line(p, mix(0.6, 1.0, alone), mix(1.2, 2.3, alone)) * near_, halo = near_ * exp(-max(p, 0.0) / 11.0), out_ = near_ * (1.0 - in_) * exp(min(p, 0.0) / 6.0), amount = in_ * (0.10 + hatch * (0.24 + 0.22 * exp(-p / 60.0)) + 0.36 * halo) + 0.30 * out_;
   return vec4(lit * max(amount, edge), max(0.9 * amount, edge));` }],
+    parts: `
+  float in_ = within(min(p - 2.4, q)), px = uLy * uOne, most = max(max(other.r, other.g), max(other.b, 0.004)), mine = max(max(own.r, own.g), max(own.b, 0.004)); vec3 lit = mix(other * max(1.0, 0.92 / most), vec3(1.0), 0.18), base = mix(own * max(1.0, 0.88 / mine), vec3(1.0), 0.12), dark = rgb(4.0, 11.0, 16.0);
+  // occupied: hatched across by the other; disputed: bars of both; a sphere: a raster of points; a neutral zone: level lines; allies: a double line round them all
+  if (kind == OCCUPIED) return over(ink(lit, in_ * (0.12 + 0.30 * exp(-max(q, 0.0) / 10.0))), ink(lit, max(in_ * 0.95 * hatch(SLANT, 6.0, 1.5), line(q, 0.0, 2.2) * within(p))));
+  if (kind == DISPUTED) { float b = bands(vec2(0.0, 1.0), 17.0); return over(ink(dark, 0.55 * in_), ink(mix(base, lit, b), max(in_ * mix(0.22, 0.62, b), 0.8 * line(q, 0.0, 1.2) * within(p)))); }
+  if (kind == SPHERE) return over(ink(lit, in_ * (0.07 + 0.20 * exp(-max(min(p, q), 0.0) / 9.0))), ink(lit, in_ * dots(8.5, 1.15)));
+  if (kind == NEUTRAL) { in_ = within(q); return over(ink(dark, 0.72 * in_), ink(rgb(222.0, 250.0, 247.0), max(0.55 * in_ * hatch(vec2(0.0, 1.0), 3.6, 1.0), 0.95 * line(q, 0.5, 1.2)))); }
+  return ink(rgb(104.0, 236.0, 224.0), max(max(line(p, -1.9, 1.3), line(p, -5.0, 1.3)), 0.16 * line(p, -3.4, 8.0)));`,
+  },
+  between: {
+    // arrows that meet on a red line; a barred line; lines apart
+    war: (o) => { stroke(o, ALARM, 0.22, 11); stroke(o, ALARM, 1, 2.4); ticks(o, 19, [[-4, 9.4, 0, 4], [4, 9.4, 0, 4], [-4, -9.4, 0, -4], [4, -9.4, 0, -4]], [255, 150, 130], 1, 2); },
+    closed: (o) => { stroke(o, DARK, 0.75, 6); stroke(o, PALE, 1, 1.2, [], 1.8); stroke(o, PALE, 1, 1.2, [], -1.8); ticks(o, 8, [[0, -1.8, 0, 1.8]], PALE, 1, 1.6); },
+    open: (o) => { stroke(o, DARK, 0.6, 4); stroke(o, PALE, 1, 1.7, [12, 9]); }, sphere: (o) => { stroke(o, blend(bright(o.own), [255, 255, 255], 0.2), 1, 1.7, [9, 5]); },
+    zone: { family: MONO, weight: 400, size: 10.5, track: 0.16, caps: true, colour: PALE, alpha: 1, halo: { colour: DARK, alpha: 0.9, width: 4 } },
+    sign: (ctx, kind, w, h, k) => signIn(ctx, SIGN_LOOK, COMMAND.between, kind, w, h, k),
   },
   rings: { colour: GRID, faint: 0, strong: 0, width: 1, bare: true, step: (scale, size, radius) => sectorRing(radius) / 2 ** cutsOf(scale, size, radius) },
   lanes: { colour: () => AMBER, strokes: [{ width: 9, alpha: 0.1 }, { width: 5, alpha: 0.2 }, { width: 1.9, alpha: 1 }] },
