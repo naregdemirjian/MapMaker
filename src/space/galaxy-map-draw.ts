@@ -152,11 +152,13 @@ export class GalaxyMapPainter {
     const said = new Map(names.beside.map((n) => [n.id, n]));
 
     this.lastStars = []; this.lastNames = [];
+    // (a great name's letters pale before a box or the frame of a sheet would cut them; other names it would cut are left out)
+    const sheet = design.sheet && !o.few ? sheetOf(ctx, design, { title: c.title, under: kind && lines.length ? `Lanes between the star systems, ${c.date}` : powers.length ? `Powers and their borders, ${c.date}` : '', lines: kind ? lines.map((l) => ({ colour: kind.tints[l.tint], from: stars.get(l.stops[0])!.name, to: stars.get(l.stops[l.stops.length - 1])!.name, stops: l.stops.length, round: l.stops[0] === l.stops[l.stops.length - 1] })) : undefined, powers, lanes: c.lanes.length > 0, has: c.has, turn, date: c.date, counts: { systems: c.stars.reduce((n, s) => n + (place(s) && s.kind !== 'our star' && s.kind !== 'home system' ? 0 : 1), 0), lanes: c.lanes.length }, at: [((W / 2 - mx) * cos + (H / 2 - my) * sin) / S, ((W / 2 - mx) * sin - (H / 2 - my) * cos) / S], radius: c.radius }, { ...(view.own ?? { x: 0, y: 0, w: W, h: H }), scale: S, size: k, free: o.free }) : null;
     const grown = S / names.scale, bent = (all: ReadonlyArray<'arm' | 'power'>): void => { for (const kind of all) for (const b of names.bent) {
       if (b.of !== kind) continue; const l = kind === 'arm' ? design.letters.arm : design.letters.power, own = kind === 'power' ? byId.get(b.id)?.colour : WHITE; if (!own) continue;
       const size = b.size * (kind === 'power' ? grown : 1), at = b.letters.map((q) => px(q.x, q.y)); if (at.every(([x, y]) => x < -size || y < -size || x > W + size || y > H + size)) continue;
-      ctx.font = fontOf(l, size); ctx.textAlign = 'center'; if (kind === 'power') this.lastNames.push(b.text);
-      for (const stroke of [true, false]) { if (stroke && !l.halo.alpha) continue; ctx.fillStyle = css(of(l.colour, own), l.alpha); ctx.strokeStyle = css(of(l.halo.colour, own), l.halo.alpha); ctx.lineWidth = l.halo.width * k; b.letters.forEach((q, i) => { ctx.save(); ctx.translate(at[i][0], at[i][1]); ctx.rotate(q.turn + turn - names.turn); if (stroke) ctx.strokeText(q.c, 0, 0.04 * size); else ctx.fillText(q.c, 0, 0.04 * size); ctx.restore(); }); }
+      ctx.font = fontOf(l, size); ctx.textAlign = 'center'; if (kind === 'power') this.lastNames.push(b.text); const e = 0.42 * size, whole = at.map(([x, y]) => (sheet ? clamp(sheet.clear(x - e, y - e, x + e, y + e) / (9 * k), 0, 1) : 1));
+      for (const stroke of [true, false]) { if (stroke && !l.halo.alpha) continue; ctx.fillStyle = css(of(l.colour, own), l.alpha); ctx.strokeStyle = css(of(l.halo.colour, own), l.halo.alpha); ctx.lineWidth = l.halo.width * k; b.letters.forEach((q, i) => { if (!whole[i]) return; ctx.save(); ctx.globalAlpha = whole[i]; ctx.translate(at[i][0], at[i][1]); ctx.rotate(q.turn + turn - names.turn); if (stroke) ctx.strokeText(q.c, 0, 0.04 * size); else ctx.fillText(q.c, 0, 0.04 * size); ctx.restore(); }); }
     } ctx.textAlign = 'left'; };
     if (kind) bent(['arm', 'power']);
 
@@ -197,7 +199,6 @@ export class GalaxyMapPainter {
     for (const { x, y, capital } of special) if (capital) this.capital(ctx, design, x, y, k * sized);
 
     // ---- names: the arms' under the powers', the systems' over both; on a sheet none that its frame or its boxes would cut
-    const sheet = design.sheet && !o.few ? sheetOf(ctx, design, { title: c.title, under: kind && lines.length ? `Lanes between the star systems, ${c.date}` : powers.length ? `Powers and their borders, ${c.date}` : '', lines: kind ? lines.map((l) => ({ colour: kind.tints[l.tint], from: stars.get(l.stops[0])!.name, to: stars.get(l.stops[l.stops.length - 1])!.name, stops: l.stops.length, round: l.stops[0] === l.stops[l.stops.length - 1] })) : undefined, powers, lanes: c.lanes.length > 0, has: c.has, turn, date: c.date, counts: { systems: c.stars.reduce((n, s) => n + (place(s) && s.kind !== 'our star' && s.kind !== 'home system' ? 0 : 1), 0), lanes: c.lanes.length }, at: [((W / 2 - mx) * cos + (H / 2 - my) * sin) / S, ((W / 2 - mx) * sin - (H / 2 - my) * cos) / S], radius: c.radius }, { ...(view.own ?? { x: 0, y: 0, w: W, h: H }), scale: S, size: k, free: o.free }) : null;
     const cut = (x: number, y: number, w: number, size: number): boolean => !!sheet?.cuts(x, y - 0.5 * size, x + w, y + 0.5 * size);
     if (design.small && !o.few) {
       // (what is there: names, signs, dots, lanes, the sheet's boxes)

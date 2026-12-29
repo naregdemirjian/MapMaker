@@ -17,8 +17,8 @@ export const squares = (w: number, h: number, size = 1): { across: number; down:
 /** The longest round distance that a scale of at most so many pixels shows (light-years). */
 export const scaleLength = (scale: number, most: number): number => { let best = 0; for (let p = 1; p < 1e7; p *= 10) for (const m of [1, 2, 5]) if (m * p * scale <= most) best = m * p; return best; };
 
-/** A sheet laid out: whether something of the map there (left, top, right, bottom) would be cut by its frame or lie half under one of its boxes; and its drawing. */
-export interface Sheet { cuts(l: number, t: number, r: number, b: number): boolean; draw(): void }
+/** A sheet laid out: how far something of the map there (left, top, right, bottom) stands clear of its frame and its boxes (pixels; below 0: it is cut by the one or lies under another); whether that is too near for a name; and its drawing. */
+export interface Sheet { clear(l: number, t: number, r: number, b: number): number; cuts(l: number, t: number, r: number, b: number): boolean; draw(): void }
 /** How a design lays out its own. */
 export type SheetMaker = (ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox) => Sheet | null;
 export const sheetOf = (ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox): Sheet | null => d.sheet?.(ctx, d, said, box) ?? null;
@@ -27,13 +27,14 @@ export const sheetOf = (ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox):
 export function laying(ctx: Ctx, box: SheetBox, family: string, frame: number) {
   const { x, y, w, h, size: k } = box, boxes: Array<[number, number, number, number]> = [], parts: Array<() => void> = [], f = frame * k;
   const font = (weight: number, size: number, italic = false, letters = family): string => `${italic ? 'italic ' : ''}${weight} ${(size * k).toFixed(2)}px ${letters}`, spaced = (v: number): void => { ctx.letterSpacing = `${(v * k).toFixed(2)}px`; };
+  const clear: Sheet['clear'] = (l, t, r, b) => boxes.reduce((least, q) => Math.min(least, Math.max(q[0] - r, l - q[2], q[1] - b, t - q[3])), Math.min(l - x - f, x + w - f - r, t - y - f, y + h - f - b));
   const wide = (text: string, f_: string, space = 0): number => { ctx.save(); ctx.font = f_; spaced(space); const m = ctx.measureText(text).width; spaced(0); ctx.restore(); return m; };
   return {
     k, f, parts, font, spaced, wide,
     short: (text: string, f_: string, most: number, space = 0): string => { if (wide(text, f_, space) <= most) return text; let t = text; while (t.length > 1 && wide(`${t}…`, f_, space) > most) t = t.slice(0, -1).trimEnd(); return `${t}…`; },
     put: (l: number, t: number, bw: number, bh: number, draw: () => void): void => { boxes.push([l, t, l + bw, t + bh]); parts.push(draw); },
     done: (): Sheet => ({
-      cuts: (l, t, r, b) => { const o = 2 * k; return l < x + f + o || r > x + w - f - o || t < y + f + o || b > y + h - f - o || boxes.some((q) => l < q[2] + o && r > q[0] - o && t < q[3] + o && b > q[1] - o); },
+      clear, cuts: (l, t, r, b) => clear(l, t, r, b) < 2 * k,
       draw: () => { ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.textBaseline = 'middle'; for (const p of parts) p(); ctx.restore(); },
     }),
   };

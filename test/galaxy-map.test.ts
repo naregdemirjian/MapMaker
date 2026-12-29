@@ -14,19 +14,19 @@ import { MADE } from '../src/space/galaxy6-shelf.ts';
 import { workGalaxies6With } from '../src/space/galaxy6-view-work.ts';
 import { DEFAULT_SKY, skyLookOf } from '../src/space/sky-look.ts';
 import { spaceScene } from '../src/space/scene.ts';
-import { makeSpaceView } from '../src/space/space-view.ts';
+import { makeSpaceView, spaceCamera } from '../src/space/space-view.ts';
 import type { Holding } from '../src/space/space-renderer.ts';
 import { depthAt } from '../src/star-look/name-path.ts';
 import { groundsKey, mapGrounds, type HeldSystem, type MapGrounds } from '../src/space/galaxy-map-borders.ts';
 import { sectorAt, sectorCode, sectorRing } from '../src/space/galaxy-map-command.ts';
 import { DESIGNS, designOf } from '../src/space/galaxy-map-designs.ts';
 import { armsIn, DISC, flatGalaxy, levelsOf } from '../src/space/galaxy-map-flat.ts';
-import { laneCurves, laneLines, powersOf, ringStep, upTo, type LaneCurve, type MapLane } from '../src/space/galaxy-map-draw.ts';
+import { GalaxyMapPainter, laneCurves, laneLines, powersOf, ringStep, upTo, type LaneCurve, type MapLane } from '../src/space/galaxy-map-draw.ts';
 import { LAYER_NAMES, measured, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
 import type { MapWindow } from '../src/space/galaxy-map-ground.ts';
 import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
 import { comesInSight, covers, laidIn } from '../src/space/galaxy-map-plate.ts';
-import { FRAME, scaleLength, sheetOf, squares } from '../src/space/galaxy-map-sheet.ts';
+import { FRAME, scaleLength, type Sheet, sheetOf, squares } from '../src/space/galaxy-map-sheet.ts';
 import { SHIPPED } from '../src/space/galaxy-map-source.ts';
 import { drawsMaps, groundsNow, windowOf } from '../src/space/galaxy-map-view.ts';
 
@@ -217,6 +217,23 @@ test('every sheet has the map\'s name, its date and a scale, keeps names off its
     s.draw(); const all = drawn.join(' ').toLowerCase(); for (const q of ['the milky way', '1 january 2150', '20,000 light-years']) assert.ok(all.includes(q), `${d.name}: ${q}`);
     // (a small window has no room for boxes: its edge alone, or less)
     drawn.length = 0; sheetOf(taking(drawn), d, said, { x: 0, y: 0, w: 400, h: 300, scale: 0.0128, size: 1, free })!.draw(); assert.ok(drawn.length < 40);
+  }
+});
+
+test('great names on a sheet: a letter that its frame or a box would cut is not drawn, one close beside them is paler', () => {
+  const none = function (): unknown { return new Proxy({}, { get: () => () => undefined }); }; Object.assign(globalThis, { Path2D: none, DOMMatrix: none });
+  const W = 1916, H = 1118, owners = new Map(grounds.grounds.map((g, i) => [g.id, { owner: g.id, name: `The ${g.id} realm`, color: ['#4a86d6', '#d6604e', '#46aa78', '#d6aa46', '#a06ec8'][i % 5] }])), holdings = new Map<number, Holding>(held.map((h) => [Number(h.id), owners.get(h.power)!]));
+  const content = { radius: R, stars: cat.stars, arms: scene.armNames ?? [], holdings, lanes: [], grounds, title: 'The Milky Way', date: '1 January 2150', flat: null }, zoom = (across: number): number => Math.log2(((W / across) * R) / (0.46 * H));
+  for (const d of DESIGNS) {
+    if (!d.sheet) continue; let sheet: Sheet | null = null, clear = 0, pale = 0; const painter = new GalaxyMapPainter(), design = { ...d, sheet: (...a: Parameters<typeof d.sheet>) => (sheet = d.sheet!(...a)) };
+    for (let i = 0; i < 24; i++) {          // (the map dragged across the galaxy, near and nearer)
+      const across = i % 2 ? 20000 : 45000, x = (i / 23 - 0.5) * 1.2 * R, y = 0.3 * R * Math.sin(i);
+      const at = [0, 0], kept: unknown[] = [], letters: Array<[number, number, number, number]> = [];
+      const ctx: Record<string, unknown> = { globalAlpha: 1, save: () => kept.push(ctx.globalAlpha), restore: () => { ctx.globalAlpha = kept.pop(); }, translate: (a: number, b: number) => { at[0] = a; at[1] = b; }, measureText: (s: string) => ({ width: 6 * s.length }), createLinearGradient: none, createRadialGradient: none, fillText: (s: string, a: number) => { if (s.length === 1 && a === 0 && ctx.textAlign === 'center') letters.push([at[0], at[1], 0.42 * Number(/([\d.]+)px/.exec(ctx.font as string)![1]), ctx.globalAlpha as number]); } };
+      painter.draw(new Proxy(ctx, { get: (o, k) => o[k as string] ?? (() => undefined) }) as unknown as CanvasRenderingContext2D, makeSpaceView({ ...spaceCamera(zoom(across)), target: [x, y, 0] }, W, H, R, true), design, content, { selected: null });
+      for (const [a, b, e, alpha] of letters) { const far = sheet!.clear(a - e, b - e, a + e, b + e); assert.ok(far > 0, `${d.name}: a letter at ${a.toFixed(0)}, ${b.toFixed(0)}`); assert.ok(alpha > 0 && (alpha === 1) === (far >= 9)); if (alpha < 1) pale++; else clear++; }
+    }
+    assert.ok(clear > 200 && pale > 2, `${d.name}: ${clear} letters clear, ${pale} paler`);
   }
 });
 
