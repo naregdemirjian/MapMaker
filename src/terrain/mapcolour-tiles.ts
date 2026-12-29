@@ -3,11 +3,14 @@
 // docs/research/map-studio/satellite-colours/kit/pack_tiles.py), read as needed and kept a while; and the colours of
 // a finer grid of heights made from them, a slice at a time so that the map stays smooth. Nothing is downloaded.
 import type { DetailGrid } from './detail.ts';
-import { bandColours, bandsOf, finerFor, finerPatch, gridColourer, gridColours, type BandJob, type LandPatch } from './mapcolour-close.ts';
+import { bandColours, bandsOf, dryHeights, finerFor, finerPatch, gridColourer, gridColours, type BandJob, type LandPatch } from './mapcolour-close.ts';
+import { ICE_PARTS } from './ice.ts';
 
 const T = 1024, COLS = 8, ROWS = 4, CELL = 360 / (T * COLS);
-/** (D4007: `fine`, the woods' share on cells half the size, 2,048 x 2,048, from woods-<x>-<y>.webp; null where that picture is missing.) */
-interface Tile { open: Uint8Array; woods: Uint8Array; share: Uint8Array; ice: Uint8Array; plants: Uint8Array; snowLine: Uint8Array; fine?: Uint8Array | null }
+/** (D4007: `fine`, the woods' share on cells half the size, 2,048 x 2,048, from woods-<x>-<y>.webp; null where that picture is missing. D2001: `glaciers`, the mapped ice.) */
+interface Tile { open: Uint8Array; woods: Uint8Array; share: Uint8Array; ice: Uint8Array; plants: Uint8Array; snowLine: Uint8Array; fine?: Uint8Array | null; glaciers?: IcePart | null }
+/** (D2001) A part of the mapped ice (ice-<x>-<y>.webp): its share on 2,048 x 4,096 cells, how bare it lies on 1,024 x 2,048. */
+interface IcePart { share: Uint8Array; bare: Uint8Array }
 const F = 2;
 const tiles = new Map<string, Tile | Promise<Tile | null>>();
 const KEEP = 12;
@@ -19,7 +22,33 @@ export function tileParts(rgba: Uint8Array | Uint8ClampedArray): Tile {
   return { open: rgb(0), woods: rgb(1), share: grey(2), ice: grey(3), plants: grey(4), snowLine: grey(5) };
 }
 
+let decodeIce: (x: number, y: number) => Promise<IcePart | null> = async (x, y) => {
+  const res = await fetch(`data/terrain/mapcolour/ice-${x}-${y}.webp`);
+  if (!res.ok) return null;
+  const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const share = new Uint8Array(8 * T * T), bare = new Uint8Array(2 * T * T), S = 512, canvas = new OffscreenCanvas(2 * T, S), ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  // (A strip at a time, so that the interface is never held up by it.)
+  for (let y0 = 0; y0 < 6 * T; y0 += S) {
+    ctx.drawImage(bitmap, 0, -y0);
+    const low = y0 >= 4 * T, w = low ? T : 2 * T, d = ctx.getImageData(0, 0, w, S).data, to = low ? bare : share, at = low ? (y0 - 4 * T) * T : y0 * 2 * T;
+    for (let i = 0, j = 1; i < w * S; i++, j += 4) to[at + i] = d[j];
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
+  bitmap.close();
+  return { share, bare };
+};
+const iceParts = new Map<string, Promise<IcePart | null>>();
+/** (D2001) A part of the mapped ice, read once and kept a while; null where there is none. */
+function icePart(x: number, y: number): Promise<IcePart | null> {
+  if (!ICE_PARTS[y].includes(String(x))) return Promise.resolve(null);
+  const key = `${x}-${y}`, have = iceParts.get(key) ?? decodeIce(x, y).catch(() => { iceParts.delete(key); return null; });
+  iceParts.delete(key); iceParts.set(key, have);
+  while (iceParts.size > KEEP) iceParts.delete(iceParts.keys().next().value!);
+  return have;
+}
+
 let decode: (x: number, y: number) => Promise<Tile | null> = async (x, y) => {
+  const ice = icePart(x, y);
   const res = await fetch(`data/terrain/mapcolour/${x}-${y}.webp`);
   if (!res.ok) return null;
   const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
@@ -38,10 +67,11 @@ let decode: (x: number, y: number) => Promise<Tile | null> = async (x, y) => {
     for (let i = 0, j = 1; i < out.length; i++, j += 4) out[i] = d[j];
     return out;
   })().catch(() => null);
+  tile.glaciers = await ice;
   return tile;
 };
 /** (For tests, and wherever pictures are decoded another way.) */
-export function setMapColourTiles(f: typeof decode): void { decode = f; tiles.clear(); }
+export function setMapColourTiles(f: typeof decode, ice: typeof decodeIce | null = null): void { decode = f; tiles.clear(); iceParts.clear(); if (ice) decodeIce = ice; }
 
 function tileSoon(x: number, y: number, onReady: () => void): Tile | null {
   const key = `${x}-${y}`, have = tiles.get(key);
@@ -103,7 +133,31 @@ function patchOf(b: Box, tile: (x: number, y: number) => Tile): LandPatch {
     }
     p.fine = { d: CELL / F, width: fw, height: fh, data };
   }
-  return p;
+  return { ...p, ...glaciersOf(b, (x, y) => tile(x, y).glaciers ?? null) };
+}
+/** (D2001) The mapped ice over a region's cells, from its parts: none where it holds none. */
+function glaciersOf(b: Box, part: (x: number, y: number) => IcePart | null): Pick<LandPatch, 'glaciers'> {
+  const parts = new Map(tilesOf(b).map(([x, y]) => [`${x}-${y}`, part(x, y)]));
+  if (![...parts.values()].some(Boolean)) return {};
+  const share = new Uint8Array(8 * b.w * b.h), bare = new Uint8Array(2 * b.w * b.h);
+  let any = false;
+  // (Cells to one of the region's: `fx` across and `fy` down.)
+  const lay = (to: Uint8Array, of: 'share' | 'bare', fx: number, fy: number) => {
+    const TW = fx * T, TH = fy * T, w = fx * b.w;
+    for (let y = 0; y < fy * b.h; y++) {
+      const gy = b.y0 * fy + y, ty = Math.floor(gy / TH), ry = gy - ty * TH;
+      for (let x = 0; x < w;) {
+        const gx = (((b.x0 * fx + x) % (TW * COLS)) + TW * COLS) % (TW * COLS), tx = Math.floor(gx / TW), rx = gx - tx * TW, run = Math.min(TW - rx, w - x), t = parts.get(`${tx}-${ty}`);
+        if (t) to.set(t[of].subarray(ry * TW + rx, ry * TW + rx + run), y * w + x);
+        x += run;
+      }
+    }
+  };
+  lay(share, 'share', 2, 4);
+  for (let k = 0; k < share.length && !any; k++) any = share[k] > 3;
+  if (!any) return {};
+  lay(bare, 'bare', 1, 2);
+  return { glaciers: { d: CELL, width: b.w, height: b.h, share, bare } };
 }
 const regionOf = (g: DetailGrid): [number, number, number, number] => [g.west, g.north - g.height * g.dLat, g.west + g.width * g.dLon, g.north];
 
@@ -132,7 +186,7 @@ const inWorker = (w: Worker, job: BandJob): Promise<Uint8Array | null> => new Pr
   waiting.set(id, resolve);
   const p = job.patch;
   // (D4009: a planet's patch hands over its climate's cells alone; its other parts are empty and shared.)
-  w.postMessage({ id, job }, p.climate ? [job.data.buffer as ArrayBuffer, p.climate.data.buffer as ArrayBuffer] : [job.data.buffer as ArrayBuffer, p.open.buffer as ArrayBuffer, p.woods.buffer as ArrayBuffer, p.share.buffer as ArrayBuffer, p.ice.buffer as ArrayBuffer, p.plants.buffer as ArrayBuffer, p.snowLine.buffer as ArrayBuffer, ...(p.fine ? [p.fine.data.buffer as ArrayBuffer] : [])]);
+  w.postMessage({ id, job }, p.climate ? [job.data.buffer as ArrayBuffer, p.climate.data.buffer as ArrayBuffer] : [job.data.buffer as ArrayBuffer, p.open.buffer as ArrayBuffer, p.woods.buffer as ArrayBuffer, p.share.buffer as ArrayBuffer, p.ice.buffer as ArrayBuffer, p.plants.buffer as ArrayBuffer, p.snowLine.buffer as ArrayBuffer, ...(p.fine ? [p.fine.data.buffer as ArrayBuffer] : []), ...(p.glaciers ? [p.glaciers.share.buffer as ArrayBuffer, p.glaciers.bare.buffer as ArrayBuffer] : [])]);
 });
 
 /**
@@ -182,7 +236,7 @@ export function closeColours(g: DetailGrid, onReady: () => void): Uint8Array | n
       return;
     }
     // (No workers: the whole grid here, a few rows at a time.)
-    const col = gridColourer(g, finerPatch(patch, finerFor(patch, g)));
+    const col = gridColourer({ ...g, data: dryHeights(g.data.slice()) }, finerPatch(patch, finerFor(patch, g)));
     let y = 0;
     const step = () => {
       const t0 = performance.now();
@@ -204,4 +258,34 @@ export async function closeColoursNow(g: DetailGrid): Promise<Uint8Array | null>
   const out = gridColours(g, patchOf(box, (x, y) => got[need.findIndex((n) => n[0] === x && n[1] === y)]!));
   done.set(g, out);
   return out;
+}
+
+const iced = new WeakMap<DetailGrid, Uint8Array | 'none'>();
+/**
+ * (D2001) A finer grid's mapped ice alone, for the looks that colour the land by its height (RGBA for its cells: the
+ * ice's tone, and in the alpha how far each cell is ice), waited for (exports and posters); null where there is none.
+ */
+export async function closeIceNow(g: DetailGrid): Promise<Uint8Array | null> {
+  const have = iced.get(g);
+  if (have) return have === 'none' ? null : have;
+  const b = boxOf(...regionOf(g)), need = tilesOf(b), got = await Promise.all(need.map(([x, y]) => icePart(x, y)));
+  const { glaciers } = glaciersOf(b, (x, y) => got[need.findIndex((n) => n[0] === x && n[1] === y)]), no = () => new Uint8Array(0);
+  let out: Uint8Array | null = null;
+  if (glaciers) {
+    const patch: LandPatch = { west: b.x0 * CELL - 180, north: 90 - b.y0 * CELL, d: CELL, width: b.w, height: b.h, open: no(), woods: no(), share: no(), ice: no(), plants: no(), snowLine: no(), glaciers, alone: true };
+    out = (await coloursInWorkers(g, patch)) ?? gridColours(g, patch);
+  }
+  iced.set(g, out ?? 'none');
+  return out;
+}
+
+/** (D2001) The same for the map, if made; otherwise null, and `onReady` is called once it is (one grid at a time, as closeColours). */
+export function closeIce(g: DetailGrid, onReady: () => void): Uint8Array | null {
+  const have = iced.get(g);
+  if (have) return have === 'none' ? null : have;
+  if (working) return null;
+  if (!tilesOf(boxOf(...regionOf(g))).some(([x, y]) => ICE_PARTS[y].includes(String(x)))) { iced.set(g, 'none'); return null; }
+  working = g;
+  setTimeout(() => { void closeIceNow(g).catch(() => { iced.set(g, 'none'); }).then(() => { working = null; onReady(); }); }, 0);
+  return null;
 }

@@ -4,6 +4,7 @@
 // same), and no step of Undo (world-model/view-fields.ts).
 import { store, type AppStore } from './store.ts';
 import { flatOf, setFlatView, CLOSE_VERSION, type FlatSettings } from '../domain/flat.ts';
+import { TOWN_LOOKS, TOWN_VERSION, type TownLook } from '../domain/flat-town-look.ts';
 
 export type FlatTickId = 'close' | 'heights' | 'tilt';
 export interface FlatTick { id: FlatTickId; name: string; hint: string; on: (f: FlatSettings) => boolean }
@@ -33,6 +34,13 @@ export function setFlatTick(id: FlatTickId, on: boolean, s: AppStore = store): v
     : id === 'heights' ? [{ heights: on }, on ? 'Show the heights' : 'Hide the heights']
     : [{ tilt: on }, on ? 'Tilt the map' : 'The map flat again'];
   s.execute((w) => setFlatView(w, here.spaceId, patch, label));
+}
+
+/** (D8050) How the map's buildings are drawn: lit roofs, a plan, or as before there was a choice (maps made before keep that until it is changed here). */
+export const townNow = (f: Pick<FlatSettings, 'town' | 'townLook'>): TownLook | 'before' => (f.town ? f.townLook : 'before');
+export function setTownLook(id: string, s: AppStore = store): void {
+  const here = flatNow(s), look = TOWN_LOOKS.find((l) => l.id === id);
+  if (here && look) s.execute((w) => setFlatView(w, here.spaceId, look.id === 'before' ? { town: 0 } : { town: TOWN_VERSION, townLook: look.id }, `Buildings drawn as ${look.name.toLowerCase()}`));
 }
 
 /** The hour the shadows are drawn at. */

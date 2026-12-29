@@ -1,6 +1,6 @@
 # Flat maps: land and cities at every size and in every era. The whole plan (D8022)
 
-28 December 2026. **Nothing in this plan is built yet.** It gathers this morning's plan (D8021) into one paper
+28 December 2026. **Nothing in this plan was built when it was written; building began that evening.** It gathers this morning's plan (D8021) into one paper
 and adds what you asked next: modern cities, cities as large as greater Tokyo, and cities of the future.
 
 ## In short
@@ -25,12 +25,13 @@ and adds what you asked next: modern cities, cities as large as greater Tokyo, a
 - **The future**: the software brings no ideas of its own (your rule of 10 December). It gives patterns by
   numbers, any height and level, very large structures, symmetry, and "like there": draw one piece your way and
   the software builds the rest in its manner.
-- **40 steps in 8 rounds** (part 4). **Seven decisions are yours** (part 6).
+- **Ten steps in about a week come first** (part 4); the full list of 40 stays as the store for later.
+  Your four decisions are in part 6; building started on 28 December.
 - **Checked**: today's tools in the app, three trials with pictures, and the app's size limit measured today.
-  **Guesses**: how long each step takes, and whether built towns will pass for real ones (part 5).
+  **Guesses**: how long the steps take, and whether built towns will pass for real ones (part 5).
 
 How to read this paper: part 1 is the proof that nothing you said was left out. Part 2 is how you will work.
-Part 3 is how each system works. Part 4 is the exact list of steps. The pictures are at the end.
+Part 3 is how each system works. Part 4 is the week's ten steps, then the full list. The pictures are at the end.
 
 ## 1. Everything you asked, and where it is answered
 
@@ -237,8 +238,8 @@ corner: that is why a size change slides the land from under the houses.
   3D, exports. (Today only the picture does.)
 - **The land's record.** A map remembers how its land was made (start, roll, relief), so brushes and extending
   can continue it.
-- **The land's own small shapes** (your decision 2): little valleys cut by water where there are slopes, or fine
-  relief that follows the slope. Made when you ask.
+- **The land's own small shapes** (your decision 2): valleys cut by water, made to the rules of 3.4. Made when
+  you ask.
 - **Ground works** are a layer on top (3.9).
 
 ### 3.3 Land brushes that fit
@@ -268,8 +269,27 @@ fitted again.
 - **Rivers of this land**: the streams the ground implies, joined into rivers; never straight for long, never
   through a lake, always to the sea, a lake or the map's edge.
 - **River brush, Lake brush, deltas at mouths.**
-- **Worn by water**: the planets' own water engine cuts valleys into painted land. Tried: good on hills, not on
-  level ground (sheet 7). It belongs to the Map Studio's area: it is called, never changed.
+- **Worn by water**: the planets' own water engine cuts valleys into painted land. It belongs to the Map
+  Studio's area: it is called, never changed.
+- **The first trial of it (sheet 7) is not good enough: your judgement of 28 December, and it stands.** The
+  valleys are lumpy, like rows of beads; they are far too strong for what they are; they are all one size.
+  The causes: the engine ran with the planets' settings on cells as wide as the valleys themselves, so a valley
+  is one or two cells and a ridge a rounded sausage; every slope got a gully of the same depth; and the relief
+  shading draws every small dent at full strength.
+- **The rules it must now be built to:**
+  1. **Sharp.** Valleys are cut on ground at least eight times finer than the valleys are wide. A valley has a
+     V with a stream line at its bottom; a ridge has a crest; slopes are even between them. No beads, no steps.
+  2. **A few large, many small.** Valleys form a tree: a main valley, side valleys, small gullies, each smaller
+     and shallower than the one it joins. Never a comb of equal gullies.
+  3. **As strong as it matters.** A valley's depth follows the water that runs in it and the height of the land.
+     One control, "How worn", starts mild. Small gullies are shallow.
+  4. **Drawn by its size on screen.** The shading is made from the ground as it reads at that zoom. From afar
+     only the main valleys show; small ones appear as you come near. A small shape never shouts from afar.
+  5. **Level ground stays calm**: a river with bends in a wide floor, no grooves.
+  6. **Judged beside real land.** Real hills from real height data, at the same cell size, drawn by the app's
+     own terrain view, side by side with ours at three zooms. Measured too: how many valleys a square kilometre,
+     how steep the slopes, inside the real range. Your eye decides.
+- If it does not pass after two tries, it is left out, and hills stay smooth and plain.
 
 ### 3.5 The street net: classes, levels, rail
 
@@ -499,11 +519,76 @@ Every era can stand on one map, and Years (exists) lets a walled town and the to
 - Each step: a fresh session with a brief (the aim, the files, the pictures, what was tried, the mark), judged
   by the main session in the app at your window's size, with pictures sent to you.
 
-## 4. The steps: what to build, in what order
+## 4. The steps
 
-Forty steps in eight rounds. Each ends with something you can use. "Builds on" names what exists. "Done when" is
-the mark the step must pass before it is joined. Effort is the session's setting; the two marked **max** make the
-looks the rest stands on.
+### The plan for one week: ten steps
+
+Decided on 28 December, on your word: "At most it should take a week … it doesn't need to be perfect, it just
+needs to work according to the plan." All 40 steps of the full list (further down) were gone over. Ten remain,
+some of them several old steps made lean and joined. The rest waits (the table "Left for later").
+
+**Your priorities (28 December): modern and future cities first; old towns second; land third.** So the builder
+starts with the modern patterns and with patterns by numbers; the look starts with the modern city; the land
+steps come last. Two sessions work side by side. Started on 28 December.
+
+**How the time is saved without losing what matters:**
+
+- **The time goes to two things**: the builder (T1) and the look (T3). Everything else is kept plain.
+- **Good enough is the mark.** Each step is looked at once in the app, with pictures to you. Faults are listed
+  and mended on your word, not chased beforehand.
+- **No measuring campaigns.** The modern patterns were tested beside real places on 12 December; their numbers
+  are carried over as they are.
+- **What exists is used, not rebuilt**: the main-road layouts, the density paint, Skyline, levels, symmetry,
+  "like there", your own kinds.
+- **One costly system is dropped**: finer ground everywhere. Land is smooth between its heights, so a town can
+  read it at any size; the eased ground is kept fine with the town itself.
+- **Not relaxed**: kept maps never change by themselves; your hand work is never lost; the quick checks.
+
+**Towns** (the long track):
+
+| Step | Build | From the full list | Good enough when | Days |
+|---|---|---|---|---|
+| T1 | **The builder.** Streets that meet are joined. A painted part is built on the real ground: main streets by cheapest ways, side streets (tangled, grid, along the slope, closes), plots from the blocks' true shapes, buildings by type mix, houses first for villages; a wall, gates, a quay. Preview, then Build, in the background, one quarter at a time. Reads the density paint. Ways, in this order: the seven modern patterns the app has; patterns by numbers (a grid at any angle, rings and spokes) for cities that never were; then old town, village, harbour | B1, B2, F1, F4 | a city part of each modern pattern on hilly ground by the sea: no house on water or in a street, streets under their limit or said so, the same wishes twice give the same town, a square kilometre built in about 4 s | 1.5 |
+| T2 | **The Town tool.** Paint the town; name parts (a name calls a way); marks; the list of parts. Each way: four controls, More, Advanced with every number, the pattern by numbers (a grid at any angle, rings and spokes, none) and your own building kinds in the mix. No panel taller than the window | B3, D4, H1, D6 | a town of five named parts from first click to built in under a minute | 0.5 |
+| T3 | **The look.** Roofs lit by the map's light and varied house by house; shadows by height, so towers read as towers; footprints, blocks and the built-up area by size on screen; two looks (Lit roofs, Plan). Sliver houses and the bar over the map mended | A4, D5, F6 | one old town and one modern city at five sizes on screen, sent to you; as fast as today on the largest city | 1 |
+| T4 | **Ground works.** Streets eased, houses on terraces by the row, squares and quays level; kept as a layer with the part; a switch | B4 (in place of C1, G3) | seen in the relief; switched off, the land is exactly as before | 0.5 |
+| T5 | **Changing a built town.** One part rebuilt alone, another way or another roll; hand work kept; Keep; Make it yours. Paint more and the town grows. After you change a street by hand, one click refits the blocks beside it | B5, D1, D2 | a hand-changed house survives ten rebuilds; nothing outside the part moves | 1 |
+| T6 | **Big cities.** A main-road layout picked in the Town tool, laid on the terrain, remembered and changeable. Building in the background, nearest your view first, with a note of progress. Unbuilt quarters drawn from their plan. A warning before a project grows too large to open | F2, G2, G4, G5 | a city 40 km across laid out and built while you work; one run at 100 km to see what breaks | 1 |
+| T7 | **A settlement from a template, with no drawing.** Click a place; a village, a port town, a hill town or a city round a centre is proposed as editable parts; Build on your word. Save your own town as a template | D3 | a port town proposed on three different coasts, the harbour at the water each time | 0.5 |
+
+**Land** (the short track):
+
+| Step | Build | From the full list | Good enough when | Days |
+|---|---|---|---|---|
+| L1 | **Sea and Land brushes that fit.** The shore comes from the land's own shapes; a band is reworked. The last stroke stays live (Roughness, Height, Another one). Every brush opens at a size that fits the view | A1, A2 | a bay, an island and a peninsula beside the map's own coast: no wall, no dome | 1 |
+| L2 | **Any size.** One "Flat map"; the size change mended (the ground stays under the things; any side; past the first size); new ground is more of the same land, or sea | A3, C3 | a house on a hilltop stays on it through every change of size and back | 0.5 |
+| L3 | **More land and water.** Range, Hills, Valley and Plain as brushes that fit; a lake brush that fits, with its outflow; the "downhill" river's straight diagonals mended | C4, C5 | each beside the map's own land; a river reaches the sea or a lake | 0.5 |
+
+**The order:** one session T1, T2, T6, T5, T4, T7; beside it the other T3, L1, L2, L3.
+
+**How long:** about 5 days of sessions with two running side by side (the look and the land in one, the builder's
+track in the other), about 7 one after the other. A guess, as before. The models' limits can stretch it.
+
+**Left for later** (each can be asked for when you miss it):
+
+| Left out of the week | From | Meanwhile |
+|---|---|---|
+| Valleys cut by water; "Worn by water" | C2, E2 | hills stay smooth; the trial looked bad and the mend is uncertain |
+| Finer ground as a system of its own | C1, G3 | not needed for the ten steps |
+| Rivers of this land, the River brush, deltas | C5 | rivers drawn free-hand, as today |
+| Plots that re-form while you drag; town brushes (higher, greener, older) | D1 | one click refits (T5); the density paint |
+| More looks: Figure-ground, Night, Heights by colour; kept trees and fields | D5 | Lit roofs and Plan; today's colour looks |
+| Sheds, big stores, long blocks; each way measured again beside real places | F1 | the seven modern patterns as tested on 12 December |
+| How road kinds meet, ramps, cuttings; railways with stops | F2, F3 | a railway drawn by hand or with Connect, as today |
+| Large sites: rail yard, quay with sheds, works, campus, airfield | F5 | park, square, school and the others that exist; your stamps |
+| The store for cities over 9 million buildings | G1 | the app holds 9.3 million today; the warning of T6 |
+| "Like there" for whole ways; parts on decks; very large structures; symmetry in the Town tool | H2 to H5 | they exist for things made by hand and for fills |
+| Packs of eras; cliff, canyon, crater, dunes; covers that fit; the countryside | E1, E3, E4 | packs exist; the Village way for single villages |
+
+### The full list of 40 steps (the store the ten come from)
+
+Each ends with something you can use. "Builds on" names what exists. "Done when" is the stricter mark of the
+full plan. Effort is the session's setting.
 
 ### Round A: first proofs in the app (4 steps)
 
@@ -529,7 +614,7 @@ looks the rest stands on.
 | Step | Build exactly this | Builds on | Done when | Effort |
 |---|---|---|---|---|
 | C1 | Levels of ground, each eight times finer, kept only where made, read by waters, routing, the builder, 3D and files | the one finer level of 22 December | a town on a 500 km map stands on ground as fine as on a 5 km map; the file grows only where work was done | xhigh |
-| C2 | The land's own small shapes: by water, or fine relief that follows the slope. Two tries | the planets' water engine, called not changed | beside the same land without them at three zooms; no straight grooves on level ground; a kept map unchanged until asked | xhigh |
+| C2 | Valleys cut by water, to the six rules of 3.4: sharp (cut on ground eight times finer), a tree of large and small, depth by the water and the land's height with "How worn" starting mild, shading by the size on screen, calm level ground. Two tries | the planets' water engine, called not changed; real height data for the comparison | beside real hills at the same cell size at three zooms, in the app's terrain view: no beads, no combs, no grooves; valleys a square kilometre and slopes inside the real range; nothing small shows from afar; your eye passes it; a kept map unchanged until asked | xhigh |
 | C3 | Extending makes more of the same land; starts whose coasts come from their land (new maps only) | the land's record (A1) | the join cannot be found from afar | high |
 | C4 | Range, Hills, Valley, Plain as brushes that fit | A1's engine | as A1 | high |
 | C5 | Waters that make themselves: rivers of this land, River brush, Lake brush, deltas; the downhill river's diagonals mended | today's rivers and lakes | a river reaches the sea or a lake, never runs straight for long, never crosses a lake | xhigh |
@@ -585,13 +670,10 @@ looks the rest stands on.
 | E3 | Cliff, Plateau, Canyon, Crater, Dunes; your own piece of land as a brush; covers that fit (wood, marsh, sand, rock, snow by rule) | A1's engine; covers | as A1 | high |
 | E4 | The countryside: paint where people live; villages, farms, fields and the roads between them | B2's houses first; D3 | a region of 100 × 100 km settled in under ten actions; each village built when asked or come near | xhigh |
 
-### The order
+### The order and the time of the full list
 
-**A1, A2, A3** (land that fits; any size) · **A4** (the look) · **B1 to B5** (the town builds itself) · **C1**
-(fine ground, needed by all that follows) · **F1 to F6** (the modern city) · **G1 to G5** (the metropolis) ·
-**D1 to D6** (depth) · **C2 to C5** (small shapes, more land, waters) · **H1 to H5** (the future) · **E1 to E4**.
-
-The order after round B is your decision 1. Rounds C, D, F and H do not need each other; G needs C1, F2 and B2.
+Not planned now. All 40 steps to their full marks would take about four to six weeks of sessions (a guess). Its
+order would be: A, B, C1, F, G, D, C2 to C5, H, E.
 
 ### Later, if wanted (not in the 40 steps)
 
@@ -609,7 +691,7 @@ The order after round B is your decision 1. Rounds C, D, F and H do not need eac
 | Sea brush that fits | a trial program on the app's heights, four rounds, one land | passes for the map's own coast; nothing outside the band changes (compared height by height) |
 | Land brush that fits | the same | the outline right; **the hills not yet** |
 | A town from painted parts | a trial program, one land | 2,900 buildings in 2.1 s; the same wishes twice give the same town; one part rebuilt, all else identical. Faults: empty strips in blocks, 660 m of street too steep, dimpled ground |
-| Valleys by water | the planets' engine on flat heights, one land | good on hills; **straight grooves on level ground** |
+| Valleys by water | the planets' engine on flat heights, one land | **not good enough** (your judgement): lumpy, too strong, all one size; straight grooves on level ground. It proves only that the engine runs on flat maps and how fast (a brush's area in 0.6 s) |
 | The modern families | built and tested in the app on 12 December | seven of ten exist and lie inside their real ranges; on level ground only, with no plots |
 | A great city's size | the app as it is: a 100 × 100 km map filled with its own test pattern, four sizes, one run each | 9.3 million buildings held, drawn at 54 to 61 frames a second, reopened in 13.5 s; **11 million cannot be reopened** (sheet 8) |
 
@@ -632,12 +714,12 @@ The order after round B is your decision 1. Rounds C, D, F and H do not need eac
   places.
 - The builder's speed when written properly; the trial's is the only number.
 - New land's hills (two ways tried, neither right).
-- Small shapes on level ground (two tries planned; left out if they fail).
+- Valleys by water that pass for real (3.4's six rules; two tries planned; left out if they fail).
 - The store for great cities: designed, not tried. Editing, heights and exports at 9 million: not measured.
 - Hand work through rebuilds in the hard cases.
 - "Like there" for a whole way of building: it exists for fills; how close it comes to the eye for streets is
   not known.
-- How long each step takes. Forty steps is about forty sessions; that is a guess.
+- How long the steps take: the week is a guess.
 
 **If a part fails:**
 
@@ -649,17 +731,17 @@ The order after round B is your decision 1. Rounds C, D, F and H do not need eac
 | The store for great cities | a map holds as many built quarters as fit; the rest stay drawn from their plan, and the limit is told |
 | Fitting while painting is too slow | the plain form while painting, the fitting on letting go |
 
-## 6. The decisions that are yours
+## 6. The decisions, as you made them
 
 | # | The choice | My advice |
 |---|---|---|
-| 1 | **The order after the first two rounds**: modern cities and the metropolis next (F, G), or depth for towns (D), or more land and water (C). | F and G next, since you asked for them today; then D, C, H. |
-| 2 | **The land's own small shapes**, by water where there are slopes. | Yes, with two tries; left out if they fail. |
-| 3 | **The future**: your rule of 10 December says the software brings no future things of its own. The plan keeps it: patterns by numbers, levels, large structures, symmetry, "like there". Or do you now want ready-made future starting points too? | Keep the rule. Geometric starting points named by their shape only (hexagons, rings, one line). |
-| 4 | **Large sites as templates** (rail yard, quay, works, campus, airfield, big store). On 10 December a catalogue of places was left out; common real parts were allowed as templates. | Yes, as templates of common real parts: measured first, never placed unasked. |
-| 5 | **A whole city proposed from a template** (main roads and parts round a centre you click). On 10 December the software was not to lay out districts or centres; on 28 December you asked for smart generation from a template. | Yes, as a proposal only: areas you move, rename or delete before anything is built. |
-| 6 | **The first looks for towns**: Lit roofs and Plan first; Figure-ground, Night and Heights by colour after. | That order. |
-| 7 | **When to start, and on which model.** The first model's weekly limit resets on 31 December, 08:00 UTC. | A1 to A3 now on the second model at full effort; A4 and B2 on the first model after the reset. |
+| 1 | **What comes first** | **You, 28 December: modern and future cities; then old towns; then land.** |
+| 2 | **Two sessions side by side** | **You: yes.** |
+| 3 | **Anything from "Left for later" in the week** | **You: nothing; keep it lean.** |
+| 4 | **When to start, and on which model** | **You: today, on the second model; the hardest step (the builder) on the most able model. Usage is short: save often, carry on later where it stopped.** |
+
+Kept without asking, from your earlier words: the software brings no future things of its own (10 December);
+a settlement from a template is only a proposal until you say Build.
 
 ## 7. The pictures
 

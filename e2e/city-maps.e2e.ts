@@ -1,7 +1,8 @@
 // City maps (flat maps with the city tools, D387 to D430), end to end in the interface: a city map made, a street
 // and a building drawn by hand, a layout, a fill, a strip and a site, undo, a skyline with the heights seen and the
-// map tilted, years, Find, the side view, the files for other software (whole and the part in view), and a city
-// kept by the square, seen from far and near and dragged. Run after building:
+// map tilted, years, Find, the side view, the files for other software (whole and the part in view), a city
+// kept by the square, seen from far and near and dragged, a city painted with the Town tool, and a whole city built in
+// quarters in the background. Run after building:
 //   node --disable-warning=ExperimentalWarning e2e/city-maps.e2e.ts
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -129,6 +130,8 @@ try {
     // (On a flat map the Maps list waits behind Layers: the map's size is said in Properties.)
     assert.match((await page.getByTestId('map-kind-line').textContent()) ?? '', /flat map, 2 × 1\.2 km/);
     assert.equal(await page.getByTestId('basemap-toggle').count(), 0, 'no Earth geography for a flat map');
+    // (D8049) An empty map of a city's size opens on the Town tool.
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.flatTool.step), 'town', 'the Town tool is in hand');
     // The city tools are offered.
     for (const id of ['roads', 'buildings', 'land', 'years', 'find']) await page.getByTestId(`build-${id}`).waitFor();
     // ((flatcity-11, D573) The makers are chosen inside the step they make: Layout under Roads, Fill and Skyline under
@@ -163,6 +166,44 @@ try {
     handHouse = house.id;
     await mouseOff();
     await h.screenshot('street-and-building');
+  });
+
+  await step('Buildings one after another: as large as dragged beside a slanting street; the next begun on the small bar, which lets the wheel through', async () => {
+    const was = await counts();
+    const sides = () => page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, all = m.bench.flat.thingsOf(s.world, s.spaceId).filter((t: any) => t.kind === 'building'), g = all[all.length - 1].geom as number[];
+      return [Math.hypot(g[2] - g[0], g[3] - g[1]), Math.hypot(g[4] - g[2], g[5] - g[3])] as [number, number];
+    });
+    await page.getByTestId('build-roads').click();
+    await click(-900, -500); await dblclick(-500, -260);
+    await until('the slanting street', counts, (c) => c.road === was.road + 1);
+    await page.getByTestId('build-buildings').click();
+    await page.getByTestId('buildings-draw').click();
+    await drag(-700, -440, -580, -360);
+    await until('a building beside it', counts, (c) => c.building === was.building + 1);
+    // (D8056: before, a building beside a street that ran at a slant came out a sliver. A pixel of this map is some 3 m.)
+    const [w, d] = await sides();
+    assert.ok(Math.abs(w - 120) <= 8 && Math.abs(d - 80) <= 8, `as large as it was dragged: ${w.toFixed(0)} by ${d.toFixed(0)} m for 120 by 80`);
+    // (D8057: before, a drag begun on the bar under the building just made did nothing, and the wheel over it too.)
+    let n = was.building + 1;
+    for (const on of ['chosen-bar-copy', 'chosen-bar-kind']) {
+      const b = (await page.getByTestId(on).boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+      await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 44, y + 30, { steps: 8 }); await page.mouse.up();
+      n++;
+      await until(`the next building, begun on the bar (${on})`, counts, (c) => c.building === n);
+    }
+    const zoom = () => page.evaluate(() => (window as any).__mapmaker.store.camera.zoom as number);
+    const z = await zoom(), bar = (await page.getByTestId('chosen-bar').boundingBox())!;
+    await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2); await page.mouse.wheel(0, -120);
+    await until('the map nearer', zoom, (v) => v > z + 0.1);
+    await page.mouse.wheel(0, 120);
+    await page.getByTitle('Whole map', { exact: true }).click();
+    // A click on the bar is still the bar's.
+    await page.getByTestId('chosen-bar-delete').click();
+    await until('the last building deleted by its bar', counts, (c) => c.building === n - 1);
+    for (let k = 0; k < 5; k++) { const c = await counts(); if (c.building === was.building && c.road === was.road) break; const u = await undoSays(); await page.keyboard.press('Control+z'); await until('one step back', undoSays, (l) => l !== u || k > 0); await page.waitForTimeout(120); }
+    await until('the map as it was', counts, (c) => c.building === was.building && c.road === was.road);
+    await mouseOff();
   });
 
   await step('Layout: an outline clicked, layouts tried, a grid of main roads kept', async () => {
@@ -322,8 +363,8 @@ try {
     await page.getByTestId('skyline-keep').click();
     assert.deepEqual(await until('the heights given', sky, (v) => v.given === rise), { given: rise, tallest: top });
     assert.equal((await counts()).building, afterSite.building, 'no building made');
-    // The map shows heights by itself now; the tick hides and shows them.
-    assert.equal((await flatNow()).heights, true, 'the heights are seen once there are some');
+    // (D8054) The roofs' shadows show the heights by themselves; the tick adds and takes away their colours.
+    assert.equal((await flatNow()).heights, false, 'the colours of the heights wait for their tick');
     // (D498: the ticks are in the View button's list, and none of them is a step of Undo.)
     const viewTick = async (id: string, on?: boolean) => {
       await page.getByTestId('view-button').click();
@@ -334,16 +375,18 @@ try {
       await page.getByTestId('view-menu').waitFor({ state: 'detached' });
       return is;
     };
-    assert.ok(await viewTick('heights'));
-    assert.match((await page.getByTestId('view-mark').textContent()) ?? '', /^\+\d$/, 'the button says ticks are on');
     const stepBefore = await undoSays();
     await page.getByTestId('tool-select').click();
     await mouseOff();
-    await keepPicture('heights');
-    assert.ok(await differing('plain', 'heights') > 100, 'buildings with heights are drawn raised, with shadows');
+    await keepPicture('risen');
+    assert.ok(await differing('plain', 'risen') > 100, 'buildings given a height throw longer shadows');
+    assert.equal(await viewTick('heights'), false);
+    await viewTick('heights', true);
+    assert.match((await page.getByTestId('view-mark').textContent()) ?? '', /^\+\d$/, 'the button says ticks are on');
+    await until('the heights in their colours', async () => { await keepPicture('heights'); return differing('risen', 'heights'); }, (n) => n > 100);
     await viewTick('heights', false);
     assert.equal((await flatNow()).heights, false);
-    await until('the plain map again', async () => { await keepPicture('now'); return differing('plain', 'now'); }, (n) => n < 20);
+    await until('the map without them again', async () => { await keepPicture('now'); return differing('risen', 'now'); }, (n) => n < 20);
     await viewTick('heights', true);
     assert.equal((await flatNow()).heights, true);
     await until('the heights again', async () => { await keepPicture('now'); return differing('heights', 'now'); }, (n) => n < 20);
@@ -357,7 +400,7 @@ try {
     assert.equal((await flatNow()).tilt, false);
     await until('the map flat again', async () => { await keepPicture('now'); return differing('heights', 'now'); }, (n) => n < 20);
     await h.saved();
-    assert.equal(await undoSays(), stepBefore, 'four ticks, and Undo still takes back the step before them');
+    assert.equal(await undoSays(), stepBefore, 'the ticks, and Undo still takes back the step before them');
   });
 
   await step('Years: a building built in 1850 does not stand in 1840 and stands in 1860; "Work in" gives the year', async () => {
@@ -410,16 +453,18 @@ try {
     await page.getByTestId('tool-select').click();
     await mouseOff();
     await h.screenshot('in-1860');
+    // (Each building has a tone of its own, D8050: the new one is known by the one it was drawn in.)
+    const beside = await colourAt(120, 130);
     // Back in 1840 neither stands; in 2000 both do.
     const standing = () => page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store, F = m.bench.flat; let n = 0; F.eachThing(s.world, s.spaceId, (t: any) => { if (t.kind === 'building' && F.standsIn(t, F.yearShown())) n++; }); return n; });
     await h.setDate('1840');
     await until('1840 again', yearShown, (y) => y === 1840);
     assert.equal(await standing(), before.building - 1, 'the two with years are not standing in 1840');
-    await until('neither drawn in 1840', async () => Math.min(apart(await colourAt(120, 130), there), apart(await colourAt(-50, 140), there)), (d) => d > 40);
+    await until('neither drawn in 1840', async () => Math.min(apart(await colourAt(120, 130), beside), apart(await colourAt(-50, 140), there)), (d) => d > 40);
     await h.setDate('2000');
     await until('2000 again', yearShown, (y) => y === 2000);
     assert.equal(await standing(), before.building + 1);
-    await until('both drawn in 2000', async () => Math.max(apart(await colourAt(120, 130), there), apart(await colourAt(-50, 140), there)), (d) => d < 12);
+    await until('both drawn in 2000', async () => Math.max(apart(await colourAt(120, 130), beside), apart(await colourAt(-50, 140), there)), (d) => d < 12);
   });
 
   await step('Find: buildings 20 m high or more, counted and chosen; those built before 1900', async () => {
@@ -650,18 +695,18 @@ try {
     const one = await page.evaluate(([x, y]) => { const m = (window as any).__mapmaker, s = m.store; const t = m.bench.flat.thingsIn(s.world, s.spaceId, [x - 80, y - 80, x + 80, y + 80]).find((q: any) => q.kind === 'building'); return [(t.geom[0] + t.geom[4]) / 2, (t.geom[1] + t.geom[5]) / 2] as [number, number]; }, [mx, my] as const);
     const house = await colourAt(one[0], one[1]);
     assert.ok(apart(house, bare) > 40, `houses are drawn in a colour of their own (${house} on ${bare})`);
-    /** House-coloured pixels of a kept picture in the band at the left (in columns 20 pixels wide) and at the top (in rows). */
-    const bands = (name: string) => page.evaluate(([n, colour, wide, high]) => {
+    /** Pixels of roofs of a kept picture (much darker than the ground: each house has a tone of its own, D8050) in the band at the left (in columns 20 pixels wide) and at the top (in rows). */
+    const bands = (name: string) => page.evaluate(([n, ground, wide, high]) => {
       const im = (window as any).__cityPictures[n] as ImageData, cols = new Array(Math.floor(wide / 20)).fill(0) as number[], rows = new Array(Math.floor(high / 20)).fill(0) as number[];
       for (let y = 0; y < im.height; y++) for (let x = 0; x < im.width; x++) {
         if (x >= cols.length * 20 && y >= rows.length * 20) continue;
         const i = (y * im.width + x) * 4;
-        if (Math.abs(im.data[i] - colour[0]) + Math.abs(im.data[i + 1] - colour[1]) + Math.abs(im.data[i + 2] - colour[2]) >= 24) continue;
+        if (ground[0] + ground[1] + ground[2] - im.data[i] - im.data[i + 1] - im.data[i + 2] < 140) continue;
         if (x < cols.length * 20) cols[Math.floor(x / 20)]++;
         if (y < rows.length * 20) rows[Math.floor(y / 20)]++;
       }
       return { cols, rows, pixels: cols.length * 20 * im.height + rows.length * 20 * im.width };
-    }, [name, house, dx * k, dy * k] as const);
+    }, [name, bare, dx * k, dy * k] as const);
     const fresh = await bands('fresh'), sum = (a: number[]) => a.reduce((s, v) => s + v, 0);
     assert.ok(sum(fresh.cols) + sum(fresh.rows) > fresh.pixels * 0.05, `houses stand in the bands dragged into view (${sum(fresh.cols) + sum(fresh.rows)} of ${fresh.pixels} pixels)`);
     for (const name of ['held', 'after']) {
@@ -673,6 +718,106 @@ try {
       }
     }
     await h.screenshot('city-dragged');
+    await h.saved();
+  });
+
+  await step('Town: a city painted, two parts named, its streets sketched and built with Enter; one part again leaves everything else as it was', async () => {
+    await page.getByTestId('dock-tab-maps').click();
+    await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-city').check();
+    await page.getByTestId('new-map-name').fill('Painted city');
+    await page.getByTestId('new-map-width').fill('5');
+    await page.getByTestId('new-map-height').fill('3.5');
+    await page.getByTestId('new-map-create').click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId)?.name === 'Painted city'; });
+    await page.getByTestId('build-town').click();
+    await frames();
+    /** The things of the city's parts (their mark without the city's own), and everything outside one part as text. */
+    const marks = () => page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store, by: Record<string, number> = {}; m.bench.flat.eachThing(s.world, s.spaceId, (t: any) => { const k = String(t.props.fill ?? 'own').replace(/^.*\./, ''); by[k] = (by[k] ?? 0) + 1; }); return by; });
+    const outside = (part: string) => page.evaluate((p) => { const m = (window as any).__mapmaker, s = m.store, l: string[] = []; m.bench.flat.eachThing(s.world, s.spaceId, (t: any) => { if (!String(t.props.fill ?? '').endsWith(`.${p}`)) l.push(JSON.stringify([t.kind, t.layer, t.name, t.props, t.geom])); }); return l.sort().join('\n'); }, part);
+    const ready = () => until('the streets sketched', () => page.getByTestId('town-sketch').innerText(), (v) => !/Sketching|Building/.test(v));
+    const built = () => until('all of it built', () => page.getByTestId('town-build').innerText(), (v) => /All built/.test(v), 30000);
+    await drag(-900, 0, 900, 0);
+    await page.getByTestId('town-hand-part').click();
+    await drag(-600, 0, -400, 0);
+    await page.getByTestId('flat-type-here').fill('Downtown');
+    assert.match(await page.getByTestId('flat-type-way').innerText(), /Towers/, 'the name says what it will build');
+    await page.keyboard.press('Enter');
+    await drag(500, 0, 700, 0);
+    await page.getByTestId('flat-type-here').fill('Zorblax');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('town-way').selectOption('rows');
+    await ready();
+    assert.equal((await counts()).all, 0, 'nothing on the map before Build');
+    await h.screenshot('town-sketched');
+    await mouseOff();
+    await page.keyboard.press('Enter');
+    await built();
+    const whole = await marks();
+    assert.ok(whole.p1 > 20 && whole.p2 > 100 && whole.rest > 100 && whole.frame > 2, `every part and the city's own streets stand (${JSON.stringify(whole)})`);
+    await undoIs(/Build/);
+    // One part again: another way, then another roll; what lies outside it is the very same.
+    const was = await outside('p2');
+    await page.getByTestId('town-way').selectOption('slabs');
+    await page.getByTestId('town-build-part').click();
+    await built();
+    const again = await marks();
+    assert.ok(again.p2 > 3 && again.p2 < whole.p2 / 2, `slabs in place of row houses (${whole.p2} things, then ${again.p2})`);
+    assert.equal(await outside('p2') === was, true, 'everything outside the part is the very same');
+    await page.getByTestId('town-another').click();
+    await undoIs(/Another/);
+    await built();
+    assert.equal(await outside('p2') === was, true, 'the very same with another roll too');
+    await page.keyboard.press('Control+z');
+    await until('the roll before back', marks, (m) => m.p2 === again.p2);
+    await h.screenshot('town-built');
+    await h.saved();
+  });
+
+  await step('Town: main roads for a whole city by a layout, its quarters built in the background as one step of Undo; one quarter again leaves everything else as it was', async () => {
+    await page.getByTestId('dock-tab-maps').click();
+    await page.getByRole('button', { name: '+ Map' }).click();
+    await page.getByTestId('new-map-city').check();
+    await page.getByTestId('new-map-name').fill('Whole city');
+    await page.getByTestId('new-map-width').fill('9');
+    await page.getByTestId('new-map-height').fill('6');
+    await page.getByTestId('new-map-create').click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId)?.name === 'Whole city'; });
+    await page.getByTestId('build-town').click();
+    await frames();
+    const ready = () => until('the main roads laid', () => page.getByTestId('town-sketch').innerText(), (v) => /quarters? to build/.test(v), 30000);
+    const built = () => until('all of it built', () => page.getByTestId('town-build').innerText().catch(() => ''), (v) => /All built/.test(v), 60000);
+    const outside = (q: string) => page.evaluate((k) => { const m = (window as any).__mapmaker, s = m.store, l: string[] = []; m.bench.flat.eachThing(s.world, s.spaceId, (t: any) => { if (t.props.q !== k) l.push(JSON.stringify([t.kind, t.props, t.geom])); }); return l.sort().join('\n'); }, q);
+    await page.getByTestId('town-hand-city').click();
+    await page.getByTestId('town-size').fill('150');
+    await drag(-1200, 0, 1200, 0);
+    await page.getByTestId('town-mains').selectOption('rings');
+    assert.equal(await page.getByTestId('town-road-spokes').count(), 1, 'the layout\'s own numbers are there');
+    await ready();
+    assert.equal((await counts()).all, 0, 'nothing on the map before Build');
+    await h.screenshot('town-layout-sketched');
+    await mouseOff();
+    await page.keyboard.press('Enter');
+    await built();
+    const all = (await counts()).all;
+    assert.ok(all > 2000, `the city stands (${all} things)`);
+    await undoIs(/Build/);
+    await page.getByTestId('town-hand-quarter').click();
+    const p = await at(700, 300);
+    await page.mouse.click(p[0], p[1]);
+    await until('a quarter in hand', () => page.getByTestId('town-quarter').count(), (n) => n === 1);
+    const q = await page.evaluate(() => (window as any).__mapmaker.store.flatTool.town.quarter as string), was = await outside(q);
+    await page.getByTestId('town-quarter-another').click();
+    await until('the build begun or done', undoSays, (v) => /Build/.test(v));
+    await built();
+    await h.saved();
+    assert.equal(await outside(q) === was, true, 'everything outside the quarter is the very same');
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+z');
+    await until('one Undo takes the whole city back', async () => (await counts()).all, (n) => n === 0);
+    await page.keyboard.press('Control+Shift+z');
+    await until('Redo gives it again', async () => (await counts()).all, (n) => n === all);
+    await h.screenshot('town-layout-built');
     await h.saved();
   });
 

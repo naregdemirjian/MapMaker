@@ -16,7 +16,7 @@ const SHEETS = [
   ['4-the-built-town.jpg', 'Sheet 4. The town the trial built, at three sizes on screen.'],
   ['5-one-with-the-land.jpg', 'Sheet 5. The ground under the town, eased (a first try, with its fault).'],
   ['6-looks.jpg', 'Sheet 6. The same streets in four looks (trial).'],
-  ['7-valleys-by-water.jpg', "Sheet 7. Valleys cut by water: the planets' own engine on a flat map (trial)."],
+  ['7-valleys-by-water.jpg', "Sheet 7. Valleys cut by water, first trial. Judged not good enough (lumpy, too strong): see 3.4 for the rules it must now meet."],
   ['8-a-city-of-nine-million.jpg', 'Sheet 8. Measured today: the app as it is, holding 9.3 million buildings on 100 × 100 km (a test pattern, not a made city).'],
   ...extra.map((e) => e.split('|')),
 ];

@@ -60,6 +60,14 @@ test('adding countries: holes (Lesotho in South Africa), overseas parts, across 
   assert.ok(!s.world.all('entity').some((e) => e.name === 'France'));
 });
 
+test('Antarctica has its ice shelves (D2000): added to a map it covers them, to the pole, on both sides of 180°', () => {
+  const s = setup();
+  cmd.addCountries(s.world, s.engine, { spaceId: s.space, layerId: s.layer, countries: pick('Antarctica'), mode: { kind: 'correct', t: NEG_INF } });
+  for (const [name, lon, lat] of [['the Ross shelf', -178, -81], ['the Ross shelf, west of 180°', 178, -80], ['the Ronne shelf', -62, -78], ['the Amery shelf', 71, -70], ['the pole', 10, -89.9], ['the inland', 90, -75]] as const) assert.equal(s.owner(lon, lat), 'Antarctica', name);
+  assert.equal(s.owner(-45, -72), null, 'the Weddell Sea stays empty');
+  assert.deepEqual(s.world.arrangement(s.space).validate(), []);
+});
+
 test('adding all 242 countries at once, as an event: a valid map, right owners before and after', () => {
   const s = setup();
   const ev = cmd.createEvent(s.world, { name: 'Present-day borders', start: gregorian.fromCivil({ year: 2026 }) }).result;

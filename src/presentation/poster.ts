@@ -143,7 +143,7 @@ export function alignedPieces(width: number, height: number, size = PIECE): Arra
 export const pieceMargin = (lookPx: number) => Math.min(256, Math.ceil(Math.max(48, 12 * lookPx)));
 
 /** The order the credits are written in, the heights' own close-up sources standing for the coarser ones. */
-const CREDIT_ORDER = ['natural-earth', 'terrain-tiles', 'terrain-tiles-close', 'copernicus-dem', 's2cloudless', 'blue-marble-ng', 'paleomap', 'paleomap-plates'];
+const CREDIT_ORDER = ['natural-earth', 'earth-coast', 'terrain-tiles', 'terrain-tiles-close', 'mapterhorn', 'copernicus-dem', 'pole-heights', 'sea-mends', 'earth-ice', 's2cloudless', 'blue-marble-ng', 'paleomap', 'paleomap-plates'];
 
 type Box = { west: number; south: number; east: number; north: number };
 
@@ -156,6 +156,18 @@ const HEIGHT_SOURCES: Array<[string, [number, number, number, number]]> = [
   ['Canada', [-141, 41.6, -52, 84]], ['Europe', [-32, 27, 45, 72]], ['Mexico', [-118.5, 14.5, -86.5, 32.8]],
   ['New Zealand', [166, -48, 179, -34]], ['Norway', [4, 57.9, 31.5, 71.5]], ['United Kingdom', [-6.5, 49.8, 1.8, 55.9]],
 ];
+/** The same for the lands' own surveys joined in Mapterhorn (Copernicus's heights and the United States' survey are named always). */
+const LAND_SOURCES: typeof HEIGHT_SOURCES = [
+  ['© Klimadatastyrelsen (Greenland)', [-74, 59, -10, 84]], ['© Norwegian Polar', [-10, 70.5, 36, 81.5]], ['© Kartverket', [4, 57.9, 31.5, 71.5]],
+  ['National Land Survey of Finland', [19, 59.5, 31.7, 70.2]], ['Lantmäteriet', [10.5, 55, 24.5, 69.2]], ['Natural Science Institute', [-25, 63, -13, 67]],
+  ['The Faroese', [-8, 61, -6, 62.7]], ['contains information', [-141, 41.6, -52, 84]], ['Toitū', [165, -53, 185, -29]], ['Geoscience Australia', [112, -55, 160, -9]],
+  ['the LIST', [143, -55, 160, -39]], ['© Klimadatastyrelsen (Denmark)', [8, 54.5, 15.3, 57.9]], ['contains public', [-8.7, 49.8, 1.9, 60.9]],
+  ['IGN', [-5.3, 41.3, 9.7, 51.2]], ['IGN', [-63.2, 14.3, -60.7, 18.2]], ['IGN', [45, -21.5, 55.9, -12.5]], ['IGN', [-56.5, 46.7, -56, 47.2]], ['IGN', [-54.7, 2, -51.5, 6]],
+  ['INGV', [6.6, 35.4, 18.6, 47.1]], ['scne.es', [-18.3, 27.5, 4.5, 43.9]], ['Direção', [-31.5, 30, -6.1, 42.2]], ['© GeoBasis', [5.8, 51.2, 14.5, 55.1]],
+  ['AHN', [3.3, 50.7, 7.3, 53.6]], ['AHN', [-68.5, 12, -62.9, 17.7]], ['GUGiK', [14, 49, 24.2, 55]], ['Latvijas', [20.9, 55.6, 28.3, 58.1]],
+  ['Republic of Estonia', [21.7, 57.5, 28.3, 59.8]], ['Department of Lands and Surveys', [32.2, 34.5, 34.7, 35.8]], ['Geospatial Information', [122.8, 20.2, 154.1, 45.7]],
+  ['Department of Land Administration', [118, 21.8, 122.1, 26.4]],
+];
 const overlaps = (b: Box, [w, s, e, n]: [number, number, number, number]) =>
   b.south <= n && b.north >= s && (b.east - b.west >= 360 || [-360, 0, 360].some((k) => b.west + k <= e && b.east + k >= w));
 
@@ -167,7 +179,8 @@ export async function creditLine(ids: Set<string>, shows: Box | null = null): Pr
     if (!d) return '';
     if (id === 'natural-earth') return 'Made with Natural Earth';
     if (id === 'copernicus-dem') return `Copernicus DEM GLO-90 ${d.credit}`;
-    if (id === 'terrain-tiles-close' && shows) return d.credit.replace(/\.$/, '').split('; ').filter((part) => { const src = HEIGHT_SOURCES.find(([name]) => part.startsWith(name)); return !src || overlaps(shows, src[1]); }).join('; ');
+    const areas = id === 'terrain-tiles-close' ? HEIGHT_SOURCES : id === 'mapterhorn' ? LAND_SOURCES : null;
+    if (areas && shows) return d.credit.replace(/\.$/, '').split('; ').filter((part) => { const src = areas.filter(([name]) => part.startsWith(name)); return !src.length || src.some((q) => overlaps(shows, q[1])); }).join('; ');
     return d.credit;
   }).filter(Boolean);
   return parts.length ? `Map data: ${parts.join(' · ')}` : '';

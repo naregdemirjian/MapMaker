@@ -12,7 +12,7 @@ import { Api, type LibraryPack } from '../api.ts';
 import { myStarts, startById, createFromStart, type MyStart } from '../../domain/flat-pack.ts';
 import { sharedPacks, sharedStart } from '../packs.ts';
 import { formatLength, unitOf } from '../../domain/flat.ts';
-import { NewFlatForm, newFlatSize } from './FlatBuild.tsx';
+import { NewFlatForm, newFlatSize, NewFlatSizes } from './FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { linkMap, mapSort } from '../../domain/links.ts';
@@ -29,7 +29,7 @@ import { GALAXY_BETA } from './GalaxyStudio.tsx';
 import { readDraft } from '../drafts.ts';
 import { Icon } from './Icon.tsx';
 
-export type MapKind = 'earth' | 'round' | 'paleo' | 'planet' | 'sim' | 'flat' | 'region' | 'city' | 'starworld' | 'stars' | 'solar' | 'customsolar' | 'invented' | 'milkyway' | 'galaxy';
+export type MapKind = 'earth' | 'round' | 'paleo' | 'planet' | 'sim' | 'flat' | 'starworld' | 'stars' | 'solar' | 'customsolar' | 'invented' | 'milkyway' | 'galaxy';
 /** A card of the gallery: a kind of map, or (`group`) a family of them whose cards open beneath it (D354). */
 interface KindCard { id: MapKind | GroupId; name: string; blurb: string; icon: string; beta?: string }
 type GroupId = 'newplanet' | 'starmap' | 'galaxies';
@@ -65,9 +65,8 @@ export const GALLERY: Array<{ title: string; kinds: KindCard[] }> = [
     { id: 'paleo', name: 'Earth through time', blurb: 'Its land and seas over 540 million years', icon: 'paleo', beta: PALEO_BETA },
   ] },
   { title: 'Flat', kinds: [
-    { id: 'flat', name: 'Blank flat map', blurb: 'Any size, true to scale, from above', icon: 'flat' },
-    { id: 'region', name: 'Region', blurb: '500 × 350 km: land, sea, rivers and towns drawn with its tools', icon: 'region' },
-    { id: 'city', name: 'City', blurb: '20 × 14 km: streets, blocks of houses, parks and names laid out with its tools', icon: 'city' },
+    // (D8069) One kind of flat map: a village, a city and a region are sizes of it (beside the card), changed at any time.
+    { id: 'flat', name: 'Flat map', blurb: 'Seen from above, true to scale: from a village to a country, made larger or smaller at any time', icon: 'flat' },
   ] },
   { title: 'Space', kinds: [
     { id: 'solar', name: 'Our solar system', blurb: 'Real planets on the date shown', icon: 'solar' },
@@ -90,25 +89,23 @@ const ALL_KINDS = [...GALLERY.flatMap((sec) => sec.kinds), ...Object.values(GROU
 
 /** (start-55, planets-99) The name a map gets when its Name box is left empty, shown in the box in grey. */
 const DEFAULT_NAMES: Partial<Record<MapKind, string>> = {
-  earth: 'Earth', round: 'New map', planet: 'New planet', paleo: 'The Earth through time', flat: 'New flat map', region: 'New region', city: 'New city',
+  earth: 'Earth', round: 'New map', planet: 'New planet', paleo: 'The Earth through time', flat: 'New flat map',
   stars: 'Nearby stars', solar: 'The solar system', customsolar: 'A solar system', invented: 'Invented stars', milkyway: 'The Milky Way', galaxy: 'A galaxy',
 };
 const nameFor = (k: MapKind, typed: string) => typed.trim() || DEFAULT_NAMES[k] || 'New map';
 /** (start-69) What each kind's Create button makes. */
 const CREATE_WORDS: Partial<Record<MapKind, string>> = {
-  earth: 'Create the Earth', round: 'Create blank planet', planet: 'Create planet', paleo: 'Create the Earth through time', flat: 'Create flat map', region: 'Create region map',
-  city: 'Create city map', stars: 'Create star map', invented: 'Create star map', solar: 'Create the solar system', customsolar: 'Create solar system', milkyway: 'Create the Milky Way',
+  earth: 'Create the Earth', round: 'Create blank planet', planet: 'Create planet', paleo: 'Create the Earth through time', flat: 'Create flat map',
+  stars: 'Create star map', invented: 'Create star map', solar: 'Create the solar system', customsolar: 'Create solar system', milkyway: 'Create the Milky Way',
 };
 /** (mapstudio-80) The kind of map made last: the gallery opens on it. */
 const LAST_KIND = 'mapmaker.lastMapKind';
-const lastKind = (): MapKind | null => { try { const k = localStorage.getItem(LAST_KIND); return k && ALL_KINDS.some((c) => c.id === k) ? k as MapKind : null; } catch { return null; } };
+const lastKind = (): MapKind | null => { try { const l = localStorage.getItem(LAST_KIND), k = l === 'region' || l === 'city' ? 'flat' : l; return k && ALL_KINDS.some((c) => c.id === k) ? k as MapKind : null; } catch { return null; } };
 const WORLD_PRESETS = [
   { name: 'Earth', km: 6371.0088 }, { name: 'Moon', km: 1737.4 }, { name: 'Mars', km: 3389.5 }, { name: 'Mercury', km: 2439.7 },
   { name: 'Venus', km: 6051.8 }, { name: 'Ganymede', km: 2634.1 }, { name: 'Titan', km: 2574.7 },
 ];
 const isSpaceKind = (k: MapKind) => k === 'stars' || k === 'solar' || k === 'customsolar' || k === 'invented' || k === 'milkyway' || k === 'galaxy';
-/** The width and height of a new flat map of each kind (km; D381: any rectangle). */
-const FLAT_KM: Partial<Record<MapKind, [number, number]>> = { flat: [6, 4], region: [500, 350], city: [20, 14] };
 
 /** A small picture of a kind of map, drawn in lines. */
 function KindIcon({ icon }: { icon: string }) {
@@ -120,11 +117,9 @@ function KindIcon({ icon }: { icon: string }) {
       {icon === 'planet' && <><circle cx="16" cy="16" r="10" {...c} /><ellipse cx="16" cy="16" rx="15" ry="4.5" {...c} /></>}
       {icon === 'sim' && <><circle cx="16" cy="16" r="10" {...c} /><path d="M16 6v20M6 16h20M9 9l14 14" {...c} /></>}
       {icon === 'blank' && <circle cx="16" cy="16" r="12" {...c} strokeDasharray="3 2.5" />}
-      {icon === 'region' && <><rect x="4" y="7" width="24" height="18" rx="2" {...c} /><path d="M7 21l6-7 5 5 3-3 5 5" {...c} /></>}
       {icon === 'flat' && <><rect x="5" y="5" width="22" height="22" {...c} /><path d="M5 12h22M5 19h22M12 5v22M19 5v22" {...c} strokeWidth={1} /></>}
       {icon === 'solar' && <><circle cx="16" cy="16" r="3" {...c} /><circle cx="16" cy="16" r="8" {...c} strokeWidth={1} /><circle cx="16" cy="16" r="13" {...c} strokeWidth={1} /><circle cx="24" cy="16" r="1.8" fill="currentColor" /><circle cx="7" cy="9" r="1.5" fill="currentColor" /></>}
       {icon === 'stars' && <path d="M8 8l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM22 6l.8 1.6 1.6.8-1.6.8L22 11l-.8-1.6-1.6-.8 1.6-.8zM20 20l1.2 2.4 2.4 1.2-2.4 1.2L20 27l-1.2-2.2-2.4-1.2 2.4-1.2z" {...c} />}
-      {icon === 'city' && <><path d="M4 27h24M6 27V14h6v13M12 27V8h7v19M19 27V12h7v15" {...c} /><path d="M14.5 12h2M14.5 16h2M14.5 20h2M8 18h2M21.5 16h2M21.5 20h2" {...c} strokeWidth={1} /></>}
       {icon === 'starflat' && <><path d="M3 24l7-5 8 3 11-8" {...c} strokeWidth={1} strokeDasharray="2 2" /><path d="M9 7l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM23 9l.8 1.6 1.6.8-1.6.8L23 14l-.8-1.6-1.6-.8 1.6-.8z" {...c} /><rect x="3" y="3" width="26" height="26" {...c} strokeWidth={1} /></>}
       {icon === 'stars3' && <><path d="M16 4l11 6v12l-11 6-11-6V10zM16 16l11-6M16 16v12M16 16L5 10" {...c} strokeWidth={1} /><circle cx="16" cy="16" r="1.6" fill="currentColor" /><circle cx="22" cy="19" r="1.1" fill="currentColor" /><circle cx="10" cy="14" r="1.1" fill="currentColor" /></>}
       {icon === 'solar2' && <><circle cx="16" cy="16" r="3" {...c} strokeDasharray="2 1.5" /><circle cx="16" cy="16" r="9" {...c} strokeWidth={1} strokeDasharray="3 2" /><path d="M24 8v4M22 10h4" {...c} /></>}
@@ -155,7 +150,7 @@ function KindNote({ testId, lead, children, tip }: { testId: string; lead?: Reac
 
 /** The gallery panel: the cards, the chosen kind's settings, and Create. */
 /** (session-14) The kinds of map a story is set on (not the sky's, nor the Earth through geological time, nor a designed planet). */
-const storyYear = (k: MapKind) => k === 'earth' || k === 'flat' || k === 'region' || k === 'city' || k === 'planet' || k === 'round';
+const storyYear = (k: MapKind) => k === 'earth' || k === 'flat' || k === 'planet' || k === 'round';
 
 export function MapGallery() {
   const s = useStore();
@@ -214,9 +209,9 @@ export function MapGallery() {
       ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), 'galaxy', undefined, kind === 'milkyway' ? { ...gal, kind, seed: 1, ...newMilkyWay() } : { ...gal, kind: 'invented', v: 2, design: newDesign(gal, gal.seed) }))
       : kind === 'stars' || kind === 'solar' || kind === 'customsolar' || kind === 'invented'
       ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined, undefined, kind === 'customsolar'))
-      : kind === 'flat' || kind === 'region' || kind === 'city'
-      ? ownStart && kind !== 'city' ? (() => { if (!ownStart.start) { s.toast('The start is still being made ready.', 'refusal'); return null; } const st = ownStart.start; return s.execute((w) => createFromStart(w, { name: nameFor(kind, name), startName: ownStart.name }, st)); })()
-      : (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'refusal'); return null; } if (start !== 'blank' && kind !== 'city') { startSeed.current = 1 + Math.floor(Math.random() * 99999); const sd = startSeed.current; return s.execute((w) => createFlatStart(w, { name: nameFor(kind, name), width: size.width, height: size.height, unit: size.unit }, start, sd)); } return s.execute((w) => createFlatPlan(w, { name: nameFor(kind, name), ...size, ground: flatForm.ground })); })()
+      : kind === 'flat'
+      ? ownStart ? (() => { if (!ownStart.start) { s.toast('The start is still being made ready.', 'refusal'); return null; } const st = ownStart.start; return s.execute((w) => createFromStart(w, { name: nameFor(kind, name), startName: ownStart.name }, st)); })()
+      : (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'refusal'); return null; } if (start !== 'blank') { startSeed.current = 1 + Math.floor(Math.random() * 99999); const sd = startSeed.current; return s.execute((w) => createFlatStart(w, { name: nameFor(kind, name), width: size.width, height: size.height, unit: size.unit }, start, sd)); } return s.execute((w) => createFlatPlan(w, { name: nameFor(kind, name), ...size, ground: flatForm.ground })); })()
       : kind === 'paleo'
       ? s.execute((w) => cmd.createPaleoEarth(w, nameFor(kind, name)))
       : kind === 'planet'
@@ -225,19 +220,19 @@ export function MapGallery() {
       ? s.execute((w) => cmd.createWorld(w, nameFor(kind, name), 6371.0088, 'natural-earth'))
       : s.execute((w) => cmd.createWorld(w, nameFor(kind, name), Number(km), 'none'));
     if (!id) return;
-    if ((kind === 'flat' || kind === 'region' || kind === 'city') && onMap && s.world!.get('map_space', onMap)) {
+    if (kind === 'flat' && onMap && s.world!.get('map_space', onMap)) {
       const link: MapLink = onAs === 'part' ? { kind: 'part' } : { kind: 'city', entity: onAs };
       try { s.execute((w) => linkMap(w, { spaceId: id, on: onMap, link })); } catch (e) { s.toast((e as Error).message, 'error'); }
     }
     made(kind, s.world!.get('map_space', id)?.name ?? nameFor(kind, name));
     const space = isSpaceKind(kind);
-    const flat = kind === 'flat' || kind === 'region' || kind === 'city';
+    const flat = kind === 'flat', flatSize = flat ? newFlatSize(flatForm) : null, town = flat && start === 'blank' && !ownStart && !!flatSize && Math.max(flatSize.width, flatSize.height) <= 50_000;
     // (D635) The Ground tool is set to the start's recipe and variant, so "Another one" makes a variant of the same land.
-    const fromStart = flat && kind !== 'city' && start !== 'blank' && !ownStart;
-    const startGround = fromStart ? (() => { const sz = newFlatSize(flatForm); return { ...s.flatTool.ground, recipe: startRecipe(start, startSeed.current), seed: startSeed.current, ...(sz ? { relief: startRelief(sz.width, sz.height) } : {}) }; })() : null;
+    const fromStart = flat && start !== 'blank' && !ownStart;
+    const startGround = fromStart ? { ...s.flatTool.ground, recipe: startRecipe(start, startSeed.current), seed: startSeed.current, ...(flatSize ? { relief: startRelief(flatSize.width, flatSize.height) } : {}) } : null;
     s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, ...(space ? { tool: 'select' as const } : {}),
-      // (D381) A new flat map opens on the build bar's first step; (flatcity-27) a new city on Layout, its streets first.
-      ...(flat ? { tool: 'build' as const, flatTool: { ...s.flatTool, ...(startGround ? { ground: startGround } : {}), step: kind === 'city' ? 'layout' as const : 'ground' as const, ...(kind === 'city' ? { names: { ...s.flatTool.names, nk: 'district' } } : {}) }, flatDraft: [] } : {}) });
+      // (D381) A new flat map opens on the build bar's first step; (D8049) an empty one of a city's size on Town.
+      ...(flat ? { tool: 'build' as const, flatTool: { ...s.flatTool, ...(startGround ? { ground: startGround } : {}), step: town ? 'town' as const : 'ground' as const, ...(town ? { names: { ...s.flatTool.names, nk: 'district' } } : {}) }, flatDraft: [] } : {}) });
     // A map of space opens looking down at its plane at an angle, all of it in view.
     if (space) s.setCamera(s.spaceHome());
     // The Earth through geological time (D134): its timeline from 540 million years ago to today, at Pangaea.
@@ -284,14 +279,13 @@ export function MapGallery() {
       const ratio = img.naturalHeight / Math.max(1, img.naturalWidth);
       URL.revokeObjectURL(url);
       const up = await Api.uploadAsset(s.projectId, file);
-      const kindNow: MapKind = kind === 'region' || kind === 'city' ? kind : 'flat';
       const size = newFlatSize({ ...flatForm, height: String(Number(flatForm.width) * ratio) });
       if (!size) { s.toast('Give the map a width first.', 'refusal'); return; }
       const id = s.execute((w) => createFlatPlan(w, { name: name.trim() || file.name.replace(/\.[^.]+$/, ''), ...size, ground: flatForm.ground }));
       if (!id) return;
       s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, tool: 'build', flatTool: { ...s.flatTool, step: 'ground' }, flatDraft: [] });
       s.execute((w) => addThings(w, id, [{ kind: 'picture', props: { file: up.file, on: 'ground', w: size.width, h: size.width * ratio, rot: 0, opacity: 0.5, blend: 'source-over', trace: true }, geom: [0, 0] }], 'Put a picture to trace'));
-      made(kindNow, s.world!.get('map_space', id)?.name ?? 'New flat map');
+      made('flat', s.world!.get('map_space', id)?.name ?? 'New flat map');
       setName('');
       if (s.dialog === 'new-world') s.set({ dialog: null });
       shown();
@@ -307,7 +301,7 @@ export function MapGallery() {
     if (k === 'earth') s.toast('Next: draw who holds what with the Territory brush (B), or add today’s countries (Events › Add today’s countries…).', 'info');
     else if (k === 'round') s.toast('A globe of plain sea: draw countries on it in History.', 'info', hist);
     else if (k === 'planet' || k === 'paleo') s.toast('Next: draw countries and their history in History.', 'info', hist);
-    else if (k === 'flat' || k === 'region' || k === 'city') s.toast(k === 'city' ? 'Start with Layout at the left: the streets first.' : 'Start with Ground at the left.', 'info');
+    else if (k === 'flat') s.toast(store.flatTool.step === 'town' ? 'Start with Town at the left: paint where the city is.' : 'Start with Ground at the left.', 'info');
   };
   // (mapstudio-79, D553) A double-click on a card, or Enter on it or in the Name box, makes the map with its usual settings.
   const createRef = useRef(create);
@@ -319,7 +313,7 @@ export function MapGallery() {
     if (autoName) { setName(''); setAutoName(false); }
     setGroup(groupOf(k));
     if (k === 'round' || k === 'planet') setKm('6371');
-    if (k === 'flat' || k === 'region' || k === 'city') { const [fw, fh] = FLAT_KM[k] ?? [6, 4]; setFlatForm((f) => ({ ...f, width: String(fw), height: String(fh) })); }
+    if (k === 'flat') setFlatForm((f) => ({ ...f, width: '6', height: '4' }));
   };
   /** A family's card opens its choices beneath, the first of them chosen (or the one already chosen in it). */
   const open = (g: GroupId) => { setGroup(g); if (groupOf(kind) !== g) pick(GROUPS[g].kinds[0].id as MapKind); };
@@ -359,7 +353,10 @@ export function MapGallery() {
       {GALLERY.map((sec) => (
         <section key={sec.title} className="map-gallery-section">
           <h4>{sec.title}</h4>
-          <div className="map-cards" role="radiogroup" aria-label={sec.title}>{sec.kinds.map(card)}</div>
+          <div className="map-cards" role="radiogroup" aria-label={sec.title}>{sec.kinds.map(card)}
+            {/* (D8069) A flat map's sizes beside its card. */}
+            {sec.title === 'Flat' && <NewFlatSizes value={kind === 'flat' && !ownStart ? flatForm : null} onPick={(size) => { pick('flat'); setOwnStart(null); setFlatForm((f) => ({ ...f, ...size })); }} />}
+          </div>
           {group && sec.kinds.some((k) => k.id === group) && (
             <div className="map-subgroup" data-testid={`new-map-group-${group}`}>
               <h5>{GROUPS[group].title}</h5>
@@ -408,9 +405,9 @@ export function MapGallery() {
         : kind === 'solar' ? <KindNote testId="new-map-solar-note" tip={"The planets and Pluto, moving with the date; give them to countries and factions."}></KindNote>
         : kind === 'stars' ? <KindNote testId="new-map-stars-note" tip={"982 real stars. Drag to turn, scroll to zoom, click a star."}></KindNote>
         : kind === 'earth' ? <KindNote testId="new-map-earth-note" tip={"Today's land, seas and rivers, with today's borders as a guide to draw over."}>Set up its ground in Map Studio; draw its history in History.</KindNote>
-        : kind === 'flat' || kind === 'region' || kind === 'city' ? <>
-          {ownStart && kind !== 'city' ? <p className="muted" data-testid="new-map-own-size">Its own size: {formatLength(ownStart.w, unitOf(ownStart.start?.flat.unit))} × {formatLength(ownStart.h, unitOf(ownStart.start?.flat.unit))}{ownStart.start ? '' : ' (making it ready…)'}</p> : <NewFlatForm value={flatForm} onChange={setFlatForm} />}
-          {kind !== 'city' && <div className="flat-starts" data-testid="flat-starts" role="group" aria-label="Start with">
+        : kind === 'flat' ? <>
+          {ownStart ? <p className="muted" data-testid="new-map-own-size">Its own size: {formatLength(ownStart.w, unitOf(ownStart.start?.flat.unit))} × {formatLength(ownStart.h, unitOf(ownStart.start?.flat.unit))}{ownStart.start ? '' : ' (making it ready…)'}</p> : <NewFlatForm value={flatForm} onChange={setFlatForm} />}
+          <div className="flat-starts" data-testid="flat-starts" role="group" aria-label="Start with">
             <span className="muted">Start with</span>
             {FLAT_STARTS.map((st) => <button key={st.id} type="button" className={`small${start === st.id && !ownStart ? ' on' : ''}`} aria-pressed={start === st.id && !ownStart} title={st.hint} onClick={() => { setStart(st.id); setOwnStart(null); }} data-testid={`flat-start-${st.id}`}>{st.name}</button>)}
             {/* (D646) The user's own starts: this project's, then the shared library's. */}
@@ -423,7 +420,7 @@ export function MapGallery() {
                 {theirs.map((st) => { const key = `s:${st.file}:${st.id}`; return <button key={key} type="button" className={`small${ownStart?.key === key ? ' on' : ''}`} aria-pressed={ownStart?.key === key} title={`From the shared library (${st.pack}); a new map is a copy of it to change`} onClick={() => { if (!s.projectId) return; const pid = s.projectId; void chooseOwn(key, st.name, st.w, st.h, () => sharedStart(st.file, st.id, pid)); }} data-testid={`flat-start-shared-${st.id}`}>{st.name}<span className="muted"> · shared</span></button>; })}
               </span>;
             })()}
-          </div>}
+          </div>
           {(() => {
             const maps = (s.world?.all('map_space') ?? []).filter((m) => mapSort(m) === 'planet' || mapSort(m) === 'flat');
             if (!maps.length) return null;

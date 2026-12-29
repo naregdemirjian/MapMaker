@@ -12,8 +12,8 @@ import { planXform, symbolPx, paletteOf, heightColour } from '../render-engine/f
 import { skylineOf, skylineOnMap, heightStep, type SkylineMade } from '../domain/flat-skyline.ts';
 import { spreadOf, spreadOnMap, type SpreadMade } from '../domain/flat-spread.ts';
 import { builtIn, goneFrom, stoodIn } from '../domain/flat-years.ts';
-import { flatOf, flatIn, useYear, thingsOf, thingsIn, packedNear, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
-import { heightsOf, heightAt, beginStroke, strokeTo, commitStroke, showStroke, type GroundStroke, downhill, lakeOutline, carveAlong, writeTiles, spillLevel, waterMisfits } from '../domain/flat-ground.ts';
+import { flatOf, flatIn, frameOf, useYear, thingsOf, thingsIn, packedNear, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
+import { heightsOf, heightAt, beginStroke, strokeTo, commitStroke, showStroke, type GroundStroke, lakeOutline, riverBed, carveAlong, writeTiles, spillLevel, waterMisfits, FIT_ROUGH } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
 import { likeThere } from '../domain/flat-like.ts';
@@ -21,10 +21,17 @@ import { toggleGate, ringDistance, insetRing } from '../domain/flat-walled.ts';
 import { stripAlong, stripOnMap, stripRoom, drySide, toShore, STRIP_TEMPLATES, type StripMade } from '../domain/flat-strip.ts';
 import { SITE_TEMPLATES, siteIn, siteOnMap, type SiteMade } from '../domain/flat-site.ts';
 import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, fillsOf, fillAt, fillThings, takeOutFill, changeFillOnMap, fillGoes, type FillMade, type Recipe, type Filled } from '../domain/flat-fill.ts';
+import { townTried, TOWN_PREVIEW_ALL } from '../domain/flat-town-map.ts';
+import { townDefaults, TOWN_VERSION, type TownNumbers } from '../domain/flat-town.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
+import { squaredBox } from '../domain/flat-town-look.ts';
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
-import { layoutNumbersFor, rememberStep, groundBrushNow } from './flat-tool-state.ts';
+import { riverGround, riverWay } from '../domain/flat-river.ts';
+import { layoutNumbersFor, rememberStep, groundBrushNow, groundFits, type Seen } from './flat-tool-state.ts';
+import { carryOn } from '../domain/flat-carry.ts';
+import { keepLake, lakeShore } from '../domain/flat-lake.ts';
+import { keepLive, keepForm, reshape, standing, type KeptStroke, type FormAsk } from '../domain/flat-reform.ts';
 import type { BuildStep } from '../domain/flat.ts';
 import { thingsInBox, thingsByIds, transformThings, transformed, type Xf, copyThings, boxOfThings, stampById, stampThings, placeStamp, stampOf, type Stamp } from '../domain/flat-stamps.ts';
 import { repeatPlacements, repeatGround, repeatThings, repeatOnMap, stampRoom, stampSides, type Placement, type RepeatPlace, type RepeatAsk } from '../domain/flat-repeat.ts';
@@ -35,11 +42,17 @@ import { setFlat, type Guide } from '../domain/flat.ts';
 import { snapToGuides, symmetryOf, opPoints, bearingOf } from '../domain/flat-guides.ts';
 import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engine/assets.ts';
 import { uiFont } from './ui-font.ts';
+import { drawSizing, sizeCursor, sizeDown, sizeEscape, sizeMove, sizeUp, sizing } from './flat-size-tool.ts';
+import { drawRefit } from './flat-refit-tool.ts';
+import { drawTown, townDown, townEnter, townEscape, townMove, townOutline, townUp } from './flat-town-tool.ts';
 
 type Pt = [number, number];
+/** (D8056) A building dragged from `a` to `b`: squared to the street within 60 m of its middle, its size as dragged (the preview and the thing made alike). */
+const boxDragged = (a: Pt, b: Pt) => squaredBox(a, b, streetDirection(store.world!, store.spaceId, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 60) ?? 0);
 let redraw: () => void = () => {};
 /** The map view asks to be drawn again through this. */
 export function setFlatRedraw(f: () => void): void { redraw = f; }
+export const redrawFlat = (): void => redraw();
 
 // (The settings as they stand in the year shown, D424: the sea at that year's level. Nothing here writes the sea back.)
 const flatHere = () => { const sp = store.world?.get('map_space', store.spaceId); if (sp?.kind !== 'plane') return null; const year = store.renderer?.flatPainter.year ?? null; useYear(year); return { sp, f: flatIn(flatOf(sp)!, year) }; };
@@ -53,7 +66,7 @@ export function toPlan(view: View, p: Pt): Pt | null {
   return [(ux - x.e) / x.a, (x.f - uy) / x.a];
 }
 /** Plan metres on the view (unturned pixels: the overlay turns with the view). */
-function toScreen(view: View, x: number, y: number): Pt {
+export function toScreen(view: View, x: number, y: number): Pt {
   const sp = store.world!.get('map_space', store.spaceId)!;
   const t = planXform(view, radiusOf(sp));
   const q = rotatePoint(t.e + x * t.a, t.f - y * t.a, view.cx, view.cy, view.rotation);
@@ -66,7 +79,7 @@ function nearOf(view: View): { box: [number, number, number, number]; mpp: numbe
   const xs = ps.map((p) => p![0]), ys = ps.map((p) => p![1]);
   return { box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], mpp: metresPerPx(view) };
 }
-const metresPerPx = (view: View) => { const sp = store.world!.get('map_space', store.spaceId)!; return 1 / planXform(view, radiusOf(sp)).a; };
+export const metresPerPx = (view: View) => { const sp = store.world!.get('map_space', store.spaceId)!; return 1 / planXform(view, radiusOf(sp)).a; };
 
 // ------------------------------------------------------------------------------------------------ choosing
 
@@ -197,7 +210,9 @@ type Drag =
   | { kind: 'peak'; index: number }
   | { kind: 'guide'; from: Pt; to: Pt }
   | { kind: 'move-many'; from: Pt; to: Pt; moved: number }
-  | { kind: 'point'; id: string; index: number; to: Pt };
+  | { kind: 'point'; id: string; index: number; to: Pt }
+  /** Town's brush, or its centre (D8037: flat-town-tool.ts). */
+  | { kind: 'town' };
 let drag: Drag = { kind: 'none' };
 let cursor: Pt | null = null;
 /** Where the pointer was last, on the view (for the key that picks up the kind under it). */
@@ -224,7 +239,7 @@ if (typeof window !== 'undefined') {
  */
 let note: { text: string; at: Pt; until: number } | null = null;
 let noteTimer: ReturnType<typeof setTimeout> | null = null;
-function tell(text: string, _kind?: string): void {
+export function tell(text: string, _kind?: string): void {
   void _kind;
   const at = cursor ?? (pointer ? toPlan(pointer.view, pointer.p) : null);
   if (!at) { store.toast(text, 'info'); return; }
@@ -431,6 +446,8 @@ function selectDown(view: View, p: Pt, q: Pt, mpp: number, e: { altKey: boolean;
 export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean; shiftKey: boolean; ctrlKey?: boolean; metaKey?: boolean }): boolean {
   const here = flatHere();
   if (!here || e.button !== 0 || store.pageNow() !== 'map') return false;
+  // (D8064) The map's frame has its handles: a side or corner of it is taken; anywhere else the map is moved.
+  if (sizing()) return sizeDown(view, p);
   let q = toPlan(view, p);
   if (!q) return false;
   const mpp = metresPerPx(view);
@@ -451,8 +468,10 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       if (!here.f.ground) { tell('No ground: press Give it ground.', 'info'); return true; }
       if (tool.ground.mode === 'brush') {
         // (D8013) The stroke is applied as it is drawn, like paint; kept as one step when the button is let go.
-        const g = tool.ground, gb = groundBrushNow(g, here.f);
-        liveStroke = beginStroke(store.world!, store.spaceId, { brush: g.brush, radius: gb.radius, strength: gb.strength, rough: g.rough, detail: g.detail, interval: here.f.ground?.interval || undefined, seed: g.seed, from: workYear() }, nearOf(view));
+        // (D8061) Its numbers are the ones the panel shows, and the stroke before is settled.
+        const g = tool.ground, gb = groundBrushNow(g, here.f, seenIn(view)), fit = groundFits(g), form = lastForm();
+        liveStroke = beginStroke(store.world!, store.spaceId, { brush: g.brush, radius: gb.radius, strength: gb.own && form ? form.height : gb.strength, rough: form?.rough ?? g.rough ?? (fit ? FIT_ROUGH : undefined), detail: g.detail, interval: here.f.ground?.interval || undefined, seed: form?.seed ?? g.seed, from: workYear(), fit, ...(g.brush === 'lake' ? { lakes: watersHere(store.world!).filter((t) => t.kind === 'lake' && t.props.locked !== true) } : {}) }, nearOf(view));
+        lastStroke = null;
         if (liveStroke) showStroke(store.world!, store.spaceId, liveStroke, strokeTo(liveStroke, q));
         drag = { kind: 'stroke', points: [q] }; redraw();
       }
@@ -469,6 +488,8 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       addDraftPoint(tool.roads.join && !e.altKey && meetsOf(roadClass(tool.roads.cls)) === 'join' ? snapToRoad(store.world!, store.spaceId, q[0], q[1], 8 * mpp) ?? q : q);
       return true;
     case 'land': drag = { kind: 'free', points: [q], before: store.flatDraft, moved: 0 }; return true;
+    // (D8037) Town: its pen as Land's; its brush and its centre are its own.
+    case 'town': if (tool.town.pen && tool.town.hand !== 'centre') drag = { kind: 'free', points: [q], before: store.flatDraft, moved: 0 }; else { drag = { kind: 'town' }; townDown(q, mpp, e.shiftKey); } return true;
     case 'layout':
       // First the outline is clicked round; then a press sets the centre, and a drag moves it.
       if (!layoutPlace()) { addDraftPoint(q); return true; }
@@ -600,6 +621,7 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
 export function flatHoverCursor(view: View, p: Pt): string | null {
   const q = toPlan(view, p);
   if (!q || !flatHere()) return null;
+  if (sizing()) return sizeCursor(view, p);
   const mpp = metresPerPx(view);
   if (store.flatMany.length) { const hit = flatThingAt(view, p); return hit && many().set.has(hit) ? 'move' : null; }
   const t = chosen();
@@ -612,12 +634,14 @@ export function flatHoverCursor(view: View, p: Pt): string | null {
 
 export function flatMove(view: View, p: Pt): boolean {
   if (!flatHere()) return false;
+  if (sizing() && sizeMove(view, p)) return true;
   const raw = toPlan(view, p);
   const q = raw && (store.tool === 'build' || drag.kind === 'point') ? guided(raw, view) : raw;
   cursor = q;
   pointer = { view, p };
   if (!q) return false;
   switch (drag.kind) {
+    case 'town': townMove(q, metresPerPx(view)); return true;
     case 'guide': drag.to = q; redraw(); return true;
     case 'stroke': { const last = drag.points[drag.points.length - 1]; if (Math.hypot(q[0] - last[0], q[1] - last[1]) > metresPerPx(view) * 3) { drag.points.push(q); if (liveStroke && store.flatTool.step === 'ground') showStroke(store.world!, store.spaceId, liveStroke, strokeTo(liveStroke, q)); } redraw(); return true; }
     case 'box': drag.to = q; redraw(); return true;
@@ -652,14 +676,16 @@ export function flatMove(view: View, p: Pt): boolean {
   hoverNow(view, p, q);
   // (citybuild-11, -15, -22) The ring where a pen's point lands, the keys by the pointer, a corner Alt would take.
   if (store.flatDraft.length || overThing || (store.tool === 'build' && (store.flatTool.step === 'roads' || store.flatTool.step === 'connect')) || (store.tool === 'select' && altHeld && chosen())) redraw();
-  if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground' || store.flatTool.step === 'stamp' || (store.flatTool.step === 'fill' && store.flatTool.fill.paint) || flatHere()?.f.symmetry)) redraw();
+  if (store.tool === 'build' && (store.flatDraft.length || store.flatTool.step === 'ground' || store.flatTool.step === 'stamp' || store.flatTool.step === 'town' || (store.flatTool.step === 'fill' && store.flatTool.fill.paint) || flatHere()?.f.symmetry)) redraw();
   return false;
 }
 
 export function flatUp(view: View, p: Pt): boolean {
+  if (sizeUp()) return true;
   const d = drag;
   drag = { kind: 'none' };
   if (d.kind === 'none' || !flatHere()) { free = false; return false; }
+  if (d.kind === 'town') { free = false; townUp(); return true; }
   if (d.kind === 'side') {
     free = false;
     const sd = store.flatSide;
@@ -728,7 +754,7 @@ export function flatUp(view: View, p: Pt): boolean {
     // (D8006) No drag (or a line of clicks already begun): a point. A drag: the thing itself, along the hand,
     // thinned to the points that carry its shape (within a pixel and a half) and rounded.
     if (d.moved <= 6 || d.before.length) { store.set({ flatDraft: [...d.before, d.points[0][0], d.points[0][1]] }); redraw(); return true; }
-    const ring = tool.step === 'land' || (tool.step === 'water' && tool.water.mode === 'draw-lake');
+    const ring = tool.step === 'land' || tool.step === 'town' || (tool.step === 'water' && tool.water.mode === 'draw-lake');
     const thin = thinLine(d.points, metresPerPx(view) * 1.5);
     if (thin.length < (ring ? 3 : 2)) { store.set({ flatDraft: [] }); redraw(); return true; }
     store.set({ flatDraft: ring ? roundRing(thin.flat(), 2) : thin.flat() });
@@ -742,7 +768,10 @@ export function flatUp(view: View, p: Pt): boolean {
     const st = liveStroke;
     liveStroke = null;
     showStroke(store.world!, store.spaceId, null);
-    if (st) store.execute((w) => commitStroke(w, store.spaceId, st));
+    if (st?.o.brush === 'lake') {
+      // (D8074) The lake, its ground and its river: one step.
+      if (store.execute((w) => keepLake(w, store.spaceId, st, { waters: watersHere(w), widths: riverWidths(), onto: (things) => onLevel(w, things) })) === null) tell('No lake here: its water would run into the sea. Paint farther from the shore, or use Sea.', 'info');
+    } else if (st) store.execute((w) => { const r = commitStroke(w, store.spaceId, st, st.fit ? watersHere(w) : []); lastStroke = keepLive(store.spaceId, st, r.diffs); return r; });
   } else if (d.kind === 'box') {
     const a = d.from, b = q;
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) {
@@ -757,13 +786,10 @@ export function flatUp(view: View, p: Pt): boolean {
       const r = tool.roads, gk = r.gridCls ?? 'street', roads = streetGrid(a, b, r.spacing, r.angle, gk).map((t) => ({ ...t, props: { ...t.props, bridges: r.bridges } }));
       chooseMade(store.execute((w) => addOnLevel(w, roads, `Add a grid of ${roads.length} streets`)));
     } else {
-      // A building squared to the street nearest it (or to the map), its corners where the drag began and ended.
-      const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      const ang = streetDirection(store.world!, store.spaceId, mid[0], mid[1], 60) ?? 0;
-      const ux = Math.cos(ang), uy = Math.sin(ang), dx = b[0] - a[0], dy = b[1] - a[1];
-      const w = Math.abs(dx * ux + dy * uy), dd = Math.abs(-dx * uy + dy * ux);
+      // A building squared to the street nearest it (or to the map), as wide and as deep as it was dragged (D8056).
+      const q = boxDragged(a, b), mid: Pt = [q.x, q.y];
       const k = buildingClass(tool.buildings.cls);
-      chooseMade(store.execute((wd) => addOnLevel(wd, [{ kind: 'building', props: { cls: k.id }, geom: rectRing(mid[0], mid[1], Math.max(2, w), Math.max(2, dd), ang) }, ...(k.symbol ? [{ kind: 'symbol' as const, props: { sym: k.symbol, size: sizeForMap(30, Math.max(flatHere()!.f.width, flatHere()!.f.height)) }, geom: [mid[0], mid[1]] }] : [])], `Add a ${k.name.toLowerCase()}`)));
+      chooseMade(store.execute((wd) => addOnLevel(wd, [{ kind: 'building', props: { cls: k.id }, geom: rectRing(q.x, q.y, q.w, q.d, q.ang) }, ...(k.symbol ? [{ kind: 'symbol' as const, props: { sym: k.symbol, size: sizeForMap(30, Math.max(flatHere()!.f.width, flatHere()!.f.height)) }, geom: [mid[0], mid[1]] }] : [])], `Add a ${k.name.toLowerCase()}`)));
     }
   } else if (d.kind === 'move') {
     const t = thingById(store.world!, d.id);
@@ -876,6 +902,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   // points and nothing else, so a press too many does not delete the road just drawn. Delete deletes in every tool.
   const del = e.key === 'Delete' || (e.key === 'Backspace' && store.tool === 'select');
   if (store.flatLineup && e.key === 'Escape') { store.set({ flatLineup: null }); redraw(); return true; }
+  if (e.key === 'Escape' && sizing()) return sizeEscape();
   // (citybuild-21) Esc during a drag of Select puts the thing back where it was: the drag is dropped, nothing moves.
   if (e.key === 'Escape' && (drag.kind === 'move' || drag.kind === 'move-many' || drag.kind === 'point' || drag.kind === 'turn' || drag.kind === 'size' || drag.kind === 'along')) { drag = { kind: 'none' }; redraw(); return true; }
   if ((e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey && (store.tool === 'build' || store.tool === 'select') && !store.flatDraft.length) return pickUp();
@@ -887,6 +914,7 @@ export function flatKey(e: KeyboardEvent): boolean {
     if (e.key === 'Enter') { keepConnect(); return true; }
     if (e.key === 'Escape') { giveUpConnect(); redraw(); return true; }
   }
+  if (store.tool === 'build' && store.flatTool.step === 'town' && !store.flatDraft.length && ((e.key === 'Enter' && townEnter()) || (e.key === 'Escape' && townEscape()))) return true;
   if (store.tool === 'build' && store.flatTool.step === 'fill' && fillPlace() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepFill(); return true; }
     if (e.key === 'Escape') { cancelFill(); return true; }
@@ -958,6 +986,7 @@ export function flatKey(e: KeyboardEvent): boolean {
 export function takeStep(step: BuildStep): void {
   if (store.tool === 'build' && store.flatTool.step === step) return;
   rememberStep(store.spaceId, step);
+  lastStroke = null;
   // (Repeat takes what is chosen with it: as the thing to repeat, and as the places to repeat on.)
   if (step === 'repeat') enterRepeat();
   store.set({ flatTool: { ...store.flatTool, step }, tool: 'build', flatDraft: [], flatFillPeek: null, ...(step === 'repeat' ? { selection: store.selection?.kind === 'flat' ? null : store.selection } : {}) });
@@ -966,10 +995,52 @@ export function takeStep(step: BuildStep): void {
 /** (flatcity-24) The keys 1 to 9 take the tools drawn by hand, in their order in the column. */
 export const STEP_KEYS: Partial<Record<BuildStep, string>> = Object.fromEntries(BUILD_STEPS.map((st, i) => [st.id, String(i + 1)]));
 
-function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'find' || step === 'fill' || step === 'strip' || step === 'site' || step === 'skyline' || step === 'years' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
+function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'find' || step === 'fill' || step === 'town' || step === 'strip' || step === 'site' || step === 'skyline' || step === 'years' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
 /** (D8013) The ground brush's stroke under way. */
 let liveStroke: GroundStroke | null = null;
+const watersHere = (w: World) => thingsOf(w, store.spaceId).filter((t) => t.kind === 'lake' || t.kind === 'river');
+
+/** (D8061) The last fitted stroke: the panel's numbers form it again until the next stroke or another tool. */
+let lastStroke: KeptStroke | null = null;
+/** The numbers of the last stroke as it stands on the map (null: none can be formed again; one out of view is left alone). */
+export function lastForm(): FormAsk | null {
+  const k = lastStroke, g = store.flatTool.ground;
+  if (!k || !store.world || k.spaceId !== store.spaceId || store.tool !== 'build' || store.flatTool.step !== 'ground' || g.mode !== 'brush' || g.brush !== k.st.o.brush || !groundFits(g)) return null;
+  const { hs, box: b } = k.st, v = seen?.box;
+  if (v && b && (hs.x0 + b[0] * hs.cell > v[2] || hs.x0 + (b[2] + 1) * hs.cell < v[0] || hs.y0 - b[1] * hs.cell < v[1] || hs.y0 - (b[3] + 1) * hs.cell > v[3])) return null;
+  return standing(store.world, k);
+}
+/** The form being shown while a number is changed (nothing of it kept yet), and what is asked of it for the next frame. */
+let shaping: { k: KeptStroke; to: Partial<FormAsk> | null; frame: number } | null = null;
+/** Form the last stroke with other numbers, at once on the map (at most once a frame); `keepShaped` keeps it. */
+export function shapeLast(to: Partial<FormAsk>): void {
+  if (!shaping) { if (!lastForm()) return; shaping = { k: lastStroke!, to: null, frame: 0 }; }
+  shaping.to = { ...shaping.to, ...to };
+  if (!shaping.frame) shaping.frame = requestAnimationFrame(showShaped);
+}
+function showShaped(): void {
+  if (!shaping) return;
+  cancelAnimationFrame(shaping.frame); shaping.frame = 0;
+  if (!shaping.to || !store.world) return;
+  showStroke(store.world, shaping.k.spaceId, shaping.k.st, reshape(shaping.k, shaping.to));
+  shaping.to = null; redraw();
+}
+/** Keep the form shown: one step of Undo (none where its numbers are the ones that stand). */
+export function keepShaped(): void {
+  if (!shaping) return;
+  showShaped();
+  const { k } = shaping;
+  shaping = null;
+  if (!store.world) return;
+  showStroke(store.world, k.spaceId, null);
+  store.execute((w) => keepForm(w, k, watersHere(w)));
+  redraw();
+}
+/** (D8063) What the view shows, for the size of the ground's brush; the panel is told when that size steps, or the last stroke goes out of view. */
+let seen: Seen | null = null, brushShown = '';
+export const groundSeen = (): Seen | null => seen;
+const seenIn = (view: View): Seen => { const mpp = metresPerPx(view); return { w: view.width * mpp, h: view.height * mpp, mpp, box: nearOf(view)?.box }; };
 /** (D8006) The draft being finished was drawn free hand (already rounded). */
 let freeHand = false;
 /** A line thinned to the points that carry its shape (Douglas and Peucker's way; `tol` metres). */
@@ -1004,6 +1075,7 @@ function finishDraft(): void {
   store.set({ flatDraft: [] });
   const n = g.length / 2;
   if (tool.step === 'layout') { if (n >= 3) startLayout(g); redraw(); return; }
+  if (tool.step === 'town') { if (n >= 3) townOutline(g); redraw(); return; }
   if (tool.step === 'fill') { if (n >= 3) { if (tool.fill.like) fillLike(g); else store.set({ flatFill: { space: store.spaceId, outline: g, inset: 0 }, ...noGates() }); } redraw(); return; }
   if (tool.step === 'strip') { if (n >= 2) store.set({ flatStrip: { space: store.spaceId, line: g } }); redraw(); return; }
   if (tool.step === 'site') { if (n >= 3) store.set({ flatSite: { space: store.spaceId, outline: g } }); redraw(); return; }
@@ -1100,9 +1172,9 @@ export function startLayout(outline: number[]): void {
 export function layoutWholeMap(): void {
   const f = flatHere()?.f;
   if (!f) return;
-  const w = f.width / 2, h = f.height / 2;
+  const [w, s, e, n] = frameOf(f);
   store.set({ flatDraft: [] });
-  startLayout([-w, -h, w, -h, w, h, -w, h]);
+  startLayout([w, s, e, s, e, n, w, n]);
   redraw();
 }
 /** The place a layout is being tried in, on the map in view (one begun on another map is not this map's). */
@@ -1153,7 +1225,7 @@ export function connectTried(): ConnectWay | null {
   const c = store.flatTool.connect, hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
   const key = JSON.stringify([c, points, store.spaceId, w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
   if (connected?.key !== key) {
-    const bounds: [number, number, number, number] = [-here.f.width / 2, -here.f.height / 2, here.f.width / 2, here.f.height / 2];
+    const bounds = frameOf(here.f);
     const g = connectGround(w, store.spaceId, connectBox(points, bounds), c.offBuilt);
     connected = { key, way: connectWay(g, points, { water: overWater(roadClass(c.cls)), steep: here.f.ground ? c.steep : 0, offBuilt: c.offBuilt, width: c.width, alt: c.alt }) };
   }
@@ -1221,19 +1293,19 @@ export function fillLike(outline: number[]): void {
   redraw();
 }
 /** The recipe on the map: the one in the panel, or, while a template in the list is pointed at, that one's (D403). */
-export function fillShown(): { recipe: Recipe; seed: number; peek: boolean } {
+export function fillShown(): { recipe: Recipe; seed: number; peek: boolean; /** (D8031) Built on the land: the town builder's numbers (null: Fill's own engine). */ town: TownNumbers | null } {
   const t = store.flatTool.fill, peek = store.flatFillPeek && fillPlace() ? templateOf(store.world, store.flatFillPeek) : null;
-  return peek ? { recipe: peek.recipe, seed: 1, peek: true } : { recipe: t.recipe, seed: t.seed, peek: false };
+  return peek ? { recipe: peek.recipe, seed: 1, peek: true, town: t.land ? townDefaults(peek.id) : null } : { recipe: t.recipe, seed: t.seed, peek: false, town: t.land ? t.town : null };
 }
 let filled: { key: string; made: FillMade; /** Where an earlier fill is being changed: the buildings and lines in the area that stay. */ stays: Thing[] } | null = null;
 /** What the recipe would make in the area: kept until something changes. Streets stop at water and at buildings; buildings keep off water, lines and buildings. */
-export function fillTried(): FillMade | null {
+export function fillTried(forKeep = false): FillMade | null {
   const here = flatHere(), w = store.world, place = fillPlace();
   if (!here || !w || !place) return null;
   const t = fillShown(), hs = here.f.ground ? heightsOf(w, store.spaceId) : null;
   const paint = paintOf(w, store.spaceId);
-  const key = JSON.stringify([t.recipe, t.seed, place, workYear(), paint?.any ? paint.key : '', w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
-  if (filled?.key !== key) {
+  const key = JSON.stringify([t.recipe, t.seed, t.town, place, workYear(), paint?.any ? paint.key : '', w.tableRevision('flat_thing'), w.tableRevision('flat_chunk'), w.tableRevision('flat_kind'), hs?.key ?? '', here.f.ground?.sea ?? 0]);
+  if (filled?.key !== key || (forKeep && filled.made.said?.endsWith('Keep.'))) {
     const g = place.outline, box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < g.length; i += 2) { box[0] = Math.min(box[0], g[i]); box[1] = Math.min(box[1], g[i + 1]); box[2] = Math.max(box[2], g[i]); box[3] = Math.max(box[3], g[i + 1]); }
     // (A remembered fill being changed, D407: what would go with it counts as not there.)
@@ -1244,7 +1316,9 @@ export function fillTried(): FillMade | null {
       : going ? (th: Thing) => going.has(th.id) || (typeof th.props.gone === 'number' && th.props.gone <= year!) : undefined;
     const all = repeatGround(w, store.spaceId, box, { water: true, built: true, not }), solid = repeatGround(w, store.spaceId, box, { water: true, built: true, lines: false, not });
     const half = Number(roadClass(t.recipe.street).width) / 2;
-    const made = fillArea(g, t.recipe, t.seed, {
+    // (D8031) On the land: the town builder reads the ground and the streets that are there. A large part shows
+    // its streets alone until Keep.
+    const made = t.town ? townTried(w, store.spaceId, g, t.recipe, t.town, t.seed, { inset: place.inset, not, shown: (th) => shownThing(here.f, th), stage: forKeep || (box[2] - box[0]) * (box[3] - box[1]) <= TOWN_PREVIEW_ALL ? 'all' : 'streets' }) : fillArea(g, t.recipe, t.seed, {
       inset: place.inset,
       streetFree: (x, y) => !solid.water(x, y) && !solid.built(x, y, half + 1),
       keepBuilding: (ring) => {
@@ -1259,7 +1333,7 @@ export function fillTried(): FillMade | null {
         return !all.water(mx, my) && !all.built(mx, my, 1) && builtAt(paint, mx, my, t.seed);
       },
     });
-    made.streets = joinEnds(w, store.spaceId, made.streets, place.inset ? place.inset + 10 : 20, not);
+    if (!t.town) made.streets = joinEnds(w, store.spaceId, made.streets, place.inset ? place.inset + 10 : 20, not);
     // (Of what stays, what lies under the veil: a corner of a building, a point of a line or the middle of one of its parts, inside the area.)
     const under = (th: Thing) => { const q = th.geom; for (let i = 0; i < q.length; i += 2) { if (pointInRing(g, q[i], q[i + 1])) return true; if (th.kind === 'road' && i + 3 < q.length && pointInRing(g, (q[i] + q[i + 2]) / 2, (q[i + 1] + q[i + 3]) / 2)) return true; } return false; };
     filled = { key, made, stays: not ? thingsIn(w, store.spaceId, box).filter((th) => (th.kind === 'building' || th.kind === 'road') && !not(th) && shownThing(here.f, th) && under(th)).slice(0, 4000) : [] };
@@ -1289,16 +1363,18 @@ export function keepSkyline(): void {
   const here = flatHere(), made = skylineTried()?.made;
   if (!here || !made || !(made.rises.length + made.back.length)) return;
   if (lockedFor(['building'])) return;
+  // (D8054) Lit roofs show heights by themselves (shadows, paler tops): there the colours by height stay as the user has them.
+  const seen = here.f.heights || (here.f.town > 0 && here.f.townLook === 'roofs');
   const n = store.execute((w) => {
     const a = skylineOnMap(w, made);
-    if (here.f.heights) return a;
+    if (seen) return a;
     const b = setFlat(w, store.spaceId, { heights: true });
     return { label: a.label, diffs: [...a.diffs, ...b.diffs], result: a.result };
   });
   if (!n) return;
   store.set({ flatSkyline: null });
   chooseMade([] as readonly string[] | null);
-  store.result(`${made.rises.length.toLocaleString('en')} building${made.rises.length === 1 ? '' : 's'} given a height; the tallest ${made.tallest} m.${here.f.heights ? '' : ' Heights switched on (top bar).'}`);
+  store.result(`${made.rises.length.toLocaleString('en')} building${made.rises.length === 1 ? '' : 's'} given a height; the tallest ${made.tallest} m.${seen ? '' : ' Building heights switched on (View button).'}`);
   redraw();
 }
 
@@ -1515,13 +1591,13 @@ export function fillOld(): { fill: Filled; streets: number; buildings: number; s
   return { fill, streets, buildings, stay, block: o.block };
 }
 /** The layers that are locked: what lies on them is fixed for every maker. */
-const fixedLayers = () => new Set((flatHere()?.f.layers ?? []).filter((l) => l.locked).map((l) => l.id));
+export const fixedLayers = () => new Set((flatHere()?.f.layers ?? []).filter((l) => l.locked).map((l) => l.id));
 /** Change a remembered fill: its area and its recipe are back in hand, and it is tried as if its things were not there. Nothing leaves the map before Keep. */
 export function changeOldFill(): void {
   const o = fillOld();
   if (!o) return;
   const f = o.fill;
-  store.set({ flatFillOld: null, flatFillPeek: null, flatFill: { space: store.spaceId, outline: f.outline.slice(), inset: f.inset, again: f.id }, flatTool: { ...store.flatTool, fill: { ...store.flatTool.fill, template: f.template, recipe: { ...f.recipe }, seed: f.seed, paint: false } } });
+  store.set({ flatFillOld: null, flatFillPeek: null, flatFill: { space: store.spaceId, outline: f.outline.slice(), inset: f.inset, again: f.id }, flatTool: { ...store.flatTool, fill: { ...store.flatTool.fill, template: f.template, recipe: { ...f.recipe }, seed: f.seed, paint: false, land: !!f.town, ...(f.town ? { town: { ...f.town.numbers } } : {}) } } });
   redraw();
 }
 /** Take a remembered fill out: one Undo brings it back. */
@@ -1567,7 +1643,7 @@ export function changeLastFill(): void {
 /** Keep what is tried: its streets and buildings, ordinary things, in one step. */
 export function keepFill(): void {
   if (store.flatFillPeek) store.set({ flatFillPeek: null });
-  const here = flatHere(), made = fillPlace() ? fillTried() : null;
+  const here = flatHere(), made = fillPlace() ? fillTried(true) : null;
   if (!here || !made) return;
   const kinds: FlatKind[] = [];
   if (made.streets.length || made.walls?.length) kinds.push('road');
@@ -1577,7 +1653,7 @@ export function keepFill(): void {
   const t = store.flatTool.fill, tpl = templateOf(store.world, t.template);
   const place = fillPlace()!, fixed = fixedLayers();
   const name = tpl && sameRecipe(tpl.recipe, t.recipe) ? (tpl.mine ? tpl.name : tpl.name.toLowerCase()) : 'your recipe';
-  const remember = { template: t.template, outline: place.outline, inset: place.inset, recipe: t.recipe, seed: t.seed };
+  const remember = { template: t.template, outline: place.outline, inset: place.inset, recipe: t.recipe, seed: t.seed, ...(t.land ? { town: { v: TOWN_VERSION, numbers: t.town } } : {}) };
   const again = place.again && fillsOf(store.world!, store.spaceId).some((f) => f.id === place.again) ? place.again : null;
   // (Working in a year, D422: a new fill replaces what stood in its outline: those are gone from that year.)
   const year = workYear();
@@ -1595,14 +1671,14 @@ export function keepFill(): void {
   lastFill = { space: place.space, outline: place.outline, inset: place.inset, ...(again ? { again } : {}), things: w.tableRevision('flat_thing'), chunks: w.tableRevision('flat_chunk') };
   store.set({ flatFill: null });
   chooseMade([]);
-  store.result(`Filled: ${made.streets.length.toLocaleString('en')} street${made.streets.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}. They are ordinary things now, yours to change; one Undo takes them all back.${replaced ? ` What stood there (${replaced.toLocaleString('en')}) is gone from ${year}.` : ''}`);
+  store.result(`${made.said ? `Built on the land: ${made.said}` : `Filled: ${made.streets.length.toLocaleString('en')} street${made.streets.length === 1 ? '' : 's'}, ${made.buildings.length.toLocaleString('en')} building${made.buildings.length === 1 ? '' : 's'}.`} They are ordinary things now, yours to change; one Undo takes them all back.${replaced ? ` What stood there (${replaced.toLocaleString('en')}) is gone from ${year}.` : ''}`);
   redraw();
 }
 
 // ------------------------------------------------------------------------------------------------ Repeat (D397)
 
 /** A layer that is locked and would take one of these kinds: said, and true. */
-function lockedFor(kinds: readonly FlatKind[]): boolean {
+export function lockedFor(kinds: readonly FlatKind[]): boolean {
   const l = flatHere()?.f.layers.find((x) => x.locked && kinds.some((k) => KIND_GROUP[k] === x.group));
   if (l) tell(`The layer ${l.name} is locked: unlock it in Layers to put things on it.`, 'info');
   return !!l;
@@ -1695,10 +1771,14 @@ export function cancelRepeat(): void {
 
 // ------------------------------------------------------------------------------------------------ what each step makes
 
-function addRiver(line: number[]): void {
-  const w = store.flatTool.water, stream = w.mode === 'stream';
-  const props = { source: stream ? 1 : w.source, mouth: stream ? Math.min(4, w.mouth) : w.mouth, carve: w.carve };
-  const carve = w.carve > 0 ? carveAlong(store.world!, store.spaceId, line, w.carve, Math.max(props.mouth * 4, 40)) : null;
+/** How wide the river to be drawn is at its source and its mouth, metres. */
+const riverWidths = (): [number, number] => { const w = store.flatTool.water; return w.mode === 'stream' ? [1, Math.min(4, w.mouth)] : [w.source, w.mouth]; };
+/** `found`: it found its own way down, so where it would have to climb its bed is cut (D8071). */
+function addRiver(line: number[], found = false): void {
+  const w = store.flatTool.water, stream = w.mode === 'stream', [source, mouth] = riverWidths();
+  const props = { source, mouth, carve: w.carve };
+  const valley = w.carve > 0 ? carveAlong(store.world!, store.spaceId, line, w.carve, Math.max(props.mouth * 4, 40)) : null;
+  const carve = found ? riverBed(store.world!, store.spaceId, { id: '', kind: 'river', geom: line, props }, valley) : valley;
   const ids = store.execute((wd) => {
     const r = addOnLevel(wd, [{ kind: 'river', props, geom: line }], stream ? 'Add a stream' : 'Add a river');
     if (!carve) return r;
@@ -1711,11 +1791,18 @@ function addRiver(line: number[]): void {
 }
 
 function makeRiverDownhill(q: Pt): void {
-  const here = flatHere()!, hs = heightsOf(store.world!, store.spaceId);
-  if (!hs || !here.f.ground) { tell('No ground yet: Ground → Give it ground, or choose Follows my line.', 'info'); return; }
-  const line = downhill(hs, q[0], q[1], here.f.ground.sea);
-  if (line.length < 4) { tell('Nowhere downhill from here.', 'info'); return; }
-  addRiver(line);
+  const ground = riverGround(store.world!, store.spaceId);
+  if (!ground) { tell('No ground yet: Ground → Give it ground, or choose Follows my line.', 'info'); return; }
+  const way = riverWay(ground, q[0], q[1], riverWidths());
+  if (!way) { tell(heightAt(ground.hs, q[0], q[1]) < ground.sea ? 'This is the sea: click on land, or in a lake.' : 'A river runs here already, or there is nowhere downhill.', 'info'); return; }
+  addRiver(way.line, true);
+}
+
+/** (D8075) A river that ends on the land, or a lake cut by an old edge of the map, carried on. */
+export function carryWaterOn(id: string): void {
+  const got = store.execute((w) => carryOn(w, store.spaceId, id, { waters: watersHere(w), widths: riverWidths(), onto: (things) => onLevel(w, things) }, workYear()));
+  if (!got) tell('Nothing to carry it on to: the land beyond lies higher on every side.', 'info');
+  redraw();
 }
 
 function makeLake(q: Pt): void {
@@ -1911,6 +1998,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   const here = flatHere();
   if (!here || store.pageNow() !== 'map') return;
   const mpp = metresPerPx(view);
+  seen = seenIn(view);
   ctx.save();
   // A picture being lined up: each point on it (orange) joined to where it belongs (green).
   const lu = store.flatLineup;
@@ -1946,7 +2034,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       // (Within the map's own rectangle: guides are for what is on it.)
       ctx.save();
       ctx.beginPath();
-      [[-f.width / 2, -f.height / 2], [f.width / 2, -f.height / 2], [f.width / 2, f.height / 2], [-f.width / 2, f.height / 2]].forEach(([x, y], i) => { const a = toScreen(view, x, y); if (i) ctx.lineTo(a[0], a[1]); else ctx.moveTo(a[0], a[1]); });
+      { const [w, s, e, n] = frameOf(f); [[w, s], [e, s], [e, n], [w, n]].forEach(([x, y], i) => { const a = toScreen(view, x, y); if (i) ctx.lineTo(a[0], a[1]); else ctx.moveTo(a[0], a[1]); }); }
       ctx.closePath(); ctx.clip();
       for (const g of drawn ? [...f.guides, drawn] : f.guides) {
         const on = !!sym && f.symmetry!.guide === g.id;
@@ -2007,14 +2095,18 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   // The line or area being drawn, on to the pointer.
   if (store.tool === 'build' && store.flatDraft.length) {
     const g = cursor ? [...store.flatDraft, cursor[0], cursor[1]] : store.flatDraft;
-    const area = ['land', 'buildings', 'layout', 'fill', 'site', 'years'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
+    const area = ['land', 'buildings', 'layout', 'fill', 'site', 'years', 'town'].includes(store.flatTool.step) || (store.flatTool.step === 'water' && store.flatTool.water.mode === 'draw-lake') || (store.flatTool.step === 'repeat' && store.flatTool.repeat.where === 'area');
     // (With symmetry on, D399: the same line or area as it will lie in the other parts.)
-    if (sym && !['layout', 'connect', 'repeat', 'fill', 'strip', 'site', 'years', 'divide'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
+    if (sym && !['layout', 'connect', 'repeat', 'fill', 'strip', 'site', 'years', 'divide', 'town'].includes(store.flatTool.step)) for (let k = 1; k < sym.ops.length; k++) line(opPoints(g, sym, sym.ops[k]), area, '#c2185b', 1, [4, 4]);
     // (citybuild-12) A road being drawn at its kind's true width and colour, a little see-through until it is finished.
     if (store.flatTool.step === 'roads' || store.flatTool.step === 'connect') trueWidth(g, store.flatTool.step === 'roads' ? store.flatTool.roads.cls : store.flatTool.connect.cls, store.flatTool.step === 'roads' ? store.flatTool.roads.width : store.flatTool.connect.width);
     line(g, area, '#1a73e8', store.flatTool.step === 'roads' ? 1 : 2, area ? [6, 4] : store.flatTool.step === 'roads' ? [4, 4] : []);
     handles(store.flatDraft);
   }
+  // (D8046) The blocks of a built city that do not fit what was changed there by hand.
+  if (store.tool === 'build' || store.tool === 'select') drawRefit(ctx, view, 'rgb(217,102,26)');
+  // (D8037) The city in hand: its ground, its parts and their names, its streets as a sketch, what the brush covers.
+  if (store.tool === 'build' && store.flatTool.step === 'town') drawTown(ctx, view, cursor, { line, label });
   // A layout being tried (D394): its outline, its roads as they would lie (wide ones thicker), its greens, its centre.
   if (store.tool === 'build' && store.flatTool.step === 'layout' && layoutPlace()) {
     const place = layoutPlace()!, t = layoutTried();
@@ -2044,9 +2136,21 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     }
   }
   // The ground brush.
-  if (store.tool === 'build' && store.flatTool.step === 'ground' && store.flatTool.ground.mode === 'brush' && cursor) {
-    const s = toScreen(view, cursor[0], cursor[1]), r = groundBrushNow(store.flatTool.ground, flatHere()!.f).radius / mpp;
-    ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+  if (store.tool === 'build' && store.flatTool.step === 'ground' && store.flatTool.ground.mode === 'brush') {
+    // (D8074) A lake being painted: its water.
+    const shore = liveStroke && lakeShore(liveStroke);
+    if (shore) {
+      const pal = paletteOf(store.world, here.f);
+      ctx.beginPath();
+      for (let i = 0; i < shore.length; i += 2) { const sc = toScreen(view, shore[i], shore[i + 1]); if (i) ctx.lineTo(sc[0], sc[1]); else ctx.moveTo(sc[0], sc[1]); }
+      ctx.closePath(); ctx.fillStyle = pal.water; ctx.fill(); ctx.strokeStyle = pal.bank; ctx.lineWidth = 1.1; ctx.stroke();
+    }
+    const b = groundBrushNow(store.flatTool.ground, here.f, seen), size = `${b.radius}:${b.strength}:${lastForm() ? 1 : 0}`;
+    if (size !== brushShown) { brushShown = size; setTimeout(() => store.notify(), 0); }
+    if (cursor) {
+      const s = toScreen(view, cursor[0], cursor[1]), r = (liveStroke?.o.radius ?? b.radius) / mpp;
+      ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
   }
   if (drag.kind === 'stroke' && !liveStroke) line(drag.points.flat(), false, 'rgba(255,255,255,0.8)', 1.5, [3, 3]);
   if (drag.kind === 'box') {
@@ -2063,9 +2167,8 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       }
     }
     else {
-      const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ang = streetDirection(store.world!, store.spaceId, mid[0], mid[1], 60) ?? 0;
-      const ux = Math.cos(ang), uy = Math.sin(ang), dx = b[0] - a[0], dy = b[1] - a[1];
-      line(rectRing(mid[0], mid[1], Math.abs(dx * ux + dy * uy), Math.abs(-dx * uy + dy * ux), ang), true, '#1a73e8', 1.5);
+      const q = boxDragged(a, b);
+      line(rectRing(q.x, q.y, q.w, q.d, q.ang), true, '#1a73e8', 1.5);
     }
   }
   // Connect being tried (D398): the way the line would take, and the places it passes.
@@ -2453,6 +2556,8 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       label(`Esc lets go · Delete · arrows nudge · Ctrl+C, Ctrl+V${one && one.geom.length > 2 ? ' · Alt+click a corner takes it away' : ''}`, bx[0], barBelow ? bx[1] - 46 : bx[3] + 22, true);
     }
   }
+  // (D8064) The map's frame with its handles.
+  if (sizing()) drawSizing(ctx, view);
   // (flatcity-93) The message about a click, by the place clicked.
   if (note && note.until > Date.now()) { const sc = toScreen(view, note.at[0], note.at[1]); label(note.text, sc[0] + 14, sc[1] - 16); }
   ctx.restore();

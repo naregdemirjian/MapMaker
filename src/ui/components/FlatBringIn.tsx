@@ -6,7 +6,7 @@ import { InOutTabs } from './InOut.tsx';
 import { wayTitle } from '../in-out.ts';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
-import { flatOf, groupName, thingById, type FlatGroup } from '../../domain/flat.ts';
+import { flatOf, frameOf, groupName, thingById, type FlatGroup } from '../../domain/flat.ts';
 import { isPackedId } from '../../domain/flat-chunks.ts';
 import { kindsOf } from '../../domain/flat-kinds.ts';
 import { bringRows, rowShapes, guessRow, targetsFor, layerChoice, groupOfTarget, exactPlace, fitPlace, sizedPlace, trueSizePlace, acrossOf, bringPlan, bringIn, lastPart, TYPE_WORDS, type Brought, type BringChoice, type BringRow, type Placement, type Box } from '../../domain/flat-bring.ts';
@@ -54,7 +54,7 @@ function BringOne({ b, more, view, onClose }: { b: Brought; more: number; view: 
   const rows = useMemo(() => bringRows(b, onMap), [b]); // eslint-disable-line react-hooks/exhaustive-deps
   const [choices, setChoices] = useState(() => new Map<string, BringChoice>(rows.map((r) => [r.key, guessRow(b, r, f, kinds)])));
   const exact = exactPlace(b);
-  const mapBox: Box = [-f.width / 2, -f.height / 2, f.width / 2, f.height / 2];
+  const mapBox: Box = frameOf(f);
   const fitTo = () => fitPlace(b, view ?? viewBox(shownMapView()?.view) ?? mapBox);
   const [place, setPlace] = useState<Placement>(() => exact ?? fitTo());
   const [busy, setBusy] = useState(false);
@@ -171,14 +171,15 @@ function BringPreview({ b, rows, choices, place, f }: { b: Brought; rows: BringR
     if (!c) return;
     c.clearRect(0, 0, W, H);
     // The box shown: the map and what comes in.
-    let x0 = -f.width / 2, y0 = -f.height / 2, x1 = f.width / 2, y1 = f.height / 2;
+    const mapBox = frameOf(f);
+    let [x0, y0, x1, y1] = mapBox;
     const shown = rows.filter((r) => choices.get(r.key)?.as !== 'leave');
     let n = 0;
     for (const r of shown) for (const sh of rowShapes(b, r)) { if (++n > 20000) break; for (let i = 0; i + 1 < sh.pts.length; i += 2) { const x = place.ox + place.k * sh.pts[i], y = place.oy + place.k * sh.pts[i + 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
     const k = 0.92 * Math.min(W / (x1 - x0 || 1), H / (y1 - y0 || 1)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const X = (x: number) => W / 2 + (x - cx) * k, Y = (y: number) => H / 2 - (y - cy) * k;
     c.fillStyle = '#f4efe2'; c.strokeStyle = '#9a8f78'; c.lineWidth = 1;
-    c.fillRect(X(-f.width / 2), Y(f.height / 2), f.width * k, f.height * k); c.strokeRect(X(-f.width / 2), Y(f.height / 2), f.width * k, f.height * k);
+    c.fillRect(X(mapBox[0]), Y(mapBox[3]), f.width * k, f.height * k); c.strokeRect(X(mapBox[0]), Y(mapBox[3]), f.width * k, f.height * k);
     n = 0;
     for (const r of shown) {
       const g = groupOfTarget(choices.get(r.key)!.as === 'same' ? '' : choices.get(r.key)!.as);

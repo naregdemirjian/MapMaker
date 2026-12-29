@@ -23,11 +23,28 @@ export interface TerrainCover {
   ice?: boolean;
   /** (D290) Its colours are the ground's own as seen from space: the relief on them is lit by the land's true slopes, not exaggerated. */
   trueLight?: boolean;
+  /** (D2001) Laid over the land's colours by height as far as its alpha says (the Earth's mapped ice), not in their place. */
+  over?: boolean;
 }
 
-export const EARTH_COVER_KEY = 'earth-cover-4096';
-export const EARTH_MAPCOLOUR_KEY = 'earth-mapcolour-8192:1';
+export const EARTH_COVER_KEY = 'earth-cover-4096:2';
+export const EARTH_MAPCOLOUR_KEY = 'earth-mapcolour-8192:2';
 let earth: Promise<TerrainCover> | null = null;
+
+/**
+ * (D2001) That land cover has sea where Antarctica's shelves lie, coloured as the land nearest it: brown streaks over
+ * them, now that they are land. South of 60 degrees its ground is the ice as mapped, over its own bare rock.
+ */
+async function withShelves(cover: ImageBitmap): Promise<ImageBitmap> {
+  try {
+    const ice = await loadEarthIce(), { width, height } = cover, g = new OffscreenCanvas(width, height).getContext('2d')!, top = Math.ceil((height * 150) / 180), from = (top / height) * ice.height;
+    g.drawImage(cover, 0, 0);
+    g.fillStyle = 'rgb(120, 110, 99)';
+    g.fillRect(0, top, width, height - top);
+    g.drawImage(ice.pixels as ImageBitmap, 0, from, ice.width, ice.height - from, 0, top, width, height - top);
+    return g.canvas.transferToImageBitmap();
+  } catch { return cover; }
+}
 
 /** Earth's land cover, loaded once (in the browser: the picture is decoded as it is, no colour management). */
 export function loadEarthCover(url = 'data/terrain/earth-cover-4096.webp'): Promise<TerrainCover> {
@@ -35,7 +52,7 @@ export function loadEarthCover(url = 'data/terrain/earth-cover-4096.webp'): Prom
     earth = (async () => {
       const res = await fetch(url);
       if (!res.ok) throw new Error("Earth's land cover could not be loaded.");
-      const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      const bitmap = await withShelves(await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
       const photo = await loadEarthPhoto();
       return { width: bitmap.width, height: bitmap.height, pixels: bitmap, key: EARTH_COVER_KEY, photo: photo ? { pixels: photo, key: EARTH_PHOTO_KEY } : null };
     })();
@@ -58,6 +75,23 @@ export function loadEarthMapColour(url = 'data/terrain/earth-mapcolour-8192.webp
     earthOwn.catch(() => { earthOwn = null; });
   }
   return earthOwn;
+}
+
+export const EARTH_ICE_KEY = 'earth-ice-4096';
+let earthIce: Promise<TerrainCover> | null = null;
+
+/** (D2001) The Earth's lasting ice as it is mapped, laid over the land in the looks that colour it by its height (docs/research/earth-edges), loaded once. */
+export function loadEarthIce(url = 'data/terrain/earth-ice-4096.webp'): Promise<TerrainCover> {
+  if (!earthIce) {
+    earthIce = (async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("The Earth's ice could not be loaded.");
+      const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      return { width: bitmap.width, height: bitmap.height, pixels: bitmap, key: EARTH_ICE_KEY, over: true };
+    })();
+    earthIce.catch(() => { earthIce = null; });
+  }
+  return earthIce;
 }
 
 const kept = new Map<string, TerrainCover | 'working'>();

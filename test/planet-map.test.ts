@@ -64,8 +64,14 @@ test('the map\'s cover of a planet: the land\'s colours alone, and in its alpha 
   assert.equal(map[at(open) + 3], 0, 'open sea: no ice');
   assert.ok(map[at(frozen) + 3] > 230, `frozen sea: ice (${map[at(frozen) + 3]})`);
   assert.ok(map[at(land) + 3] < 40, 'land by an open sea: water standing there would be open too');
-  // (The colours are the land's alone: far out at sea the sea's own; over land not the ice's white.)
-  assert.deepEqual([...map.subarray(at(open), at(open) + 3)], [...BIOME.sea.colour]);
+  // (Map Studio, D4036: far out at sea the colour land there would have, for an island the user sculpts; the map draws the sea by
+  // its depth. Here open sea in the tropics: no blue, near the planet's own land in the same belt; over frozen sea pale.)
+  const far = [...map.subarray(at(open), at(open) + 3)];
+  assert.ok(far[2] < Math.max(far[0], far[1]) + 6 && far[0] + far[1] + far[2] < 420, `land's colour far out at sea (${far})`);
+  let nearest = Infinity;
+  for (let c = 0; c < mesh.n; c++) if (ashore(biome[c]) && inland1(c) && Math.abs(mesh.lat[c]) < 0.5) nearest = Math.min(nearest, Math.max(...far.map((v, k) => Math.abs(v - map[at(c) + k]))));
+  assert.ok(nearest < 30, `as some of the planet's own land there (${nearest} apart)`);
+  assert.ok(map[at(frozen)] > 90 && Math.abs(map[at(frozen)] - map[at(frozen) + 2]) < 30, `cold bare or white land over frozen sea (${[...map.subarray(at(frozen), at(frozen) + 3)]})`);
   // (Green over blue, and nowhere near the ice's white: the land found was a dark northern forest on D301's planet,
   // and is a paler, drier wood on D317's.)
   assert.ok(map[at(land) + 1] > map[at(land) + 2] + 3 && map[at(land)] < 170, `green land (${[...map.subarray(at(land), at(land) + 3)]})`);
@@ -87,12 +93,13 @@ test('the map\'s cover of a planet: the land\'s colours alone, and in its alpha 
   let least = 255;
   for (let i = 3; i < ballMap.length; i += 4) least = Math.min(least, ballMap[i]);
   assert.equal(least, 255, 'a planet frozen over: no open water anywhere on its map');
-  // (And where no land is around, the colour is the ice's, not the open sea's: a strait narrower than a cell is
-  // sea to the planet and ground to its map, which would draw it in this colour.)
+  // (And where no land is around, the colour is that of land under that cold, not the open sea's: a strait narrower than a
+  // cell is sea to the planet and ground to its map, which would draw it in this colour.)
   let dark = 0;
   for (let i = 0; i < ballMap.length; i += 4) if (ballMap[i] === BIOME.sea.colour[0] && ballMap[i + 1] === BIOME.sea.colour[1] && ballMap[i + 2] === BIOME.sea.colour[2]) dark++;
   assert.equal(dark, 0);
-  assert.deepEqual([...ballMap.subarray(at(inside(ballBiome, 'seaIce')), at(inside(ballBiome, 'seaIce')) + 3)], [...BIOME.seaIce.colour]);
+  const cold = [...ballMap.subarray(at(inside(ballBiome, 'seaIce')), at(inside(ballBiome, 'seaIce')) + 3)];
+  assert.ok(Math.max(...cold) - Math.min(...cold) < 40, `snow or bare rock (${cold})`);
   const dry = (await p.product('cover', newDefinition('scorched', 4), { ...P, width: W, height: H, ice: true })).data.pixels as Uint8Array;
   let any = 0;
   for (let i = 3; i < dry.length; i += 4) any = Math.max(any, dry[i]);

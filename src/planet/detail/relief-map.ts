@@ -140,6 +140,47 @@ export function coverAt(c: CoverPicture, lon: number, lat: number, out: number[]
   return out;
 }
 
+/** How far from its shores (km) the nearest land's colour still holds alone on the sea, and from where the climate's does. */
+export const SHORE_KM: readonly [number, number] = [20, 160];
+/**
+ * (Map Studio, D4036) The colours of a picture's sea (`land(k)` false) as land there would have them: near a shore the
+ * nearest land's, as spreadColours left them; farther out those of the planet's cover (`cover`: at sea the colours its
+ * climate would give low land). Land the user sculpts far out was a patchwork of the colours of whichever coasts lay
+ * nearest, with hard edges. Nothing of the land is changed, nor any alpha. `at`: the picture's place, its rows from the north.
+ */
+export function climateAtSea(px: Uint8Array, land: (k: number) => boolean, at: { width: number; height: number; west: number; north: number; dLon: number; dLat: number }, radiusKm: number, cover: CoverPicture, wrap: boolean): void {
+  const { width: W, height: H } = at, d = new Float32Array(W * H), deg = (Math.PI / 180) * radiusKm, ns = at.dLat * deg, far = SHORE_KM[1];
+  let sea = 0;
+  for (let k = 0; k < d.length; k++) if (!land(k)) { d[k] = far; sea++; }
+  if (!sea) return;
+  const ewOf = (j: number) => at.dLon * deg * Math.max(1e-3, Math.cos(((at.north - (j + 0.5) * at.dLat) * Math.PI) / 180));
+  // (How far each is from land, km, no farther than counts: down and back up, twice along each row where it goes round.)
+  for (const down of [true, false]) for (let r = 0; r < H; r++) {
+    const j = down ? r : H - 1 - r, o = j * W, from = down ? o - W : o + W, ew = ewOf(j), diag = Math.hypot(ew, ns);
+    if (r > 0) for (let i = 0; i < W; i++) {
+      const k = o + i;
+      if (!d[k]) continue;
+      const l = i > 0 ? i - 1 : wrap ? W - 1 : i, e = i < W - 1 ? i + 1 : wrap ? 0 : i;
+      const s = d[from + i] + ns, a = d[from + l] + diag, b = d[from + e] + diag, v = s < a ? (s < b ? s : b) : a < b ? a : b;
+      if (v < d[k]) d[k] = v;
+    }
+    const n = wrap ? 2 * W : W;
+    for (let t = 1, was = d[o]; t < n; t++) { const k = o + (t < W ? t : t - W), v = was + ew; if (v < d[k]) d[k] = v; was = d[k]; }
+    for (let t = 1, was = d[o + W - 1]; t < n; t++) { const k = o + W - 1 - (t < W ? t : t - W), v = was + ew; if (v < d[k]) d[k] = v; was = d[k]; }
+  }
+  const c = [0, 0, 0, 0];
+  for (let j = 0; j < H; j++) {
+    const lat = at.north - (j + 0.5) * at.dLat;
+    for (let i = 0; i < W; i++) {
+      const k = j * W + i;
+      if (d[k] <= SHORE_KM[0]) continue;
+      const u = Math.min(1, (d[k] - SHORE_KM[0]) / (far - SHORE_KM[0])), t = u * u * (3 - 2 * u);
+      coverAt(cover, at.west + (i + 0.5) * at.dLon, lat, c);
+      for (let q = 0; q < 3; q++) px[4 * k + q] = Math.round(px[4 * k + q] + (c[q] - px[4 * k + q]) * t);
+    }
+  }
+}
+
 const gab: [number, number] = [0, 0];
 /**
  * The ground's land colour at a direction (RGB into `out`): bilinear between the four cells round it, of those that
@@ -407,7 +448,7 @@ export function reliefDetail(m: ReliefMap, r: { west: number; south: number; eas
   }
   // (D369) And its finer pattern, with the fine pattern: the tie on the picture's own heights, the rest by example.
   if (grain && m.finer && finerKind(dLat) !== 'none') finerOn(m.finer, colour!, has!, { west: r.west, north: r.north, dLon, dLat, width, height }, finerRule(m.finer, { west: r.west, north: r.north, dLon, dLat, width, height }, data, m.radiusKm), null, finerKind(dLat) === 'half');
-  if (colour) spreadColours(colour, has!, width, height, false);
+  if (colour) { spreadColours(colour, has!, width, height, false); climateAtSea(colour, (k) => !!has![k], { width, height, west: r.west, north: r.north, dLon, dLat }, m.radiusKm, cover!, false); }
   return { width, height, step: 1, data, west: r.west, north: r.north, dLon, dLat, z: reliefLevel(m), key: `relief:${key}:${colour ? 'ground:' : ''}${grain ? 'grain:' : ''}${r.west.toFixed(4)},${r.north.toFixed(4)},${width}x${height}`, whole: true, ...(m.noSea ? { noSea: true } : {}), ...(colour ? { colour } : {}) };
 }
 

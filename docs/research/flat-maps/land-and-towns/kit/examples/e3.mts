@@ -1,0 +1,10 @@
+// One part of the two-million-building metropolis turned into another kind: how long, and what stays (in memory only, nothing written).
+const S = '../../../../../../src/', E = process.env.EX + '/projects/';
+const { ProjectRegistry } = await import(S + 'server/projects.ts'), { World } = await import(S + 'world-model/world.ts'), flat = await import(S + 'domain/flat.ts'), F = await import(S + 'domain/flat-fill.ts'), TM = await import(S + 'domain/flat-town-map.ts'), TB = await import(S + 'domain/flat-town.ts');
+const t0 = performance.now(), reg = new ProjectRegistry(E + 'c3'), w = World.fromSnapshot(reg.get((reg as any).list()[0].id).snapshot()), sp: any = [...w.all('map_space')].find((x: any) => x.kind === 'plane'), id = sp.space_id ?? sp.id;
+console.log('opened', ((performance.now() - t0) / 1000).toFixed(1), 's', flat.thingCount(w, id), 'things');
+const count = () => { let n = 0, sum = 0; flat.eachThing(w, id, (t: any) => { if (t.props.fill && gone.has(t.props.fill)) return; n++; let h = 0; const s = t.id + JSON.stringify(t.geom) + JSON.stringify(t.props); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; sum = (sum + h) | 0; }); return [n, sum]; };
+const all = F.fillsOf(w, id), part = all.filter((f: any) => f.name === 'West centre'), gone = new Set<string>(part.map((f: any) => f.id)), a = count(), t1 = performance.now(); let nb = 0;
+for (const f of part) { const recipe = F.fillTemplate('courts').recipe, numbers = { ...TB.townDefaults('courts'), mainEvery: 0 }, made = TM.townTried(w, id, f.outline, recipe, numbers, 3, { not: (t: any) => t.props.fill === f.id }); F.changeFillOnMap(w, id, f.id, made, 'West centre', { remember: { template: 'courts', outline: f.outline, inset: 0, recipe, seed: 3, town: { v: TB.TOWN_VERSION, numbers } } }); nb += made.buildings.length; }
+const s = (performance.now() - t1) / 1000; const newer = F.fillsOf(w, id).filter((f: any) => f.name === 'West centre'); for (const f of newer) gone.add(f.id); const b = count();
+console.log(JSON.stringify({ quarters: part.length, seconds: +s.toFixed(2), buildings: nb, others: a[0], same: a[0] === b[0] && a[1] === b[1] })); reg.closeAll();

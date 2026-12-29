@@ -1,9 +1,10 @@
 // Close-up terrain (Stage 8, D101): which Terrain Tiles a view needs, their heights, and the grid of
-// the region laid from them (the bundled grid kept under the ice sheets, where sculpted, and where a
-// tile could not be had).
+// the region laid from them (the bundled grid kept where sculpted, and where a tile could not be had;
+// D2001: the tiles are composed ones, with the ice's surface; past their end the poles' own files).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tileXY, tileLonLat, terrariumHeights, detailNeed, coarserNeed, buildDetail, detailBuilder, underIce, detailHeightAt, TILE, SOFTEST, type DetailNeed } from '../src/terrain/detail.ts';
+import { tileXY, tileLonLat, terrariumHeights, detailNeed, coarserNeed, covers, buildDetail, detailBuilder, detailCells, underIce, detailHeightAt, TILE, SOFTEST, type DetailNeed } from '../src/terrain/detail.ts';
+import { MISSING, type EdgeData } from '../src/terrain/edge-tiles.ts';
 import type { ElevationGrid } from '../src/terrain/grid.ts';
 
 test('tile coordinates of places and back; heights from a tile\'s colours', () => {
@@ -72,7 +73,7 @@ const tiles = (z: number, f: (lon: number, lat: number) => number, missing?: (x:
 };
 const at = (g: ReturnType<typeof buildDetail>, lon: number, lat: number) => g.data[Math.floor((g.north - lat) / g.dLat) * g.width + Math.floor((lon - g.west) / g.dLon)];
 
-test('a region\'s grid is laid from its tiles: heights where they are, the bundled ones under ice, where sculpted and where a tile is missing', () => {
+test('a region\'s grid is laid from its tiles: heights where they are, the bundled ones where sculpted and where a tile is missing', () => {
   const ridge = (lon: number, lat: number) => 200 + 1500 * Math.exp(-(((lon - 10) / 0.05) ** 2)) + 100 * lat;
   const need = detailNeed({ west: 9.5, south: 45.6, east: 10.5, north: 46.4 }, 200)!;
   const base = { grid: flat(50), key: 'flat' };
@@ -114,15 +115,30 @@ test('a region\'s grid is laid from its tiles: heights where they are, the bundl
   for (let x = 10.1; x < 10.45; x += 0.05) if (Math.abs((at(over, x, 46.25) - at(over, x - 0.05, 46.25)) - (at(plain, x, 46.25) - at(plain, x - 0.05, 46.25))) < 60) shaped++;
   assert.ok(shaped >= 6, 'the ground keeps its own shape under the cut');
   assert.equal(over.whole, false);
-  // Under the ice of Greenland: the bundled grid's ice surface.
+  // (D2001) Greenland's ice: the composed tiles have its surface; where they could not have it (Mapterhorn out of reach), the bundled grid's.
   const ice = detailNeed({ west: -41, south: 71.8, east: -39, north: 72.2 }, 300)!;
-  const icy = buildDetail(ice, tiles(ice.z, () => -200), { grid: flat(3000), key: 'ice' });
-  assert.equal(at(icy, -40, 72), 3000);
+  const icy = buildDetail(ice, tiles(ice.z, () => 3100), { grid: flat(3000), key: 'ice' });
+  assert.ok(at(icy, -40, 72) === 3100 && icy.whole === true);
+  const hidden = buildDetail(ice, tiles(ice.z, (lon) => (lon < -40 ? 3100 : MISSING)), { grid: flat(3000), key: 'ice' });
+  assert.deepEqual([at(hidden, -40.3, 72), at(hidden, -39.7, 72), hidden.whole], [3100, 3000, false]);
   // (D355) Made a part at a time: the same grid.
   const parts = detailBuilder(need, tiles(need.z, ridge), base);
   for (let j = 0; j < parts.grid.height; j += 37) parts.rows(j, j + 37);
   assert.deepEqual(parts.grid.data, g.data);
   assert.equal(parts.grid.whole, true);
+});
+
+test('(D2002) a grid is whole though its last row\'s or column\'s middle lies past the region: it takes the last pixels (else the whole view had the coarse coast)', () => {
+  const base = { grid: { width: 8, height: 4, step: 1, data: new Int16Array(32).fill(-7) }, key: 'b' }, flat = new Int16Array(TILE * TILE).fill(9);
+  let past = 0;
+  for (let y0 = 380; y0 < 440; y0++) for (const w of [1, 4]) {
+    const need: DetailNeed = { z: 10, x0: 500, x1: 500 + w, y0, y1: y0 + 3, key: 'k' }, inside = (x: number, y: number) => x >= need.x0 && x <= need.x1 && y >= need.y0 && y <= need.y1;
+    const c = detailCells(need, 150), g = buildDetail(need, (x, y) => (inside(x, y) ? flat : null), base, 150);
+    const [, foot] = tileXY(0, c.north - (c.height - 0.5) * c.dLat, 10), [right] = tileXY(c.west + (c.width - 0.5) * c.dLon, 0, 10);
+    if (foot * TILE - 0.5 >= (need.y1 + 1) * TILE || right * TILE - 0.5 >= (need.x1 + 1) * TILE) past++;
+    assert.ok(g.whole && g.data.every((h) => h === 9), `${y0}, ${w}`);
+  }
+  assert.ok(past > 10, `${past} of them reach past their region`);
 });
 
 test('the Caspian Sea (D355): where a tile has the water\'s surface and the bundled grid the floor well below, the floor is kept', () => {
@@ -157,7 +173,43 @@ test('close in on the Earth, the finer heights draw the coast (D176): when they 
   assert.equal(closeCoastOf({ ...base, detail: whole }, basemap, 12), false, 'another sea level: the terrain decides anyway');
   assert.equal(closeCoastOf({ ...base, detail: whole }, null, 0), false, 'no coastline (a planet): the terrain decides anyway');
   assert.equal(closeCoastOf({ ...base, detail: { ...whole, whole: false } }, basemap, 0), false, 'a tile missing: the coastline');
-  assert.equal(closeCoastOf({ ...base, detail: { ...whole, z: CLOSE_COAST_ZOOM - 1 } }, basemap, 0), false, 'coarser heights: the coastline');
+  assert.equal(closeCoastOf({ ...base, detail: { ...whole, z: CLOSE_COAST_ZOOM - 1, dLat: 0.0021 } }, basemap, 0), false, 'coarser heights: the coastline');
+  assert.equal(closeCoastOf({ ...base, detail: { ...whole, z: 8, dLat: 0.00138 } }, basemap, 0), true, '(D2001) a coarser zoom far north or south, with cells as fine: the heights');
   assert.equal(closeCoastOf({ ...base, detail: whole, override: { data: new Uint8Array(1), key: 's' } }, basemap, 0), false, 'sculpted: as before');
   assert.equal(closeCoastOf({ ...base, detail: null }, basemap, 0), false);
+});
+
+test('(D2001) a region past the tiles\' end runs on toward the pole, its rows there from the poles\' own files; far north and south more tiles, and each way as fine as it can be', () => {
+  const pole = (h: number): ElevationGrid => ({ width: 64, height: 64, step: 1, data: new Int16Array(4096).fill(h) });
+  const edge: EdgeData = { mends: null, northSea: pole(-4000), southSea: null, southLand: null, southInner: pole(2800), coast: null };
+  const north = detailNeed({ west: 0, south: 84, east: 40, north: 90 }, 600)!, south = detailNeed({ west: 100, south: -86, east: 104, north: -84.4 }, 100)!;
+  assert.ok(north.north === 90 && !north.south && north.y0 === 0 && north.key.includes('n90'), JSON.stringify(north));
+  assert.ok(south.south! <= -86 && south.south! > -86.1 && !south.north && south.y1 === 2 ** south.z - 1, 'close in no farther than is asked for');
+  assert.equal(detailNeed({ west: 100, south: -86.0001, east: 104, north: -84.4 }, 100)!.key, south.key, 'a small move asks for the same');
+  assert.deepEqual([coarserNeed(south)!.south, coarserNeed(north)?.north ?? 90], [south.south, 90]);
+  const n = buildDetail(north, tiles(north.z, () => 40), { grid: flat(7), key: 'n' }, 512, edge), s = buildDetail(south, tiles(south.z, () => 1500), { grid: flat(7), key: 's' }, 512, edge);
+  assert.ok(n.north === 90 && covers(n, { west: 0, south: 84, east: 40, north: 90 }) && n.whole === true);
+  assert.ok(at(n, 20, 84.5) === 40 && at(n, 20, 89.9) === -3999 && at(n, 20, 86) === -3999, 'water known as such (an odd number)');
+  assert.deepEqual([at(s, 102, -84.6), at(s, 102, -85.9)], [1500, 2800]);
+  assert.equal(at(buildDetail(south, tiles(south.z, () => 1500), { grid: flat(7), key: 's' }, 512), 102, -85.9), 7, 'without the file: the bundled heights');
+  // At 80° a region of the tiles' own cells has six times as many rows as it shows: more tiles are allowed, and its columns stay as fine as they come.
+  const high = { west: 0, south: 76, east: 24, north: 84 };
+  const wide = detailNeed(high, 175, 120)!, count = (wide.x1 - wide.x0 + 1) * (wide.y1 - wide.y0 + 1);
+  assert.ok(count > 120 && count <= 192 && detailNeed(high, 175, 100)!.z < wide.z, `${count} tiles`);
+  const c = detailCells(wide, 4096);
+  assert.ok(Math.abs(c.dLon - 360 / (2 ** wide.z * TILE)) < 1e-12 && c.height <= 4096 && c.height > 4000, `${c.width} × ${c.height}`);
+  const alps = detailCells(detailNeed({ west: 5, south: 44, east: 15, north: 49 }, 300)!, 2048);
+  assert.ok(Math.abs(alps.dLat - alps.dLon * Math.cos(((alps.north - (alps.height * alps.dLat) / 2) * Math.PI) / 180)) < 1e-3 * alps.dLat, 'in the middle latitudes square on the ground, as ever');
+});
+
+test('(D2001) close in the shore lies at 0 m: of the sea beside land a tenth of its depth, then two thirds; farther out, and in coarser grids, as it is', () => {
+  const deep = tiles(12, (lon) => (lon < 7.3 ? 300 : -901)), need = detailNeed({ west: 7.25, south: 45.98, east: 7.35, north: 46.02 }, 35)!;
+  assert.equal(need.z, 12);
+  const g = buildDetail(need, deep, { grid: flat(0), key: 'b' }, 4096), row = Math.floor(g.height / 2) * g.width, first = Array.from({ length: g.width }, (_, i) => g.data[row + i]).findIndex((h) => h < 0);
+  assert.deepEqual(Array.from(g.data.subarray(row + first, row + first + 4)), [-93, -583, -901, -901]);
+  const parts = detailBuilder(need, deep, { grid: flat(0), key: 'b' }, 4096);
+  for (const go of [parts.rows, parts.shore]) for (let j = 0; j < parts.grid.height; j += 16) go(j, j + 16);
+  assert.deepEqual(parts.grid.data, g.data, 'a part at a time: the same');
+  const far = detailNeed({ west: 6.8, south: 45.8, east: 7.8, north: 46.2 }, 300)!, wide = buildDetail(far, tiles(far.z, (lon) => (lon < 7.3 ? 300 : -901)), { grid: flat(0), key: 'b' }, 4096);
+  assert.ok(far.z <= 9 && !wide.data.includes(-93) && wide.data.includes(-901));
 });

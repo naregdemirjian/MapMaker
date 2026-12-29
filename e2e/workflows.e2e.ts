@@ -7871,7 +7871,9 @@ try {
     assert.deepEqual(await page.locator('.map-gallery-section h4').allTextContents(), ['Planets', 'Flat', 'Space']);
     // (The user's layout, D354: families that open into choices of their own; planets in beta, said where the mouse rests.)
     assert.deepEqual(await page.locator('.map-gallery-section > .map-cards .map-card-name').allTextContents(),
-      ['Earth', 'Create a new planet\u00a0›', 'Earth through time', 'Blank flat map', 'Region', 'City', 'Our solar system', 'Custom solar system', 'Star map\u00a0›', 'Galaxies\u00a0›']);
+      ['Earth', 'Create a new planet\u00a0›', 'Earth through time', 'Flat map', 'Our solar system', 'Custom solar system', 'Star map\u00a0›', 'Galaxies\u00a0›']);
+    // (D8069) One kind of flat map, its sizes beside it.
+    assert.deepEqual(await page.locator('.flat-sizes b').allTextContents(), ['Village', 'Town', 'City', 'Region']);
     assert.match((await page.getByTestId('beta-newplanet').getAttribute('title'))!, /^In beta/);
     // (mapstudio-80) The kind of map made last is chosen at first.
     const last = await page.evaluate(() => localStorage.getItem('mapmaker.lastMapKind'));

@@ -3,6 +3,117 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4038. Invented land from the real Earth: the plan gone over, second version (29 December 2026)
+
+**Why.** The user, 29 December: "Go over the entire plan, make sure the entire plan is perfect and makes your workflow for this
+most efficient and quickest, and usage cost is efficient, all whilst making sure the quality of the end result will be top notch
+[...] Go over each step, think more about what could improve what we are trying to make". Still nothing built: "Don't build
+anything yet" stands, and no yes to step 1 has been given.
+
+**What.** `docs/research/map-studio/land-by-example/PLAN.pdf`, second version (14 pages); five more rough trials outside the app
+and a look through the code (the `README.md` there has every number, what was looked up, and the kit). Seven changes:
+1. **One choice, followed down** (was: a new choice at each of three layers). The largest piece that fits is chosen once at
+   10 km; its recipe lays every finer level from the same real place. Trials B and E: 960 km at 1 km in 4 s; 96 km at 100 m and
+   29 km at 30 m in about a second each, with real valleys and single mountains.
+2. **The closest zooms from the Earth map's own source**: finer than 1 km the same places are read through the local data
+   service that draws the Earth map (Terrain Tiles, to zoom 12), kept once fetched. Nothing is shipped for them, close in the
+   land is as sharp as the Earth map, and step 1 needs no new data. (Was: a shipped set of close pieces, to 150 m.)
+3. **A piece keeps its own sea level** (rule `scale`: its heights times a smooth factor; was: its detail added to the map's
+   broad shape). Trial A, the Alps: small pools shut in by land 0.54 % → 0.04 % of the land (truth 0.05); hollows 9.9 → 7.4 %
+   (truth 7.1). Europe's coast 86 % of its length (was 89), 71 of its 75 islands (was 64).
+4. **First pieces of about 1,300 km**, a planet's own shape trusted only above some 600 km (was 640 km and 300): its
+   foundation's cells are 223 km. Trial D, planet 11's continent: coast 45,290 → 59,530 km, islands 21 → 81; Europe 87 %.
+5. **Two labels**: how a place looks (measured) and why (from maps of the Earth). A simulated planet knows the same "why" of
+   each place (looked up: rock, plate lines, tags of the crust's origin, climate, ice), so the rules are read off the Earth.
+6. **The pass marks first**, set from the real Earth, the same at every step (the PDF's page 13).
+7. **The build**: eight steps, about 4 to 5 days. Steps 1, 2, 6, 7, 8 on the second model at `max`; 3, 4, 5 on the most able at
+   `xhigh`, none at `max` there (a part that falls short twice goes one level higher, alone). Step 6 beside step 5.
+
+**Corrected.** D4037 held planet 11's ranges out of proportion ("like Tibet, to 8 km"). Trial C: its smoothed heights are in
+proportion with the Earth's (95 % of the land below 2,519 m; the Earth 1,942 m). What differs is the form: patches, not belts.
+Shapes above 600 km stay the planet's own: a matter of the planet's history, outside this plan.
+
+**Seen, and in the plan as hard parts**: a straight join where sharp mountains met soft hills (neighbours must agree in kind);
+hollows still 10 % along the joins of large pieces (the true window 6 %); a piece stretched 2.4 times looks false close in
+(steepest tenth of slopes 45°), so pieces of about the right height and a small stretch; thin straight edges between surveys
+in the real data. Offline and unprepared the new land would be sharp to 1 km only (the Earth map alike needs the internet).
+
+**Tried and not kept**: `anchor` and `mix` (the pools stay or come back); a planet's heights brought to the Earth's proportions.
+**Not done**: anything in the app; belts along plate lines; the reader; rivers made to fit; the data's licences (step 2).
+**Waits for the user**: a yes to step 1.
+
+### D4037. Invented land built from the real Earth: judged a good idea, planned, nothing built (29 December 2026)
+
+**Why.** The user, 29 December: "a big database of references from the earth terrain map, each labelled by the conditions that made
+them exist, a bunch of ifs [...] hundreds, maybe even thousands [...] made chunk by chunk [...] layers to the chunks [...] Don't
+build anything yet. Think if this is a good idea. [...] make a simple pdf of the entire idea of the system". The aim, in their words:
+"to make the terrain map of invented planets to look just as good as the terrain map of earth that we have".
+
+**The answer: yes**, on the evidence of rough trials outside the app (`docs/research/map-studio/land-by-example/`; `PLAN.pdf` is what
+the user got, `README.md` has the numbers and the kit). November's borrowing (`docs/PLANET_DETAIL_RESEARCH.md` §10.4) failed at the
+large sizes with 8 × 8-cell patches, averaged where they met, from 24 regions. Whole large blocks chosen once, cut in along the
+cheapest line and taken from the whole Earth do not fail there.
+
+**Measured** (the Earth as its own test: a region smoothed to what a planet knows, rebuilt from pieces of elsewhere, compared with
+the truth):
+- Country layer (blocks of 640 km under a handover of some 300 km, cells of 10 km, the app's own shipped Earth, nothing from within
+  5,000 km): Europe got back 68,070 km of 76,310 km of coast (smoothed: 30,730) and 64 of 75 islands, in 2 s.
+- Landscape layer (blocks of 160 km under a handover of some 80 km, cells of 1 km, 50 regions): by shape alone the Alps came back
+  soft (steepest tenth of slopes 4.1° against the true 14.6°); told how rough each place is, sharp (10.0°). **So the broad shape
+  does not say what kind of land a place is: the user's labels are the core, shown.**
+- Planet 11 (High): continents got real bays and islands; a range's steepest tenth went from 9.4° to 15.2°. Its ranges are like
+  Tibet, to 8 km high, so the pieces came from the Himalaya and the Tien Shan first: a planet's broad shape must become more
+  Earth-like too (ranges along the plate lines): planned, not tried.
+- Water: 6.5 to 10.2 % of rebuilt land lay in hollows over 10 m (the real Alps' raw heights 7.1 %, the planet today 1.1 %); a plain
+  by the sea broke into pools. The hard part.
+
+**The plan** (the PDF): six parts (the reference library with labels measured by the software, the reader that draws a map of
+kinds of land, the builder in layers, the water check, the user's tools in the Map Studio, the judge), three layers under the
+planet's own shape (country about 600 km, landscape about 150 km, close about 20 km on demand), eight steps: 1 the proof in the
+app (the gate), 2 the library, 3 the reader, 4 the builder for whole planets, 5 water, 6 close in, 7 the tools, 8 the big test.
+
+**What it changes of the standing wishes**, knowingly, by the user's own idea: small shapes are borrowed from the Earth, not caused
+by the planet's history (against "no shape without a cause in the planet's history"). In D194's sense nothing made up comes in:
+every shape is a real one. A simulated planet keeps "land by the model" as a choice; kept planets and maps stay as they are (a new
+version of the relief, to be claimed in `docs/streams/CLAIMS.md` when it is built).
+
+**Tried in the trials and not kept**: heights split as square roots (fewer islands, smoother coasts); a sharp kind of land everywhere
+(lowlands break into pools). **Not done**: anything in the app; rivers made to fit; the close layer; the sea floor's own look;
+sizes and speed in the app (the trial code: a continent in 3 s, 1,240 km at 1 km in 9 s). **Waits for the user**: a yes to step 1.
+
+### D4036. Land sculpted out of a simulated planet's sea has the colours of its climate (28 December 2026)
+
+**Why.** Met while looking at the city lights, mended on the user's word ("yeah ok go ahead"): an island sculpted far from any shore
+of a simulated planet was sea-blue in the look from space, on the map and on the globe. The picture of the land's colours held the
+sea's blue wherever no land was near. (Quick planets' colours are worked out from the sculpted land: right already.)
+
+**What** (`src/planet/life/raised.ts`, the `cover` stage's version 4, Planet Studio's file). The climate is known over the sea too, so
+each cell of sea is asked what it would be as low land, by the rules the planet's own land goes by (kinds of land, the Earth's
+measured colours, the star's light on its plants, none where nothing grows); the picture has that colour where no land is near. The
+map and the globe draw the sea by its depth, never by this picture, so only ground is changed: islands sculpted, a floor the sea has
+left, straits narrower than a cell. At every moment of the history, and in exports, which take the same picture.
+
+**Where the land is made in detail** (`climateAtSea` in `detail/relief-map.ts`) the sea carried the nearest land's colour (D291), so an
+island far out was a patchwork of the colours of whichever coasts lay nearest, with hard edges. Within 20 km of a shore it still does; from
+160 km out it has the colour above; between them one runs into the other. Done last, on the finished pictures (the whole one and
+close-ups), so that nothing of the land follows from it.
+
+**Measured**, four planets: of some 119,000 to 219,000 dots of land 15 to 25 changed, on the frozen one 162 (all in straits); where
+the sea is frozen is the same to the byte. In detail, one planet in the app: 4 of 732,000 dots of the screen changed outside the
+islands. It adds about 0.1 s to a close-up with sea in it (made once the map rests), 1 s to the making of the whole picture.
+
+**Seen**: `docs/research/map-studio/sculpted-islands/`; on the globe (the land not in detail); 100 million years ago; in the satellite
+colours (right before too, from the climate everywhere).
+
+**Not done**: planets of the first calculation (old ones; every new planet is of the second). The colour is that of low land: a high
+mountain sculpted there has no snow of its own in the look from space. Close in, sculpted ground has no fine pattern: plainer than the
+land beside it, as before.
+
+**Tested**: `test/planet-map.test.ts` (far out at sea the colour of the planet's own land in that belt, no blue; frozen seas),
+`test/planet-relief-map.test.ts` (the land and the alpha as they were, no hard edge, across the seam too). What
+`test/planet-closeup-map.test.ts` expected of the sea was changed knowingly: the coast's exact colour by the shore, no longer 29 km out.
+The whole suite: 2,930 of 2,931, the one being that test before its change.
+
 ### D4035. The globe shows a planet's land as the user shaped it (28 December 2026)
 
 **Why.** Met while building the lights, then proved in the app: an island sculpted into the sea was on the flat map and in

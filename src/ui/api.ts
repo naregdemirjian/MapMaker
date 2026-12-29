@@ -7,7 +7,7 @@ import type { OnlineStatus, OnlineProject, OnlineState, OnlineOne, OnlineDoing }
 export type { OnlineStatus, OnlineProject, OnlineState, OnlineOne, OnlineDoing };
 export type { LibraryPack };
 export type { LinkView, LinkStat };
-export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null; undoSeq?: number | null; redoSeq?: number | null }
+export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null; undoSeq?: number | null; redoSeq?: number | null; /** (D8041) The step what was just saved belongs to, where that was asked. */ wrote?: number }
 export interface ProjectInfo { id: string; name: string; dir: string; modified: string; ownThumb?: boolean }
 export interface DeletedProject { key: string; name: string; deleted: string; dir: string }
 export interface ProjectDetails {
@@ -145,7 +145,8 @@ export const Api = {
   open: (id: string) => call<{ id: string; snapshot: Snapshot; journal: JournalState; dir: string }>('GET', p(id)),
   recover: (id: string) => call<{ restoredFrom: string; damagedFolder: string }>('POST', `${p(id)}/recover`),
   recoverPreview: (id: string) => call<{ backup: { createdAt: string; maps: number; countries: number; events: number } | null }>('GET', `${p(id)}/recover`),
-  commit: (id: string, label: string, diffs: RowDiff[], baseHead: number) => call<{ journal: JournalState }>('POST', `${p(id)}/commit`, { label, diffs, baseHead }),
+  /** `join` (D8041): the step these changes are a piece of; null: a step that will grow, whose number is asked. */
+  commit: (id: string, label: string, diffs: RowDiff[], baseHead: number, join?: number | null) => call<{ journal: JournalState }>('POST', `${p(id)}/commit`, { label, diffs, baseHead, join }),
   undo: (id: string) => call<{ diffs: RowDiff[]; label?: string; journal: JournalState }>('POST', `${p(id)}/undo`),
   redo: (id: string) => call<{ diffs: RowDiff[]; label?: string; journal: JournalState }>('POST', `${p(id)}/redo`),
   /** (D680) The steps with what each touched, the newest first, a part at a time (`before`: this step). */

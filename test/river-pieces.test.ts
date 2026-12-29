@@ -33,11 +33,15 @@ const PINS: Pin[] = [
   ['ice', 21, 512, 256, {}, null, '6125c96a0b5691b349f6', '50f3cdccbfe84675b1cf'],
   ['ice', 3, 640, 320, {}, 9000, '1744a4782d4d7e57ddc2', '73000f8041c6f3c59467'],
 ];
-/** The real Earth, as fine as a simulated planet's land today (every cell) or coarser: every so many cells, the rain's radius. */
+/**
+ * The real Earth, as fine as a simulated planet's land today (every cell) or coarser: every so many cells, the rain's radius.
+ * (Its heights at both ends, and 1,801 cells of its sea floor, are others since D2000: these three sums are of the new heights, made with that same old code, which
+ * gives the sums that stood here before from the heights before.)
+ */
 const EARTH: Array<[every: number, rainKm: number | null, plain: string, drawn: string]> = [
-  [4, null, 'e3bfd7c0e31df615fb60', '37c879ee49963de2fee4'],
-  [4, 6371, '3a743949abf9936de017', '88e9812ed97ad82aa601'],
-  [1, 6371, 'bc5c94e0eced880080e4', 'b53f3b7769da7dd04493'],
+  [4, null, 'eaf2c94ce538a238b2c2', '1e39d73d50a302512a82'],
+  [4, 6371, '4e368150290e3c2add8b', 'a151fa65e04bc2a889e4'],
+  [1, 6371, '17d443f4d23ff3b0dfae', 'b2db46f65f6198e6b47c'],
 ];
 const sum = (r: RiverLines) => {
   const h = createHash('sha256'), put = (a: Iterable<number>) => { const f = Float64Array.from(a); h.update(new Uint8Array(f.buffer)); };

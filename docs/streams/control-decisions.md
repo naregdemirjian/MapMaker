@@ -323,6 +323,7 @@ area's next task.
   (`Presentation.tsx`; found by Galaxy, 26 December).
 - **Earth maps**: the finest coasts are got ready in one piece soon after a start (0.1 to 1.1 s; `readySteps` in
   `src/render-engine/basemap.ts`), which holds the page up (found by Galaxy, 27 December).
+- **Globe**: the shore of Lake Hazen (Ellesmere Island, 81.8 N, 71 W) shows as a row of white dots on the 3D globe (D2002).
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
   26 December: the globe's own lists are all free now (D1188, `near-free-50ly.json`); left are the star maps' three: `nearby-50ly.json`,
@@ -390,3 +391,9 @@ Not tried: a real graphics card. Galaxy carries its step 9 on until 28 December,
 **After (28 December).** This installer has two faults in galaxies on a real graphics card, mended since (D3035: close in, false dark cracks
 and dust in the wrong places; D3036: now and then a galaxy that stays coarse). GitHub's Windows machine has no card, so its green checks could not
 show them. The Mac app of D12013 has not got D3035's. The next installer comes on the user's word.
+
+### D12015. The Mac app with the city lights and the mended galaxies (28 December 2026)
+
+Asked of Galaxy by the user ("build the mac") and made there: run 52287802328 of `66e0087c` (galaxies to D3039, globe with the city lights to
+D4035), green (seen here), installer artifact 18047502360, kept to 27 January. By Galaxy's report its 60 pictures were looked at and
+2,930 tests pass on that code. Not tried: the user's own Mac. No Windows app was asked for: D12014's still has the fault of D3035.
