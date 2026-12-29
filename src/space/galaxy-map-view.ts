@@ -45,7 +45,7 @@ export function drawsMaps(changed: () => void): () => void {
 /** (Tests) Whether the card is there, and how long a million pixels of a design take on it (ms). */
 export const mapCardState = (d: MapDesign): { there: boolean; pace: number | null } => ({ there: !!card && !card.lost, pace: card?.pace(d.ground, true) ?? card?.pace(d.ground, false) ?? null });
 /** (Tests) The movement of a map's borders under way (how far it is, of 1; null: they are at rest), and how many pictures of movements were drawn so far. */
-export const mapMoves: { at: number | null; drawn: number } = { at: null, drawn: 0 };
+export const mapMoves: { at: number | null; drawn: number; /** The borders of what is seen are still being made. */ due: boolean } = { at: null, drawn: 0, due: false };
 
 /** A frame of a moving map that would take longer than this on the card (ms) is not drawn anew: its ground is moved as a picture; how long what comes in sight may take then; how long after the last move it rests (ms), at the least and, where the sharp picture takes long, at the most. */
 const FRAME_MS = 13, STRIP_MS = 7, REST_MS = [150, 600] as const;
@@ -153,7 +153,7 @@ export class GalaxyMapView {
     }
     if (design.pane) plain(() => still(ctx, design, 'pane', W / view.width));
     this.painter.draw(ctx, view, design, { ...content, has: g && !design.flat ? layers?.has : null }, { selected: m.selected, size, few: m.few, bare: m.tile, free: m.free });
-    if (!m.tile) { mapMoves.at = way ? way.at : null; if (goes) mapMoves.drawn++; }
+    if (!m.tile) { mapMoves.at = way ? way.at : null; mapMoves.due = groundsDue(m.cat); if (goes) mapMoves.drawn++; }
     return { later: goes ? 0 : !parted ? Math.min(later ?? 30, 30) : way ? Math.min(later ?? REST_MS[0], REST_MS[0]) : later, making: flat ? null : making };
   }
 

@@ -57,6 +57,11 @@ export function handAt(engine: Engine, spaceId: string, t: Instant): Hand | unde
   const of = engine.groundsAt(spaceId, t).map((s) => s.ground); if (!of.length) return undefined; const k = hands.findIndex((h) => h.of.length === of.length && h.of.every((g, i) => g === of[i])), had = k < 0 ? { of, hand: handOf(of.map((ground) => ({ ground }))) } : hands.splice(k, 1)[0];
   hands.unshift(had); if (hands.length > 16) hands.pop(); return had.hand;
 }
+/** (D3061) Who holds anything on a map of space at a date: star systems, its own or taken from another, or ground drawn by hand. */
+export function holdersAt(engine: Engine, spaceId: string, t: Instant): Set<string> {
+  const out = new Set<string>(engine.groundsAt(spaceId, t).map((s) => s.ground.entity).filter((id): id is string => !!id));
+  for (const star of engine.systemStars(spaceId)) { const h = heldAt(engine, spaceId, star, t); for (const id of [h.entity, ownerOf(h)]) if (id) out.add(id); } return out;
+}
 /** What is between two powers at a date and is drawn (domain/relations.ts): of a war, a neutral zone, a closed and an open border the first there is; and an alliance, unless they are at war. */
 const BETWEEN = ['war', 'neutral', 'closed', 'open'] as const satisfies readonly TieKind[];
 export function tiesAt(world: World, engine: Engine, t: Instant): Tie[] {

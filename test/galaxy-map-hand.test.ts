@@ -12,6 +12,7 @@ import { boxOf, farFrom, type GroundPart, groundOf, type Hand, handOf, layerAt, 
 import { codeOf, gridKey, gridOf, linesOf, mapSectorsOf, middleOf, outlinesOf, roundSize, type SectorGrid, sectorOf, sectorsOf, sizeLimits } from '../src/space/galaxy-map-sectors.ts';
 import { sectorAt, sectorRing } from '../src/space/galaxy-map-command.ts';
 import { DEFAULT_SKY } from '../src/space/sky-look.ts';
+import { holdersAt } from '../src/space/system-standing.ts';
 import { insideRings, ringsArea, ringSegments, unsharedSegments } from '../src/star-borders/grid.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import { invertDiffs } from '../src/world-model/schema.ts';
@@ -62,6 +63,12 @@ test('a power that is deleted takes along what was drawn for it, its treaty line
   for (const id of [mine, line, other]) cmd.endGround(world, { spaceId: map, id, mode: since(2200) }); const facts = eventFacts(world), all = [...facts.values()].flatMap((f) => f.changes); assert.ok(changesText(all).includes('drawn by hand')); assert.equal(rows().length, 7);
   const copy = copyMap(world, map).result, there = handOf(engine.groundsAt(copy, Y(2150)))!; assert.deepEqual(there, at(2150)); assert.equal(handOf(engine.groundsAt(copy, Y(2250)))!.lines.length, 0, 'its ends with it'); cmd.deleteGround(world, copy, mine); assert.equal(at(2150)!.layers.length, 2, 'and the first map keeps its own');
   const gone = cmd.deleteEntities(world, [b]); assert.deepEqual([at(2150)!.layers.length, at(2150)!.lines.map((l) => l.id)], [1, [other]]); assert.equal(rows().filter((f) => f.space_id === map).length, 3); assert.ok(!rows().some((f) => f.intent.includes(b))); assert.deepEqual(engine.conflicts.filter((p) => /drawn by hand/.test(p.message)), []); world.applyDiffs(invertDiffs(gone.diffs)); assert.equal(at(2150)!.layers.length, 2); assert.equal(at(2250)!.lines.length, 0);
+});
+
+test('who holds anything on the map at a date (the Cast greys the others): star systems of its own, or taken from another, or ground by hand; not a sphere of influence', () => {
+  const { world, engine, a, b, c, map, draw } = project(), hold = (star: number, year: number, h: { entity: string; standing: { kind: 'occupied' | 'sphere'; other: string } | null }) => cmd.holdStars(world, { spaceId: map, stars: [star], entity: h.entity, mode: since(year), each: new Map([[star, h]]) }), who = (year: number) => [...holdersAt(engine, map, Y(year))].sort();
+  assert.deepEqual(who(2100), []); hold(5, 2100, { entity: a, standing: null }); assert.deepEqual(who(2099), []); assert.deepEqual(who(2100), [a]); hold(5, 2110, { entity: a, standing: { kind: 'sphere', other: b } }); assert.deepEqual(who(2110), [a]);
+  hold(5, 2120, { entity: b, standing: { kind: 'occupied', other: a } }); assert.deepEqual(who(2120), [a, b].sort()); draw({ entity: c, parts: [square(0, 0)] }, 2130); draw({ clear: true, parts: [square(9000, 0)] }, 2130); assert.deepEqual(who(2130), [a, b, c].sort());
 });
 
 test('where a piece lies: a stroke, a shape, sectors; a way made slim stays where it was', () => {

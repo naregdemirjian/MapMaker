@@ -68,9 +68,11 @@ function picked(): Picked | null {
   const l = hand.lines.find((q) => q.id === s.id); if (l) return { id: l.id, parts: [], line: l.points, a: l.a, b: l.b, who: '', ways: [{ part: 0, points: l.points, closed: false }] };
   const g = hand.layers.find((q) => q.id === s.id); return g ? { id: g.id, parts: g.parts, who: g.who, ...(g.clear ? { clear: true } : {}), ways: g.parts.flatMap((q, part) => ('ring' in q ? [{ part, points: q.ring, closed: true }] : [])) } : null;
 }
+/** Whether the corners of what is picked can be dragged: where ground is drawn, with Select or one of the hand's own tools. */
+const mends = (): boolean => store.pageNow() === 'history' && (store.tool === 'select' || !!toolInHand());
 /** The corner of what is picked under the pointer, or the place between two for a new one. */
 function cornerAt(p: P): { part: number; at: number; points: number[]; fresh: boolean } | null {
-  const k = picked(), v = now?.view; if (!k || !v) return null; let best = 9, out: { part: number; at: number; points: number[]; fresh: boolean } | null = null;
+  const k = mends() ? picked() : null, v = now?.view; if (!k || !v) return null; let best = 9, out: { part: number; at: number; points: number[]; fresh: boolean } | null = null;
   for (const fresh of [false, true]) {
     if (fresh && out) break; best = fresh ? 7 : 9;
     for (const { part, points, closed } of k.ways) for (let i = 0; i < points.length; i += 2) {
@@ -256,7 +258,7 @@ function corners(c: Ctx, m: Seen, p: readonly number[], closed: boolean, between
 /** What lies on the map by hand, with a tool in hand all of it, else what is picked: kept as a picture as long as it stays where it is. */
 let still: { key: string; on: OffscreenCanvas; empty: boolean } | null = null;
 function lying(m: Seen, W: number, H: number): OffscreenCanvas | null {
-  const tool = toolInHand(), sel = picked(), hand = m.hand, held = work?.kind === 'corner' ? work.id : '', key = [!!tool, sel?.id, held, m.light, m.dpr, W, H, m.view.scale, ...onMap(m.view, 0, 0), m.view.camera.rotation, hand && (tool || sel) ? handKey(hand) : ''].join('|');
+  const tool = toolInHand(), sel = picked(), hand = m.hand, held = work?.kind === 'corner' ? work.id : '', key = [!!tool, sel?.id, mends(), held, m.light, m.dpr, W, H, m.view.scale, ...onMap(m.view, 0, 0), m.view.camera.rotation, hand && (tool || sel) ? handKey(hand) : ''].join('|');
   if (still?.key === key) return still.empty ? null : still.on; const on = still && still.on.width === W && still.on.height === H ? still.on : new OffscreenCanvas(W, H), x = on.getContext('2d')!; x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); let empty = true;
   const layers = hand && (tool || sel) ? hand.layers : [];
   for (const l of layers) {
@@ -266,7 +268,7 @@ function lying(m: Seen, W: number, H: number): OffscreenCanvas | null {
     if (!seen || (!tool && !mine) || l.id === held) continue; area(x, l.parts, m, W, H, { wide: mine ? 2 : 1, faint: !mine, ...(tool || l.clear ? { hatch: l.clear ? 'other' as const : 'one' as const } : {}) }); empty = false;
   }
   x.setTransform(m.dpr, 0, 0, m.dpr, 0, 0); for (const l of hand?.lines ?? []) { const mine = l.id === sel?.id; if (l.id === held || (!tool && !mine)) continue; treaty(x, m, l.points, l, mine ? 3 : 2); empty = false; }
-  if (sel && !held) for (const { points, closed } of sel.ways) { corners(x, m, points, closed, true); empty = false; } x.setTransform(1, 0, 0, 1, 0, 0);
+  if (sel && !held && mends()) for (const { points, closed } of sel.ways) { corners(x, m, points, closed, true); empty = false; } x.setTransform(1, 0, 0, 1, 0, 0);
   still = { key, on, empty }; return empty ? null : on;
 }
 
