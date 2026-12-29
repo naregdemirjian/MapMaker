@@ -10,6 +10,7 @@ import { assetUrl } from '../render-engine/assets.ts';
 import { galaxyPainter, pictureExtent, type GalaxyPictureSpec } from './galaxy-picture.ts';
 import { galaxyShapeKey } from './galaxy-look.ts';
 import { isNewMilkyWay } from './galaxy-milky-way.ts';
+import { inStore } from './galaxy-store.ts';
 import { draws6 } from './galaxy6-view-on.ts';
 
 /** Raised whenever the painter paints differently: pictures kept from before are made again. */
@@ -120,59 +121,23 @@ async function paint(g: GalaxySettings, size: number, band: number, progress?: (
   return canvas;
 }
 
-// Baked pictures kept on this computer.
-const DB = 'mapmaker-galaxies', STORE = 'pictures';
-function db(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-  return new Promise((resolve) => {
-    try {
-      const r = indexedDB.open(DB, 1);
-      r.onupgradeneeded = () => { r.result.createObjectStore(STORE); };
-      r.onsuccess = () => resolve(r.result);
-      r.onerror = () => resolve(null);
-    } catch { resolve(null); }
-  });
-}
+// Baked pictures kept on this computer (galaxy-store.ts). Where nothing can be kept, all is as without it.
 async function kept(key: string): Promise<Blob | null> {
-  const d = await db();
-  if (!d) return null;
-  return new Promise((resolve) => {
-    try {
-      const r = d.transaction(STORE, 'readonly').objectStore(STORE).get(key);
-      r.onsuccess = () => resolve(r.result instanceof Blob ? r.result : null);
-      r.onerror = () => resolve(null);
-    } catch { resolve(null); }
-  });
+  const v = await inStore('pictures', 'readonly', (s) => s.get(key)).catch(() => null) as unknown; return v instanceof Blob ? v : null;
 }
 async function keep(key: string, blob: Blob): Promise<void> {
-  const d = await db();
-  if (!d) return;
-  await new Promise<void>((resolve) => {
-    try {
-      const tx = d.transaction(STORE, 'readwrite'), s = tx.objectStore(STORE);
-      // (Pictures from an older painter are of no use any more; and no more than a few galaxies' are kept.)
-      const keys = s.getAllKeys();
-      keys.onsuccess = () => {
-        const others = (keys.result as string[]).filter((k) => k !== key);
-        const stale = others.filter((k) => !k.startsWith(`v${PAINTER_VERSION}|`));
-        const fresh = others.filter((k) => k.startsWith(`v${PAINTER_VERSION}|`));
-        for (const k of [...stale, ...fresh.slice(0, Math.max(0, fresh.length - 5))]) s.delete(k);
-        s.put(blob, key);
-      };
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    } catch { resolve(); }
-  });
+  try {
+    // (Pictures from an older painter are of no use any more; and no more than a few galaxies' are kept.)
+    const others = (await inStore('pictures', 'readonly', (s) => s.getAllKeys()) as string[]).filter((k) => k !== key), now = `v${PAINTER_VERSION}|`;
+    const fresh = others.filter((k) => k.startsWith(now)), gone = [...others.filter((k) => !k.startsWith(now)), ...fresh.slice(0, Math.max(0, fresh.length - 5))];
+    for (const k of gone) await inStore('pictures', 'readwrite', (s) => s.delete(k));
+    await inStore('pictures', 'readwrite', (s) => s.put(blob, key));
+  } catch { /* not kept: made again another time */ }
 }
 /** Forgets the baked pictures kept on this computer (for tests). */
 export async function forgetBakedGalaxies(): Promise<void> {
   for (const e of entries.values()) { e.baked = null; e.progress = 0; }
-  const d = await db();
-  if (!d) return;
-  await new Promise<void>((resolve) => {
-    try { const tx = d.transaction(STORE, 'readwrite'); tx.objectStore(STORE).clear(); tx.oncomplete = () => resolve(); tx.onerror = () => resolve(); } catch { resolve(); }
-  });
+  await inStore('pictures', 'readwrite', (s) => s.clear()).catch(() => {});
   tell();
 }
 

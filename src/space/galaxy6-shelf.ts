@@ -4,6 +4,7 @@
 // megabytes, laid and fetched by the workers (galaxy6-view-work.ts); the list of its parts is written last, so that a
 // galaxy half laid is none, and is cleared away. How a galaxy is taken apart and put together again: galaxy6-shelved.ts.
 import { keyOf } from '../planet/state/hash.ts';
+import { inStore } from './galaxy-store.ts';
 
 /** To be raised whenever a finished galaxy is worked out another way, on the card or beside it, or those kept would stay as they were (test/galaxy6-shelf.test.ts tells when). */
 export const MADE = 4;
@@ -20,22 +21,11 @@ export interface Entry6 { made: number; seen: number; bytes: number; how: unknow
 /** A place for things under names. Any of it may fail (no room, a private window): then nothing is kept, and all is as without it. */
 export interface Store6 { get(name: string): Promise<unknown>; put(name: string, v: unknown): Promise<void>; names(): Promise<string[]>; /** All whose names begin so. */ drop(begin: string): Promise<void> }
 
-const DB = 'mapmaker-galaxies', PARTS = 'parts';
-let opened: Promise<IDBDatabase> | null = null;
-const open = (): Promise<IDBDatabase> => (opened ??= new Promise<IDBDatabase>((yes, no) => {
-  if (typeof indexedDB === 'undefined') { no(new Error('This browser keeps nothing')); return; }
-  const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => { r.result.createObjectStore(PARTS); }; r.onerror = () => no(r.error);
-  r.onsuccess = () => { const d = r.result; d.onclose = () => { opened = null; }; d.onversionchange = () => { d.close(); opened = null; }; yes(d); };
-}));
-/** Done with something in the store: once it is written, not only asked for. */
-const within = async <T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
-  const d = await open(); return new Promise<T>((yes, no) => { const t = d.transaction(PARTS, mode), r = f(t.objectStore(PARTS)); t.oncomplete = () => yes(r.result); t.onerror = t.onabort = () => no(t.error ?? new Error('The store')); });
-};
 export const BROWSER: Store6 = {
-  get: (name) => within('readonly', (s) => s.get(name)),
-  put: async (name, v) => { await within('readwrite', (s) => s.put(v, name)); },
-  names: async () => (await within('readonly', (s) => s.getAllKeys())) as string[],
-  drop: async (begin) => { await within('readwrite', (s) => s.delete(IDBKeyRange.bound(begin, `${begin}\uffff`)) as IDBRequest<unknown>); },
+  get: (name) => inStore('parts', 'readonly', (s) => s.get(name)),
+  put: async (name, v) => { await inStore('parts', 'readwrite', (s) => s.put(v, name)); },
+  names: async () => (await inStore('parts', 'readonly', (s) => s.getAllKeys())) as string[],
+  drop: async (begin) => { await inStore('parts', 'readwrite', (s) => s.delete(IDBKeyRange.bound(begin, `${begin}\uffff`)) as IDBRequest<unknown>); },
 };
 
 /** The name a galaxy is kept under: what it is (`key`, all its dials) and how finely it is made. */
