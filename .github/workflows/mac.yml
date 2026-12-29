@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       check:
-        description: "What to run: everything and the installers; or only the new galaxies through Metal, timed: how they move, or (galaxy-made) how they are made"
+        description: "What to run: everything and the installers; or only the new galaxies through Metal, timed: how they move, or (galaxy-made) how they are made; or (galaxy-map) how a galaxy's 2D map moves"
         type: choice
-        options: [everything, galaxy, galaxy-made, galaxy-rest]
+        options: [everything, galaxy, galaxy-made, galaxy-rest, galaxy-map]
         default: everything
 
 concurrency:
@@ -111,6 +111,40 @@ jobs:
         with:
           name: The galaxies at rest (${{ matrix.name }})
           path: e2e/output/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # (D3058) How a galaxy's 2D map moves on the Mac's own graphics, in its eight designs, whole and close in: dragged, brought nearer, turned, its borders on their way, the date played. With one pixel and
+  # with two to a point (Retina), side by side: some twenty minutes.
+  galaxy-map:
+    if: github.event_name == 'workflow_dispatch' && inputs.check == 'galaxy-map'
+    runs-on: macos-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        dpr: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install packages
+        run: npm ci
+      - name: Build
+        run: node scripts/build.mjs
+      - name: The map moved
+        timeout-minutes: 38
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-map-2d/kit/look.mjs e2e/output/map '{"speed":true,"angle":"metal","dpr":${{ matrix.dpr }},"spans":[0,52000],"move":["stands","later"]}'
+      - name: Keep the table and the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: The galaxy's 2D map moving, through Metal (Mac, ${{ matrix.dpr }} to a point)
+          path: |
+            e2e/output/map/speed.txt
+            e2e/output/map/*.png
           if-no-files-found: ignore
           retention-days: 14
 

@@ -13,8 +13,11 @@
 //     ("straight": true: close in without having seen the whole galaxy in that design before)
 //   { "move": ["stands", "later"] } (D3056): six pictures of the borders on their way from one of those dates to the other, evenly
 //     apart in time (milky-atlas-home-move0.png to 5); with "speed": pictures a second while they are on it, there and back, and while the date is played
+//   { "speed": true, "angle": "metal", "dpr": 2, "move": ["stands", "later"] } (D3058): on a real graphics card, in a window of its own (metal: a Mac;
+//     d3d11: Windows), with so many pixels to a point: all of these for each design, also into speed.txt, with a picture of the window for each
+//     ("angle": "swiftshader", "headless": true: to try it here)
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { DESIGNS } from '../../../../src/space/galaxy-map-designs.ts';
@@ -24,9 +27,13 @@ const ask = JSON.parse(json), scene = JSON.parse(readFileSync(join(import.meta.d
 for (const d of ['projects', 'browser']) mkdirSync(join(out, d), { recursive: true });
 const app = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(root, 'dist', 'server.mjs'), '--port', port, '--projects', join(out, 'projects'), '--tile-source', 'none', '--photo-source', 'none'], { stdio: ['ignore', 'pipe', 'inherit'] });
 const url = await new Promise((yes, no) => { let t = ''; app.stdout.on('data', (d) => { t += d; const m = /running at (http:\/\/\S+)/.exec(t); if (m) yes(m[1]); }); app.on('exit', () => no(new Error(t))); });
-const context = await chromium.launchPersistentContext(join(out, 'browser'), { headless: true, viewport: { width: W, height: H }, deviceScaleFactor: 1, args: ['--enable-unsafe-swiftshader', ...(ask.speed ? [] : ['--use-angle=swiftshader', '--ignore-gpu-blocklist'])] });
+const context = await chromium.launchPersistentContext(join(out, 'browser'), { headless: !ask.angle || !!ask.headless, ...(ask.angle && !ask.headless ? { channel: 'chrome' } : {}), viewport: { width: W, height: H }, deviceScaleFactor: ask.dpr ?? 1, args: ask.angle ? [`--use-angle=${ask.angle}`, '--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader', ...(ask.speed ? [] : ['--use-angle=swiftshader', '--ignore-gpu-blocklist'])] });
 await context.addInitScript(() => { const real = performance.now.bind(performance); let held = null; performance.now = () => held ?? real(); window.__clock = (by) => { held = by === null ? null : (held ?? real()) + by; }; });
+/** (In the page) From now on: when each of its frames came, and how long its own work for it took (its script, its layout, what it hands to the card); given back: pictures a second, the longest wait between two, that work in the middle and one in ten over (ms). */
+await context.addInitScript(() => { window.__frames = () => { const at = [], work = [], c = new MessageChannel(); let on = true, t0 = 0; c.port1.onmessage = () => work.push(performance.now() - t0); const step = (t) => { if (!on) return; at.push(t); t0 = performance.now(); c.port2.postMessage(0); requestAnimationFrame(step); }; requestAnimationFrame(step);
+  return () => { on = false; const gaps = at.slice(1).map((t, i) => t - at[i]), of = (l, q) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(q * l.length))] ?? NaN; return { rate: (1000 * gaps.length) / (at[at.length - 1] - at[0]), longest: Math.max(...gaps), work: of(work, 0.5), most: of(work, 0.9) }; }; }; });
 const page = context.pages()[0] ?? await context.newPage(); page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
+const say = (s) => { console.log(s); if (ask.angle) appendFileSync(join(out, 'speed.txt'), `${s}\n`); };
 
 /** The project, made the first time: a map of each galaxy, its powers, what they hold, its lanes. */
 async function open() {
@@ -70,8 +77,8 @@ async function moved(day, name) {
 }
 /** Pictures a second while borders are on their way: there and back between two dates, or (`play`) while the date is played from the one on. */
 const goes = (from, to, play) => page.evaluate(async ({ from, to, play }) => {
-  const m = window.__mapmaker, s = m.store, wait = (ms) => new Promise((r) => setTimeout(r, ms)); let time = 0, n = 0, longest = 0, was = null, end = false; const step = (t) => { const { at, drawn } = m.mapMoves(); if (at !== null && was) { time += t - was.t; n += drawn - was.drawn; longest = Math.max(longest, t - was.t); } was = at !== null ? { t, drawn } : null; if (!end) requestAnimationFrame(step); }; requestAnimationFrame(step);
-  if (play) { s.setTime({ day: from, ms: 0 }); await wait(1500); s.togglePlay(true); while (s.timePlaying && s.time.day < to) await wait(50); s.togglePlay(false); await wait(1500); } else for (let i = 0; i < 6; i++) { s.setTime({ day: i % 2 ? from : to, ms: 0 }); await wait(1600); } end = true; return { rate: (1000 * n) / time, time, longest };
+  const m = window.__mapmaker, s = m.store, wait = (ms) => new Promise((r) => setTimeout(r, ms)); let time = 0, n = 0, longest = 0, was = null, end = false; const told = window.__frames(); const step = (t) => { const { at, drawn } = m.mapMoves(); if (at !== null && was) { time += t - was.t; n += drawn - was.drawn; longest = Math.max(longest, t - was.t); } was = at !== null ? { t, drawn } : null; if (!end) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  if (play) { s.setTime({ day: from, ms: 0 }); await wait(1500); s.togglePlay(true); while (s.timePlaying && s.time.day < to) await wait(50); s.togglePlay(false); await wait(1500); } else for (let i = 0; i < 6; i++) { s.setTime({ day: i % 2 ? from : to, ms: 0 }); await wait(1600); } end = true; const { work, most } = told(); return { rate: (1000 * n) / time, time, longest, work, most };
 }, { from, to, play });
 /** The date seen. */
 const date = (day) => page.evaluate((day) => window.__mapmaker.store.setTime({ day, ms: 0 }), day);
@@ -98,19 +105,24 @@ async function rest(g, own) {
 /** Pictures a second while the map moves for some seconds, by the browser's own clock (the canvas is not read: that would slow it for good). */
 const pace = (kind) => page.evaluate(async ({ kind, W, H }) => {
   const s = window.__mapmaker.store, c = { ...s.camera, target: s.camera.target ?? [0, 0, 0] }, R = JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.radiusLy * 1.2, px = ((Math.min(W, H) * 0.46) / R) * 2 ** c.zoom; let from = 0, n = -1, e = 0;
-  await new Promise((yes) => { const step = (t) => { from ||= t; n++; e = t - from; if (e > 2500) { yes(); return; } const d = 0.55 * e;
+  const told = window.__frames(); await new Promise((yes) => { const step = (t) => { from ||= t; n++; e = t - from; if (e > 2500) { yes(); return; } const d = 0.55 * e;
     s.setCamera(kind === 'dragged' ? { ...c, target: [c.target[0] - Math.round(260 * Math.sin(d / 260)) / px, c.target[1] + Math.round(150 * (1 - Math.cos(d / 200))) / px, 0] } : kind === 'nearer' ? { ...c, zoom: c.zoom + 0.9 * (1 - Math.cos(e / 700)) } : { ...c, rotation: 25 * Math.sin(e / 900) }); requestAnimationFrame(step); }; requestAnimationFrame(step); });
-  s.setCamera(c); return (1000 * n) / e;
+  const q = told(); s.setCamera(c); return { ...q, rate: (1000 * n) / e };
 }, { kind, W, H });
+/** A number of pictures a second, with (on a real card) the longest wait and the page's own work for a picture. */
+const told2 = (q) => `${q.rate.toFixed(1)}${ask.angle ? ` (longest wait ${q.longest.toFixed(0)} ms, the page's own work ${q.work.toFixed(1)}, one in ten over ${q.most.toFixed(1)})` : ''}`;
 
 try {
-  await open();
+  await open(); if (ask.angle) say(`${W} x ${H} points, ${ask.dpr ?? 1} pixels to a point; drawn by ${await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), i = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER)); })}`);
   for (const g of ask.galaxies ?? ['milky']) for (const [i, d] of (ask.designs ?? DESIGNS.map((x) => x.id)).entries()) for (const [j, [as, set]] of Object.entries(ask.borders ?? { '': undefined }).entries()) {
     const [first = 'plain', then] = ask.move ?? [ask.date]; if (!i && !j && (then || first !== 'plain')) await told(g); if (ask.straight) { await show(scene[g].name, d === 'atlas' ? 'schematic' : 'atlas'); await look(ask.spans[0], ask.at?.[ask.spans[0]] ?? [0, 0]); } await show(scene[g].name, d, set); if (!(i || j) || then) await date(dayOf(WHEN[first]));
     for (const span of ask.spans ?? [0]) {
       const name = `${g}-${d}-${span || 'home'}${as && `-${as}`}`; if (ask.speed && span && !ask.straight) { await look(0); await page.waitForTimeout(3000); } await look(span, ask.at?.[span] ?? [0, 0]);          // (come from the whole galaxy, as one does)
+      if (ask.angle && d === 'photograph') await page.waitForFunction(() => window.__mapmaker.galaxyVolume()?.drawn?.done, null, { timeout: 300000, polling: 200 }).catch(() => say('(the galaxy in 3D is not finished yet)'));
+      if (ask.angle) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { row.push(`${kind} ${told2(await pace(kind))}`); await page.waitForTimeout(1500); } say(`${name}: ${row.join('; ')}`); if (!then) continue; }
+      if (ask.angle) { const day = [dayOf(WHEN[first]), dayOf(WHEN[then])]; await goes(...day); const q = await goes(...day), p = await goes(day[0] - 1000, day[1] + 1000, true); say(`${name}: borders on their way ${told2(q)}; while the date is played ${told2(p)}, ${(p.time / 1000).toFixed(1)} s of it`); await date(day[0]); await page.waitForTimeout(1500); await page.screenshot({ path: join(out, `${name}.png`) }); continue; }
       if (ask.speed && then) { await page.waitForTimeout(6000); await goes(dayOf(WHEN[first]), dayOf(WHEN[then])); const q = await goes(dayOf(WHEN[first]), dayOf(WHEN[then])), p = await goes(dayOf(WHEN[first]) - 1000, dayOf(WHEN[then]) + 1000, true); console.log(`${name}: borders on their way ${q.rate.toFixed(1)} pictures a second (longest wait ${q.longest.toFixed(0)} ms); while the date is played ${p.rate.toFixed(1)} (${p.longest.toFixed(0)} ms, ${(p.time / 1000).toFixed(1)} s of it)`); await date(dayOf(WHEN[first])); continue; }
-      if (ask.speed) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { row.push(`${kind} ${(await pace(kind)).toFixed(1)}`); await page.waitForTimeout(2000); } console.log(`${name}: ${row.join(', ')} pictures a second`); continue; }
+      if (ask.speed) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { row.push(`${kind} ${told2(await pace(kind))}`); await page.waitForTimeout(2000); } console.log(`${name}: ${row.join(', ')} pictures a second`); continue; }
       if (then) { await rest(g, d === 'photograph'); await moved(dayOf(WHEN[then]), name); await date(dayOf(WHEN[first])); continue; }
       const late = await rest(g, d === 'photograph'), data = await page.evaluate(() => document.querySelector('[data-testid=map-canvas]').toDataURL('image/png')); writeFileSync(join(out, `${name}.png`), Buffer.from(data.slice(data.indexOf(',') + 1), 'base64')); console.log(`${name}.png${late}`);
     }
