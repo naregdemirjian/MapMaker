@@ -87,6 +87,12 @@ function tracks(g: MapGrounds, radius: number): Map<string, Track[]> {
 }
 
 const norm = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+/** What a closed way of points goes round (its sign: which way round). */
+const areaOf = (q: readonly number[][]): number => { let a = 0; for (let i = 0, j = q.length - 1; i < q.length; j = i++) a += q[j][0] * q[i][1] - q[i][0] * q[j][1]; return a / 2; };
+/** Whether any of some closed ways passes within so many pixels of a box about a place (half as wide and as high as told). */
+const nearWay = (ways: readonly number[][][], [x, y]: readonly number[], w: number, h: number, within: number): boolean => ways.some((q) => q.some((p, i) => {
+  const n = q[(i + 1) % q.length], m = Math.max(1, Math.ceil(Math.hypot(n[0] - p[0], n[1] - p[1]) / 12)); for (let j = 0; j < m; j++) { const a = p[0] + ((n[0] - p[0]) * j) / m, b = p[1] + ((n[1] - p[1]) * j) / m; if (Math.hypot(Math.max(0, Math.abs(a - x) - w), Math.max(0, Math.abs(b - y) - h)) <= within) return true; } return false;
+}));
 /** Of the two ways a line can be read, whether this one is it: from left to right, one that stands on end upwards. (`a`: its direction on the screen, y up.) */
 const readable = (a: number): boolean => { const d = norm(a); return d > -1.35 && d <= 1.8; };
 
@@ -209,9 +215,15 @@ export function layNames(o: NamesAsked): Names {
   // ---- the powers whose name has no room inside: beside their ground, as near as may be
   for (const p of outside) {
     const t = o.grounds!.grounds.find((q) => q.id === p.id)!, l = o.letters.power, em = wide(l, p.text), gap = 0.12 * p.size, w = em.reduce((a, b) => a + b, 0) * p.size + gap * (em.length - 1); if (!t.rings.length || Math.sqrt(t.area) * o.grounds!.unit * S < 9) continue;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const r of t.rings) for (let i = 0; i + 1 < r.length; i += 2) { const [x, y] = px(r[i] * o.grounds!.unit, r[i + 1] * o.grounds!.unit); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, h = 0.5 * p.size, off = 7 * k + h; let best = 3, at: number[] | null = null;
-    for (const [x, y, c] of [[cx, y1 + off, 0], [cx, y0 - off, 0.05], [x1 + 8 * k + w / 2, cy, 0.15], [x0 - 8 * k - w / 2, cy, 0.2], [cx + w / 3, y1 + off, 0.2], [cx - w / 3, y1 + off, 0.2], [cx, y1 + off + 2.4 * h, 0.35], [cx, y0 - off - 2.4 * h, 0.35]]) { const v = c + room.cost(x - w / 2 - 2, y - h, x + w / 2 + 2, y + h); if (v < best) { best = v; at = [x, y]; } }
+    const h = 0.5 * p.size, off = 7 * k + h, ways = t.rings.map((r) => { const q: number[][] = []; for (let i = 0; i + 1 < r.length; i += 2) q.push(px(r[i] * o.grounds!.unit, r[i + 1] * o.grounds!.unit)); return q; });
+    /** The best place beside all of some pieces of it. */
+    const by = (some: readonly number[][][]): number[] | null => {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of some) for (const [x, y] of q) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; let best = 3, at: number[] | null = null;
+      for (const [x, y, c] of [[cx, y1 + off, 0], [cx, y0 - off, 0.05], [x1 + 8 * k + w / 2, cy, 0.15], [x0 - 8 * k - w / 2, cy, 0.2], [cx + w / 3, y1 + off, 0.2], [cx - w / 3, y1 + off, 0.2], [cx, y1 + off + 2.4 * h, 0.35], [cx, y0 - off - 2.4 * h, 0.35]]) { const v = c + room.cost(x - w / 2 - 2, y - h, x + w / 2 + 2, y + h); if (v < best) { best = v; at = [x, y]; } } return at;
+    };
+    let at = by(ways);
+    // (D3060: pieces far from one another lie round places that are near none of them: then it is beside the largest that has room for it)
+    if (ways.length > 1 && (!at || !nearWay(ways, at, w / 2, h, off + 2.5 * p.size))) { const size = ways.map(areaOf), first = Math.sign(size.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0)), piece = ways.map((q, i) => ({ q, size: size[i] * first })).filter((q) => q.size > 0).sort((a, b) => b.size - a.size).map(({ q }) => by([q])).find((q) => q); if (piece) at = piece; }
     if (!at) continue; let s = at[0] - w / 2; const letters: Bent['letters'] = [];
     [...p.text].forEach((c, i) => { const q = back(s + (em[i] * p.size) / 2, at![1]); s += em[i] * p.size + gap; if (c !== ' ') letters.push({ c, x: q[0], y: q[1], turn: 0 }); });
     bent.push({ of: 'power', id: p.id, text: p.text, size: p.size, letters }); room.put(at[0] - w / 2 - 3, at[1] - h - 1, at[0] + w / 2 + 3, at[1] + h + 1, 1e9);

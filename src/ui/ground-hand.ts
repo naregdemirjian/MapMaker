@@ -190,7 +190,7 @@ export function handKeys(): () => void {
     else if (e.key === 'Enter' && set.length) { done(); finish(); }
     else if (e.key === 'Backspace' && plain && set.length) { done(); takeBack(); }
     else if (tool === 'brush' && plain && (e.code === 'BracketLeft' || e.code === 'BracketRight') && !now.sectors?.by) { done(); setBrush(brush * now.reach * (e.code === 'BracketLeft' ? 1 / 1.15 : 1.15), now.reach); }
-    else if ((e.key === 'Delete' || (e.key === 'Backspace' && plain && !tool)) && store.selection?.kind === 'ground' && !store.multi) { done(); deleteDrawn(store.selection.spaceId, store.selection.id); }
+    else if ((e.key === 'Delete' || (e.key === 'Backspace' && plain && store.tool === 'select')) && store.selection?.kind === 'ground' && !store.multi) { done(); deleteDrawn(store.selection.spaceId, store.selection.id); }
   };
   const back = (doIt: boolean): boolean => !!set.length && (!doIt || takeBack()); window.addEventListener('keydown', key); store.drawingBack = back;
   return () => { window.removeEventListener('keydown', key); if (store.drawingBack === back) store.drawingBack = null; set = []; work = null; waiting = null; now = null; };
