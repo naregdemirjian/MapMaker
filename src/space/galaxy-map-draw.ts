@@ -148,7 +148,7 @@ export class GalaxyMapPainter {
     const dot = design.dots.r * k * grow, sized = Math.min(1.35, 0.85 + 0.15 * grow);
     for (const [r, , s] of order) signs.push({ id: s.id, name: s.name, kind: r === 0 ? 'capital' : r === 1 ? 'place' : 'system', x: s.x, y: s.y, r: r === 0 ? design.capital.r * sized : r === 1 ? design.places.r * sized : r === 2 && kind ? (ends.has(s.id) ? kind.end : kind.stop) * wideOf(grow) : (design.dots.r * grow * (r === 2 ? 1.5 : 1)), stop: r === 2, end: r === 2 && ends.has(s.id), first: s.kind === 'our star' || s.kind === 'home system' });
     // (a very small map has neither the capitals' names nor the other systems: they would be dust on it)
-    const tiny = !!o.few && Math.min(W, H) < 360, named = o.few ? signs.filter((s) => s.kind === 'capital').map((s) => (tiny ? { ...s, name: '' } : s)) : signs, names: Names = o.bare ? { scale: S, turn, bent: [], beside: [], rings: [] } : this.names(ctx, design, c, named, S, turn, k, `${[...capitals].join()}|${laneKey}|${o.few ? (tiny ? 'tiny' : 'few') : ''}`, o.few);
+    const tiny = !!o.few && Math.min(W, H) < 360, named = o.few ? signs.filter((s) => s.kind === 'capital').map((s) => (tiny ? { ...s, name: '' } : s)) : signs, names: Names = o.bare ? { scale: S, turn, bent: [], beside: [], rings: [], out: new Set() } : this.names(ctx, design, c, named, S, turn, k, `${[...capitals].join()}|${laneKey}|${o.few ? (tiny ? 'tiny' : 'few') : ''}`, o.few);
     const said = new Map(names.beside.map((n) => [n.id, n]));
 
     this.lastStars = []; this.lastNames = [];
@@ -180,7 +180,7 @@ export class GalaxyMapPainter {
       const [x, y] = px(s.x, s.y); if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue; const h = c.holdings.get(s.id), own = h?.owner ? byId.get(h.owner)!.colour : null;
       this.lastStars.push({ id: s.id, x, y, r: r === 0 ? design.capital.r * k * sized : r === 1 ? design.places.r * k * sized : r === 2 && kind ? (ends.has(s.id) ? kind.end : kind.stop) * k * wideOf(grow) : dot });
       // (a place whose name has no room yet is a dot like the others)
-      if (r === 0 || (r === 1 && (said.has(s.id) || o.selected === s.id))) special.push({ s, x, y, capital: r === 0 }); else if (!tiny) seen.push({ s, x, y, own, stop: r === 2 });
+      if (r === 0 || (r === 1 && (said.has(s.id) || o.selected === s.id))) special.push({ s, x, y, capital: r === 0 }); else if (!tiny && (!names.out.has(s.id) || o.selected === s.id)) seen.push({ s, x, y, own, stop: r === 2 });
     }
     const groups = new Map<string, { own: Rgb | null; stop: boolean; at: number[] }>(); for (const q of seen) { if (kind && q.stop) continue; const key = `${q.own?.join() ?? ''}|${q.stop}`, g = groups.get(key); if (g) g.at.push(q.x, q.y); else groups.set(key, { own: q.own, stop: q.stop, at: [q.x, q.y] }); }
     const four = starOutline(4, 1, 0.3), dots = (at: number[], r: number): void => {

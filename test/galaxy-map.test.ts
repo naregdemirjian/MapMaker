@@ -134,6 +134,13 @@ test('names: the Sun is named on the Milky Way at any nearness, turn and design,
   }
 });
 
+test('names: a star between two words of a name is not drawn; one under its letters or beside it is, and one with a name or a lane', () => {
+  const scale = 1 / 27, place: Sign = { id: 1, name: 'Westerlund 1', kind: 'place', x: 0, y: 0, r: 3 }, at = (id: number, x: number, y: number, o: Partial<Sign> = {}): Sign => ({ id, name: '', kind: 'system', x: x / scale, y: -y / scale, r: 2, ...o }), lay = (stars: Sign[]) => layNames(asked(scale, { signs: [place, ...stars], powers: [], grounds: null, arms: [], ring: null, taken: [[-200, -60, -5, 60, 1e9], [-200, -60, 200, -7, 1e9], [-200, 7, 200, 60, 1e9]] }));
+  // (it has room to the right of its sign alone)
+  const b = lay([]).beside[0], one = b.w / 12, gap = b.dx + 10.5 * one; assert.deepEqual(b.gaps!.map(([l, r]) => [l / one, r / one].map(Math.round)), [[10, 11]]);
+  const n = lay([at(2, gap, b.dy), at(3, b.dx + 4.5 * one, b.dy), at(4, gap, b.dy + 14), at(5, gap, b.dy + 2, { stop: true })]); assert.equal(n.beside[0].dx, b.dx); assert.deepEqual([...n.out], [2]);
+});
+
 test('names: no lane runs through a ring\'s distance; the rings beside it keep theirs', () => {
   const scale = 1 / 7.8, px = pixels(scale, 0), h = 0.5 * DESIGNS[0].letters.ring.size, said = (lanes: number[][]) => layNames(asked(scale, { lanes, signs: [], arms: [], powers: [] })).rings, through = (l: number[], q: ReturnType<typeof said>[number]): boolean => {
     const [x, y] = px(q.x, q.y); for (let i = 0; i + 3 < l.length; i += 2) for (let k = 0; k <= 400; k++) { const [a, b] = px(l[i] + ((l[i + 2] - l[i]) * k) / 400, l[i + 1] + ((l[i + 3] - l[i + 1]) * k) / 400); if (a > x + q.dx && a < x + q.dx + q.w && b > y + q.dy - h && b < y + q.dy + h) return true; } return false; };

@@ -35,9 +35,9 @@ export interface NamesAsked {
 /** A name bent along a line: each letter's middle (light-years) and its turn on the screen (radians, clockwise), at the nearness it was laid out for. */
 export interface Bent { of: 'power' | 'arm'; id: string; text: string; size: number; letters: Array<{ c: string; x: number; y: number; turn: number }> }
 /** A name beside a sign: its left end and the middle of its height, from the sign's middle (pixels). */
-export interface Beside { id: number; kind: SignKind; name: string; dx: number; dy: number; w: number; stop?: boolean; end?: boolean }
+export interface Beside { id: number; kind: SignKind; name: string; dx: number; dy: number; w: number; stop?: boolean; end?: boolean; /** The gaps between its words: from and to, from its left end, and half its height. */ gaps?: number[][] }
 export interface RingWord { text: string; x: number; y: number; dx: number; dy: number; w: number }
-export interface Names { scale: number; turn: number; bent: Bent[]; beside: Beside[]; rings: RingWord[] }
+export interface Names { scale: number; turn: number; bent: Bent[]; beside: Beside[]; rings: RingWord[]; /** Systems without a name that stand between two words of one beside its sign, and would read as one of its letters ("Westerlund+1"): they are not drawn. */ out: ReadonlySet<number> }
 
 /** What stands where, for asking what a box would cover: things that may not be covered, and things that cost a little. */
 class Room {
@@ -116,13 +116,13 @@ export function layNames(o: NamesAsked): Names {
   const wide = (l: Lettering, s: string, space = 0.42): number[] => { const f = fontOf(l, 100); return [...s].map((c) => (c === ' ' ? space : o.measure(c, f) / 100)); };
 
   /** The eight places a sign's name may stand at (its left end and the middle of its height, from the sign's middle; its box) with what each costs, the best first. */
-  const about = (i: number, l: Lettering): { text: string; w: number; places: Array<{ cost: number; dx: number; dy: number; box: [number, number, number, number] }> } => {
-    const s = o.signs[i], [x, y] = spots[i], text = said(l, s.name), size = l.size * k, w = o.measure(text, fontOf(l, size)) + (l.track ?? 0) * size * text.length, r = s.r * k + 3.5 * k, h = 0.52 * size, d = 0.72 * (r + h);
-    return { text, w, places: [[r, 0, 0], [0.75 * r + 1, -d, 0.12], [0.75 * r + 1, d, 0.14], [-r - w, 0, 0.16], [-0.75 * r - 1 - w, -d, 0.24], [-0.75 * r - 1 - w, d, 0.26], [-w / 2, r + h, 0.2], [-w / 2, -r - h, 0.22]].map(([dx, dy, c]) => { const box: [number, number, number, number] = [x + dx - 1.5, y + dy - h, x + dx + w + 1.5, y + dy + h]; return { cost: c + room.cost(...box), dx, dy, box }; }).sort((p, q) => p.cost - q.cost) };
+  const about = (i: number, l: Lettering): { text: string; w: number; gaps: number[][]; places: Array<{ cost: number; dx: number; dy: number; box: [number, number, number, number] }> } => {
+    const s = o.signs[i], [x, y] = spots[i], text = said(l, s.name), size = l.size * k, long = (n: number): number => o.measure(text.slice(0, n), fontOf(l, size)) + (l.track ?? 0) * size * n, w = long(text.length), r = s.r * k + 3.5 * k, h = 0.52 * size, d = 0.72 * (r + h);
+    return { text, w, gaps: [...text.matchAll(/ /g)].map((m) => [long(m.index), long(m.index + 1), h]), places: [[r, 0, 0], [0.75 * r + 1, -d, 0.12], [0.75 * r + 1, d, 0.14], [-r - w, 0, 0.16], [-0.75 * r - 1 - w, -d, 0.24], [-0.75 * r - 1 - w, d, 0.26], [-w / 2, r + h, 0.2], [-w / 2, -r - h, 0.22]].map(([dx, dy, c]) => { const box: [number, number, number, number] = [x + dx - 1.5, y + dy - h, x + dx + w + 1.5, y + dy + h]; return { cost: c + room.cost(...box), dx, dy, box }; }).sort((p, q) => p.cost - q.cost) };
   };
   /** Puts a name beside its sign, at the best place, or not at all if that costs more than `most`. */
   const put = (i: number, l: Lettering, most: number): { told: Beside; at: number } | null => {
-    const s = o.signs[i], { text, w, places: [best] } = about(i, l); if (best.cost > most) return null; const [x0, y0, x1, y1] = best.box, told: Beside = { id: s.id, kind: s.kind, name: text, dx: best.dx, dy: best.dy, w, ...(s.stop ? { stop: true } : {}), ...(s.end ? { end: true } : {}) };
+    const s = o.signs[i], { text, w, gaps, places: [best] } = about(i, l); if (best.cost > most) return null; const [x0, y0, x1, y1] = best.box, told: Beside = { id: s.id, kind: s.kind, name: text, dx: best.dx, dy: best.dy, w, ...(s.stop ? { stop: true } : {}), ...(s.end ? { end: true } : {}), ...(gaps.length ? { gaps } : {}) };
     beside.push(told); return { told, at: room.put(x0 - 1.5, y0, x1 + 1.5, y1, 1e9) };
   };
 
@@ -237,7 +237,10 @@ export function layNames(o: NamesAsked): Names {
     const d = s.kind === 'place' ? 34 : s.stop ? (s.end ? 0.6 : 1) * (o.lane?.stops ?? 52) : apart < 62 ? Infinity : Math.max(20, 150 - 1.9 * (apart - 62)); if (d === Infinity || near(x, y, Math.min(d, 160) * k)) return;
     if (put(i, s.kind === 'place' ? o.letters.place : (s.end && o.letters.end) || (s.stop && o.letters.stop) || o.letters.system, s.first ? 1e8 : s.kind === 'place' ? 1.3 : s.stop ? 1.1 : apart < 95 ? 0.75 : 1)) keep(x, y);
   });
-  return { scale: S, turn: o.turn, bent, beside, rings };
+  // ---- the stars between two words of a name
+  const out = new Set<number>(), where = new Map(o.signs.map((s, i) => [s.id, i])), told = new Set(beside.map((b) => b.id));
+  for (const b of beside) for (const [from, to, h] of b.gaps ?? []) { const [x, y] = spots[where.get(b.id)!]; o.signs.forEach((s, i) => { const u = spots[i][0] - x - b.dx, v = spots[i][1] - y - b.dy; if (u > from - 1 && u < to + 1 && Math.abs(v) < h && s.kind === 'system' && !s.stop && !told.has(s.id)) out.add(s.id); }); }
+  return { scale: S, turn: o.turn, bent, beside, rings, out };
 }
 const NONE = new Float32Array(0);
 /** Where a name repeated close in may stand about its place: shares of the way from one to the next, outward and along; what being that far off costs. The nearest first. */
