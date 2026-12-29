@@ -2,13 +2,15 @@
 //   MAPMAKER_E2E_VIEWPORT=1916x1118 node --disable-warning=ExperimentalWarning e2e/galaxy-map.e2e.ts
 // The view "Map" offered beside 3D and Picture; what is set in 3D shows on it and the other way round (a system given, a
 // lane, a change at a date); its tools (click, double click, right click, box, wheel, drags); its designs, one step of Undo,
-// kept with the map; the 3D as it was to the byte; no Map in Presentation, nor for a galaxy from before the new look.
+// kept with the map, each a drawing of its own; the 3D as it was to the byte; no Map in Presentation, nor for a galaxy from
+// before the new look.
 import assert from 'node:assert/strict';
 import { Harness } from './harness.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
 const h = new Harness('galaxy-map', 4461);
 type P = [number, number];
+const DESIGNS = ['luminous', 'atlas', 'photograph', 'relief', 'antique', 'command', 'route', 'schematic'];
 /** A colour in the store's words, as numbers. */
 const rgb = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 try {
@@ -93,10 +95,24 @@ try {
 
   await h.step('The designs: their small pictures; each one step of Undo, and kept with the map', async () => {
     await h.goto('map'); await see('map'); const look = () => st<string>('JSON.stringify(JSON.parse(s.world.get("map_space", s.spaceId).settings).space.look?.galaxyMap ?? null)'); assert.equal(await look(), 'null'); const luminous = await rest();
-    await page.getByTestId('map-design').click(); await page.getByTestId('map-design-panel').waitFor(); for (const id of ['luminous', 'atlas', 'photograph']) await page.getByTestId(`map-design-${id}`).waitFor(); await page.waitForTimeout(1200); await h.screenshot('designs');
+    await page.getByTestId('map-design').click(); await page.getByTestId('map-design-panel').waitFor(); assert.deepEqual(await page.locator('.map-design').evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.testid!.slice('map-design-'.length))), DESIGNS);
+    // (every small picture is there: none of one colour alone, no two alike)
+    await page.waitForFunction(() => { const all = [...document.querySelectorAll<HTMLCanvasElement>('.map-design canvas')].map((c) => { const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, by = Array(192).fill(0), n = Array(192).fill(0); for (let i = 0; i < d.length; i += 4) { const p = i / 4, k = 3 * (8 * Math.min(7, Math.floor((8 * Math.floor(p / c.width)) / c.height)) + Math.floor((8 * (p % c.width)) / c.width)); for (let j = 0; j < 3; j++) { by[k + j] += d[i + j]; n[k + j]++; } } return by.map((v, i) => v / n[i]); }), far = (a: number[], b: number[]) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length; return all.every((a, i) => Math.max(...a) - Math.min(...a) > 25 && all.slice(0, i).every((b) => far(a, b) > 4)); }); await h.screenshot('designs');
     await page.getByTestId('map-design-atlas').click(); await page.waitForFunction(() => document.querySelector('[data-testid=map-design]')?.getAttribute('data-design') === 'atlas'); const atlas = await rest(); assert.notEqual(atlas, luminous); assert.equal(await look(), '{"design":"atlas"}'); await h.screenshot('atlas');
     await page.keyboard.press('Escape'); await page.getByTestId('undo').click(); await page.waitForFunction(() => document.querySelector('[data-testid=map-design]')?.getAttribute('data-design') === 'luminous'); assert.equal(await look(), 'null'); assert.equal(await rest(), luminous); await page.getByTestId('redo').click();
     await h.saved(); await page.reload(); await page.locator('.project-row').first().dblclick(); await page.getByTestId('home-continue').click(); await page.getByTestId('studio-map').click(); await page.waitForFunction(() => [...Array(1700).keys()].some((i) => (window as any).__mapmaker.starToPage(i))); assert.equal(await st<string>('s.viewNow()'), 'map', 'opened as it was left'); assert.equal(await page.getByTestId('map-design').getAttribute('data-design'), 'atlas');
+  });
+
+  await h.step('All eight, each its own drawing of what is held, at rest whole and near; with the pointer they are one map', async () => {
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: null }); s.setCamera(s.spaceHome()); }); const seen = new Map<string, string>([['atlas', await rest()]]), held = given3D;
+    for (const id of DESIGNS.filter((d) => d !== 'atlas')) {
+      await page.getByTestId('map-design').click(); await page.getByTestId(`map-design-${id}`).click(); await page.waitForFunction((d) => document.querySelector('[data-testid=map-design]')?.getAttribute('data-design') === d, id); await page.keyboard.press('Escape'); await page.getByTestId('map-design-panel').waitFor({ state: 'detached' });
+      const now = await rest(); for (const [other, was] of seen) assert.notEqual(now, was, `${id} is not ${other}`); seen.set(id, now); await h.screenshot(id);
+      await clickStar(held); assert.deepEqual(await st('s.selection'), { kind: 'star', id: held }, `${id}: the pointer finds what is held`); await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
+    }
+    const p = await where(held); await page.mouse.move(p[0], p[1]); for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -120); await rest();
+    for (const id of DESIGNS) { await page.evaluate((d) => { const m = (window as any).__mapmaker, s = m.store, look = JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look; s.execute((w: any) => m.bench.commands.setSkyLook(w, s.spaceId, { ...look, galaxyMap: { design: d } })); }, id); await rest(); await h.screenshot(`${id}-near`); }
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera(s.spaceHome()); });
   });
 
   await h.step('A new map of the same galaxy opens in 3D, and that is the same to the byte after its Map was seen; Presentation has no Map; nor has a galaxy from before the new look', async () => {

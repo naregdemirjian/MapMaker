@@ -109,6 +109,7 @@ export const RELIEF: MapDesign = {
     power: { family: CORMORANT, weight: 700, size: 26, most: 42, track: 0.9, caps: true, colour: (own) => blend(own, [26, 20, 16], 0.68), alpha: 0.96, halo: { colour: [255, 250, 236], alpha: 0.55, width: 4 } },
     arm: { family: CORMORANT, weight: 600, italic: true, size: 16, track: 0.2, colour: [62, 48, 34], alpha: 0.95, halo: { colour: [255, 250, 236], alpha: 0.55, width: 3 } },
     ring: { family: CORMORANT, weight: 600, italic: true, size: 14, colour: [40, 36, 32], alpha: 1, halo: { colour: [255, 250, 238], alpha: 0.82, width: 3.2 } },
+    far: { from: 0.88, family: CORMORANT, weight: 600, italic: true, size: 14, colour: [228, 238, 240], alpha: 0.95, halo: { colour: [38, 72, 98], alpha: 0.55, width: 3 } },
     capital: { family: CORMORANT, weight: 700, size: 18, colour: [28, 20, 14], alpha: 1, halo: { colour: [255, 251, 240], alpha: 0.85, width: 3.6 } },
     place: { family: CORMORANT, weight: 600, italic: true, size: 14.5, colour: [44, 36, 28], alpha: 1, halo: { colour: [255, 251, 240], alpha: 0.8, width: 3.2 } },
     system: { family: CORMORANT, weight: 600, size: 14.5, colour: [26, 20, 14], alpha: 1, halo: { colour: [255, 251, 240], alpha: 0.82, width: 3.2 } },

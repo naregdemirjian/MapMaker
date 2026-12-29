@@ -207,7 +207,7 @@ export class GalaxyMapPainter {
       design.small(marked, (l, t, r, b) => !seen.some((q) => q[0] < r && q[2] > l && q[1] < b && q[3] > t) && !sheet?.cuts(l, t, r, b));
     }
     if (!kind) bent(['arm', 'power']);
-    ctx.textAlign = 'left'; for (const q of names.rings) { const [x, y] = px(q.x, q.y); if (!cut(x + q.dx, y + q.dy, q.w, design.letters.ring.size * k)) this.word(ctx, design.letters.ring, q.text, x + q.dx, y + q.dy, k, WHITE); }
+    const { ring, far } = design.letters; ctx.textAlign = 'left'; for (const q of names.rings) { const [x, y] = px(q.x, q.y); if (!cut(x + q.dx, y + q.dy, q.w, ring.size * k)) this.word(ctx, far && Math.hypot(q.x, q.y) >= far.from * c.radius ? far : ring, q.text, x + q.dx, y + q.dy, k, WHITE); }
     const starAt = new Map(this.lastStars.map((s) => [s.id, s])), chosen = o.selected === null ? undefined : starAt.get(o.selected);
     for (const n of names.beside) { const s = starAt.get(n.id); if (!s || cut(s.x + n.dx, s.y + n.dy, n.w, writtenOf(design, n).size * k)) continue; this.lastNames.push(n.name); this.word(ctx, writtenOf(design, n), n.name, s.x + n.dx, s.y + n.dy, k, WHITE); }
     if (chosen) {

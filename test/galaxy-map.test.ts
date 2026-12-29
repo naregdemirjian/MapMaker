@@ -140,6 +140,18 @@ test('names: no lane runs through a ring\'s distance; the rings beside it keep t
   for (let turn = 0; turn < 12; turn++) for (const off of [-300, 0, 250]) { const a = (turn * Math.PI) / 12, lane = [350 + off - 9000 * Math.cos(a), 30060 - 9000 * Math.sin(a), 350 + off + 9000 * Math.cos(a), 30060 + 9000 * Math.sin(a)], all = said([lane]); assert.ok(!all.some((q) => through(lane, q)), `lane ${turn}, ${off}`); assert.ok(all.length > 0.8 * said([]).length); }
 });
 
+test('names: where the lanes are the subject, none runs through a power\'s name, but between two of its words', () => {
+  const scale = (1118 * 0.46) / R, px = pixels(scale, 0), route = designOf('route'), size = route.letters.power.size, inner = grounds.grounds.map((g) => held.filter((s) => s.power === g.id).sort((a, b) => deep(grounds, g.id, b.x, b.y) - deep(grounds, g.id, a.x, a.y))[0]);
+  let clear = 0;
+  for (let turn = 0; turn < 12; turn++) {
+    // (a lane through the deepest place of every ground; the smallest has no other way for its name)
+    const a = (turn * Math.PI) / 12, lanes = inner.map((s) => [s.x - 9000 * Math.cos(a), s.y - 9000 * Math.sin(a), s.x + 9000 * Math.cos(a), s.y + 9000 * Math.sin(a)]), n = laidClear(asked(scale, { lanes, lane: route.lanes.room, letters: route.letters, signs: [], arms: [], ring: null }));
+    for (const g of grounds.grounds) assert.ok(n.bent.some((b) => b.id === g.id), `${g.id} is named`);
+    for (const b of n.bent) if (b.size > 12 && ++clear) for (const c of b.letters) for (const l of lanes) for (let k = 0; k <= 200; k++) { const [x, y] = px(l[0] + ((l[2] - l[0]) * k) / 200, l[1] + ((l[3] - l[1]) * k) / 200), [u, v] = px(c.x, c.y); assert.ok(Math.hypot(x - u, y - v) > 0.3 * b.size, `lanes turned by ${turn * 15} degrees: “${c.c}” of “${b.text}” (${b.size.toFixed(0)} of ${size} pixels)`); }
+  }
+  assert.ok(clear >= 48, `${clear} names looked at`);
+});
+
 test('names: a small map has those of the powers that have room and can be read, and no others', () => {
   const at = (height: number): ReturnType<typeof layNames> => laidClear(asked((height * 0.46) / R, { few: true, size: Math.max(0.5, Math.min(1, height / 620)), signs: signs.filter((s) => s.kind === 'capital').map((s) => ({ ...s, name: '' })), arms: [], ring: null })), named = [155, 360, 560].map((h) => at(h).bent);
   for (const l of named) for (const b of l) assert.ok(b.of === 'power' && b.size >= 8.5 && b.letters.every((c) => deep(grounds, b.id, c.x, c.y) > 0), `${b.text}, ${b.size} pixels large`);

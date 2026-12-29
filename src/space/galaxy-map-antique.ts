@@ -124,7 +124,7 @@ export const ANTIQUE: MapDesign = {
   letters: {
     power: { family: CINZEL, weight: 700, size: 22, most: 36, track: 0.95, caps: true, colour: (own) => blend(own, [38, 22, 10], 0.64), alpha: 0.96, halo: { colour: HALO, alpha: 0.6, width: 4 } },
     arm: { family: CORMORANT, weight: 600, italic: true, size: 16.5, track: 0.2, colour: [66, 42, 22], alpha: 0.95, halo: { colour: HALO, alpha: 0.72, width: 3.4 } },
-    ring: { family: CORMORANT, weight: 600, italic: true, size: 13.5, colour: [70, 46, 24], alpha: 0.95, halo: { colour: HALO, alpha: 0.8, width: 3.2 } },
+    ring: { family: CORMORANT, weight: 600, italic: true, size: 14, colour: [58, 36, 18], alpha: 1, halo: { colour: HALO, alpha: 0.88, width: 3.6 } },
     capital: { family: CINZEL, weight: 700, size: 13.5, track: 0.04, caps: true, colour: [96, 26, 14], alpha: 1, halo: { colour: HALO, alpha: 0.9, width: 3.6 } },
     place: { family: CORMORANT, weight: 600, italic: true, size: 14.5, colour: [58, 36, 18], alpha: 1, halo: { colour: HALO, alpha: 0.88, width: 3.4 } },
     system: { family: CORMORANT, weight: 600, size: 14.5, colour: [44, 26, 12], alpha: 1, halo: { colour: HALO, alpha: 0.88, width: 3.4 } },

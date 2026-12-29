@@ -58,7 +58,7 @@ export const ROUTE: MapDesign = {
   capital: { form: 'ring', r: 7.6, dot: 2.7, line: 2.8, colour: INK, fill: [255, 255, 255] },
   places: { r: 3.4, colour: [132, 140, 150] }, chosen: [222, 40, 60],
   letters: {
-    power: { family: INTER, weight: 700, size: 23, most: 36, track: 0.8, caps: true, colour: (own) => blend(own, INK, 0.12), alpha: 0.5, halo: { colour: HALO, alpha: 0, width: 0 } },
+    power: { family: INTER, weight: 700, size: 23, most: 36, track: 0.8, caps: true, colour: (own) => blend(own, INK, Math.max(0.12, (0.3 * own[0] + 0.59 * own[1] + 0.11 * own[2] - 112) / 130)), alpha: 0.54, halo: { colour: HALO, alpha: 0, width: 0 } },
     arm: { family: INTER, weight: 400, size: 12.5, track: 0.3, colour: [140, 148, 158], alpha: 0.9, halo: { colour: HALO, alpha: 0, width: 0 } },
     ring: { family: INTER, weight: 400, size: 11, colour: GREY, alpha: 0.9, halo: { colour: HALO, alpha: 0.8, width: 3 } },
     capital: { family: INTER, weight: 700, size: 16.5, colour: INK, alpha: 1, halo: { colour: HALO, alpha: 0.94, width: 4.6 } },

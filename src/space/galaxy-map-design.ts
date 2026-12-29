@@ -50,7 +50,7 @@ export interface MapDesign {
   places: { r: number; colour: Rgb | null };
   /** What is chosen. */
   chosen: Rgb;
-  letters: { power: Written & { most: number }; arm: Written; ring: Written; capital: Written; place: Written; system: Written; /** A line's stops and its ends, where they are written otherwise than other systems. */ stop?: Written; end?: Written };
+  letters: { power: Written & { most: number }; arm: Written; ring: Written; /** The rings' distances from so far out (of the galaxy's radius), where they lie on another ground. */ far?: Written & { from: number }; capital: Written; place: Written; system: Written; /** A line's stops and its ends, where they are written otherwise than other systems. */ stop?: Written; end?: Written };
   /** What is printed round the map and in its corners: its frame, title, key and scale. */
   sheet?: SheetMaker;
 }
