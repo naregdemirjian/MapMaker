@@ -1,10 +1,12 @@
 // The designs of a galaxy's 2D map (D3041, D3045): each one entry of the table at the end. What a design says:
 // galaxy-map-design.ts. Those of a file of their own: Relief (galaxy-map-relief.ts), Antique chart
-// (galaxy-map-antique.ts), Command table (galaxy-map-command.ts).
+// (galaxy-map-antique.ts), Command table (galaxy-map-command.ts), Route diagram
+// (galaxy-map-route.ts).
 import { ANTIQUE } from './galaxy-map-antique.ts';
 import { COMMAND } from './galaxy-map-command.ts';
 import { blend, glsl, INTER, type MapDesign, RAJDHANI, type Rgb, WHITE } from './galaxy-map-design.ts';
 import { RELIEF } from './galaxy-map-relief.ts';
+import { ROUTE } from './galaxy-map-route.ts';
 import { atlasSheet } from './galaxy-map-sheet.ts';
 
 // ---- Luminous
@@ -131,5 +133,5 @@ const PHOTOGRAPH: MapDesign = {
 };
 
 /** All of them, in the order they are offered; a map without a choice shows the first. */
-export const DESIGNS: readonly MapDesign[] = [LUMINOUS, ATLAS, PHOTOGRAPH, RELIEF, ANTIQUE, COMMAND];
+export const DESIGNS: readonly MapDesign[] = [LUMINOUS, ATLAS, PHOTOGRAPH, RELIEF, ANTIQUE, COMMAND, ROUTE];
 export const designOf = (id: string | undefined): MapDesign => DESIGNS.find((d) => d.id === id) ?? DESIGNS[0];

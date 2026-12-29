@@ -38,7 +38,8 @@ export interface MapDesign {
   taken?(o: Pick<Marked, 'scale' | 'turn' | 'size' | 'radius'>): NonNullable<NamesAsked['taken']>;
   /** The rings round the middle and the lines of bearing (`spokes`: how strong, none without), how far out they go (`to`: of the galaxy's radius, where the design has a line of its own; 1.2). */
   rings: { colour: Rgb; faint: number; strong: number; width: number; spokes?: number; to?: number; /** How far apart they are, where the design has a grid of its own (at so many pixels a light-year, for a galaxy of this radius); and that their distances are not written. */ step?(scale: number, size: number, radius: number): number; bare?: boolean };
-  lanes: { colour(own: Rgb | null): Rgb; strokes: Strokes; dash?: readonly [number, number] };
+  /** The lanes; or, where they are the subject, whole lines, each in one of its own colours (`tints`), with rings for its stops and larger ones for its ends (their radius, pixels) in ink, the great names beneath them. */
+  lanes: { colour(own: Rgb | null): Rgb; strokes: Strokes; dash?: readonly [number, number]; lines?: { tints: readonly Rgb[]; stop: number; end: number; ink: Rgb } };
   /** The star systems: how large (pixels), in what colour (of whom they are held), the light round them; dots, small squares or stars of four points. */
   dots: { form?: 'square' | 'star'; r: number; colour(own: Rgb | null): Rgb; alpha: number; glow?: number; edge?: { colour: Rgb; alpha: number } };
   /** A power's first system: a ring or a square round its dot, a star of eight points, or a square on its corner with cross hairs. */
@@ -47,7 +48,7 @@ export interface MapDesign {
   places: { r: number; colour: Rgb | null };
   /** What is chosen. */
   chosen: Rgb;
-  letters: { power: Written & { most: number }; arm: Written; ring: Written; capital: Written; place: Written; system: Written };
+  letters: { power: Written & { most: number }; arm: Written; ring: Written; capital: Written; place: Written; system: Written; /** A line's stops and its ends, where they are written otherwise than other systems. */ stop?: Written; end?: Written };
   /** What is printed round the map and in its corners: its frame, title, key and scale. */
   sheet?: SheetMaker;
 }

@@ -20,7 +20,7 @@ import { depthAt } from '../src/star-look/name-path.ts';
 import { groundsKey, mapGrounds, type HeldSystem, type MapGrounds } from '../src/space/galaxy-map-borders.ts';
 import { sectorAt, sectorCode, sectorRing } from '../src/space/galaxy-map-command.ts';
 import { DESIGNS, designOf } from '../src/space/galaxy-map-designs.ts';
-import { laneCurves, powersOf, ringStep, upTo, type LaneCurve, type MapLane } from '../src/space/galaxy-map-draw.ts';
+import { laneCurves, laneLines, powersOf, ringStep, upTo, type LaneCurve, type MapLane } from '../src/space/galaxy-map-draw.ts';
 import { LAYER_NAMES, measured, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
 import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
 import { FRAME, scaleLength, sheetOf, squares } from '../src/space/galaxy-map-sheet.ts';
@@ -155,6 +155,26 @@ test('lanes: smooth through the systems they go on through, bowed a little alone
   assert.deepEqual(laneCurves([lane(1, 99)], (id) => at.get(id)), [null], 'to a system that is not there');
 });
 
+test('lanes as lines: those that go on end to end are one, ended at a capital; each lane is in one, and lines that meet have colours of their own', () => {
+  const at = new Map([[1, { x: 0, y: 0 }], [2, { x: 100, y: 5 }], [3, { x: 200, y: 0 }], [4, { x: 300, y: 8 }], [5, { x: 200, y: 120 }], [6, { x: 205, y: 240 }], [7, { x: 200, y: -110 }]]), of = (id: number) => at.get(id);
+  // (two lines cross at 3: one from left to right, one from below to above)
+  const lanes = [lane(3, 2), lane(1, 2), lane(3, 4), lane(5, 3), lane(5, 6), lane(7, 3), lane(1, 99)], lines = laneLines(lanes, of, new Set(), 4);
+  assert.deepEqual(lines.map((l) => (l.stops[0] < l.stops[l.stops.length - 1] ? l.stops : [...l.stops].reverse())), [[1, 2, 3, 4], [6, 5, 3, 7]]); assert.deepEqual(lines.flatMap((l) => l.lanes).sort(), [0, 1, 2, 3, 4, 5], 'each lane once, one to nowhere left out');
+  for (const l of lines) l.lanes.forEach((n, i) => assert.deepEqual([lanes[n].a, lanes[n].b].sort(), [l.stops[i], l.stops[i + 1]].sort(), 'its lanes in the order of its stops'));
+  assert.notEqual(lines[0].tint, lines[1].tint); assert.deepEqual(laneLines([...lanes, lane(6, 1)], of, new Set(), 4).slice(0, 2).map((l) => l.tint), lines.map((l) => l.tint), 'a new lane leaves the others\' colours alone');
+  // (a capital ends every line that comes to it)
+  const ended = laneLines(lanes, of, new Set([3]), 8); assert.deepEqual(ended.map((l) => l.stops.length).sort(), [2, 2, 3, 3]); assert.equal(new Set(ended.map((l) => l.tint)).size, 4, 'four lines that meet, four colours'); for (const l of ended) assert.ok(!l.stops.slice(1, -1).includes(3));
+  // (a ring of lanes is one line that comes back to where it began, and more lines than colours are lines still)
+  const round = new Map([0, 1, 2, 3, 4, 5].map((i) => [i, { x: 100 * Math.cos(i), y: 100 * Math.sin(i) }])), ring = laneLines([0, 1, 2, 3, 4, 5].map((i) => lane(i, (i + 1) % 6)), (id) => round.get(id), new Set(), 1); assert.equal(ring.length, 1); assert.equal(ring[0].stops[0], ring[0].stops[ring[0].stops.length - 1]); assert.equal(ring[0].lanes.length, 6);
+});
+
+test('the Route diagram\'s key: its lines by their two ends, the longest first, no more than there is room for', () => {
+  const box = { x: 0, y: 0, w: 1916, h: 1118, scale: 0.0128, size: 1 }, said = { title: 'Oruun', under: 'Lanes', powers: [], lanes: true, turn: 0 }, line = (i: number, stops: number, round = false) => ({ colour: [0, 90, 200] as [number, number, number], from: `From${i}`, to: `To${i}`, stops, round });
+  const drawn: string[] = []; sheetOf(taking(drawn), designOf('route'), { ...said, lines: [line(1, 3), line(2, 9), line(3, 5, true)] }, box)!.draw(); const at = ['From2 – To2', 'From3, round', 'From1 – To1'].map((t) => drawn.indexOf(t)); assert.ok(at[0] >= 0 && at[0] < at[1] && at[1] < at[2], drawn.join('|')); assert.ok(drawn.includes('9 stops'));
+  drawn.length = 0; sheetOf(taking(drawn), designOf('route'), { ...said, lines: Array.from({ length: 90 }, (_, i) => line(i, 2)) }, box)!.draw(); const more = drawn.map((t) => /^and (\d+) more$/.exec(t)?.[1]).find(Boolean); assert.equal(Number(more) + drawn.filter((t) => t.startsWith('From')).length, 90);
+  drawn.length = 0; sheetOf(taking(drawn), designOf('route'), said, box)!.draw(); assert.ok(!drawn.includes('Lanes between') && !drawn.some((t) => t.endsWith('stops')), 'no lanes, no key');
+});
+
 test('a power\'s capital is the system it has held longest; rings, squares and the scale are round numbers that read well', () => {
   const h = (owner: string, day: number | null): Holding => ({ owner, name: owner, color: '#112233', since: day === null ? null : { day, ms: 0 } }) as Holding;
   const p = powersOf(new Map([[5, h('a', 10)], [6, h('a', 3)], [7, h('a', 3)], [8, h('b', null)], [9, h('b', 1)]])); assert.deepEqual(p.map((q) => [q.id, q.held, q.capital]), [['a', 3, 6], ['b', 2, 8]]);
@@ -239,7 +259,7 @@ test('what a galaxy has of its own: a middle of old stars, dust; faint wisps are
 });
 
 test('the table of designs: each its own name, and a paint the card can be asked for', () => {
-  assert.deepEqual(DESIGNS.map((d) => d.id), ['luminous', 'atlas', 'photograph', 'relief', 'antique', 'command']); assert.equal(new Set(DESIGNS.map((d) => d.name)).size, DESIGNS.length);
+  assert.deepEqual(DESIGNS.map((d) => d.id), ['luminous', 'atlas', 'photograph', 'relief', 'antique', 'command', 'route']); assert.equal(new Set(DESIGNS.map((d) => d.name)).size, DESIGNS.length);
   for (const d of DESIGNS) {
     assert.match(d.id, /^[a-z0-9-]{1,40}$/); assert.match(d.ground.galaxy, /return /); assert.ok(d.ground.power.length > 0 && d.ground.power.every((p) => /return /.test(p.lay))); assert.equal(!!d.sheet, !['luminous', 'photograph'].includes(d.id)); assert.equal(!!d.sheetOf, !!d.ground.clear, `${d.name}: a ground that is seen through has a paper beneath it`);
     // (what is worked out once for a galaxy: a step looks at those before it alone, and a smoothed one is not the first)

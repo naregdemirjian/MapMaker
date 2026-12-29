@@ -10,7 +10,7 @@ export interface Lettering { family: string; weight: 400 | 600 | 700; italic?: b
 export const fontOf = (l: Lettering, size = l.size): string => `${l.italic ? 'italic ' : ''}${l.weight} ${size.toFixed(2)}px ${l.family}`;
 export type SignKind = 'capital' | 'place' | 'system';
 /** A sign on the map with a name to it, those named first at the front: what it is, where (light-years), how large it is drawn (pixels). */
-export interface Sign { id: number; name: string; kind: SignKind; x: number; y: number; r: number; /** On a lane: named before the others of its kind. */ stop?: boolean; /** The one to be found on any map of its galaxy, whatever dots its name covers: the Sun. */ first?: boolean }
+export interface Sign { id: number; name: string; kind: SignKind; x: number; y: number; r: number; /** On a lane: named before the others of its kind; where a line of lanes ends. */ stop?: boolean; end?: boolean; /** The one to be found on any map of its galaxy, whatever dots its name covers: the Sun. */ first?: boolean }
 export interface NamesAsked {
   /** Pixels a light-year; the map's turn (radians); the galaxy's radius (light-years); how large everything is written (1: as on a screen). */
   scale: number; turn: number; radius: number; size: number;
@@ -20,7 +20,9 @@ export interface NamesAsked {
   lanes: ReadonlyArray<ArrayLike<number>>;
   /** The rings that have their distance written: from one to the next, how many. */
   ring: { step: number; count: number } | null;
-  letters: { power: Lettering & { most: number }; arm: Lettering; ring: Lettering; capital: Lettering; place: Lettering; system: Lettering };
+  letters: { power: Lettering & { most: number }; arm: Lettering; ring: Lettering; capital: Lettering; place: Lettering; system: Lettering; stop?: Lettering; end?: Lettering };
+  /** Lanes drawn as thick lines: how far to each side of its middle one reaches (pixels), what a name on it costs, how close their stops are named. */
+  lane?: { half: number; cost: number; stops: number };
   /** Where the design writes or draws something itself (pixels from the galaxy's middle, as the map is turned: left, top, right, bottom, and what covering it costs; 1e9: not at all). */
   taken?: ReadonlyArray<readonly [number, number, number, number, number]>;
   /** A small map: of the powers' names only those that have room in their grounds. */
@@ -31,7 +33,7 @@ export interface NamesAsked {
 /** A name bent along a line: each letter's middle (light-years) and its turn on the screen (radians, clockwise), at the nearness it was laid out for. */
 export interface Bent { of: 'power' | 'arm'; id: string; text: string; size: number; letters: Array<{ c: string; x: number; y: number; turn: number }> }
 /** A name beside a sign: its left end and the middle of its height, from the sign's middle (pixels). */
-export interface Beside { id: number; kind: SignKind; name: string; dx: number; dy: number; w: number }
+export interface Beside { id: number; kind: SignKind; name: string; dx: number; dy: number; w: number; stop?: boolean; end?: boolean }
 export interface RingWord { text: string; x: number; y: number; dx: number; dy: number; w: number }
 export interface Names { scale: number; turn: number; bent: Bent[]; beside: Beside[]; rings: RingWord[] }
 
@@ -96,9 +98,9 @@ export function layNames(o: NamesAsked): Names {
   const spots = o.signs.map((s) => px(s.x, s.y));
   o.signs.forEach((s, i) => { const [x, y] = spots[i], r = s.r * k + 1.5; room.put(x - r, y - r, x + r, y + r, s.kind === 'capital' ? 1e9 : s.first ? 4 : s.kind === 'place' ? 0.6 : 0.35); });
   for (const [l, t, r, b, cost] of o.taken ?? []) room.put(l, t, r, b, cost);
-  const ways = new Room(); for (const l of o.lanes) for (let i = 2; i + 1 < l.length; i += 2) {
+  const half = o.lane ? o.lane.half * k : 2, ways = new Room(); for (const l of o.lanes) for (let i = 2; i + 1 < l.length; i += 2) {
     const [ax, ay] = px(l[i - 2], l[i - 1]), [bx, by] = px(l[i], l[i + 1]), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 14));
-    for (let q = 0; q <= n; q++) { const x = ax + ((bx - ax) * q) / n, y = ay + ((by - ay) * q) / n; if (q < n) room.put(x - 2, y - 2, x + 2, y + 2, 0.22); ways.put(x - 6, y - 6, x + 6, y + 6, 1); }
+    for (let q = 0; q <= n; q++) { const x = ax + ((bx - ax) * q) / n, y = ay + ((by - ay) * q) / n; if (q < n) room.put(x - half, y - half, x + half, y + half, o.lane?.cost ?? 0.22); ways.put(x - 6, y - 6, x + 6, y + 6, 1); }
   }
   /** Letters set along a line, `way`: 1 as the line runs, -1 against it; their boxes. (`long`: how many pixels one of the line's own lengths is.) */
   const set = (chars: string[], widths: number[], gap: number, from: number, way: 1 | -1, on: (s: number) => [number, number, number], size: number, long: number): { letters: Bent['letters']; boxes: number[][] } => {
@@ -106,8 +108,9 @@ export function layNames(o: NamesAsked): Names {
     chars.forEach((c, i) => { const [x, y, a] = on(s + (way * widths[i]) / 2); s += way * (widths[i] + gap); if (c === ' ') return; const t = -(way > 0 ? a : a + Math.PI) + o.turn, q = px(x, y), e = 0.36 * size, w = (widths[i] * long) / 2, bx = Math.abs(Math.cos(t)) * w + Math.abs(Math.sin(t)) * e, by = Math.abs(Math.sin(t)) * w + Math.abs(Math.cos(t)) * e; letters.push({ c, x, y, turn: t }); boxes.push([q[0] - bx, q[1] - by, q[0] + bx, q[1] + by]); });
     return { letters, boxes };
   };
-  /** What letters cover, each no more than 1 (Infinity: something that may not be). */
+  /** What letters cover, each no more than 1 (Infinity: something that may not be); and how many lie under a thick lane, which hides them. */
   const covered = (boxes: number[][]): number => { let s = 0; for (const b of boxes) { const c = room.cost(b[0], b[1], b[2], b[3]); if (c >= 1e8) return Infinity; s += Math.min(1, c); } return s; };
+  const hidden = (boxes: number[][]): number => (o.lane ? boxes.reduce((s, b) => s + (ways.cost(b[0], b[1], b[2], b[3]) ? 1 : 0), 0) : 0);
   const wide = (l: Lettering, s: string): number[] => { const f = fontOf(l, 100); return [...s].map((c) => (c === ' ' ? 0.42 : o.measure(c, f) / 100)); };
 
   /** The eight places a sign's name may stand at (its left end and the middle of its height, from the sign's middle; its box) with what each costs, the best first. */
@@ -117,7 +120,7 @@ export function layNames(o: NamesAsked): Names {
   };
   /** Puts a name beside its sign, at the best place, or not at all if that costs more than `most`. */
   const put = (i: number, l: Lettering, most: number): { told: Beside; at: number } | null => {
-    const s = o.signs[i], { text, w, places: [best] } = about(i, l); if (best.cost > most) return null; const [x0, y0, x1, y1] = best.box, told: Beside = { id: s.id, kind: s.kind, name: text, dx: best.dx, dy: best.dy, w };
+    const s = o.signs[i], { text, w, places: [best] } = about(i, l); if (best.cost > most) return null; const [x0, y0, x1, y1] = best.box, told: Beside = { id: s.id, kind: s.kind, name: text, dx: best.dx, dy: best.dy, w, ...(s.stop ? { stop: true } : {}), ...(s.end ? { end: true } : {}) };
     beside.push(told); return { told, at: room.put(x0 - 1.5, y0, x1 + 1.5, y1, 1e9) };
   };
 
@@ -144,8 +147,8 @@ export function layNames(o: NamesAsked): Names {
           // (in the middle of the stretch, or, where something is in the way that may not be covered, as little on or back as keeps clear of it)
           for (let j = 0; j < 9; j++) {
             const off = (j % 2 ? 0.11 : -0.11) * (j + 1 >> 1) * run; if (Math.abs(off) > (run - long) / 2) break; const here = mid + off / S, dir = pointOn(q, here)[2] - o.turn, steep = Math.abs(Math.sin(dir)), score = (at * (1 - (q.arc ? 0.08 : 0.5) * steep * steep)) / (1 + Math.abs(off) / run); if (score <= best) continue;
-            const way = readable(dir) ? 1 : -1, r = set(chars, em.map((w) => (w * size) / S), (long - sum * size) / Math.max(1, n - 1) / S, here - (way * long) / 2 / S, way, (v) => pointOn(q, v), size, S), hit = covered(r.boxes) + 0.5 * leaves(r.boxes); if (hit === Infinity) continue;
-            const now = score / (1 + 0.16 * hit); if (now > best) { best = now; chosen = r; middles[0] = px(...(pointOn(q, here).slice(0, 2) as [number, number])); } break;
+            const way = readable(dir) ? 1 : -1, r = set(chars, em.map((w) => (w * size) / S), (long - sum * size) / Math.max(1, n - 1) / S, here - (way * long) / 2 / S, way, (v) => pointOn(q, v), size, S), hit = covered(r.boxes) + 0.5 * leaves(r.boxes), under = hidden(r.boxes); if (hit === Infinity) continue;
+            const now = score / (1 + 0.16 * hit + 0.5 * under); if (now > best) { best = now; chosen = r; middles[0] = px(...(pointOn(q, here).slice(0, 2) as [number, number])); } if (!under) break;
           }
         }
       }
@@ -217,8 +220,8 @@ export function layNames(o: NamesAsked): Names {
   const systems = Math.max(1, o.signs.reduce((c, s) => c + (s.kind === 'system' ? 1 : 0), 0)), apart = (S * o.radius * Math.sqrt(Math.PI / systems)) / k;
   o.signs.forEach((s, i) => {
     const [x, y] = spots[i], e = 0.7 * s.r * k; if (s.kind === 'capital') { keep(x, y); return; } if (!s.name || room.cost(x - e, y - e, x + e, y + e) >= 1e8) return;          // (one that lies under a name itself has none)
-    const d = s.kind === 'place' ? 34 : s.stop ? 52 : apart < 62 ? Infinity : Math.max(20, 150 - 1.9 * (apart - 62)); if (d === Infinity || near(x, y, Math.min(d, 160) * k)) return;
-    if (put(i, s.kind === 'place' ? o.letters.place : o.letters.system, s.first ? 1e8 : s.kind === 'place' ? 1.3 : s.stop ? 1.1 : apart < 95 ? 0.75 : 1)) keep(x, y);
+    const d = s.kind === 'place' ? 34 : s.stop ? (s.end ? 0.6 : 1) * (o.lane?.stops ?? 52) : apart < 62 ? Infinity : Math.max(20, 150 - 1.9 * (apart - 62)); if (d === Infinity || near(x, y, Math.min(d, 160) * k)) return;
+    if (put(i, s.kind === 'place' ? o.letters.place : (s.end && o.letters.end) || (s.stop && o.letters.stop) || o.letters.system, s.first ? 1e8 : s.kind === 'place' ? 1.3 : s.stop ? 1.1 : apart < 95 ? 0.75 : 1)) keep(x, y);
   });
   return { scale: S, turn: o.turn, bent, beside, rings };
 }
