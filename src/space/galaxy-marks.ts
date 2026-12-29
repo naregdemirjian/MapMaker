@@ -215,8 +215,9 @@ const PLANETARY = /\b(Ring|Helix|Cat's Eye) Nebula\b/;
  * black holes dark rings, nebulae squares, planetary nebulae rings with four rays, open clusters dotted rings,
  * globular clusters crossed rings, the remains of supernovae bursts of rays, pulsars beams, stars four-pointed,
  * galaxies ellipses; star systems small points (`strength`: how plain these are, 0 to 1; `onLight`: on a light sky).
+ * `paper` (D3044): drawn as ink on paper, with nothing dark laid under it.
  */
-export function placeMark(ctx: CanvasRenderingContext2D, kind: string, name: string, x: number, y: number, r: number, colour: string, u: number, strength = 1, onLight = false): void {
+export function placeMark(ctx: CanvasRenderingContext2D, kind: string, name: string, x: number, y: number, r: number, colour: string, u: number, strength = 1, onLight = false, paper = false): void {
   const lw = Math.max(0.8, 1.25 * u);
   ctx.save();
   ctx.lineWidth = lw;
@@ -229,9 +230,10 @@ export function placeMark(ctx: CanvasRenderingContext2D, kind: string, name: str
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = colour;
   };
   // (A soft dark ground under each symbol, so that it reads on the bright parts of the galaxy.)
-  if (kind !== 'star system') halo(r * 2.1, 0.45);
+  if (kind !== 'star system' && !paper) halo(r * 2.1, 0.45);
   switch (kind === 'nebula' && PLANETARY.test(name) ? 'planetary nebula' : kind) {
     case 'our star': case 'home system': {
+      if (paper) { circle(r); ctx.stroke(); circle(Math.max(1, r * 0.3)); ctx.fill(); break; }
       const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
       g.addColorStop(0, 'rgba(255,236,190,0.55)'); g.addColorStop(1, 'rgba(255,236,190,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 3, 0, Math.PI * 2); ctx.fill();
@@ -241,7 +243,7 @@ export function placeMark(ctx: CanvasRenderingContext2D, kind: string, name: str
       break;
     }
     case 'supermassive black hole': case 'black hole':
-      ctx.fillStyle = 'rgba(0,0,0,0.85)'; circle(r * 0.62); ctx.fill();
+      ctx.fillStyle = paper ? colour : 'rgba(0,0,0,0.85)'; circle(r * (paper ? 0.42 : 0.62)); ctx.fill();
       circle(r * 0.78); ctx.stroke();
       ctx.setLineDash([1.6 * u, 1.6 * u]); circle(r * 1.25); ctx.stroke(); ctx.setLineDash([]);
       break;

@@ -1,0 +1,197 @@
+// The names on a galaxy's 2D map (D3043): where each stands, so that none lies on another. They are laid out for the whole map
+// at once at a nearness, and stand still on it while it is moved: the powers' names large along their grounds, bent as the
+// galaxy is; the arms' along the arms; the rings' distances; then the systems' by their rank, more of them the nearer it is seen.
+// Worked out in the pixels of that nearness, x to the right and y down from the galaxy's middle, as the map is turned.
+import { depthAt } from '../star-look/name-path.ts';
+import type { MapGrounds } from './galaxy-map-borders.ts';
+
+/** How a kind of name is written: its letters, how large (pixels), how far apart (ems), in capitals or not. */
+export interface Lettering { family: string; weight: 400 | 600 | 700; italic?: boolean; size: number; track?: number; caps?: boolean }
+export const fontOf = (l: Lettering, size = l.size): string => `${l.italic ? 'italic ' : ''}${l.weight} ${size.toFixed(2)}px ${l.family}`;
+export type SignKind = 'capital' | 'place' | 'system';
+/** A sign on the map with a name to it, those named first at the front: what it is, where (light-years), how large it is drawn (pixels). */
+export interface Sign { id: number; name: string; kind: SignKind; x: number; y: number; r: number; /** On a lane: named before the others of its kind. */ stop?: boolean }
+export interface NamesAsked {
+  /** Pixels a light-year; the map's turn (radians); the galaxy's radius (light-years); how large everything is written (1: as on a screen). */
+  scale: number; turn: number; radius: number; size: number;
+  signs: readonly Sign[]; powers: ReadonlyArray<{ id: string; name: string }>; grounds: MapGrounds | null;
+  arms: ReadonlyArray<{ name: string; path: ReadonlyArray<readonly number[]> }>;
+  /** The lanes' lines (light-years: x, y, x, y…). */
+  lanes: ReadonlyArray<ArrayLike<number>>;
+  /** The rings that have their distance written: from one to the next, how many. */
+  ring: { step: number; count: number } | null;
+  letters: { power: Lettering & { most: number }; arm: Lettering; ring: Lettering; capital: Lettering; place: Lettering; system: Lettering };
+  /** How wide a text is in a font (pixels). */
+  measure(text: string, font: string): number;
+}
+/** A name bent along a line: each letter's middle (light-years) and its turn on the screen (radians, clockwise), at the nearness it was laid out for. */
+export interface Bent { of: 'power' | 'arm'; id: string; text: string; size: number; letters: Array<{ c: string; x: number; y: number; turn: number }> }
+/** A name beside a sign: its left end and the middle of its height, from the sign's middle (pixels). */
+export interface Beside { id: number; kind: SignKind; name: string; dx: number; dy: number; w: number }
+export interface RingWord { text: string; x: number; y: number; dx: number; dy: number; w: number }
+export interface Names { scale: number; turn: number; bent: Bent[]; beside: Beside[]; rings: RingWord[] }
+
+/** What stands where, for asking what a box would cover: things that may not be covered, and things that cost a little. */
+class Room {
+  private cells = new Map<number, number[]>(); private at: number[] = []; private seen: number[] = []; private turn = 0;
+  private each(l: number, t: number, r: number, b: number, f: (key: number) => void): void { for (let j = Math.floor(t / 48); j <= Math.floor(b / 48); j++) for (let i = Math.floor(l / 48); i <= Math.floor(r / 48); i++) f((i + 32768) * 65536 + j + 32768); }
+  put(l: number, t: number, r: number, b: number, cost: number): void {
+    const k = this.at.length / 5; this.at.push(l, t, r, b, cost); this.seen.push(0);
+    this.each(l, t, r, b, (key) => { const c = this.cells.get(key); if (c) c.push(k); else this.cells.set(key, [k]); });
+  }
+  /** What a box covers, added up (Infinity: something that may not be). */
+  cost(l: number, t: number, r: number, b: number): number {
+    const { at, seen } = this, now = ++this.turn; let s = 0;
+    this.each(l, t, r, b, (key) => { for (const k of this.cells.get(key) ?? []) { if (seen[k] === now) continue; seen[k] = now; const o = k * 5; if (at[o] < r && at[o + 2] > l && at[o + 1] < b && at[o + 3] > t) s += at[o + 4]; } });
+    return s;
+  }
+}
+
+// ---- the lines a power's name may follow: arcs round the galaxy's middle, and straight ones
+
+/** A line through a ground: an arc round the middle (`arc`: its radius), or straight on; how far inside the border each point of it lies (light-years), `step` apart. */
+interface Track { arc: number; x: number; y: number; a: number; step: number; deep: Float32Array }
+const pointOn = (t: Track, s: number): [number, number, number] => { if (t.arc) { const a = t.a + s / t.arc; return [t.arc * Math.cos(a), t.arc * Math.sin(a), a + Math.PI / 2]; } return [t.x + s * Math.cos(t.a), t.y + s * Math.sin(t.a), t.a]; };
+const tracksOf = new WeakMap<MapGrounds, Map<string, Track[]>>();
+function tracks(g: MapGrounds, radius: number): Map<string, Track[]> {
+  let all = tracksOf.get(g); if (all) return all; all = new Map(); tracksOf.set(g, all);
+  const step = Math.max(g.h * g.unit * 1.5, radius / 160);
+  for (const t of g.grounds) {
+    const out: Track[] = [], u = g.unit, deep = (x: number, y: number) => depthAt(t, g.h, x / u, y / u) * u; all.set(t.id, out);
+    const x0 = t.win.i0 * g.h * u, y0 = t.win.j0 * g.h * u, w = t.win.nx * g.h * u, h = t.win.ny * g.h * u, cx = x0 + w / 2, cy = y0 + h / 2, far = Math.hypot(w, h) / 2, mid = Math.hypot(cx, cy);
+    for (let r = Math.max(radius / 14, mid - far); r <= mid + far; r += radius / 60) {
+      // (begun where the ring is outside the ground, so that no stretch of it is cut in two)
+      const n = Math.ceil((2 * Math.PI * r) / step), ring = Float32Array.from({ length: n }, (_, i) => deep(r * Math.cos((2 * Math.PI * i) / n), r * Math.sin((2 * Math.PI * i) / n))); let low = 0;
+      for (let i = 1; i < n; i++) if (ring[i] < ring[low]) low = i; if (ring[low] > 0) low = Math.round(0.75 * n);
+      out.push({ arc: r, x: 0, y: 0, a: (2 * Math.PI * low) / n, step: (2 * Math.PI * r) / n, deep: Float32Array.from({ length: n + 1 }, (_, i) => ring[(low + i) % n]) });
+    }
+    for (let k = 0; k < 12; k++) for (let v = -far; v <= far; v += radius / 40) {
+      const a = (k * Math.PI) / 12, c = Math.cos(a), s = Math.sin(a), x = cx - far * c - v * s, y = cy - far * s + v * c, n = Math.ceil((2 * far) / step); let any = false;
+      const d = Float32Array.from({ length: n + 1 }, (_, i) => { const q = deep(x + i * step * c, y + i * step * s); any ||= q > 0; return q; }); if (any) out.push({ arc: 0, x, y, a, step, deep: d });
+    }
+  }
+  return all;
+}
+
+const norm = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+/** Of the two ways a line can be read, whether this one is it: from left to right, one that stands on end upwards. (`a`: its direction on the screen, y up.) */
+const readable = (a: number): boolean => { const d = norm(a); return d > -1.35 && d <= 1.8; };
+
+/** Lays out all names of a map at a nearness. */
+export function layNames(o: NamesAsked): Names {
+  const S = o.scale, k = o.size, cos = Math.cos(o.turn), sin = Math.sin(o.turn), room = new Room(), bent: Bent[] = [], beside: Beside[] = [], rings: RingWord[] = [];
+  const px = (x: number, y: number): [number, number] => { const a = x * S, b = -y * S; return [a * cos - b * sin, a * sin + b * cos]; };
+  const back = (x: number, y: number): [number, number] => [(x * cos + y * sin) / S, -(y * cos - x * sin) / S];
+  const said = (l: Lettering, s: string): string => (l.caps ? s.toUpperCase() : s);
+  // What is there already: every sign (a little dear), the capitals' (not to be covered), the lanes near what they join.
+  const spots = o.signs.map((s) => px(s.x, s.y));
+  o.signs.forEach((s, i) => { const [x, y] = spots[i], r = s.r * k + 1.5; room.put(x - r, y - r, x + r, y + r, s.kind === 'capital' ? 1e9 : s.kind === 'place' ? 0.6 : 0.35); });
+  for (const l of o.lanes) {
+    let gone = 0; const pts: number[][] = []; for (let i = 0; i + 1 < l.length; i += 2) pts.push(px(l[i], l[i + 1])); let whole = 0; for (let i = 1; i < pts.length; i++) whole += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(d / 14)); for (let q = 0; q < n; q++) { const s = gone + (q * d) / n; if (s > 220 && whole - s > 220) continue; const x = ax + ((bx - ax) * q) / n, y = ay + ((by - ay) * q) / n; room.put(x - 2, y - 2, x + 2, y + 2, 0.13); } gone += d; }
+  }
+  /** Letters set along a line, `way`: 1 as the line runs, -1 against it; their boxes. (`long`: how many pixels one of the line's own lengths is.) */
+  const set = (chars: string[], widths: number[], gap: number, from: number, way: 1 | -1, on: (s: number) => [number, number, number], size: number, long: number): { letters: Bent['letters']; boxes: number[][] } => {
+    const letters: Bent['letters'] = [], boxes: number[][] = []; let s = from;
+    chars.forEach((c, i) => { const [x, y, a] = on(s + (way * widths[i]) / 2); s += way * (widths[i] + gap); if (c === ' ') return; const t = -(way > 0 ? a : a + Math.PI) + o.turn, q = px(x, y), e = 0.36 * size, w = (widths[i] * long) / 2, bx = Math.abs(Math.cos(t)) * w + Math.abs(Math.sin(t)) * e, by = Math.abs(Math.sin(t)) * w + Math.abs(Math.cos(t)) * e; letters.push({ c, x, y, turn: t }); boxes.push([q[0] - bx, q[1] - by, q[0] + bx, q[1] + by]); });
+    return { letters, boxes };
+  };
+  const wide = (l: Lettering, s: string): number[] => { const f = fontOf(l, 100); return [...s].map((c) => (c === ' ' ? 0.42 : o.measure(c, f) / 100)); };
+
+  // ---- the powers
+  const outside: Array<{ id: string; text: string; size: number }> = [];
+  if (o.grounds) for (const p of o.powers) {
+    const t = o.grounds.grounds.find((q) => q.id === p.id); if (!t || !p.name.trim()) continue;
+    const l = o.letters.power, text = said(l, p.name.trim()), chars = [...text], em = wide(l, text), sum = em.reduce((a, b) => a + b, 0), n = chars.length, side = Math.sqrt(t.area) * o.grounds.unit * S, deepest = t.depth * o.grounds.unit;
+    const most = l.most * k, least = Math.min(10.5 * k, l.size * k), aim = Math.max(least, Math.min(most, 0.062 * side + 0.16 * l.size * k)), lines = tracks(o.grounds, o.radius).get(p.id)!, loose = l.track ?? 1.1;
+    let placed = 0; const middles: number[][] = [];
+    for (let size = aim; size >= least * 0.999 && !placed; size = size > least ? Math.max(least, size * 0.84) : 0) {
+      const need = (0.62 * size + 2 * k) / S, small = sum * size + 0.1 * size * (n - 1), full = sum * size + loose * size * (n - 1); let best = 0, chosen: { letters: Bent['letters']; boxes: number[][] } | null = null;
+      for (const q of lines) {
+        if (q.arc && q.arc * S < 3.4 * size) continue;
+        for (let i = 0, m = q.deep.length; i < m; i++) {
+          if (q.deep[i] < need) continue; const from = i; let s = 0; while (i < m && q.deep[i] >= need) s += q.deep[i++];
+          const run = (i - 1 - from) * q.step * S; if (run < small + 0.4 * size) continue;
+          const long = Math.min(full, Math.max(small, 0.8 * run), q.arc ? 2.5 * q.arc * S : Infinity), mid = ((from + i - 1) / 2) * q.step, dir = pointOn(q, mid)[2] - o.turn, steep = Math.abs(Math.sin(dir));
+          if (long < small) continue;
+          const score = (0.25 + 0.75 * (long / full)) * (0.45 + (0.55 * s) / (i - from) / deepest) * (1 - (q.arc ? 0.08 : 0.5) * steep * steep) * (q.arc ? 1.7 : 1); if (score <= best) continue;
+          const way = readable(dir) ? 1 : -1, r = set(chars, em.map((w) => (w * size) / S), (long - sum * size) / Math.max(1, n - 1) / S, mid - (way * long) / 2 / S, way, (v) => pointOn(q, v), size, S), hit = r.boxes.reduce((c, b) => c + Math.min(1, room.cost(b[0], b[1], b[2], b[3])), 0), now = score / (1 + 0.16 * hit);
+          if (now > best) { best = now; chosen = r; middles[0] = px(...(pointOn(q, mid).slice(0, 2) as [number, number])); }
+        }
+      }
+      if (!chosen) continue;
+      placed = size; bent.push({ of: 'power', id: p.id, text, size, letters: chosen.letters.map(({ c, x, y, turn }) => ({ c, x, y, turn })) }); for (const b of chosen.boxes) room.put(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, 1e9);
+      // Close in, where one name would mostly be out of sight: again at even distances along the same arcs.
+      const every = 1500 * k, between = 950 * k; if (side < 1700 * k) continue;
+      const long = full * 0.86;
+      for (let j = Math.ceil((0.05 * o.radius * S) / between); j * between <= 1.6 * o.radius * S; j++) {
+        const arc = (j * between) / S, a0 = (j % 2) * 0.5, m = Math.max(1, Math.round((2 * Math.PI * arc * S) / every));
+        for (let i = 0; i < m; i++) {
+          const mid = ((i + a0) * 2 * Math.PI * arc) / m, q: Track = { arc, x: 0, y: 0, a: 0, step: 0, deep: NONE }, c = px(...(pointOn(q, mid).slice(0, 2) as [number, number])); if (middles.some((b) => Math.hypot(b[0] - c[0], b[1] - c[1]) < 1050 * k)) continue;
+          let ok = true; for (let e = -0.55; e <= 0.55 && ok; e += 0.11) { const [x, y] = pointOn(q, mid + (e * long) / S); ok = depthAt(t, o.grounds.h, x / o.grounds.unit, y / o.grounds.unit) * o.grounds.unit > need * 1.3; } if (!ok) continue;
+          const way = readable(pointOn(q, mid)[2] - o.turn) ? 1 : -1, r = set(chars, em.map((w) => (w * size) / S), (long - sum * size) / Math.max(1, n - 1) / S, mid - (way * long) / 2 / S, way, (v) => pointOn(q, v), size, S); if (r.boxes.some((b) => room.cost(b[0], b[1], b[2], b[3]) > 1e8)) continue;
+          middles.push(c); bent.push({ of: 'power', id: p.id, text, size, letters: r.letters }); for (const b of r.boxes) room.put(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, 1e9);
+        }
+      }
+    }
+    if (!placed) outside.push({ id: p.id, text, size: Math.max(least, 0.62 * l.size * k) });
+  }
+
+  /** Puts a name beside its sign: the best of eight places, or none (`must`: the least bad one). */
+  const put = (i: number, l: Lettering, most: number, must = false): boolean => {
+    const s = o.signs[i], [x, y] = spots[i], text = said(l, s.name), size = l.size * k, w = o.measure(text, fontOf(l, size)) + (l.track ?? 0) * size * text.length, r = s.r * k + 3.5 * k, h = 0.52 * size, d = 0.72 * (r + h); let best = Infinity, at: [number, number] | null = null;
+    for (const [dx, dy, c] of [[r, 0, 0], [0.75 * r + 1, -d, 0.12], [0.75 * r + 1, d, 0.14], [-r - w, 0, 0.16], [-0.75 * r - 1 - w, -d, 0.24], [-0.75 * r - 1 - w, d, 0.26], [-w / 2, r + h, 0.2], [-w / 2, -r - h, 0.22]]) {
+      const v = c + Math.min(must ? 50 : Infinity, room.cost(x + dx - 1.5, y + dy - h, x + dx + w + 1.5, y + dy + h)); if (v < best) { best = v; at = [dx, dy]; }
+    }
+    if (!at || (best > most && !must)) return false;
+    beside.push({ id: s.id, kind: s.kind, name: text, dx: at[0], dy: at[1], w }); room.put(x + at[0] - 3, y + at[1] - h, x + at[0] + w + 3, y + at[1] + h, 1e9); return true;
+  };
+
+  // ---- the capitals, then the powers whose name has no room inside: beside their ground, as near as may be
+  o.signs.forEach((s, i) => { if (s.kind === 'capital') put(i, o.letters.capital, 2, true); });
+  for (const p of outside) {
+    const t = o.grounds!.grounds.find((q) => q.id === p.id)!, l = o.letters.power, em = wide(l, p.text), gap = 0.12 * p.size, w = em.reduce((a, b) => a + b, 0) * p.size + gap * (em.length - 1); if (!t.rings.length || Math.sqrt(t.area) * o.grounds!.unit * S < 9) continue;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const r of t.rings) for (let i = 0; i + 1 < r.length; i += 2) { const [x, y] = px(r[i] * o.grounds!.unit, r[i + 1] * o.grounds!.unit); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, h = 0.5 * p.size, off = 7 * k + h; let best = 0.9, at: number[] | null = null;
+    for (const [x, y, c] of [[cx, y1 + off, 0], [cx, y0 - off, 0.05], [x1 + 8 * k + w / 2, cy, 0.15], [x0 - 8 * k - w / 2, cy, 0.2], [cx + w / 3, y1 + off, 0.2], [cx - w / 3, y1 + off, 0.2], [cx, y1 + off + 2.4 * h, 0.35], [cx, y0 - off - 2.4 * h, 0.35]]) { const v = c + room.cost(x - w / 2 - 2, y - h, x + w / 2 + 2, y + h); if (v < best) { best = v; at = [x, y]; } }
+    if (!at) continue; let s = at[0] - w / 2; const letters: Bent['letters'] = [];
+    [...p.text].forEach((c, i) => { const q = back(s + (em[i] * p.size) / 2, at![1]); s += em[i] * p.size + gap; if (c !== ' ') letters.push({ c, x: q[0], y: q[1], turn: 0 }); });
+    bent.push({ of: 'power', id: p.id, text: p.text, size: p.size, letters }); room.put(at[0] - w / 2 - 3, at[1] - h - 1, at[0] + w / 2 + 3, at[1] + h + 1, 1e9);
+  }
+
+  // ---- the arms, along their lines, again after a while close in
+  for (const a of o.arms) {
+    if (a.path.length < 3) continue; const l = o.letters.arm, size = l.size * k, text = said(l, a.name), chars = [...text], em = wide(l, text).map((w) => w * size), gap = (l.track ?? 0.3) * size, w = em.reduce((x, y) => x + y, 0) + gap * (chars.length - 1);
+    const pts = a.path.map((q) => px(q[0], q[1])), at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const all = at[at.length - 1]; if (all < w * 1.04) continue;
+    // (a point of the line at a length along it, in light-years and as it runs there, y up)
+    const on = (s: number): [number, number, number] => { let lo = 1, hi = at.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (at[m] < s) lo = m + 1; else hi = m; } const i = lo, f = Math.max(0, Math.min(1, (s - at[i - 1]) / Math.max(1e-6, at[i] - at[i - 1]))), p = a.path[i - 1], q = a.path[i], u = a.path[Math.max(0, i - 2)], v = a.path[Math.min(a.path.length - 1, i + 1)]; return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, Math.atan2(v[1] - u[1], v[0] - u[0])]; };
+    const tried: Array<[number, ReturnType<typeof set>, number]> = [], stride = Math.max(w * 0.2, all / 400);
+    for (let mid = w / 2 + 4; mid <= all - w / 2 - 4; mid += stride) {
+      const dir = on(mid)[2] - o.turn, way = readable(dir) ? 1 : -1, r = set(chars, em, gap, mid - (way * w) / 2, way, on, size, 1); let cost = 0.25 * Math.abs(mid / all - 0.5) + 0.35 * Math.abs(Math.sin(dir)) ** 2, last: number | null = null;
+      for (const q of r.letters) { if (last !== null && Math.abs(norm(q.turn - last)) > 0.42) cost = Infinity; last = q.turn; } for (const b of r.boxes) cost += Math.min(1e9, room.cost(b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1)) * 0.5; if (cost < 2.4) tried.push([cost, r, mid]);
+    }
+    const done: number[] = []; for (const [, r, mid] of tried.sort((x, y) => x[0] - y[0])) { if (done.some((d) => Math.abs(d - mid) < 1450 * k)) continue; done.push(mid); bent.push({ of: 'arm', id: a.name, text, size, letters: r.letters }); for (const b of r.boxes) room.put(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, 1e9); }
+  }
+
+  // ---- the rings' distances, on the line up from the middle; close in on others too, so that one of them is in sight
+  if (o.ring) {
+    const l = o.letters.ring, size = l.size * k, f = fontOf(l, size), h = 0.5 * size, apart = [360, 90, 30, 15, 10, 5, 2, 1].find((d, i, all) => i === all.length - 1 || (d * Math.PI * 0.5 * o.radius * S) / 180 < 2600 * k)!;
+    for (let d = 90; d < 450; d += apart) for (let i = 1; i <= o.ring.count; i++) {
+      const r = i * o.ring.step, a = (d * Math.PI) / 180, x = r * Math.cos(a), y = r * Math.sin(a), [sx, sy] = px(x, y), text = `${r.toLocaleString('en-GB')} light-years`, w = o.measure(text, f); if (apart < 360 && ((apart * Math.PI) / 180) * r * S < 700 * k && (d - 90) % 90) continue;
+      for (const [dx, dy] of [[4 * k, -h - 3 * k], [-4 * k - w, -h - 3 * k], [4 * k, h + 3 * k]]) { if (room.cost(sx + dx - 2, sy + dy - h, sx + dx + w + 2, sy + dy + h) > 0.3) continue; rings.push({ text, x, y, dx, dy, w }); room.put(sx + dx - 3, sy + dy - h - 1, sx + dx + w + 3, sy + dy + h + 1, 1e9); break; }
+    }
+  }
+
+  // ---- the places and the systems: each far enough from those named before it, the farther the less it counts
+  const named = new Map<string, number[][]>(), cell = 160 * k, near = (x: number, y: number, d: number): boolean => { const ci = Math.floor(x / cell), cj = Math.floor(y / cell); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const q of named.get(`${ci + i},${cj + j}`) ?? []) if (Math.hypot(q[0] - x, q[1] - y) < d) return true; return false; };
+  const keep = (x: number, y: number): void => { const key = `${Math.floor(x / cell)},${Math.floor(y / cell)}`, c = named.get(key); if (c) c.push([x, y]); else named.set(key, [[x, y]]); };
+  // How far apart the systems stand on the map (pixels): crowded, only those on lanes are named; with room, all.
+  const systems = Math.max(1, o.signs.reduce((c, s) => c + (s.kind === 'system' ? 1 : 0), 0)), apart = (S * o.radius * Math.sqrt(Math.PI / systems)) / k;
+  o.signs.forEach((s, i) => {
+    const [x, y] = spots[i]; if (s.kind === 'capital') { keep(x, y); return; } if (!s.name) return;
+    const d = s.kind === 'place' ? 34 : s.stop ? 52 : apart < 62 ? Infinity : Math.max(26, 150 - 1.1 * (apart - 62)); if (d === Infinity || near(x, y, Math.min(d, 160) * k)) return;
+    if (put(i, s.kind === 'place' ? o.letters.place : o.letters.system, s.kind === 'place' ? 1.3 : s.stop ? 1.1 : 0.75)) keep(x, y);
+  });
+  return { scale: S, turn: o.turn, bent, beside, rings };
+}
+const NONE = new Float32Array(0);

@@ -1,0 +1,187 @@
+// What stands on a galaxy's 2D map over its ground (D3044): rings, lines of bearing, lanes, star systems, places, capitals and
+// names, as its design says (galaxy-map-designs.ts); and a map sheet's frame, title, key and scale. Plain drawing on a
+// canvas, sharp at any size.
+import type { SpaceView, Vec3 } from './space-view.ts';
+import type { DrawnStar, Holding } from './space-renderer.ts';
+import type { Star } from './catalogue.ts';
+import type { MapGrounds } from './galaxy-map-borders.ts';
+import { blend, type MapDesign, type Rgb, type Written } from './galaxy-map-designs.ts';
+import { fontOf, layNames, type Names, type Sign } from './galaxy-map-names.ts';
+import { placeMark } from './galaxy-marks.ts';
+import { hexRgb } from './sky-look.ts';
+
+/** A lane on the map: the two systems it joins, whose it is (its colour; null: nobody's), and how far it has grown from the first (1: whole). */
+export interface MapLane { a: number; b: number; colour: string | null; progress: number }
+/** What a map shows: what is on it, whatever it is drawn like. */
+export interface MapContent {
+  radius: number; stars: readonly Star[]; arms: ReadonlyArray<{ name: string; path?: Vec3[] }>;
+  holdings: ReadonlyMap<number, Holding>; lanes: readonly MapLane[]; grounds: MapGrounds | null;
+  /** The map's name and the date it is seen at, for a sheet's title. */
+  title: string; date: string;
+}
+export interface MapPower { id: string; name: string; colour: Rgb; held: number; capital: number }
+/** The ground as the card drew it, laid under everything; what is chosen; how large all signs and letters are (1: as on a screen); what the sheet's frame leaves free for what lies over the map there. */
+export interface MapDrawn { ground: CanvasImageSource | null; selected: number | null; size?: number; few?: boolean; clear?: { left: number; top: number; right: number; bottom: number } }
+
+/** The powers that hold anything, the greatest first; the capital: the system each has held longest (of several from one date, the first it was given). */
+export function powersOf(holdings: ReadonlyMap<number, Holding>): MapPower[] {
+  const all = new Map<string, MapPower & { since: number }>();
+  for (const [star, h] of holdings) {
+    if (!h.owner) continue; const since = h.since ? h.since.day + h.since.ms / 864e5 : -Infinity, p = all.get(h.owner);
+    if (!p) all.set(h.owner, { id: h.owner, name: h.name, colour: hexRgb(h.color), held: 1, capital: star, since }); else { p.held++; if (since < p.since) { p.since = since; p.capital = star; } }
+  }
+  return [...all.values()].sort((a, b) => b.held - a.held || (a.id < b.id ? -1 : 1)).map(({ since: _, ...p }) => p);
+}
+
+/** A lane as a curve (light-years: where it begins, two points it bends to, where it ends). */
+export type LaneCurve = readonly [number, number, number, number, number, number, number, number];
+/** The lanes as smooth lines: where one goes on through a system as another, the two are one curve; a lane alone bows a little, as the galaxy is round. */
+export function laneCurves(lanes: readonly MapLane[], at: (id: number) => { x: number; y: number } | undefined): Array<LaneCurve | null> {
+  interface End { lane: number; from: number; to: number; dx: number; dy: number; d: number }
+  const ends = new Map<number, End[]>(), tangent = new Map<string, [number, number]>();
+  lanes.forEach((l, lane) => { const a = at(l.a), b = at(l.b); if (!a || !b) return; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (!d) return; for (const e of [{ lane, from: l.a, to: l.b, dx: dx / d, dy: dy / d, d }, { lane, from: l.b, to: l.a, dx: -dx / d, dy: -dy / d, d }]) { const q = ends.get(e.from); if (q) q.push(e); else ends.set(e.from, [e]); } });
+  // At each system the lanes that go on most nearly straight are joined, two by two, those of one power first.
+  for (const [star, all] of ends) {
+    const pairs: Array<[number, End, End]> = []; for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const p = all[i], q = all[j], straight = -(p.dx * q.dx + p.dy * q.dy); if (straight > -0.25) pairs.push([straight + (lanes[p.lane].colour === lanes[q.lane].colour ? 1 : 0), p, q]); }
+    const used = new Set<number>(); for (const [, p, q] of pairs.sort((x, y) => y[0] - x[0])) {
+      if (used.has(p.lane) || used.has(q.lane)) continue; used.add(p.lane); used.add(q.lane);
+      let x = -p.dx * q.d + q.dx * p.d, y = -p.dy * q.d + q.dy * p.d; const n = Math.hypot(x, y) || 1; x /= n; y /= n; tangent.set(`${star}|${q.lane}`, [x, y]); tangent.set(`${star}|${p.lane}`, [-x, -y]);
+    }
+  }
+  const turned = (x: number, y: number, a: number): [number, number] => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+  return lanes.map((l, lane) => {
+    const a = at(l.a), b = at(l.b); if (!a || !b) return null; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (!d) return null; const cx = dx / d, cy = dy / d;
+    // (how far each end's way leaves the straight one, in radians; an end where nothing goes on bends back as an arc of a circle would)
+    const off = (t: [number, number] | undefined, x: number, y: number): number | null => (t ? Math.max(-1, Math.min(1, Math.atan2(x * t[1] - y * t[0], x * t[0] + y * t[1]))) : null);
+    let p = off(tangent.get(`${l.a}|${lane}`), cx, cy), q = off(tangent.get(`${l.b}|${lane}`), -cx, -cy);
+    if (p === null && q === null) { const out = (a.x + b.x) * -cy + (a.y + b.y) * cx >= 0 ? 1 : -1; p = 0.17 * out; q = -0.17 * out; } else { p ??= -0.6 * q!; q ??= -0.6 * p; }
+    const s = turned(cx, cy, p), e = turned(-cx, -cy, q), k = 0.36 * d; return [a.x, a.y, a.x + s[0] * k, a.y + s[1] * k, b.x + e[0] * k, b.y + e[1] * k, b.x, b.y];
+  });
+}
+/** The part of a curve from its beginning to a share of it. */
+export function upTo(c: LaneCurve, t: number): LaneCurve {
+  const m = (a: number, b: number): number => a + (b - a) * t, [x0, y0, x1, y1, x2, y2, x3, y3] = c, ax = m(x0, x1), ay = m(y0, y1), bx = m(x1, x2), by = m(y1, y2), dx = m(ax, bx), dy = m(ay, by), ex = m(bx, m(x2, x3)), ey = m(by, m(y2, y3)); return [x0, y0, ax, ay, dx, dy, m(dx, ex), m(dy, ey)];
+}
+const sampled = (c: LaneCurve): number[] => Array.from({ length: 13 }, (_, i) => { const t = i / 12, u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [0, 1].map((k) => w.reduce((s, v, j) => s + v * c[2 * j + k], 0)); }).flat();
+
+/** The distance between rings, and between the thinner ones among them: round numbers, no closer on the screen than reads well. */
+export const ringStep = (scale: number, size = 1): number => { for (let p = 1; ; p *= 10) for (const m of [1, 2, 5]) if (m * p * scale >= 100 * size) return m * p; };
+const css = (c: Rgb, a = 1): string => `rgba(${c.map(Math.round).join(',')},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+const of = (c: Rgb | ((own: Rgb) => Rgb), own: Rgb): Rgb => (typeof c === 'function' ? c(own) : c);
+const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+
+export class GalaxyMapPainter {
+  /** What was drawn last: the systems and places (for the pointer), and the names written (for the tests). */
+  lastStars: DrawnStar[] = []; lastNames: string[] = []; lastPowers: MapPower[] = [];
+  private laid = new Map<string, Names>(); private widths = new Map<string, number>(); private lanesKept: { key: string; of: readonly Star[]; curves: Array<LaneCurve | null>; points: number[][] } | null = null;
+  private ids = new WeakMap<object, number>(); private count = 0;
+  private id(o: object | null): number { if (!o) return 0; let n = this.ids.get(o); if (!n) this.ids.set(o, n = ++this.count); return n; }
+
+  draw(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, view: SpaceView, design: MapDesign, c: MapContent, o: MapDrawn): void {
+    const k = o.size ?? 1, S = view.scale, turn = (view.camera.rotation * Math.PI) / 180, cos = Math.cos(turn), sin = Math.sin(turn), W = view.width, H = view.height, [mx, my] = view.project([0, 0, 0])!;
+    const px = (x: number, y: number): [number, number] => [mx + S * (x * cos + y * sin), my + S * (x * sin - y * cos)];
+    // How much nearer than the whole galaxy it is seen (0: all of it): dots and signs grow a little with it.
+    const nearer = Math.log2((S * c.radius) / (0.46 * 1118 * k)), grow = 1 + 0.2 * clamp(nearer, 0, 5);
+    ctx.save(); ctx.fillStyle = css(design.sky); ctx.fillRect(0, 0, W, H); if (o.ground) ctx.drawImage(o.ground, 0, 0, W, H);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    const powers = this.lastPowers = powersOf(c.holdings), byId = new Map(powers.map((p) => [p.id, p])), capitals = new Set(powers.map((p) => p.capital));
+
+    this.rings(ctx, design, c.radius, S, turn, [mx, my], [W, H], k);
+
+    // ---- lanes
+    const stars = new Map<number, Star>(); for (const s of c.stars) stars.set(s.id, s);
+    const laneKey = c.lanes.map((l) => `${l.a}-${l.b}-${l.colour ?? ''}`).join(); if (this.lanesKept?.key !== laneKey || this.lanesKept.of !== c.stars) { const curves = laneCurves(c.lanes, (id) => stars.get(id)); this.lanesKept = { key: laneKey, of: c.stars, curves, points: curves.flatMap((q) => (q ? [sampled(q)] : [])) }; }
+    const lanes = this.lanesKept, stops = new Set(c.lanes.flatMap((l) => [l.a, l.b])), colours = new Map<string | null, LaneCurve[]>();
+    c.lanes.forEach((l, i) => { let q = lanes.curves[i]; if (!q || l.progress <= 0) return; if (l.progress < 1) q = upTo(q, l.progress); const list = colours.get(l.colour); if (list) list.push(q); else colours.set(l.colour, [q]); });
+    if (design.lanes.dash) ctx.setLineDash(design.lanes.dash.map((v) => v * k)); ctx.lineCap = design.lanes.dash ? 'butt' : 'round';
+    for (const s of design.lanes.strokes) for (const [colour, list] of colours) {
+      ctx.strokeStyle = css(s.colour ?? design.lanes.colour(colour ? hexRgb(colour) : null), s.alpha); ctx.lineWidth = s.width * k * (0.9 + 0.1 * grow); ctx.beginPath();
+      for (const q of list) { const [ax, ay] = px(q[0], q[1]), [bx, by] = px(q[2], q[3]), [dx, dy] = px(q[4], q[5]), [ex, ey] = px(q[6], q[7]); if (Math.max(ax, bx, dx, ex) < -20 || Math.min(ax, bx, dx, ex) > W + 20 || Math.max(ay, by, dy, ey) < -20 || Math.min(ay, by, dy, ey) > H + 20) continue; ctx.moveTo(ax, ay); ctx.bezierCurveTo(bx, by, dx, dy, ex, ey); }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.lineCap = 'round';
+
+    // ---- signs: what each is, and how large; the names' places for them
+    const place = (s: Star): boolean => !s.minor && s.kind !== 'star system', signs: Sign[] = [], rank = (s: Star): number => (capitals.has(s.id) ? 0 : place(s) ? 1 : stops.has(s.id) ? 2 : c.holdings.has(s.id) ? 3 : 4);
+    const order = c.stars.map((s, i) => [rank(s), rank(s) > 1 ? (Math.imul(s.id + 77, 2654435761) >>> 0) : i, s] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const dot = design.dots.r * k * grow, sized = Math.min(1.35, 0.85 + 0.15 * grow);
+    for (const [r, , s] of order) signs.push({ id: s.id, name: s.name, kind: r === 0 ? 'capital' : r === 1 ? 'place' : 'system', x: s.x, y: s.y, r: r === 0 ? design.capital.r * sized : r === 1 ? design.places.r * sized : (design.dots.r * grow * (r === 2 ? 1.5 : 1)), stop: r === 2 });
+    const names = this.names(ctx, design, c, signs, S, turn, k, `${[...capitals].join()}|${laneKey}`);
+    const said = new Map(names.beside.map((n) => [n.id, n]));
+
+    this.lastStars = []; this.lastNames = [];
+    const seen: Array<{ s: Star; x: number; y: number; own: Rgb | null; stop: boolean }> = [], special: Array<{ s: Star; x: number; y: number; capital: boolean }> = [];
+    for (const [r, , s] of order) {
+      const [x, y] = px(s.x, s.y); if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue; const h = c.holdings.get(s.id), own = h?.owner ? byId.get(h.owner)!.colour : null;
+      this.lastStars.push({ id: s.id, x, y, r: r === 0 ? design.capital.r * k * sized : r === 1 ? design.places.r * k * sized : dot });
+      // (a place whose name has no room yet is a dot like the others)
+      if (r === 0 || (r === 1 && (said.has(s.id) || o.selected === s.id))) special.push({ s, x, y, capital: r === 0 }); else seen.push({ s, x, y, own, stop: r === 2 });
+    }
+    const groups = new Map<string, { own: Rgb | null; stop: boolean; at: number[] }>(); for (const q of seen) { const key = `${q.own?.join() ?? ''}|${q.stop}`, g = groups.get(key); if (g) g.at.push(q.x, q.y); else groups.set(key, { own: q.own, stop: q.stop, at: [q.x, q.y] }); }
+    const dots = (at: number[], r: number): void => { ctx.beginPath(); for (let i = 0; i < at.length; i += 2) { ctx.moveTo(at[i] + r, at[i + 1]); ctx.arc(at[i], at[i + 1], r, 0, 2 * Math.PI); } ctx.fill(); };
+    const d = design.dots; for (const g of groups.values()) {
+      const r = dot * (g.stop ? 1.5 : 1), colour = g.stop ? blend(d.colour(g.own), design.lanes.colour(null), design.paper ? 0 : 0.35) : d.colour(g.own);
+      if (d.glow) { ctx.fillStyle = css(colour, d.glow * 0.4); dots(g.at, r * 3.4); ctx.fillStyle = css(colour, d.glow); dots(g.at, r * 2); }
+      if (d.edge) { ctx.fillStyle = css(d.edge.colour, d.edge.alpha); dots(g.at, r + 0.9 * k); } ctx.fillStyle = css(colour, d.alpha); dots(g.at, r);
+    }
+    for (const { s, x, y, capital } of special) if (!capital) this.place(ctx, design, s, x, y, k * sized);
+    for (const { x, y, capital } of special) if (capital) this.capital(ctx, design, x, y, k * sized);
+
+    // ---- names: the arms' under the powers', the systems' over both
+    const grown = S / names.scale; for (const kind of ['arm', 'power'] as const) for (const b of names.bent) {
+      if (b.of !== kind) continue; const l = kind === 'arm' ? design.letters.arm : design.letters.power, own = kind === 'power' ? byId.get(b.id)?.colour : WHITE; if (!own) continue;
+      const size = b.size * (kind === 'power' ? grown : 1), at = b.letters.map((q) => px(q.x, q.y)); if (at.every(([x, y]) => x < -size || y < -size || x > W + size || y > H + size)) continue;
+      ctx.font = fontOf(l, size); ctx.textAlign = 'center'; if (kind === 'power') this.lastNames.push(b.text);
+      for (const stroke of [true, false]) { ctx.fillStyle = css(of(l.colour, own), l.alpha); ctx.strokeStyle = css(of(l.halo.colour, own), l.halo.alpha); ctx.lineWidth = l.halo.width * k; b.letters.forEach((q, i) => { ctx.save(); ctx.translate(at[i][0], at[i][1]); ctx.rotate(q.turn + turn - names.turn); if (stroke) ctx.strokeText(q.c, 0, 0.04 * size); else ctx.fillText(q.c, 0, 0.04 * size); ctx.restore(); }); }
+    }
+    ctx.textAlign = 'left'; if (!o.few) for (const q of names.rings) { const [x, y] = px(q.x, q.y); this.word(ctx, design.letters.ring, q.text, x + q.dx, y + q.dy, k, WHITE); }
+    const starAt = new Map(this.lastStars.map((s) => [s.id, s])), chosen = o.selected === null ? undefined : starAt.get(o.selected);
+    for (const n of names.beside) { const s = starAt.get(n.id); if (!s || (o.few && n.kind !== 'capital')) continue; this.lastNames.push(n.name); this.word(ctx, design.letters[n.kind], n.name, s.x + n.dx, s.y + n.dy, k, WHITE); }
+    if (chosen) {
+      ctx.strokeStyle = css(design.paper ? [255, 255, 255] : [0, 0, 0], 0.6); ctx.lineWidth = 4 * k; ctx.beginPath(); ctx.arc(chosen.x, chosen.y, Math.max(chosen.r + 4 * k, 8 * k), 0, 2 * Math.PI); ctx.stroke(); ctx.strokeStyle = css(design.chosen); ctx.lineWidth = 1.8 * k; ctx.stroke();
+      if (!said.has(chosen.id)) this.word(ctx, design.letters.system, stars.get(chosen.id)?.name ?? '', chosen.x + Math.max(chosen.r + 4 * k, 8 * k) + 5 * k, chosen.y, k, WHITE);
+    }
+    ctx.restore();
+  }
+
+  /** The names' places at (about) this nearness: kept, so that nothing is laid out again while the map is moved. */
+  private names(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, design: MapDesign, c: MapContent, signs: Sign[], S: number, turn: number, k: number, more: string): Names {
+    const scale = 2 ** (Math.round(Math.log2(S) * 6) / 6), way = (Math.round(turn / (Math.PI / 36)) * Math.PI) / 36, step = ringStep(scale, k), powers = powersNamed(c.holdings);
+    const key = [design.id, scale, way, k, this.id(c.stars), this.id(c.arms), this.id(c.grounds), more, powers.map((p) => `${p.id}:${p.name}`).join(), typeof document !== 'undefined' && document.fonts ? document.fonts.size + document.fonts.status : ''].join('|'), kept = this.laid.get(key);
+    if (kept) { this.laid.delete(key); this.laid.set(key, kept); return kept; }
+    const measure = (text: string, font: string): number => { const q = `${font}|${text}`; let w = this.widths.get(q); if (w === undefined) { ctx.save(); ctx.font = font; w = ctx.measureText(text).width; ctx.restore(); if (this.widths.size > 2e4) this.widths.clear(); this.widths.set(q, w); } return w; };
+    const made = layNames({ scale, turn: way, radius: c.radius, size: k, signs, powers, grounds: c.grounds, arms: c.arms.flatMap((a) => (a.path && a.path.length > 2 ? [{ name: a.name, path: a.path }] : [])), lanes: this.lanesKept?.points ?? [], ring: { step, count: Math.floor((1.2 * c.radius) / step + 1e-6) }, letters: design.letters, measure });
+    this.laid.set(key, made); if (this.laid.size > 24) this.laid.delete(this.laid.keys().next().value!); return made;
+  }
+
+  private word(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, l: Written, text: string, x: number, y: number, k: number, own: Rgb): void {
+    ctx.font = fontOf(l, l.size * k); ctx.strokeStyle = css(of(l.halo.colour, own), l.halo.alpha); ctx.lineWidth = l.halo.width * k; ctx.strokeText(text, x, y + 0.5 * k); ctx.fillStyle = css(of(l.colour, own), l.alpha); ctx.fillText(text, x, y + 0.5 * k);
+  }
+
+  private rings(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, design: MapDesign, radius: number, S: number, turn: number, [mx, my]: [number, number], [W, H]: [number, number], k: number): void {
+    const step = ringStep(S, k), last = 1.2 * radius, l = design.rings, far = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(x - mx, y - my))), near = Math.hypot(Math.max(0, mx - W, -mx), Math.max(0, my - H, -my));
+    ctx.lineWidth = l.width * k; const coarse = ringStep(S / 2.4, k), fresh = clamp((step * S) / k / 100 - 1, 0, 0.6) / 0.6;
+    for (let i = 1; i * step <= last * 1.0001; i++) {
+      const r = i * step * S; if (r > far || r < near) continue; const main = Math.abs((i * step) / coarse - Math.round((i * step) / coarse)) < 1e-6;
+      ctx.strokeStyle = css(l.colour, main ? l.strong : l.faint + (l.strong - l.faint) * 0.5 * fresh); ctx.beginPath(); ctx.arc(mx, my, r, 0, 2 * Math.PI); ctx.stroke();
+    }
+    if (!l.spokes) return; const outer = Math.floor(last / step + 1e-6) * step * S, first = [30, 15, 10, 5, 2, 1].filter((d) => ((d * Math.PI) / 180) * 0.5 * radius * S >= 150 * k).pop() ?? 30;
+    for (let d = 0; d < 360; d += first) {
+      const main = d % 30 === 0, a = (d * Math.PI) / 180 - turn, from = Math.max(main ? step * S * 0.5 : 0, main ? 26 * k : (90 * k) / ((first * Math.PI) / 180)); if (from >= outer) continue;
+      ctx.strokeStyle = css(l.colour, l.spokes * (main ? 1 : 0.6)); ctx.beginPath(); ctx.moveTo(mx + from * Math.cos(a), my - from * Math.sin(a)); ctx.lineTo(mx + outer * Math.cos(a), my - outer * Math.sin(a)); ctx.stroke();
+    }
+  }
+
+  private capital(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, design: MapDesign, x: number, y: number, k: number): void {
+    const q = design.capital, r = q.r * k, shape = (s: number): void => { ctx.beginPath(); if (q.form === 'ring') ctx.arc(x, y, s, 0, 2 * Math.PI); else ctx.rect(x - s, y - s, 2 * s, 2 * s); };
+    if (q.glow) { ctx.fillStyle = css(q.colour, q.glow * 0.35); shape(r * 2); ctx.fill(); ctx.fillStyle = css(design.sky, 0.5); shape(r); ctx.fill(); } else { ctx.fillStyle = css(design.paper ? [255, 255, 255] : [0, 0, 0], 0.45); shape(r + 1.6 * k); ctx.fill(); }
+    if (q.fill) { ctx.fillStyle = css(q.fill); shape(r); ctx.fill(); } ctx.strokeStyle = css(q.colour); ctx.lineWidth = q.line * k; ctx.lineJoin = 'miter'; shape(r); ctx.stroke(); ctx.lineJoin = 'round';
+    ctx.fillStyle = css(q.colour); ctx.beginPath(); ctx.arc(x, y, q.dot * k, 0, 2 * Math.PI); ctx.fill();
+  }
+  private place(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, design: MapDesign, s: Star, x: number, y: number, k: number): void {
+    const r = design.places.r * k; if (design.paper) { ctx.fillStyle = css([255, 255, 255], 0.75); ctx.beginPath(); ctx.arc(x, y, r * 1.35, 0, 2 * Math.PI); ctx.fill(); }
+    placeMark(ctx as CanvasRenderingContext2D, s.kind ?? '', s.name, x, y, r, css(design.places.colour ?? [255, 255, 255], design.paper ? 1 : 0.9), 0.85 * k, 1, false, design.paper);
+  }
+}
+const WHITE: Rgb = [255, 255, 255];
+const powersNamed = (h: ReadonlyMap<number, Holding>): Array<{ id: string; name: string }> => powersOf(h).map(({ id, name }) => ({ id, name }));

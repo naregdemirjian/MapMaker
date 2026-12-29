@@ -9,7 +9,7 @@ export interface HeldSystem { id: string; x: number; y: number; power: string }
 export interface MapGrounds { unit: number; h: number; grounds: Array<Pick<Territory, 'id' | 'rings' | 'area' | 'anchor' | 'depth' | 'bbox' | 'win' | 'field'>> }
 
 /** What one system reaches, in the engine's units; how the grounds are drawn: how far between two systems of one power they still join, how round, how wide the gap between neighbours (units), how small an island or a hole may be before it goes (square units). */
-const REACH = 4, SHAPE = { roundness: 1.2, bridging: 0.8, strength: 1, tidy: 200 }, GAP = 0.6;
+const REACH = 4, SHAPE = { roundness: 1.2, bridging: 0.8, strength: 1, tidy: 1200 }, GAP = 0.6;
 
 /** What the engine is asked. `reach`: how far a system reaches (light-years: the one the 3D realms are drawn with, scene.ts). */
 export function borderInput(held: readonly HeldSystem[], reach: number): BorderInput {
