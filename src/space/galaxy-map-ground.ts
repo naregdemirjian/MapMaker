@@ -17,8 +17,8 @@ export interface PowerLay { lay: string; times?: boolean; only?: number }
 export interface GroundPaint { galaxy?: string; power: readonly PowerLay[]; parts?: string; reach?: { out?: number; in?: number; parts?: number; line?: number }; made?: readonly MadeStep[]; clear?: boolean; helps?: string }
 /** (D3045) A step of what a paint has made for a galaxy, once, as a picture of its layers' own measure: `n` cells a side, by the body of `vec4 make(vec2 at)`, that may look at the layers and at the steps before (`step0(at)`, `step1(at)` …; `ly(v)`: a length meant for a galaxy of the Milky Way's size); or the step before, smoothed over so many light-years. */
 export type MadeStep = { n: number; make: string } | { blur: number };
-/** What is painted: a design's paint; with the galaxy, or without it (it is being made, or drawn beneath by another); what is seen where there is none (0 to 255; null: what lies beneath). (D3056) `rests`: the map does, so the galaxy alone is kept for what comes; `moved`: the boxes of the picture in which powers that are on their way (`PowerField.stamp`) look otherwise than the moment before (none: anywhere). */
-export interface GroundAsked { paint: GroundPaint; galaxy: boolean; sky: readonly [number, number, number] | null; rests?: boolean; moved?: readonly Box[] }
+/** What is painted: a design's paint; with the galaxy, or without it (it is being made, or drawn beneath by another); what is seen where there is none (0 to 255; null: what lies beneath). (D3056) `rests`: the map does, so the galaxy alone is kept for what comes; `aside`: a picture of another window meanwhile, which leaves that be; `moved`: the boxes of the picture in which powers that are on their way (`PowerField.stamp`) look otherwise than the moment before (none: anywhere). */
+export interface GroundAsked { paint: GroundPaint; galaxy: boolean; sky: readonly [number, number, number] | null; rests?: boolean; aside?: boolean; moved?: readonly Box[] }
 
 const VS = `#version 300 es
 precision highp float; uniform vec4 uBox; void main() { vec2 q = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)); gl_Position = vec4(mix(uBox.xy, uBox.zw, q), 0.0, 1.0); }`;
@@ -259,7 +259,7 @@ export class MapGround {
     /** The box of the picture in which a field lays something (a little more: where its smooth curve may be). */
     const laid = (f: PowerField): Box => { const x0 = f.x - f.step / 2, y0 = f.y - f.step / 2, x1 = x0 + f.nx * f.step, y1 = y0 + f.ny * f.step, m = ((f.part ? OUT_PART : paint.reach?.out ?? OUT) + 2) * pixel + 3 * f.step, q = f.lies ?? [x0, y0, x1, y1], [l, b, r, t] = boxOn(w, [Math.max(x0, q[0] - m), Math.max(y0, q[1] - m), Math.min(x1, q[2] + m), Math.min(y1, q[3] + m)], ox, oy); return [Math.max(0, l), Math.max(0, b), Math.min(pw, r), Math.min(ph, t)]; };
     // (borders on their way over a map that rests: the galaxy, and it with all that stands still, are kept. What lies over or beside the grounds is drawn after them, as ever)
-    const goes = !part && !room && there && powers.some((p) => p.stamp !== undefined) ? powers.filter((p) => p.stamp !== undefined || p.part?.stamp !== undefined || (!!p.part && (moved ?? [full]).some((b) => meet(laid(p), b)))) : [], stands = goes.length ? powers.filter((p) => !goes.includes(p)) : powers, under = goes.length ? [...base, ...told(stands)] : null; this.keep(this.bare, base); if (under) this.keep(this.under, under);
+    const goes = !part && !room && there && powers.some((p) => p.stamp !== undefined) ? powers.filter((p) => p.stamp !== undefined || p.part?.stamp !== undefined || (!!p.part && (moved ?? [full]).some((b) => meet(laid(p), b)))) : [], stands = goes.length ? powers.filter((p) => !goes.includes(p)) : powers, under = goes.length ? [...base, ...told(stands)] : null; if (!o.aside) { this.keep(this.bare, base); if (under) this.keep(this.under, under); }
     const boxes = moved && goes.length && drawn && this.under.key ? moved : [full], apart = boxes[0] !== full;
     // (the first two of a kind are timed, and now and then two more: read back, or the card would only have been asked)
     let known = this.paces.get(paint); if (!known) this.paces.set(paint, known = [{ n: 0, took: [] }, { n: 0, took: [] }]); const kind = known[o.galaxy ? 1 : 0], timed = !goes.length && !this.bare.key && pw * ph > 2e5 && kind.n++ % 24 < 2, from = performance.now();
@@ -281,7 +281,7 @@ export class MapGround {
     for (const [q, t] of this.fields) if (!powers.some((f) => f.inside === q || f.part?.ground === q)) { gl.deleteTexture(t.tex); this.fields.delete(q); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.bindVertexArray(this.none); gl.disable(gl.BLEND);
     if (!apart && !(under && this.again(this.under, full))) {
-      if (!this.again(this.bare, full)) {
+      if (o.aside || !this.again(this.bare, full)) {
         if (o.galaxy) {
           const g = this.program(galaxyOf(paint)); window(g); this.set(g, 'uBox', [-1, -1, 1, 1]); this.set(g, 'uSky', (o.sky ?? [0, 0, 0]).map((v) => v / 255)); this.galaxy(g); const own = paint.made && this.worked.get(paint.made); if (own?.done) this.look(g, 'uMade', own.steps[0].tex, 5);
           if (this.face) { this.look(g, 'uFace', this.face.tex, 4); this.set(g, 'uFaceHalf', this.face.half); }
