@@ -1,0 +1,168 @@
+// The ground of a galaxy's 2D map (D3041), drawn by the graphics card: the galaxy from its layers (galaxy-map-layers.ts), the
+// way a design tells (galaxy-map-designs.ts), and the powers' grounds over it. Every edge and line in it is worked out where
+// it is seen, from smooth curves through the cells: so it is sharp at any nearness, and in a picture of any size.
+import { LAYERS, type MapLayers } from './galaxy-map-layers.ts';
+
+/** The window a map is seen through: `width` by `height` pixels, `at` (light-years) in its middle, `ly` light-years a pixel, turned by `turn` (radians, as the camera's). */
+export interface MapWindow { width: number; height: number; at: readonly [number, number]; ly: number; turn: number }
+/** A power's ground: its colour (0 to 1); how far each cell lies inside its border (in units of `by` light-years; less than 0: outside), the lower row first; `x`, `y`: where the first cell lies, `step`: from one cell to the next (light-years). */
+export interface PowerField { colour: readonly [number, number, number]; nx: number; ny: number; x: number; y: number; step: number; inside: Float32Array; by: number }
+/** What a design writes for the card (GLSL). `galaxy`: the body of `vec3 paint(vec2 at, float px)`: its colour (0 to 1, as shown) where `at` is, `px` light-years a pixel. `power`: the bodies of `vec4 lay(float d, float px, vec3 own)`, one after the other: what a power's ground lays there, `d` light-years inside its border, `own` its colour; the opacity is laid in already, so that light may be added by leaving it out. `times`: it is multiplied with what is below. */
+export interface GroundPaint { galaxy: string; power: ReadonlyArray<{ lay: string; times?: boolean; /** How far outside its border it reaches (pixels). */ out: number }> }
+
+const VS = `#version 300 es
+precision highp float; uniform vec4 uBox; void main() { vec2 q = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)); gl_Position = vec4(mix(uBox.xy, uBox.zw, q), 0.0, 1.0); }`;
+/** A smooth curve through a picture's cells (a B-spline: neither steps nor corners at any nearness), read by four looks. */
+const SMOOTH = `
+vec4 smooth4(sampler2D t, vec2 uv, float lod) {
+  vec2 n = vec2(textureSize(t, int(lod))), p = uv * n - 0.5, i = floor(p), f = p - i, g = 1.0 - f;
+  vec2 w0 = g * g * g / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w3 = f * f * f / 6.0, w2 = 1.0 - w0 - w1 - w3;
+  vec2 a = w0 + w1, b = w2 + w3, h = (w1 / a - 0.5 + i) / n, k = (w3 / b + 1.5 + i) / n;
+  return a.y * (a.x * textureLod(t, h, lod) + b.x * textureLod(t, vec2(k.x, h.y), lod)) + b.y * (a.x * textureLod(t, vec2(h.x, k.y), lod) + b.x * textureLod(t, k, lod));
+}`;
+const HEAD = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform vec2 uSize; uniform vec2 uAt; uniform vec2 uTurn; uniform float uLy; uniform vec2 uOff;
+out vec4 shown;
+vec2 here() { vec2 q = (gl_FragCoord.xy + uOff - 0.5 * uSize) * uLy; return uAt + vec2(q.x * uTurn.x - q.y * uTurn.y, q.y * uTurn.x + q.x * uTurn.y); }
+${SMOOTH}`;
+/** What a layer's byte stands for (`LAYERS`). */
+const TOLD = `
+const vec4 K = vec4(${(['old', 'young', 'dust', 'glow'] as const).map((k) => LAYERS[k].k.toFixed(4)).join(', ')}), LN = vec4(${(['old', 'young', 'dust', 'glow'] as const).map((k) => Math.log1p(LAYERS[k].k * LAYERS[k].most).toFixed(6)).join(', ')});
+vec4 told(vec4 b) { return (exp(b * LN) - 1.0) / K; }`;
+/** What a design's galaxy is painted with. All in the galaxy's own measure (`uNorm`): 1 is much of it, for this galaxy. x: old light, y: young light, z: dust, w: glowing gas. */
+const GALAXY = `${HEAD}${TOLD}
+uniform sampler2D uFine, uNear, uWide, uFar, uFace; uniform float uHalf, uCell, uFaceHalf; uniform vec4 uNorm; uniform float uRadius;
+vec2 spot(vec2 at) { return vec2(0.5 + at.x / (2.0 * uHalf), 0.5 - at.y / (2.0 * uHalf)); }
+/** The layers as fine as they are (or as the pixel is). */
+vec4 fine(vec2 at) { float l = clamp(log2(uLy / uCell), 0.0, 6.0), i = floor(l); vec2 s = spot(at); vec4 a = smooth4(uFine, s, i); if (l > i) a = mix(a, smooth4(uFine, s, i + 1.0), l - i); return told(a) / uNorm; }
+/** The same, calm: smoothed over some 250, 800 and 2,600 light-years. */
+vec4 near(vec2 at) { return smooth4(uNear, spot(at), 0.0); }
+vec4 wide(vec2 at) { return smooth4(uWide, spot(at), 0.0); }
+vec4 far(vec2 at) { return smooth4(uFar, spot(at), 0.0); }
+/** The galaxy's own picture from above (as light). */
+vec3 face(vec2 at) { vec2 s = vec2(0.5 + at.x / (2.0 * uFaceHalf), 0.5 - at.y / (2.0 * uFaceHalf)); if (min(s.x, s.y) < 0.0 || max(s.x, s.y) > 1.0) return vec3(0.0); float l = clamp(log2(uLy * float(textureSize(uFace, 0).x) / (2.0 * uFaceHalf)), 0.0, 6.0); return l > 0.0 ? textureLod(uFace, s, l).rgb : smooth4(uFace, s, 0.0).rgb; }
+/** A colour as it is shown, from 0 to 255. */
+vec3 rgb(float r, float g, float b) { return vec3(r, g, b) / 255.0; }
+/** The line where a value passes a level, \`w\` pixels wide; how far it is past it, with a sharp edge. (\`f\`: a smooth value; \`g\`: how much it changes from pixel to pixel.) */
+float line(float f, float level, float g, float w) { return clamp(w * 0.5 + 0.5 - abs(f - level) / max(g, 1e-7), 0.0, 1.0); }
+float past(float f, float level, float g) { return clamp((f - level) / max(g, 1e-7) + 0.5, 0.0, 1.0); }
+float slope(float f) { return length(vec2(dFdx(f), dFdy(f))); }`;
+const POWER = `${HEAD}
+uniform sampler2D uField; uniform vec4 uGrid; uniform vec3 uOwn; uniform float uBy;
+vec3 rgb(float r, float g, float b) { return vec3(r, g, b) / 255.0; }`;
+/** A picture blurred along one direction (a bell curve), or made from the bytes, a mean of 3 by 3 cells in true strength. */
+const BLUR = `#version 300 es
+precision highp float; precision highp sampler2D; uniform sampler2D uFrom; uniform vec2 uStep; uniform float uSigma; out vec4 o;
+void main() { ivec2 n = textureSize(uFrom, 0); vec2 at = gl_FragCoord.xy / vec2(textureSize(uFrom, 0)) ; vec4 s = vec4(0.0); float w = 0.0; int r = int(ceil(3.0 * uSigma));
+  for (int i = -r; i <= r; i++) { float k = exp(-0.5 * float(i * i) / (uSigma * uSigma)); s += k * textureLod(uFrom, at + float(i) * uStep / vec2(n), 0.0); w += k; } o = s / w; }`;
+const FEWER = `#version 300 es
+precision highp float; precision highp sampler2D; uniform sampler2D uFrom; uniform float uBytes; uniform vec4 uNorm; uniform vec2 uTo; out vec4 o;${TOLD}
+void main() { vec2 n = vec2(textureSize(uFrom, 0)), by = n / uTo; vec2 at = floor(gl_FragCoord.xy) * by; ivec2 m = ivec2(ceil(by - 0.001)); vec4 s = vec4(0.0); float w = 0.0;
+  for (int j = 0; j < m.y; j++) for (int i = 0; i < m.x; i++) { vec4 v = texelFetch(uFrom, min(ivec2(at) + ivec2(i, j), ivec2(n) - 1), 0); s += uBytes > 0.5 ? told(v) / uNorm : v; w += 1.0; } o = s / w; }`;
+
+interface Prog { p: WebGLProgram; at: Map<string, WebGLUniformLocation | null> }
+interface Soft { tex: WebGLTexture; n: number }
+/** How far the calm pictures of the layers are smoothed (light-years for a galaxy of the Milky Way's size), and their cells across. */
+const CALM = [{ n: 1024, ly: 250 }, { n: 512, ly: 800 }, { n: 256, ly: 2600 }] as const;
+/** The half-width the lengths of `CALM` are meant for (the Milky Way's maps'). */
+const MEANT = 65231.57;
+
+export class MapGround {
+  readonly canvas: OffscreenCanvas; private gl: WebGL2RenderingContext;
+  private programs = new Map<string, Prog>(); private none: WebGLVertexArrayObject | null = null;
+  private fine: { key: string; tex: WebGLTexture; n: number; half: number; norm: readonly number[]; radius: number } | null = null; private calm: Soft[] = [];
+  private face: { key: unknown; tex: WebGLTexture; half: number } | null = null;
+  private fields = new Map<Float32Array, WebGLTexture>();
+  constructor() {
+    this.canvas = new OffscreenCanvas(16, 16);
+    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    if (!gl || !gl.getExtension('EXT_color_buffer_float')) throw new Error('No graphics card for the map');
+    this.gl = gl; this.none = gl.createVertexArray();
+  }
+  /** Whether the card has let go of everything (another is to be made). */
+  get lost(): boolean { return this.gl.isContextLost(); }
+  private program(fs: string): Prog {
+    const kept = this.programs.get(fs); if (kept) return kept;
+    const gl = this.gl, p = gl.createProgram()!, parts = ([[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]] as const).map(([kind, src]) => { const s = gl.createShader(kind)!; gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s; });
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`The map's ground: ${parts.map((s) => gl.getShaderInfoLog(s)).join(' ')} ${gl.getProgramInfoLog(p)}`);
+    for (const s of parts) gl.deleteShader(s);
+    const made: Prog = { p, at: new Map() }; this.programs.set(fs, made); return made;
+  }
+  private set(g: Prog, name: string, v: number | readonly number[]): void {
+    const gl = this.gl; let at = g.at.get(name); if (at === undefined) g.at.set(name, at = gl.getUniformLocation(g.p, name)); if (!at) return;
+    if (typeof v === 'number') gl.uniform1f(at, v); else if (v.length === 2) gl.uniform2f(at, v[0], v[1]); else if (v.length === 3) gl.uniform3f(at, v[0], v[1], v[2]); else gl.uniform4f(at, v[0], v[1], v[2], v[3]);
+  }
+  private look(g: Prog, name: string, tex: WebGLTexture, unit: number): void {
+    const gl = this.gl; let at = g.at.get(name); if (at === undefined) g.at.set(name, at = gl.getUniformLocation(g.p, name));
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); if (at) gl.uniform1i(at, unit);
+  }
+  private texture(smooth: number, min = smooth): WebGLTexture {
+    const gl = this.gl, t = gl.createTexture()!; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, smooth); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  /** Draws a whole picture's cells into one of n cells a side. */
+  private into(tex: WebGLTexture, n: number, fs: string, values: (g: Prog) => void): void {
+    const gl = this.gl, g = this.program(fs), fb = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.viewport(0, 0, n, n); gl.disable(gl.BLEND); gl.useProgram(g.p); gl.bindVertexArray(this.none); this.set(g, 'uBox', [-1, -1, 1, 1]); values(g); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
+  }
+  private half4(n: number): WebGLTexture { const gl = this.gl, t = this.texture(gl.LINEAR); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, n, n); return t; }
+
+  /** The galaxy's layers, laid on the card, and calm ones made of them (once for a galaxy). */
+  layers(l: MapLayers): void {
+    if (this.fine?.key === l.key) return; this.drop();
+    const gl = this.gl, tex = this.texture(gl.LINEAR, gl.LINEAR_MIPMAP_NEAREST), levels = Math.floor(Math.log2(l.n)) + 1;
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, l.n, l.n); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, l.n, l.n, gl.RGBA, gl.UNSIGNED_BYTE, l.cells); gl.generateMipmap(gl.TEXTURE_2D);
+    this.fine = { key: l.key, tex, n: l.n, half: l.half, norm: l.norm, radius: l.radius };
+    let from = tex, first = true;
+    for (const c of CALM) {
+      const n = Math.min(c.n, l.n), a = this.half4(n), b = this.half4(n), sigma = Math.max((c.ly / MEANT) * n * 0.5, 0.6);
+      this.into(a, n, FEWER, (g) => { this.look(g, 'uFrom', from, 0); this.set(g, 'uBytes', first ? 1 : 0); this.set(g, 'uNorm', l.norm); this.set(g, 'uTo', [n, n]); });
+      this.into(b, n, BLUR, (g) => { this.look(g, 'uFrom', a, 0); this.set(g, 'uStep', [1, 0]); this.set(g, 'uSigma', sigma); });
+      this.into(a, n, BLUR, (g) => { this.look(g, 'uFrom', b, 0); this.set(g, 'uStep', [0, 1]); this.set(g, 'uSigma', sigma); });
+      gl.deleteTexture(b); this.calm.push({ tex: a, n }); from = a; first = false;
+    }
+  }
+  /** The galaxy's picture from straight above, \`half\` light-years from its middle to its edge (Photograph). */
+  picture(key: unknown, image: TexImageSource, half: number): void {
+    if (this.face?.key === key) return; const gl = this.gl; if (this.face) gl.deleteTexture(this.face.tex);
+    const tex = this.texture(gl.LINEAR, gl.LINEAR_MIPMAP_LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D); this.face = { key, tex, half };
+  }
+  private drop(): void { const gl = this.gl; if (this.fine) gl.deleteTexture(this.fine.tex); for (const c of this.calm) gl.deleteTexture(c.tex); this.fine = null; this.calm = []; }
+  private field(f: PowerField): WebGLTexture {
+    let t = this.fields.get(f.inside); if (t) return t; const gl = this.gl; t = this.texture(gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, f.nx, f.ny, 0, gl.RED, gl.FLOAT, f.inside); this.fields.set(f.inside, t); return t;
+  }
+
+  /** Draws the ground for a window (`part`: only this box of it, for a picture made in pieces: its lower left corner and size, pixels from the lower left). What is returned is its own canvas, good until the next. */
+  draw(w: MapWindow, paint: GroundPaint, powers: readonly PowerField[], part?: readonly [number, number, number, number]): OffscreenCanvas {
+    const gl = this.gl, [ox, oy, pw, ph] = part ?? [0, 0, w.width, w.height], c = this.canvas; if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+    const cos = Math.cos(w.turn), sin = Math.sin(w.turn);
+    const window = (g: Prog): void => { gl.useProgram(g.p); this.set(g, 'uSize', [w.width, w.height]); this.set(g, 'uAt', w.at); this.set(g, 'uTurn', [cos, sin]); this.set(g, 'uLy', w.ly); this.set(g, 'uOff', [ox, oy]); };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.bindVertexArray(this.none); gl.disable(gl.BLEND);
+    const g = this.program(`${GALAXY}\nvec3 paint(vec2 at, float px) {${paint.galaxy}}\nvoid main() { shown = vec4(paint(here(), uLy), 1.0); }`); window(g);
+    this.set(g, 'uBox', [-1, -1, 1, 1]); const f = this.fine;
+    if (f) { this.look(g, 'uFine', f.tex, 0); this.calm.forEach((s, i) => this.look(g, ['uNear', 'uWide', 'uFar'][i], s.tex, i + 1)); this.set(g, 'uHalf', f.half); this.set(g, 'uCell', (2 * f.half) / f.n); this.set(g, 'uNorm', f.norm); this.set(g, 'uRadius', f.radius); }
+    if (this.face) { this.look(g, 'uFace', this.face.tex, 4); this.set(g, 'uFaceHalf', this.face.half); }
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    for (const [q, t] of this.fields) if (!powers.some((f) => f.inside === q)) { gl.deleteTexture(t); this.fields.delete(q); }
+    gl.enable(gl.BLEND);
+    for (const p of paint.power) {
+      const prog = this.program(`${POWER}\nvec4 lay(float d, float px, vec3 own) {${p.lay}}\nvoid main() { vec2 at = here(), uv = (at - uGrid.xy) / uGrid.zw; if (min(uv.x, uv.y) < 0.0 || max(uv.x, uv.y) > 1.0) discard; shown = lay(smooth4(uField, uv, 0.0).x * uBy, uLy, uOwn); }`); window(prog);
+      if (p.times) gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      for (const f of powers) {
+        // (the box of the window its cells lie in, so that nothing else is touched)
+        const x0 = f.x - f.step / 2, y0 = f.y - f.step / 2, x1 = x0 + f.nx * f.step, y1 = y0 + f.ny * f.step; let l = Infinity, b = Infinity, r = -Infinity, u = -Infinity;
+        for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) { const dx = (x - w.at[0]) / w.ly, dy = (y - w.at[1]) / w.ly, sx = dx * cos + dy * sin + w.width / 2 - ox, sy = dy * cos - dx * sin + w.height / 2 - oy; l = Math.min(l, sx); r = Math.max(r, sx); b = Math.min(b, sy); u = Math.max(u, sy); }
+        if (r < 0 || l > pw || u < 0 || b > ph) continue;
+        this.set(prog, 'uBox', [Math.max(-1, (2 * l) / pw - 1), Math.max(-1, (2 * b) / ph - 1), Math.min(1, (2 * r) / pw - 1), Math.min(1, (2 * u) / ph - 1)]);
+        this.look(prog, 'uField', this.field(f), 0); this.set(prog, 'uGrid', [x0, y0, x1 - x0, y1 - y0]); this.set(prog, 'uOwn', f.colour); this.set(prog, 'uBy', f.by); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+    }
+    gl.disable(gl.BLEND); return c;
+  }
+  free(): void { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+}

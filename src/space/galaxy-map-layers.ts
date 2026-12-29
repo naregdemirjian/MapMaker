@@ -1,0 +1,30 @@
+// The layers of a galaxy its 2D map is drawn from (D3041): how much old light, young light, dust and glowing gas lies in each
+// cell of a square laid over it, seen straight from above. The designs (galaxy-map-designs.ts) know nothing of where they come
+// from: this file is the one door.
+
+/** What a layer's byte stands for: v = (e^(byte/255 · ln(1 + k·most)) - 1) / k. Old and young light: Suns a square parsec; dust, glow: the columns of the made galaxy (galaxy6-making.ts). */
+export const LAYERS = { old: { k: 1, most: 6000 }, young: { k: 1, most: 2000 }, dust: { k: 4, most: 60 }, glow: { k: 400, most: 1 } } as const;
+export type LayerName = keyof typeof LAYERS;
+export const LAYER_NAMES = ['old', 'young', 'dust', 'glow'] as const;
+
+/** A galaxy's layers: `n` by `n` cells of four bytes (old, young, dust, glow), the upper row first, reaching `half` light-years to each side of its middle; what is much of each in this galaxy (`norm`), by which a design measures it; its radius (light-years). */
+export interface MapLayers { key: string; n: number; half: number; cells: Uint8Array; norm: readonly [number, number, number, number]; radius: number }
+
+/** A layer's byte for a value, and the value for a byte. */
+export const toByte = (l: LayerName, v: number): number => { const { k, most } = LAYERS[l]; return Math.max(0, Math.min(255, Math.round((255 * Math.log1p(Math.max(v, 0) * k)) / Math.log1p(most * k)))); };
+export const ofByte = (l: LayerName, b: number): number => { const { k, most } = LAYERS[l]; return Math.expm1((b / 255) * Math.log1p(most * k)) / k; };
+
+/** Which share of a galaxy's cells hold less of a layer than what counts as much of it; and the least that ever does, as a share of its old light (young light), or by itself: a galaxy without dust does not have its faintest wisps blown up. */
+const MUCH = { old: 0.75, young: 0.9, dust: 0.9, glow: 0.985 } as const;
+const LEAST = { old: 0.5, dust: 0.3, glow: 0.008 } as const;
+/** What is much of each layer in this galaxy: of the cells within its radius. */
+export function measured(cells: Uint8Array, n: number, half: number, radius: number): [number, number, number, number] {
+  const count = [0, 1, 2, 3].map(() => new Uint32Array(256)), step = Math.max(1, Math.floor(n / 512)); let all = 0;
+  for (let j = 0; j < n; j += step) for (let i = 0; i < n; i += step) {
+    const x = ((i + 0.5) / n - 0.5) * 2 * half, y = (0.5 - (j + 0.5) / n) * 2 * half; if (x * x + y * y > radius * radius) continue;
+    all++; for (let c = 0; c < 4; c++) count[c][cells[(j * n + i) * 4 + c]]++;
+  }
+  const at = (c: number, share: number): number => { let s = 0; for (let b = 0; b < 256; b++) if ((s += count[c][b]) >= share * all) return ofByte(LAYER_NAMES[c], b); return 0; };
+  const old = Math.max(at(0, MUCH.old), LEAST.old);
+  return [old, Math.max(at(1, MUCH.young), 0.12 * old), Math.max(at(2, MUCH.dust), LEAST.dust), Math.max(at(3, MUCH.glow), LEAST.glow)];
+}
