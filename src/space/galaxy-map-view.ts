@@ -1,25 +1,25 @@
 // A galaxy map seen as its 2D map (D3041), frame by frame: what the map's view (SpaceView.tsx) draws in place of the 3D. The
-// galaxy's layers are asked for (galaxy-map-source.ts), the powers' grounds made beside the page and kept (galaxy-map-borders.ts);
+// galaxy's layers are asked for (galaxy-map-source.ts), the powers' grounds made beside the page and kept (galaxy-map-states.ts);
 // the graphics card draws the ground, and what stands on the map comes over it (galaxy-map-draw.ts). Where the card is too slow
 // for that at every step, the ground is kept as a picture that is moved with the map (galaxy-map-plate.ts), and drawn sharp
 // once the map rests.
 import type { StarCatalogue } from './catalogue.ts';
 import type { GalaxySettings } from './galaxy.ts';
-import { groundsKey, type HeldSystem, type MapGrounds } from './galaxy-map-borders.ts';
+import type { MapGrounds } from './galaxy-map-borders.ts';
 import type { MapDesign } from './galaxy-map-design.ts';
 import { armsIn, flatGalaxy } from './galaxy-map-flat.ts';
 import { GalaxyMapPainter, type MapContent, type MapDrawn } from './galaxy-map-draw.ts';
 import { type GroundAsked, MapGround, type MapWindow, type PowerField } from './galaxy-map-ground.ts';
 import { laidIn, MapPlates } from './galaxy-map-plate.ts';
 import { mapLayers } from './galaxy-map-source.ts';
+import { groundsNow, type MapMore, onStates } from './galaxy-map-states.ts';
 import { galaxyImageNow } from './galaxy-pictures.ts';
 import { leaveCard } from './galaxy-volume.ts';
-import { askMapGrounds } from './galaxy6-view-work.ts';
 import { hexRgb } from './sky-look.ts';
 import { makeSpaceView, spaceCamera, type SpaceView } from './space-view.ts';
 
-/** What a map shows now: its galaxy and all that stands in it, how far a held system reaches (light-years, as in the 3D), and its design. `tile`: it is a small picture of the map, to choose a design by. */
-export interface MapSeen { galaxy: GalaxySettings; cat: StarCatalogue; reach: number; design: MapDesign; content: Omit<MapContent, 'grounds'>; selected: number | null; few?: boolean; tile?: boolean; free?: MapDrawn['free'] }
+/** What a map shows now: its galaxy and all that stands in it, how far a held system reaches (light-years, as in the 3D), what else its borders hang on, and its design. `tile`: it is a small picture of the map, to choose a design by. */
+export interface MapSeen { galaxy: GalaxySettings; cat: StarCatalogue; reach: number; more?: MapMore; design: MapDesign; content: Omit<MapContent, 'grounds'>; selected: number | null; few?: boolean; tile?: boolean; free?: MapDrawn['free'] }
 /** What draws the galaxy itself as the 3D view shows it, for a design that wants it: its drawing (true: the galaxy is still being made), and the sky's colour behind it. */
 export interface Beneath { draw: () => boolean; sky: string }
 /** After a frame: draw again so many milliseconds from now (null: nothing more is coming by itself); how far the galaxy is that it is drawn from (of 1; null: it is there, or not to be had). */
@@ -28,7 +28,7 @@ export interface MapFrame { later: number | null; making: number | null }
 // ---- the card, one for the map and for the small pictures of its designs; and who draws with it
 
 let card: MapGround | null = null, losses = 0, gone = 0, closing = 0; const users = new Set<() => void>();
-const tell = (): void => { for (const f of [...users]) f(); };
+const tell = (): void => { for (const f of [...users]) f(); }; onStates(tell);
 function cardNow(): MapGround | null {
   if (card?.lost) { card = null; losses++; gone = performance.now(); }
   if (card || losses > 3 || typeof OffscreenCanvas === 'undefined' || (losses && performance.now() - gone < 1000)) return card;
@@ -63,29 +63,8 @@ function faceOn(g: MapGround, galaxy: GalaxySettings, most: number): boolean {
   if (g.pictured !== key) { const c = new OffscreenCanvas(n, n), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(l.image, 0, 0, n, n); g.picture(key, c, pic.extent); } return true;
 }
 
-// ---- the powers' grounds, made beside the page and kept
-
-/** Of how many states of who holds what they are kept. */
-const KEPT = 16;
 const ids = new WeakMap<object, number>(); let count = 0;
 const idOf = (o: object): number => { let n = ids.get(o); if (!n) ids.set(o, n = ++count); return n; };
-const kept = new Map<string, MapGrounds>(), shown = new WeakMap<StarCatalogue, MapGrounds>(); let making = '', next: (() => void) | null = null;
-/** The powers' grounds for who holds what now; while they are made, those before (null: none yet, or nobody holds anything). One state is made at a time, and after it the newest asked for. */
-export function groundsNow(cat: StarCatalogue, reach: number, holdings: MapContent['holdings']): MapGrounds | null {
-  const held: HeldSystem[] = []; for (const [star, h] of holdings) { const s = h.owner ? cat.byId.get(star) : undefined; if (s) held.push({ id: String(star), x: s.x, y: s.y, power: h.owner }); }
-  if (!held.length) { shown.delete(cat); next = null; return null; }
-  const key = groundsKey(String(idOf(cat)), held, reach), had = kept.get(key);
-  if (had) { next = null; kept.delete(key); kept.set(key, had); shown.set(cat, had); return had; }
-  if (making !== key) {
-    const go = (): void => {
-      making = key; const free = cat.stars.filter((s) => s.minor && !holdings.get(s.id)?.owner).map(({ x, y }) => ({ x, y }));
-      askMapGrounds(held, reach, free).then((g) => { kept.set(key, g); if (kept.size > KEPT) kept.delete(kept.keys().next().value!); }, (e) => { console.warn('The borders of the map could not be made:', e); kept.set(key, { unit: 1, h: 1, grounds: [] }); })
-        .finally(() => { making = ''; const n = next; next = null; n?.(); tell(); });
-    };
-    if (making) next = go; else go();
-  }
-  return shown.get(cat) ?? null;
-}
 
 /** What lies still under a design's ground or over it (`MapDesign.sheetOf`, `pane`), kept for the last few sizes. */
 const stills = new Map<string, OffscreenCanvas>();
@@ -94,12 +73,13 @@ function still(ctx: CanvasRenderingContext2D, d: MapDesign, what: 'sheetOf' | 'p
   if (!c) { c = new OffscreenCanvas(w, h); draw(c.getContext('2d')!, w, h, k); stills.set(key, c); if (stills.size > 6) stills.delete(stills.keys().next().value!); } ctx.drawImage(c, 0, 0);
 }
 
+export { groundsNow } from './galaxy-map-states.ts';
 export class GalaxyMapView {
   readonly painter = new GalaxyMapPainter(); private moved = -1e9; private window = ''; private plates = new MapPlates(); private busy = false;
 
   /** Draws the map on a canvas whose measure is set to the view's (`beneath`: none: the galaxy is not to be had as in 3D). */
   draw(ctx: CanvasRenderingContext2D, view: SpaceView, m: MapSeen, beneath?: Beneath): MapFrame {
-    const { design } = m, paint = design.ground, own = !!design.own && !!beneath, grounds = groundsNow(m.cat, m.reach, m.content.holdings), content: MapContent = { ...m.content, grounds }, { width: W, height: H } = ctx.canvas, g = cardNow(); let later: number | null = null;
+    const { design } = m, paint = design.ground, own = !!design.own && !!beneath, grounds = groundsNow(m.cat, m.reach, m.content.holdings, m.more), content: MapContent = { ...m.content, grounds }, { width: W, height: H } = ctx.canvas, g = cardNow(); let later: number | null = null;
     const { layers, making } = design.own ? { layers: null, making: null } : mapLayers(m.galaxy, content.radius), flat = design.flat ? flatGalaxy(m.galaxy, layers) : null; if (flat) { content.flat = flat; content.arms = armsIn(flat, m.content.arms); }
     const plain = (f: () => void): void => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); f(); ctx.restore(); };
     // (a small map is drawn smaller, and its ground larger than it is and made small, or its lines would be too thin for its pixels)

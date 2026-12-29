@@ -10,6 +10,7 @@ import { DEFAULT_SKY, NAME_FONTS, type SkyLook, type NameFont, type RealmStyle }
 import { APPEARANCE_PARTS, DEFAULT_APPEARANCE, appearanceOf, sameAppearance, currentRender, type GalaxyAppearance } from '../../space/galaxy-look.ts';
 import { designOf } from '../../space/galaxy-map-designs.ts';
 import { placeMark, ATLAS_COLOURS } from '../../space/galaxy-marks.ts';
+import { MapBordersForm } from './GalaxyMapBorders.tsx';
 import { GalaxyMapTiles } from './GalaxyMapDesigns.tsx';
 import { Slider } from './LabelStyles.tsx';
 import { Help } from './Help.tsx';
@@ -83,7 +84,8 @@ export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; in
         {!inPanel && <div className="modal-head"><h2>How the galaxy looks</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>}
         <p className="muted">The galaxy's look{'\u00a0'}<Help text="Changes show at once in 3D; a render keeps its look until rendered again." /></p>
 
-        {mapped && <><h4>The map's design</h4><GalaxyMapTiles spaceId={space.id} /></>}
+        {mapped && <><h4>The map's design</h4><GalaxyMapTiles spaceId={space.id} />
+        <h4>Borders</h4><MapBordersForm spaceId={space.id} /></>}
         {shows && <><h4>The galaxy</h4>
         {APPEARANCE_PARTS.map((p) => (
           <label key={p.key} className="sky-row" title={p.key === 'core' ? `Bulge and bar: ${p.tip}` : p.tip}>{p.key === 'core' ? 'The bright middle' : p.label}

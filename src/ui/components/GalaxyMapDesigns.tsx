@@ -23,7 +23,7 @@ type Drawn = Omit<Parameters<typeof mapTile>[1], 'design'>;
 function Tile({ of, design, on, choose }: { of: Drawn; design: MapDesign; on: boolean; choose: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null), drawn = useRef(''), [, again] = useState(0), dpr = window.devicePixelRatio || 1;
   // (Drawn once for what it shows: this galaxy, who holds what, their colours, the lanes.)
-  const grounds = groundsNow(of.cat, of.reach, of.content.holdings), from = design.own ? galaxyImageNow(of.galaxy)?.version ?? '' : mapLayers(of.galaxy, of.content.radius).layers?.key ?? '';
+  const grounds = groundsNow(of.cat, of.reach, of.content.holdings, of.more), from = design.own ? galaxyImageNow(of.galaxy)?.version ?? '' : mapLayers(of.galaxy, of.content.radius).layers?.key ?? '';
   useLayoutEffect(() => {
     const c = ref.current, key = [from, grounds ? grounds.grounds.map((g) => `${g.id}:${g.area}`).join() : '', [...new Set([...of.content.holdings.values()].map((h) => h.color))].join(), of.content.lanes.map((l) => `${l.a}-${l.b}${l.colour ?? ''}`).join(), dpr].join('|'); if (!c || drawn.current === key) return;
     c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); const later = mapTile(c.getContext('2d')!, { ...of, design }); if (later === null) { drawn.current = key; return; }
@@ -42,9 +42,9 @@ export function GalaxyMapTiles({ spaceId }: { spaceId: string }) {
   if (!space || !galaxy || !scene.cat) return null;
   const look = st!.look ?? DEFAULT_SKY, now = designOf(look.galaxyMap?.design).id, holdings = s.engine ? holdingsAt(s.world!, s.engine, spaceId, s.time) : new Map<number, never>();
   const lanes: MapLane[] = s.engine ? s.engine.lanesAt(spaceId, s.time).flatMap((l) => (l.progress > 0 ? [{ a: l.a, b: l.b, colour: (l.entity && s.world!.get('entity', l.entity)?.color) || null, progress: 1 }] : [])) : [];
-  const of: Drawn = { galaxy: { ...galaxy, appearance: appearanceOf(galaxy.appearance) }, cat: scene.cat, reach: scene.realmReach ?? scene.radius / 50, content: { radius: scene.radius, stars: scene.cat.stars, arms: [], holdings, lanes, title: '', date: '' } };
+  const of: Drawn = { galaxy: { ...galaxy, appearance: appearanceOf(galaxy.appearance) }, cat: scene.cat, reach: scene.realmReach ?? scene.radius / 50, more: { set: look.galaxyMap?.borders }, content: { radius: scene.radius, stars: scene.cat.stars, arms: [], holdings, lanes, title: '', date: '' } };
   return <div className="map-designs" role="group" aria-label="The map's design">
-    {DESIGNS.map((d) => <Tile key={d.id} of={of} design={d} on={d.id === now} choose={() => { if (d.id !== now) store.execute((w) => cmd.setSkyLook(w, spaceId, { ...look, galaxyMap: { design: d.id } }, `The map drawn as “${d.name}”`)); }} />)}
+    {DESIGNS.map((d) => <Tile key={d.id} of={of} design={d} on={d.id === now} choose={() => { if (d.id !== now) store.execute((w) => cmd.setSkyLook(w, spaceId, { ...look, galaxyMap: { ...look.galaxyMap, design: d.id } }, `The map drawn as “${d.name}”`)); }} />)}
   </div>;
 }
 

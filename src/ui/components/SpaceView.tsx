@@ -22,6 +22,7 @@ import { designOf } from '../../space/galaxy-map-designs.ts';
 import { ringsOf, type MapLane } from '../../space/galaxy-map-draw.ts';
 import { wantMapLayers } from '../../space/galaxy-map-source.ts';
 import { drawsMaps, GalaxyMapView } from '../../space/galaxy-map-view.ts';
+import { GalaxyMapBorders } from './GalaxyMapBorders.tsx';
 import { GalaxyMapDesigns } from './GalaxyMapDesigns.tsx';
 import { pictureView, panPicture, zoomPicture, turnPicture, pictureCamera, isPictureCamera, pictureFit, toPicture } from '../../space/galaxy-picture-view.ts';
 import { faceLater } from '../studio-drafts.ts';
@@ -240,7 +241,7 @@ export function SpaceView() {
     // (D3041) The 2D map: its own drawing, the galaxy itself beneath it where its design shows it as it looks.
     const map = design && galaxy && cat ? mapView.current : null;
     const mapFrame = map && map.draw(ctx, view, {
-      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly, free: bare || quiet ? undefined : { left: 32, right: 116 },
+      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, more: { set: look?.galaxyMap?.borders }, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly, free: bare || quiet ? undefined : { left: 32, right: 116 },
       content: { radius: scene.radius, stars: cat!.stars, arms: scene.armNames ?? [], holdings: holdings ?? new Map(), lanes: mapLanes, title: space?.name ?? '', date: fmt(time) },
     }, volumeOk ? { sky: (look ?? DEFAULT_SKY).background, draw: () => { renderer.current.render(ctx, view, null, { grid: false, dropLines: false, transparent: false, live: true, names: 'none', look, volume: { galaxy: galaxy!, look: appearanceOf(galaxy!.appearance), first: () => firstSight(galaxy!) } }); return !renderer.current.lastVolume?.done; } } : undefined);
     if (map) { const r = renderer.current; r.lastStars = map.painter.lastStars; r.lastNames = map.painter.lastNames; r.lastArms = []; if (!volumeOk) r.lastVolume = null; }
@@ -578,7 +579,7 @@ export function SpaceView() {
       {bodyDraft && seen?.own && <BodyDragNote sys={seen.own} draft={bodyDraft} time={time} frame={frame} />}
       {/* (space-4) Not on the Timeline's small map: adding is Map Studio's and History's. */}
       {!bare && calm.adds && !calm.lookOnly && scene.own && space && <div className="on-map plan-away"><OwnBar spaceId={space.id} /></div>}
-      {!bare && !quiet && calm.remakes && design && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}><GalaxyMapDesigns spaceId={space.id} /></div>}
+      {!bare && !quiet && calm.remakes && design && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}><GalaxyMapDesigns spaceId={space.id} /><GalaxyMapBorders spaceId={space.id} /></div>}
       {!bare && !quiet && calm.remakes && !design && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}>
         <GalaxyButtons spaceId={space.id} galaxy={galaxy} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume() && !finalElsewhere} open={renderPanel} setOpen={setRenderPanel}
             start={(scale, samples) => {

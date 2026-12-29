@@ -25,6 +25,7 @@ import { buildFrontField, frontLines, reachedAt } from '../render-engine/front-f
 import { borderShiftSteps, shiftDates, MAX_SHIFT_STEPS, type ShiftStep } from './border-shifts.ts';
 import { definitionOf, definitionProblems, canonicalDefinition, type PlanetDefinition } from '../planet/model/definition.ts';
 import { skyLookOf, presetLook, type SkyLook } from '../space/sky-look.ts';
+import { mapBordersOf, unset, withoutPowers } from '../space/galaxy-map-settings.ts';
 import { solarRowOf, NEW_SOLAR_ROW, type SolarRow } from '../space/solar-row.ts';
 import { FIRST_OWN_ID } from '../space/own-system.ts';
 import { terrainLookOf, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
@@ -526,6 +527,14 @@ export function setSkyLook(world: World, spaceId: string, look: SkyLook, label =
   if (!space || space.kind !== 'space') throw new Error('That is not a map of space.');
   const o = worldSettings(space) as { space?: Record<string, unknown> };
   return run(world, label, (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, look: skyLookOf(look) } }) }));
+}
+
+/** (D3053) After deletions: how the borders of powers that are no more were shaped on the galaxies' 2D maps goes too. */
+function pruneMapBorders(tx: Tx, gone: Set<string>): void {
+  for (const space of tx.world.all('map_space')) {
+    const o = space.kind === 'space' ? (worldSettings(space) as { space?: { look?: { galaxyMap?: { borders?: unknown } } } }) : null, map = o?.space?.look?.galaxyMap, next = withoutPowers(mapBordersOf(map?.borders), gone); if (!next) continue;
+    const { borders: _, ...rest } = map!; tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o!.space, look: { ...o!.space!.look, galaxyMap: unset(next) ? rest : { ...rest, borders: next } } } }) });
+  }
 }
 
 /** How a solar system map lays out its bodies (D133): where they are, with their orbits, or side by side. */
@@ -2227,7 +2236,7 @@ export function deleteEntities(world: World, ids: string[]): CommandResult {
       if (b.known !== null && has(b.known)) b.known = null;
       tx.patch('layer', layer.id, { style: styleWithBorders(layer, b) });
     }
-    pruneLooks(tx, { powers: set });
+    pruneLooks(tx, { powers: set }); pruneMapBorders(tx, set);
     // Areas, lines and points that belonged to them stay, belonging to nothing.
     for (const f of tx.world.all('feature')) if (set.has(f.entity_id)) tx.patch('feature', f.id, { entity_id: '' });
     // Their relationships go, with the changes that began and ended them.

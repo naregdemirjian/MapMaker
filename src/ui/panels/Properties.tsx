@@ -39,6 +39,7 @@ import { TakesPartGroup } from '../components/TakesPart.tsx';
 import { TypeDot, TypeSelect } from '../components/EventTypes.tsx';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { StarPanel } from '../components/Stars.tsx';
+import { PowerMapBorders } from '../components/GalaxyMapBorders.tsx';
 import { OwnBodiesGroup } from '../components/OwnSystem.tsx';
 import { ownSystemOn } from '../../domain/own-system.ts';
 import { RiverPanel, StrokePanel } from '../components/RiverPanel.tsx';
@@ -811,6 +812,7 @@ function EntityPanel({ id }: { id: string }) {
       <OwnText self={id} title={e.name} value={notes} onChange={setNotes} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} placeholder="Add a note…" testId="entity-notes" />
       <PicturesSection holder={{ kind: 'entity', id }} />
       </PropGroup>
+      {political && <PowerMapBorders id={id} />}
       {e.type_id !== 'body' && <PropGroup id="entity:relations" title="Relationships"><RelationsSection id={id} /></PropGroup>}
       {e.type_id !== 'body' && <PropGroup id="entity:names" title="Names over time"><NamesSection id={id} /></PropGroup>}
       {political && w.all('sequence').length > 0 && <PropGroup id="entity:shots" title="Shots it is seen in" folded><ShotLines list={shotsSeeing(id)} /></PropGroup>}

@@ -3,6 +3,16 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3053 (29 December 2026): the borders of a galaxy's 2D map are shaped by the user (G3a)
+
+**Why.** The brief's first part: the star maps let one shape a border, the galaxy's map did not.
+
+**What** (`galaxy-map-settings.ts`, `GalaxyMapBorders.tsx`). A button "Borders" beside the design's, once a power holds a system; the same in the galaxy's Looks, and a power's own in its panel while the 2D map is seen. For the whole map: reach, roundness, bridging, the gap, the smallest island and hole. For one power: these and its strength, and its gap to each neighbour. (Strength is offered for a power alone: the same for all changes nothing.) What a power does not set is the map's. Lengths are shown in light-years and kept in reaches of a system, so they fit a galaxy of any size. Each drag is one step of Undo; one press puts back what was set.
+
+**Kept** with the map's look, only what was set. With nothing set the borders are those of G2 number for number, held by a test that asks the engine what G2 asked. No new format number.
+
+**How.** The star maps' engine has all but the last two, and is asked for them. Islands and holes: the grounds are made, their pieces measured, and made again without the systems of the small ones. A power's largest piece is never an island (tried first without that rule: a power of small pieces vanished). While a control is held, the engine's coarser pass follows the hand (some 50 to 100 ms beside the page, 0.3 s at the shortest reach); let go, the fine borders come (0.15 to 0.6 s; 1.2 s at the shortest reach).
+
 ## D3052 (29 December 2026): G1's faults mended, and what looking at eight designs showed (G2)
 
 **Mended from G1.**
