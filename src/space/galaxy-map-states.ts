@@ -8,10 +8,13 @@ import type { Hand } from './galaxy-map-hand.ts';
 import type { Tie } from './galaxy-map-parts.ts';
 import type { MapBorders } from './galaxy-map-settings.ts';
 import { askMapGrounds } from './galaxy6-view-work.ts';
-import type { Held } from './system-standing.ts';
+import type { SkyLook } from './sky-look.ts';
+import type { Held, MapStands } from './system-standing.ts';
 
 /** What a map's borders hang on beside who holds what: how they are shaped (galaxy-map-settings.ts); what systems are beside "held", and what is between two powers (system-standing.ts); what is drawn by hand (D3058); the grid of sectors they run along, if they do (D3059). */
 export interface MapMore { set?: MapBorders; stands?: ReadonlyMap<number, Held>; ties?: readonly Tie[]; hand?: Hand; sectors?: GroundsAsked['sectors'] }
+/** The same from how a map looks and what there is on it at a date; `radius`: the galaxy's. */
+export function moreOf(look: SkyLook | null | undefined, now: MapStands | null | undefined, radius: number): MapMore { const m = look?.galaxyMap; return { set: m?.borders, stands: now?.stands, ties: now?.ties, hand: now?.hand, sectors: m?.sectors?.by ? { grid: m.sectors, radius } : undefined }; }
 
 /** Of how many states of who holds what they are kept. */
 const KEPT = 16;

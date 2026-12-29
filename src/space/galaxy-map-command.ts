@@ -2,8 +2,10 @@
 // galaxy; rings and wedges cut it into sectors, each with its code, and into parts of sectors the nearer it is seen; the powers
 // are hatched. What its corners tell is so: the date, what the map holds, where and how much of it is in sight.
 import { blend, glsl, type MapDesign, type Marked, MONO, RAJDHANI, type Rgb } from './galaxy-map-design.ts';
+import { sight } from './galaxy-map-grid.ts';
 import { signIn, type SignLook, stroke, ticks } from './galaxy-map-lines.ts';
 import { LAND } from './galaxy-map-relief.ts';
+import { codeOf, sectorOf } from './galaxy-map-sectors.ts';
 import { css, type Ctx, laying, scaleLength, type SheetMaker, SIGNS, WITHIN } from './galaxy-map-sheet.ts';
 
 const DARK: Rgb = [4, 11, 16], LIGHT: Rgb = [104, 236, 224], GRID: Rgb = [86, 196, 196], AMBER: Rgb = [255, 190, 84], PALE: Rgb = [222, 250, 247], ALARM: Rgb = [255, 74, 62];
@@ -24,19 +26,14 @@ export function sectorAt(x: number, y: number, radius: number, n: number): strin
   const r = Math.hypot(x, y); if (r >= radius) return null; const a = ((Math.atan2(y, x) / (2 * Math.PI)) + 1) % 1; return sectorCode(Math.floor((r / sectorRing(radius)) * 2 ** n), Math.min(12 * 2 ** n - 1, Math.floor(a * 12 * 2 ** n)), n);
 }
 
-/** What of the grid is in sight: from which ring to which, and which bearings (all of them where the middle is in sight). */
-function sight(o: Marked): { near: number; far: number; from: number; to: number } {
-  const { middle: [mx, my], width: W, height: H, turn } = o, corners = [[0, 0], [W, 0], [0, H], [W, H]], near = Math.hypot(Math.max(0, mx - W, -mx), Math.max(0, my - H, -my)), far = Math.max(...corners.map(([x, y]) => Math.hypot(x - mx, y - my)));
-  if (!near) return { near, far, from: 0, to: 2 * Math.PI }; const mid = Math.atan2(my - H / 2, W / 2 - mx) + turn, off = corners.map(([x, y]) => { const a = Math.atan2(my - y, x - mx) + turn - mid; return Math.atan2(Math.sin(a), Math.cos(a)); });
-  return { near, far, from: mid + Math.min(...off), to: mid + Math.max(...off) };
-}
+/** Its own grid, unless one is set for the map (`MapDesign.grid` draws that), and the edge round all. */
 function grid(o: Marked): void {
   const { ctx, scale: S, size: k, turn, middle: [mx, my], radius } = o, n = o.few ? 0 : cutsOf(S, k, radius), base = sectorRing(radius), step = base / 2 ** n, edge = radius * S, { near, far, from, to } = sight(o), out = Math.min(edge, far + 2);
   ctx.lineCap = 'butt'; const ring = (r: number, alpha: number, width: number): void => { if (r < near || r > far) return; ctx.strokeStyle = css(GRID, alpha); ctx.lineWidth = width * k; ctx.beginPath(); ctx.arc(mx, my, r, turn - to - 0.02, turn - from + 0.02); ctx.stroke(); };
   const strong = (i: number): number => { let v = 0.34; for (let b = n; b > 0 && i & ((1 << b) - 1); b--) v *= 0.62; return v; };
-  for (let i = Math.max(1, Math.ceil(near / (step * S))); i * step < radius * 0.999 && i * step * S <= far; i++) ring(i * step * S, strong(i), 0.9);
+  if (!o.sectors) for (let i = Math.max(1, Math.ceil(near / (step * S))); i * step < radius * 0.999 && i * step * S <= far; i++) ring(i * step * S, strong(i), 0.9);
   // (each line of bearing begins where it is no closer to the next than reads well)
-  const all = 12 * 2 ** n, by = (2 * Math.PI) / all; for (let j = Math.ceil(from / by - 1e-6); j * by <= to; j++) {
+  const all = 12 * 2 ** n, by = (2 * Math.PI) / all; if (!o.sectors) for (let j = Math.ceil(from / by - 1e-6); j * by <= to; j++) {
     let b = n; while (b > 0 && j & ((1 << b) - 1)) b--; const every = (2 * Math.PI) / (12 * 2 ** (n - b)), main = b === n, start = Math.max(near - 2, main ? (j % (3 * 2 ** n) ? 34 * k : 14 * k) : 0, main ? 0 : (30 * k) / every); if (start >= out) continue;
     const a = turn - j * by; ctx.strokeStyle = css(GRID, strong(j)); ctx.lineWidth = 0.9 * k; ctx.beginPath(); ctx.moveTo(mx + start * Math.cos(a), my + start * Math.sin(a)); ctx.lineTo(mx + out * Math.cos(a), my + out * Math.sin(a)); ctx.stroke();
   }
@@ -69,7 +66,7 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
   const panel = (l: number, t: number, bw: number, bh: number): void => { ctx.fillStyle = css(DARK, 0.8); ctx.fillRect(l, t, bw, bh); ctx.strokeStyle = css(GRID, 0.42); ctx.lineWidth = 1 * k; ctx.strokeRect(l, t, bw, bh); ctx.fillStyle = css(LIGHT, 0.9); ctx.fillRect(l, t, 2.4 * k, bh); };
   const small = font(400, 10.5, false, MONO), key = css(GRID, 0.95), value = css(PALE), row = 15.5 * k, pad = 13 * k;
   if (said.title && w >= 520 * k) {
-    const big = font(700, 23), across = w / box.scale, sector = said.at && said.radius ? sectorAt(said.at[0], said.at[1], said.radius, cutsOf(box.scale, k, said.radius)) : null, rows: Array<[string, string]> = [...(said.date ? [['DATE', said.date]] as Array<[string, string]> : []), ...(said.counts ? [['SYSTEMS', number(said.counts.systems)], ...(said.powers.length ? [['POWERS', number(said.powers.length)]] : []), ...(said.counts.lanes ? [['LANES', number(said.counts.lanes)]] : [])] as Array<[string, string]> : []), ['ACROSS', `${number(across > 5000 ? Math.round(across / 100) * 100 : across)} light-years`], ...(sector ? [['MIDDLE', `sector ${sector}`]] as Array<[string, string]> : [])];
+    const big = font(700, 23), across = w / box.scale, sector = said.at && said.radius ? said.sectors ? Math.hypot(...said.at) < said.radius ? codeOf(said.sectors, sectorOf(said.sectors, ...said.at), said.radius) : null : sectorAt(said.at[0], said.at[1], said.radius, cutsOf(box.scale, k, said.radius)) : null, rows: Array<[string, string]> = [...(said.date ? [['DATE', said.date]] as Array<[string, string]> : []), ...(said.counts ? [['SYSTEMS', number(said.counts.systems)], ...(said.powers.length ? [['POWERS', number(said.powers.length)]] : []), ...(said.counts.lanes ? [['LANES', number(said.counts.lanes)]] : [])] as Array<[string, string]> : []), ['ACROSS', `${number(across > 5000 ? Math.round(across / 100) * 100 : across)} light-years`], ...(sector ? [['MIDDLE', `sector ${sector}`]] as Array<[string, string]> : [])];
     const shown = h >= 420 * k ? rows : rows.slice(0, 1), most = 0.4 * w - 2 * pad, title = short(said.title.toUpperCase(), big, most, 2.4), gap = 62 * k, bw = Math.max(wide(title, big, 2.4) - 2.4 * k, 216 * k, ...shown.map(([, v]) => gap + wide(v, small))) + 2 * pad, bh = 42 * k + shown.length * row + 5 * k, l = x + w - room - bw, t = y + room;
     on.put(l, t, bw, bh, () => { panel(l, t, bw, bh); ctx.textAlign = 'left'; ctx.fillStyle = value; ctx.font = big; spaced(2.4); ctx.fillText(title, l + pad, t + 21 * k); spaced(0); ctx.fillStyle = css(GRID, 0.42); ctx.fillRect(l + pad, t + 36 * k, bw - 2 * pad, 1 * k); ctx.font = small; shown.forEach(([a, b], i) => { const at = t + 42 * k + (i + 0.5) * row; ctx.fillStyle = key; ctx.fillText(a, l + pad, at); ctx.fillStyle = value; ctx.fillText(b, l + pad + gap, at); }); });
   }
@@ -136,6 +133,8 @@ export const COMMAND: MapDesign = {
     zone: { family: MONO, weight: 400, size: 10.5, track: 0.16, caps: true, colour: PALE, alpha: 1, halo: { colour: DARK, alpha: 0.9, width: 4 } },
     sign: (ctx, kind, w, h, k) => signIn(ctx, SIGN_LOOK, COMMAND.between, kind, w, h, k),
   },
+  // (its own lines, a point of light where they meet)
+  grid: { within: true, strokes: [{ width: 5, alpha: 0.08, colour: LIGHT }, { width: 1, alpha: 0.5, colour: GRID }], joint: { form: 'cross', r: 4, colour: LIGHT, alpha: 0.8 }, code: { family: MONO, weight: 400, size: 10, colour: [150, 242, 232], alpha: 0.92, halo: { colour: DARK, alpha: 0.72, width: 3 } } },
   rings: { colour: GRID, faint: 0, strong: 0, width: 1, bare: true, step: (scale, size, radius) => sectorRing(radius) / 2 ** cutsOf(scale, size, radius) },
   lanes: { colour: () => AMBER, strokes: [{ width: 9, alpha: 0.1 }, { width: 5, alpha: 0.2 }, { width: 1.9, alpha: 1 }] },
   dots: { form: 'square', r: 1.45, colour: (own) => (own ? blend(bright(own), [255, 255, 255], 0.45) : [150, 214, 212]), alpha: 0.95 },

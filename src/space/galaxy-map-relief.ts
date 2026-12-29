@@ -120,6 +120,8 @@ export const RELIEF: MapDesign = {
     sign: (ctx, kind, w, h, k) => signIn(ctx, SIGN_LOOK, RELIEF.between, kind, w, h, k),
   },
   rings: { colour: [255, 255, 250], faint: 0.16, strong: 0.36, width: 0.9, spokes: 0.22 },
+  // (cut into the land: its shadow on the side the light comes from, its light beside it)
+  grid: { strokes: [{ width: 1.2, alpha: 0.5, colour: [24, 34, 44], by: -0.6 }, { width: 1.1, alpha: 0.78, colour: IVORY, by: 0.5 }], code: { family: CORMORANT, weight: 700, italic: true, size: 15, colour: [255, 251, 238], alpha: 1, halo: { colour: [34, 48, 60], alpha: 0.72, width: 3.4 } } },
   lanes: { colour: (own) => (own ? blend(own, [150, 30, 22], 0.6) : [168, 38, 28]), strokes: [{ width: 4.2, alpha: 0.85, colour: [255, 250, 238] }, { width: 1.9, alpha: 1 }] },
   dots: { r: 1.35, colour: () => [34, 30, 26], alpha: 1, edge: { colour: [255, 251, 240], alpha: 0.55 } },
   capital: { form: 'ring', r: 5.6, dot: 2.2, line: 1.7, colour: [140, 28, 20], fill: [255, 251, 242] },

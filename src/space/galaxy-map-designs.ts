@@ -58,6 +58,8 @@ const LUMINOUS: MapDesign = {
     zone: { family: RAJDHANI, weight: 600, size: 12.5, track: 0.24, caps: true, colour: [232, 238, 250], alpha: 0.95, halo: { colour: [4, 8, 18], alpha: 0.6, width: 3 } },
   },
   rings: { colour: [150, 180, 230], faint: 0.13, strong: 0.27, width: 1 },
+  // (threads of light, a spark where they meet)
+  grid: { strokes: [{ width: 6, alpha: 0.07, colour: [130, 176, 255] }, { width: 1.1, alpha: 0.46, colour: [150, 184, 236] }], joint: { form: 'dot', r: 1.7, colour: [206, 224, 255], alpha: 0.85 }, code: { family: RAJDHANI, weight: 600, size: 12.5, colour: [166, 194, 238], alpha: 0.85, halo: { colour: [4, 8, 18], alpha: 0.5, width: 3 } } },
   lanes: { colour: (own) => (own ? blend([255, 226, 170], blend(own, WHITE, 0.45), 0.35) : [255, 226, 170]), strokes: [{ width: 7, alpha: 0.1 }, { width: 3.4, alpha: 0.24 }, { width: 1.5, alpha: 0.95 }] },
   dots: { r: 1.15, colour: (own) => (own ? blend(own, WHITE, 0.78) : [226, 236, 255]), alpha: 0.95, glow: 0.2 },
   capital: { form: 'ring', r: 6.5, dot: 2.9, line: 1.4, colour: [246, 250, 255], fill: null, glow: 0.3 },
@@ -125,6 +127,8 @@ const ATLAS: MapDesign = {
     sign: (ctx, kind, w, h, k) => signIn(ctx, ATLAS_SIGNS, ATLAS.between, kind, w, h, k),
   },
   rings: { colour: [60, 70, 86], faint: 0.2, strong: 0.5, width: 0.9, spokes: 0.42 },
+  // (a printer's hairline, its paper left a little open beside it)
+  grid: { strokes: [{ width: 2.8, alpha: 0.4, colour: [250, 248, 242] }, { width: 0.9, alpha: 0.62, colour: [52, 62, 82] }], code: { family: INTER, weight: 600, size: 10, colour: [52, 62, 82], alpha: 0.95, halo: { colour: [250, 248, 242], alpha: 0.85, width: 3 } } },
   lanes: { colour: (own) => (own ? blend(own, [18, 26, 44], 0.5) : [32, 70, 146]), strokes: [{ width: 4, alpha: 0.6, colour: [250, 248, 242] }, { width: 1.7, alpha: 1 }] },
   dots: { r: 1.35, colour: () => [30, 32, 38], alpha: 1, edge: { colour: [250, 248, 242], alpha: 0.55 } },
   capital: { form: 'square', r: 5, dot: 2.1, line: 1.3, colour: [24, 27, 34], fill: [252, 251, 247] },
@@ -172,6 +176,8 @@ const PHOTOGRAPH: MapDesign = {
     zone: { family: INTER, weight: 600, size: 10.5, track: 0.22, caps: true, colour: WHITE, alpha: 1, halo: { colour: [0, 0, 0], alpha: 0.7, width: 3.4 } },
   },
   rings: { colour: [200, 215, 240], faint: 0.13, strong: 0.26, width: 0.9, spokes: 0.2 },
+  // (as on a plate from an observatory: fine white strokes, a cross where they meet)
+  grid: { strokes: [{ width: 2.6, alpha: 0.24, colour: [0, 0, 0] }, { width: 0.9, alpha: 0.6, colour: [226, 234, 250], dash: [7, 5] }], joint: { form: 'cross', r: 5.5, colour: [244, 248, 255], alpha: 0.95 }, code: { family: INTER, weight: 600, size: 10, colour: [226, 235, 252], alpha: 0.92, halo: { colour: [0, 0, 0], alpha: 0.62, width: 3 } } },
   lanes: { colour: (own) => (own ? blend(own, WHITE, 0.72) : [255, 255, 255]), strokes: [{ width: 4, alpha: 0.3, colour: [0, 0, 0] }, { width: 1.5, alpha: 0.95 }], dash: [6, 4] },
   dots: { r: 1.25, colour: () => [255, 255, 255], alpha: 0.95, edge: { colour: [0, 0, 0], alpha: 0.4 } },
   capital: { form: 'ring', r: 5.6, dot: 2.1, line: 1.5, colour: [255, 255, 255], fill: null },

@@ -2,13 +2,14 @@
 // map's title, a key to its colours and signs, and a scale. Drawn over everything, at any size.
 import type { MapDesign, Rgb } from './galaxy-map-design.ts';
 import type { LayerName } from './galaxy-map-layers.ts';
+import type { SectorGrid } from './galaxy-map-sectors.ts';
 
 export type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** (D3054) What a map can have beside grounds held, in the order of a key, and what each is called there. */
 export const SIGNS = { occupied: 'Occupied', disputed: 'Disputed', sphere: 'Sphere of influence', war: 'Front', allied: 'Allies', neutral: 'Neutral zone', closed: 'Closed border', open: 'Open border' } as const;
 export type SignKind = keyof typeof SIGNS;
-/** What a sheet says: its title and the line under it, the powers in its key (the greatest first), whether there are lanes; what the galaxy has of its own (not known yet: undefined; null: the galaxy itself is not drawn), so that the key says nothing that is not there; how the map is turned (radians, clockwise); its date alone, how many systems and lanes it has, where in the galaxy the sheet's middle is and how large that is (light-years), for read-outs; the lines its lanes make; which of `SIGNS` are on it. */
-export interface SheetSaid { signs?: readonly SignKind[]; title: string; under: string; powers: ReadonlyArray<{ name: string; colour: Rgb; held?: number }>; lanes: boolean; has?: readonly LayerName[] | null; turn?: number; date?: string; counts?: { systems: number; lanes: number }; at?: readonly [number, number]; radius?: number; lines?: ReadonlyArray<{ colour: Rgb; from: string; to: string; stops: number; round: boolean }> }
+/** What a sheet says: its title and the line under it, the powers in its key (the greatest first), whether there are lanes; what the galaxy has of its own (not known yet: undefined; null: the galaxy itself is not drawn), so that the key says nothing that is not there; how the map is turned (radians, clockwise); its date alone, how many systems and lanes it has, where in the galaxy the sheet's middle is and how large that is (light-years), for read-outs; the lines its lanes make; which of `SIGNS` are on it; (D3059) the grid of sectors laid over it. */
+export interface SheetSaid { signs?: readonly SignKind[]; title: string; under: string; powers: ReadonlyArray<{ name: string; colour: Rgb; held?: number }>; lanes: boolean; has?: readonly LayerName[] | null; turn?: number; date?: string; counts?: { systems: number; lanes: number }; at?: readonly [number, number]; radius?: number; sectors?: SectorGrid; lines?: ReadonlyArray<{ colour: Rgb; from: string; to: string; stops: number; round: boolean }> }
 /** Where it is drawn (pixels): its box; pixels a light-year; how large its letters are (1: as on a screen); what is kept free above its foot for what lies over the map there, on the left and on the right. */
 export interface SheetBox { x: number; y: number; w: number; h: number; scale: number; size: number; free?: { left: number; right: number } }
 /** How wide the frame is (pixels at size 1), and how far what lies within it keeps from it. */
@@ -52,6 +53,8 @@ export const atlasSheet = (s: AtlasLook): SheetMaker => (ctx, d, said, box) => {
   parts.push(() => {
     ctx.fillStyle = css(s.paper); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.rect(x + f, y + f, w - 2 * f, h - 2 * f); ctx.fill('evenodd');
     ctx.strokeStyle = ink; const o = 5 * k; ctx.lineWidth = 0.9 * k; ctx.strokeRect(x + o, y + o, w - 2 * o, h - 2 * o); ctx.lineWidth = 1.7 * k; ctx.strokeRect(x + f, y + f, w - 2 * f, h - 2 * f);
+    // (with a grid of sectors a place is told by its code: letters for squares of the sheet's own beside those would mislead)
+    if (said.sectors) return;
     const q = squares(w - 2 * f, h - 2 * f, k), across = (w - 2 * f) / q.across, down = (h - 2 * f) / q.down, mid = (o + f) / 2;
     ctx.lineWidth = 0.9 * k; ctx.beginPath();
     for (let i = 1; i < q.across; i++) { const at = x + f + i * across; ctx.moveTo(at, y + o); ctx.lineTo(at, y + f); ctx.moveTo(at, y + h - o); ctx.lineTo(at, y + h - f); }

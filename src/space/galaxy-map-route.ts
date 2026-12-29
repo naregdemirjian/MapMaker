@@ -75,6 +75,8 @@ export const ROUTE: MapDesign = {
     sign: (ctx, kind, w, h, k) => signIn(ctx, SIGN_LOOK, ROUTE.between, kind, w, h, k),
   },
   rings: { colour: [96, 108, 122], faint: 0.10, strong: 0.17, width: 0.8, bare: true },
+  // (the zones of a transit map: a broad pale line)
+  grid: { strokes: [{ width: 3.6, alpha: 0.95, colour: [203, 210, 218] }, { width: 1.4, alpha: 1, colour: [250, 250, 248] }], code: { family: INTER, weight: 700, size: 12, colour: [138, 147, 158], alpha: 0.95, halo: { colour: HALO, alpha: 0.85, width: 3.4 } } },
   lanes: { colour: () => TINTS[0], strokes: [{ width: 9.4, alpha: 1, colour: [255, 255, 255] }, { width: 5.4, alpha: 1 }], room: { half: 5, cost: 0.7, stops: 24, over: true }, lines: { tints: TINTS, stop: 4, end: 7, ink: INK } },
   dots: { r: 1.15, colour: () => [150, 157, 166], alpha: 0.9 },
   capital: { form: 'ring', r: 7.6, dot: 2.7, line: 2.8, colour: INK, fill: [255, 255, 255] },

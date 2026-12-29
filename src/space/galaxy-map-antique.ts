@@ -143,6 +143,8 @@ export const ANTIQUE: MapDesign = {
     zone: { family: CORMORANT, weight: 700, italic: true, size: 16.5, track: 0.1, colour: INK, alpha: 1, halo: { colour: [244, 231, 198], alpha: 1, width: 6 } },
   },
   rings: { colour: INK, faint: 0.2, strong: 0.45, width: 0.8, spokes: 0.4, to: 1 },
+  // (ruled with the pen, a small ring where lines meet; the letters in red, as on an old sea chart)
+  grid: { within: true, strokes: [{ width: 1, alpha: 0.72, colour: INK }], joint: { form: 'ring', r: 2.6, colour: INK, alpha: 0.9, fill: [240, 224, 188] }, code: { family: CORMORANT, weight: 700, italic: true, size: 15.5, colour: RED, alpha: 0.95, halo: { colour: [240, 224, 188], alpha: 0.88, width: 3.6 } } },
   lanes: { colour: (own) => (own ? blend(own, RED, 0.7) : RED), strokes: [{ width: 4.4, alpha: 0.5, colour: [240, 224, 188] }, { width: 2.3, alpha: 1 }], dash: [2.6, 3.2] },
   dots: { form: 'star', r: 3.1, colour: () => [44, 26, 12], alpha: 1 },
   capital: { form: 'star', r: 9.5, dot: 1.7, line: 1, colour: RED, fill: [246, 232, 200] },

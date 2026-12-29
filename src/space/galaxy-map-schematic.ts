@@ -83,6 +83,8 @@ export const SCHEMATIC: MapDesign = {
     sign: (ctx, kind, w, h, k) => signIn(ctx, SIGN_LOOK, SCHEMATIC.between, kind, w, h, k),
   },
   rings: { colour: [170, 192, 230], faint: 0.09, strong: 0.2, width: 1, spokes: 0.1, to: 1 },
+  // (rows of round points, as a diagram has what is only a measure)
+  grid: { strokes: [{ width: 3.4, alpha: 0.32, colour: HALO }, { width: 1.9, alpha: 0.72, colour: [166, 190, 232], dash: [0.01, 5.4] }], code: { family: INTER, weight: 600, size: 10.5, colour: [178, 198, 234], alpha: 1, halo: { colour: HALO, alpha: 0.6, width: 3 } } },
   lanes: { colour: (own) => (own ? blend(own, WHITE, 0.72) : WHITE), strokes: [{ width: 5.2, alpha: 0.6, colour: HALO }, { width: 2.3, alpha: 1 }], room: { half: 3, cost: 0.3, stops: 52 } },
   dots: { r: 1.3, colour: () => [222, 231, 248], alpha: 0.85 },
   capital: { form: 'ring', r: 6.6, dot: 2.4, line: 2.2, colour: WHITE, fill: SKY },

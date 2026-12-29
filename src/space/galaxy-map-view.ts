@@ -93,7 +93,7 @@ function still(ctx: CanvasRenderingContext2D, d: MapDesign, what: 'sheetOf' | 'p
   if (!c) { c = new OffscreenCanvas(w, h); draw(c.getContext('2d')!, w, h, k); stills.set(key, c); if (stills.size > 6) stills.delete(stills.keys().next().value!); } ctx.drawImage(c, 0, 0);
 }
 
-export { groundsNow } from './galaxy-map-states.ts';
+export { groundsNow, moreOf } from './galaxy-map-states.ts';
 export class GalaxyMapView {
   readonly painter = new GalaxyMapPainter(); private moved = -1e9; private went = -1e9; private window = ''; private plates = new MapPlates(); private busy = false; private motion = new MapMotion(askMapFlow, () => tell());
   /** The galaxy as in 3D, as a window shows it, while borders are on their way there without a card. */
