@@ -105,11 +105,11 @@ export const ANTIQUE: MapDesign = {
   ground: {
     clear: true, helps: HELPS,
     galaxy: `
-  vec4 f = fine(at), a = near(at), b = wide(at), c = far(at); float mid = smoothstep(1.2, 4.2, b.x), close = smoothstep(60.0, 12.0, px);
+  vec4 f = fine(at), a = near(at), b = wide(at), c = far(at); float mid = smoothstep(1.2, 4.2, b.x), close = smoothstep(60.0, 12.0, px), whole = smoothstep(36.0, 105.0, px);
   float arms = mix(0.25, 0.55, close) * f.y + mix(0.50, 0.33, close) * a.y + mix(0.25, 0.12, close) * b.y, dust = 1.0 - exp(-0.85 * (mix(0.35, 0.7, close) * f.z + mix(0.65, 0.3, close) * a.z));
   // how dark it is to be: the arms, the disc, less where dust lies; the old middle light, darker towards its rim, as a ball is engraved
   float tone = 0.10 * min(c.x, 2.0) * (1.0 - mid) + 0.05 * c.y + 0.95 * arms * arms / (arms * arms + 2.4), old = log(1.0 + b.x); tone *= 1.0 - 0.7 * dust; tone = mix(tone, max(0.62 - 0.17 * old, 0.08) * (1.0 - 0.6 * dust), mid);
-  tone = clamp(tone, 0.0, 1.0); float ink = 0.9 * dotted(at, px, 0.34 * pow(tone, 1.45)), wash = 0.30 * smoothstep(0.03, 0.75, tone) * (0.75 + 0.5 * lumpy(at, px, 60.0, 5)), gold = 0.30 * mid * (0.8 + 0.4 * lumpy(at, px, 42.0, 6)) * (1.0 - 0.5 * dust);
+  tone = clamp(tone, 0.0, 1.0); float ink = 0.9 * dotted(at, px, mix(0.34, 0.60, whole) * pow(tone, 1.45)), wash = mix(0.30, 0.38, whole) * smoothstep(0.03, 0.75, tone) * (0.75 + 0.5 * lumpy(at, px, 60.0, 5)), gold = 0.30 * mid * (0.8 + 0.4 * lumpy(at, px, 42.0, 6)) * (1.0 - 0.5 * dust);
   vec4 o = vec4(rgb(134.0, 92.0, 50.0), 1.0) * wash; o = o * (1.0 - gold) + vec4(rgb(226.0, 176.0, 84.0), 1.0) * gold;
   return o * (1.0 - ink) + vec4(rgb(52.0, 32.0, 16.0), 1.0) * ink;`,
     power: [{ lay: `

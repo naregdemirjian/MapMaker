@@ -84,8 +84,8 @@ export const RELIEF: MapDesign = {
   if (close > 0.0) { float e = max(ly(26.0), 0.8 * px); vec4 k = vec4(fine(at + vec2(e, 0.0)).z, fine(at - vec2(e, 0.0)).z, fine(at + vec2(0.0, e)).z, fine(at - vec2(0.0, e)).z); k = 1.0 - exp(-0.6 * k); tilt -= close * 0.075 * smoothstep(0.0, 0.5, v) * vec2(k.x - k.y, k.z - k.w) * ly(1000.0) / (2.0 * e); }
   // the land's colours, from its lowlands to its tops
   vec3 l = ${glsl(TINTS[0][2])}; ${TINTS.slice(1).map(([from, to, c]) => `l = mix(l, ${glsl(c)}, smoothstep(${from.toFixed(2)}, ${to.toFixed(2)}, v));`).join(' ')}
-  // the light, from the sheet's upper left however the map is turned
-  vec3 n = normalize(vec3(-tilt * 1.5, 1.0)), sun = vec3(vec2(-uSheet.x - uSheet.y, uSheet.x - uSheet.y) * 0.5, 0.7071); float s = dot(n, sun) / 0.7071 - 1.0;
+  // the light, from the sheet's upper left however the map is turned; the ranges steeper with the whole galaxy in sight, as on a map of the world
+  vec3 n = normalize(vec3(-tilt * mix(1.5, 2.7, smoothstep(36.0, 105.0, px)), 1.0)), sun = vec3(vec2(-uSheet.x - uSheet.y, uSheet.x - uSheet.y) * 0.5, 0.7071); float s = dot(n, sun) / 0.7071 - 1.0;
   l = mix(l, rgb(255.0, 249.0, 228.0), 0.72 * clamp(1.5 * s, 0.0, 1.0)); l *= mix(vec3(1.0), rgb(98.0, 102.0, 132.0), 0.85 * (1.0 - exp(-1.9 * max(-s, 0.0))));
   l *= 1.0 - 0.30 * clamp(2.0 * m.w, 0.0, 1.0);
   // fine lines of equal height, a darker one at every fourth; none where they would crowd
