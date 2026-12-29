@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as cmd from '../../domain/commands.ts';
 import { appearanceOf, galaxyShapeKey } from '../../space/galaxy-look.ts';
-import { DESIGNS, designOf, type MapDesign } from '../../space/galaxy-map-designs.ts';
+import type { MapDesign } from '../../space/galaxy-map-design.ts';
+import { DESIGNS, designOf } from '../../space/galaxy-map-designs.ts';
 import { mapLayers, wantMapLayers } from '../../space/galaxy-map-source.ts';
 import { drawsMaps, groundsNow, mapTile } from '../../space/galaxy-map-view.ts';
 import { galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';

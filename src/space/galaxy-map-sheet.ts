@@ -1,17 +1,17 @@
 // The sheet of a galaxy's 2D map drawn as a printed one (D3044): a frame with letters and numbers to find a place by, the
 // map's title, a key to its colours and signs, and a scale. Drawn over everything, at any size.
-import type { MapDesign, Rgb } from './galaxy-map-designs.ts';
+import type { MapDesign, Rgb } from './galaxy-map-design.ts';
 import type { LayerName } from './galaxy-map-layers.ts';
 
-type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-/** What a sheet says: its title and the line under it, the powers in its key (the greatest first), whether there are lanes; what the galaxy has of its own (not known yet: undefined; null: the galaxy itself is not drawn), so that the key says nothing that is not there. */
-export interface SheetSaid { title: string; under: string; powers: ReadonlyArray<{ name: string; colour: Rgb }>; lanes: boolean; has?: readonly LayerName[] | null }
+export type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+/** What a sheet says: its title and the line under it, the powers in its key (the greatest first), whether there are lanes; what the galaxy has of its own (not known yet: undefined; null: the galaxy itself is not drawn), so that the key says nothing that is not there; how the map is turned (radians, clockwise). */
+export interface SheetSaid { title: string; under: string; powers: ReadonlyArray<{ name: string; colour: Rgb }>; lanes: boolean; has?: readonly LayerName[] | null; turn?: number }
 /** Where it is drawn (pixels): its box; pixels a light-year; how large its letters are (1: as on a screen); what is kept free above its foot for what lies over the map there, on the left and on the right. */
 export interface SheetBox { x: number; y: number; w: number; h: number; scale: number; size: number; free?: { left: number; right: number } }
 /** How wide the frame is (pixels at size 1), and how far what lies within it keeps from it. */
 export const FRAME = 22, WITHIN = 12;
 
-const css = (c: Rgb, a = 1): string => `rgba(${c.map(Math.round).join(',')},${a})`;
+export const css = (c: Rgb, a = 1): string => `rgba(${c.map(Math.round).join(',')},${a})`;
 /** The frame's squares: about as wide as they are high. */
 export const squares = (w: number, h: number, size = 1): { across: number; down: number } => ({ across: Math.max(3, Math.min(26, Math.round(w / (182 * size)))), down: Math.max(2, Math.min(30, Math.round(h / (172 * size)))) });
 /** The longest round distance that a scale of at most so many pixels shows (light-years). */
@@ -19,11 +19,30 @@ export const scaleLength = (scale: number, most: number): number => { let best =
 
 /** A sheet laid out: whether something of the map there (left, top, right, bottom) would be cut by its frame or lie half under one of its boxes; and its drawing. */
 export interface Sheet { cuts(l: number, t: number, r: number, b: number): boolean; draw(): void }
-export function sheetOf(ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox): Sheet | null {
-  const s = d.sheet; if (!s) return null; const { x, y, w, h, size: k } = box, boxes: Array<[number, number, number, number]> = [], parts: Array<() => void> = [], ink = css(s.ink), f = FRAME * k, font = (weight: number, size: number, italic = false): string => `${italic ? 'italic ' : ''}${weight} ${(size * k).toFixed(2)}px ${s.family}`;
-  const spaced = (v: number): void => { ctx.letterSpacing = `${(v * k).toFixed(2)}px`; }, wide = (text: string, font_: string, space = 0): number => { ctx.font = font_; spaced(space); const m = ctx.measureText(text).width; spaced(0); return m; };
-  const short = (text: string, font_: string, most: number, space = 0): string => { if (wide(text, font_, space) <= most) return text; let t = text; while (t.length > 1 && wide(`${t}…`, font_, space) > most) t = t.slice(0, -1).trimEnd(); return `${t}…`; };
-  ctx.save();
+/** How a design lays out its own. */
+export type SheetMaker = (ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox) => Sheet | null;
+export const sheetOf = (ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox): Sheet | null => d.sheet?.(ctx, d, said, box) ?? null;
+
+/** What a sheet is laid out with: its measures (`k`: a pixel of the design's; `f`: how wide its frame is), its letters, and the pieces it is made of, drawn later in the order they were given; `put`: one that stands on the map as a box, that no name may lie half under. */
+export function laying(ctx: Ctx, box: SheetBox, family: string, frame: number) {
+  const { x, y, w, h, size: k } = box, boxes: Array<[number, number, number, number]> = [], parts: Array<() => void> = [], f = frame * k;
+  const font = (weight: number, size: number, italic = false, letters = family): string => `${italic ? 'italic ' : ''}${weight} ${(size * k).toFixed(2)}px ${letters}`, spaced = (v: number): void => { ctx.letterSpacing = `${(v * k).toFixed(2)}px`; };
+  const wide = (text: string, f_: string, space = 0): number => { ctx.save(); ctx.font = f_; spaced(space); const m = ctx.measureText(text).width; spaced(0); ctx.restore(); return m; };
+  return {
+    k, f, parts, font, spaced, wide,
+    short: (text: string, f_: string, most: number, space = 0): string => { if (wide(text, f_, space) <= most) return text; let t = text; while (t.length > 1 && wide(`${t}…`, f_, space) > most) t = t.slice(0, -1).trimEnd(); return `${t}…`; },
+    put: (l: number, t: number, bw: number, bh: number, draw: () => void): void => { boxes.push([l, t, l + bw, t + bh]); parts.push(draw); },
+    done: (): Sheet => ({
+      cuts: (l, t, r, b) => { const o = 2 * k; return l < x + f + o || r > x + w - f - o || t < y + f + o || b > y + h - f - o || boxes.some((q) => l < q[2] + o && r > q[0] - o && t < q[3] + o && b > q[1] - o); },
+      draw: () => { ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.textBaseline = 'middle'; for (const p of parts) p(); ctx.restore(); },
+    }),
+  };
+}
+
+/** The Atlas's: its ink, its paper, its letters; in the key a power's colours, and what the ground's own mean, each in one or more tints (`needs`: said only of a galaxy that has it). */
+export interface AtlasLook { ink: Rgb; paper: Rgb; family: string; swatch(own: Rgb): { fill: Rgb; line: Rgb }; tints: ReadonlyArray<{ name: string; of: readonly Rgb[]; needs?: LayerName }> }
+export const atlasSheet = (s: AtlasLook): SheetMaker => (ctx, d, said, box) => {
+  const { x, y, w, h, size: k } = box, on = laying(ctx, box, s.family, FRAME), { parts, f, font, spaced, wide, short } = on, ink = css(s.ink);
 
   // ---- the frame, its squares lettered along the top and foot, numbered down the sides
   parts.push(() => {
@@ -39,7 +58,7 @@ export function sheetOf(ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox):
   });
 
   const paper = (l: number, t: number, bw: number, bh: number): void => { ctx.fillStyle = css(s.paper, 0.95); ctx.fillRect(l, t, bw, bh); ctx.strokeStyle = ink; ctx.lineWidth = 0.9 * k; ctx.strokeRect(l, t, bw, bh); ctx.textAlign = 'left'; };
-  const room = f + WITHIN * k, pad = 13 * k, put = (l: number, t: number, bw: number, bh: number, within: () => void): void => { boxes.push([l, t, l + bw, t + bh]); parts.push(() => { paper(l, t, bw, bh); within(); }); };
+  const room = f + WITHIN * k, pad = 13 * k, put = (l: number, t: number, bw: number, bh: number, within: () => void): void => on.put(l, t, bw, bh, () => { paper(l, t, bw, bh); within(); });
 
   // ---- the title, in the right upper corner
   if (said.title && w >= 520 * k) {
@@ -67,9 +86,5 @@ export function sheetOf(ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox):
     const len = ly * box.scale, text = `${ly.toLocaleString('en-GB')} light-year${ly === 1 ? '' : 's'}`, small = font(400, 10.5), bw = Math.max(len, wide(text, small)) + 2 * pad, bh = 38 * k, l = x + w - room - (box.free?.right ?? 0) - bw, t = foot - bh, m = l + bw / 2, base = t + 28 * k;
     put(l, t, bw, bh, () => { ctx.font = small; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.fillText(text, m, t + 13.5 * k); ctx.strokeStyle = ink; ctx.lineWidth = 1.3 * k; ctx.beginPath(); ctx.moveTo(m - len / 2, base - 5 * k); ctx.lineTo(m - len / 2, base); ctx.lineTo(m + len / 2, base); ctx.lineTo(m + len / 2, base - 5 * k); ctx.moveTo(m, base - 3.5 * k); ctx.lineTo(m, base); ctx.stroke(); });
   }
-  ctx.restore();
-  return {
-    cuts: (l, t, r, b) => { const o = 2 * k; return l < x + f + o || r > x + w - f - o || t < y + f + o || b > y + h - f - o || boxes.some((q) => l < q[2] + o && r > q[0] - o && t < q[3] + o && b > q[1] - o); },
-    draw: () => { ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.textBaseline = 'middle'; for (const p of parts) p(); ctx.restore(); },
-  };
-}
+  return on.done();
+};

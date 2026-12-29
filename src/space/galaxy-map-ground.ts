@@ -8,8 +8,10 @@ import { LAYERS, type MapLayers } from './galaxy-map-layers.ts';
 export interface MapWindow { width: number; height: number; at: readonly [number, number]; ly: number; turn: number; size: number }
 /** A power's ground: its colour (0 to 1); how far each cell lies inside its border (in units of `by` light-years; less than 0: outside), the lower row first; `x`, `y`: where the first cell lies, `step`: from one cell to the next (light-years). */
 export interface PowerField { colour: readonly [number, number, number]; nx: number; ny: number; x: number; y: number; step: number; inside: Float32Array; by: number }
-/** What a design writes for the card (GLSL). `galaxy`: the body of `vec3 paint(vec2 at, float px)`: its colour (0 to 1, as shown) where `at` is, `px` light-years a pixel of the design's. `power`: the bodies of `vec4 lay(float p, vec3 own)`, one after the other: what a power's ground lays there, `p` of those pixels inside its border, `own` its colour; the opacity is laid in already, so that light may be added by leaving it out. `times`: it is multiplied with what is below. */
-export interface GroundPaint { galaxy: string; power: ReadonlyArray<{ lay: string; times?: boolean }> }
+/** What a design writes for the card (GLSL). `galaxy`: the body of `vec3 paint(vec2 at, float px)`: its colour (0 to 1, as shown) where `at` is, `px` light-years a pixel of the design's. `power`: the bodies of `vec4 lay(float p, vec3 own)`, one after the other: what a power's ground lays there, `p` of those pixels inside its border, `own` its colour; the opacity is laid in already, so that light may be added by leaving it out; `place`: where that is (light-years). `times`: it is multiplied with what is below. `made`: what is worked out for a galaxy once (`MadeStep`); `paint` looks at the last of it by `made(at)`. `clear`: `paint` gives four numbers, its opacity laid in already: the paper beneath is seen through it. `helps`: functions that both may use. */
+export interface GroundPaint { galaxy: string; power: ReadonlyArray<{ lay: string; times?: boolean }>; made?: readonly MadeStep[]; clear?: boolean; helps?: string }
+/** (D3045) A step of what a paint has made for a galaxy, once, as a picture of its layers' own measure: `n` cells a side, by the body of `vec4 make(vec2 at)`, that may look at the layers and at the steps before (`step0(at)`, `step1(at)` …; `ly(v)`: a length meant for a galaxy of the Milky Way's size); or the step before, smoothed over so many light-years. */
+export type MadeStep = { n: number; make: string } | { blur: number };
 /** What is painted: a design's paint; with the galaxy, or without it (it is being made, or drawn beneath by another); what is seen where there is none (0 to 255; null: what lies beneath). */
 export interface GroundAsked { paint: GroundPaint; galaxy: boolean; sky: readonly [number, number, number] | null }
 
@@ -33,8 +35,11 @@ ${SMOOTH}`;
 const TOLD = `
 const vec4 K = vec4(${(['old', 'young', 'dust', 'glow'] as const).map((k) => LAYERS[k].k.toFixed(4)).join(', ')}), LN = vec4(${(['old', 'young', 'dust', 'glow'] as const).map((k) => Math.log1p(LAYERS[k].k * LAYERS[k].most).toFixed(6)).join(', ')});
 vec4 told(vec4 b) { return (exp(b * LN) - 1.0) / K; }`;
+/** The half-width that lengths given for a galaxy of the Milky Way's size are meant for (its maps'). */
+const MEANT = 65231.57;
 /** What a design's galaxy is painted with. All in the galaxy's own measure (`uNorm`): 1 is much of it, for this galaxy. x: old light, y: young light, z: dust, w: glowing gas. */
 const GALAXY = `${HEAD}${TOLD}
+#define MEANT ${MEANT.toFixed(2)}
 uniform sampler2D uFine, uNear, uWide, uFar, uFace; uniform float uHalf, uCell, uFaceHalf; uniform vec4 uNorm; uniform float uRadius;
 vec2 spot(vec2 at) { return vec2(0.5 + at.x / (2.0 * uHalf), 0.5 - at.y / (2.0 * uHalf)); }
 /** The layers as fine as they are (or as the pixel is). */
@@ -50,9 +55,12 @@ vec3 rgb(float r, float g, float b) { return vec3(r, g, b) / 255.0; }
 /** The line where a value passes a level, \`w\` of the design's pixels wide; how far it is past it, with a sharp edge. (\`f\`: a smooth value; \`g\`: how much it changes from pixel to pixel.) */
 float line(float f, float level, float g, float w) { return clamp(w * 0.5 * uOne + 0.5 - abs(f - level) / max(g, 1e-7), 0.0, 1.0); }
 float past(float f, float level, float g) { return clamp((f - level) / max(g, 1e-7) + 0.5, 0.0, 1.0); }
-float slope(float f) { return length(vec2(dFdx(f), dFdy(f))); }`;
+float slope(float f) { return length(vec2(dFdx(f), dFdy(f))); }
+/** A length meant for a galaxy of the Milky Way's size; what is worked out once for the paint, as fine as the pixel is. */
+float ly(float v) { return v * uHalf / MEANT; }
+uniform sampler2D uMade; vec4 made(vec2 at) { float l = clamp(log2(uLy * float(textureSize(uMade, 0).x) / (2.0 * uHalf)), 0.0, 5.0), i = floor(l); vec2 s = spot(at); vec4 a = smooth4(uMade, s, i); if (l > i) a = mix(a, smooth4(uMade, s, i + 1.0), l - i); return a; }`;
 const POWER = `${HEAD}
-uniform sampler2D uField; uniform vec4 uGrid; uniform vec3 uOwn; uniform float uBy;
+uniform sampler2D uField; uniform vec4 uGrid; uniform vec3 uOwn; uniform float uBy; vec2 place;
 /** How much of a pixel lies inside the border (\`p\`: as a design is told); a line \`w\` pixels wide, its middle so many inside the border. */
 float within(float p) { return clamp(p * uOne + 0.5, 0.0, 1.0); }
 float line(float p, float at, float w) { return clamp((0.5 * w - abs(p - at)) * uOne + 0.5, 0.0, 1.0); }`;
@@ -66,16 +74,17 @@ precision highp float; precision highp sampler2D; uniform sampler2D uFrom; unifo
 void main() { vec2 n = vec2(textureSize(uFrom, 0)), by = n / uTo; vec2 at = floor(gl_FragCoord.xy) * by; ivec2 m = ivec2(ceil(by - 0.001)); vec4 s = vec4(0.0); float w = 0.0;
   for (int j = 0; j < m.y; j++) for (int i = 0; i < m.x; i++) { vec4 v = texelFetch(uFrom, min(ivec2(at) + ivec2(i, j), ivec2(n) - 1), 0); s += uBytes > 0.5 ? told(v) / uNorm : v; w += 1.0; } o = s / w; }`;
 
-const galaxyOf = (p: GroundPaint): string => `${GALAXY}\nvec3 paint(vec2 at, float px) {${p.galaxy}}\nvoid main() { shown = vec4(paint(here(), uLy * uOne), 1.0); }`;
-const powerOf = (lay: string): string => `${POWER}\nvec4 lay(float p, vec3 own) {${lay}}\nvoid main() { vec2 at = here(), uv = (at - uGrid.xy) / uGrid.zw; if (min(uv.x, uv.y) < 0.0 || max(uv.x, uv.y) > 1.0) discard; shown = lay(smooth4(uField, uv, 0.0).x * uBy / (uLy * uOne), uOwn); }`;
+const galaxyOf = (p: GroundPaint): string => `${GALAXY}${p.helps ?? ''}\n${p.clear ? 'vec4' : 'vec3'} paint(vec2 at, float px) {${p.galaxy}}\nvoid main() { shown = ${p.clear ? 'paint(here(), uLy * uOne)' : 'vec4(paint(here(), uLy * uOne), 1.0)'}; }`;
+const stepName = (i: number): string => `uStep${i}`;
+/** A step of what a paint has made: it may look at those before it. */
+const makeOf = (make: string, before: number): string => `${GALAXY}\n${Array.from({ length: before }, (_, i) => `uniform sampler2D ${stepName(i)}; vec4 step${i}(vec2 at) { return smooth4(${stepName(i)}, spot(at), 0.0); }`).join('\n')}\nvec4 make(vec2 at) {${make}}\nvoid main() { vec2 q = gl_FragCoord.xy * uLy; shown = make(vec2(q.x - uHalf, uHalf - q.y)); }`;
+const powerOf = (lay: string, helps = ''): string => `${POWER}${helps}\nvec4 lay(float p, vec3 own) {${lay}}\nvoid main() { vec2 at = here(), uv = (at - uGrid.xy) / uGrid.zw; if (min(uv.x, uv.y) < 0.0 || max(uv.x, uv.y) > 1.0) discard; place = at; shown = lay(smooth4(uField, uv, 0.0).x * uBy / (uLy * uOne), uOwn); }`;
 interface Begun { p: WebGLProgram; parts: WebGLShader[] }
 interface Prog { p: WebGLProgram; at: Map<string, WebGLUniformLocation | null> }
 interface Soft { tex: WebGLTexture; n: number }
 const ONE = new Uint8Array(4);
 /** How far the calm pictures of the layers are smoothed (light-years for a galaxy of the Milky Way's size), and their cells across. */
 const CALM = [{ n: 1024, ly: 250 }, { n: 512, ly: 800 }, { n: 256, ly: 2600 }] as const;
-/** The half-width the lengths of `CALM` are meant for (the Milky Way's maps'). */
-const MEANT = 65231.57;
 
 export class MapGround {
   readonly canvas: OffscreenCanvas; private gl: WebGL2RenderingContext;
@@ -83,6 +92,8 @@ export class MapGround {
   private fine: { key: string; tex: WebGLTexture; n: number; half: number; norm: readonly number[]; radius: number } | null = null; private calm: Soft[] = [];
   private face: { key: unknown; tex: WebGLTexture; half: number } | null = null;
   private fields = new Map<Float32Array, WebGLTexture>();
+  /** What the paints have made for this galaxy: the steps so far, then the last alone. */
+  private worked = new Map<readonly MadeStep[], { steps: Soft[]; done: boolean }>();
   /** Programs being made beside the page, by what they are made of. */
   private begun = new Map<string, Begun>(); private beside: { COMPLETION_STATUS_KHR: number } | null;
   /** What the canvas shows, so that the same is not drawn again; how long a million pixels of a paint take here, without the galaxy and with it (ms, the last few). */
@@ -112,7 +123,7 @@ export class MapGround {
   }
   /** Whether all that a paint is drawn with is made; it is begun, if it is not (so that the page does not stand still for it). */
   ready(paint: GroundPaint): boolean {
-    const all = [FEWER, BLUR, galaxyOf(paint), ...paint.power.map((p) => powerOf(p.lay))].filter((fs) => !this.programs.has(fs)).map((fs) => this.begin(fs)), done = this.beside?.COMPLETION_STATUS_KHR;
+    const all = [FEWER, BLUR, galaxyOf(paint), ...(paint.made ?? []).flatMap((s, i) => ('make' in s ? [makeOf(s.make, i)] : [])), ...paint.power.map((p) => powerOf(p.lay, paint.helps))].filter((fs) => !this.programs.has(fs)).map((fs) => this.begin(fs)), done = this.beside?.COMPLETION_STATUS_KHR;
     return !done || all.every((q) => this.gl.getProgramParameter(q.p, done) !== false);
   }
   private set(g: Prog, name: string, v: number | readonly number[]): void {
@@ -134,7 +145,7 @@ export class MapGround {
     gl.viewport(0, 0, n, n); gl.disable(gl.BLEND); gl.useProgram(g.p); gl.bindVertexArray(this.none); this.set(g, 'uBox', [-1, -1, 1, 1]); values(g); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
   }
-  private half4(n: number): WebGLTexture { const gl = this.gl, t = this.texture(gl.LINEAR); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, n, n); return t; }
+  private half4(n: number, small = false): WebGLTexture { const gl = this.gl, t = this.texture(gl.LINEAR, small ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR); gl.texStorage2D(gl.TEXTURE_2D, small ? Math.floor(Math.log2(n)) + 1 : 1, gl.RGBA16F, n, n); return t; }
 
   /** The galaxy's layers, laid on the card, and calm ones made of them (once for a galaxy; none: those it has are let go of). */
   layers(l: MapLayers | null): void {
@@ -151,6 +162,20 @@ export class MapGround {
       gl.deleteTexture(b); this.calm.push({ tex: a, n }); from = a; first = false;
     }
   }
+  /** Works out what a paint needs made of this galaxy, a step at a time, so that the page does not stand still for it; true: all of it is there. */
+  make(paint: GroundPaint): boolean {
+    const steps = paint.made, f = this.fine; if (!steps) return true; if (!f) return false; let w = this.worked.get(steps); if (!w) this.worked.set(steps, w = { steps: [], done: false }); if (w.done) return true;
+    const gl = this.gl, i = w.steps.length, step = steps[i], last = i === steps.length - 1;
+    if ('blur' in step) {
+      const { tex, n } = w.steps[i - 1], a = this.half4(n), b = this.half4(n, last), sigma = Math.max((step.blur / MEANT) * n * 0.5, 0.3);
+      this.into(a, n, BLUR, (g) => { this.look(g, 'uFrom', tex, 0); this.set(g, 'uStep', [1, 0]); this.set(g, 'uSigma', sigma); }); this.into(b, n, BLUR, (g) => { this.look(g, 'uFrom', a, 0); this.set(g, 'uStep', [0, 1]); this.set(g, 'uSigma', sigma); }); gl.deleteTexture(a); w.steps.push({ tex: b, n });
+    } else {
+      const tex = this.half4(step.n, last); this.into(tex, step.n, makeOf(step.make, i), (g) => { this.galaxy(g); this.set(g, 'uLy', (2 * f.half) / step.n); this.set(g, 'uOne', 1); w!.steps.forEach((s, k) => this.look(g, stepName(k), s.tex, 6 + k)); }); w.steps.push({ tex, n: step.n });
+    }
+    if (last) { for (const s of w.steps.splice(0, i)) gl.deleteTexture(s.tex); gl.bindTexture(gl.TEXTURE_2D, w.steps[0].tex); gl.generateMipmap(gl.TEXTURE_2D); w.done = true; } gl.flush(); return w.done;
+  }
+  /** What every look at the galaxy needs: its layers. */
+  private galaxy(g: Prog): void { const f = this.fine; if (!f) return; this.look(g, 'uFine', f.tex, 0); this.calm.forEach((s, i) => this.look(g, ['uNear', 'uWide', 'uFar'][i], s.tex, i + 1)); this.set(g, 'uHalf', f.half); this.set(g, 'uCell', (2 * f.half) / f.n); this.set(g, 'uNorm', f.norm); this.set(g, 'uRadius', f.radius); }
   /** Which picture of the galaxy from above it has. */
   get pictured(): unknown { return this.face?.key; }
   /** The galaxy's picture from straight above, `half` light-years from its middle to its edge (Photograph). */
@@ -158,7 +183,7 @@ export class MapGround {
     if (this.face?.key === key) return; const gl = this.gl; if (this.face) gl.deleteTexture(this.face.tex);
     const tex = this.texture(gl.LINEAR, gl.LINEAR_MIPMAP_LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D); this.face = { key, tex, half };
   }
-  private drop(): void { const gl = this.gl; if (this.fine) gl.deleteTexture(this.fine.tex); for (const c of this.calm) gl.deleteTexture(c.tex); this.fine = null; this.calm = []; }
+  private drop(): void { const gl = this.gl; if (this.fine) gl.deleteTexture(this.fine.tex); for (const c of this.calm) gl.deleteTexture(c.tex); for (const w of this.worked.values()) for (const s of w.steps) gl.deleteTexture(s.tex); this.fine = null; this.calm = []; this.worked.clear(); }
   private field(f: PowerField): WebGLTexture {
     let t = this.fields.get(f.inside); if (t) return t; const gl = this.gl; t = this.texture(gl.LINEAR);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, f.nx, f.ny, 0, gl.RED, gl.FLOAT, f.inside); this.fields.set(f.inside, t); return t;
@@ -177,15 +202,14 @@ export class MapGround {
     const window = (g: Prog): void => { gl.useProgram(g.p); this.set(g, 'uSize', [w.width, w.height]); this.set(g, 'uAt', w.at); this.set(g, 'uTurn', [cos, sin]); this.set(g, 'uLy', w.ly); this.set(g, 'uOne', w.size); this.set(g, 'uOff', [ox, oy]); };
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.bindVertexArray(this.none); gl.disable(gl.BLEND);
     if (o.galaxy) {
-      const g = this.program(galaxyOf(paint)); window(g); this.set(g, 'uBox', [-1, -1, 1, 1]); const f = this.fine;
-      if (f) { this.look(g, 'uFine', f.tex, 0); this.calm.forEach((s, i) => this.look(g, ['uNear', 'uWide', 'uFar'][i], s.tex, i + 1)); this.set(g, 'uHalf', f.half); this.set(g, 'uCell', (2 * f.half) / f.n); this.set(g, 'uNorm', f.norm); this.set(g, 'uRadius', f.radius); }
+      const g = this.program(galaxyOf(paint)); window(g); this.set(g, 'uBox', [-1, -1, 1, 1]); this.galaxy(g); const own = paint.made && this.worked.get(paint.made); if (own?.done) this.look(g, 'uMade', own.steps[0].tex, 5);
       if (this.face) { this.look(g, 'uFace', this.face.tex, 4); this.set(g, 'uFaceHalf', this.face.half); }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     } else { const [r, g, b] = o.sky ?? [0, 0, 0]; gl.clearColor(r / 255, g / 255, b / 255, o.sky ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT); }
     for (const [q, t] of this.fields) if (!powers.some((f) => f.inside === q)) { gl.deleteTexture(t); this.fields.delete(q); }
     gl.enable(gl.BLEND);
     for (const p of paint.power) {
-      const prog = this.program(powerOf(p.lay)); window(prog);
+      const prog = this.program(powerOf(p.lay, paint.helps)); window(prog);
       if (p.times) gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       for (const f of powers) {
         // (the box of the window its cells lie in, so that nothing else is touched)

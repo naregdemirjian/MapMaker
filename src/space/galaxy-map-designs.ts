@@ -1,42 +1,10 @@
-// The designs of a galaxy's 2D map (D3041): each one entry of the table at the end, that says how the card draws the galaxy and
-// the powers' grounds (galaxy-map-ground.ts), and how the rings, lanes, signs and names stand over them (galaxy-map-draw.ts).
-import type { GroundPaint } from './galaxy-map-ground.ts';
-import type { LayerName } from './galaxy-map-layers.ts';
-import type { Lettering } from './galaxy-map-names.ts';
-
-/** A colour, red, green and blue from 0 to 255. */
-export type Rgb = readonly [number, number, number];
-export const blend = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const WHITE: Rgb = [255, 255, 255];
-/** How a kind of name looks: its letters, its colour (of the power whose it is, where it is one's), and what keeps it clear of what is under it: a colour, how strong, how wide (pixels). */
-export interface Written extends Lettering { colour: Rgb | ((own: Rgb) => Rgb); alpha: number; halo: { colour: Rgb | ((own: Rgb) => Rgb); alpha: number; width: number } }
-/** A line drawn in strokes laid over one another: how wide (pixels), how strong, in what colour (else the line's own). */
-export type Strokes = ReadonlyArray<{ width: number; alpha: number; colour?: Rgb }>;
-
-export interface MapDesign {
-  id: string; name: string; hint: string;
-  /** Whether it is ink on paper (else light on a dark sky); the colour round the galaxy, seen alone until the ground is there. */
-  paper?: boolean; sky: Rgb;
-  /** The galaxy itself is drawn as in the 3D view, from straight above; `ground` then only when that is not to be had. */
-  own?: boolean;
-  ground: GroundPaint;
-  /** The rings round the middle and the lines of bearing (`spokes`: how strong, none without). */
-  rings: { colour: Rgb; faint: number; strong: number; width: number; spokes?: number };
-  lanes: { colour(own: Rgb | null): Rgb; strokes: Strokes; dash?: readonly [number, number] };
-  /** The star systems: how large (pixels), in what colour (of whom they are held), the light round them. */
-  dots: { r: number; colour(own: Rgb | null): Rgb; alpha: number; glow?: number; edge?: { colour: Rgb; alpha: number } };
-  /** A power's first system: a ring or a square round its dot. */
-  capital: { form: 'ring' | 'square'; r: number; dot: number; line: number; colour: Rgb; fill: Rgb | null; glow?: number };
-  /** The famous places' signs (all in one colour, or each kind in its own). */
-  places: { r: number; colour: Rgb | null };
-  /** What is chosen. */
-  chosen: Rgb;
-  letters: { power: Written & { most: number }; arm: Written; ring: Written; capital: Written; place: Written; system: Written };
-  /** A map sheet's frame, title, key and scale (galaxy-map-sheet.ts): its ink, its paper, its letters; in the key a power's colours, and what the ground's own mean, each in one or more tints (`needs`: said only of a galaxy that has it). */
-  sheet?: { ink: Rgb; paper: Rgb; family: string; swatch(own: Rgb): { fill: Rgb; line: Rgb }; tints: ReadonlyArray<{ name: string; of: readonly Rgb[]; needs?: LayerName }> };
-}
-
-const INTER = 'Inter, "Helvetica Neue", Arial, sans-serif', RAJDHANI = 'Rajdhani, Inter, Arial, sans-serif';
+// The designs of a galaxy's 2D map (D3041, D3045): each one entry of the table at the end. What a design says:
+// galaxy-map-design.ts. Those of a file of their own: Relief (galaxy-map-relief.ts), Antique chart
+// (galaxy-map-antique.ts).
+import { ANTIQUE } from './galaxy-map-antique.ts';
+import { blend, glsl, INTER, type MapDesign, RAJDHANI, type Rgb, WHITE } from './galaxy-map-design.ts';
+import { RELIEF } from './galaxy-map-relief.ts';
+import { atlasSheet } from './galaxy-map-sheet.ts';
 
 // ---- Luminous
 
@@ -85,7 +53,6 @@ const LUMINOUS: MapDesign = {
 // ---- Atlas
 
 const TINTS: readonly Rgb[] = [[233, 237, 237], [216, 226, 233], [196, 211, 226], [172, 193, 216], [147, 172, 203], [122, 149, 187]];
-const glsl = (c: Rgb): string => `rgb(${c.map((v) => v.toFixed(1)).join(', ')})`;
 const ATLAS: MapDesign = {
   id: 'atlas', name: 'Atlas', hint: 'Paper, flat tints by how dense the stars are, a frame and a key.', paper: true, sky: [246, 243, 235],
   ground: {
@@ -129,10 +96,10 @@ const ATLAS: MapDesign = {
     place: { family: INTER, weight: 400, italic: true, size: 11, colour: [48, 56, 72], alpha: 1, halo: { colour: [250, 248, 242], alpha: 0.88, width: 3.2 } },
     system: { family: INTER, weight: 400, size: 11, colour: [26, 28, 34], alpha: 1, halo: { colour: [250, 248, 242], alpha: 0.88, width: 3.2 } },
   },
-  sheet: {
+  sheet: atlasSheet({
     ink: [44, 52, 68], paper: [250, 248, 242], family: INTER, swatch: (own) => ({ fill: blend(WHITE, own, 0.42), line: blend(own, [0, 0, 0], 0.42) }),
     tints: [{ name: 'Few stars to many', of: TINTS }, { name: 'Old stars of the middle', of: [[238, 217, 168], [249, 237, 204]], needs: 'old' }, { name: 'Dust', of: [[206, 190, 168], [176, 154, 130]], needs: 'dust' }],
-  },
+  }),
 };
 
 // ---- Photograph
@@ -163,5 +130,5 @@ const PHOTOGRAPH: MapDesign = {
 };
 
 /** All of them, in the order they are offered; a map without a choice shows the first. */
-export const DESIGNS: readonly MapDesign[] = [LUMINOUS, ATLAS, PHOTOGRAPH];
+export const DESIGNS: readonly MapDesign[] = [LUMINOUS, ATLAS, PHOTOGRAPH, RELIEF, ANTIQUE];
 export const designOf = (id: string | undefined): MapDesign => DESIGNS.find((d) => d.id === id) ?? DESIGNS[0];

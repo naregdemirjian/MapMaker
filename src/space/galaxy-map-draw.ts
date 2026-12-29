@@ -4,8 +4,9 @@
 import type { SpaceView, Vec3 } from './space-view.ts';
 import type { DrawnStar, Holding } from './space-renderer.ts';
 import type { Star } from './catalogue.ts';
+import { starOutline } from '../star-look/chart-marks.ts';
 import type { MapGrounds } from './galaxy-map-borders.ts';
-import { blend, type MapDesign, type Rgb, type Written } from './galaxy-map-designs.ts';
+import { blend, type MapDesign, type Rgb, WHITE, type Written } from './galaxy-map-design.ts';
 import type { LayerName } from './galaxy-map-layers.ts';
 import { fontOf, layNames, type Names, type Sign } from './galaxy-map-names.ts';
 import { sheetOf, type SheetBox } from './galaxy-map-sheet.ts';
@@ -66,6 +67,14 @@ export function upTo(c: LaneCurve, t: number): LaneCurve {
 }
 const sampled = (c: LaneCurve): number[] => Array.from({ length: 13 }, (_, i) => { const t = i / 12, u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [0, 1].map((k) => w.reduce((s, v, j) => s + v * c[2 * j + k], 0)); }).flat();
 
+const borders = new WeakMap<MapGrounds, Map<string, Path2D>>();
+/** A power's border as a smooth line, in light-years: through the middles between its points (made once). */
+function borderOf(g: MapGrounds, id: string): Path2D | null {
+  let all = borders.get(g); if (!all) borders.set(g, all = new Map()); const had = all.get(id); if (had) return had; const t = g.grounds.find((q) => q.id === id); if (!t) return null; const p = new Path2D(), u = g.unit / 2;
+  for (const r of t.rings) { const n = r.length / 2; for (let i = 0; i <= n; i++) { const a = 2 * (i % n), b = 2 * ((i + 1) % n), x = (r[a] + r[b]) * u, y = (r[a + 1] + r[b + 1]) * u; if (i) p.quadraticCurveTo(r[a] * g.unit, r[a + 1] * g.unit, x, y); else p.moveTo(x, y); } p.closePath(); }
+  all.set(id, p); return p;
+}
+
 /** The distance between rings, and between the thinner ones among them: round numbers, no closer on the screen than reads well. */
 export const ringStep = (scale: number, size = 1): number => { for (let p = 1; ; p *= 10) for (const m of [1, 2, 5]) if (m * p * scale >= 100 * size) return m * p; };
 const css = (c: Rgb, a = 1): string => `rgba(${c.map(Math.round).join(',')},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
@@ -89,14 +98,17 @@ export class GalaxyMapPainter {
     const powers = this.lastPowers = powersOf(c.holdings), byId = new Map(powers.map((p) => [p.id, p])), capitals = new Set(powers.map((p) => p.capital));
 
     this.rings(ctx, design, c.radius, S, turn, [mx, my], [W, H], k);
+    design.marks?.({ ctx, scale: S, turn, middle: [mx, my], width: W, height: H, size: k, radius: c.radius, powers, border: (id) => { const b = c.grounds && borderOf(c.grounds, id); if (!b) return null; const p = new Path2D(); p.addPath(b, new DOMMatrix([S * cos, S * sin, S * sin, -S * cos, mx, my])); return p; } });
 
     // ---- lanes
     const stars = new Map<number, Star>(); for (const s of c.stars) stars.set(s.id, s);
     const laneKey = c.lanes.map((l) => `${l.a}-${l.b}-${l.colour ?? ''}`).join(); if (this.lanesKept?.key !== laneKey || this.lanesKept.of !== c.stars) { const curves = laneCurves(c.lanes, (id) => stars.get(id)); this.lanesKept = { key: laneKey, of: c.stars, curves, points: curves.flatMap((q) => (q ? [sampled(q)] : [])) }; }
     const lanes = this.lanesKept, stops = new Set(c.lanes.flatMap((l) => [l.a, l.b])), colours = new Map<string | null, LaneCurve[]>();
     c.lanes.forEach((l, i) => { let q = lanes.curves[i]; if (!q || l.progress <= 0) return; if (l.progress < 1) q = upTo(q, l.progress); const list = colours.get(l.colour); if (list) list.push(q); else colours.set(l.colour, [q]); });
-    if (design.lanes.dash) ctx.setLineDash(design.lanes.dash.map((v) => v * k)); ctx.lineCap = design.lanes.dash ? 'butt' : 'round';
+    ctx.lineCap = design.lanes.dash ? 'butt' : 'round';
     for (const s of design.lanes.strokes) for (const [colour, list] of colours) {
+      // (a casing runs through under the dashes)
+      ctx.setLineDash(design.lanes.dash && !s.colour ? design.lanes.dash.map((v) => v * k) : []);
       ctx.strokeStyle = css(s.colour ?? design.lanes.colour(colour ? hexRgb(colour) : null), s.alpha); ctx.lineWidth = s.width * k * (0.9 + 0.1 * grow); ctx.beginPath();
       for (const q of list) { const [ax, ay] = px(q[0], q[1]), [bx, by] = px(q[2], q[3]), [dx, dy] = px(q[4], q[5]), [ex, ey] = px(q[6], q[7]); if (Math.max(ax, bx, dx, ex) < -20 || Math.min(ax, bx, dx, ex) > W + 20 || Math.max(ay, by, dy, ey) < -20 || Math.min(ay, by, dy, ey) > H + 20) continue; ctx.moveTo(ax, ay); ctx.bezierCurveTo(bx, by, dx, dy, ex, ey); }
       ctx.stroke();
@@ -121,7 +133,11 @@ export class GalaxyMapPainter {
       if (r === 0 || (r === 1 && (said.has(s.id) || o.selected === s.id))) special.push({ s, x, y, capital: r === 0 }); else if (!tiny) seen.push({ s, x, y, own, stop: r === 2 });
     }
     const groups = new Map<string, { own: Rgb | null; stop: boolean; at: number[] }>(); for (const q of seen) { const key = `${q.own?.join() ?? ''}|${q.stop}`, g = groups.get(key); if (g) g.at.push(q.x, q.y); else groups.set(key, { own: q.own, stop: q.stop, at: [q.x, q.y] }); }
-    const dots = (at: number[], r: number): void => { ctx.beginPath(); for (let i = 0; i < at.length; i += 2) { ctx.moveTo(at[i] + r, at[i + 1]); ctx.arc(at[i], at[i + 1], r, 0, 2 * Math.PI); } ctx.fill(); };
+    const four = starOutline(4, 1, 0.3), dots = (at: number[], r: number): void => {
+      ctx.beginPath(); for (let i = 0; i < at.length; i += 2) {
+        const x = at[i], y = at[i + 1]; if (design.dots.form === 'square') ctx.rect(x - r, y - r, 2 * r, 2 * r); else if (design.dots.form === 'star') { four.forEach(([a, b], j) => (j ? ctx.lineTo(x + a * r, y + b * r) : ctx.moveTo(x + a * r, y + b * r))); ctx.closePath(); } else { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 2 * Math.PI); }
+      } ctx.fill();
+    };
     const d = design.dots; for (const g of groups.values()) {
       const r = dot * (g.stop ? 1.5 : 1), colour = g.stop ? blend(d.colour(g.own), design.lanes.colour(null), design.paper ? 0 : 0.35) : d.colour(g.own);
       if (d.glow) { ctx.fillStyle = css(colour, d.glow * 0.4); dots(g.at, r * 3.4); ctx.fillStyle = css(colour, d.glow); dots(g.at, r * 2); }
@@ -131,7 +147,7 @@ export class GalaxyMapPainter {
     for (const { x, y, capital } of special) if (capital) this.capital(ctx, design, x, y, k * sized);
 
     // ---- names: the arms' under the powers', the systems' over both; on a sheet none that its frame or its boxes would cut
-    const sheet = design.sheet && !o.few ? sheetOf(ctx, design, { title: c.title, under: powers.length ? `Powers and their borders, ${c.date}` : '', powers, lanes: c.lanes.length > 0, has: c.has }, { ...(view.own ?? { x: 0, y: 0, w: W, h: H }), scale: S, size: k, free: o.free }) : null;
+    const sheet = design.sheet && !o.few ? sheetOf(ctx, design, { title: c.title, under: powers.length ? `Powers and their borders, ${c.date}` : '', powers, lanes: c.lanes.length > 0, has: c.has, turn }, { ...(view.own ?? { x: 0, y: 0, w: W, h: H }), scale: S, size: k, free: o.free }) : null;
     const cut = (x: number, y: number, w: number, size: number): boolean => !!sheet?.cuts(x, y - 0.5 * size, x + w, y + 0.5 * size);
     const grown = S / names.scale; for (const kind of ['arm', 'power'] as const) for (const b of names.bent) {
       if (b.of !== kind) continue; const l = kind === 'arm' ? design.letters.arm : design.letters.power, own = kind === 'power' ? byId.get(b.id)?.colour : WHITE; if (!own) continue;
@@ -156,7 +172,7 @@ export class GalaxyMapPainter {
     const key = [design.id, scale, way, k, this.id(c.stars), this.id(c.arms), this.id(c.grounds), more, powers.map((p) => `${p.id}:${p.name}`).join(), typeof document !== 'undefined' && document.fonts ? document.fonts.size + document.fonts.status : ''].join('|'), kept = this.laid.get(key);
     if (kept) { this.laid.delete(key); this.laid.set(key, kept); return kept; }
     const measure = (text: string, font: string): number => { const q = `${font}|${text}`; let w = this.widths.get(q); if (w === undefined) { ctx.save(); ctx.font = font; w = ctx.measureText(text).width; ctx.restore(); if (this.widths.size > 2e4) this.widths.clear(); this.widths.set(q, w); } return w; };
-    const made = layNames({ scale, turn: way, radius: c.radius, size: k, signs, powers, grounds: c.grounds, arms: few ? [] : c.arms.flatMap((a) => (a.path && a.path.length > 2 ? [{ name: a.name, path: a.path }] : [])), lanes: this.lanesKept?.points ?? [], ring: few ? null : { step, count: Math.floor((1.2 * c.radius) / step + 1e-6) }, few, letters: design.letters, measure });
+    const made = layNames({ scale, turn: way, radius: c.radius, size: k, signs, powers, grounds: c.grounds, arms: few ? [] : c.arms.flatMap((a) => (a.path && a.path.length > 2 ? [{ name: a.name, path: a.path }] : [])), lanes: this.lanesKept?.points ?? [], ring: few ? null : { step, count: design.rings.to ? Math.ceil((design.rings.to * c.radius) / step - 1e-6) - 1 : Math.floor((1.2 * c.radius) / step + 1e-6) }, taken: few ? undefined : design.taken?.({ scale, turn: way, size: k, radius: c.radius }), few, letters: design.letters, measure });
     this.laid.set(key, made); if (this.laid.size > 24) this.laid.delete(this.laid.keys().next().value!); return made;
   }
 
@@ -165,13 +181,13 @@ export class GalaxyMapPainter {
   }
 
   private rings(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, design: MapDesign, radius: number, S: number, turn: number, [mx, my]: [number, number], [W, H]: [number, number], k: number): void {
-    const step = ringStep(S, k), last = 1.2 * radius, l = design.rings, far = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(x - mx, y - my))), near = Math.hypot(Math.max(0, mx - W, -mx), Math.max(0, my - H, -my));
+    const l = design.rings, step = ringStep(S, k), last = (l.to ?? 1.2) * radius, far = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(x - mx, y - my))), near = Math.hypot(Math.max(0, mx - W, -mx), Math.max(0, my - H, -my));
     ctx.lineWidth = l.width * k; const coarse = ringStep(S / 2.4, k), fresh = clamp((step * S) / k / 100 - 1, 0, 0.6) / 0.6;
     for (let i = 1; i * step <= last * 1.0001; i++) {
       const r = i * step * S; if (r > far || r < near) continue; const main = Math.abs((i * step) / coarse - Math.round((i * step) / coarse)) < 1e-6;
       ctx.strokeStyle = css(l.colour, main ? l.strong : l.faint + (l.strong - l.faint) * 0.5 * fresh); ctx.beginPath(); ctx.arc(mx, my, r, 0, 2 * Math.PI); ctx.stroke();
     }
-    if (!l.spokes) return; const outer = Math.floor(last / step + 1e-6) * step * S, first = [30, 15, 10, 5, 2, 1].filter((d) => ((d * Math.PI) / 180) * 0.5 * radius * S >= 150 * k).pop() ?? 30;
+    if (!l.spokes) return; const outer = l.to ? last * S : Math.floor(last / step + 1e-6) * step * S, first = [30, 15, 10, 5, 2, 1].filter((d) => ((d * Math.PI) / 180) * 0.5 * radius * S >= 150 * k).pop() ?? 30;
     for (let d = 0; d < 360; d += first) {
       const main = d % 30 === 0, a = (d * Math.PI) / 180 - turn, from = Math.max(main ? step * S * 0.5 : 0, main ? 26 * k : (90 * k) / ((first * Math.PI) / 180)); if (from >= outer) continue;
       ctx.strokeStyle = css(l.colour, l.spokes * (main ? 1 : 0.6)); ctx.beginPath(); ctx.moveTo(mx + from * Math.cos(a), my - from * Math.sin(a)); ctx.lineTo(mx + outer * Math.cos(a), my - outer * Math.sin(a)); ctx.stroke();
@@ -179,7 +195,9 @@ export class GalaxyMapPainter {
   }
 
   private capital(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, design: MapDesign, x: number, y: number, k: number): void {
-    const q = design.capital, r = q.r * k, shape = (s: number): void => { ctx.beginPath(); if (q.form === 'ring') ctx.arc(x, y, s, 0, 2 * Math.PI); else ctx.rect(x - s, y - s, 2 * s, 2 * s); };
+    const q = design.capital, r = q.r * k;
+    if (q.form === 'star') { const eight = (s: number): void => { ctx.beginPath(); starOutline(8, s, 0.44, 0.7).forEach(([a, b], i) => (i ? ctx.lineTo(x + a, y + b) : ctx.moveTo(x + a, y + b))); ctx.closePath(); }; eight(r); ctx.strokeStyle = css(q.fill ?? WHITE, 0.9); ctx.lineWidth = 3.4 * k; ctx.stroke(); ctx.fillStyle = css(q.colour); ctx.fill(); ctx.fillStyle = css(q.fill ?? WHITE); ctx.beginPath(); ctx.arc(x, y, q.dot * k, 0, 2 * Math.PI); ctx.fill(); return; }
+    const shape = (s: number): void => { ctx.beginPath(); if (q.form === 'ring') ctx.arc(x, y, s, 0, 2 * Math.PI); else ctx.rect(x - s, y - s, 2 * s, 2 * s); };
     if (q.glow) { ctx.fillStyle = css(q.colour, q.glow * 0.35); shape(r * 2); ctx.fill(); ctx.fillStyle = css(design.sky, 0.5); shape(r); ctx.fill(); } else { ctx.fillStyle = css(design.paper ? [255, 255, 255] : [0, 0, 0], 0.45); shape(r + 1.6 * k); ctx.fill(); }
     if (q.fill) { ctx.fillStyle = css(q.fill); shape(r); ctx.fill(); } ctx.strokeStyle = css(q.colour); ctx.lineWidth = q.line * k; ctx.lineJoin = 'miter'; shape(r); ctx.stroke(); ctx.lineJoin = 'round';
     ctx.fillStyle = css(q.colour); ctx.beginPath(); ctx.arc(x, y, q.dot * k, 0, 2 * Math.PI); ctx.fill();
@@ -189,5 +207,4 @@ export class GalaxyMapPainter {
     placeMark(ctx as CanvasRenderingContext2D, s.kind ?? '', s.name, x, y, r, css(design.places.colour ?? [255, 255, 255], design.paper ? 1 : 0.9), 0.85 * k, 1, false, design.paper);
   }
 }
-const WHITE: Rgb = [255, 255, 255];
 const powersNamed = (h: ReadonlyMap<number, Holding>): Array<{ id: string; name: string; capital: number }> => powersOf(h).map(({ id, name, capital }) => ({ id, name, capital }));

@@ -21,6 +21,8 @@ export interface NamesAsked {
   /** The rings that have their distance written: from one to the next, how many. */
   ring: { step: number; count: number } | null;
   letters: { power: Lettering & { most: number }; arm: Lettering; ring: Lettering; capital: Lettering; place: Lettering; system: Lettering };
+  /** Where the design writes or draws something itself (pixels from the galaxy's middle, as the map is turned: left, top, right, bottom, and what covering it costs; 1e9: not at all). */
+  taken?: ReadonlyArray<readonly [number, number, number, number, number]>;
   /** A small map: of the powers' names only those that have room in their grounds. */
   few?: boolean;
   /** How wide a text is in a font (pixels). */
@@ -93,6 +95,7 @@ export function layNames(o: NamesAsked): Names {
   // What is there already: every sign (a little dear), the capitals' (not to be covered), the lanes.
   const spots = o.signs.map((s) => px(s.x, s.y));
   o.signs.forEach((s, i) => { const [x, y] = spots[i], r = s.r * k + 1.5; room.put(x - r, y - r, x + r, y + r, s.kind === 'capital' ? 1e9 : s.first ? 4 : s.kind === 'place' ? 0.6 : 0.35); });
+  for (const [l, t, r, b, cost] of o.taken ?? []) room.put(l, t, r, b, cost);
   const ways = new Room(); for (const l of o.lanes) for (let i = 2; i + 1 < l.length; i += 2) {
     const [ax, ay] = px(l[i - 2], l[i - 1]), [bx, by] = px(l[i], l[i + 1]), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 14));
     for (let q = 0; q <= n; q++) { const x = ax + ((bx - ax) * q) / n, y = ay + ((by - ay) * q) / n; if (q < n) room.put(x - 2, y - 2, x + 2, y + 2, 0.22); ways.put(x - 6, y - 6, x + 6, y + 6, 1); }
