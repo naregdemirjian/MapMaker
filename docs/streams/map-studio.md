@@ -182,6 +182,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   - An island sculpted into the sea of a *simulated* planet was sea-blue in the look from space: mended (D4036), on the user's word.
   - **Not built, for the user to ask for**: the same tool on maps of the real Earth (the lights of an invented history there);
     a whole country lit at a click.
+- 29 December 2026: **invented land built from the real Earth: judged a good idea, planned, nothing built (D4037).** The
+  plan as the user got it: `docs/research/map-studio/land-by-example/PLAN.pdf` (12 pages); its trials, numbers and kit: the
+  `README.md` beside it. Rough trials outside the app back it: a continent rebuilt from country-sized pieces of other continents
+  got back 89 % of its coast length; the Alps came back sharp only when the builder was told the kind of land (the labels).
+  **Waits for the user**: a yes to step 1 (the proof in the app: one planet, country and landscape layers, a first small
+  library, in the real terrain view at the user's map size; the gate).
+  **The steps, each a sub-session, one at a time** (`docs/STREAMS.md`, "Sub-sessions" and "Effort"): 1 the proof in the app,
+  2 the reference library, 3 the reader (kinds of land; ranges along plate lines), 4 the builder for whole planets, 5 water,
+  6 close in, 7 the user's tools, 8 the big test. **Named beforehand for `max` on the most able model: steps 1 and 4** (the look
+  that all else stands on); 3 and 5 `xhigh`; 2, 6, 7, 8 `high`. On the second model every step runs at `max`. Until 31 December
+  08:00 UTC a sub-session names the second model outright (the parent runs on the most able one and must not hand it down).
 
 ## What the user asked for
 
@@ -211,6 +222,19 @@ In the user's words, added to as they give the tasks.
   globe view. So you need to work on it with globe view aswell. Make sure it looks absolutely beautiful. [...] this is very much
   just a very small feature, and it shouldn't be prioritised in terms of when the user is making their maps. But it is infact
   something that the user can easily access if they didn't even know they can add city lights to their map."
+- 29 December 2026 (whole in `docs/research/map-studio/land-by-example/REQUEST.md`; `PLAN.pdf` there answers it): "I have a bold idea on how we can make the appearance of
+  invented maps look impecable [...] the top goal and mission for the invented maps is for the aesthetic, appearance, the quality
+  of the lands, and to look just like earth's terrain map that we have currently. [...] making a big database of references from
+  the earth terrain map, each labelled by the conditions that made them exist, a bunch of ifs, and the surroundings [...] By
+  conditions I don't mean scientific conditions of plate tectonics and stuff necessarily, but conditions of how things appear.
+  [...] hundreds, maybe even thousands of photographs of different areas on earth [...] individual mountains, and coastlines
+  [...] the entire invented planet map will most likely need to be processed [...] chunk by chunk [...] And it all needs to
+  blend together into one map perfectly. And not just small chunk by chunk and that's it. But layers to the chunks [...] the
+  larger ones, country like chunks, to mend them all together, to make sure they align with the foundation [...] Don't build
+  anything yet. Think if this is a good idea. Truly think of everything. If it is a good idea, make a simple pdf of the entire
+  idea of the system, how we will build it, every component of it. [...] The number one goal is to make the terrain map of
+  invented planets to look just as good as the terrain map of earth that we have. I am not limiting you just to the terrain map
+  as well, if this project needs stuff from other parts of the software, like the actual map studio as well, then so be it."
 
 So the area is the Map Studio and the making of a map's ground itself: heights, sculpting, rivers, seas, the planet
 maker, whatever map it is for. **The terrain view comes first; the satellite view is not worked on** (the user, 22
@@ -286,5 +310,10 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   must take hundredths of a second a picture (a table) or go to the workers. `kit/page-held.e2e.ts` shows what holds the page.
 - **A test that fails by the clock** (22 December): `test/planet-tectonics.test.ts`, "fast enough for a preview", misses its
   mark now and then when the whole suite runs on a cloud session's four cores; it passes alone. Not mended.
+- **Land from the real Earth, the trials' tools** (D4037): `docs/research/map-studio/land-by-example/kit/` (the `README.md` one
+  folder up): a planet's kept land as a square of heights (`planet-heights.mts`), the app's Earth as plain numbers, real regions
+  from the Terrain Tiles, the trial's builder (`dress.py`), a water test (`rivers.py`). A trial picture is drawn by a stand-in for
+  the terrain view (`shade.py`): say so on every one shown, the user once took first samples for the final look. Close in, a
+  planet's mountains in the app are one feathery pattern (the close-up levels); its ranges on planet 11 reach 8 km.
 - **The standing-wishes page (`CLAUDE.md`) is at its word limit**: the wish "the satellite view is not worked on" is
   on this page only, until the control room puts it there.

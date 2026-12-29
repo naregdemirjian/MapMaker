@@ -3,6 +3,45 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4037. Invented land built from the real Earth: judged a good idea, planned, nothing built (29 December 2026)
+
+**Why.** The user, 29 December: "a big database of references from the earth terrain map, each labelled by the conditions that made
+them exist, a bunch of ifs [...] hundreds, maybe even thousands [...] made chunk by chunk [...] layers to the chunks [...] Don't
+build anything yet. Think if this is a good idea. [...] make a simple pdf of the entire idea of the system". The aim, in their words:
+"to make the terrain map of invented planets to look just as good as the terrain map of earth that we have".
+
+**The answer: yes**, on the evidence of rough trials outside the app (`docs/research/map-studio/land-by-example/`; `PLAN.pdf` is what
+the user got, `README.md` has the numbers and the kit). November's borrowing (`docs/PLANET_DETAIL_RESEARCH.md` §10.4) failed at the
+large sizes with 8 × 8-cell patches, averaged where they met, from 24 regions. Whole large blocks chosen once, cut in along the
+cheapest line and taken from the whole Earth do not fail there.
+
+**Measured** (the Earth as its own test: a region smoothed to what a planet knows, rebuilt from pieces of elsewhere, compared with
+the truth):
+- Country layer (blocks of 640 km under a handover of some 300 km, cells of 10 km, the app's own shipped Earth, nothing from within
+  5,000 km): Europe got back 68,070 km of 76,310 km of coast (smoothed: 30,730) and 64 of 75 islands, in 2 s.
+- Landscape layer (blocks of 160 km under a handover of some 80 km, cells of 1 km, 50 regions): by shape alone the Alps came back
+  soft (steepest tenth of slopes 4.1° against the true 14.6°); told how rough each place is, sharp (10.0°). **So the broad shape
+  does not say what kind of land a place is: the user's labels are the core, shown.**
+- Planet 11 (High): continents got real bays and islands; a range's steepest tenth went from 9.4° to 15.2°. Its ranges are like
+  Tibet, to 8 km high, so the pieces came from the Himalaya and the Tien Shan first: a planet's broad shape must become more
+  Earth-like too (ranges along the plate lines): planned, not tried.
+- Water: 6.5 to 10.2 % of rebuilt land lay in hollows over 10 m (the real Alps' raw heights 7.1 %, the planet today 1.1 %); a plain
+  by the sea broke into pools. The hard part.
+
+**The plan** (the PDF): six parts (the reference library with labels measured by the software, the reader that draws a map of
+kinds of land, the builder in layers, the water check, the user's tools in the Map Studio, the judge), three layers under the
+planet's own shape (country about 600 km, landscape about 150 km, close about 20 km on demand), eight steps: 1 the proof in the
+app (the gate), 2 the library, 3 the reader, 4 the builder for whole planets, 5 water, 6 close in, 7 the tools, 8 the big test.
+
+**What it changes of the standing wishes**, knowingly, by the user's own idea: small shapes are borrowed from the Earth, not caused
+by the planet's history (against "no shape without a cause in the planet's history"). In D194's sense nothing made up comes in:
+every shape is a real one. A simulated planet keeps "land by the model" as a choice; kept planets and maps stay as they are (a new
+version of the relief, to be claimed in `docs/streams/CLAIMS.md` when it is built).
+
+**Tried in the trials and not kept**: heights split as square roots (fewer islands, smoother coasts); a sharp kind of land everywhere
+(lowlands break into pools). **Not done**: anything in the app; rivers made to fit; the close layer; the sea floor's own look;
+sizes and speed in the app (the trial code: a continent in 3 s, 1,240 km at 1 km in 9 s). **Waits for the user**: a yes to step 1.
+
 ### D4036. Land sculpted out of a simulated planet's sea has the colours of its climate (28 December 2026)
 
 **Why.** Met while looking at the city lights, mended on the user's word ("yeah ok go ahead"): an island sculpted far from any shore
