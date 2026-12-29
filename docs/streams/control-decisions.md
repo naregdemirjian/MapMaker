@@ -397,3 +397,9 @@ show them. The Mac app of D12013 has not got D3035's. The next installer comes o
 Asked of Galaxy by the user ("build the mac") and made there: run 52287802328 of `66e0087c` (galaxies to D3039, globe with the city lights to
 D4035), green (seen here), installer artifact 18047502360, kept to 27 January. By Galaxy's report its 60 pictures were looked at and
 2,930 tests pass on that code. Not tried: the user's own Mac. No Windows app was asked for: D12014's still has the fault of D3035.
+
+### D12016. 2D galaxy maps: whose files (29 December 2026)
+
+Galaxy's plan (D3040, `docs/research/galaxy-map-2d/`, on `claude/galaxy`) waits for the user's choice of designs. When it is built it borrows
+the star maps' border engine (`generateBorders`), whose limits are in light-years: area 6's file. Galaxy may add an optional scale there, with
+nothing passed giving the same borders as today (a test), and says so on the star maps' page; no session of area 6 is at work.
