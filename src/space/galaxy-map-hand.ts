@@ -41,6 +41,9 @@ export function handOf(steps: ReadonlyArray<{ ground: GroundIntent }>): Hand | u
   // (what is taken away before anything is drawn takes nothing)
   while (layers.length && !layers[0].who && !layers[0].clear) layers.shift(); return layers.length || lines.length ? { layers, lines } : undefined;
 }
+/** By what two are the same (each worked out once: a hand is never changed, only made anew). */
+const keys = new WeakMap<Hand, string>();
+export function handKey(h: Hand): string { let k = keys.get(h); if (k === undefined) keys.set(h, k = JSON.stringify(h)); return k; }
 
 // ---- what lies where
 

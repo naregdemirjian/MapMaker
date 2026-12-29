@@ -185,7 +185,7 @@ export class GalaxyMapView {
   private plain(ctx: CanvasRenderingContext2D, view: SpaceView, m: MapSeen, g: MapGrounds | null, there: boolean): void {
     const at = (x: number, y: number): [number, number] => { const p = view.project([x, y, 0])!; return [p[0], p[1]]; }, pic = m.design.paper || there ? null : galaxyImageNow(m.galaxy);
     if (pic) { const [x, y] = at(0, 0), h = pic.extent * view.scale; ctx.save(); ctx.globalAlpha = m.design.own ? 1 : 0.7; ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y); ctx.rotate((view.camera.rotation * Math.PI) / 180); ctx.drawImage(pic.levels[0].image, -h, -h, 2 * h, 2 * h); ctx.restore(); }
-    if (!g) return; const colours = new Map([...m.content.holdings.values()].map((h) => [h.owner, h.color]));
+    if (!g) return; const colours = new Map([...[...(m.content.named ?? [])].map(([id, n]) => [id, n.colour] as const), ...[...m.content.holdings.values()].map((h) => [h.owner, h.color] as const)]);
     for (const t of g.grounds) {
       const c = colours.get(t.id); if (!c) continue; ctx.beginPath(); for (const r of t.rings) { for (let i = 0; i + 1 < r.length; i += 2) { const [x, y] = at(r[i] * g.unit, r[i + 1] * g.unit); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.closePath(); }
       ctx.fillStyle = c; ctx.globalAlpha = 0.18; ctx.fill('evenodd'); ctx.globalAlpha = 0.9; ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = 1;

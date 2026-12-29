@@ -9,6 +9,7 @@ import type { MapGrounds } from './galaxy-map-borders.ts';
 import { type FlatGalaxy, softPath } from './galaxy-map-flat.ts';
 import { blend, type MapDesign, type Marked, type Rgb, WHITE, type Written } from './galaxy-map-design.ts';
 import type { LayerName } from './galaxy-map-layers.ts';
+import type { Hand } from './galaxy-map-hand.ts';
 import { barred, type Between, lainOn, placesOn, type Way, wayOf, wordsOn } from './galaxy-map-lines.ts';
 import { type MapState, namesAt, type NamesSeen } from './galaxy-map-motion.ts';
 import { fontOf, layNames, type Names, type Sign } from './galaxy-map-names.ts';
@@ -24,26 +25,29 @@ export interface MapContent {
   radius: number; stars: readonly Star[]; arms: ReadonlyArray<{ name: string; path?: ReadonlyArray<readonly number[]> }>;
   /** Whose each system is (an occupied one its owner's: its ground is); what each is beside "held", and the powers named in that (system-standing.ts). */
   holdings: ReadonlyMap<number, Holding>; stands?: ReadonlyMap<number, Held>; named?: ReadonlyMap<string, { name: string; colour: string }>; lanes: readonly MapLane[]; grounds: MapGrounds | null;
+  /** (D3058) What is drawn by hand: whoever has ground so is a power of the map, if they hold no system. */
+  hand?: Hand;
   /** (D3056) Of what `grounds` were made (none: of what is told above; other than that while the date's own are being made): the names and the capitals are theirs. And where the borders are on their way to them: as they are now, which they come from, and of what those were made. */
-  of?: Pick<MapContent, 'holdings' | 'stands'>; way?: { state: MapState; from: MapGrounds | null; of?: Pick<MapContent, 'holdings' | 'stands'> };
+  of?: Pick<MapContent, 'holdings' | 'stands' | 'hand'>; way?: { state: MapState; from: MapGrounds | null; of?: Pick<MapContent, 'holdings' | 'stands' | 'hand'> };
   /** The map's name and the date it is seen at, for a sheet's title; what the galaxy has of its own, for its key. */
   title: string; date: string; has?: readonly LayerName[] | null;
   /** The galaxy's flat shapes, for a design that draws it by them (null: not there yet); lays the powers' grounds over them, as the card draws them (none: it cannot). */
   flat?: FlatGalaxy | null; lay?(): void;
 }
-/** `held`: how many systems it holds now, those it occupies too, and not those of its own that another does. */
+/** `held`: how many systems it holds now, those it occupies too, and not those of its own that another does; `capital`: -1: it has ground by hand alone. */
 export interface MapPower { id: string; name: string; colour: Rgb; held: number; capital: number }
 /** What is chosen; how large all signs and letters are (1: as on a screen); `few`: a small map, with the powers' and the capitals' names alone, as far as they have room, and no sheet; `bare`: not even those; `free`: what a sheet keeps free at its foot. */
 export interface MapDrawn { selected: number | null; size?: number; few?: boolean; bare?: boolean; free?: SheetBox['free'] }
 
-/** The powers that hold anything, the greatest first; the capital: the system each has held longest (of several from one date, the first it was given). */
-export function powersOf(holdings: ReadonlyMap<number, Holding>, stands?: ReadonlyMap<number, Held>): MapPower[] {
+/** The powers that hold anything, the greatest first; the capital: the system each has held longest (of several from one date, the first it was given). After them those that have ground by hand alone (`named`: their names). */
+export function powersOf(holdings: ReadonlyMap<number, Holding>, stands?: ReadonlyMap<number, Held>, hand?: Hand, known?: MapContent['named']): MapPower[] {
   const all = new Map<string, MapPower & { since: number }>();
   for (const [star, h] of holdings) {
     if (!h.owner) continue; const since = h.since ? h.since.day + h.since.ms / 864e5 : -Infinity, p = all.get(h.owner);
     if (!p) all.set(h.owner, { id: h.owner, name: h.name, colour: hexRgb(h.color), held: 1, capital: star, since }); else { p.held++; if (since < p.since) { p.since = since; p.capital = star; } }
   }
   const sorted = [...all.values()].sort((a, b) => b.held - a.held || (a.id < b.id ? -1 : 1)).map(({ since: _, ...p }) => p);
+  if (hand) for (const id of [...new Set(hand.layers.map((l) => l.who))].sort()) { const n = all.has(id) ? undefined : known?.get(id); if (n) sorted.push({ id, name: n.name, colour: hexRgb(n.colour), held: 0, capital: -1 }); }
   for (const h of stands?.values() ?? []) if (h.standing?.kind === 'occupied') { const by = all.get(h.entity), of = all.get(h.standing.other); for (const p of sorted) { if (p.id === by?.id) p.held++; if (p.id === of?.id) p.held--; } } return sorted;
 }
 /** The powers that have no ground on a map, but occupy or claim some, or systems lean to them: with how many they hold now, the greatest first. */
@@ -153,7 +157,7 @@ export class GalaxyMapPainter {
     const nearer = Math.log2((S * c.radius) / (0.46 * 1118 * k)), grow = 1 + 0.2 * clamp(nearer, 0, 5);
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     // (the borders seen, whatever date's they are, and whose the systems were that they were made for)
-    const made = c.of ?? c, shown = c.way?.state ?? c.grounds, powers = this.lastPowers = powersOf(made.holdings, made.stands), byId = new Map(powers.map((p) => [p.id, p])), capitals = new Set(powers.map((p) => p.capital)), colourOf = (id: string): Rgb => byId.get(id)?.colour ?? rgb(c.named?.get(id)?.colour ?? '#888888');
+    const made = c.of ?? c, shown = c.way?.state ?? c.grounds, powers = this.lastPowers = powersOf(made.holdings, made.stands, made.hand, c.named), byId = new Map(powers.map((p) => [p.id, p])), capitals = new Set(powers.map((p) => p.capital)), colourOf = (id: string): Rgb => byId.get(id)?.colour ?? rgb(c.named?.get(id)?.colour ?? '#888888');
 
     const marked: Marked = { ctx, scale: S, turn, middle: [mx, my], width: W, height: H, size: k, radius: c.radius, powers: c.way ? [...powers, ...c.way.state.grounds.flatMap(({ id }) => (byId.has(id) ? [] : [{ id, colour: colourOf(id) }]))] : powers, few: !!o.few, border: (id) => { const b = shown && borderOf(shown, id); if (!b) return null; const p = new Path2D(); p.addPath(b, new DOMMatrix([S * cos, S * sin, S * sin, -S * cos, mx, my])); return p; }, ground: (id) => shown && borderOf(shown, id), lay: c.lay };
     design.flat?.(marked, c.flat ?? null); this.rings(ctx, design, c.radius, S, turn, [mx, my], [W, H], k); design.marks?.(marked);
@@ -174,7 +178,7 @@ export class GalaxyMapPainter {
     const signsOf = (all: typeof order): Sign[] => all.map(([r, , s]) => ({ id: s.id, name: s.name, kind: r === 0 ? 'capital' : r === 1 ? 'place' : 'system', x: s.x, y: s.y, r: r === 0 ? design.capital.r * sized : r === 1 ? design.places.r * sized : r === 2 && kind ? (ends.has(s.id) ? kind.end : kind.stop) * wideOf(grow) : (design.dots.r * grow * (r === 2 ? 1.5 : 1)), stop: r === 2, end: r === 2 && ends.has(s.id), first: s.kind === 'our star' || s.kind === 'home system' }));
     // (a very small map has neither the capitals' names nor the other systems: they would be dust on it)
     const tiny = !!o.few && Math.min(W, H) < 360, few = o.few ? (tiny ? 'tiny' : 'few') : '', named = (signs: Sign[]): Sign[] => (o.few ? signs.filter((s) => s.kind === 'capital').map((s) => (tiny ? { ...s, name: '' } : s)) : signs), lay = (grounds: MapGrounds | null, all: typeof order, who: readonly MapPower[], late?: boolean): Names => this.names(ctx, design, { ...c, grounds }, () => named(signsOf(all)), who, S, turn, k, `${who.map((p) => p.capital).join()}|${laneKey}`, few, late);
-    const now: Names = o.bare ? { scale: S, turn, bent: [], beside: [], rings: [], out: new Set() } : lay(c.grounds, order, powers), before = (from: NonNullable<MapContent['way']>): Names => { const was = from.of ?? { holdings: NOBODY }, who = powersOf(was.holdings, was.stands); return lay(from.from, ordered(ranks(new Set(who.map((p) => p.capital)), was.holdings)), who, true); };
+    const now: Names = o.bare ? { scale: S, turn, bent: [], beside: [], rings: [], out: new Set() } : lay(c.grounds, order, powers), before = (from: NonNullable<MapContent['way']>): Names => { const was = from.of ?? { holdings: NOBODY }, who = powersOf(was.holdings, was.stands, was.hand, c.named); return lay(from.from, ordered(ranks(new Set(who.map((p) => p.capital)), was.holdings)), who, true); };
     const names: NamesSeen = c.way && !o.bare ? namesAt(before(c.way), now, c.way.state.at) : now;
     const said = new Map(names.beside.map((n) => [n.id, n]));
 
