@@ -169,6 +169,8 @@ export class GalaxyMapView {
       if (Math.max(Math.abs(dx), Math.abs(dy)) > (BAND - 2) * ROUGH) p = null; else if (dx || dy) p = plates.shift(dx, dy, (to, at, box) => this.strip(g, to, at, box, asked, fields, need));
     }
     const as = (): boolean => p?.fine === 1 && off < 0.05; if (still && !as()) { p = plates.keep(of, w, 1, (x) => x.drawImage(g.draw(w, { ...asked, rests: true }, fields), 0, 0), all); off = 0; }
+    // (a card looks slower than it is where it was asleep or busy, D3062: now and then a frame is drawn as it is, to see)
+    else if (!still && g.tries(asked.paint, asked.galaxy)) p = plates.keep(of, w, 0.99, (x) => x.drawImage(g.draw(w, asked, fields), 0, 0), all);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const share = need > FRAME_MS ? Math.max(ROUGHEST, Math.sqrt(FRAME_MS / need)) : 1;
     if (p) ctx.drawImage(p.on, 0, 0); else if (!plates.lay(ctx, of, w, share)) { const rw = Math.round(W * share), rough = g.draw({ ...w, width: rw, height: Math.round(H * share), ly: (w.ly * W) / rw, size: (w.size * rw) / W }, asked, fields); ctx.drawImage(rough, 0, 0, W, H); if (was?.of !== of || was.fine <= share) plates.keep(of, w, share, (x) => x.drawImage(rough, 0, 0, W, H)); }
     ctx.restore(); if (!as()) return rest;

@@ -48,7 +48,7 @@ The closing run is under way.
 
 **Names.** With ground far from its systems a power's name went out there at the first stroke, since nothing is in its way on empty ground: it now stays by its systems unless there is less than half the room for it. And one that finds no room inside ground that lies in several pieces stands beside the largest piece; before, beside the box round them all, near none of them (the one thing that can look otherwise on a map of before).
 
-**Found by looking, and mended.** On a sharp screen, or with the view's setting "Fastest", the outline of what was picked was drawn at the wrong size and place. Held by the browser test now.
+**Found by looking, and mended.** On a sharp screen, or with the view's setting "Fastest", the outline of what was picked was drawn at the wrong size and place. And the sheet for drawing by hand lay over every galaxy's map, empty: without a graphics card it cost each picture of a drag 3 ms (the Relief at 52,000 light-years: 30 pictures a second against 34). It is there only while something is on it. Both are held by the browser test now.
 
 **Falls short.** On the Relief a red or yellow power's ground painted over the sea is dark: the design multiplies its colour there, as it always did. Left, because a map with nothing drawn must stay the same; it can be settled with the designs' settings (G6).
 
@@ -66,7 +66,7 @@ The closing run is under way.
 
 ## D3058 (30 December 2026): what is drawn by hand on a galaxy's 2D map, kept by its date, and what the borders make of it (G3b)
 
-**Kept** (`galaxy-map-hand.ts`) as a dated change of its own kind, as who holds a system is: there from the map's date on, or by the event that is being recorded, until it is ended; one step of Undo; told in the lists of changes; copied with its map, gone with its power. **No new format number.** A project of before the step opens the same: its map in all eight designs, whole and at 52,000 light-years across, is the same to the byte.
+**Kept** (`galaxy-map-hand.ts`) as a dated change of its own kind, as who holds a system is: there from the map's date on, or by the event that is being recorded, until it is ended; one step of Undo; told in the lists of changes; copied with its map, gone with its power. **No new format number.** A project of before the step opens the same: its map in all eight designs, whole and at 52,000 light-years across, is the same to the byte. Held by a test on a project that version made (`test/galaxy-map-before.test.ts`): its borders and every word of all eight designs, at three dates.
 
 **What the borders make of it** (`galaxy-map-laid.ts`, beside the page, after the star maps' engine):
 

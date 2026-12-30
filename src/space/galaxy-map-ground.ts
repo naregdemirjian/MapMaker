@@ -3,6 +3,7 @@
 // it is seen, from smooth curves through the cells: so it is sharp at any nearness, and in a picture of any size. How the
 // map's view keeps it at speed: galaxy-map-view.ts.
 import { LAYERS, type MapLayers } from './galaxy-map-layers.ts';
+import { CardPace } from './galaxy-map-pace.ts';
 import type { PartKind } from './galaxy-map-parts.ts';
 
 /** The window a map is seen through: `width` by `height` pixels, `at` (light-years) in its middle, `ly` light-years a pixel, turned by `turn` (radians, as the camera's); how many of its pixels one of a design's is, in which its lines are measured (`size`: 1 as on a plain screen, 2 on a sharp one). `sheet`: how the sheet is turned, where the window is drawn turned against it. */
@@ -151,7 +152,7 @@ export class MapGround {
   /** Programs being made beside the page, by what they are made of. */
   private begun = new Map<string, Begun>(); private beside: { COMPLETION_STATUS_KHR: number } | null;
   /** What the canvas shows, so that the same is not drawn again; how long a million pixels of a paint take here, without the galaxy and with it (ms, the last few). */
-  private shows: { base: readonly unknown[]; all: readonly unknown[]; at: readonly unknown[]; on: OffscreenCanvas } | null = null; private copy: OffscreenCanvasRenderingContext2D | null = null; private paces = new WeakMap<GroundPaint, ReadonlyArray<{ n: number; took: number[] }>>();
+  private shows: { base: readonly unknown[]; all: readonly unknown[]; at: readonly unknown[]; on: OffscreenCanvas } | null = null; private copy: OffscreenCanvasRenderingContext2D | null = null; private paces = new WeakMap<GroundPaint, readonly [CardPace, CardPace]>();
   /** `gone`: told when the card lets go of everything (another is to be made then). */
   constructor(gone?: () => void) {
     this.canvas = new OffscreenCanvas(16, 16);
@@ -249,7 +250,9 @@ export class MapGround {
   }
 
   /** How long a million pixels of a paint take here, with the galaxy or without it (ms; null: not known yet). */
-  pace(paint: GroundPaint, galaxy: boolean): number | null { const p = this.paces.get(paint)?.[galaxy ? 1 : 0]; return p?.took.length ? Math.min(...p.took) : null; }
+  pace(paint: GroundPaint, galaxy: boolean): number | null { return this.paces.get(paint)?.[galaxy ? 1 : 0].ms ?? null; }
+  /** Whether a frame of a movement in which such a ground goes as a picture is to be drawn as it is, to see how long that takes now. */
+  tries(paint: GroundPaint, galaxy: boolean): boolean { return this.paces.get(paint)?.[galaxy ? 1 : 0].again() ?? false; }
   /** Draws the ground for a window (`part`: only this box of it, for a picture made in pieces: its lower left corner and size, pixels from the lower left; `room`: the canvas is so large, the box in its lower left corner, for many small ones one after the other: another measure each time costs more than they do). What is returned is its own canvas, good until the next. (D3056) While borders move over a map that rests, the galaxy and all on it that stands still are drawn once, and then no more than what looks otherwise. */
   draw(w: MapWindow, o: GroundAsked, powers: readonly PowerField[], part?: readonly [number, number, number, number], room?: readonly [number, number]): OffscreenCanvas {
     const gl = this.gl, [ox, oy, pw, ph] = part ?? [0, 0, w.width, w.height], c = this.canvas, [cw, ch] = room ?? [pw, ph], { paint, moved } = o, was = this.shows, told = (l: readonly PowerField[]): unknown[] => l.flatMap((p) => [p.inside, ...p.colour, ...(p.part?.other ?? [])]), alike = (a?: readonly unknown[], b?: readonly unknown[]): boolean => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
@@ -261,8 +264,8 @@ export class MapGround {
     // (borders on their way over a map that rests: the galaxy, and it with all that stands still, are kept. What lies over or beside the grounds is drawn after them, as ever)
     const goes = !part && !room && there && powers.some((p) => p.stamp !== undefined) ? powers.filter((p) => p.stamp !== undefined || p.part?.stamp !== undefined || (!!p.part && (moved ?? [full]).some((b) => meet(laid(p), b)))) : [], stands = goes.length ? powers.filter((p) => !goes.includes(p)) : powers, under = goes.length ? [...base, ...told(stands)] : null; if (!o.aside) { this.keep(this.bare, base); if (under) this.keep(this.under, under); }
     const boxes = moved && goes.length && drawn && this.under.key ? moved : [full], apart = boxes[0] !== full;
-    // (the first two of a kind are timed, and now and then two more: read back, or the card would only have been asked)
-    let known = this.paces.get(paint); if (!known) this.paces.set(paint, known = [{ n: 0, took: [] }, { n: 0, took: [] }]); const kind = known[o.galaxy ? 1 : 0], timed = !goes.length && !this.bare.key && pw * ph > 2e5 && kind.n++ % 24 < 2, from = performance.now();
+    // (some are timed: read back, or the card would only have been asked)
+    let known = this.paces.get(paint); if (!known) this.paces.set(paint, known = [new CardPace(this.soft), new CardPace(this.soft)]); const kind = known[o.galaxy ? 1 : 0], from = performance.now(), timed = !goes.length && !this.bare.key && kind.times(pw * ph, from);
     const window = (g: Prog): void => { gl.useProgram(g.p); this.set(g, 'uSize', [w.width, w.height]); this.set(g, 'uAt', w.at); this.set(g, 'uTurn', [cos, sin]); this.set(g, 'uSheet', [Math.cos(sheet), Math.sin(sheet)]); this.set(g, 'uLy', w.ly); this.set(g, 'uOne', w.size); this.set(g, 'uOff', [ox, oy]); };
     /** Lays powers' grounds, and then what is drawn over them, in a box of the picture. */
     const lay = (l: readonly PowerField[], box: Box): void => {
@@ -291,7 +294,7 @@ export class MapGround {
       lay(stands, full); if (under) this.take(this.under, under, pw, ph);
     }
     if (goes.length) { gl.enable(gl.SCISSOR_TEST); for (const b of boxes) { gl.scissor(b[0], b[1], b[2] - b[0], b[3] - b[1]); if (apart) this.again(this.under, b); lay(goes, b); } gl.disable(gl.SCISSOR_TEST); if (this.soft) return (this.shows.on = this.fetch(apart && was!.on !== c ? boxes : null)); }
-    if (timed) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, ONE); kind.took = [...kind.took, ((performance.now() - from) * 1e6) / (pw * ph)].slice(-3); }
+    if (timed) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, ONE); kind.tells(pw * ph, performance.now() - from); }
     return c;
   }
   /** A kept picture of the canvas is let go of when it is not of this. */
