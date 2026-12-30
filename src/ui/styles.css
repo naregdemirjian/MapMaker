@@ -1565,8 +1565,8 @@ p.small { font-size: 11px; }
 /* (D3041) The designs of a galaxy's 2D map, each a small picture of it. */
 :is([data-testid=map-design], [data-testid=map-borders-open], [data-testid=map-sectors-open]) svg { margin-left: 4px; vertical-align: -2px; }
 .ground-over { position: absolute; left: 0; top: 0; pointer-events: none; }
-.ground-panel > label.inline { margin: 6px 12px 2px 0; }
-.map-borders label.check { justify-content: flex-start; margin: 6px 0 2px; }
+.ground-panel > label.inline { margin: 8px 12px 2px 0; }
+.map-borders label.check { justify-content: flex-start; margin: 8px 0 2px; }
 /* (D3053) How its borders are shaped. */
 .map-borders .slider-value { min-width: 60px; }
 .map-borders-panel { width: 340px; max-height: min(560px, calc(100vh - 190px)); overflow-y: auto; }

@@ -277,7 +277,7 @@ let blank = true;
 /** Everything of the hand, where it is now. */
 function paint(): void {
   const m = now, c = over; if (!c || !m) return; const { view: v, dpr } = m, W = Math.round(v.width * dpr), H = Math.round(v.height * dpr); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; blank = true; }
-  const x = c.getContext('2d')!; if (!blank) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); blank = true; }
+  const x = c.getContext('2d')!; x.setTransform(1, 0, 0, 1, 0, 0); if (!blank) { x.clearRect(0, 0, W, H); blank = true; }
   const under_ = lying(m, W, H); if (under_) { x.drawImage(under_, 0, 0); blank = false; } const tool = toolInHand(), fillOf = (g: Give): string => (g.who ? colourOf(g.who) : TAKEN);
   const pieces: Array<{ parts: GroundPart[]; give: Give }> = []; if (waiting && 'parts' in waiting) pieces.push(waiting);
   if (work?.kind === 'stroke') pieces.push({ parts: [{ p: work.p.slice(), r: work.r }], give: work.give }); else if (work?.kind === 'cells') pieces.push({ parts: [{ cells: work.cells.slice(), of: gridOnly(m.sectors!) }], give: work.give });
