@@ -297,4 +297,5 @@ function paint(): void {
     else { const r = (brush * m.reach * v.scale) / 2; x.beginPath(); x.arc(pointer[0], pointer[1], Math.max(1.5, r), 0, 2 * Math.PI); x.strokeStyle = halo; x.lineWidth = 3.5; x.stroke(); x.strokeStyle = line; x.lineWidth = 1.5; x.stroke(); }
     blank = false;
   }
+  const shows = blank ? 'hidden' : ''; if (c.style.visibility !== shows) c.style.visibility = shows;          // (an empty sheet is not shown: the browser would lay it over each picture of a map that moves)
 }
