@@ -35,8 +35,17 @@ test('a drawing that waited for something else the card was at tells little: the
   const p = new CardPace(false); for (const ms of [40, 6, 40]) p.tells(PIXELS, ms); const best = p.ms!; assert.ok(Math.abs(best - 6e6 / PIXELS) < 1e-9); for (let i = 0; i < 4; i++) p.tells(PIXELS, 50); assert.equal(p.ms, best); p.tells(PIXELS, 50); assert.ok(p.ms! > 18, 'six in a row: it has become slow');
 });
 
-test('a card that is slow: known after six frames, tried again a few times and then no more', () => {
-  const s = screen(false, () => 30), one = s.moved(2000); assert.deepEqual(one.slice(0, 8), [true, true, true, true, true, true, false, false]); assert.equal(sum(one), 6 + 8); assert.equal(one.lastIndexOf(true) < 200, true); s.rest(4000); assert.equal(sum(s.moved(1000)), 0);
+test('a card that is slow: known after six frames, tried again ever more seldom, two frames each time', () => {
+  const s = screen(false, () => 30), one = s.moved(2000), at = one.flatMap((w, i) => (w && i >= 6 ? [i] : [])); assert.deepEqual(one.slice(0, 8), [true, true, true, true, true, true, false, false]);
+  assert.equal(at.length, 8, `${at.join()}`); for (let k = 0; k < 8; k += 2) assert.equal(at[k + 1], at[k] + 1); assert.ok(at[2] - at[0] < at[4] - at[2] && at[4] - at[2] < at[6] - at[4]); s.rest(4000); assert.ok(sum(s.moved(1000)) <= 2);
+});
+
+test('a card that is busy for a long time after a map is opened is not held for slow for good', () => {
+  const s = screen(false, (_, now) => (now < 12000 ? 40 : 3)); s.moved(300); assert.ok(s.pace.ms! > 30); for (let k = 0; k < 4 && s.pace.ms! > 30; k++) { s.rest(3000); s.moved(200); } assert.ok(s.pace.ms! < 4); s.rest(3000); assert.equal(sum(s.moved(150)), 150);
+});
+
+test('a frame that was to be tried and was not timed is not tried for ever', () => {
+  const p = new CardPace(false); for (let i = 0; i < 3; i++) p.tells(PIXELS, 80); let n = 0; for (let i = 0; i < 1000; i++) n += Number(p.again()); assert.equal(n, 8);
 });
 
 test('without a card: the first two drawings tell, then two of every 24, as before; none is tried', () => {
