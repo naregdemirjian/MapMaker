@@ -3,6 +3,82 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3062 (30 December 2026): how fast a galaxy's 2D map moves on a real graphics card (G3b)
+
+**Why.** In three steps the 2D map's speed was only ever measured without a graphics card (D3051).
+
+**How.** A run of its own on GitHub's Mac (`mac.yml`, `galaxy-map`; an Apple card, shared), nothing else in it: the Milky Way with its five powers, their fronts and zones, in a window of 1,916 x 1,118, once with one pixel to a point and once with two (Retina). Pictures a second, by the browser's own clock.
+
+**Before** (`9c59c847`; dragged / brought nearer / turned / borders on their way / the date played):
+
+| Design | One pixel, whole | 52,000 light-years | Retina, whole | 52,000 light-years |
+|---|---|---|---|---|
+| Luminous | 43/30/26/52/40 | 56/52/44/59/48 | 32/35/29/43/44 | 51/46/40/43/36 |
+| Atlas | 57/31/25/54/38 | 57/57/46/46/50 | 54/46/38/55/49 | 44/39/38/25/36 |
+| Photograph | 47/25/21/47/41 | 32/42/40/55/51 | 43/19/21/44/35 | 33/35/26/49/35 |
+| Relief | 57/38/30/59/49 | 55/55/43/59/47 | 43/30/26/43/38 | 38/53/44/50/44 |
+| Antique chart | 57/41/30/46/41 | 47/45/41/59/53 | 56/38/27/37/30 | 33/45/36/46/39 |
+| Command table | 51/25/17/55/55 | 58/50/43/54/45 | 40/30/27/42/31 | 47/51/34/46/46 |
+| Route diagram | 58/43/38/58/54 | 56/58/53/60/52 | 59/47/44/52/46 | 56/55/55/56/53 |
+| Schematic | 59/46/28/57/51 | 57/50/42/59/45 | 56/43/38/58/44 | 57/53/51/55/50 |
+
+**What it says.** The card is not what holds it up: with four times the pixels it is hardly slower. The page's own work is: 8 to 17 ms a picture while the whole galaxy is dragged, 18 to 39 while it is brought nearer, 17 to 51 while it is turned.
+
+The closing run is under way.
+
+## D3061 (30 December 2026): a power's panel, the Cast and the lists of changes on a galaxy's map (G3b)
+
+**Why.** A power's panel on a galaxy's map said "On [date]: no territory" and offered "Draw territory for ...", for a power that holds a hundred systems there.
+
+**What.** On a galaxy's map that part is now "On this map": how many star systems it holds at the date viewed, how many of them are taken from others, how many of its own are occupied, how many lean to it; what is drawn for it by hand and its treaty lines, each picked by a click; "Give star systems to ..." and "Paint ground for ...". Where it holds nothing yet, a button goes to the first date at which it does. On every other map the panel is as it was.
+
+**Found on the way, and mended.** The Cast on a map of space told every power's land in km² and greyed them all: it now greys those that hold nothing on that map at the date. A star system given and a lane changed were an empty line in the lists of changes: they now say what was given to whom.
+
+## D3060 (30 December 2026): ground, places kept clear and treaty lines are drawn by hand on a galaxy's 2D map (G3b)
+
+**Why.** Until now only a star system made ground. The brief: a brush and a shape for the chosen power, a place that is no one's, a line between two powers that their border follows; painting must feel direct.
+
+**What** (`ui/ground-hand.ts`, `GalaxyMapGround.tsx`). On the page History, a galaxy seen as its 2D map has three tools more: the **brush** (B) and the **shape** (G), which are the two that draw land on maps of lands, in their old places, and the **treaty line** (L). Above the map stands to whom it goes (a power, a new one, "Nobody: kept clear", with the brush also "Take away what was drawn"), how wide the brush is ([ and ] too) and from which date; Alt takes away. A shape and a line are set corner by corner and ended by Enter, a double click or the first corner; Backspace takes the last corner back. A treaty line is between the two powers it runs beside, or the two that are chosen.
+
+- *Direct*: what is drawn lies under the pointer at once, on a canvas of its own over the map, which is not drawn again for it, and stays there until the borders have followed.
+- *Picked, changed, deleted*: Select picks a star first, then what is drawn, then the power whose ground it is. Its panel tells whose it is, since when and until when; there it is given to another, ended on the date viewed or deleted. Corners are dragged, the dot between two makes a new one, one dragged onto the next goes.
+- *One step of Undo each.* A stroke that touches the one just drawn for the same power on the same date becomes a part of it.
+
+**Chosen.** Places kept clear and treaty lines are marked only with a tool in hand or when picked: otherwise the map shows what they do, not how they were drawn. Taking away works on what was drawn by hand; to cut into what a power has by its systems the place is kept clear.
+
+**Names.** With ground far from its systems a power's name went out there at the first stroke, since nothing is in its way on empty ground: it now stays by its systems unless there is less than half the room for it. And one that finds no room inside ground that lies in several pieces stands beside the largest piece; before, beside the box round them all, near none of them (the one thing that can look otherwise on a map of before).
+
+**Found by looking, and mended.** On a sharp screen, or with the view's setting "Fastest", the outline of what was picked was drawn at the wrong size and place. Held by the browser test now.
+
+**Falls short.** On the Relief a red or yellow power's ground painted over the sea is dark: the design multiplies its colour there, as it always did. Left, because a map with nothing drawn must stay the same; it can be settled with the designs' settings (G6).
+
+## D3059 (30 December 2026): a grid of sectors on a galaxy's 2D map, and borders that run along it (G3b)
+
+**Why.** The brief's fourth and fifth parts; the plan's panel C.
+
+**What** (`galaxy-map-sectors.ts`, `galaxy-map-grid.ts`, `GalaxyMapSectors.tsx`). A button "Sectors" beside "Borders"; the same in the galaxy's Looks. *Rings and wedges* (how wide a ring, 1 to 48 wedges, turned by how much), *squares* or *hexagons* (how large). At first the widest round number of which the galaxy has five: 10,000 light-years on the Milky Way. Every sector has a code: on rings a letter from the middle outwards and a number from the right round to the left (C07), on the others a letter from the left and a number from above (F4).
+
+**Each design draws it in its own hand**, in place of its own rings and lines of bearing (the Command table's codes become the grid's): glowing lines with points where they meet (Luminous), fine ink (Atlas), broken lines with crosses (Photograph), ivory cut into the ground (Relief), ink with small rings and red codes (Antique chart), light with crosses (Command table), broad pale bands (Route diagram), dots (Schematic). A code stands where nothing else does, in a sector's middle first, else elsewhere in it, or not at all. The Atlas's frame then loses its own letters. With no grid set every design is as it was, to the byte.
+
+**Borders by sectors**, a switch of the map: a sector is the ground of whoever holds most of the systems in it, nobody's where none is held or two hold as many. The borders run along the edges with the gap, what is occupied, disputed or leaning, the fronts and the zones as ever. The brush gives and takes whole sectors, a shape those whose middle lies in it; they keep the grid they were given on, so that another one laid later leaves them. A treaty line changes nothing there, and its options say so.
+
+**Kept** with the map's look, only when one is set. No new format number.
+
+## D3058 (30 December 2026): what is drawn by hand on a galaxy's 2D map, kept by its date, and what the borders make of it (G3b)
+
+**Kept** (`galaxy-map-hand.ts`) as a dated change of its own kind, as who holds a system is: there from the map's date on, or by the event that is being recorded, until it is ended; one step of Undo; told in the lists of changes; copied with its map, gone with its power. **No new format number.** A project of before the step opens the same: its map in all eight designs, whole and at 52,000 light-years across, is the same to the byte.
+
+**What the borders make of it** (`galaxy-map-laid.ts`, beside the page, after the star maps' engine):
+
+- *A power's ground* is its own as it was drawn, whatever systems lie in it or none; what others have by their systems keeps off it by the gap. A power that has nothing else is a power of the map, with its name, colour and place in the key.
+- *Kept clear*: no border reaches in, and those there are stop at its edge. What is drawn later lies over what was drawn before.
+- *A treaty line*: the border of the two is the line. From each of its ends the border goes the shortest way back to where it was, and the land between goes to the power on that side, whoever's systems lie there; what was occupied there is that power's own then. A neutral zone runs along it.
+- All of it moves with the date as borders do (D3056).
+
+**Not by the engine's own areas and lines**, as the brief had thought. Tried on two powers side by side: its line only stops how far a power reaches, so a border that lies elsewhere stays there; its area for a power without a system does not appear, and it keeps no gap round it. On star maps all that stays as it is.
+
+**Tried and mended.** Between two powers whose systems stand evenly the border can run exactly through the middles of the cells it is made on: a treaty line then did nothing. Held by a test now.
+
 ## D3057 (29 December 2026): what looking at all eight showed, and G2's two small faults (G3a)
 
 **Names.**

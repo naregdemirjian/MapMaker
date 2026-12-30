@@ -17,4 +17,8 @@ old ones alone and makes its own:
 
 `look.mjs` photographs any design in the built app at any nearness on three galaxies (the Milky Way, a barred spiral, a round
 one without arms), each with five powers and four lanes (`scene.json`), or measures how fast it moves; with the standings and
-relations of G3a, with any settings of the borders, or while borders are on their way between two dates. How: at its head.
+relations of G3a, with any settings of the borders, with a grid of sectors, with ground, places kept clear and lines drawn by
+hand (G3b), or while borders are on their way between two dates. How: at its head.
+
+**On a real graphics card**: GitHub's Mac, by hand, `mac.yml` with `check=galaxy-map` (some 25 minutes, one pixel and two to a point
+beside each other): the table of all designs, a picture of each, and what each part of the drawing takes. The numbers so far: D3062.
