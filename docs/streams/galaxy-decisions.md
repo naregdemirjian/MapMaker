@@ -7,9 +7,9 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 
 **Why.** In three steps the 2D map's speed was only ever measured without a graphics card (D3051).
 
-**How.** A run of its own on GitHub's Mac (`mac.yml`, `galaxy-map`; an Apple card, shared), nothing else in it: the Milky Way with its five powers, their fronts and zones, in a window of 1,916 x 1,118, once with one pixel to a point and once with two (Retina). Pictures a second, by the browser's own clock.
+**How.** A run of its own on GitHub's Mac (`mac.yml`, `galaxy-map`; an Apple card, shared with others), nothing else in it: the Milky Way with its five powers, their fronts and zones, in a window of 1,916 x 1,118, once with one pixel to a point and once with two (Retina). Pictures a second, by the browser's own clock: dragged / brought nearer / turned / borders on their way / the date played. The same thing twice there can differ by ten.
 
-**Before** (`9c59c847`; dragged / brought nearer / turned / borders on their way / the date played):
+**Before** (`9c59c847`):
 
 | Design | One pixel, whole | 52,000 light-years | Retina, whole | 52,000 light-years |
 |---|---|---|---|---|
@@ -22,9 +22,28 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 | Route diagram | 58/43/38/58/54 | 56/58/53/60/52 | 59/47/44/52/46 | 56/55/55/56/53 |
 | Schematic | 59/46/28/57/51 | 57/50/42/59/45 | 56/43/38/58/44 | 57/53/51/55/50 |
 
-**What it says.** The card is not what holds it up: with four times the pixels it is hardly slower. The page's own work is: 8 to 17 ms a picture while the whole galaxy is dragged, 18 to 39 while it is brought nearer, 17 to 51 while it is turned.
+**After** (`26d13ca8`):
 
-The closing run is under way.
+| Design | One pixel, whole | 52,000 light-years | Retina, whole | 52,000 light-years |
+|---|---|---|---|---|
+| Luminous | 51/35/36/52/46 | 54/49/56/58/55 | 44/40/49/56/48 | 52/39/46/54/53 |
+| Atlas | 56/50/60/56/44 | 43/56/56/57/46 | 48/48/56/38/42 | 51/50/48/42/32 |
+| Photograph | 44/34/50/48/47 | 31/44/47/59/49 | 44/17/45/47/46 | 43/47/43/51/48 |
+| Relief | 50/52/56/53/51 | 37/51/57/57/56 | 44/46/52/58/50 | 53/49/56/59/51 |
+| Antique chart | 58/47/56/45/52 | 55/56/58/58/51 | 53/55/53/42/36 | 47/43/51/54/44 |
+| Command table | 58/53/59/59/50 | 58/60/60/60/56 | 48/44/44/49/43 | 43/53/51/54/52 |
+| Route diagram | 60/59/58/60/59 | 60/59/60/60/59 | 56/46/52/53/53 | 56/51/56/58/55 |
+| Schematic | 60/56/60/60/60 | 59/58/59/60/58 | 59/55/58/58/46 | 56/59/58/58/54 |
+
+Of the 160 numbers 60 were 50 or more, now 104; 47 were under 40, now 10.
+
+**What held it up, and the mend.** Not the card but the page's own work: 8 to 17 ms a picture dragged, 17 to 51 turned. The bent letters of the arms' and powers' names were shaped anew by the browser at every new angle and size. While a map moves they are now laid as kept pictures; at rest they are written as before, to the pixel. Measured in the closing run with nothing else different: turned, 57 pictures a second with it and 44 without (Retina 55 and 41), the page's own work 4 to 13 ms against 12 to 31.
+
+**A quick card was taken for a slow one; mended after the run.** Whether the ground is drawn anew in every frame or moved as a kept picture goes by how long the card takes, and that was timed at the first drawings, when the card is asleep and still makes its program. On the Mac most designs so began their first movement with 24 blurred frames (0.4 s), and with one pixel to a point the Relief turned was a quarter as sharp in 149 frames of 151, for good. Now only drawings within a movement count, the best of the last six, and a card found slow is tried again a few times (`galaxy-map-pace.ts`). Without a card all is as it was.
+
+*Proved* by a test with made-up cards (asleep, busy, slow, none), and in the app with a browser that pretends to have a quick card that sleeps: the Relief was drawn anew in 0 of 81 frames dragged, 42 of 88 brought nearer and 79 of 91 turned, now in all. **Not measured on a real card** (one run before, one after); in that run the movements that were drawn in full size throughout went at 48 to 60 pictures a second, on the Retina screen at 41 to 60 (the Photograph aside).
+
+**Still short, with its cause.** *The Photograph* is the slowest, some 50 at its best and 17 to 44 in its first movements, with waits of a third of a second: once everything is made the page's own work is only 5 to 9 ms, and leaving any part of it out changes nothing, so it is the card, which draws the galaxy itself there as in 3D (told by what is left over, not looked into). *Luminous* brought nearer or turned is uneven, 35 to 58. *The date played* on a Retina screen: 32 to 55, with 6 to 19 ms of the page's own work a picture (new borders at every moment).
 
 ## D3061 (30 December 2026): a power's panel, the Cast and the lists of changes on a galaxy's map (G3b)
 
