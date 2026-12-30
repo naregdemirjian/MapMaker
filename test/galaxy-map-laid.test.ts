@@ -71,6 +71,14 @@ test('a treaty line: the border of the two follows it, whoever\'s systems lie be
   const zone = made({ ties: [{ kind: 'neutral', a: 'north', b: 'west' }], hand: laid([], [{ id: 't', a: 'north', b: 'west', points }]) }), strip = zone.parts!.find((p) => p.kind === 'neutral')!; assert.ok(strip.rings.length); assert.ok(depthAt(strip as never, zone.h, -18000 / zone.unit, 3750 / zone.unit) > 0); assert.ok(between(zone, 'north', 'west') > 0.8 * reach);
 });
 
+test('a treaty line between two whose systems stand evenly, their border through the very middles of the maker\'s cells, the line\'s ends on them too', () => {
+  const step = 0.8 * reach, rows: HeldSystem[] = []; for (let i = -6; i <= 6; i++) for (let j = -5; j <= 5; j++) if (i) rows.push({ id: `${i},${j}`, x: i * step, y: j * step, power: i < 0 ? 'a' : 'b' });
+  for (const [far, half] of [[0.4, 1.5], [0.8, 3], [1.6, 3], [2.4, 1.5], [1.6, 7]] as const) {
+    const g = mapGrounds(rows, reach, [], { hand: laid([], [{ id: 't', a: 'a', b: 'b', points: [far * reach, -half * reach, far * reach, half * reach] }]) });
+    for (const y of [-1.2, 0, 0.7]) for (let x = -5; x < 6; x += 0.05) if (Math.abs(x - far) > 0.13) assert.equal(whose(g, x * reach, y * reach), x < far ? 'a' : 'b', `a line ${far} of a system's reach beyond the border, ${half} long to each side: at ${x.toFixed(2)}, ${y} (and no crack where the border was)`);
+  }
+});
+
 test('borders by sectors: each is the ground of whoever holds most of the systems in it; the brush gives and takes whole ones', () => {
   const grid: SectorGrid = { kind: 'rings', size: 10000, wedges: 12 }, spots = [{ x: 14000, y: 1500, power: 'a' }, { x: 15000, y: 2500, power: 'a' }, { x: 16000, y: 2000, power: 'b' }, { x: 1000, y: 14000, power: 'a' }, { x: 1500, y: 15000, power: 'b' }];
   const owners = sectorOwners(grid, R, spots, undefined); assert.equal(owners.get(sectorOf(grid, 14000, 1500).join())!.who, 'a', 'two of three'); assert.ok(!owners.has(sectorOf(grid, 1000, 14000).join()), 'one each: nobody\'s'); assert.equal(owners.size, 1);
