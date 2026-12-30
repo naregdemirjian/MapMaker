@@ -1,0 +1,146 @@
+{
+ "nothing said yet": {
+  "powers": {
+   "Vostran Reach": "1 pieces, 670 points, 07192cd170d249e9",
+   "Thalmaia Hold": "2 pieces, 416 points, 39c876e23e755ab4",
+   "Core Dominion": "1 pieces, 498 points, 02994c8f6ee559a9",
+   "Karaz League": "1 pieces, 704 points, d4d9c31e01827b48",
+   "Free Suns of Emer": "1 pieces, 864 points, cc1cb6adaeb26365"
+  },
+  "between": [],
+  "Luminous": [
+   "155 words, cda2687eae8c6f0d",
+   "310 words, 71ce69061e3e7b15"
+  ],
+  "Atlas": [
+   "199 words, 2c94c2af9ea60c1a",
+   "234 words, 247d3af312705e5c"
+  ],
+  "Photograph": [
+   "154 words, bcc46ea23c19d135",
+   "296 words, 216729ea1eaa1742"
+  ],
+  "Relief": [
+   "160 words, a19bbb05d14fe775",
+   "206 words, b019e62635e3f611"
+  ],
+  "Antique chart": [
+   "152 words, e4318f0f041d9db7",
+   "199 words, 128aa09fe20d49ae"
+  ],
+  "Command table": [
+   "227 words, 0cf01a77654868a8",
+   "284 words, dbdd87c99354c245"
+  ],
+  "Route diagram": [
+   "174 words, b855099ecbdc6ca8",
+   "201 words, feb7c70cde774e00"
+  ],
+  "Schematic": [
+   "163 words, f7db67bbe7f71e43",
+   "211 words, edcf3c4ea50e5cd3"
+  ]
+ },
+ "all that was said": {
+  "powers": {
+   "Vostran Reach": "1 pieces, 670 points, 414bfcf6961d41bf",
+   "Thalmaia Hold": "2 pieces, 416 points, 39c876e23e755ab4",
+   "Core Dominion": "1 pieces, 498 points, 02994c8f6ee559a9",
+   "Karaz League": "1 pieces, 704 points, d4d9c31e01827b48",
+   "Free Suns of Emer": "1 pieces, 868 points, 4d789c312ff02c11"
+  },
+  "between": [
+   "allied Core Dominion Karaz League fb5ed061dbdace50",
+   "closed 75ed4d7ffe9d5efc",
+   "disputed Core Dominion Free Suns of Emer 3a30514fed9d8cff",
+   "neutral Vostran Reach Free Suns of Emer b134ad433bfa2a5c",
+   "neutral c7ae16cd87b49248",
+   "occupied Vostran Reach Core Dominion 523b87c72785874f",
+   "sphere  Free Suns of Emer c244085c32206de3",
+   "war 85e2fa7a9e8da421"
+  ],
+  "Luminous": [
+   "167 words, 8679f9b5456f4697",
+   "323 words, c10c41ea93854b54"
+  ],
+  "Atlas": [
+   "219 words, 36cf9c5e8f021e2f",
+   "251 words, ae4254f4cf3f96e3"
+  ],
+  "Photograph": [
+   "167 words, cf839859946cf20d",
+   "308 words, 8bea6261f8767bf8"
+  ],
+  "Relief": [
+   "178 words, 7503cda40527a1ad",
+   "219 words, df0d3485aa481724"
+  ],
+  "Antique chart": [
+   "164 words, 993ce82a85a428a3",
+   "210 words, 3e372024f168e39d"
+  ],
+  "Command table": [
+   "224 words, 7f06454c36fa9102",
+   "299 words, 8237ca699b350338"
+  ],
+  "Route diagram": [
+   "194 words, 0146e3c4a77587fe",
+   "217 words, 1db65f707954ee42"
+  ],
+  "Schematic": [
+   "182 words, 2c2dfb343439ab29",
+   "225 words, 4172afe86887dce9"
+  ]
+ },
+ "a system in other hands": {
+  "powers": {
+   "Vostran Reach": "1 pieces, 670 points, 414bfcf6961d41bf",
+   "Thalmaia Hold": "2 pieces, 416 points, 39c876e23e755ab4",
+   "Core Dominion": "1 pieces, 498 points, 02994c8f6ee559a9",
+   "Karaz League": "1 pieces, 622 points, 1ad2b98611e7d6b7",
+   "Free Suns of Emer": "1 pieces, 992 points, e98791b2b466f29b"
+  },
+  "between": [
+   "allied Core Dominion Karaz League ac169cd78525bc04",
+   "closed c8cd47729b121725",
+   "disputed Core Dominion Free Suns of Emer 3a30514fed9d8cff",
+   "neutral Vostran Reach Free Suns of Emer b134ad433bfa2a5c",
+   "neutral c7ae16cd87b49248",
+   "occupied Vostran Reach Core Dominion 34226235e71aef50",
+   "sphere  Free Suns of Emer c244085c32206de3",
+   "war b396d854118f1623"
+  ],
+  "Luminous": [
+   "164 words, 8c5881a744a070c0",
+   "320 words, cd2c31fcf4b39a46"
+  ],
+  "Atlas": [
+   "215 words, 840e53bb2147ba17",
+   "250 words, 098ba6706f995a94"
+  ],
+  "Photograph": [
+   "164 words, 9a9cd1cbb058758d",
+   "308 words, 8a0e7daca1a37b1c"
+  ],
+  "Relief": [
+   "177 words, aaa5a059882d5a48",
+   "217 words, 8534e5937108d2d2"
+  ],
+  "Antique chart": [
+   "161 words, 93915f2278d8898b",
+   "208 words, 888c60a5704f9792"
+  ],
+  "Command table": [
+   "243 words, 623f810dfd62d123",
+   "297 words, 413a49783b7feb5f"
+  ],
+  "Route diagram": [
+   "191 words, 9f124eaaff21ffac",
+   "216 words, 9b398394182a93f0"
+  ],
+  "Schematic": [
+   "177 words, 0739c11d0c6e63f4",
+   "217 words, 9e2abf10f10161a3"
+  ]
+ }
+}
