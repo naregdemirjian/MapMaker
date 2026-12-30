@@ -7,7 +7,7 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 
 **Why.** In three steps the 2D map's speed was only ever measured without a graphics card (D3051).
 
-**How.** A run of its own on GitHub's Mac (`mac.yml`, `galaxy-map`; an Apple card, shared with others), nothing else in it: the Milky Way with its five powers, their fronts and zones, in a window of 1,916 x 1,118, once with one pixel to a point and once with two (Retina). Pictures a second, by the browser's own clock: dragged / brought nearer / turned / borders on their way / the date played. The same thing twice there can differ by ten.
+**How.** A run of its own on GitHub's Mac (`mac.yml`, `galaxy-map`; an Apple card, shared with others), nothing else in it: the Milky Way with its five powers, their fronts and zones, in a window of 1,916 x 1,118, once with one pixel to a point and once with two (Retina). Pictures a second, by the browser's own clock: dragged / brought nearer / turned / borders on their way / the date played. The same movement twice in one run can differ there by ten, once by fifteen.
 
 **Before** (`9c59c847`):
 
