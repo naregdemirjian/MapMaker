@@ -137,6 +137,10 @@ jobs:
       - name: The map moved
         timeout-minutes: 38
         run: node --disable-warning=ExperimentalWarning docs/research/galaxy-map-2d/kit/look.mjs e2e/output/map '{"speed":true,"angle":"metal","dpr":${{ matrix.dpr }},"spans":[0,52000],"move":["stands","later"]}'
+      - name: What each part of the drawing takes
+        if: ${{ !cancelled() }}
+        timeout-minutes: 14
+        run: node --disable-warning=ExperimentalWarning docs/research/galaxy-map-2d/kit/look.mjs e2e/output/parts '{"speed":true,"angle":"metal","dpr":${{ matrix.dpr }},"spans":[0],"date":"stands","without":["","written","","written","letters","words","lines","ground"]}'
       - name: Keep the table and the pictures
         if: always()
         uses: actions/upload-artifact@v4
@@ -145,6 +149,7 @@ jobs:
           path: |
             e2e/output/map/speed.txt
             e2e/output/map/*.png
+            e2e/output/parts/speed.txt
           if-no-files-found: ignore
           retention-days: 14
 
