@@ -32,14 +32,14 @@ const taken: MapDesign['taken'] = ({ scale, size: k, radius }) => ringBoxes(radi
 
 // ---- what stands beside it
 
-/** A figure: one of the galaxy's layers alone, printed small in one ink as the plate is; kept for the galaxy and the size. */
+/** A figure: one of the galaxy's layers alone, printed small in one ink as the plate is; kept for the galaxy and the size (on a turned map it is laid turned). */
 const FIGURES: ReadonlyArray<{ of: 0 | 1 | 2 | 3; has: 'old' | 'young' | 'dust' | 'glow'; name: string; ink: Rgb }> = [{ of: 0, has: 'old', name: 'Old stars', ink: [62, 42, 30] }, { of: 1, has: 'young', name: 'Young stars', ink: [28, 58, 98] }, { of: 2, has: 'dust', name: 'Dust', ink: [84, 50, 36] }, { of: 3, has: 'glow', name: 'Glowing gas', ink: [122, 34, 44] }];
 const printed = new WeakMap<GalaxyFacts, Map<string, OffscreenCanvas>>();
-function print(f: GalaxyFacts, of: 0 | 1 | 2 | 3, ink: Rgb, r: number, turn: number, radius: number): OffscreenCanvas | null {
-  if (typeof OffscreenCanvas === 'undefined' || !(r > 2)) return null; let all = printed.get(f); if (!all) printed.set(f, all = new Map()); const key = `${of}|${r.toFixed(1)}|${turn.toFixed(3)}`; const had = all.get(key); if (had) return had;
-  const n = 2 * Math.ceil(r), c = new OffscreenCanvas(n, n), g = c.getContext('2d'); if (!g) return null; const img = g.createImageData(n, n), cos = Math.cos(turn), sin = Math.sin(turn), most = Math.max(f.most[of], 1e-9), unit = (v: number): number => Math.min(1, Math.max(0, v)), soft = (v: number): number => { const u = unit(v); return u * u * (3 - 2 * u); };
+function print(f: GalaxyFacts, of: 0 | 1 | 2 | 3, ink: Rgb, r: number, radius: number): OffscreenCanvas | null {
+  if (typeof OffscreenCanvas === 'undefined' || !(r > 2)) return null; let all = printed.get(f); if (!all) printed.set(f, all = new Map()); const key = `${of}|${r.toFixed(1)}`; const had = all.get(key); if (had) return had;
+  const n = 2 * Math.ceil(r), c = new OffscreenCanvas(n, n), g = c.getContext('2d'); if (!g) return null; const img = g.createImageData(n, n), most = Math.max(f.most[of], 1e-9), unit = (v: number): number => Math.min(1, Math.max(0, v)), soft = (v: number): number => { const u = unit(v); return u * u * (3 - 2 * u); };
   for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o += 4) {
-    const dx = i + 0.5 - n / 2, dy = j + 0.5 - n / 2, a = unit(r - Math.hypot(dx, dy) + 0.5); if (!a) continue; const v = f.at(((dx * cos + dy * sin) / r) * radius, ((dx * sin - dy * cos) / r) * radius)[of], tone = of === 0 ? unit(Math.log(1 + v / 4) / Math.log(161)) ** 1.35 : of === 1 ? v / (v + 0.16 * most) : 1 - Math.exp((of === 2 ? -2.4 : -5) * (v / most));
+    const dx = i + 0.5 - n / 2, dy = j + 0.5 - n / 2, a = unit(r - Math.hypot(dx, dy) + 0.5); if (!a) continue; const v = f.at((dx / r) * radius, (-dy / r) * radius)[of], tone = of === 0 ? unit(Math.log(1 + v / 4) / Math.log(161)) ** 1.35 : of === 1 ? v / (v + 0.16 * most) : 1 - Math.exp((of === 2 ? -2.4 : -5) * (v / most));
     const rough = 0.6 * lumps(i / 1.3, j / 1.3, 71 + of) + 0.4 * lumps(i / 3, j / 3, 81 + of), show = 0.45 * tone + 0.55 * soft((tone + 0.02 - rough + 0.26) / 0.52); for (let q = 0; q < 3; q++) img.data[o + q] = ink[q] + (CREAM[q] - ink[q]) * show; img.data[o + 3] = 255 * a;
   }
   g.putImageData(img, 0, 0); if (all.size > 11) all.clear(); all.set(key, c); return c;
@@ -115,7 +115,7 @@ const sheet: SheetMaker = (ctx, d, said, box) => {
   // ---- figures of what it is made of, one layer each
   if (large && beside > 2 && facts) {
     const all = FIGURES.filter((v) => facts.has.includes(v.has)), t0 = y + 84 * k, size = [78, 66, 54].find((v) => t0 + Math.ceil(all.length / 2) * (2 * v + 34) * k < key - 10 * k && clear(x + room + 4 * k, t0, (4 * v + 26) * k, Math.ceil(all.length / 2) * (2 * v + 34) * k)); if (size) all.forEach((v, i) => {
-      const e = size * k, l = x + room + 4 * k + (i % 2) * (2 * e + 26 * k), t = t0 + Math.floor(i / 2) * (2 * e + 34 * k), text = `Fig. ${i + 1}. ${v.name}`; on.put(l, t, 2 * e, 2 * e + 24 * k, () => { const c = print(facts, v.of, v.ink, e - 3.5 * k, turn, said.radius ?? 1); if (c) ctx.drawImage(c, Math.round(l + e - c.width / 2), Math.round(t + e - c.height / 2)); ctx.strokeStyle = ink; ctx.lineWidth = 0.9 * k; ctx.beginPath(); ctx.arc(Math.round(l + e), Math.round(t + e), e - 0.5 * k, 0, 2 * Math.PI); ctx.stroke(); ctx.font = slant; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.fillText(text, l + e, t + 2 * e + 13 * k); });
+      const e = size * k, l = x + room + 4 * k + (i % 2) * (2 * e + 26 * k), t = t0 + Math.floor(i / 2) * (2 * e + 34 * k), text = `Fig. ${i + 1}. ${v.name}`; on.put(l, t, 2 * e, 2 * e + 24 * k, () => { const c = print(facts, v.of, v.ink, e - 3.5 * k, said.radius ?? 1); if (c) { ctx.save(); ctx.translate(Math.round(l + e), Math.round(t + e)); if (turn) ctx.rotate(turn); ctx.drawImage(c, -c.width / 2, -c.height / 2); ctx.restore(); } ctx.strokeStyle = ink; ctx.lineWidth = 0.9 * k; ctx.beginPath(); ctx.arc(Math.round(l + e), Math.round(t + e), e - 0.5 * k, 0, 2 * Math.PI); ctx.stroke(); ctx.font = slant; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.fillText(text, l + e, t + 2 * e + 13 * k); });
     });
   }
   return on.done();
