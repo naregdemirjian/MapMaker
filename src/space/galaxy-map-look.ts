@@ -47,7 +47,9 @@ export function mapLooksOf(o: unknown): MapLooks | undefined {
 export const saysKnob = (k: Knob, v: number): string => (k.as === 'count' ? String(Math.round(v)) : k.as === 'nearer' ? `${(2 ** v).toFixed(v < 2 && v % 1 ? 1 : 0)} × nearer` : `${Math.round(100 * v)} %`);
 
 /** How large a share of the single systems shows, by how much nearer than the whole galaxy the map is (doublings; `MapDrawn`): from the design's share, more and more, to all of them. */
-export function shareShown(look: Look, nearer: number): number { const { systems: s = 1, soon = 0 } = look; if (s >= 1 || nearer >= soon) return 1; const t = clamp(nearer / Math.max(soon, 1e-6), 0, 1); return s + (1 - s) * t ** 1.6; }
+export function shareShown(look: Look, nearer: number): number { const { systems: s = 1, soon = 0 } = look; if (s >= 1 || nearer >= soon) return 1; const t = clamp((nearer - WHOLE) / Math.max(soon - WHOLE, 1e-6), 0, 1); return s + (1 - s) * t ** 1.6; }
 /** How large a system is drawn that comes in at a share (0: not yet; 1: whole), where `share` of them are there: the last to come grow. */
 export const grownAt = (at: number, share: number): number => clamp((share * (1 + COMING) - at) / COMING, 0, 1);
 const COMING = 0.08;
+/** So little nearer (doublings) it is still the whole galaxy that is in sight. */
+const WHOLE = 0.1;

@@ -3,6 +3,18 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3066 (31 December 2026): the Route diagram made over as a pilot's chart (L1)
+
+**Why.** It was a tube map: fat lines on flat tints, no galaxy, and nothing a pilot could plan by.
+
+**What.** The galaxy lies under the lanes in white light on a cool grey sheet, dust and arms in it, so that it is seen as a galaxy at once and the coloured lines still stand out. A square grid, its distances on the frame (across and up from the galaxy's middle), turns with it. What a pilot needs, each true of this map: every line has a number and a colour; from stop to stop how far it is, on the lane itself; nearer in, which way the lane leaves each stop, in degrees, and a rose of degrees round each capital; where a line leaves the sheet, its end and how far that still is. Beside the galaxy: all lines at their true lengths, with their stops where they are and whose ground they run through, and a table of how far the capitals are from one another by the shortest way along the lanes. Distances are those between the systems themselves, their heights over the disc counted. No single systems in the whole view: they come in from 3.4 times nearer. Borders: a thin line with a narrow printed band of the power's colour. Its letters: Barlow Semi Condensed (open licence, made after road signs), six files, 110 KB.
+
+**Its controls.** Dust and gas, what is told along the lanes (three steps), the square grid, the roses, the tables beside it (three).
+
+**New for all designs.** The lanes as a network (`galaxy-map-network.ts`); the capitals' places. With "Single systems" at 0 none at all is there in the whole view (one or two were, as names are laid out for a map a little nearer).
+
+**Changed knowingly.** Its words in the test's kept project (and one name of the Schematic's); powers and borders are the same to the point. Red is now the last of the lines' colours: it is a front's.
+
 ## D3065 (31 December 2026): the Command table made over as a display to steer by (L1)
 
 **Why.** It was nearest to what the user means by an instrument, but one web of glowing green contours: no galaxy to be recognised in it, and few readings.

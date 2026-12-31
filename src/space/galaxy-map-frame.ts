@@ -49,6 +49,14 @@ export function stepsOn(o: Lies, [l, t, r, b]: Edge, each: number): Crossing[] {
   for (let i = Math.ceil((l - mx) / each); i * each <= r - mx; i++) out.push({ side: 0, x: mx + i * each, y: t, at: i }, { side: 2, x: mx + i * each, y: b, at: i });
   for (let i = Math.ceil((my - b) / each); i * each <= my - t; i++) out.push({ side: 3, x: l, y: my - i * each, at: i }, { side: 1, x: r, y: my - i * each, at: i }); return out;
 }
+/** Where the lines of a square grid that is turned with the galaxy, every so many pixels from its middle, meet a box's edges (`at`: which line; `up`: it tells how far up a place is, else how far across). On each side those that leave it the more nearly straight. */
+export function squaresOn(o: Lies, e: Edge, each: number): Array<Crossing & { up: boolean }> {
+  const [mx, my] = o.middle, c = Math.cos(o.turn), s = Math.sin(o.turn), out: Array<Crossing & { up: boolean }> = [];
+  sidesOf(e).forEach(([ax, ay, bx, by], side) => {
+    const up = (side % 2 === 1) === Math.abs(c) >= Math.abs(s), at = (x: number, y: number): number => (up ? (x - mx) * s - (y - my) * c : (x - mx) * c + (y - my) * s), a = at(ax, ay), b = at(bx, by), from = Math.min(a, b), to = Math.max(a, b); if (to - from < 1e-6 || (to - from) / each > 4000) return;
+    for (let i = Math.ceil(from / each - 1e-9); i * each <= to + 1e-9; i++) { const t = (i * each - a) / (b - a); out.push({ side: side as Crossing['side'], x: ax + t * (bx - ax), y: ay + t * (by - ay), at: i, up }); }
+  }); return out;
+}
 /** Where on a box's edge the straight way from its middle to a place beyond it leaves it (null: the place is in the box). */
 export function wayOut([l, t, r, b]: Edge, x: number, y: number): { x: number; y: number; side: Crossing['side']; dx: number; dy: number } | null {
   if (x >= l && x <= r && y >= t && y <= b) return null; const cx = (l + r) / 2, cy = (t + b) / 2, dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy), u = Math.abs(dx) / (r - l), v = Math.abs(dy) / (b - t), far = 0.5 / Math.max(u, v);
