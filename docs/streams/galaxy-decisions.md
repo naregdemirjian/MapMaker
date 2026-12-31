@@ -3,6 +3,20 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3067 (31 December 2026): the Luminous made over as a projection of light (L1)
+
+**Why.** It was soft blobs of blue under fat glowing outlines: pretty, but nothing one could work from, and it hid the galaxy it showed.
+
+**What.** The galaxy as observatories show one, several instruments' pictures over one another, each kind of matter in a light of its own: old stars in pale gold, young ones in ice blue, glowing gas in rose, and dust in ember where starlight warms it (the dust's own amount times the stars' beside it; nothing invented). It is drawn from the finest layer there is, so arms and dust are threads, not smears. Over it points of light, the more the more stars there are; they stand still, and more come as the map is brought nearer. In a power's ground the galaxy shines in that power's colour in place of lying under a tint; its border is a thin line with a short light inside.
+
+Round it: a circle of degrees, bars for how much light the disc has which way (its old stars' share, its young ones'), pointers for which way the capitals lie. Beside it, on dark glass: its name, date and what it holds, what the four lights mean, the powers with the systems each holds, the signs, the scale; close in also a small galaxy with the part in sight marked, how much that is, and how far and which way from the middle. In the whole view a quarter of the single systems.
+
+**Its controls.** The strength of each of the four lights, the points, what stands round it (three steps), what stands beside it (three).
+
+**Seen on the way.** The Milky Way's old light, as it comes with the software, has faint squares (the picture is packed); drawn sharp they showed in the middle. It is drawn smoothed over some 250 light-years, where it is even anyway.
+
+**Changed knowingly.** The first design has a sheet now (tests told so). New tests: the controls (`galaxy-map-look.test.ts`), the measured facts and the frame's lines (`galaxy-map-facts.test.ts`).
+
 ## D3066 (31 December 2026): the Route diagram made over as a pilot's chart (L1)
 
 **Why.** It was a tube map: fat lines on flat tints, no galaxy, and nothing a pilot could plan by.

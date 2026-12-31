@@ -212,7 +212,7 @@ test('the Atlas\'s sheet: no name is cut by its frame, nor by the boxes of its t
   const W = 1916, H = 1118, atlas = designOf('atlas'), said = { title: 'The Milky Way', under: 'Powers and their borders, 1 January 2150', powers: Array.from({ length: 40 }, (_, i) => ({ name: `Power ${i}`, colour: [90, 120, 200] as [number, number, number] })), lanes: true }, box = { x: 0, y: 0, w: W, h: H, scale: 0.0128, size: 1 };
   const s = sheetOf(ctx, atlas, said, box)!, name = (x: number, y: number): boolean => s.cuts(x, y - 6, x + 50, y + 6); assert.equal(drawn.length, 0, 'laid out, not drawn yet'); assert.ok(!name(W / 2, H / 2));
   for (const [x, y] of [[FRAME - 10, 500], [W - FRAME - 40, 500], [900, FRAME + 2], [900, H - FRAME - 2], [W - 60, 60], [60, H - 60], [W - 80, H - 50]]) assert.ok(name(x, y), `${x}, ${y}`);
-  s.draw(); for (const t of ['THE MILKY WAY', 'Power 0', 'Capital', 'Lane', 'Dust', '20,000 light-years', 'A', '1']) assert.ok(drawn.includes(t), t); assert.ok(drawn.some((t) => /^and \d+ more$/.test(t)), 'more powers than the key has room for'); assert.equal(sheetOf(ctx, designOf('luminous'), said, box), null);
+  s.draw(); for (const t of ['THE MILKY WAY', 'Power 0', 'Capital', 'Lane', 'Dust', '20,000 light-years', 'A', '1']) assert.ok(drawn.includes(t), t); assert.ok(drawn.some((t) => /^and \d+ more$/.test(t)), 'more powers than the key has room for'); assert.equal(sheetOf(ctx, designOf('photograph'), said, box), null);
   drawn.length = 0; sheetOf(ctx, atlas, { ...said, has: ['old'] }, box)!.draw(); assert.ok(drawn.includes('Old stars of the middle') && !drawn.includes('Dust'), 'the key of a galaxy without dust says none');
   drawn.length = 0; sheetOf(ctx, atlas, { ...said, has: null }, box)!.draw(); assert.ok(drawn.includes('Capital') && !drawn.includes('Few stars to many') && !drawn.includes('Dust'), 'nor any tint where the galaxy is not drawn');
 });
@@ -350,7 +350,7 @@ test('what a galaxy has of its own: a middle of old stars, dust; faint wisps are
 test('the table of designs: each its own name, and a paint the card can be asked for', () => {
   assert.deepEqual(DESIGNS.map((d) => d.id), ['luminous', 'atlas', 'photograph', 'relief', 'antique', 'command', 'route', 'schematic']); assert.equal(new Set(DESIGNS.map((d) => d.name)).size, DESIGNS.length);
   for (const d of DESIGNS) {
-    assert.match(d.id, /^[a-z0-9-]{1,40}$/); assert.equal(d.ground.galaxy === undefined, !!d.flat, `${d.name}: its galaxy drawn by the card or as flat shapes`); assert.equal(!!d.sheet, !['luminous', 'photograph'].includes(d.id));
+    assert.match(d.id, /^[a-z0-9-]{1,40}$/); assert.equal(d.ground.galaxy === undefined, !!d.flat, `${d.name}: its galaxy drawn by the card or as flat shapes`); assert.equal(!!d.sheet, d.id !== 'photograph');
     if (!d.flat) assert.match(d.ground.galaxy!, /return /); assert.ok(d.ground.power.length > 0 && d.ground.power.every((p) => /return /.test(p.lay))); assert.equal(!!d.sheetOf, !!d.ground.clear, `${d.name}: a ground that is seen through has a paper beneath it`);
     // (what is worked out once for a galaxy: a step looks at those before it alone, and a smoothed one is not the first)
     d.ground.made?.forEach((s, i) => { if ('blur' in s) { assert.ok(i > 0 && s.blur > 0); return; } assert.match(s.make, /return /); for (const m of s.make.matchAll(/\bu?[sS]tep(\d+)\b/g)) assert.ok(Number(m[1]) < i, `${d.name}: step ${i} looks at step ${m[1]}`); });

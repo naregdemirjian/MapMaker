@@ -97,6 +97,14 @@ export function linesOf(f: GalaxyFacts): MeasuredLines {
   let q = made.get(f); if (q) return q; const open = (l: ArrayLike<number>): Path2D => { const p = new Path2D(), n = l.length / 2; p.moveTo(l[0], l[1]); for (let i = 1; i < n - 1; i++) p.quadraticCurveTo(l[2 * i], l[2 * i + 1], (l[2 * i] + l[2 * i + 2]) / 2, (l[2 * i + 1] + l[2 * i + 3]) / 2); p.lineTo(l[2 * n - 2], l[2 * n - 1]); return p; };
   made.set(f, q = { levels: f.levels.map((l) => ({ value: l.value, path: softPath(l.rings, 1) })), arms: f.arms.map((a) => open(a.line)) }); return q;
 }
+/** (D3067) The whole galaxy in small, turned as the map is, its middle at a place and so large (pixels): its edge, its lines of equal light and its arms; and which part of it is in sight in a window so wide and high, at so many pixels a light-year. */
+export function inSmall(ctx: Ctx, said: { facts?: GalaxyFacts | null; radius?: number; at?: readonly [number, number]; turn?: number }, [cx, cy, r]: readonly [number, number, number], w: { width: number; height: number; scale: number }, k: number, hand: { edge: string; level(i: number): string; arm: string; sight: string; shade?: string }): void {
+  const { facts: f, radius, at, turn = 0 } = said; if (!radius || !at) return; const S = r / radius, c = Math.cos(turn), s = Math.sin(turn); ctx.save(); ctx.lineJoin = 'round';
+  if (f) { const lines = linesOf(f), px = k / S; ctx.save(); ctx.transform(S * c, S * s, S * s, -S * c, cx, cy); lines.levels.forEach(({ path }, i) => { if (i % 2) return; ctx.strokeStyle = hand.level(i); ctx.lineWidth = 0.7 * px; ctx.stroke(path); }); ctx.strokeStyle = hand.arm; f.arms.forEach((a, i) => { ctx.lineWidth = (a.great ? 1.3 : 0.8) * px; ctx.stroke(lines.arms[i]); }); ctx.restore(); }
+  ctx.strokeStyle = hand.edge; ctx.lineWidth = 0.9 * k; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.stroke();
+  // (what is in sight, no smaller than can be seen; cut off at the edge)
+  const x = cx + S * (at[0] * c + at[1] * s), y = cy + S * (at[0] * s - at[1] * c), bw = Math.max(5 * k, (w.width / w.scale) * S), bh = Math.max(4 * k, (w.height / w.scale) * S); ctx.beginPath(); ctx.rect(cx - 1.16 * r, cy - 1.16 * r, 2.32 * r, 2.32 * r); ctx.clip(); if (hand.shade) { ctx.fillStyle = hand.shade; ctx.fillRect(x - bw / 2, y - bh / 2, bw, bh); } ctx.strokeStyle = hand.sight; ctx.lineWidth = 1.3 * k; ctx.strokeRect(x - bw / 2, y - bh / 2, bw, bh); ctx.restore();
+}
 /** Lines of the galaxy's own drawn as wide as told on the screen. */
 export function onGalaxy(o: Marked, draw: (px: number) => void): void { const { ctx, scale: S, middle: [mx, my] } = o, c = Math.cos(o.turn), s = Math.sin(o.turn); ctx.save(); ctx.transform(S * c, S * s, S * s, -S * c, mx, my); ctx.lineJoin = 'round'; draw(o.size / S); ctx.restore(); }
 /** The values of the lines of equal light, on them, where nothing else stands: one or two on each, about the same bearing from line to line, so that they read as a row. */

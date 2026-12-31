@@ -1,79 +1,17 @@
 // The designs of a galaxy's 2D map (D3041, D3045): each one entry of the table at the end. What a design says:
-// galaxy-map-design.ts. Those of a file of their own: Relief (galaxy-map-relief.ts), Antique chart
+// galaxy-map-design.ts. Those of a file of their own: Luminous (galaxy-map-luminous.ts), Relief (galaxy-map-relief.ts), Antique chart
 // (galaxy-map-antique.ts), Command table (galaxy-map-command.ts), Route diagram
 // (galaxy-map-route.ts), Schematic (galaxy-map-schematic.ts).
 import { ANTIQUE } from './galaxy-map-antique.ts';
 import { COMMAND } from './galaxy-map-command.ts';
-import { blend, glsl, INTER, type MapDesign, RAJDHANI, type Rgb, WHITE } from './galaxy-map-design.ts';
+import { blend, glsl, INTER, type MapDesign, type Rgb, WHITE } from './galaxy-map-design.ts';
 import { marks, signIn, type SignLook, stroke, ticks } from './galaxy-map-lines.ts';
+import { LUMINOUS } from './galaxy-map-luminous.ts';
 import { RELIEF } from './galaxy-map-relief.ts';
 import { ROUTE } from './galaxy-map-route.ts';
 import { SCHEMATIC } from './galaxy-map-schematic.ts';
 import { atlasSheet } from './galaxy-map-sheet.ts';
 import { knobsOf } from './galaxy-map-look.ts';
-
-// ---- Luminous
-
-const LUMINOUS: MapDesign = {
-  id: 'luminous', name: 'Luminous', hint: 'Calm light: deep blue, pale blue and a golden middle.', knobs: knobsOf({ systems: 1, soon: 2 }), sky: [5, 8, 17],
-  ground: {
-    reach: { in: 190, parts: 48, line: 9 },
-    galaxy: `
-  vec4 f = fine(at), a = near(at), b = wide(at), c = far(at);
-  // (close in the finer layers count for more, and the brightest stretches hold back, so that what is written there can be read)
-  float mid = smoothstep(0.9, 5.5, b.x), close = smoothstep(64.0, 11.0, px);
-  // the disc's own calm light, its arms, their brightest stretches
-  float disc = 1.0 - exp(-0.62 * (0.5 * min(c.x, 2.5) * (1.0 - 0.8 * mid) + 0.6 * c.y));
-  float y = mix(0.12, 0.42, close) * f.y + mix(0.46, 0.40, close) * a.y + mix(0.42, 0.18, close) * b.y, arms = y * y / (0.40 + y), top = smoothstep(0.9, 4.6, mix(0.25, 0.55, close) * f.y + mix(0.75, 0.45, close) * a.y);
-  vec3 l = rgb(6.0, 9.0, 20.0) + rgb(10.0, 17.0, 40.0) * (1.0 - exp(-2.0 * (c.x + c.y)));
-  l += rgb(24.0, 46.0, 96.0) * disc * 1.15 * (1.0 - 0.6 * mid);
-  l += mix(rgb(52.0, 112.0, 196.0), rgb(104.0, 178.0, 230.0), smoothstep(0.3, 2.0, arms)) * min(arms, mix(2.6, 1.9, close)) * mix(0.47, 0.36, close) * (1.0 - 0.85 * mid);
-  l += rgb(150.0, 205.0, 240.0) * top * mix(0.42, 0.12, close) * (1.0 - mid);
-  // the old middle: gold, paler where it is densest
-  l += mix(rgb(222.0, 142.0, 66.0), rgb(255.0, 226.0, 178.0), smoothstep(1.6, 4.1, log(1.0 + b.x))) * mid * (0.35 + 0.30 * log(1.0 + b.x));
-  // dust: calm lanes, deep blue in the disc, brown before the middle
-  float k = mix(0.22, 0.72, close) * f.z + mix(0.78, 0.28, close) * a.z, shade = (1.0 - exp(-0.60 * k)) * smoothstep(0.04, 0.4, disc + mid);
-  l = mix(l, l * mix(rgb(52.0, 70.0, 112.0), rgb(142.0, 90.0, 56.0), mid), shade);
-  // glowing clouds
-  l += rgb(255.0, 84.0, 146.0) * (1.0 - exp(-0.9 * mix(a.w, 0.5 * f.w + 0.5 * a.w, close))) * mix(0.26, 0.30, close);
-  return 1.04 * (1.0 - exp(-l * 1.3));`,
-    power: [{ lay: `
-  float in_ = within(p), q = max(p, 0.0), near_ = mix(0.35, 1.0, alone), edge = line(p, 0.6, mix(0.8, 1.3, alone)) * near_;
-  vec3 lit = mix(own, vec3(1.0), 0.42), light = own * in_ * (0.05 + near_ * (0.20 * exp(-q / 9.0) + 0.16 * exp(-q / 42.0))) + own * 0.62 * near_ * exp(-p * p / 15.0);
-  // (the glow lies over what is beneath as far as it is strong: beside a bright middle it stays the power's own colour)
-  return vec4(light * (1.0 - edge) + lit * edge, max(max(0.06 * in_, 0.85 * max(max(light.r, light.g), light.b)), edge));` }],
-    parts: `
-  float in_ = within(min(p - 1.6, q)); vec3 lit = mix(other, vec3(1.0), 0.40);
-  // occupied: rays of the other's light, and the line they hold it up to; disputed: both lights in broad stripes; a sphere: a breath of light and fine points
-  if (kind == OCCUPIED) { float hold = line(q, 0.0, 1.4) * within(p); return over(ink(mix(other, vec3(1.0), 0.15), in_ * max(0.07, max(0.72 * hatch(SLANT, 9.0, 1.4), 0.17 * hatch(SLANT, 9.0, 5.0)))) + ink(other, 0.30 * exp(-q * q / 20.0) * within(p)) * vec4(1.0, 1.0, 1.0, 0.4), ink(lit, 0.95 * hold)); }
-  if (kind == DISPUTED) { float b = bands(OTHER_SLANT, 20.0); return over(ink(mix(own, other, b), in_ * mix(0.20, 0.50, b)), ink(mix(lit, vec3(1.0), 0.3), 0.55 * line(q, 0.0, 1.1) * within(p))); }
-  if (kind == SPHERE) return over(ink(other, in_ * (0.11 + 0.22 * exp(-max(min(p, q), 0.0) / 10.0))), ink(lit, in_ * 0.85 * dots(10.0, 1.15)));
-  if (kind == NEUTRAL) { in_ = within(q); return over(ink(rgb(158.0, 172.0, 198.0), in_ * 0.26), ink(rgb(222.0, 230.0, 244.0), max(in_ * 0.34 * hatch(vec2(1.0, 0.0), 5.0, 1.0), 0.6 * line(q, 0.3, 1.0)))); }
-  return over(ink(rgb(255.0, 214.0, 132.0), 0.34 * exp(-(p + 1.6) * (p + 1.6) / 16.0)) * vec4(1.0, 1.0, 1.0, 0.5), ink(rgb(255.0, 233.0, 184.0), line(p, -1.6, 2.1)));`,
-  },
-  between: {
-    // a line of fire with sparks; a wall of light; a row of points
-    war: (o) => { stroke(o, [255, 60, 24], 0.12, 24); stroke(o, [255, 70, 28], 0.3, 13); stroke(o, [255, 104, 44], 0.75, 6); stroke(o, [255, 232, 200], 1, 2.4); marks(o, 24, [[[-8, 0], [-1.5, 1.5], [0, 8], [1.5, 1.5], [8, 0], [1.5, -1.5], [0, -8], [-1.5, -1.5]]], [255, 240, 214]); },
-    closed: (o) => { stroke(o, [190, 214, 255], 0.2, 8); stroke(o, [236, 243, 255], 1, 2.4); ticks(o, 11, [[0, -4.4, 0, 4.4]], [236, 243, 255], 1, 1.4); },
-    open: (o) => { stroke(o, [236, 243, 255], 0.95, 1.6, [2.4, 6.4]); }, sphere: (o) => { stroke(o, blend(o.own, WHITE, 0.45), 0.95, 1.5, [6, 4]); },
-    zone: { family: RAJDHANI, weight: 600, size: 12.5, track: 0.24, caps: true, colour: [232, 238, 250], alpha: 0.95, halo: { colour: [4, 8, 18], alpha: 0.6, width: 3 } },
-  },
-  rings: { colour: [150, 180, 230], faint: 0.13, strong: 0.27, width: 1 },
-  // (threads of light, a spark where they meet)
-  grid: { strokes: [{ width: 6, alpha: 0.07, colour: [130, 176, 255] }, { width: 1.1, alpha: 0.46, colour: [150, 184, 236] }], joint: { form: 'dot', r: 1.7, colour: [206, 224, 255], alpha: 0.85 }, code: { family: RAJDHANI, weight: 600, size: 12.5, colour: [166, 194, 238], alpha: 0.85, halo: { colour: [4, 8, 18], alpha: 0.5, width: 3 } } },
-  lanes: { colour: (own) => (own ? blend([255, 226, 170], blend(own, WHITE, 0.45), 0.35) : [255, 226, 170]), strokes: [{ width: 7, alpha: 0.1 }, { width: 3.4, alpha: 0.24 }, { width: 1.5, alpha: 0.95 }] },
-  dots: { r: 1.15, colour: (own) => (own ? blend(own, WHITE, 0.78) : [226, 236, 255]), alpha: 0.95, glow: 0.2 },
-  capital: { form: 'ring', r: 6.5, dot: 2.9, line: 1.4, colour: [246, 250, 255], fill: null, glow: 0.3 },
-  places: { r: 3.8, colour: [196, 214, 244] }, chosen: [255, 233, 166],
-  letters: {
-    power: { family: RAJDHANI, weight: 600, size: 24, most: 40, track: 1.05, caps: true, colour: (own) => blend(own, WHITE, 0.66), alpha: 0.94, halo: { colour: [4, 8, 18], alpha: 0.4, width: 4 } },
-    arm: { family: RAJDHANI, weight: 600, size: 13, track: 0.34, caps: true, colour: [170, 196, 235], alpha: 0.72, halo: { colour: [4, 8, 18], alpha: 0.45, width: 3 } },
-    ring: { family: RAJDHANI, weight: 600, size: 11.5, track: 0.04, colour: [158, 186, 232], alpha: 0.75, halo: { colour: [4, 8, 18], alpha: 0.55, width: 3 } },
-    capital: { family: RAJDHANI, weight: 700, size: 16.5, colour: [252, 253, 255], alpha: 1, halo: { colour: [4, 8, 18], alpha: 0.72, width: 3.6 } },
-    place: { family: INTER, weight: 400, size: 11, colour: [196, 214, 244], alpha: 0.95, halo: { colour: [4, 8, 18], alpha: 0.72, width: 3 } },
-    system: { family: INTER, weight: 400, size: 11, colour: [232, 240, 255], alpha: 0.96, halo: { colour: [4, 8, 18], alpha: 0.72, width: 3 } },
-  },
-};
 
 // ---- Atlas
 
