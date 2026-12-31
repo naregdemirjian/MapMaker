@@ -11,29 +11,11 @@ import { cartouche, dividers, type Pen, REACH, shield, winds, windNet } from './
 import { along, type Between, signIn, type SignLook, stroke } from './galaxy-map-lines.ts';
 import { knobsOf, type Look, many, strength } from './galaxy-map-look.ts';
 import { css, type Ctx, laying, scaleLength, type SheetMaker, SIGNS } from './galaxy-map-sheet.ts';
+import { LINES, LOTS } from './galaxy-map-strokes.ts';
 
 const INK: Rgb = [54, 34, 18], PAPER: Rgb = [234, 216, 176], CREAM: Rgb = [244, 231, 200], RED: Rgb = [148, 44, 26], HALO: Rgb = [236, 219, 180];
 /** The painter's colours: ochre, rose, green, blue. */
 const WASHES: readonly Rgb[] = [[204, 156, 78], [178, 78, 56], [116, 138, 92], [58, 82, 118]];
-
-/** Lots for a cell (two numbers from 0 to 1), lumps by them, and the engraver's lines. */
-const HELPS = `
-vec2 lots(ivec3 c) { uvec3 v = uvec3(c) * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; return vec2(v.xy) / 4294967295.0; }
-float lump(vec2 p, int seed) { ivec2 i = ivec2(floor(p)); vec2 f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(lots(ivec3(i, seed)).x, lots(ivec3(i + ivec2(1, 0), seed)).x, f.x), mix(lots(ivec3(i + ivec2(0, 1), seed)).x, lots(ivec3(i + 1, seed)).x, f.x), f.y); }
-/** Lumps about \`size\` of the design's pixels across at any nearness, that stand still on the galaxy. */
-float lumpy(vec2 at, float px, float size, int seed) { float l = log2(px * size), i = floor(l); return mix(lump(at / exp2(i), seed + 7 * int(i)), lump(at / exp2(i + 1.0), seed + 7 * int(i) + 7), l - i); }
-/** Lines cut round the galaxy's middle as its arms wind, \`tone\` of the paper covered: they swell where it is darker and break into strokes and points where it is light. From \`every\` of the design's pixels apart to twice that; the nearer the map is brought, others grow in between, so that none ever moves. \`winds\`: \`uWinds\`, or another way across those; \`push\`: how far they are bent aside (of the way round); \`u\`: how far out it is, by powers of e of the galaxy’s radius. */
-float engraved(float r, float u, float a, float px, float winds, float every, float tone, float push, int seed) {
-  float lean = sqrt(1.0 + winds * winds), whole = 6.2831853 * r * abs(winds) / (lean * px), l = log2(max(whole / every, 1.0)), i = min(floor(l), 13.0), f = l - i, many = exp2(i), wide = whole / many;
-  float turn = fract(u / (winds * 6.2831853) - a / 6.2831853 + push), q = turn * many, no = floor(q + 0.5), off = abs(q - no) * wide, between = abs(fract(q) - 0.5) * wide, more = smoothstep(0.25, 1.0, f);
-  // strokes along them: as long as the tone lets them be, each line's begun somewhere else
-  float along = 6.2831853 * r * lean / px, m = log2(max(along / 11.0, 1.0)), n = floor(m), way = (winds * u + a) / 6.2831853 * exp2(n), part = along / exp2(n), full = smoothstep(0.10, 0.34, tone);
-  vec2 s = vec2(way) + 7.0 * vec2(lots(ivec3(int(mod(no, many)), int(i), seed)).x, lots(ivec3(int(mod(floor(q), many)), int(i) + 20, seed)).x), e = abs(fract(s) - 0.5) * part;
-  vec2 cut = clamp(0.5 * part - 0.5 * mix(0.42 * part, -1.0, full) - e + 0.5, 0.0, 1.0);
-  float cover = tone * wide, base = cover * (1.0 - 0.5 * more), extra = cover * 0.5 * more;
-  return max(clamp(0.5 * max(base, 0.7) + 0.5 - off, 0.0, 1.0) * min(1.0, base / 0.7) * cut.x, clamp(0.5 * max(extra, 0.6) + 0.5 - between, 0.0, 1.0) * min(1.0, extra / 0.6) * cut.y);
-}
-`;
 
 /** The vellum: patches, the tooth of the skin; as old as it is set to be: darker towards its edges, a few stains and spots, and the folds it was kept in. */
 function vellum(ctx: Ctx, w: number, h: number, k: number, look: Look): void {
@@ -177,7 +159,7 @@ export const ANTIQUE: MapDesign = {
     many('degrees', 'Ring of degrees', 'Whether a ring of degrees runs round the galaxy', 1), many('beside', 'Beside it', 'Its title and scale alone; with a rose and dividers; with the powers and the signs; with what the galaxy measures', 3),
   ]),
   ground: {
-    clear: true, helps: HELPS, reach: { in: 54, parts: 84 },
+    clear: true, helps: LOTS + LINES, reach: { in: 54, parts: 84 },
     galaxy: `
   vec4 v = fine(at), n = near(at), b = wide(at), o = far(at); float by = px / (uHalf / MEANT), close = 1.0 - smoothstep(12.0, 60.0, by), r = max(length(at), 1.0), u = log(r / uRadius), a = atan(at.y, at.x);
   // how dark it is to be: the old stars by powers of how many there are, the arms by their young light and by how it stands out from what lies round it; both paler where dust lies in lanes

@@ -12,6 +12,7 @@ import type { LayerName } from './galaxy-map-layers.ts';
 import { signIn, type SignLook, stroke, ticks } from './galaxy-map-lines.ts';
 import { knobsOf, many, strength } from './galaxy-map-look.ts';
 import { css, type Ctx, laying, scaleLength, type SheetMaker, SIGNS } from './galaxy-map-sheet.ts';
+import { LOTS, POINTS } from './galaxy-map-strokes.ts';
 
 const DARK: Rgb = [4, 7, 15], PALE: Rgb = [226, 238, 255], SOFT: Rgb = [140, 170, 214], LINE: Rgb = [112, 152, 214], WARN: Rgb = [255, 92, 58];
 /** The four lights, as the key shows them. */
@@ -19,18 +20,6 @@ const LIGHTS: ReadonlyArray<{ layer: LayerName; knob: string; name: string; of: 
   { layer: 'old', knob: 'old', name: 'Old stars', of: [255, 214, 158] }, { layer: 'young', knob: 'young', name: 'Young stars', of: [112, 190, 255] },
   { layer: 'glow', knob: 'gas', name: 'Glowing gas', of: [255, 74, 150] }, { layer: 'dust', knob: 'dust', name: 'Warm dust', of: [255, 118, 52] },
 ];
-
-/** For the card: points of light. The plane is cut into squares, each cut in four again and again; each has one star at most, the smaller the square the fainter it is; so that the nearer the map is brought the more there are, and none ever moves. `want`: how many of the squares have one. Gives how bright it is, and its lot. */
-const HELPS = `
-vec3 lots(ivec3 c) { uvec3 v = uvec3(c) * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return vec3(v) / 4294967295.0; }
-vec2 stars(vec2 at, float px, float want) {
-  float l = log2(px * 5.0), i = floor(l), f = l - i; vec2 all = vec2(0.0);
-  for (int n = 0; n < 4; n++) {
-    int level = int(i) + n; float cell = exp2(float(level)), a = 1.3 * float(level); vec2 q = vec2(cos(a) * at.x - sin(a) * at.y, sin(a) * at.x + cos(a) * at.y) / cell; ivec2 c = ivec2(floor(q)); vec3 r = lots(ivec3(c, level)); float grown = n == 0 ? 1.0 - f : 1.0; vec2 to = (vec2(c) + 0.18 + 0.64 * r.xy - q) * cell / px;
-    float bright = (0.34 + 0.26 * float(n)) * grown * step(r.z, want * (n == 0 ? 1.0 : 0.62)), size = 0.42 + 0.10 * float(n), light = bright * exp(-dot(to, to) / (2.0 * size * size)); if (light > all.x) all = vec2(light, fract(r.z * 97.0 + r.x * 31.0));
-  }
-  return all;
-}`;
 
 // ---- the circle round the galaxy
 
@@ -122,7 +111,7 @@ export const LUMINOUS: MapDesign = {
     many('round', 'Round it', 'Nothing; a circle of degrees; that, and how much of the galaxy’s light lies which way', 2), many('beside', 'Beside it', 'Its name and scale alone; with what its lights and colours mean; close in also which part of the galaxy is in sight', 2),
   ]),
   ground: {
-    reach: { out: 8, in: 34, parts: 34, line: 5 }, helps: HELPS,
+    reach: { out: 8, in: 34, parts: 34, line: 5 }, helps: LOTS + POINTS,
     galaxy: `
   vec4 v = fine(at), n = near(at), b = wide(at), o = far(at);
   float by = px / (uHalf / MEANT), close = 1.0 - smoothstep(14.0, 80.0, by);

@@ -3,6 +3,18 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3069 (31 December 2026): the Relief becomes the Celestial plate: the galaxy in gold and silver, inlaid in steel (L1)
+
+**Why.** The user: "looks way too much like a piece of land. It doesn't look like it represents a galaxy. With the blue background and green stuff it looks like real life."
+
+**What.** Another idea of depth: a plate of dark blued steel as a goldsmith of another age would have made it. It is raised where the stars stand dense, and wires of gold and silver are hammered into it as this galaxy's arms wind: gold for the old stars, silver for the young, thicker and closer the more there are; dust is the steel left bare. Each wire is round, so they gleam where they lie across the light, which falls from the sheet's upper left however it is turned. The powers are clear enamel over the metal, their borders a gold wire, the lanes chains of small gold links, a front a red wire with drops of enamel. Round it a gilt ring of degrees, as on an astrolabe; outside the ring a pattern is turned into the steel as watchmakers did. Beside it small plates of dark enamel: name, date, what it holds, what the metals mean, the powers, the signs, a gilt scale. No single systems in the whole view; all are there at a quarter of the width. Its id stays, so a map kept with the Relief opens with it.
+
+**Its controls.** Height, polish, fineness of the wires, bare steel for dust, punched stars, engine turning, ring of degrees, what stands beside it (three steps).
+
+**Tried and left out.** The galaxy chased out of the metal in full relief (gold and silver hills): metal at once, but near by it looked like rock, land again. Tendrils in the sheet's corners: they ran into the title.
+
+**Checked.** Whole and at 52,000 light-years, with powers and without, on the Milky Way and two other galaxies; in the app's window. Only this design's words changed in the test's kept project. New: `galaxy-map-strokes.ts` (what several designs draw with on the card), `test/galaxy-map-celestial.test.ts`.
+
 ## D3068 (31 December 2026): the Antique chart made over: a line engraving on vellum (L1)
 
 **Why.** The user: "The older style maps need more old, fantasy, vintage to them. Do you really think they will draw thousands of different stars?" It was speckled dots that hardly read as a galaxy, hundreds of small crosses, a bare sheet round it.
