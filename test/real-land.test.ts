@@ -176,6 +176,7 @@ test('real pieces chosen for a small planet of its own: each fits, none twice ne
   const make = (seed: number, only?: (lon: number, lat: number) => boolean) => choosePieces(ps, own, es, raster, lib, { seed, without: out, only });
   const a = await make(3);
   assert.ok(a.recipe.pieces.length >= 6 && a.recipe.pieces.length <= 24, `${a.recipe.pieces.length} pieces`);
+  assert.equal(a.bare, 0, 'no place left without a piece');
   a.recipe.pieces.forEach((p, i) => {
     assert.ok(p.from[1] <= 45, 'none from what was left out');
     for (const q of a.recipe.pieces.slice(0, i)) assert.ok(kmBetween(p.from, q.from, EARTH_KM) >= 849 || kmBetween(p.at, q.at, 6371) >= 5199, 'no real place twice near itself');

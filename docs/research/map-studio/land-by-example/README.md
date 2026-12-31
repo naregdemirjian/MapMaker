@@ -100,6 +100,25 @@ view, `tiles.py` the Terrain Tiles. A planet's kept land comes from `satellite-c
 `KEEP=` (planet 11 at High: 9 minutes here). Checked after the move into the kit: `trialA.py` gives the table's
 numbers, `trialE.py` the picture's very heights.
 
+## Step 1's kit (`kit/step1/`)
+
+The builder is the app's own (`src/planet/real-land/`); these scripts run it outside the app, look at it in the app, and measure
+it. Node 22, from the repository's folder; the ones that need the Earth's finer heights after a build (`node scripts/build.mjs`),
+with `MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1` in a cloud session.
+
+| Script | What it does | Time |
+|---|---|---|
+| `build.mts <heights.i16> <out> [seed] [outline]` | A planet's land built outside the app, to try a rule | 3 to 4 min |
+| `view.mts <base.i16> <out.png> lon lat zoom` | A quick picture of it by the app's arithmetic (not the app's picture) | seconds |
+| `joins.mts <.mmr or folder> [n]` | How steep the land is on the joins, and the worst ones | 20 s |
+| `where.mts <.mmr or folder> [lon,lat …]` | Which real place lies under a place of the planet; without places, its great lakes | 10 s |
+| `marks.mts tiles=<folder> [regions=…] [own=<.mmr> real=<.mmr>] [out=…]` | The marks (D4043): regions of the real Earth rebuilt, a planet's two lands beside the Earth | 2 to 5 min |
+| `app.e2e.ts` (copied to `e2e/_real-land.e2e.ts`) | The app itself: a kept planet's own land, the built one, the Earth map, a map made by hand; any views, 1,916 × 1,118 | 4 min to build, a view 1 to 50 s |
+| `sheet.py`, `../pdf.mjs` | The numbered pictures, and the sheet as a page and a PDF | seconds |
+
+A planet's kept land for these: `satellite-colours/kit/planet-close.e2e.ts` with `KEEP=` and `DUMP=` (planet 11: `SEED=11
+QUALITY=high`, 9 minutes). `byhand.json` is the map made by hand of the sheet.
+
 ## Tried and not kept
 
 Splitting heights as square roots (coasts smoother, fewer islands: 51,910 km and 47 against 76,610 and 64 on the

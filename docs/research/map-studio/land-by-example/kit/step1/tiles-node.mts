@@ -41,7 +41,8 @@ export async function serveTiles(tiles: string, port = 4490): Promise<{ stop: ()
   const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(ROOT, 'dist/server.mjs'), '--port', String(port), '--projects', projects], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, NODE_USE_ENV_PROXY: '1' } });
   const base = await new Promise<string>((ok, no) => { let out = ''; p.stdout!.on('data', (d) => { out += d; const m = /running at (http:\/\/\S+)/.exec(out); if (m) ok(m[1]); }); p.on('exit', () => no(new Error(`The service did not start: ${out}`))); });
   const real = globalThis.fetch;
-  globalThis.fetch = ((u: string, o?: RequestInit) => (String(u).startsWith('api/') ? real(new URL(String(u), base.endsWith('/') ? base : `${base}/`), o) : real(u, o))) as typeof fetch;
+  // (Once more after a failure: while a region is chosen the service closes the idle line, and Node, unlike a browser, asks on it still.)
+  globalThis.fetch = ((u: string, o?: RequestInit) => { if (!String(u).startsWith('api/')) return real(u, o); const ask = () => real(new URL(String(u), base.endsWith('/') ? base : `${base}/`), o); return ask().catch(ask); }) as typeof fetch;
   let browser: Browser | null = null, page: Promise<Page> | null = null;
   const inPage = () => (page ??= (async () => { browser = await chromium.launch({ headless: true }); return browser.newPage(); })());
   setTileDecoder(async (b) => {

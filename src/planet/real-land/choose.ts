@@ -100,9 +100,14 @@ function unlike(P: Float32Array, A: Float32Array, a: number, t: number, mirror: 
   return sum;
 }
 
+/** How often a place's real pieces are looked for, each time without those refused before. */
+const ROUNDS = 6;
+/** Whether one of these places of the Earth lies within so many km of another. */
+const closeTo = (these: Array<[number, number]>, p: [number, number], km: number) => these.some((q) => Math.abs(q[1] - p[1]) * 111 < km && kmBetween(q, p, EARTH_KM) < km);
+
 interface Candidate { from: [number, number]; turn: number; mirror: boolean; match: number; meet: number; cost: number }
 
-export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) => number, earth: Shape, raster: EarthRaster, lib: Library, opts: ChooseOptions): Promise<{ recipe: Recipe; chosen: Chosen[]; places: number }> {
+export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) => number, earth: Shape, raster: EarthRaster, lib: Library, opts: ChooseOptions): Promise<{ recipe: Recipe; chosen: Chosen[]; places: number; /** Places that needed a piece and got none. */ bare: number }> {
   const R = planet.radiusKm, outline = opts.outline ?? 1, rand = mulberry(opts.seed * 7919 + 17), recipe: Recipe = { radiusKm: R, pieces: [] }, chosen: Chosen[] = [];
   // Where land is near: there the ground is laid from pieces.
   const W = SHAPE_WIDE, r2 = SHAPE_N / W, some = new Float32Array(6 * W * W);
@@ -117,6 +122,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     needs[best] += area[k]; landOf[best] += area[k] * planet.wide[k];
   }
   const open = new Set(all.map((_, i) => i).filter((i) => needs[i] > 0 && (!opts.only || opts.only(...all[i])))), total = open.size, done: number[] = [];
+  let bare = 0;
   const laidPieces: Laid[] = [], used: Array<{ from: [number, number]; at: [number, number]; laid: Laid }> = [];
   const P = new Float32Array(SPOTS * KINDS), PR = new Float32Array(RINGS.length * KINDS), Q = new Float32Array(SPOTS * KINDS);
   const n = OWN_N, h = (n - 1) / 2, G = n * n, must = new Uint8Array(G), cost = new Float32Array(G), old = new Float32Array(G), fresh = new Float32Array(G), dirOfCell = new Float64Array(3 * G);
@@ -161,94 +167,100 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     }
     if (!fresh0) continue;
     // No real place twice near itself.
-    const beside = used.filter((u) => kmBetween(u.at, at, R) < AGAIN_KM), again = (from: [number, number]) => beside.some((u) => Math.abs(u.from[1] - from[1]) < 9 && kmBetween(u.from, from, EARTH_KM) < 850);
-    // The real places most like it: every place, every turn, each also as in a mirror.
-    const KEEP = 160, found: Array<{ i: number; t: number; m: boolean; v: number }> = [];
-    let worst = Infinity;
-    for (let i = 0; i < lib.places.length; i++) {
-      // (By its rings' means alone it can be no better than this.)
-      let least = 0;
-      for (let r = 0; r < RINGS.length; r++) {
-        const o = r * KINDS, a = i * RINGS.length * KINDS + o, d0 = PR[o] - lib.rings[a];
-        least += outline * d0 * d0 * RING_WEIGHT[r] * SPOKES;
+    const beside = used.filter((u) => kmBetween(u.at, at, R) < AGAIN_KM), refused: Array<[number, number]> = [];
+    const again = (from: [number, number]) => closeTo(refused, from, 400) || beside.some((u) => Math.abs(u.from[1] - from[1]) < 9 && kmBetween(u.from, from, EARTH_KM) < 850);
+    // (Where every one of them is refused, each showing ground shown near already or a place known at a glance, it is looked
+    // for again without the refused, by a lot of its own, so that the rest of the planet stays as it is: no hole is left.)
+    let pick: { c: Candidate; mine: Uint8Array; v: number; cut: number; heights: Float32Array; bends: Float32Array } | null = null, tries = 0;
+    for (let round = 0; !pick && round < ROUNDS; round++) {
+      const lot = round ? mulberry(opts.seed * 7919 + 131 * place + round) : rand, before = tries;
+      // The real places most like it: every place, every turn, each also as in a mirror.
+      const KEEP = 160, found: Array<{ i: number; t: number; m: boolean; v: number }> = [];
+      let worst = Infinity;
+      for (let i = 0; i < lib.places.length; i++) {
+        // (By its rings' means alone it can be no better than this.)
+        let least = 0;
+        for (let r = 0; r < RINGS.length; r++) {
+          const o = r * KINDS, a = i * RINGS.length * KINDS + o, d0 = PR[o] - lib.rings[a];
+          least += outline * d0 * d0 * RING_WEIGHT[r] * SPOKES;
+        }
+        if (least > worst) continue;
+        const from = lib.places[i];
+        if (opts.without?.(from[0], from[1])) continue;
+        if (again(from)) continue;
+        // (Its two best ways to lie.)
+        let v1 = Infinity, t1 = 0, m1 = false, v2 = Infinity, t2 = 0, m2 = false;
+        for (let m = 0; m < 2; m++) for (let t = 0; t < SPOKES; t++) {
+          const v = unlike(P, lib.about, i * SPOTS * KINDS, t, m === 1, outline, Math.min(worst, v2));
+          if (v < v1) { v2 = v1; t2 = t1; m2 = m1; v1 = v; t1 = t; m1 = m === 1; } else if (v < v2) { v2 = v; t2 = t; m2 = m === 1; }
+        }
+        for (const c of [{ i, t: t1, m: m1, v: v1 }, { i, t: t2, m: m2, v: v2 }]) if (c.v < worst) {
+          found.push(c);
+          if (found.length >= 2 * KEEP) { found.sort((a, b) => a.v - b.v); found.length = KEEP; worst = found[KEEP - 1].v; }
+        }
       }
-      if (least > worst) continue;
-      const from = lib.places[i];
-      if (opts.without?.(from[0], from[1])) continue;
-      if (again(from)) continue;
-      // (Its two best ways to lie.)
-      let v1 = Infinity, t1 = 0, m1 = false, v2 = Infinity, t2 = 0, m2 = false;
-      for (let m = 0; m < 2; m++) for (let t = 0; t < SPOKES; t++) {
-        const v = unlike(P, lib.about, i * SPOTS * KINDS, t, m === 1, outline, Math.min(worst, v2));
-        if (v < v1) { v2 = v1; t2 = t1; m2 = m1; v1 = v; t1 = t; m1 = m === 1; } else if (v < v2) { v2 = v; t2 = t; m2 = m === 1; }
+      found.sort((a, b) => a.v - b.v); found.length = Math.min(found.length, KEEP);
+      // How each meets what lies there (every second cell): the mean of how unlike the two look where both are.
+      let spots = 0;
+      for (let j = 0; j < n; j += LAB) for (let i = 0; i < n; i += LAB) {
+        const k = j * n + i;
+        if (must[k] !== FREE && must[k] !== OLD) continue;
+        const x = (i - h) * OWN_KM, y = (h - j) * OWN_KM, r = Math.hypot(x, y), s = r < 1e-9 ? 1 / EARTH_KM : Math.sin(r / EARTH_KM) / r;
+        sx[spots] = x * s; sy[spots] = y * s; sz[spots] = Math.cos(r / EARTH_KM); so[spots++] = seen(old[k]);
       }
-      for (const c of [{ i, t: t1, m: m1, v: v1 }, { i, t: t2, m: m2, v: v2 }]) if (c.v < worst) {
-        found.push(c);
-        if (found.length >= 2 * KEEP) { found.sort((a, b) => a.v - b.v); found.length = KEEP; worst = found[KEEP - 1].v; }
+      // (Where nothing but the planet's own open sea lies there, the meeting counts for little: the share of land counts.)
+      const meets = (c: { from: [number, number]; turn: number; mirror: boolean }, stop: number) => {
+        if (!spots) return 0;
+        const l = laid({ at, ...c }, R), bar = stop * spots * 100, { c: C, e: E, n: Nn } = l.from;
+        let s = 0;
+        for (let q = 0; q < spots; q++) {
+          const X = l.a * sx[q] + l.b * sy[q], Y = l.c * sx[q] + l.d * sy[q], Z = sz[q];
+          const d = cubeMapAt(lib.looks, Z * C[0] + X * E[0] + Y * Nn[0], Z * C[1] + X * E[1] + Y * Nn[1], Z * C[2] + X * E[2] + Y * Nn[2]) - so[q], dd = d * d;
+          s += dd < 400 ? dd : 400;
+          if ((q & 127) === 127 && s > bar) return s / (100 * spots);
+        }
+        return s / (100 * spots);
+      };
+      const part = Math.min(1, (2 * shared) / (fresh0 + shared)), MEET = 1.1 * part;
+      const list: Candidate[] = found.map((f) => { const c = { from: lib.places[f.i], turn: (2 * Math.PI * f.t) / SPOKES, mirror: f.m }, meet = meets(c, Infinity); return { ...c, match: f.v, meet, cost: f.v + MEET * meet + 0.03 * lot() }; }).sort((a, b) => a.cost - b.cost);
+      // The best few moved and turned a little, each to where it fits best.
+      const few = list.slice(0, 10);
+      for (const c of few) for (let t = 0; t < 36; t++) {
+        const wide = t < 12 ? 1 : t < 24 ? 0.5 : 0.25, f = frameAt(...c.from), a = 2 * Math.PI * lot(), km = 130 * wide * Math.sqrt(lot());
+        fromPlane(f, EARTH_KM, km * Math.cos(a), km * Math.sin(a), e3);
+        const from = lonLatOf(e3), turn = c.turn + (lot() - 0.5) * 0.5 * wide;
+        if (opts.without?.(from[0], from[1]) || again(from)) continue;
+        const match = unlikeAt(P, earth, from, turn, c.mirror, outline, Q);
+        if (match >= c.cost) continue;
+        const meet = meets({ from, turn, mirror: c.mirror }, (c.cost - match) / Math.max(1e-9, MEET)), v = match + MEET * meet;
+        if (v < c.cost) { c.from = from; c.turn = turn; c.match = match; c.meet = meet; c.cost = v; }
+      }
+      few.sort((a, b) => a.cost - b.cost);
+      // The best of them cut against what lies there; the one that comes out best is laid.
+      const bends = bendsOf(n, lot);
+      for (const c of [...few, ...list.slice(10)]) {
+        if (pick && (tries - before >= 4 || c.cost > pick.v)) break;
+        const l = laid({ at, ...c }, R);
+        const land = new Float32Array(FACTOR_N * FACTOR_N), sea = new Float32Array(FACTOR_N * FACTOR_N);
+        factorsOf(planet, earth, l, land, sea);
+        for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+          if (must[k] === NONE) { fresh[k] = 0; continue; }
+          const x = (i - h) * OWN_KM, y = (h - j) * OWN_KM;
+          earthOf(l, x, y, e3);
+          const v = real(e3[0], e3[1], e3[2]), fo = Math.round((FACTOR_N - 1) / 2 - y / FACTOR_KM) * FACTOR_N + Math.round(x / FACTOR_KM + (FACTOR_N - 1) / 2);
+          fresh[k] = v > 0 ? v * land[fo] : v * sea[fo];
+        }
+        costOf(old, fresh, must, n, bends, cost);
+        // (Tried at cells twice as large first: a tenth of the time, and near enough to tell which comes out best.)
+        const { mine, total: sum } = halfCut(n, must, cost);
+        tries++;
+        if ((!opts.famous && known(l, mine, n, h)) || shownNear(l, mine, n, h, beside.map((u) => u.laid))) { if (!closeTo(refused, c.from, 100)) refused.push(c.from); continue; }
+        const v = c.cost + (sum / n) * 0.08;
+        if (!pick || v < pick.v) pick = { c, mine, v, cut: sum / n, heights: fresh.slice(), bends };
       }
     }
-    found.sort((a, b) => a.v - b.v); found.length = Math.min(found.length, KEEP);
-    // How each meets what lies there (every second cell): the mean of how unlike the two look where both are.
-    let spots = 0;
-    for (let j = 0; j < n; j += LAB) for (let i = 0; i < n; i += LAB) {
-      const k = j * n + i;
-      if (must[k] !== FREE && must[k] !== OLD) continue;
-      const x = (i - h) * OWN_KM, y = (h - j) * OWN_KM, r = Math.hypot(x, y), s = r < 1e-9 ? 1 / EARTH_KM : Math.sin(r / EARTH_KM) / r;
-      sx[spots] = x * s; sy[spots] = y * s; sz[spots] = Math.cos(r / EARTH_KM); so[spots++] = seen(old[k]);
-    }
-    // (Where nothing but the planet's own open sea lies there, the meeting counts for little: the share of land counts.)
-    const meets = (c: { from: [number, number]; turn: number; mirror: boolean }, stop: number) => {
-      if (!spots) return 0;
-      const l = laid({ at, ...c }, R), bar = stop * spots * 100, { c: C, e: E, n: Nn } = l.from;
-      let s = 0;
-      for (let q = 0; q < spots; q++) {
-        const X = l.a * sx[q] + l.b * sy[q], Y = l.c * sx[q] + l.d * sy[q], Z = sz[q];
-        const d = cubeMapAt(lib.looks, Z * C[0] + X * E[0] + Y * Nn[0], Z * C[1] + X * E[1] + Y * Nn[1], Z * C[2] + X * E[2] + Y * Nn[2]) - so[q], dd = d * d;
-        s += dd < 400 ? dd : 400;
-        if ((q & 127) === 127 && s > bar) return s / (100 * spots);
-      }
-      return s / (100 * spots);
-    };
-    const part = Math.min(1, (2 * shared) / (fresh0 + shared)), MEET = 1.1 * part;
-    const list: Candidate[] = found.map((f) => { const c = { from: lib.places[f.i], turn: (2 * Math.PI * f.t) / SPOKES, mirror: f.m }, meet = meets(c, Infinity); return { ...c, match: f.v, meet, cost: f.v + MEET * meet + 0.03 * rand() }; }).sort((a, b) => a.cost - b.cost);
-    // The best few moved and turned a little, each to where it fits best.
-    const few = list.slice(0, 10);
-    for (const c of few) for (let t = 0; t < 36; t++) {
-      const wide = t < 12 ? 1 : t < 24 ? 0.5 : 0.25, f = frameAt(...c.from), a = 2 * Math.PI * rand(), km = 130 * wide * Math.sqrt(rand());
-      fromPlane(f, EARTH_KM, km * Math.cos(a), km * Math.sin(a), e3);
-      const from = lonLatOf(e3), turn = c.turn + (rand() - 0.5) * 0.5 * wide;
-      if (opts.without?.(from[0], from[1]) || again(from)) continue;
-      const match = unlikeAt(P, earth, from, turn, c.mirror, outline, Q);
-      if (match >= c.cost) continue;
-      const meet = meets({ from, turn, mirror: c.mirror }, (c.cost - match) / Math.max(1e-9, MEET)), v = match + MEET * meet;
-      if (v < c.cost) { c.from = from; c.turn = turn; c.match = match; c.meet = meet; c.cost = v; }
-    }
-    few.sort((a, b) => a.cost - b.cost);
-    // The best of them cut against what lies there; the one that comes out best is laid.
-    const bends = bendsOf(n, rand);
-    let pick: { c: Candidate; mine: Uint8Array; v: number; cut: number; heights: Float32Array } | null = null, tries = 0;
-    for (const c of [...few, ...list.slice(10)]) {
-      if (pick && (tries >= 4 || c.cost > pick.v)) break;
-      const l = laid({ at, ...c }, R);
-      const land = new Float32Array(FACTOR_N * FACTOR_N), sea = new Float32Array(FACTOR_N * FACTOR_N);
-      factorsOf(planet, earth, l, land, sea);
-      for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
-        if (must[k] === NONE) { fresh[k] = 0; continue; }
-        const x = (i - h) * OWN_KM, y = (h - j) * OWN_KM;
-        earthOf(l, x, y, e3);
-        const v = real(e3[0], e3[1], e3[2]), fo = Math.round((FACTOR_N - 1) / 2 - y / FACTOR_KM) * FACTOR_N + Math.round(x / FACTOR_KM + (FACTOR_N - 1) / 2);
-        fresh[k] = v > 0 ? v * land[fo] : v * sea[fo];
-      }
-      costOf(old, fresh, must, n, bends, cost);
-      // (Tried at cells twice as large first: a tenth of the time, and near enough to tell which comes out best.)
-      const { mine, total: sum } = halfCut(n, must, cost);
-      tries++;
-      if ((!opts.famous && known(l, mine, n, h)) || shownNear(l, mine, n, h, beside.map((u) => u.laid))) continue;
-      const v = c.cost + (sum / n) * 0.08;
-      if (!pick || v < pick.v) pick = { c, mine, v, cut: sum / n, heights: fresh.slice() };
-    }
-    if (!pick) continue;
-    costOf(old, pick.heights, must, n, bends, cost);
+    if (!pick) { bare++; continue; }
+    costOf(old, pick.heights, must, n, pick.bends, cost);
     pick.mine = cheapestCut(n, must, cost).mine;
     const { c, mine } = pick, piece: Piece = { at, from: c.from, turn: c.turn, mirror: c.mirror, own: new Uint8Array(G), land: new Float32Array(FACTOR_N * FACTOR_N), sea: new Float32Array(FACTOR_N * FACTOR_N) };
     factorsOf(planet, earth, laid(piece, R), piece.land, piece.sea);
@@ -264,7 +276,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
   }
   easeJoins(recipe, earth);
   opts.onProgress?.(total, total);
-  return { recipe, chosen, places: total };
+  return { recipe, chosen, places: total, bare };
 }
 
 /** Out at sea a join fades over some 100 km (cells: the bell's width), but nowhere this near to land of either side (cells). */
