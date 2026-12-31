@@ -10,11 +10,12 @@ import { RELIEF } from './galaxy-map-relief.ts';
 import { ROUTE } from './galaxy-map-route.ts';
 import { SCHEMATIC } from './galaxy-map-schematic.ts';
 import { atlasSheet } from './galaxy-map-sheet.ts';
+import { knobsOf } from './galaxy-map-look.ts';
 
 // ---- Luminous
 
 const LUMINOUS: MapDesign = {
-  id: 'luminous', name: 'Luminous', hint: 'Calm light: deep blue, pale blue and a golden middle.', sky: [5, 8, 17],
+  id: 'luminous', name: 'Luminous', hint: 'Calm light: deep blue, pale blue and a golden middle.', knobs: knobsOf({ systems: 1, soon: 2 }), sky: [5, 8, 17],
   ground: {
     reach: { in: 190, parts: 48, line: 9 },
     galaxy: `
@@ -80,7 +81,7 @@ const TINTS: readonly Rgb[] = [[233, 237, 237], [216, 226, 233], [196, 211, 226]
 const FRONT: Rgb = [186, 28, 34];
 const ATLAS_SIGNS: SignLook = { own: [150, 176, 206], other: [72, 84, 108], ground: 0.6, rim: { colour: [70, 84, 108], width: 1.2 }, lines: [4.6, 1.5, 0.95], stripes: [7, 0.62], dots: [5.4, 0.9, 1], sphere: 0.26, zone: { colour: [250, 248, 242], alpha: 1, mark: [62, 70, 88] }, allied: { colour: [30, 34, 44], width: 2 } };
 const ATLAS: MapDesign = {
-  id: 'atlas', name: 'Atlas', hint: 'Paper, flat tints by how dense the stars are, a frame and a key.', paper: true, sky: [246, 243, 235],
+  id: 'atlas', name: 'Atlas', hint: 'Paper, flat tints by how dense the stars are, a frame and a key.', knobs: knobsOf({ systems: 1, soon: 2 }), paper: true, sky: [246, 243, 235],
   ground: {
     reach: { in: 12, parts: 4 },
     galaxy: `
@@ -150,7 +151,7 @@ const ATLAS: MapDesign = {
 // ---- Photograph
 
 const PHOTOGRAPH: MapDesign = {
-  id: 'photograph', name: 'Photograph', hint: 'The galaxy itself, seen from straight above.', sky: [2, 3, 7], own: true,
+  id: 'photograph', name: 'Photograph', hint: 'The galaxy itself, seen from straight above.', knobs: knobsOf({ systems: 1, soon: 2 }), sky: [2, 3, 7], own: true,
   ground: {
     reach: { in: 70, parts: 4 },
     // (as the 3D view lays the same picture: light over the sky's colour)

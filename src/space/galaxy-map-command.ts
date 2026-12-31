@@ -7,6 +7,7 @@ import { signIn, type SignLook, stroke, ticks } from './galaxy-map-lines.ts';
 import { LAND } from './galaxy-map-relief.ts';
 import { codeOf, sectorOf } from './galaxy-map-sectors.ts';
 import { css, type Ctx, laying, scaleLength, type SheetMaker, SIGNS, WITHIN } from './galaxy-map-sheet.ts';
+import { knobsOf } from './galaxy-map-look.ts';
 
 const DARK: Rgb = [4, 11, 16], LIGHT: Rgb = [104, 236, 224], GRID: Rgb = [86, 196, 196], AMBER: Rgb = [255, 190, 84], PALE: Rgb = [222, 250, 247], ALARM: Rgb = [255, 74, 62];
 
@@ -94,7 +95,7 @@ const bright = (c: Rgb): Rgb => { const most = Math.max(...c, 1), up = Math.max(
 
 const SIGN_LOOK: SignLook = { own: [70, 132, 140], other: [212, 246, 242], ground: 0.5, rim: { colour: [120, 206, 206], width: 1.2 }, lines: [4.4, 1.2, 0.95], stripes: [7, 0.55], dots: [5, 0.9, 1], sphere: 0.3, zone: { colour: DARK, alpha: 1, mark: PALE, as: 'level' }, allied: { colour: LIGHT, width: 1.2, twice: true }, level: 'disputed' };
 export const COMMAND: MapDesign = {
-  id: 'command', name: 'Command table', hint: 'A lit display: the galaxy in glowing lines, sectors with codes, the powers hatched.', sky: DARK, pane, marks: grid, small: codes, sheet,
+  id: 'command', name: 'Command table', hint: 'A lit display: the galaxy in glowing lines, sectors with codes, the powers hatched.', knobs: knobsOf({ systems: 1, soon: 2 }), sky: DARK, pane, marks: grid, small: codes, sheet,
   ground: {
     made: LAND, reach: { out: 31, in: 286, parts: 52 },
     galaxy: `

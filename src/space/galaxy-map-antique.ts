@@ -5,6 +5,7 @@ import { billows, lot, lumps } from '../star-look/chart-marks.ts';
 import { blend, CINZEL, CORMORANT, type MapDesign, type Marked, type Rgb } from './galaxy-map-design.ts';
 import { along, type Between, stroke } from './galaxy-map-lines.ts';
 import { css, type Ctx, laying, scaleLength, type SheetMaker, WITHIN } from './galaxy-map-sheet.ts';
+import { knobsOf } from './galaxy-map-look.ts';
 
 const INK: Rgb = [64, 41, 22], PAPER: Rgb = [232, 213, 172], RED: Rgb = [138, 42, 24];
 
@@ -110,7 +111,7 @@ function swords(o: Between): void {
   });
 }
 export const ANTIQUE: MapDesign = {
-  id: 'antique', name: 'Antique chart', hint: 'Parchment, the stars engraved as fine dots, watercolour along the borders.', paper: true, sky: PAPER, sheetOf: parchment, marks, taken, sheet,
+  id: 'antique', name: 'Antique chart', hint: 'Parchment, the stars engraved as fine dots, watercolour along the borders.', knobs: knobsOf({ systems: 1, soon: 2 }), paper: true, sky: PAPER, sheetOf: parchment, marks, taken, sheet,
   ground: {
     clear: true, helps: HELPS, reach: { in: 54, parts: 84 },
     galaxy: `

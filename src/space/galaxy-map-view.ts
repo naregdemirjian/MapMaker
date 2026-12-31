@@ -7,9 +7,11 @@ import type { StarCatalogue } from './catalogue.ts';
 import type { GalaxySettings } from './galaxy.ts';
 import type { MapGrounds } from './galaxy-map-borders.ts';
 import type { MapDesign } from './galaxy-map-design.ts';
+import { factsOf } from './galaxy-map-facts.ts';
 import { armsIn, flatGalaxy } from './galaxy-map-flat.ts';
 import { GalaxyMapPainter, type MapContent, type MapDrawn } from './galaxy-map-draw.ts';
 import { type Box, boxOn, fewer, type GroundAsked, type GroundPaint, MapGround, type MapWindow, type PowerField } from './galaxy-map-ground.ts';
+import { type Look, lookKey, lookOf, type MapLooks } from './galaxy-map-look.ts';
 import { type Cells, changesIn, type MapFlow, MapMotion, type MapState, stateAt } from './galaxy-map-motion.ts';
 import { laidIn, MapPlates, roundOf } from './galaxy-map-plate.ts';
 import { mapLayers } from './galaxy-map-source.ts';
@@ -20,8 +22,8 @@ import { askMapFlow } from './galaxy6-view-work.ts';
 import { hexRgb } from './sky-look.ts';
 import { makeSpaceView, spaceCamera, type SpaceView } from './space-view.ts';
 
-/** What a map shows now: its galaxy and all that stands in it, how far a held system reaches (light-years, as in the 3D), what else its borders hang on, and its design. `when`: the date it is seen at, as a number: when that is another, the borders move to where they are then (none: they are there at once). `tile`: it is a small picture of the map, to choose a design by. */
-export interface MapSeen { galaxy: GalaxySettings; cat: StarCatalogue; reach: number; more?: MapMore; when?: number; design: MapDesign; content: Omit<MapContent, 'grounds'>; selected: number | null; few?: boolean; tile?: boolean; free?: MapDrawn['free'] }
+/** What a map shows now: its galaxy and all that stands in it, how far a held system reaches (light-years, as in the 3D), what else its borders hang on, and its design. `when`: the date it is seen at, as a number: when that is another, the borders move to where they are then (none: they are there at once). `tile`: it is a small picture of the map, to choose a design by. (D3063) `looks`: how its designs are set; `all`: every system shows, however far off. */
+export interface MapSeen { looks?: MapLooks; all?: boolean; galaxy: GalaxySettings; cat: StarCatalogue; reach: number; more?: MapMore; when?: number; design: MapDesign; content: Omit<MapContent, 'grounds'>; selected: number | null; few?: boolean; tile?: boolean; free?: MapDrawn['free'] }
 /** What draws the galaxy itself as the 3D view shows it, for a design that wants it: its drawing (true: the galaxy is still being made), and the sky's colour behind it. */
 export interface Beneath { draw: () => boolean; sky: string }
 /** After a frame: draw again so many milliseconds from now (null: nothing more is coming by itself); how far the galaxy is that it is drawn from (of 1; null: it is there, or not to be had). */
@@ -88,9 +90,9 @@ const idOf = (o: object): number => { let n = ids.get(o); if (!n) ids.set(o, n =
 
 /** What lies still under a design's ground or over it (`MapDesign.sheetOf`, `pane`), kept for the last few sizes. */
 const stills = new Map<string, OffscreenCanvas>();
-function still(ctx: CanvasRenderingContext2D, d: MapDesign, what: 'sheetOf' | 'pane', k: number): void {
-  const draw = d[what]; if (!draw) return; const { width: w, height: h } = ctx.canvas, key = `${d.id}|${what}|${w}|${h}|${k}`; let c = stills.get(key);
-  if (!c) { c = new OffscreenCanvas(w, h); draw(c.getContext('2d')!, w, h, k); stills.set(key, c); if (stills.size > 6) stills.delete(stills.keys().next().value!); } ctx.drawImage(c, 0, 0);
+function still(ctx: CanvasRenderingContext2D, d: MapDesign, what: 'sheetOf' | 'pane', k: number, look: Look, set: string): void {
+  const draw = d[what]; if (!draw) return; const { width: w, height: h } = ctx.canvas, key = `${d.id}|${set}|${what}|${w}|${h}|${k}`; let c = stills.get(key);
+  if (!c) { c = new OffscreenCanvas(w, h); draw(c.getContext('2d')!, w, h, k, look); stills.set(key, c); if (stills.size > 6) stills.delete(stills.keys().next().value!); } ctx.drawImage(c, 0, 0);
 }
 
 export { groundsNow, moreOf } from './galaxy-map-states.ts';
@@ -112,7 +114,7 @@ export class GalaxyMapView {
 
   /** Draws the map on a canvas whose measure is set to the view's (`beneath`: none: the galaxy is not to be had as in 3D). */
   draw(ctx: CanvasRenderingContext2D, view: SpaceView, m: MapSeen, beneath?: Beneath): MapFrame {
-    const { design } = m, paint = design.ground, own = !!design.own && !!beneath, { width: W, height: H } = ctx.canvas, g = cardNow(), clock = performance.now(); let later: number | null = null;
+    const { design } = m, look = lookOf(design, m.looks), set = lookKey(design, m.looks), as = `${design.id}|${set}|`, paint = design.ground, own = !!design.own && !!beneath, { width: W, height: H } = ctx.canvas, g = cardNow(), clock = performance.now(); let later: number | null = null;
     // (a small map is drawn smaller, and its ground larger than it is and made small, or its lines would be too thin for its pixels)
     const size = m.few && !m.tile ? Math.max(0.5, Math.min(1, Math.min(view.width, view.height) / 620)) : 1, w = windowOf(view, W, H, size), key = [w.at, w.ly, w.turn, W, H].join(); if (key !== this.window) { if (this.window && !m.tile) this.moved = clock; this.window = key; }
     const near = [w.ly, w.turn, W, H].join(); if (near !== this.nearness) { if (this.nearness && !m.tile && !m.few) this.swung = clock; this.nearness = near; } const swings = clock - this.swung < REST_MS[0];
@@ -129,31 +131,31 @@ export class GalaxyMapView {
     const all = Math.hypot(w.at[0], w.at[1]) + 0.95 * content.radius < 0.5 * Math.min(W, H) * w.ly;
     if (own && paint) {
       // (the galaxy as in 3D, drawn without a graphics card, takes far longer than a frame has: a moving map shows its picture from above in its place)
-      const soft = !m.few && !!g?.soft, there = `${design.id}|${idOf(m.cat)}|${JSON.stringify(m.galaxy.appearance)}|${beneath.sky}|`, of = there + held, moves = soft && this.plates.now?.of === of && !rests; let laid = false;
+      const soft = !m.few && !!g?.soft, there = `${as}${idOf(m.cat)}|${JSON.stringify(m.galaxy.appearance)}|${beneath.sky}|`, of = there + held, moves = soft && this.plates.now?.of === of && !rests; let laid = false;
       // (a card that is busy making the galaxy would let every band wait: then the pictures there are, soft where the latest does not reach)
       if (moves && this.busy) plain(() => { laid = this.plates.lay(ctx, of, w, 0, beneath.sky); });
       if (laid) later = REST_MS[0];
-      else if (moves && g.ready(paint) && faceOn(g, m.galaxy, 2048)) later = this.moving(ctx, g, w, { paint, galaxy: true, sky: hexRgb(beneath.sky) }, fields, of, ((g.pace(paint, true) ?? g.pace(paint, false) ?? 0) * W * H) / 1e6, all, true);
+      else if (moves && g.ready(paint) && faceOn(g, m.galaxy, 2048)) later = this.moving(ctx, g, w, { paint, look, galaxy: true, sky: hexRgb(beneath.sky) }, fields, of, ((g.pace(paint, true) ?? g.pace(paint, false) ?? 0) * W * H) / 1e6, all, true);
       else {
         // (nor is it asked for again at every moment that borders are on their way over it)
         const kept = goes && soft ? this.beneath : null; if (kept?.key === there + key) plain(() => ctx.drawImage(kept.on, 0, 0));
         else { this.busy = beneath.draw(); this.beneath = null; if (goes && soft) { const on = new OffscreenCanvas(W, H); on.getContext('2d')!.drawImage(ctx.canvas, 0, 0); this.beneath = { key: there + key, on }; } }
-        if (!g?.ready(paint)) { if (g) later = 30; else { this.plain(ctx, view, m, grounds, true); if (losses < 4) later = 500; } } else plain(() => ground(ctx, { paint, galaxy: false, sky: null }));
+        if (!g?.ready(paint)) { if (g) later = 30; else { this.plain(ctx, view, m, grounds, true); if (losses < 4) later = 500; } } else plain(() => ground(ctx, { paint, look, galaxy: false, sky: null }));
         if (later === null && soft && !goes) { this.plates.keep(of, w, 1, (x) => x.drawImage(ctx.canvas, 0, 0), all); if (!this.busy) faceOn(g, m.galaxy, 2048); }
       }
     } else {
-      plain(() => { ctx.fillStyle = `rgb(${design.sky.join(',')})`; ctx.fillRect(0, 0, W, H); still(ctx, design, 'sheetOf', W / view.width); });
+      plain(() => { ctx.fillStyle = `rgb(${design.sky.join(',')})`; ctx.fillRect(0, 0, W, H); still(ctx, design, 'sheetOf', W / view.width, look, set); });
       if (design.flat) {
         // (the galaxy's flat shapes are the painter's, and so are the powers' where borders at rest are all there is: crisp, and nothing for the card to do; all else of theirs the card lays over the galaxy's)
-        const asked: GroundAsked = { paint, galaxy: false, sky: null }, need = m.few ? 0 : ((g?.pace(paint, false) ?? 0) * W * H) / 1e6, ready = g?.ready(paint);
-        if (!way && !fields.some((f) => f.part || f.bloc)) { /* the painter's */ } else if (g && ready) content.lay = () => { if (need <= FRAME_MS || goes) plain(() => ground(ctx, asked)); else later = this.moving(ctx, g, w, asked, fields, `${design.id}|${held}`, need, all); }; else if (g) later = 30; else if (losses < 4) later = 500;
+        const asked: GroundAsked = { paint, look, galaxy: false, sky: null }, need = m.few ? 0 : ((g?.pace(paint, false) ?? 0) * W * H) / 1e6, ready = g?.ready(paint);
+        if (!way && !fields.some((f) => f.part || f.bloc)) { /* the painter's */ } else if (g && ready) content.lay = () => { if (need <= FRAME_MS || goes) plain(() => ground(ctx, asked)); else later = this.moving(ctx, g, w, asked, fields, `${as}${held}`, need, all); }; else if (g) later = 30; else if (losses < 4) later = 500;
       } else if (g?.ready(paint)) {
-        if (layers) g.layers(layers); const made = !layers || g.make(paint), galaxy = design.own ? faceOn(g, m.galaxy, m.tile ? 1024 : 4096) : !!layers && made, asked: GroundAsked = { paint, galaxy, sky: design.sheetOf ? null : design.sky };
-        const need = m.few ? 0 : ((g.pace(paint, galaxy) ?? 0) * W * H) / 1e6; if (need <= FRAME_MS || goes) plain(() => { ctx.imageSmoothingQuality = 'high'; ground(ctx, asked); }); else later = this.moving(ctx, g, w, asked, fields, `${design.id}|${galaxy ? layers?.key ?? 'own' : ''}|${held}`, need, all); if (!made) later = 0;
+        if (layers) g.layers(layers); const made = !layers || g.make(paint), galaxy = design.own ? faceOn(g, m.galaxy, m.tile ? 1024 : 4096) : !!layers && made, asked: GroundAsked = { paint, look, galaxy, sky: design.sheetOf ? null : design.sky };
+        const need = m.few ? 0 : ((g.pace(paint, galaxy) ?? 0) * W * H) / 1e6; if (need <= FRAME_MS || goes) plain(() => { ctx.imageSmoothingQuality = 'high'; ground(ctx, asked); }); else later = this.moving(ctx, g, w, asked, fields, `${as}${galaxy ? layers?.key ?? 'own' : ''}|${held}`, need, all); if (!made) later = 0;
       } else if (g) later = 30; else { this.plain(ctx, view, m, grounds, own); if (losses < 4) later = 500; }
     }
-    if (design.pane) plain(() => still(ctx, design, 'pane', W / view.width));
-    this.painter.draw(ctx, view, design, { ...content, has: g && !design.flat ? layers?.has : null }, { selected: m.selected, size, few: m.few, bare: m.tile, free: m.free, swings });
+    if (design.pane) plain(() => still(ctx, design, 'pane', W / view.width, look, set));
+    this.painter.draw(ctx, view, design, { ...content, has: g && !design.flat ? layers?.has : null, facts: layers && design.measured && !m.few ? factsOf(layers, m.galaxy, m.content.arms) : null }, { look, all: m.all, selected: m.selected, size, few: m.few, bare: m.tile, free: m.free, swings });
     if (swings) later = Math.min(later ?? Infinity, REST_MS[0] + 1 - (clock - this.swung));
     if (!m.tile) { mapMoves.at = way ? way.at : null; mapMoves.due = groundsDue(m.cat); if (goes) mapMoves.drawn++; }
     return { later: goes ? 0 : !parted ? Math.min(later ?? 30, 30) : way ? Math.min(later ?? REST_MS[0], REST_MS[0]) : later, making: flat ? null : making };

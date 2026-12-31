@@ -15,6 +15,9 @@
 //   { "hand": [{ "power": "Karaz League", "parts": [{ "p": [x, y, x, y], "r": 2500 }], "from": "stands" }, { "clear": true, "parts": [{ "ring": [...] }] },
 //     { "line": { "a": "Vostran Reach", "b": "Free Suns of Emer", "points": [...] } }] } (D3058): with that drawn by hand, in place of what was (from: the date it is there from;
 //     "drawn" is one at which nothing else changes); { "hand": { "shape": [...], "clear": [...], "none": [] } }: each picture with one of them
+//   { "looks": { "none": { "systems": 0 }, "all": { "systems": 1 } } } (D3063): each picture with the design set so (galaxy-map-look.ts: its knobs by their
+//     keys); { "bare": true }: of a map of the same galaxy that nobody holds anything of, milky-atlas-home-bare.png; { "window": true }: of the whole
+//     window with its buttons, milky-atlas-home-window.png ("click": ["map-look-open"]: with those pressed first)
 //   { "move": ["stands", "later"] } (D3056): six pictures of the borders on their way from one of those dates to the other, evenly
 //     apart in time (milky-atlas-home-move0.png to 5); with "speed": pictures a second while they are on it, there and back, and while the date is played
 //   { "speed": true, "angle": "metal", "dpr": 2, "move": ["stands", "later"] } (D3058): on a real graphics card, in a window of its own (metal: a Mac;
@@ -118,13 +121,14 @@ const goes = (from, to, play) => page.evaluate(async ({ from, to, play }) => {
 /** The date seen. */
 const date = (day) => page.evaluate((day) => window.__mapmaker.store.setTime({ day, ms: 0 }), day);
 /** A galaxy's map in a design, its canvas as large as asked for. */
-async function show(name, design, set, grid) {
-  await page.evaluate(({ name, design, set, grid }) => {
-    const m = window.__mapmaker, s = m.store, sp = s.world.all('map_space').find((x) => x.name === name), look = JSON.parse(sp.settings).space.look ?? {}, who = (n) => s.world.all('entity').find((e) => e.name === n).id;
+async function show(name, design, set, grid, knobs, bare) {
+  await page.evaluate(({ name, design, set, grid, knobs, bare }) => {
+    const m = window.__mapmaker, s = m.store, of = s.world.all('map_space').find((x) => x.name === name); if (bare && !s.world.all('map_space').some((x) => x.name === `${name} `)) s.execute((w) => m.bench.commands.createSpaceMap(w, `${name} `, 'galaxy', undefined, JSON.parse(of.settings).space.galaxy));
+    const sp = bare ? s.world.all('map_space').find((x) => x.name === `${name} `) : of, look = JSON.parse(sp.settings).space.look ?? {}, who = (n) => s.world.all('entity').find((e) => e.name === n).id;
     const borders = set && { ...set, ...(set.powers ? { powers: Object.fromEntries(Object.entries(set.powers).map(([n, v]) => [who(n), v])) } : {}) };
     if (s.spaceId !== sp.id) s.set({ spaceId: sp.id, layerId: s.world.all('layer').find((l) => l.space_id === sp.id)?.id ?? '', tool: 'select' }); s.set({ selection: null });
-    if (s.galaxyModes.get(sp.id) !== 'map') { s.galaxyModes.set(sp.id, 'map'); s.notifyLive(); } s.execute((w) => m.bench.commands.setSkyLook(w, sp.id, { ...look, galaxyMap: { design, ...(borders ? { borders } : {}), ...(grid ? { sectors: grid } : {}) } }));
-  }, { name, design, set, grid });
+    if (s.galaxyModes.get(sp.id) !== 'map') { s.galaxyModes.set(sp.id, 'map'); s.notifyLive(); } s.execute((w) => m.bench.commands.setSkyLook(w, sp.id, { ...look, galaxyMap: { design, ...(borders ? { borders } : {}), ...(grid ? { sectors: grid } : {}), ...(knobs ? { look: { [design]: knobs } } : {}) } }));
+  }, { name, design, set, grid, knobs, bare });
   for (let i = 0; i < 4; i++) { await page.waitForTimeout(150); const r = await page.getByTestId('map-canvas').boundingBox(), v = page.viewportSize(); if (Math.round(r.width) === W && Math.round(r.height) === H) return; await page.setViewportSize({ width: v.width + W - Math.round(r.width), height: v.height + H - Math.round(r.height) }); }
 }
 const look = (span, at) => page.evaluate(({ span, at, W, H }) => { const s = window.__mapmaker.store, home = s.spaceHome(), R = JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.radiusLy * 1.2; s.setCamera(span ? { ...home, rotation: 0, zoom: Math.log2(((W / span) * R) / (Math.min(W, H) * 0.46)), target: [at[0], at[1], 0] } : home); }, { span, at, W, H });
@@ -148,13 +152,13 @@ const pace = (kind) => page.evaluate(async ({ kind, W, H }) => {
 const told2 = (q) => `${q.rate.toFixed(1)}${ask.angle ? ` (longest wait ${q.longest.toFixed(0)} ms, the page's own work ${q.work.toFixed(1)}, one in ten over ${q.most.toFixed(1)})` : ''}`;
 
 /** What is set for the map, picture by picture: borders shaped so, a grid of sectors, or what is drawn by hand. */
-const kinds = [...Object.entries(ask.borders ?? {}).map(([as, set]) => [as, { set }]), ...Object.entries(ask.sectors ?? {}).map(([as, grid]) => [as, { grid }]), ...(Array.isArray(ask.hand) ? [] : Object.entries(ask.hand ?? {}).map(([as, hand]) => [as, { hand }]))]; if (!kinds.length) kinds.push(['', {}]);
+const kinds = [...Object.entries(ask.borders ?? {}).map(([as, set]) => [as, { set }]), ...Object.entries(ask.sectors ?? {}).map(([as, grid]) => [as, { grid }]), ...(Array.isArray(ask.hand) ? [] : Object.entries(ask.hand ?? {}).map(([as, hand]) => [as, { hand }])), ...Object.entries(ask.looks ?? {}).map(([as, knobs]) => [as, { knobs }])]; if (!kinds.length) kinds.push(['', {}]);
 try {
   await open(); if (ask.angle) say(`${W} x ${H} points, ${ask.dpr ?? 1} pixels to a point; drawn by ${await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), i = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER)); })}`);
-  for (const g of ask.galaxies ?? ['milky']) for (const [i, d] of (ask.designs ?? DESIGNS.map((x) => x.id)).entries()) for (const [j, [as, { set, grid, hand }]] of kinds.entries()) {
-    const [first = 'plain', then] = ask.move ?? [ask.date]; if (!i && !j && (then || first !== 'plain')) await told(g); if (hand) await drawn(g, hand); else if (!i && !j && ask.hand) await drawn(g, ask.hand); if (ask.straight) { await show(scene[g].name, d === 'atlas' ? 'schematic' : 'atlas'); await look(ask.spans[0], ask.at?.[ask.spans[0]] ?? [0, 0]); } await show(scene[g].name, d, set, grid); if (!(i || j) || then) await date(dayOf(WHEN[first]));
+  for (const g of ask.galaxies ?? ['milky']) for (const [i, d] of (ask.designs ?? DESIGNS.map((x) => x.id)).entries()) for (const [j, [as, { set, grid, hand, knobs }]] of kinds.entries()) {
+    const [first = 'plain', then] = ask.move ?? [ask.date]; if (!i && !j && (then || first !== 'plain')) await told(g); if (hand) await drawn(g, hand); else if (!i && !j && ask.hand) await drawn(g, ask.hand); if (ask.straight) { await show(scene[g].name, d === 'atlas' ? 'schematic' : 'atlas'); await look(ask.spans[0], ask.at?.[ask.spans[0]] ?? [0, 0]); } await show(scene[g].name, d, set, grid, knobs, ask.bare); if (!(i || j) || then) await date(dayOf(WHEN[first]));
     for (const span of ask.spans ?? [0]) {
-      const name = `${g}-${d}-${span || 'home'}${as && `-${as}`}`; if (ask.speed && span && !ask.straight) { await look(0); await page.waitForTimeout(3000); } await look(span, ask.at?.[span] ?? [0, 0]);          // (come from the whole galaxy, as one does)
+      const name = `${g}-${d}-${span || 'home'}${as && `-${as}`}${ask.bare ? '-bare' : ''}`; if (ask.speed && span && !ask.straight) { await look(0); await page.waitForTimeout(3000); } await look(span, ask.at?.[span] ?? [0, 0]);          // (come from the whole galaxy, as one does)
       if (ask.angle && d === 'photograph') await page.waitForFunction(() => window.__mapmaker.galaxyVolume()?.drawn?.done, null, { timeout: 300000, polling: 200 }).catch(() => say('(the galaxy in 3D is not finished yet)'));
       if (ask.angle && ask.without) { await page.waitForTimeout(4000); for (const part of ask.without) { const row = []; for (const kind of ['nearer', 'turned']) { await page.evaluate((p) => { window.__without = p; window.__from = {}; }, part); const q = await pace(kind), from = await page.evaluate(() => { window.__without = ''; return window.__from; }); row.push(`${kind} ${q.rate.toFixed(1)} (own work ${q.work.toFixed(1)}, one in ten over ${q.most.toFixed(1)}${part ? '' : `; its ground from pictures of ${Object.entries(from).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k}, ${n} times`).join(', ')}`})`); await page.waitForTimeout(1000); } say(`${name}, ${!part ? 'whole' : part === 'written' ? 'its bent letters written' : `without its ${part}`}: ${row.join('; ')}`); } continue; }
       if (ask.angle) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { row.push(`${kind} ${told2(await pace(kind))}`); await page.waitForTimeout(1500); } say(`${name}: ${row.join('; ')}`); if (!then) continue; }
@@ -162,6 +166,7 @@ try {
       if (ask.speed && then) { await page.waitForTimeout(6000); await goes(dayOf(WHEN[first]), dayOf(WHEN[then])); const q = await goes(dayOf(WHEN[first]), dayOf(WHEN[then])), p = await goes(dayOf(WHEN[first]) - 1000, dayOf(WHEN[then]) + 1000, true); console.log(`${name}: borders on their way ${q.rate.toFixed(1)} pictures a second (longest wait ${q.longest.toFixed(0)} ms); while the date is played ${p.rate.toFixed(1)} (${p.longest.toFixed(0)} ms, ${(p.time / 1000).toFixed(1)} s of it)`); await date(dayOf(WHEN[first])); continue; }
       if (ask.speed) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { if (ask.pretend) await page.evaluate(() => { window.__ground = {}; }); const q = await pace(kind), ground = ask.pretend ? await page.evaluate(() => window.__ground) : {}; row.push(`${kind} ${told2(q)}${Object.keys(ground).length ? ` (its ground ${Object.entries(ground).map(([how, n]) => `${how} ${n} times`).join(', ')})` : ''}`); await page.waitForTimeout(2000); } console.log(`${name}: ${row.join(', ')} pictures a second`); continue; }
       if (then) { await rest(g, d === 'photograph'); await moved(dayOf(WHEN[then]), name); await date(dayOf(WHEN[first])); continue; }
+      if (ask.window) { await rest(g, d === 'photograph'); for (const id of ask.click ?? []) await page.getByTestId(id).click(); await page.waitForTimeout(800); await page.screenshot({ path: join(out, `${name}-window.png`) }); console.log(`${name}-window.png`); for (const id of [...(ask.click ?? [])].reverse()) await page.getByTestId(id).click(); continue; }
       const late = await rest(g, d === 'photograph'), data = await page.evaluate(() => document.querySelector('[data-testid=map-canvas]').toDataURL('image/png')); writeFileSync(join(out, `${name}.png`), Buffer.from(data.slice(data.indexOf(',') + 1), 'base64')); console.log(`${name}.png${late}`);
     }
   }

@@ -1563,7 +1563,7 @@ p.small { font-size: 11px; }
 .map-wrap.on-sheet > .hud-corner { margin: 0 24px 24px 0; }
 .map-wrap.on-sheet > .space-find.folded:not(:focus-within):not(.has-text) input { opacity: 1; background: var(--over); }
 /* (D3041) The designs of a galaxy's 2D map, each a small picture of it. */
-:is([data-testid=map-design], [data-testid=map-borders-open], [data-testid=map-sectors-open]) svg { margin-left: 4px; vertical-align: -2px; }
+:is([data-testid=map-design], [data-testid=map-look-open], [data-testid=map-borders-open], [data-testid=map-sectors-open]) svg { margin-left: 4px; vertical-align: -2px; }
 .ground-over { position: absolute; left: 0; top: 0; pointer-events: none; }
 .ground-panel > label.inline { margin: 8px 12px 2px 0; }
 .map-borders label.check { justify-content: flex-start; margin: 8px 0 2px; }

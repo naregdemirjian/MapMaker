@@ -1,10 +1,12 @@
 // What a design of a galaxy's 2D map says (D3041, D3045): how the card draws the galaxy and the powers' grounds
 // (galaxy-map-ground.ts), how the rings, lanes, signs and names stand over them (galaxy-map-draw.ts), and what frame it has
 // (galaxy-map-sheet.ts). The designs themselves: galaxy-map-designs.ts.
+import type { GalaxyFacts } from './galaxy-map-facts.ts';
 import type { FlatGalaxy } from './galaxy-map-flat.ts';
 import type { GridHand } from './galaxy-map-grid.ts';
 import type { GroundPaint } from './galaxy-map-ground.ts';
 import type { Between } from './galaxy-map-lines.ts';
+import type { Knob, Look } from './galaxy-map-look.ts';
 import type { Lettering, NamesAsked } from './galaxy-map-names.ts';
 import type { SectorGrid } from './galaxy-map-sectors.ts';
 import type { Ctx, SheetMaker, SignKind } from './galaxy-map-sheet.ts';
@@ -23,12 +25,16 @@ export interface Written extends Lettering { colour: Rgb | ((own: Rgb) => Rgb); 
 export type Strokes = ReadonlyArray<{ width: number; alpha: number; colour?: Rgb }>;
 
 /** Where a design's own drawing on the galaxy stands (`MapDesign.marks`): pixels a light-year, the map's turn (radians), where the galaxy's middle is, how large the picture is, how many of its pixels one of the design's is; the galaxy's radius (light-years); the powers, and a power's border as a line. */
-export interface Marked { ctx: Ctx; scale: number; turn: number; middle: readonly [number, number]; width: number; height: number; size: number; radius: number; /** A small map: nothing on it that is to be read. */ few: boolean; /** (D3059) The grid of sectors set for the map, if one is: it is drawn by `MapDesign.grid`, in place of any grid of the design's own. */ sectors?: SectorGrid; powers: ReadonlyArray<{ id: string; colour: Rgb }>; border(id: string): Path2D | null; /** The same line in light-years, y up (for a canvas set to them). */ ground(id: string): Path2D | null; /** Lays the powers' grounds as the card has drawn them, over what a design draws flat (none: there is no card, or it is not ready). */ lay?(): void }
+export interface Marked { ctx: Ctx; scale: number; turn: number; middle: readonly [number, number]; width: number; height: number; size: number; radius: number; /** (D3063) How the design is set: its knobs by their keys; what was measured of the galaxy (none: not there yet). */ look: Look; facts?: GalaxyFacts | null; /** A small map: nothing on it that is to be read. */ few: boolean; /** (D3059) The grid of sectors set for the map, if one is: it is drawn by `MapDesign.grid`, in place of any grid of the design's own. */ sectors?: SectorGrid; powers: ReadonlyArray<{ id: string; colour: Rgb }>; border(id: string): Path2D | null; /** The same line in light-years, y up (for a canvas set to them). */ ground(id: string): Path2D | null; /** Lays the powers' grounds as the card has drawn them, over what a design draws flat (none: there is no card, or it is not ready). */ lay?(): void }
 
 export interface MapDesign {
   id: string; name: string; hint: string;
+  /** (D3063) What it does by itself, each with a control: `knobsOf`, with its own best, and what else it has. In what it writes for the card a knob is `look_` and its key. */
+  knobs: readonly Knob[];
   /** Whether it is ink on paper (else light on a dark sky); the colour round the galaxy, seen alone until the ground is there. */
   paper?: boolean; sky: Rgb;
+  /** (D3063) It says what was measured of the galaxy (galaxy-map-facts.ts): that is worked out for it. */
+  measured?: boolean;
   /** The galaxy itself is drawn as in the 3D view, from straight above; `ground` then only when that is not to be had. */
   own?: boolean;
   /** How the card draws it all; or the powers alone, and the painter the galaxy's own flat shapes beneath them (null: not there yet), crisp at any nearness. */
@@ -36,7 +42,7 @@ export interface MapDesign {
   /** (D3055) What runs between two powers, over the ground: the front of a war, a closed and an open border; the broken outline of a sphere of influence; how "Neutral zone" is written in one; and all of it, and the standings of systems, as signs for a key (`s`: a box so wide and high, pixels, its left upper corner at 0, 0). */
   between: { war(o: Between): void; closed(o: Between): void; open(o: Between): void; sphere(o: Between): void; zone: Written; sign?(ctx: Ctx, kind: SignKind, w: number, h: number, k: number): void };
   /** What lies still whatever the map does, drawn once for a size (`w` by `h` pixels, `k` of them one of the design's) and kept: its paper beneath the ground, the ground being see-through then (`GroundPaint.clear`); the glass over it, under all signs. */
-  sheetOf?(ctx: Ctx, w: number, h: number, k: number): void; pane?(ctx: Ctx, w: number, h: number, k: number): void;
+  sheetOf?(ctx: Ctx, w: number, h: number, k: number, look: Look): void; pane?(ctx: Ctx, w: number, h: number, k: number, look: Look): void;
   /** What it draws on the galaxy that is neither ground nor sign: a ring of degrees, sectors, a border in its own strokes. */
   marks?(o: Marked): void;
   /** Small words of its own that stand only where nothing else does (sectors' codes): drawn after the signs, under the names. `free`: whether a box (left, top, right, bottom) is so. */

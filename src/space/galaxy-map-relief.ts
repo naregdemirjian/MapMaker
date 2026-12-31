@@ -5,6 +5,7 @@ import { blend, CORMORANT, glsl, type MapDesign, type Rgb } from './galaxy-map-d
 import type { MadeStep } from './galaxy-map-ground.ts';
 import { signIn, type SignLook, stroke, ticks } from './galaxy-map-lines.ts';
 import { css, laying, scaleLength, type SheetMaker, SIGNS, WITHIN } from './galaxy-map-sheet.ts';
+import { knobsOf } from './galaxy-map-look.ts';
 
 /** The land's shape, worked out once for a galaxy: how dense its stars are, as a height; how it slopes (a height by a thousand light-years); its hollows. */
 export const LAND: readonly MadeStep[] = [
@@ -78,7 +79,7 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
 
 const SIGN_LOOK: SignLook = { own: [196, 168, 122], other: [104, 62, 44], ground: 0.9, rim: { colour: [250, 244, 226], width: 1 }, lines: [4.6, 1.5, 0.95], stripes: [8, 0.75], dots: [5.6, 0.95, 1], sphere: 0.45, zone: { colour: IVORY, alpha: 0.9, mark: DARK }, allied: { colour: [255, 252, 240], width: 2.4 }, land: [206, 180, 134], level: 'occupied' };
 export const RELIEF: MapDesign = {
-  id: 'relief', name: 'Relief', hint: 'The stars as a land: arms as mountain ranges, the emptiness as the sea.', paper: true, sky: [31, 56, 79],
+  id: 'relief', name: 'Relief', hint: 'The stars as a land: arms as mountain ranges, the emptiness as the sea.', knobs: knobsOf({ systems: 1, soon: 2 }), paper: true, sky: [31, 56, 79],
   ground: {
     made: LAND, reach: { in: 16, parts: 24 },
     galaxy: `

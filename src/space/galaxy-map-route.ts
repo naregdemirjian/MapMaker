@@ -5,6 +5,7 @@ import { blend, glsl, INTER, type MapDesign, type Rgb, WHITE } from './galaxy-ma
 import { signIn, type SignLook, stroke, ticks, zigzag } from './galaxy-map-lines.ts';
 import { LAND } from './galaxy-map-relief.ts';
 import { css, laying, scaleLength, type SheetMaker, SIGNS, WITHIN } from './galaxy-map-sheet.ts';
+import { knobsOf } from './galaxy-map-look.ts';
 
 const INK: Rgb = [30, 36, 46], GREY: Rgb = [112, 120, 130], PAPER: Rgb = [250, 250, 248], EDGE: Rgb = [212, 217, 222], FRONT: Rgb = [206, 32, 44], SLATE: Rgb = [92, 102, 116];
 /** The lines' colours: strong, and each as unlike those before it as may be. */
@@ -47,7 +48,7 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
 const HALO: Rgb = [255, 255, 255];
 const SIGN_LOOK: SignLook = { own: [158, 172, 190], other: [84, 104, 134], ground: 0.35, rim: { colour: [120, 134, 152], width: 1.2 }, lines: [5, 1.6, 0.8], stripes: [8, 0.5], dots: [5.6, 1, 0.9], sphere: 0.16, zone: { colour: [214, 219, 225], alpha: 1, mark: [120, 130, 142], as: 'slant' }, allied: { colour: SLATE, width: 2.2 } };
 export const ROUTE: MapDesign = {
-  id: 'route', name: 'Route diagram', hint: 'The lanes as the lines of a transit map, all else pale beneath them.', paper: true, sky: PAPER, sheet,
+  id: 'route', name: 'Route diagram', hint: 'The lanes as the lines of a transit map, all else pale beneath them.', knobs: knobsOf({ systems: 1, soon: 2 }), paper: true, sky: PAPER, sheet,
   ground: {
     made: LAND, reach: { in: 3, parts: 4 },
     galaxy: `

@@ -3,6 +3,24 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3064 (31 December 2026): the Schematic made anew as an astronomer's plate (L1)
+
+**Why.** The user of the Schematic: "way too cartoonish, not professional looking". It was flat discs, broad ribbons and a fat oval.
+
+**What.** The galaxy is printed as a negative on white, each measured layer in an ink of its own: old stars dark grey, young stars blue, dust ochre, glowing gas red with an outline. Over it, as lines, what was measured (`galaxy-map-facts.ts`): lines of equal starlight one magnitude apart, each with its value (Suns a square parsec), finer ones between them nearer in; the crest of each great arm, found along the arm's own line in the light of the young stars; the bar's axis. A circle of degrees round it; nearer in, the degrees stand round the edge of the sheet where the lines of bearing leave it. Beside the galaxy, as long as it leaves them room: how much of each layer lies how far from the middle (a chart), the galaxy's measures (its light, half of it, its fading, its edge, its bar), its arms with where they run and how steeply. Every number is measured from this galaxy's own layers. Ground in dispute: fine lines of both powers crossed, no broad stripes.
+
+**Measured** (the shipped Milky Way): 21 billion Suns, half of it within 20,200 light-years, edge (1 Sun a square parsec) at 53,800, bar 29,400 long at 153°, arms at 10° to 12°. Measuring takes 0.2 s, once for a galaxy.
+
+**Changed knowingly.** No design draws by flat shapes any more (`galaxy-map-flat.ts` stays for the tests and the smooth lines). Only the Schematic's words changed in the test's kept project; powers and borders are the same to the point.
+
+## D3063 (31 December 2026): "Look": a control for whatever a design of the 2D map does by itself (L1)
+
+**Why.** The user (31 December): "If you implement a system into one template (for example, in the vintage template, that there isn't many stars drawn out when zoomed out) then you must also make it an option for us to change it, like just an extra slider somewhere".
+
+**What.** A button "Look" beside the design's (and in the galaxy's Looks): sliders for the design in hand. All designs have: how many **single systems** show with the whole galaxy in sight (none to all), how much nearer the map is when **all of them** are there, how many **names**, how strongly **the galaxy** shows, how strongly **the powers' grounds** are tinted; and each design what it has of its own. Each design starts at its own best; a slider's own reset and "As the design has it" bring that back. Only what is set is kept, with the map, for each design by itself (`SkyLook.galaxyMap.look`), one Undo step each; a map with nothing set is kept as before, to the letter.
+
+**How systems come in.** Each has a lot of its own, so which are there hangs on the nearness alone; the last to come grow; one that is not drawn is not found by the pointer either. Capitals, the lanes' stops, the galaxy's own chosen systems and the one selected are always there; all are while a tool that gives systems or lanes is in hand.
+
 ## D3062 (30 December 2026): how fast a galaxy's 2D map moves on a real graphics card (G3b)
 
 **Why.** In three steps the 2D map's speed was only ever measured without a graphics card (D3051).

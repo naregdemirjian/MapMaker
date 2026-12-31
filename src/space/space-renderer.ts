@@ -92,8 +92,8 @@ export interface SpaceDrawOptions {
   live?: boolean;
 }
 
-/** A star or body as drawn: its middle, its radius, and how far its picture reaches where that is known apart (a photographed body; any, true to scale). */
-export interface DrawnStar { id: number; x: number; y: number; r: number; disc?: number }
+/** A star or body as drawn: its middle, its radius, and how far its picture reaches where that is known apart (a photographed body; any, true to scale). (D3063) `hidden`: its place is known, but it is not drawn yet, so far off. */
+export interface DrawnStar { id: number; x: number; y: number; r: number; disc?: number; hidden?: boolean }
 /** How much larger than its dot a photographed body is drawn, where sizes are drawn to read well. */
 const PHOTO_MORE = 1.25;
 /** How long a galaxy just made takes to come in the place of its picture from above (ms). */
@@ -1020,7 +1020,7 @@ export class SpaceRenderer {
   starAt(x: number, y: number, slack = 6): number | null {
     let best: number | null = null, bestD = Infinity;
     for (const s of this.lastStars) {
-      const d = Math.hypot(s.x - x, s.y - y);
+      if (s.hidden) continue; const d = Math.hypot(s.x - x, s.y - y);
       if (d <= Math.max(s.r + slack, 9) && d < bestD) { best = s.id; bestD = d; }
     }
     return best;
