@@ -12,6 +12,7 @@ import { packRecipe, unpackRecipe } from '../src/planet/real-land/kept.ts';
 import { choosePieces, libraryOf } from '../src/planet/real-land/choose.ts';
 import { shapeOfGrid } from '../src/planet/real-land/describe.ts';
 import { layClose } from '../src/planet/real-land/maker.ts';
+import { tileRaster } from '../src/planet/real-land/tiles.ts';
 import { cheapestCut } from '../src/planet/real-land/cut.ts';
 import { easeJoins } from '../src/planet/real-land/ease.ts';
 import { carryLakes, type EarthLakes } from '../src/planet/real-land/waters.ts';
@@ -255,6 +256,17 @@ test('a close-up laid from the Earth map\'s tiles: only the tiles it needs, the 
   assert.ok(Math.abs(bare.grid.data[k] - heightAt(e)) < 60);
   // Given up: nothing.
   assert.equal(await layClose(land, ask, { alive: false, done: 0, total: 0 }), undefined);
+});
+
+test('where a tile has only the Caspian\'s surface, the shipped Earth\'s floor is kept, as on the Earth map; anywhere else a tile\'s heights are as they are', () => {
+  // (A tile of one height everywhere: the Caspian's surface. The shipped Earth: 600 m deep in the south, shallow beside its north shore.)
+  const z = 7, W = 2 ** z * TILE, flat = new Int16Array(TILE * TILE).fill(-28), floor: ElevationGrid = { width: 720, height: 360, step: 1, data: new Int16Array(720 * 360) };
+  for (let j = 0; j < 360; j++) floor.data.fill(90 - (j + 0.5) / 2 > 44 ? -33 : -600, j * 720, (j + 1) * 720);
+  const r = tileRaster(z, () => flat, floor), at = new Float64Array(2), one = new Float32Array(1);
+  const read = (lon: number, lat: number) => { const d = dirOf(lon, lat); r.place(d[0], d[1], d[2], at, 0); assert.ok(at[0] > 0 && at[0] < W); assert.equal(r.read(Math.round(at[0]), Math.round(at[1]), 1, 1, one), true); return one[0]; };
+  assert.equal(read(51.5, 38.3), -600);
+  assert.equal(read(51, 46), -28, 'shallow water stays as the tile has it');
+  assert.equal(read(56, 38.3), -28, 'east of it'); assert.equal(read(51.5, 36), -28, 'south of it');
 });
 
 test('how fine a close-up is: as the Earth map, cells of about a pixel; a planet\'s own land by its own rule as before', () => {

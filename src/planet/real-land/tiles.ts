@@ -11,6 +11,8 @@ import type { EarthRaster } from './lay.ts';
 export type TileOf = (z: number, x: number, y: number) => Int16Array | null;
 /** What a composed tile holds where nothing is known (edge-tiles.ts). */
 const MISSING = -32768;
+/** The Caspian Sea, where some tiles have its floor and others only its surface (28 to 30 m below the ocean's), as the Earth map mends it (D355, detail.ts): there the shipped Earth's floor is kept. */
+const CASPIAN = { west: 46.5, east: 55, south: 36.4, north: 47.3 }, FLOOR = -50;
 
 /** Metres across a tile's pixel at a zoom and latitude. */
 export const pixelMetres = (z: number, lat: number) => (2 * Math.PI * EARTH_KM * 1000 * Math.cos((lat * Math.PI) / 180)) / (TILE * 2 ** z);
@@ -26,6 +28,9 @@ export const latOf = (l: Laid) => (Math.asin(Math.max(-1, Math.min(1, l.from.c[2
 /** The Earth's heights at a zoom, from tiles; `asked`: called for every tile read (to learn which are wanted). */
 export function tileRaster(z: number, tile: TileOf, shipped: ElevationGrid | null, asked: ((x: number, y: number) => void) | null = null): EarthRaster {
   const n = 2 ** z, W = n * TILE;
+  // (Its box in this zoom's pixels.)
+  const colOf = (lon: number) => ((lon + 180) / 360) * W, rowOf = (lat: number) => (0.5 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI)) * W;
+  const west = colOf(CASPIAN.west), east = colOf(CASPIAN.east), north = rowOf(CASPIAN.north), south = rowOf(CASPIAN.south);
   let lastKey = -1, last: Int16Array | null = null;
   return {
     W, H: W,
@@ -46,13 +51,14 @@ export function tileRaster(z: number, tile: TileOf, shipped: ElevationGrid | nul
         for (let p = 0; p < w;) {
           const col = (((i + p) % W) + W) % W, tx = col >> 8, run = Math.min(w - p, TILE - (col & 255)), key = ty * n + tx;
           if (key !== lastKey) { last = tile(z, tx, ty); lastKey = key; }
-          const t = last, o = q * w + p, a = ry + (col & 255);
+          const t = last, o = q * w + p, a = ry + (col & 255), caspian = shipped !== null && col >= west && col < east && row >= north && row < south;
           for (let k = 0; k < run; k++) {
-            const v = t ? t[a + k] : MISSING;
-            if (v !== MISSING) { out[o + k] = v; continue; }
+            const v = t ? t[a + k] : MISSING, flat = caspian && v >= -30 && v <= -28;
+            if (v !== MISSING && !flat) { out[o + k] = v; continue; }
+            const lon = ((col + k + 0.5) / W) * 360 - 180, lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (row + 0.5)) / W))) * 180) / Math.PI, h = shipped ? smoothHeightAt(shipped, lon, lat).height : NaN;
+            if (flat) { out[o + k] = h < FLOOR ? h : v; continue; }
             whole = false;
-            const lon = ((col + k + 0.5) / W) * 360 - 180, lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (row + 0.5)) / W))) * 180) / Math.PI;
-            out[o + k] = shipped ? smoothHeightAt(shipped, lon, lat).height : NaN;
+            out[o + k] = h;
           }
           p += run;
         }

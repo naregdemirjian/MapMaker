@@ -8,7 +8,7 @@
 // LAND: own (the planet's own), real (built from the real Earth), earth (the Earth map), drawn (the map made by hand,
 // byhand.json, as it is: HAND=<that file>), hand (the same, its land built from the real Earth by its own switch). OUTLINE=2: its own outline followed
 // closer. RAIN=even: rivers as a quick planet's are, by the land they drain. AGAIN=1: every view once more afterwards (how
-// long a view seen before takes). RECIPE=<file>: the real places used.
+// long a view seen before takes). COLOURED=1: each picture only once the planet's colours from space are made (its foot says so until then). RECIPE=<file>: the real places used.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { Harness } from './harness.ts';
@@ -28,6 +28,7 @@ try {
   page.on('pageerror', (e) => console.log('  [pageerror]', String(e.stack ?? e).slice(0, 600)));
   page.on('console', (m) => { if (m.type() === 'error') console.log('  [console]', m.text().slice(0, 300)); });
   const note = () => page.evaluate(() => document.querySelector('[data-testid=relief-note]')?.textContent ?? '');
+  let again = false;
   await h.step('The kept project opened', async () => {
     await page.locator('.project-row').first().dblclick();
     await page.getByTestId('studio-history').click();
@@ -36,7 +37,9 @@ try {
       const s = (window as any).__mapmaker.store, sp = s.world.all('map_space').find((m: any) => String(m.name).startsWith('Planet'));
       s.set({ spaceId: sp.id, layerId: s.world.all('layer').find((l: any) => l.space_id === sp.id)?.id ?? '', selection: null });
     });
-    await page.waitForFunction(() => (document.querySelector('[data-testid=relief-note]')?.textContent ?? '').startsWith('Today\'s land'), undefined, { timeout: 600_000 });
+    // (A built land whose file is not in the project any more is built again by the app's own offer.)
+    await page.waitForFunction(() => (document.querySelector('[data-testid=relief-note]')?.textContent ?? '').startsWith('Today\'s land') || document.querySelector('[data-testid=real-land-gone]'), undefined, { timeout: 600_000 });
+    if (await page.getByTestId('real-land-again').isVisible().catch(() => false)) { console.log(`  ${await note()}`); again = true; }
     for (let k = 0; k < 4; k++) {
       const c = (await page.getByTestId('map-canvas').boundingBox())!, vp = page.viewportSize()!;
       if (Math.round(c.width) === 1916 && Math.round(c.height) === 1118) break;
@@ -100,6 +103,7 @@ try {
           const t0 = Date.now();
           if (OUTLINE !== undefined) await page.evaluate((outline) => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), { land: _l, ...def } = JSON.parse(sp.settings).sim.definition; if (JSON.parse(sp.settings).sim.definition.land) s.showOwnLand(); s.buildRealLand({ ...def, land: { from: 'earth', outline } }); }, OUTLINE);
           else if (!on) await page.getByTestId('real-land-on').click();
+          else if (again) await page.getByTestId('real-land-again').click();
           let said = 0;
           while (!(await note()).startsWith('Today\'s land from the real Earth')) { await page.waitForTimeout(1000); if (Date.now() - said > 30_000) { said = Date.now(); console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${(await note()).slice(0, 160)}`); } if (Date.now() - t0 > 1_800_000) throw new Error('Not built in half an hour'); }
           console.log(`  the land from the real Earth shown after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
@@ -114,6 +118,7 @@ try {
       for (let round = 0; round < (process.env.AGAIN ? 2 : 1); round++) for (const [name, lon, lat, zoom] of VIEWS) {
         await page.evaluate(([lon, lat, zoom]) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lon, lat, zoom, rotation: 0 }); }, [lon, lat, zoom]);
         const took = await rest();
+        if (process.env.COLOURED) while ((await note()).includes('colouring')) await page.waitForTimeout(2000);
         await page.waitForTimeout(500);
         if (!round) await canvas.screenshot({ path: join(OUT, `${land}-${name}.png`) });
         const drawn = await page.evaluate(() => { const t = (window as any).__mapmaker.store.renderer.lastTerrain; return t ? { detail: String(t.detail ?? '').slice(0, 120), nest: String(t.nest ?? '').slice(0, 200) } : null; });
