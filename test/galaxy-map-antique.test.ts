@@ -20,13 +20,15 @@ test('how a galaxy\'s arms wind: the Milky Way\'s some twelve degrees, opening t
   const w = windsOf(MILKY), pitch = (Math.atan(Math.abs(w)) * 180) / Math.PI; assert.ok(pitch > 9 && pitch < 16, `${pitch.toFixed(1)}°`); assert.equal(windsOf(MILKY), w);
 });
 
-test('the net of wind lines: from sixteen places on a circle, each line along one of thirty-two winds, turned with the map', () => {
-  const lines: number[][] = [], turn = 0.3; windNet(noting([], lines), [900, 500], 480, turn, [1916, 1118], 1, [[0, 0, 0], [0, 0, 0], [0, 0, 0]], 1); assert.equal(lines.length, 56);
-  const step = Math.PI / 16, seats = Array.from({ length: 16 }, (_, i) => [900 + 480 * Math.cos(turn + (i * Math.PI) / 8), 500 + 480 * Math.sin(turn + (i * Math.PI) / 8)]);
+test('the net of wind lines: from sixteen places on a circle, each line along one of thirty-two winds, turned with the map; cut at the ring of degrees', () => {
+  const lines: number[][] = [], turn = 0.3; windNet(noting([], lines), [900, 500], 480, 459, turn, [1916, 1118], 1, [[0, 0, 0], [0, 0, 0], [0, 0, 0]], 1, 0.1); assert.equal(lines.length, 3 * 56);
+  const step = Math.PI / 16, seats = Array.from({ length: 16 }, (_, i) => [900 + 480 * Math.cos(turn + (i * Math.PI) / 8), 500 + 480 * Math.sin(turn + (i * Math.PI) / 8)]), from = (x: number, y: number): number => Math.hypot(x - 900, y - 500); let over = 0;
   for (const [ax, ay, bx, by] of lines) {
     const a = (Math.atan2(by - ay, bx - ax) - turn) / step; assert.ok(Math.abs(a - Math.round(a)) < 1e-6, 'one of the winds'); const d = Math.hypot(bx - ax, by - ay), on = seats.filter(([x, y]) => Math.abs((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / d < 1e-6); assert.equal(on.length, 2, 'from one place to another');
-    assert.ok(Math.min(ax, bx) < 0 || Math.min(ay, by) < 0 || Math.max(ax, bx) > 1916 || Math.max(ay, by) > 1118, 'and on to the edge of the sheet');
+    const [p, q] = [from(ax, ay), from(bx, by)].sort((x, y) => x - y); if (Math.abs(q - 459) < 1e-6) { over++; assert.ok(Math.abs(p - 459) < 1e-6, 'over the galaxy it ends within the ring'); continue; }
+    assert.ok(Math.abs(p - 480) < 1e-6, 'outside it begins at the ring'); assert.ok(Math.min(ax, bx) < 0 || Math.min(ay, by) < 0 || Math.max(ax, bx) > 1916 || Math.max(ay, by) > 1118, 'and goes on to the edge of the sheet');
   }
+  assert.equal(over, 56); lines.length = 0; windNet(noting([], lines), [900, 500], 480, 459, turn, [1916, 1118], 1, [[0, 0, 0], [0, 0, 0], [0, 0, 0]], 0, 0.1); assert.equal(lines.length, 56, 'close in, with the ring out of sight, only those over the galaxy');
 });
 
 test('what the chart tells of the galaxy is what was measured of it, on bare vellum alone; its powers stand on a plate where there is none', () => {

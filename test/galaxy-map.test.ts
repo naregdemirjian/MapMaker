@@ -25,7 +25,7 @@ import { GalaxyMapPainter, laneCurves, laneLines, powersOf, ringStep, upTo, type
 import { LAYER_NAMES, measured, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
 import type { MapWindow } from '../src/space/galaxy-map-ground.ts';
 import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
-import { comesInSight, covers, goesRound, laidIn, roundOf } from '../src/space/galaxy-map-plate.ts';
+import { comesInSight, covers, goesRound, laidIn, MapPlates, roundOf } from '../src/space/galaxy-map-plate.ts';
 import { FRAME, scaleLength, type Sheet, sheetOf, squares } from '../src/space/galaxy-map-sheet.ts';
 import { SHIPPED } from '../src/space/galaxy-map-source.ts';
 import { drawsMaps, groundsNow, windowOf } from '../src/space/galaxy-map-view.ts';
@@ -312,6 +312,20 @@ test('what is kept of what lies round a window covers it however it is turned, a
     for (let t = 0; t < 6.3; t += 0.1) for (const at of [w.at, [w.at[0] + far * Math.cos(2 * t), w.at[1] + far * Math.sin(2 * t)]] as Array<[number, number]>) assert.ok(covers(r, { ...w, at, turn: w.turn + t }), `turned by ${t}`);
     assert.ok(covers(r, { ...w, ly: 1.2 * w.ly, turn: w.turn + 1 }) && goesRound(r, { ...w, turn: 1, ly: 1.2 * w.ly })); assert.ok(!goesRound(r, { ...w, at: [w.at[0] + 3 * far, w.at[1]] }), 'too far off'); assert.ok(!goesRound(r, { ...w, ly: w.ly / 2 }), 'too rough for a window so much nearer');
   }
+});
+
+test('a galaxy that was wholly in sight is moved as that one picture: nothing is drawn anew at the edges; where a design draws something beyond the galaxy, what is kept of that goes round it (D3074)', () => {
+  const was = (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas; type Laid = { on: unknown; at: number[] }; let laid: Laid[] = [];
+  const canvas = class { width: number; height: number; constructor(w: number, h: number) { this.width = w; this.height = h; } getContext(): unknown { return pen(this); } }, pen = (own: unknown): unknown => { let m = [1, 0, 0, 1, 0, 0]; return new Proxy({ canvas: own, setTransform: (...a: number[]) => { m = a; }, drawImage: (on: unknown, x: number, y: number) => { laid.push({ on, at: [m[4] + m[0] * x + m[2] * y, m[5] + m[1] * x + m[3] * y] }); } } as Record<string, unknown>, { get: (o, k) => o[k as string] ?? (() => undefined), set: () => true }); };
+  try {
+    (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = canvas; const w: MapWindow = { width: 1916, height: 1118, at: [0, 0], ly: 117, turn: 0, size: 1 }, screen = pen(null) as CanvasRenderingContext2D, plates = new MapPlates(), whole = plates.keep('a', w, 1, () => undefined, true).on;
+    const goes = (to: Partial<MapWindow>, beyond = false, of = 'a', least = 0.5): Laid[] | null => { laid = []; return plates.goes(screen, of, { ...w, ...to }, least, beyond) ? laid : null; };
+    const [one, ...more] = goes({ at: [-117 * 40.3, 0] })!; assert.ok(!more.length && one.on === whole, 'laid once'); assert.deepEqual(one.at, [40, 0], 'moved by whole pixels'); assert.equal(goes({ turn: 1 })!.length, 1); assert.equal(goes({ ly: 300 })!.length, 1); assert.equal(goes({ ly: 70 })!.length, 1);
+    assert.equal(goes({ ly: 50 }), null, 'too near for it: drawn'); assert.equal(goes({}, false, 'b'), null, 'something else is seen'); assert.equal(goes({ turn: 1 }, true), null, 'nothing kept of what lies beyond');
+    const round = roundOf(w); plates.keepRound('a', round, () => undefined); const two = goes({ turn: 1 }, true)!; assert.ok(two.length === 2 && two[1].on === whole && (two[0].on as { width: number }).width === round.width, 'round it what is kept, then the picture'); assert.equal(goes({ at: [117 * 100, 0] }, true)!.length, 2); assert.equal(goes({ at: [117 * 1500, 0] }, true), null, 'farther than what is kept goes');
+    // (moved half out of sight and left there, the galaxy's other half is still in the picture before)
+    const half = plates.keep('a', { ...w, at: [117 * 900, 0] }, 1, () => undefined).on; const both = goes({ at: [117 * 500, 0] })!; assert.ok(both.length === 2 && both[0].on === whole && both[1].on === half); assert.equal(goes({ at: [117 * 500, 0] }, true), null, 'what lies beyond is kept for the whole one alone');
+  } finally { (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = was; }
 });
 
 test('while a map is moved nothing is made beside it, until it rests; a render goes on', () => {

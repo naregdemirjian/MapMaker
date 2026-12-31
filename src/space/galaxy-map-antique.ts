@@ -27,7 +27,7 @@ function marks(o: Marked): void {
   const { ctx, size: k, turn, middle: [mx, my], width: W, height: H, look } = o, r = o.radius * o.scale, TAU = 2 * Math.PI, far = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(x - mx, y - my))), near = Math.hypot(Math.max(0, mx - W, -mx), Math.max(0, my - H, -my)), seen = r < far + 30 * k && r + 8 * k > near, rad = Math.PI / 180, on = (deg: number): number => -deg * rad + turn;
   // the winds: strong outside the galaxy, a breath of them over it
   const w = look.winds ?? 1; if (w > 0 && !o.few && r < 60 * Math.max(W, H)) {
-    const net = (inside: boolean, alpha: number): void => { ctx.save(); ctx.beginPath(); if (inside) ctx.arc(mx, my, Math.max(0, r - BAND * k), 0, TAU); else { ctx.rect(0, 0, W, H); ctx.arc(mx, my, r, 0, TAU, true); } ctx.clip(); windNet(ctx, [mx, my], r, turn, [W, H], k, [INK, [74, 104, 62], [158, 60, 40]], alpha); ctx.restore(); }; if (seen) net(false, Math.min(1, 0.46 * w)); if (near < r) net(true, Math.min(1, 0.10 * w));
+    windNet(ctx, [mx, my], r, Math.max(0, r - BAND * k), turn, [W, H], k, [INK, [74, 104, 62], [158, 60, 40]], seen ? Math.min(1, 0.46 * w) : 0, near < r ? Math.min(1, 0.10 * w) : 0);
   }
   ctx.save(); ctx.lineCap = 'round'; ctx.setLineDash([0.01, 3.1 * k]); ctx.lineWidth = 1.7 * k; for (const p of o.powers) { const b = o.border(p.id); if (b) { ctx.strokeStyle = css(blend(p.colour, [40, 22, 10], 0.62), 0.95); ctx.stroke(b); } } ctx.restore();
   if ((look.degrees ?? 1) < 1 || !seen) return; const a = r - BAND * k, ring = (at: number, width: number): void => { ctx.lineWidth = width * k; ctx.beginPath(); ctx.arc(mx, my, at, 0, TAU); ctx.stroke(); }; ctx.save(); ctx.lineCap = 'butt';

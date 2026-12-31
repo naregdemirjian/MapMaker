@@ -57,6 +57,8 @@ vec3 turned(vec3 plate, float r, float a, float px, float every, float much, vec
   float petals = 0.5 + 0.5 * cos(24.0 * a), s = r + every * 5.0 * petals * exp(-r / (180.0 * every)), i = floor(s / every), best = 1e9, side = 0.0;
   for (int n = -1; n <= 1; n++) { float at = i + float(n) + 0.5, d = s - every * (at + 0.27 * sin(240.0 * a + 3.14159265 * mod(at - 0.5, 2.0))); if (abs(d) < abs(best)) best = d; }
   float w = every / px, there = smoothstep(2.2, 4.0, w), off = best / px, wide_ = clamp(0.16 * w, 0.8, 1.6), dark = exp(-0.5 * off * off / (wide_ * wide_)), lit = exp(-0.5 * (off - 1.5 * wide_) * (off - 1.5 * wide_) / (wide_ * wide_)), gleam = pow(abs(dot(out_, vec2(-0.64, 0.77))), 5.0);
+  // (a picture too rough for them has their mean tone)
+  float fine_ = smoothstep(1.6, 2.8, every / uLy), mean = min(1.0, 2.5 * wide_ / w); dark = mix(mean, dark, fine_); lit = mix(0.8 * mean, lit, fine_);
   return plate * (1.0 - 0.5 * much * there * dark) + much * there * lit * vec3(0.092, 0.118, 0.168) * (0.28 + 1.05 * gleam) + much * vec3(0.026, 0.038, 0.064) * gleam;
 }`;
 
@@ -156,7 +158,7 @@ export const RELIEF: MapDesign = {
     many('ring', 'Ring of degrees', 'Whether a gilt ring of degrees runs round the galaxy', 1), many('beside', 'Beside it', 'Its title and scale alone; with the powers and the signs; with what the metals mean', 2),
   ]),
   ground: {
-    made: RAISED, helps: HELPS, reach: { in: 34, parts: 24 },
+    made: RAISED, helps: HELPS, reach: { in: 34, parts: 24 }, beyond: true,
     galaxy: `
   vec4 m = made(at), n = near(at), b = wide(at), o = far(at), v = fine(at); float by = px / (uHalf / MEANT), close = 1.0 - smoothstep(12.0, 60.0, by), r = max(length(at), 1.0), u = log(r / uRadius), a = atan(at.y, at.x);
   // how much metal lies there: old stars by powers of how many there are, the arms by their young light and by how it stands out from what lies round it; none where dust lies in lanes

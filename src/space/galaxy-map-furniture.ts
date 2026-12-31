@@ -102,11 +102,16 @@ export function shield(p: Pen, l: number, t: number, w: number, own: Rgb): void 
   ctx.save(); ctx.lineJoin = 'round'; shape(); ctx.fillStyle = css(p.paper); ctx.fill(); ctx.fillStyle = css(own, 0.82); ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = css(p.paper, 0.8); ctx.beginPath(); ctx.moveTo(l, t + 0.62 * h); ctx.lineTo(l + w, t + 0.12 * h); ctx.lineTo(l + w, t + 0.36 * h); ctx.lineTo(l, t + 0.86 * h); ctx.closePath(); ctx.fill(); ctx.fillStyle = css(p.ink, 0.2); ctx.fillRect(m, t, w / 2, h); ctx.restore(); shape(); inked(p, 1.15); ctx.stroke(); ctx.restore();
 }
 
-/** The net of wind lines a chart was ruled with: sixteen places at even steps on a circle round the galaxy's middle, and lines from each to those across from it, on to the edge of the sheet; the whole winds in the first colour, half ones in the second, quarter ones in the third. */
-export function windNet(ctx: Ctx, middle: Point, r: number, turn: number, size: readonly [number, number], k: number, colours: readonly [Rgb, Rgb, Rgb], alpha: number): void {
+/** The net of wind lines a chart was ruled with: sixteen places at even steps on a circle round the galaxy's middle, and lines from each to those across from it, on to the edge of the sheet; the whole winds in the first colour, half ones in the second, quarter ones in the third; `alpha` strong outside that circle, `within` inside `inner` of its middle (0: not there). (D3074: where a line is cut is worked out; cut by a clip the net took half of a picture's time where there is no graphics card.) */
+export function windNet(ctx: Ctx, middle: Point, r: number, inner: number, turn: number, size: readonly [number, number], k: number, colours: readonly [Rgb, Rgb, Rgb], alpha: number, within: number): void {
   const [mx, my] = middle, [W, H] = size, far = Math.hypot(W, H) + Math.hypot(mx - W / 2, my - H / 2) + r, at = (i: number): Point => [mx + r * Math.cos(turn + (i * TAU) / 16), my + r * Math.sin(turn + (i * TAU) / 16)]; ctx.save(); ctx.lineWidth = 0.7 * k; ctx.lineCap = 'butt';
   // (a line from place i to place j bears the mean of the two, a quarter turn on: a thirty-second for each step)
-  for (const kind of [0, 1, 2] as const) { ctx.strokeStyle = css(colours[kind], alpha * [1, 0.85, 0.7][kind]); ctx.beginPath(); for (let i = 0; i < 16; i++) for (let j = i + 1; j < 16; j++) { const step = Math.min(j - i, 16 - j + i), wind = (i + j) % 4 === 0 ? 0 : (i + j) % 2 === 0 ? 1 : 2; if (wind !== kind || step < 5) continue; const [ax, ay] = at(i), [bx, by] = at(j), d = Math.hypot(bx - ax, by - ay), cx = (ax + bx) / 2, cy = (ay + by) / 2, ux = (bx - ax) / d, uy = (by - ay) / d; ctx.moveTo(cx - ux * far, cy - uy * far); ctx.lineTo(cx + ux * far, cy + uy * far); } ctx.stroke(); } ctx.restore();
+  for (const [strong, inside] of [[alpha, false], [within, true]] as const) if (strong > 0) for (const kind of [0, 1, 2] as const) {
+    ctx.strokeStyle = css(colours[kind], strong * [1, 0.85, 0.7][kind]); ctx.beginPath(); for (let i = 0; i < 16; i++) for (let j = i + 1; j < 16; j++) {
+      const step = Math.min(j - i, 16 - j + i), wind = (i + j) % 4 === 0 ? 0 : (i + j) % 2 === 0 ? 1 : 2; if (wind !== kind || step < 5) continue; const [ax, ay] = at(i), [bx, by] = at(j), d = Math.hypot(bx - ax, by - ay), cx = (ax + bx) / 2, cy = (ay + by) / 2, ux = (bx - ax) / d, uy = (by - ay) / d, h = Math.sqrt(Math.max(0, inner * inner - r * r + (d * d) / 4));
+      for (const [p, q] of inside ? [[-h, h]] : [[-far, -d / 2], [d / 2, far]]) { ctx.moveTo(cx + p * ux, cy + p * uy); ctx.lineTo(cx + q * ux, cy + q * uy); }
+    } ctx.stroke();
+  } ctx.restore();
 }
 
 /** An old sheet: patches, the tooth of its skin or fibres; as old as `age` says (1: as it was thought): darker towards its edges, a few stains and spots, and the folds it was kept in (shares of its width; one across). */

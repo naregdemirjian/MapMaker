@@ -128,7 +128,7 @@ export class GalaxyMapView {
     const all_ = fieldsOf(state, known), parted = !all_.some((f) => f.part) || !g || g.ready(paint, true), fields = parted ? all_ : all_.filter((f) => !f.part), held = `${grounds ? idOf(grounds) : ''}|${way ? `${way.from ? idOf(way.from) : ''}:${way.at}` : ''}|${parted}|${fields.map((f) => [...f.colour, ...(f.part?.other ?? [])].join()).join()}`;
     /** The powers' grounds, with the galaxy or over it as it is drawn already. */
     const ground = (x: CanvasRenderingContext2D, asked: GroundAsked): void => { const over = m.few ? Math.ceil(1 / w.size) : 1; x.drawImage(g!.draw(over > 1 ? { ...w, width: W * over, height: H * over, ly: w.ly / over, size: w.size * over } : w, goes && over === 1 ? { ...asked, moved: this.movedOn(way!.flow, state!.unit, w, paint) } : asked, fields), 0, 0, W, H); };
-    const all = Math.hypot(w.at[0], w.at[1]) + 0.95 * content.radius < 0.5 * Math.min(W, H) * w.ly;
+    const all = Math.hypot(w.at[0], w.at[1]) + (own ? 0.95 : 1.04) * content.radius < 0.5 * Math.min(W, H) * w.ly;
     if (own && paint) {
       // (the galaxy as in 3D, drawn without a graphics card, takes far longer than a frame has: a moving map shows its picture from above in its place)
       const soft = !m.few && !!g?.soft, there = `${as}${idOf(m.cat)}|${JSON.stringify(m.galaxy.appearance)}|${beneath.sky}|`, of = there + held, moves = soft && this.plates.now?.of === of && !rests; let laid = false;
@@ -165,21 +165,22 @@ export class GalaxyMapView {
 
   /** The ground where drawing it takes `need` ms, longer than a frame has: moved as a picture, with what comes in sight drawn to it; nearer, farther or turned, stretched, or drawn rough where that is the sharper; and drawn anew at rest. `of`: what it shows; `all`: the whole galaxy is in sight; `own`: it moves, and the galaxy is not drawn by this card at rest. When to draw again (ms; null: it is as it stays). */
   private moving(ctx: CanvasRenderingContext2D, g: MapGround, w: MapWindow, asked: GroundAsked, fields: readonly PowerField[], of: string, need: number, all: boolean, own = false): number | null {
-    const { width: W, height: H } = w, { plates } = this, rest = own ? REST_MS[0] : Math.max(REST_MS[0], Math.min(REST_MS[1], need / 2)), since = performance.now() - this.moved, still = !own && since >= rest, was = plates.now; let p = was?.of === of && was.w.ly === w.ly && was.w.turn === w.turn && was.w.width === W && was.w.height === H ? was : null, off = 0;
+    const { width: W, height: H } = w, { plates } = this, rest = own ? REST_MS[0] : Math.max(REST_MS[0], Math.min(REST_MS[1], need / 2)), since = performance.now() - this.moved, still = !own && since >= rest, was = plates.now, share = need > FRAME_MS ? Math.max(ROUGHEST, Math.sqrt(FRAME_MS / need)) : 1, beyond = asked.galaxy && !!asked.paint.beyond; let p = was?.of === of && was.w.ly === w.ly && was.w.turn === w.turn && was.w.width === W && was.w.height === H ? was : null, off = 0;
     // (small pictures of other galaxies, this one's own making: they wait until the map rests, or each strip would wait behind a slice of theirs)
     if (since < rest) leaveCard(rest - since);
+    // (a card looks slower than it is where it was asleep or busy, D3062: now and then a frame is drawn as it is, to see)
+    const tries = !still && g.tries(asked.paint, asked.galaxy); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (!still && !own && !tries && plates.goes(ctx, of, w, Math.max(share, 0.5), beyond)) { ctx.restore(); return rest; }
     if (p) {
       const m = laidIn(p.w, w), x = m[4] - W / 2, y = m[5] - H / 2, dx = Math.round(x), dy = Math.round(y); off = Math.max(Math.abs(x - dx), Math.abs(y - dy));
-      if (Math.max(Math.abs(dx), Math.abs(dy)) > (BAND - 2) * ROUGH) p = null; else if (dx || dy) p = plates.shift(dx, dy, (to, at, box) => this.strip(g, to, at, box, asked, fields, need));
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > (BAND - 2) * ROUGH || (still && (dx || dy) && p === plates.whole)) p = null; else if (dx || dy) p = plates.shift(dx, dy, (to, at, box) => this.strip(g, to, at, box, asked, fields, need));
     }
     const as = (): boolean => p?.fine === 1 && off < 0.05; if (still && !as()) { p = plates.keep(of, w, 1, (x) => x.drawImage(g.draw(w, { ...asked, rests: true }, fields), 0, 0), all); off = 0; }
-    // (a card looks slower than it is where it was asleep or busy, D3062: now and then a frame is drawn as it is, to see)
-    else if (!still && g.tries(asked.paint, asked.galaxy)) p = plates.keep(of, w, 0.99, (x) => x.drawImage(g.draw(w, asked, fields), 0, 0), all);
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const share = need > FRAME_MS ? Math.max(ROUGHEST, Math.sqrt(FRAME_MS / need)) : 1;
+    else if (tries) p = plates.keep(of, w, 0.99, (x) => x.drawImage(g.draw(w, asked, fields), 0, 0), all);
     if (p) ctx.drawImage(p.on, 0, 0); else if (!plates.lay(ctx, of, w, share)) { const rw = Math.round(W * share), rough = g.draw({ ...w, width: rw, height: Math.round(H * share), ly: (w.ly * W) / rw, size: (w.size * rw) / W }, asked, fields); ctx.drawImage(rough, 0, 0, W, H); if (was?.of !== of || was.fine <= share) plates.keep(of, w, share, (x) => x.drawImage(rough, 0, 0, W, H)); }
     ctx.restore(); if (!as()) return rest;
-    // (where even the roughest drawing takes longer than a frame has: once the map has rested a while, what lies round the window is kept too, for a turn to have something in its corners)
-    if (!still || all || need * ROUGHEST ** 2 <= FRAME_MS || plates.hasRound(of, w)) return null; const due = Math.max(rest + ROUND_MS[0] - since, ROUND_MS[1] - (performance.now() - this.went)); if (due > 0) return due;
+    // (where even the roughest drawing takes longer than a frame has: once the map has rested a while, what lies round the window is kept too, for a turn to have something in its corners; where the whole galaxy is in sight, only for a design that draws something there)
+    if (!still || (all ? !beyond : need * ROUGHEST ** 2 <= FRAME_MS) || plates.hasRound(of, w)) return null; const due = Math.max(rest + ROUND_MS[0] - since, ROUND_MS[1] - (performance.now() - this.went)); if (due > 0) return due;
     const r = roundOf(w), n = r.width; plates.keepRound(of, r, (x) => { const on = g.draw(r, { ...asked, aside: true }, fields, [0, 0, n, n], n <= W && n <= H ? [W, H] : undefined); x.drawImage(on, 0, on.height - n, n, n, 0, 0, n, n); }); return null;
   }
 
