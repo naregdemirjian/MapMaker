@@ -118,7 +118,7 @@ try {
       for (let round = 0; round < (process.env.AGAIN ? 2 : 1); round++) for (const [name, lon, lat, zoom] of VIEWS) {
         await page.evaluate(([lon, lat, zoom]) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lon, lat, zoom, rotation: 0 }); }, [lon, lat, zoom]);
         const took = await rest();
-        if (process.env.COLOURED) while ((await note()).includes('colouring')) await page.waitForTimeout(2000);
+        if (process.env.COLOURED) while (/colouring/i.test(await note())) await page.waitForTimeout(2000);
         await page.waitForTimeout(500);
         if (!round) await canvas.screenshot({ path: join(OUT, `${land}-${name}.png`) });
         const drawn = await page.evaluate(() => { const t = (window as any).__mapmaker.store.renderer.lastTerrain; return t ? { detail: String(t.detail ?? '').slice(0, 120), nest: String(t.nest ?? '').slice(0, 200) } : null; });
