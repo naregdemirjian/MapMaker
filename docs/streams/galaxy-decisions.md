@@ -3,6 +3,38 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3075 (31 December 2026): what GitHub's Mac showed, and the Retina screen (L1)
+
+**Why.** The one run on GitHub's Mac (`107af8c0`, as D3062's: an Apple card, shared with others), to be laid beside D3062's table "After". Pictures a second, dragged / brought nearer / turned / borders on their way / the date played:
+
+| Design | One pixel, whole | 52,000 light-years | Retina, whole | 52,000 light-years |
+|---|---|---|---|---|
+| Luminous | 51/36/42/55/51 | 55/57/48/60/58 | 26/18/48/34/32 | 33/42/35/40/28 |
+| Atlas | 58/59/56/58/49 | 52/57/54/59/57 | 26/25/51/32/24 | 20/28/37/46/33 |
+| Photograph | 41/33/48/60/55 | 50/50/53/59/56 | 37/34/44/38/34 | 29/34/46/35/34 |
+| Celestial plate (the Relief) | 57/48/50/53/55 | 57/59/59/58/52 | 21/29/39/31/26 | 26/38/33/36/31 |
+| Antique chart | 52/51/58/59/54 | 57/60/60/60/59 | 24/33/43/29/18 | 35/35/35/32/29 |
+| Command table | 60/60/45/57/48 | 59/60/58/60/52 | 31/24/33/34/32 | 23/33/21/35/24 |
+| Route diagram | 55/58/57/60/57 | 60/58/52/58/58 | 36/32/52/40/32 | 33/33/35/41/37 |
+| Schematic | 58/58/57/57/56 | 59/59/58/60/57 | 29/26/28/33/33 | 35/47/45/50/41 |
+
+With one pixel to a point the new designs are as fast as the old (55 over all 80 numbers, 53 then). **At Retina they were a third slower** (33; 49 then).
+
+**What it was.** Not only a busy machine. The same run moved the whole galaxy again some minutes later, twice: the second time 51 brought nearer and 54 turned (56 and 56 in D3062's run); but the first movement after a map had opened 31 (48 then).
+- *The card was timed on full pictures.* D3062's last mend, made after its run and so never measured on a card, draws a map's first six moving pictures in full and waits for three of them, then for two more now and then. At Retina that is four times the pixels, and one picture in ten took the page 40 to 135 ms.
+- *The new grounds are heavier*: 15 to 33 ms a picture at Retina there, 13 to 19 before (the Antique chart 30, now 19); so all but the Photograph go as kept pictures while they are moved.
+- *The page's own work* for a moving picture went from 8 to 12 ms (one pixel: 5 to 10): the words of tables, dials and codes 2.6; in the Command table and the Schematic 2 to 2.4 (measured here) for finding where the values stand on the lines of light.
+
+**The mend.** (1) On a card, a picture of more than 4 million pixels is never drawn in full to see how fast the card is: a quarter of it is, beside what is shown; the first time in one go when the map first rests, so that its first movement begins with the kept, sharp picture. (2) A rough ground (brought nearer, or turned close in) may take 8 ms of a frame there, not 13: about one pixel to a point while it moves. (3) Where the values stand is found by bearing in a list made once: under 0.4 ms.
+
+**Measured here**, with a pretended card as slow as that Mac's (`kit/look.mjs`, `pretend`: now with a rate, its drawings waiting in a row): in a map's first movement at Retina seven pictures drawn in full before, none now; the page stood still 103 ms at the longest before, 26 now. With one pixel to a point nothing is changed but (3).
+
+**Not known: how fast Retina is on a real card now.** That takes another run (`mac.yml`, `galaxy-map`, 35 minutes); the brief allowed one, and it is used.
+
+**Left as it is.** The tables' words could be laid as kept pictures (the 2.6 ms): some 25 places in the eight designs.
+
+**Checked.** At rest the Command table, the Schematic and the Atlas are what they were, at 52,000 light-years to the byte. All 3,247 Node tests (one new: a value's place found as a search through all points finds it), types, build, the map's browser test (16 of 16 steps).
+
 ## D3074 (31 December 2026): how fast the eight new designs move (L1)
 
 **Why.** Richer, three of them had become slow where there is no graphics card: the whole galaxy dragged, the Atlas went from 40 pictures a second to 23, the Celestial plate from 49 to 28, the Antique chart from 32 to 18.
