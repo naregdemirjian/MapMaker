@@ -249,7 +249,8 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     pick.mine = cheapestCut(n, must, cost).mine;
     const { c, mine } = pick, piece: Piece = { at, from: c.from, turn: c.turn, mirror: c.mirror, own: new Uint8Array(G), land: new Float32Array(FACTOR_N * FACTOR_N), sea: new Float32Array(FACTOR_N * FACTOR_N) };
     factorsOf(planet, earth, laid(piece, R), piece.land, piece.sea);
-    const soft = bell(Float32Array.from(mine, (v, k) => (must[k] === NONE ? nearestOf(mine, must, n, k) : v)), n, 1.2);
+    const mask = Float32Array.from(mine, (v, k) => (must[k] === NONE ? nearestOf(mine, must, n, k) : v)), soft = bell(mask, n, 1.2);
+    fadeAtSea(soft, mask, old, pick.heights, must, n);
     let sumL = 0, sumN = 0;
     for (let k = 0; k < G; k++) { piece.own[k] = must[k] === NONE ? 0 : Math.round(255 * soft[k]); if (mine[k]) { sumN++; if (pick.heights[k] > 0) sumL++; } }
     // (At its rim, where others lie: nothing of it, so that no edge is left.)
@@ -259,6 +260,28 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
   }
   opts.onProgress?.(total, total);
   return { recipe, chosen, places: total };
+}
+
+/** Out at sea a join fades over some 100 km (cells: the bell's width), but nowhere this near to land of either side (cells). */
+const SEA_FADE = 4, SEA_CLEAR = 7;
+/**
+ * Out at sea, clear of any land and island of the two, the join fades much wider: there is no shore to keep sharp, and one
+ * piece's shelf would end over another's deep sea as a wall (it showed as a dark line on the whole planet's picture).
+ */
+function fadeAtSea(soft: Float32Array, mask: Float32Array, old: Float32Array, fresh: Float32Array, must: Uint8Array, n: number): void {
+  const h = (n - 1) / 2, clear = new Float32Array(n * n).fill(1);
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+    if (must[k] === NONE || !(old[k] > 0 || fresh[k] > 0)) continue;
+    // (Only land by the sea has anything to clear: inland the whole neighbourhood is land.)
+    for (let b = Math.max(0, j - SEA_CLEAR); b <= Math.min(n - 1, j + SEA_CLEAR); b++) for (let a = Math.max(0, i - SEA_CLEAR); a <= Math.min(n - 1, i + SEA_CLEAR); a++) if ((a - i) ** 2 + (b - j) ** 2 <= SEA_CLEAR ** 2) clear[b * n + a] = 0;
+  }
+  const wide = bell(mask, n, SEA_FADE), much = bell(clear, n, 1.5);
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+    if (must[k] === NONE || must[k] === OLD) continue;
+    // (Nothing of it is left at the piece's rim, but where nothing else lies.)
+    const rim = (REACH_KM - RIM_KM) / OWN_KM - Math.hypot(i - h, j - h), room = must[k] === NEW ? 1 : Math.max(0, Math.min(1, rim / 8));
+    soft[k] += (wide[k] - soft[k]) * much[k] * room;
+  }
 }
 
 /** Beyond the disc the mask goes on as at its rim, so that the smoothing makes no edge there. */

@@ -5,9 +5,11 @@
 //     MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1 node --disable-warning=ExperimentalWarning e2e/_real-land.e2e.ts
 // KEEP: a kept project's folder (planet-close.e2e.ts makes one: a planet with its land in detail). With SAVE=1 what is
 // built is kept back into it, so that later runs open it at once. TILES: a folder the Earth's tiles are kept in from run to run.
-// LAND: own (the planet's own), real (built from the real Earth), earth (the Earth map). OUTLINE=2: its own outline followed
-// closer. AGAIN=1: every view once more afterwards (how long a view seen before takes). RECIPE=<file>: the real places used.
-import { writeFileSync, mkdirSync, existsSync, cpSync, rmSync, symlinkSync } from 'node:fs';
+// LAND: own (the planet's own), real (built from the real Earth), earth (the Earth map), drawn (the map made by hand,
+// byhand.json, as it is: HAND=<that file>). OUTLINE=2: its own outline followed
+// closer. RAIN=even: rivers as a quick planet's are, by the land they drain (for the map made by hand, which stands in for
+// a simulated planet with another climate: byhand.mts). AGAIN=1: every view once more afterwards (how long a view seen before takes). RECIPE=<file>: the real places used.
+import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { Harness } from './harness.ts';
 
@@ -45,6 +47,10 @@ try {
     console.log(`  canvas ${Math.round(c.width)} x ${Math.round(c.height)}; ${await note()}`);
   });
   const canvas = page.getByTestId('map-canvas');
+  if (process.env.RAIN === 'even') await page.evaluate(() => {
+    const s = (window as any).__mapmaker.store, rain = { width: 64, height: 32, data: new Float32Array(64 * 32).fill(300), radiusKm: 6371, yearSeconds: 31557600, key: 'even' };
+    s.simRunoffAt = () => rain;
+  });
   // At rest: what the terrain was drawn with stands still, and no close-up is being made, for four looks 0.6 s apart.
   const rest = async (): Promise<number> => {
     const t0 = Date.now();
@@ -62,7 +68,16 @@ try {
         const s = (window as any).__mapmaker.store, sp = s.world.all('map_space').find((m: any) => !String(m.name).startsWith('Planet'));
         s.openMap(sp.id); s.setFlatView(sp.id, 'terrain');
       });
-      else {
+      else if (land === 'drawn') {
+        await page.evaluate((map) => {
+          const m = (window as any).__mapmaker, s = m.store, c = m.bench.commands, id = s.execute((w: any) => c.createWorld(w, 'By hand', 6371.0088));
+          s.execute((w: any) => c.setPlanetLand(w, id, map.planet));
+          for (const stroke of map.strokes) s.execute((w: any) => c.addTerrainStamp(w, id, stroke));
+          s.openMap(id); s.setFlatView(id, 'terrain');
+        }, JSON.parse(readFileSync(process.env.HAND!, 'utf8')));
+        await page.waitForTimeout(1500);
+        await page.waitForFunction(() => !(document.body.textContent ?? '').includes('Making the planet'), undefined, { timeout: 240_000 });
+      } else {
         await page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.all('map_space').find((m: any) => String(m.name).startsWith('Planet')); s.openMap(sp.id); s.setFlatView(sp.id, 'terrain'); });
         const on = await page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId); return !!JSON.parse(sp.settings).sim?.definition?.land; });
         if (land === 'real') {

@@ -1,0 +1,18 @@
+{
+ "about": "A map made by hand for step 1: an all-sea quick planet, on it three lands drawn as rough outlines, a gulf, two ranges and four islands, as a user would draw them.",
+ "planet": { "seed": 4, "preset": "ocean", "sea": 0.98, "continents": 1, "mountains": 0.4, "roughness": 0.3, "ice": 0 },
+ "outline": 3,
+ "strokes": [
+  { "tool": "coast-land", "path": [[-48,22],[-38,31],[-22,34],[-8,29],[3,31],[14,24],[17,12],[9,4],[12,-7],[5,-19],[-6,-27],[-15,-22],[-19,-10],[-30,-6],[-42,-2],[-52,6],[-55,15]], "radiusKm": 120, "strength": 500, "seed": 1, "from": null },
+  { "tool": "coast-land", "path": [[32,38],[46,45],[62,42],[68,30],[58,19],[45,16],[35,24]], "radiusKm": 120, "strength": 400, "seed": 2, "from": null },
+  { "tool": "coast-land", "path": [[28,-30],[44,-23],[60,-27],[73,-36],[64,-47],[46,-50],[31,-43]], "radiusKm": 120, "strength": 500, "seed": 3, "from": null },
+  { "tool": "coast-sea", "path": [[18,24],[4,21],[-7,16],[-5,10],[6,11],[18,13]], "radiusKm": 90, "strength": 300, "seed": 4, "from": null },
+  { "tool": "mountains", "path": [[-50,15],[-44,23],[-33,28],[-18,30]], "radiusKm": 260, "strength": 3200, "seed": 5, "from": null },
+  { "tool": "mountains", "path": [[-3,-22],[4,-9],[3,1]], "radiusKm": 200, "strength": 2400, "seed": 6, "from": null },
+  { "tool": "mountains", "path": [[36,-40],[48,-44],[62,-42]], "radiusKm": 220, "strength": 2600, "seed": 7, "from": null },
+  { "tool": "island", "path": [[24,1]], "radiusKm": 150, "strength": 900, "seed": 8, "from": null },
+  { "tool": "island", "path": [[29,-5]], "radiusKm": 190, "strength": 900, "seed": 9, "from": null },
+  { "tool": "island", "path": [[36,-9]], "radiusKm": 130, "strength": 900, "seed": 10, "from": null },
+  { "tool": "island", "path": [[41,-14]], "radiusKm": 170, "strength": 900, "seed": 11, "from": null }
+ ]
+}
