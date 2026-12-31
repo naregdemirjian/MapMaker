@@ -3,6 +3,14 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3073 (31 December 2026): three small things found on the other galaxies (L1)
+
+- *Schematic*: the chart of what lies how far from the middle drew a round galaxy's last traces of dust and gas as tall spikes, for each curve was told "of the most there is". It now shows only what the galaxy has; its lower half is left out where there is neither. Its key stands over the charts, not on the curves; the bar's end and half the light are written apart; the scale goes to 10,000 where a middle is that bright.
+- *Route diagram*: the app's label said "Rings every 20,000 light-years" over a map with a square grid of 10,000. It says "Grid lines every 10,000 light-years".
+- *Antique chart*: a cloud of stars that lies alone is cut paler than one in an arm (it stood there as a smudge). Tried and left out: the arms cut by the light 2,600 light-years round: one heavy ring, no arms.
+
+**Checked.** The three galaxies whole, the Antique chart at 52,000 light-years too, the label in the app's window; 139 of the maps' own tests, three of them new (`test/galaxy-map-schematic.test.ts`).
+
 ## D3072 (31 December 2026): a second look at all eight side by side; what the borders need next (L1)
 
 **Why.** Seen beside the others at full size, the Route diagram's galaxy was mist under broad coloured ribbons, and the Antique chart had dark blots where stars are born.
@@ -32,7 +40,7 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 
 **Tried and left out.** Stronger filters (0.6): close in the ground was one colour. A soft dark patch under the words: it looked like a smudge.
 
-**Checked.** Whole and at 52,000 light-years, with powers and without, on the Milky Way; with its controls far from what they are; in the app's window. Only this design's words changed in the test's kept project. New: `test/galaxy-map-photograph.test.ts`.
+**Checked.** On the Milky Way whole and at 52,000 light-years, with powers and without; whole on two other galaxies (on a round one without arms the grounds are plain, for there is nothing in them to shine through); with its controls far from what they are; in the app's window. Only this design's words changed in the test's kept project. New: `test/galaxy-map-photograph.test.ts`.
 
 ## D3070 (31 December 2026): the Atlas made over as a plate of a great atlas of about 1890 (L1)
 

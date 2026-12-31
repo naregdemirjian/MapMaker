@@ -60,7 +60,7 @@ export interface MapDesign {
   /** Where that has words of its own, or lines no name should lie on (`NamesAsked.taken`). */
   taken?(o: Pick<Marked, 'scale' | 'turn' | 'size' | 'radius'>): NonNullable<NamesAsked['taken']>;
   /** The rings round the middle and the lines of bearing (`spokes`: how strong, none without), how far out they go (`to`: of the galaxy's radius, where the design has a line of its own; 1.2). */
-  rings: { colour: Rgb; faint: number; strong: number; width: number; spokes?: number; to?: number; /** How far apart they are, where the design has a grid of its own (at so many pixels a light-year, for a galaxy of this radius); and that their distances are not written. */ step?(scale: number, size: number, radius: number): number; bare?: boolean };
+  rings: { colour: Rgb; faint: number; strong: number; width: number; spokes?: number; to?: number; /** How far apart they are, where the design has a grid of its own (at so many pixels a light-year, for a galaxy of this radius); and that their distances are not written. */ step?(scale: number, size: number, radius: number): number; bare?: boolean; /** That grid is one of squares, not of rings. */ squares?: boolean };
   /** (D3059) How a grid of sectors that is set for the map is drawn, in place of those rings and lines and of any grid of its own. */
   grid: GridHand;
   /** The lanes; or, where they are the subject, whole lines, each in one of its own colours (`tints`), with rings for its stops and larger ones for its ends (their radius, pixels, and how wide each is drawn: `line`) in ink, the great names beneath them. */

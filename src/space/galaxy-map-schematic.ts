@@ -30,25 +30,30 @@ function marksOn(o: Marked): void {
 /** The values of the lines of equal light, on them, where nothing else stands. */
 const small: MapDesign['small'] = (o, free) => { if (o.look.lines) levelWords(o, free, { font: `500 ${(9.5 * o.size).toFixed(1)}px ${INTER}`, ink: css(INK, 0.9), halo: css(PAPER, 0.85), wide: 3.4 }); };
 
-/** How much of each layer lies how far from the middle: the stars' light above, dust and gas below, each a share of its most. */
+/** How high the chart of that is (pixels). */
+const profileHigh = (f: GalaxyFacts): number => (f.has.includes('dust') || f.has.includes('glow') ? 312 : 232);
+/** How much of each layer lies how far from the middle: the stars' light above; below it dust and gas, where the galaxy has any, each a share of its most. */
 function profile(ctx: Ctx, f: GalaxyFacts, radius: number, l: number, t: number, w: number, k: number, font: (weight: number, size: number, italic?: boolean) => string): void {
-  const left = l + 34 * k, wide = w - 40 * k, top = plotIn(left, t + 40 * k, wide, 150 * k, [0, radius], [0.1, 1000], true), low = plotIn(left, t + 218 * k, wide, 62 * k, [0, radius], [0, 1]), at = (i: number): number => (i + 0.5) * f.step, far = Math.min(f.rings.old.length, Math.ceil(radius / f.step));
-  ctx.textAlign = 'left'; ctx.fillStyle = css(INK); ctx.font = font(600, 11.5); ctx.fillText('What lies how far from the middle', l, t + 9 * k); ctx.lineJoin = 'round'; ctx.font = font(400, 10); ctx.fillStyle = css(GREY); ctx.fillText('Starlight, Suns a square parsec', left, t + 30 * k); ctx.fillText('Dust and glowing gas, of the most there is', left, t + 208 * k);
-  for (const p of [top, low]) { ctx.strokeStyle = css(INK, 0.75); ctx.lineWidth = 0.8 * k; ctx.strokeRect(p.l, p.t, p.w, p.h); }
-  const each = scaleLength(1, radius / 4.5), small = font(400, 9.5); ctx.font = small; ctx.fillStyle = css(GREY);
-  ctx.strokeStyle = css(INK, 0.1); ctx.beginPath(); for (let v = each; v < radius * 0.999; v += each) for (const p of [top, low]) { ctx.moveTo(p.x(v), p.t); ctx.lineTo(p.x(v), p.t + p.h); } for (const v of [1, 10, 100]) { ctx.moveTo(top.l, top.y(v)); ctx.lineTo(top.l + top.w, top.y(v)); } ctx.stroke();
-  ctx.strokeStyle = css(INK, 0.75); ctx.beginPath(); for (let e = -1; e < 3; e++) for (let q = 1; q < 10; q++) { const y = top.y(q * 10 ** e); ctx.moveTo(top.l, y); ctx.lineTo(top.l + (q === 1 ? 5 : 2.6) * k, y); ctx.moveTo(top.l + top.w, y); ctx.lineTo(top.l + top.w - (q === 1 ? 5 : 2.6) * k, y); } for (let v = 0; v < radius * 1.001; v += each / 5) for (const p of [top, low]) { const long = (Math.abs(v / each - Math.round(v / each)) < 1e-6 ? 5 : 2.6) * k; ctx.moveTo(p.x(v), p.t + p.h); ctx.lineTo(p.x(v), p.t + p.h - long); } ctx.lineWidth = 0.6 * k; ctx.stroke();
-  ctx.textAlign = 'right'; for (const v of [0.1, 1, 10, 100, 1000]) ctx.fillText(String(v), top.l - 5 * k, top.y(v)); ctx.fillText('most', low.l - 5 * k, low.t + 4 * k); ctx.fillText('0', low.l - 5 * k, low.t + low.h);
-  ctx.textAlign = 'center'; for (let v = 0; v < radius * 1.001; v += each) ctx.fillText(Math.round(v / 1000).toLocaleString('en-GB'), top.x(v), low.t + low.h + 10 * k); ctx.fillText('thousand light-years', low.l + low.w / 2, low.t + low.h + 23 * k);
-  // (what is told by a distance: the bar's end, and how far out half the light lies)
-  const said: Array<readonly [string, number]> = [...(f.bar ? [['bar', f.bar.half] as const] : []), ['half the light', f.half]]; ctx.setLineDash([2.5 * k, 2.5 * k]); ctx.strokeStyle = css(INK, 0.45); ctx.beginPath(); for (const [, v] of said) for (const p of [top, low]) { ctx.moveTo(p.x(v), p.t); ctx.lineTo(p.x(v), p.t + p.h); } ctx.stroke(); ctx.setLineDash([]);
-  ctx.save(); ctx.fillStyle = css(INK, 0.8); ctx.font = font(400, 9, true); for (const [text, v] of said) { ctx.textAlign = 'left'; ctx.save(); ctx.translate(top.x(v) - 5 * k, top.t + top.h - 5 * k); ctx.rotate(-Math.PI / 2); ctx.fillText(text, 0, 0); ctx.restore(); } ctx.restore();
-  const mostOf = (n: 'dust' | 'glow'): number => Math.max(1e-9, ...f.rings[n].subarray(0, far)); const curves = [['old stars', top, f.rings.old, OLD], ['young stars', top, f.rings.young, YOUNG], ['dust', low, f.rings.dust.map((v) => v / mostOf('dust')), DUST], ['gas', low, f.rings.glow.map((v) => v / mostOf('glow')), GAS]] as const;
+  const left = l + 34 * k, wide = w - 40 * k, at = (i: number): number => (i + 0.5) * f.step, far = Math.min(f.rings.old.length, Math.ceil(radius / f.step)), dusty = f.has.includes('dust'), gassy = f.has.includes('glow');
+  let most = 1; for (let i = 0; i < far; i++) most = Math.max(most, f.rings.old[i], f.rings.young[i]); const tens = Math.max(3, Math.ceil(Math.log10(most) - 0.15));
+  const top = plotIn(left, t + 40 * k, wide, 150 * k, [0, radius], [0.1, 10 ** tens], true), low = dusty || gassy ? plotIn(left, t + 218 * k, wide, 62 * k, [0, radius], [0, 1]) : null, plots = low ? [top, low] : [top], last = low ?? top;
+  ctx.textAlign = 'left'; ctx.fillStyle = css(INK); ctx.font = font(600, 11.5); ctx.fillText('What lies how far from the middle', l, t + 9 * k); ctx.lineJoin = 'round';
+  // (over each chart what its lines are, each beside a piece of it, and what it is told in: there it never lies on them)
+  const key = (parts: ReadonlyArray<readonly [string, Rgb]>, told: string, y: number): void => { let x = left; ctx.font = font(400, 10); for (const [text, colour] of parts) { ctx.strokeStyle = css(colour); ctx.lineWidth = 1.8 * k; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 13 * k, y); ctx.stroke(); ctx.fillStyle = css(colour); ctx.fillText(text, x + 17 * k, y); x += 17 * k + ctx.measureText(text).width + 9 * k; } ctx.fillStyle = css(GREY); ctx.fillText(told, x, y); };
+  key([['old stars', OLD], ...(f.has.includes('young') ? [['young stars', YOUNG] as const] : [])], 'Suns a square parsec', t + 30 * k); if (low) key([...(dusty ? [['dust', DUST] as const] : []), ...(gassy ? [['glowing gas', GAS] as const] : [])], 'of the most there is', t + 208 * k);
+  for (const p of plots) { ctx.strokeStyle = css(INK, 0.75); ctx.lineWidth = 0.8 * k; ctx.strokeRect(p.l, p.t, p.w, p.h); }
+  const each = scaleLength(1, radius / 4.5), small = font(400, 9.5), powers = Array.from({ length: tens + 2 }, (_, i) => 10 ** (i - 1)); ctx.font = small; ctx.fillStyle = css(GREY);
+  ctx.strokeStyle = css(INK, 0.1); ctx.beginPath(); for (let v = each; v < radius * 0.999; v += each) for (const p of plots) { ctx.moveTo(p.x(v), p.t); ctx.lineTo(p.x(v), p.t + p.h); } for (const v of powers.slice(1, -1)) { ctx.moveTo(top.l, top.y(v)); ctx.lineTo(top.l + top.w, top.y(v)); } ctx.stroke();
+  ctx.strokeStyle = css(INK, 0.75); ctx.beginPath(); for (const from of powers.slice(0, -1)) for (let q = 1; q < 10; q++) { const y = top.y(q * from); ctx.moveTo(top.l, y); ctx.lineTo(top.l + (q === 1 ? 5 : 2.6) * k, y); ctx.moveTo(top.l + top.w, y); ctx.lineTo(top.l + top.w - (q === 1 ? 5 : 2.6) * k, y); } for (let v = 0; v < radius * 1.001; v += each / 5) for (const p of plots) { const long = (Math.abs(v / each - Math.round(v / each)) < 1e-6 ? 5 : 2.6) * k; ctx.moveTo(p.x(v), p.t + p.h); ctx.lineTo(p.x(v), p.t + p.h - long); } ctx.lineWidth = 0.6 * k; ctx.stroke();
+  ctx.textAlign = 'right'; for (const v of powers) ctx.fillText(v.toLocaleString('en-GB'), top.l - 5 * k, top.y(v)); if (low) { ctx.fillText('most', low.l - 5 * k, low.t + 4 * k); ctx.fillText('0', low.l - 5 * k, low.t + low.h); }
+  ctx.textAlign = 'center'; for (let v = 0; v < radius * 1.001; v += each) ctx.fillText(Math.round(v / 1000).toLocaleString('en-GB'), top.x(v), last.t + last.h + 10 * k); ctx.fillText('thousand light-years', last.l + last.w / 2, last.t + last.h + 23 * k);
+  // (what is told by a distance: the bar's end, and how far out half the light lies; where the two lie close, one is written on either side)
+  const said = [...(f.bar ? [['bar', f.bar.half] as const] : []), ['half the light', f.half] as const].sort((a, b) => a[1] - b[1]), close = said.length > 1 && top.x(said[1][1]) - top.x(said[0][1]) < 13 * k; ctx.setLineDash([2.5 * k, 2.5 * k]); ctx.strokeStyle = css(INK, 0.45); ctx.beginPath(); for (const [, v] of said) for (const p of plots) { ctx.moveTo(p.x(v), p.t); ctx.lineTo(p.x(v), p.t + p.h); } ctx.stroke(); ctx.setLineDash([]);
+  const curves = [['old', top, f.rings.old, OLD], ['young', top, f.rings.young, YOUNG], ['dust', low, f.rings.dust, DUST], ['glow', low, f.rings.glow, GAS]] as const;
   for (const [name, p, values, colour] of curves) {
-    if (values.every((v) => v <= 0)) continue; ctx.save(); ctx.beginPath(); ctx.rect(p.l, p.t, p.w, p.h); ctx.clip(); ctx.lineWidth = 1.6 * k; ctx.strokeStyle = css(colour); curveIn(ctx, p, values.subarray(0, far), at); ctx.stroke(); ctx.restore();
-    // (named beside its curve: in the chart's own right upper corner, one under the other)
-    const row = curves.filter((c) => c[1] === p).findIndex((c) => c[0] === name), y = p.t + (11 + 12.5 * row) * k, x = p.l + p.w - 62 * k; ctx.fillStyle = css(PAPER, 0.85); ctx.fillRect(x - 22 * k, y - 6 * k, 80 * k, 12 * k); ctx.strokeStyle = css(colour); ctx.lineWidth = 1.8 * k; ctx.beginPath(); ctx.moveTo(x - 20 * k, y); ctx.lineTo(x - 5 * k, y); ctx.stroke(); ctx.textAlign = 'left'; ctx.font = font(400, 10); ctx.fillStyle = css(colour); ctx.fillText(name, x, y);
+    if (!p || !f.has.includes(name)) continue; const seen = values.subarray(0, far), of = p === top ? 1 : Math.max(1e-9, ...seen); ctx.save(); ctx.beginPath(); ctx.rect(p.l, p.t, p.w, p.h); ctx.clip(); ctx.lineWidth = 1.6 * k; ctx.strokeStyle = css(colour); curveIn(ctx, p, of === 1 ? seen : seen.map((v) => v / of), at); ctx.stroke(); ctx.restore();
   }
+  ctx.save(); ctx.fillStyle = css(INK, 0.8); ctx.strokeStyle = css(PAPER, 0.85); ctx.lineWidth = 3 * k; ctx.font = font(400, 9, true); ctx.textAlign = 'left'; said.forEach(([text, v], i) => { ctx.save(); ctx.translate(top.x(v) + (close && i ? 6 : -5) * k, top.t + top.h - 5 * k); ctx.rotate(-Math.PI / 2); ctx.strokeText(text, 0, 0); ctx.fillText(text, 0, 0); ctx.restore(); }); ctx.restore();
 }
 
 const sheet: SheetMaker = (ctx, _, said, box) => {
@@ -81,7 +86,7 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
       ctx.fillStyle = css(INK); ctx.fillRect(l, t + armsHigh - 0.8 * k, column, 0.8 * k); }); }
   }
   // ---- how much lies how far from the middle, under the software's own buttons
-  const chart = 312 * k, from = y + Math.max(room, 78 * k); if (facts && said.radius && figures > 0 && w >= 1200 * k && clear(x + room, from, column + 20 * k, chart)) on.put(x + room, from, column + 20 * k, chart, () => profile(ctx, facts, said.radius!, x + room, from, column + 20 * k, k, font));
+  const chart = (facts ? profileHigh(facts) : 0) * k, from = y + Math.max(room, 78 * k); if (facts && said.radius && figures > 0 && w >= 1200 * k && clear(x + room, from, column + 20 * k, chart)) on.put(x + room, from, column + 20 * k, chart, () => profile(ctx, facts, said.radius!, x + room, from, column + 20 * k, k, font));
 
   // ---- the powers and the signs
   const signs = said.signs ?? [];

@@ -210,7 +210,7 @@ export const ROUTE: MapDesign = {
     zone: { family: BARLOW, weight: 600, size: 11, track: 0.12, caps: true, colour: SLATE, alpha: 1, halo: { colour: CARD, alpha: 0.95, width: 3.6 } },
     sign: (ctx, kind, w, h, k) => signIn(ctx, SIGN_LOOK, ROUTE.between, kind, w, h, k),
   },
-  rings: { colour: GRID, faint: 0, strong: 0, width: 0.8, bare: true },
+  rings: { colour: GRID, faint: 0, strong: 0, width: 0.8, bare: true, squares: true, step: (scale, size) => squares(scale, size).each },
   grid: { strokes: [{ width: 2.4, alpha: 0.55, colour: CARD }, { width: 0.9, alpha: 0.7, colour: GRID }], code: { family: BARLOW, weight: 700, size: 12, colour: [84, 100, 122], alpha: 0.95, halo: { colour: CARD, alpha: 0.7, width: 3 } } },
   lanes: { colour: () => TINTS[0], strokes: [{ width: 6, alpha: 0.95, colour: WHITE }, { width: 3.1, alpha: 1 }], room: { half: 4, cost: 0.7, stops: 24, over: true }, lines: { tints: TINTS, stop: 3.3, end: 5, line: [1.2, 1.6], ink: INK } },
   dots: { r: 1.05, colour: (own) => (own ? blend(deep(own), INK, 0.25) : [96, 108, 124]), alpha: 0.9 },
