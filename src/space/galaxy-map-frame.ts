@@ -1,9 +1,12 @@
-// What the frame of a galaxy's 2D map can tell (D3063): where the lines of bearing round the galaxy's middle, and the rings of
-// distance, cross the edge of the sheet, as the degrees stand round the edge of a polar chart; a circle of degrees round the
-// galaxy itself; and small charts drawn beside it. Each design draws them with its own hand. Plain drawing on a canvas.
+// What a design of a galaxy's 2D map can tell round it and over it (D3063): where the lines of bearing round the galaxy's middle,
+// the rings of distance, and steps of distance across and up the sheet meet its edge; which way a place out of sight lies; a
+// circle of degrees round the galaxy itself; the lines of what was measured of it, with their values; and small charts drawn
+// beside it. Each design draws them with its own hand. Plain drawing on a canvas.
+import type { Marked } from './galaxy-map-design.ts';
+import type { GalaxyFacts } from './galaxy-map-facts.ts';
+import { softPath } from './galaxy-map-flat.ts';
 import { sight } from './galaxy-map-grid.ts';
 import { type Ctx } from './galaxy-map-sheet.ts';
-import type { Marked } from './galaxy-map-design.ts';
 
 /** How a map lies: where the galaxy's middle is seen (pixels), how the map is turned (radians, clockwise). */
 export interface Lies { middle: readonly [number, number]; turn: number }
@@ -40,6 +43,20 @@ export function ringsOn(o: Lies, e: Edge, each: number, most: number): Crossing[
     for (let i = Math.max(1, Math.ceil(near / each)); i <= most && i * each <= far; i++) { const h = Math.sqrt(Math.max(0, (i * each) ** 2 - off * off)); for (const s of h > 0.5 ? [-h, h] : [h]) if (s >= from && s <= to) out.push({ side: side as Crossing['side'], x: flat ? mx + s : ax, y: flat ? ay : my + s, at: i }); }
   }); return out;
 }
+/** Where whole steps of distance from the galaxy's middle, measured across the sheet and up it, meet a box's edges (`at`: how many steps, to the right and upwards more than 0). */
+export function stepsOn(o: Lies, [l, t, r, b]: Edge, each: number): Crossing[] {
+  const [mx, my] = o.middle, out: Crossing[] = [];
+  for (let i = Math.ceil((l - mx) / each); i * each <= r - mx; i++) out.push({ side: 0, x: mx + i * each, y: t, at: i }, { side: 2, x: mx + i * each, y: b, at: i });
+  for (let i = Math.ceil((my - b) / each); i * each <= my - t; i++) out.push({ side: 3, x: l, y: my - i * each, at: i }, { side: 1, x: r, y: my - i * each, at: i }); return out;
+}
+/** Where on a box's edge the straight way from its middle to a place beyond it leaves it (null: the place is in the box). */
+export function wayOut([l, t, r, b]: Edge, x: number, y: number): { x: number; y: number; side: Crossing['side']; dx: number; dy: number } | null {
+  if (x >= l && x <= r && y >= t && y <= b) return null; const cx = (l + r) / 2, cy = (t + b) / 2, dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy), u = Math.abs(dx) / (r - l), v = Math.abs(dy) / (b - t), far = 0.5 / Math.max(u, v);
+  return { x: cx + dx * far, y: cy + dy * far, side: u > v ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0, dx: dx / d, dy: dy / d };
+}
+/** Which way a place lies from another, as the degrees round a galaxy count: from the right round to the left. */
+export const bearingOf = (dx: number, dy: number): number => ((Math.atan2(dy, dx) / RAD) % 360 + 360) % 360;
+
 /** A degree as it is written: 45°, 7.5°. */
 export const saysDegree = (d: number, each = 1): string => `${each < 1 ? d.toFixed(each < 0.1 ? 2 : 1) : Math.round(d)}°`;
 
@@ -64,3 +81,29 @@ export function plotIn(l: number, t: number, w: number, h: number, [x0, x1]: rea
 export function curveIn(ctx: Ctx, p: Plot, values: ArrayLike<number>, at: (i: number) => number): void {
   let on = false; ctx.beginPath(); for (let i = 0; i < values.length; i++) { const x = p.x(at(i)); if (x < p.l - 0.5 || x > p.l + p.w + 0.5) { on = false; continue; } const y = Math.max(p.t, Math.min(p.t + p.h, p.y(values[i]))); if (on) ctx.lineTo(x, y); else ctx.moveTo(x, y); on = true; }
 }
+
+/** What was measured, as lines: those of equal light and the arms' crests (light-years; made once). */
+export interface MeasuredLines { levels: Array<{ value: number; path: Path2D }>; arms: Path2D[] }
+const made = new WeakMap<GalaxyFacts, MeasuredLines>();
+export function linesOf(f: GalaxyFacts): MeasuredLines {
+  let q = made.get(f); if (q) return q; const open = (l: ArrayLike<number>): Path2D => { const p = new Path2D(), n = l.length / 2; p.moveTo(l[0], l[1]); for (let i = 1; i < n - 1; i++) p.quadraticCurveTo(l[2 * i], l[2 * i + 1], (l[2 * i] + l[2 * i + 2]) / 2, (l[2 * i + 1] + l[2 * i + 3]) / 2); p.lineTo(l[2 * n - 2], l[2 * n - 1]); return p; };
+  made.set(f, q = { levels: f.levels.map((l) => ({ value: l.value, path: softPath(l.rings, 1) })), arms: f.arms.map((a) => open(a.line)) }); return q;
+}
+/** Lines of the galaxy's own drawn as wide as told on the screen. */
+export function onGalaxy(o: Marked, draw: (px: number) => void): void { const { ctx, scale: S, middle: [mx, my] } = o, c = Math.cos(o.turn), s = Math.sin(o.turn); ctx.save(); ctx.transform(S * c, S * s, S * s, -S * c, mx, my); ctx.lineJoin = 'round'; draw(o.size / S); ctx.restore(); }
+/** The values of the lines of equal light, on them, where nothing else stands: one or two on each, about the same bearing from line to line, so that they read as a row. */
+export function levelWords(o: Marked, free: (l: number, t: number, r: number, b: number) => boolean, hand: { font: string; ink: string; halo: string; wide: number }): void {
+  const { ctx, scale: S, size: k, middle: [mx, my], facts: f, width: W, height: H } = o; if (!f) return; const c = Math.cos(o.turn), s = Math.sin(o.turn), px = (x: number, y: number): [number, number] => [mx + S * (x * c + y * s), my + S * (x * s - y * c)];
+  ctx.save(); ctx.font = hand.font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (const [n, { value, rings }] of f.levels.entries()) {
+    const text = saysLevel(value), wide = ctx.measureText(text).width / 2 + 2 * k, half = 6 * k, ring = rings.reduce((a, b) => (b.length > a.length ? b : a)), m = ring.length / 2; let at: [number, number] | null = null;
+    for (let q = 0, had = 0; q < 24 && had < 2; q++) {
+      const want = o.turn + 0.9 + n * 0.13 + (q * Math.PI) / 12; let best = -1, least = Infinity; for (let i = 0; i < m; i += 3) { const [x, y] = px(ring[2 * i], ring[2 * i + 1]); if (x < 0 || y < 0 || x > W || y > H) continue; const a = Math.atan2(y - my, x - mx) - want, d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (d < least) { least = d; best = i; } }
+      if (best < 0 || least > 0.2) continue; const [x, y] = px(ring[2 * best], ring[2 * best + 1]); if ((at && Math.hypot(at[0] - x, at[1] - y) < 260 * k) || !free(x - wide, y - half, x + wide, y + half)) continue;
+      const [ax, ay] = px(ring[2 * ((best + m - 3) % m)], ring[2 * ((best + m - 3) % m) + 1]), [bx, by] = px(ring[2 * ((best + 3) % m)], ring[2 * ((best + 3) % m) + 1]); let lean = Math.atan2(by - ay, bx - ax); if (Math.cos(lean) < 0) lean += Math.PI; if (Math.abs(Math.sin(lean)) > 0.96) continue;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(lean); ctx.strokeStyle = hand.halo; ctx.lineWidth = hand.wide * k; ctx.strokeText(text, 0, 0); ctx.fillStyle = hand.ink; ctx.fillText(text, 0, 0); ctx.restore(); at = [x, y]; had++;
+    }
+  } ctx.restore();
+}
+/** How much light a line of equal light stands for, as it is written on it: 2.5, 16, 630. */
+export const saysLevel = (value: number): string => (value < 9 ? value.toFixed(1).replace('.0', '') : String(Number(value.toPrecision(2))));

@@ -24,6 +24,13 @@ export interface Written extends Lettering { colour: Rgb | ((own: Rgb) => Rgb); 
 /** A line drawn in strokes laid over one another: how wide (pixels), how strong, in what colour (else the line's own). */
 export type Strokes = ReadonlyArray<{ width: number; alpha: number; colour?: Rgb }>;
 
+/** For the card: fine lines across `way`, from `every` of the design's pixels apart to twice that, `w` wide. They stand still on the galaxy; as it is brought nearer, others come in between them. */
+export const HATCHED = `
+float hatched(vec2 at, vec2 way, float every, float w) {
+  float px = uLy * uOne, l = log2(px * every), i = ceil(l), big = exp2(i), q = dot(at, way) / big, a = abs(fract(q + 0.5) - 0.5) * big / px, b = abs(fract(q) - 0.5) * big / px;
+  return max(clamp((0.5 * w - a) * uOne + 0.5, 0.0, 1.0), smoothstep(0.3, 1.0, i - l) * clamp((0.5 * w - b) * uOne + 0.5, 0.0, 1.0));
+}`;
+
 /** Where a design's own drawing on the galaxy stands (`MapDesign.marks`): pixels a light-year, the map's turn (radians), where the galaxy's middle is, how large the picture is, how many of its pixels one of the design's is; the galaxy's radius (light-years); the powers, and a power's border as a line. */
 export interface Marked { ctx: Ctx; scale: number; turn: number; middle: readonly [number, number]; width: number; height: number; size: number; radius: number; /** (D3063) How the design is set: its knobs by their keys; what was measured of the galaxy (none: not there yet). */ look: Look; facts?: GalaxyFacts | null; /** A small map: nothing on it that is to be read. */ few: boolean; /** (D3059) The grid of sectors set for the map, if one is: it is drawn by `MapDesign.grid`, in place of any grid of the design's own. */ sectors?: SectorGrid; powers: ReadonlyArray<{ id: string; colour: Rgb }>; border(id: string): Path2D | null; /** The same line in light-years, y up (for a canvas set to them). */ ground(id: string): Path2D | null; /** Lays the powers' grounds as the card has drawn them, over what a design draws flat (none: there is no card, or it is not ready). */ lay?(): void }
 

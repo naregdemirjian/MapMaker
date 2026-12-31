@@ -3,6 +3,16 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3065 (31 December 2026): the Command table made over as a display to steer by (L1)
+
+**Why.** It was nearest to what the user means by an instrument, but one web of glowing green contours: no galaxy to be recognised in it, and few readings.
+
+**What.** The galaxy in its own starlight, dim and blue, so that what stands on it is read at once; how bright it is tells how many Suns lie to a square parsec, and the key shows the same colours with their numbers. Its dust darkens it and is hatched nearer in, its glowing gas is tinted. Over it hairlines of what was measured (equal light, with values; the arms; the bar), rings with their distances, sectors with codes, a circle of degrees. Round the display rulers: how far from the galaxy's middle, across and up, with the middle of the view marked. Read-outs, all true: what the map holds; where the middle of the view is, how far from the core and which way, how much starlight, dust and gas lies there; the ways to the capitals from one's own place (the system chosen, or the galaxy's own star), in light-years and degrees; a cut along the line through the view's middle: light, dust, and whose ground it is; each power's systems and the share of the galaxy's circle its ground takes. Nearer in, a capital out of sight has a pointer on the edge, with its distance. Lines are fine, no glow; grounds are tinted and hatched along their border alone.
+
+**Its controls.** Lines of what was measured, net of sectors, dust and gas, read-outs (how many), beside those all have.
+
+**Changed knowingly.** Its words in the test's kept project; powers and borders are the same to the point.
+
 ## D3064 (31 December 2026): the Schematic made anew as an astronomer's plate (L1)
 
 **Why.** The user of the Schematic: "way too cartoonish, not professional looking". It was flat discs, broad ribbons and a fat oval.

@@ -4,8 +4,7 @@
 // degrees; beside it how much of each layer lies how far from the middle, and the galaxy's measures.
 import { blend, glsl, INTER, type MapDesign, type Marked, type Rgb, WHITE } from './galaxy-map-design.ts';
 import { type GalaxyFacts, round3, saysSuns } from './galaxy-map-facts.ts';
-import { softPath } from './galaxy-map-flat.ts';
-import { bearingsOn, type Crossing, curveIn, degreeStep, dial, leastDegree, onDial, plotIn, saysDegree } from './galaxy-map-frame.ts';
+import { bearingsOn, type Crossing, curveIn, degreeStep, dial, leastDegree, levelWords, linesOf, onDial, onGalaxy, plotIn, saysDegree } from './galaxy-map-frame.ts';
 import { marks, signIn, type SignLook, stroke } from './galaxy-map-lines.ts';
 import { knobsOf, many, strength } from './galaxy-map-look.ts';
 import { css, type Ctx, laying, scaleLength, type SheetMaker, SIGNS, WITHIN } from './galaxy-map-sheet.ts';
@@ -13,16 +12,6 @@ import { css, type Ctx, laying, scaleLength, type SheetMaker, SIGNS, WITHIN } fr
 /** How wide its frame is (pixels). */
 const FRAME = 18;
 const PAPER: Rgb = [246, 247, 245], INK: Rgb = [22, 28, 40], GREY: Rgb = [104, 112, 126], OLD: Rgb = [70, 66, 78], YOUNG: Rgb = [40, 92, 168], DUST: Rgb = [190, 132, 62], GAS: Rgb = [216, 30, 60], CREST: Rgb = [14, 62, 140], FRONT: Rgb = [206, 22, 38];
-
-/** What was measured, as lines: those of equal light and the arms' crests (light-years; made once). */
-interface Lines { levels: Array<{ value: number; path: Path2D }>; arms: Path2D[] }
-const made = new WeakMap<GalaxyFacts, Lines>();
-function linesOf(f: GalaxyFacts): Lines {
-  let q = made.get(f); if (q) return q; const open = (l: ArrayLike<number>): Path2D => { const p = new Path2D(), n = l.length / 2; p.moveTo(l[0], l[1]); for (let i = 1; i < n - 1; i++) p.quadraticCurveTo(l[2 * i], l[2 * i + 1], (l[2 * i] + l[2 * i + 2]) / 2, (l[2 * i + 1] + l[2 * i + 3]) / 2); p.lineTo(l[2 * n - 2], l[2 * n - 1]); return p; };
-  made.set(f, q = { levels: f.levels.map((l) => ({ value: l.value, path: softPath(l.rings, 1) })), arms: f.arms.map((a) => open(a.line)) }); return q;
-}
-/** Lines of the galaxy's own drawn as wide as told on the screen. */
-function onGalaxy(o: Marked, draw: (px: number) => void): void { const { ctx, scale: S, middle: [mx, my] } = o, c = Math.cos(o.turn), s = Math.sin(o.turn); ctx.save(); ctx.transform(S * c, S * s, S * s, -S * c, mx, my); ctx.lineJoin = 'round'; draw(o.size / S); ctx.restore(); }
 
 function marksOn(o: Marked): void {
   const { ctx, size: k, look, facts: f, radius } = o, r = radius * o.scale;
@@ -39,20 +28,7 @@ function marksOn(o: Marked): void {
 }
 
 /** The values of the lines of equal light, on them, where nothing else stands. */
-const small: MapDesign['small'] = (o, free) => {
-  const { ctx, scale: S, size: k, middle: [mx, my], facts: f, look, width: W, height: H } = o; if (!f || !look.lines) return; const c = Math.cos(o.turn), s = Math.sin(o.turn), px = (x: number, y: number): [number, number] => [mx + S * (x * c + y * s), my + S * (x * s - y * c)];
-  ctx.save(); ctx.font = `500 ${(9.5 * k).toFixed(1)}px ${INTER}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  for (const [n, { value, rings }] of f.levels.entries()) {
-    const text = value < 9 ? value.toFixed(1).replace('.0', '') : String(Number(value.toPrecision(2))), wide = ctx.measureText(text).width / 2 + 2 * k, half = 6 * k, ring = rings.reduce((a, b) => (b.length > a.length ? b : a)), m = ring.length / 2; let at: [number, number, number] | null = null;
-    // (one or more on each line, about the same bearing from line to line, so that they read as a row)
-    for (let q = 0, had = 0; q < 24 && had < 2; q++) {
-      const want = o.turn + 0.9 + n * 0.13 + (q * Math.PI) / 12; let best = -1, least = Infinity; for (let i = 0; i < m; i += 3) { const [x, y] = px(ring[2 * i], ring[2 * i + 1]); if (x < 0 || y < 0 || x > W || y > H) continue; const d = Math.abs(Math.atan2(Math.sin(Math.atan2(y - my, x - mx) - want), Math.cos(Math.atan2(y - my, x - mx) - want))); if (d < least) { least = d; best = i; } }
-      if (best < 0 || least > 0.2) continue; const [x, y] = px(ring[2 * best], ring[2 * best + 1]); if ((at && Math.hypot(at[0] - x, at[1] - y) < 260 * k) || !free(x - wide, y - half, x + wide, y + half)) continue;
-      const [ax, ay] = px(ring[2 * ((best + m - 3) % m)], ring[2 * ((best + m - 3) % m) + 1]), [bx, by] = px(ring[2 * ((best + 3) % m)], ring[2 * ((best + 3) % m) + 1]); let lean = Math.atan2(by - ay, bx - ax); if (Math.cos(lean) < 0) lean += Math.PI; if (Math.abs(Math.sin(lean)) > 0.96) continue;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(lean); ctx.strokeStyle = css(PAPER, 0.85); ctx.lineWidth = 3.4 * k; ctx.strokeText(text, 0, 0); ctx.fillStyle = css(INK, 0.9); ctx.fillText(text, 0, 0); ctx.restore(); at = [x, y, lean]; had++;
-    }
-  } ctx.restore();
-};
+const small: MapDesign['small'] = (o, free) => { if (o.look.lines) levelWords(o, free, { font: `500 ${(9.5 * o.size).toFixed(1)}px ${INTER}`, ink: css(INK, 0.9), halo: css(PAPER, 0.85), wide: 3.4 }); };
 
 /** How much of each layer lies how far from the middle: the stars' light above, dust and gas below, each a share of its most. */
 function profile(ctx: Ctx, f: GalaxyFacts, radius: number, l: number, t: number, w: number, k: number, font: (weight: number, size: number, italic?: boolean) => string): void {

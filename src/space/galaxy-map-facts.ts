@@ -21,8 +21,10 @@ export interface GalaxyFacts {
   arms: readonly ArmFact[];
   /** Lines of equal light, the faintest first: how much (Suns a square parsec), and the outlines round all that has more. Each is 2.512 times the one before: a magnitude. */
   levels: ReadonlyArray<{ value: number; rings: Ring[] }>;
-  /** The layers at a place, smoothed over some 700 light-years. */
-  at(x: number, y: number): readonly [number, number, number, number];
+  /** The layers at a place, smoothed over some 700 light-years; and the most there is of each, told so. */
+  at(x: number, y: number): readonly [number, number, number, number]; most: readonly [number, number, number, number];
+  /** Which of them there is so much of that a map shows it. */
+  has: readonly LayerName[];
 }
 /** A magnitude, as astronomers count light. */
 const MAGNITUDE = 10 ** 0.4;
@@ -56,8 +58,8 @@ function measuredOf(l: MapLayers, g: GalaxySettings, arms: ReadonlyArray<{ name:
   const out: Array<readonly [number, number]> = []; for (let r = Math.floor((0.33 * l.radius) / step); r < Math.min(RINGS, (0.8 * l.radius) / step); r++) if (rings.old[r] > 0.05) out.push([(r + 0.5) * step, Math.log(rings.old[r])]); const slope = out.length > 6 ? fit(out) : 0;
 
   // ---- lines of equal light, of the light as calm as a design's `wide` (galaxy-map-ground.ts), so that a design's own finer lines run between these and never across them
-  const all = blurred(grids[0].map((v, k) => v + grids[1][k]), Math.max(1.1, (832 * (l.half / 65231)) / h)), log = all.map((v) => Math.log(Math.max(v, 1e-4))), grid = { x0: -l.half + h / 2, y0: -l.half + h / 2, h, nx: N, ny: N }, most = all.reduce((a, b) => Math.max(a, b), 0), levels: Array<{ value: number; rings: Ring[] }> = [];
-  for (let value = 1; value < 0.94 * most && levels.length < 9; value *= MAGNITUDE) { const at = Math.log(value), r = contour(grid, log.map((v) => v - at)).filter((q) => Math.abs(ringsArea([q])) > 2.4e6 * (l.half / 65231) ** 2); if (r.length) levels.push({ value, rings: r }); }
+  const all = blurred(grids[0].map((v, k) => v + grids[1][k]), Math.max(1.1, (832 * (l.half / 65231)) / h)), log = all.map((v) => Math.log(Math.max(v, 1e-4))), grid = { x0: -l.half + h / 2, y0: -l.half + h / 2, h, nx: N, ny: N }, brightest = all.reduce((a, b) => Math.max(a, b), 0), levels: Array<{ value: number; rings: Ring[] }> = [];
+  for (let value = 1; value < 0.94 * brightest && levels.length < 9; value *= MAGNITUDE) { const at = Math.log(value), r = contour(grid, log.map((v) => v - at)).filter((q) => Math.abs(ringsArea([q])) > 2.4e6 * (l.half / 65231) ** 2); if (r.length) levels.push({ value, rings: r }); }
 
   // ---- the arms: the lines the galaxy is built along, each point of them moved to the crest of the young light beside it
   const soft = [blurred(grids[0], 1), blurred(grids[1], Math.max(1, 520 / h)), blurred(grids[2], 1), blurred(grids[3], 1)], look = (f: Float32Array, x: number, y: number): number => { const u = clamp((x + l.half) / h - 0.5, 0, N - 1.001), v = clamp((y + l.half) / h - 0.5, 0, N - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * N + i; return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + N] * (1 - a) + f[k + N + 1] * a) * b; };
@@ -70,8 +72,8 @@ function measuredOf(l: MapLayers, g: GalaxySettings, arms: ReadonlyArray<{ name:
     const wound: Array<readonly [number, number]> = []; let turn = 0, was: number | null = null; for (const [x, y] of moved) { const a = Math.atan2(y, x), r = Math.hypot(x, y); if (was !== null) turn += Math.atan2(Math.sin(a - was), Math.cos(a - was)); was = a; if (r > 0.2 * l.radius) wound.push([turn, Math.log(r)]); }
     const span = wound.length ? Math.abs(wound[wound.length - 1][0] - wound[0][0]) : 0, far = moved.map((q) => Math.hypot(q[0], q[1])); facts.push({ name: name || `Arm ${k + 1}`, line: Float64Array.from(moved.flat()), from: Math.min(...far), to: Math.max(...far), pitch: span > 0.9 ? (Math.atan(Math.abs(fit(wound))) * 180) / Math.PI : null, great });
   }
-  const { bar } = p.s;
-  return { step, rings, light, half, falls: slope < 0 ? -1 / slope : null, rim: rim || l.radius, bar: bar.on ? { half: bar.half * p.ly, turn: bar.angle } : null, arms: facts, levels, at: (x, y) => [look(soft[0], x, y), look(soft[1], x, y), look(soft[2], x, y), look(soft[3], x, y)] };
+  const { bar } = p.s, most = soft.map((f) => f.reduce((a, b) => Math.max(a, b), 0)) as unknown as GalaxyFacts['most'];
+  return { step, rings, light, half, falls: slope < 0 ? -1 / slope : null, rim: rim || l.radius, bar: bar.on ? { half: bar.half * p.ly, turn: bar.angle } : null, arms: facts, levels, most, has: LAYER_NAMES.filter((n, c) => (n === 'dust' ? l.has.includes(n) : most[c] > 0.5 * l.norm[c])), at: (x, y) => [look(soft[0], x, y), look(soft[1], x, y), look(soft[2], x, y), look(soft[3], x, y)] };
 }
 
 const kept = new WeakMap<MapLayers, Map<unknown, GalaxyFacts | null>>();
