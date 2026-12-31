@@ -25,7 +25,7 @@ import { GalaxyMapPainter, laneCurves, laneLines, powersOf, ringStep, upTo, type
 import { LAYER_NAMES, measured, ofByte, toByte } from '../src/space/galaxy-map-layers.ts';
 import type { MapWindow } from '../src/space/galaxy-map-ground.ts';
 import { layNames, type NamesAsked, type Sign } from '../src/space/galaxy-map-names.ts';
-import { comesInSight, covers, goesRound, laidIn, roundOf } from '../src/space/galaxy-map-plate.ts';
+import { comesInSight, covers, goesRound, laidIn, MapPlates, roundOf } from '../src/space/galaxy-map-plate.ts';
 import { FRAME, scaleLength, type Sheet, sheetOf, squares } from '../src/space/galaxy-map-sheet.ts';
 import { SHIPPED } from '../src/space/galaxy-map-source.ts';
 import { drawsMaps, groundsNow, windowOf } from '../src/space/galaxy-map-view.ts';
@@ -206,13 +206,13 @@ test('a power\'s capital is the system it has held longest; rings, squares and t
 });
 
 /** A canvas that only takes down what is written on it. */
-const taking = (drawn: string[]): CanvasRenderingContext2D => new Proxy({} as Record<string, unknown>, { get: (o, k) => o[k as string] ?? (k === 'measureText' ? (t: string) => ({ width: 6 * t.length }) : k === 'fillText' ? (t: string) => { drawn.push(t); } : k === 'createLinearGradient' ? () => ({ addColorStop: () => undefined }) : () => undefined), set: (o, k, v) => { o[k as string] = v; return true; } }) as unknown as CanvasRenderingContext2D;
+const taking = (drawn: string[]): CanvasRenderingContext2D => new Proxy({} as Record<string, unknown>, { get: (o, k) => o[k as string] ?? (k === 'measureText' ? (t: string) => ({ width: 6 * t.length }) : k === 'fillText' ? (t: string) => { drawn.push(t); } : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop: () => undefined }) : () => undefined), set: (o, k, v) => { o[k as string] = v; return true; } }) as unknown as CanvasRenderingContext2D;
 test('the Atlas\'s sheet: no name is cut by its frame, nor by the boxes of its title, key and scale', () => {
   const drawn: string[] = [], ctx = taking(drawn);
   const W = 1916, H = 1118, atlas = designOf('atlas'), said = { title: 'The Milky Way', under: 'Powers and their borders, 1 January 2150', powers: Array.from({ length: 40 }, (_, i) => ({ name: `Power ${i}`, colour: [90, 120, 200] as [number, number, number] })), lanes: true }, box = { x: 0, y: 0, w: W, h: H, scale: 0.0128, size: 1 };
   const s = sheetOf(ctx, atlas, said, box)!, name = (x: number, y: number): boolean => s.cuts(x, y - 6, x + 50, y + 6); assert.equal(drawn.length, 0, 'laid out, not drawn yet'); assert.ok(!name(W / 2, H / 2));
   for (const [x, y] of [[FRAME - 10, 500], [W - FRAME - 40, 500], [900, FRAME + 2], [900, H - FRAME - 2], [W - 60, 60], [60, H - 60], [W - 80, H - 50]]) assert.ok(name(x, y), `${x}, ${y}`);
-  s.draw(); for (const t of ['THE MILKY WAY', 'Power 0', 'Capital', 'Lane', 'Dust', '20,000 light-years', 'A', '1']) assert.ok(drawn.includes(t), t); assert.ok(drawn.some((t) => /^and \d+ more$/.test(t)), 'more powers than the key has room for'); assert.equal(sheetOf(ctx, designOf('luminous'), said, box), null);
+  s.draw(); for (const t of ['THE MILKY WAY', 'Power 0', 'Capital', 'Lane', 'Dust', '20,000 light-years', 'A', '1']) assert.ok(drawn.includes(t), t); assert.ok(drawn.some((t) => /^and \d+ more$/.test(t)), 'more powers than the key has room for');
   drawn.length = 0; sheetOf(ctx, atlas, { ...said, has: ['old'] }, box)!.draw(); assert.ok(drawn.includes('Old stars of the middle') && !drawn.includes('Dust'), 'the key of a galaxy without dust says none');
   drawn.length = 0; sheetOf(ctx, atlas, { ...said, has: null }, box)!.draw(); assert.ok(drawn.includes('Capital') && !drawn.includes('Few stars to many') && !drawn.includes('Dust'), 'nor any tint where the galaxy is not drawn');
 });
@@ -220,8 +220,8 @@ test('the Atlas\'s sheet: no name is cut by its frame, nor by the boxes of its t
 test('every sheet has the map\'s name, its date and a scale, keeps names off its frame and boxes, and leaves the middle and the app\'s own corner free', () => {
   const said = { title: 'The Milky Way', under: 'Powers and their borders, 1 January 2150', powers: [{ name: 'Core Dominion', colour: [90, 120, 200] as [number, number, number], held: 31 }], lanes: true, turn: 0.4, date: '1 January 2150', counts: { systems: 1234, lanes: 9 }, at: [21000, 9000] as const, radius: 60000 }, W = 1916, H = 1118, free = { left: 32, right: 116 };
   for (const d of DESIGNS) {
-    if (!d.sheet) continue; const drawn: string[] = [], s = sheetOf(taking(drawn), d, said, { x: 0, y: 0, w: W, h: H, scale: 0.0128, size: 1, free })!; assert.equal(drawn.length, 0, `${d.name}: laid out, not drawn yet`);
-    assert.ok(!s.cuts(W / 2 - 60, H / 2 - 6, W / 2 + 60, H / 2 + 6)); assert.ok(s.cuts(-20, 400, 5, 412) && s.cuts(W - 120, 60, W - 60, 74), `${d.name}: its edge and its title`); assert.ok(!s.cuts(W - 100, H - 40, W - 50, H - 30), `${d.name}: the app's buttons`);
+    const drawn: string[] = [], s = sheetOf(taking(drawn), d, said, { x: 0, y: 0, w: W, h: H, scale: 0.0128, size: 1, free })!; assert.equal(drawn.length, 0, `${d.name}: laid out, not drawn yet`);
+    assert.ok(!s.cuts(W / 2 - 60, H / 2 - 6, W / 2 + 60, H / 2 + 6)); assert.ok(s.cuts(-20, 400, 5, 412) && (d.id === 'photograph' ? s.cuts(60, H - 150, 120, H - 136) : s.cuts(W - 120, 60, W - 60, 74)), `${d.name}: its edge and its title`); assert.ok(!s.cuts(W - 100, H - 40, W - 50, H - 30), `${d.name}: the app's buttons`);
     s.draw(); const all = drawn.join(' ').toLowerCase(); for (const q of ['the milky way', '1 january 2150', '20,000 light-years']) assert.ok(all.includes(q), `${d.name}: ${q}`);
     // (a small window has no room for boxes: its edge alone, or less)
     drawn.length = 0; sheetOf(taking(drawn), d, said, { x: 0, y: 0, w: 400, h: 300, scale: 0.0128, size: 1, free })!.draw(); assert.ok(drawn.length < 40);
@@ -233,7 +233,7 @@ test('great names on a sheet: a letter that its frame or a box would cut is not 
   const W = 1916, H = 1118, owners = new Map(grounds.grounds.map((g, i) => [g.id, { owner: g.id, name: `The ${g.id} realm`, color: ['#4a86d6', '#d6604e', '#46aa78', '#d6aa46', '#a06ec8'][i % 5] }])), holdings = new Map<number, Holding>(held.map((h) => [Number(h.id), owners.get(h.power)!]));
   const content = { radius: R, stars: cat.stars, arms: scene.armNames ?? [], holdings, lanes: [], grounds, title: 'The Milky Way', date: '1 January 2150', flat: null }, zoom = (across: number): number => Math.log2(((W / across) * R) / (0.46 * H));
   for (const d of DESIGNS) {
-    if (!d.sheet) continue; let sheet: Sheet | null = null, clear = 0, pale = 0; const painter = new GalaxyMapPainter(), design = { ...d, sheet: (...a: Parameters<typeof d.sheet>) => (sheet = d.sheet!(...a)) };
+    let sheet: Sheet | null = null, clear = 0, pale = 0; const own = d.sheet!, painter = new GalaxyMapPainter(), design = { ...d, sheet: (...a: Parameters<typeof own>) => (sheet = own(...a)) };
     for (let i = 0; i < 24; i++) {          // (the map dragged across the galaxy, near and nearer)
       const across = i % 2 ? 20000 : 45000, x = (i / 23 - 0.5) * 1.2 * R, y = 0.3 * R * Math.sin(i);
       const at = [0, 0], kept: unknown[] = [], letters: Array<[number, number, number, number]> = [];
@@ -314,6 +314,20 @@ test('what is kept of what lies round a window covers it however it is turned, a
   }
 });
 
+test('a galaxy that was wholly in sight is moved as that one picture: nothing is drawn anew at the edges; where a design draws something beyond the galaxy, what is kept of that goes round it (D3074)', () => {
+  const was = (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas; type Laid = { on: unknown; at: number[] }; let laid: Laid[] = [];
+  const canvas = class { width: number; height: number; constructor(w: number, h: number) { this.width = w; this.height = h; } getContext(): unknown { return pen(this); } }, pen = (own: unknown): unknown => { let m = [1, 0, 0, 1, 0, 0]; return new Proxy({ canvas: own, setTransform: (...a: number[]) => { m = a; }, drawImage: (on: unknown, x: number, y: number) => { laid.push({ on, at: [m[4] + m[0] * x + m[2] * y, m[5] + m[1] * x + m[3] * y] }); } } as Record<string, unknown>, { get: (o, k) => o[k as string] ?? (() => undefined), set: () => true }); };
+  try {
+    (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = canvas; const w: MapWindow = { width: 1916, height: 1118, at: [0, 0], ly: 117, turn: 0, size: 1 }, screen = pen(null) as CanvasRenderingContext2D, plates = new MapPlates(), whole = plates.keep('a', w, 1, () => undefined, true).on;
+    const goes = (to: Partial<MapWindow>, beyond = false, of = 'a', least = 0.5): Laid[] | null => { laid = []; return plates.goes(screen, of, { ...w, ...to }, least, beyond) ? laid : null; };
+    const [one, ...more] = goes({ at: [-117 * 40.3, 0] })!; assert.ok(!more.length && one.on === whole, 'laid once'); assert.deepEqual(one.at, [40, 0], 'moved by whole pixels'); assert.equal(goes({ turn: 1 })!.length, 1); assert.equal(goes({ ly: 300 })!.length, 1); assert.equal(goes({ ly: 70 })!.length, 1);
+    assert.equal(goes({ ly: 50 }), null, 'too near for it: drawn'); assert.equal(goes({}, false, 'b'), null, 'something else is seen'); assert.equal(goes({ turn: 1 }, true), null, 'nothing kept of what lies beyond');
+    const round = roundOf(w); plates.keepRound('a', round, () => undefined); const two = goes({ turn: 1 }, true)!; assert.ok(two.length === 2 && two[1].on === whole && (two[0].on as { width: number }).width === round.width, 'round it what is kept, then the picture'); assert.equal(goes({ at: [117 * 100, 0] }, true)!.length, 2); assert.equal(goes({ at: [117 * 1500, 0] }, true), null, 'farther than what is kept goes');
+    // (moved half out of sight and left there, the galaxy's other half is still in the picture before)
+    const half = plates.keep('a', { ...w, at: [117 * 900, 0] }, 1, () => undefined).on; const both = goes({ at: [117 * 500, 0] })!; assert.ok(both.length === 2 && both[0].on === whole && both[1].on === half); assert.equal(goes({ at: [117 * 500, 0] }, true), null, 'what lies beyond is kept for the whole one alone');
+  } finally { (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = was; }
+});
+
 test('while a map is moved nothing is made beside it, until it rests; a render goes on', () => {
   const was = performance.now; let now = 5000; performance.now = () => now;
   try {
@@ -350,7 +364,7 @@ test('what a galaxy has of its own: a middle of old stars, dust; faint wisps are
 test('the table of designs: each its own name, and a paint the card can be asked for', () => {
   assert.deepEqual(DESIGNS.map((d) => d.id), ['luminous', 'atlas', 'photograph', 'relief', 'antique', 'command', 'route', 'schematic']); assert.equal(new Set(DESIGNS.map((d) => d.name)).size, DESIGNS.length);
   for (const d of DESIGNS) {
-    assert.match(d.id, /^[a-z0-9-]{1,40}$/); assert.equal(d.ground.galaxy === undefined, !!d.flat, `${d.name}: its galaxy drawn by the card or as flat shapes`); assert.equal(!!d.sheet, !['luminous', 'photograph'].includes(d.id));
+    assert.match(d.id, /^[a-z0-9-]{1,40}$/); assert.equal(d.ground.galaxy === undefined, !!d.flat, `${d.name}: its galaxy drawn by the card or as flat shapes`); assert.ok(d.sheet, `${d.name}: a sheet of its own`);
     if (!d.flat) assert.match(d.ground.galaxy!, /return /); assert.ok(d.ground.power.length > 0 && d.ground.power.every((p) => /return /.test(p.lay))); assert.equal(!!d.sheetOf, !!d.ground.clear, `${d.name}: a ground that is seen through has a paper beneath it`);
     // (what is worked out once for a galaxy: a step looks at those before it alone, and a smoothed one is not the first)
     d.ground.made?.forEach((s, i) => { if ('blur' in s) { assert.ok(i > 0 && s.blur > 0); return; } assert.match(s.make, /return /); for (const m of s.make.matchAll(/\bu?[sS]tep(\d+)\b/g)) assert.ok(Number(m[1]) < i, `${d.name}: step ${i} looks at step ${m[1]}`); });

@@ -31,6 +31,8 @@ export interface NamesAsked {
   armsFirst?: boolean;
   /** A small map: of the powers' names only those that have room in their grounds. */
   few?: boolean;
+  /** (D3063) How much is named, of 1: nothing (0); up to a fifth the powers and their capitals alone; a half: as the design has it (none told); all that finds room. */
+  much?: number;
   /** How wide a text is in a font (pixels). */
   measure(text: string, font: string): number;
 }
@@ -98,8 +100,11 @@ const nearWay = (ways: readonly number[][][], [x, y]: readonly number[], w: numb
 /** Of the two ways a line can be read, whether this one is it: from left to right, one that stands on end upwards. (`a`: its direction on the screen, y up.) */
 const readable = (a: number): boolean => { const d = norm(a); return d > -1.35 && d <= 1.8; };
 
+/** Up to so much is named, only the powers and their capitals are (`NamesAsked.much`). */
+export const HEADS = 0.2;
 /** Lays out all names of a map at a nearness. */
-export function layNames(o: NamesAsked): Names {
+export function layNames(asked: NamesAsked): Names {
+  const much = asked.much ?? 0.5, heads = much <= HEADS, wants = 2 ** (4 * (0.5 - much)), o: NamesAsked = much > 0 ? asked : { ...asked, signs: asked.signs.map((s) => ({ ...s, name: '' })), powers: [], arms: [] };
   const S = o.scale, k = o.size, cos = Math.cos(o.turn), sin = Math.sin(o.turn), room = new Room(), bent: Bent[] = [], beside: Beside[] = [], rings: RingWord[] = [];
   const px = (x: number, y: number): [number, number] => { const a = x * S, b = -y * S; return [a * cos - b * sin, a * sin + b * cos]; };
   const back = (x: number, y: number): [number, number] => [(x * cos + y * sin) / S, -(y * cos - x * sin) / S];
@@ -142,7 +147,7 @@ export function layNames(o: NamesAsked): Names {
   const bordered = (l: number, t: number, r: number, b: number): boolean => { const g = o.grounds; return !!g && g.grounds.some((q) => { let ins = 0; for (let i = 0; i < 15; i++) { const [x, y] = back(l + ((r - l) * (i % 5)) / 4, t + ((b - t) * Math.floor(i / 5)) / 2); if (depthAt(q, g.h, x / g.unit, y / g.unit) > 0) ins++; } return ins > 0 && ins < 15; }); };
   // ---- the arms, along their lines, again after a while close in
   const nameArms = (): void => {
-    for (const a of o.arms) {
+    if (!heads) for (const a of o.arms) {
       if (a.path.length < 3) continue; const l = o.letters.arm, size = l.size * k, text = said(l, a.name), chars = [...text], em = wide(l, text).map((w) => w * size), gap = (l.track ?? 0.3) * size, w = em.reduce((x, y) => x + y, 0) + gap * (chars.length - 1);
       const pts = a.path.map((q) => px(q[0], q[1])), at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const all = at[at.length - 1]; if (all < w * 1.04) continue;
       // (a point of the line at a length along it, in light-years and as it runs there, y up)
@@ -251,13 +256,13 @@ export function layNames(o: NamesAsked): Names {
   }
 
   // ---- the places and the systems: each far enough from those named before it, the farther the less it counts
-  const named = new Map<string, number[][]>(), cell = 160 * k, near = (x: number, y: number, d: number): boolean => { const ci = Math.floor(x / cell), cj = Math.floor(y / cell); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const q of named.get(`${ci + i},${cj + j}`) ?? []) if (Math.hypot(q[0] - x, q[1] - y) < d) return true; return false; };
+  const named = new Map<string, number[][]>(), cell = 160 * k, near = (x: number, y: number, d: number): boolean => { const ci = Math.floor(x / cell), cj = Math.floor(y / cell), n = Math.ceil(d / cell); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) for (const q of named.get(`${ci + i},${cj + j}`) ?? []) if (Math.hypot(q[0] - x, q[1] - y) < d) return true; return false; };
   const keep = (x: number, y: number): void => { const key = `${Math.floor(x / cell)},${Math.floor(y / cell)}`, c = named.get(key); if (c) c.push([x, y]); else named.set(key, [[x, y]]); };
   // How far apart the systems stand on the map (pixels): crowded, only those on lanes are named; with room, all.
   const systems = Math.max(1, o.signs.reduce((c, s) => c + (s.kind === 'system' ? 1 : 0), 0)), apart = (S * o.radius * Math.sqrt(Math.PI / systems)) / k;
-  o.signs.forEach((s, i) => {
+  if (!heads) o.signs.forEach((s, i) => {
     const [x, y] = spots[i], e = 0.7 * s.r * k; if (s.kind === 'capital') { keep(x, y); return; } if (!s.name || room.cost(x - e, y - e, x + e, y + e) >= 1e8) return;          // (one that lies under a name itself has none)
-    const d = s.kind === 'place' ? 34 : s.stop ? (s.end ? 0.6 : 1) * (o.lane?.stops ?? 52) : apart < 62 ? Infinity : Math.max(20, 150 - 1.9 * (apart - 62)); if (d === Infinity || near(x, y, Math.min(d, 160) * k)) return;
+    const d = wants * (s.kind === 'place' ? 34 : s.stop ? (s.end ? 0.6 : 1) * (o.lane?.stops ?? 52) : apart < 62 * Math.min(1, Math.sqrt(wants)) ? Infinity : Math.min(160, Math.max(20, 150 - 1.9 * (apart - 62)))); if (d === Infinity || near(x, y, d * k)) return;
     if (put(i, s.kind === 'place' ? o.letters.place : (s.end && o.letters.end) || (s.stop && o.letters.stop) || o.letters.system, s.first ? 1e8 : s.kind === 'place' ? 1.3 : s.stop ? 1.1 : apart < 95 ? 0.75 : 1)) keep(x, y);
   });
   // ---- the stars between two words of a name

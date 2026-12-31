@@ -6,7 +6,7 @@ this out, how it will work, how borders and everything like that would work on t
 But most importantly: is how the actual galaxy would look. Come up with several different possible designs. Since there will also
 be several templates to choose from".
 
-**Built so far (part 6): G1 and G2, all eight designs; G3, the borders.** The rest is the plan. Its sketches are drawn by hand-written scripts (`trial/`) to show the
+**Built so far (part 6): G1 and G2, all eight designs; G3, the borders; L1, the designs made over.** The rest is the plan. Its sketches are drawn by hand-written scripts (`trial/`) to show the
 direction: they are not the app's drawing. They use the app's own default Milky Way: its picture from above, its arms' lines and
 names, its 600 systems. The five powers and four lanes are invented examples.
 
@@ -32,24 +32,26 @@ today, held by a test, and noted on the star maps' page.
 
 ## 2. How the galaxy looks: eight designs
 
-`galaxy-2d-designs-1.jpg`, `galaxy-2d-designs-2.jpg`. Each is a different drawing for one purpose, not other colours, as the star
-maps' templates are (`docs/research/star-maps/looks/PLAN.md`). Each is drawn from what the galaxy itself knows: where its stars
-are dense, where dust lies, where young stars and glowing clouds are, the lines of its arms. So a galaxy from the Galaxy Studio
-shows rightly in each (a guess for galaxies without arms: see part 7).
+Made over in L1 (31 December, D3063 to D3071) after the user's judgement of the first ones ("they just feel and seem too
+simple"; `BRIEF_L1.md`). `l1-eight.jpg`, bare `l1-eight-bare.jpg`, near by `l1-eight-close.jpg`; each at full size `l1-full-*.jpg`.
+What each is for, what that use needs to see and where it stands on the map: **`DESIGNS.md`**. Each is drawn from what the galaxy
+itself knows (its stars, dust, young stars and gas, its arms' lines), so a galaxy from the Galaxy Studio shows rightly in each,
+also one without arms; every number on a map is that galaxy's own.
 
-| | Design | The galaxy is drawn as | For |
+| | Design | Kind | The galaxy is drawn as |
 |---|---|---|---|
-| 1 | Photograph | its own picture from straight above (what there is today) | the true look |
-| 2 | Luminous | calm light in a chosen palette, without grain | a map that should be beautiful |
-| 3 | Atlas | paper; flat tints and level lines by star density, as an atlas shows heights; frame with letters, key | reading who holds what |
-| 4 | Relief | terrain: arms as ridges, dust as valleys, the emptiness as sea | the feel of a real map of a land |
-| 5 | Antique chart | parchment; stars engraved as fine dots; watercolour along borders; a ring of degrees | an old chart |
-| 6 | Command table | a lit display; glowing level lines; sectors with codes; powers hatched | war rooms, briefings |
-| 7 | Route diagram | a pale shape only; the lanes thick, each its own colour, with stops and a key | lanes and journeys |
-| 8 | Schematic | clean flat shapes from the arms' own lines: disc, arms, bar, middle | explaining the galaxy's build |
+| 1 | Luminous | instrument, dark | light: old stars gold, young ones blue, gas rose, warm dust ember, each a projection of its own |
+| 2 | Atlas | old | a round print from stone in night blue on ivory paper, with an index and figures (about 1890) |
+| 3 | Photograph | beauty | its own picture from straight above, tinted by hand where a power holds ground |
+| 4 | Celestial plate (was: Relief) | fantasy | gold and silver wire inlaid in blued steel, the powers in enamel |
+| 5 | Antique chart | old, fantasy | a line engraving on vellum, the lines winding as its arms wind (about 1690) |
+| 6 | Command table | instrument, dark | measured starlight, dust and gas under sectors, rulers and read-outs |
+| 7 | Route diagram | instrument, light | a pilot's chart: lanes with distances and bearings on a quiet, true galaxy |
+| 8 | Schematic | instrument, light | a scientific plate: measured light with its lines of equal light, arms, bar, tables |
 
-Each design also sets how borders, lanes, systems, names and the frame are drawn, and each gets its own settings to adjust, as
-star maps' looks have.
+**Every rule a design follows has a control** (D3063): the button "Look" beside the designs; kept with the map, for each design by
+itself; "As the design has it" brings back what it was. How many single systems show and from where they come in, names, how
+strong the galaxy and the powers' grounds are in all eight; the rest is each design's own.
 
 ## 3. Borders (`galaxy-2d-borders.jpg`)
 
@@ -91,9 +93,11 @@ Each step a sub-session on `claude/galaxy`, with pictures from the app at the en
 | G2, **done** (29 December, D3045 to D3052) | The other five: Relief, Antique chart, Command table, Route diagram, Schematic; the eight chosen by small pictures of the very galaxy; G1's faults; a kept picture moved where the card is slow | large |
 | G3a, **done** (29 December, D3053 to D3057) | Borders shaped for the map and for each power; systems occupied, disputed, in a sphere of influence; fronts, allies, neutral zones, closed and open borders; each in all eight designs; borders that move with the date | large |
 | G3b, **done** (30 December, D3058 to D3062) | Ground drawn by hand with a brush and a shape, places kept clear, treaty lines, dated as borders are; a grid of sectors in each design's own hand, and borders that run along it; speeds on a real graphics card | large |
+| L1, **done** (31 December, D3063 to D3075; `BRIEF_L1.md`) | The eight designs made over after the user's judgement: four instruments, three old charts, the Photograph; the Relief became the Celestial plate; no single systems in the whole view of six; the panel *Look* with a control for every rule a design follows | large |
+| Borders less round (proposed in L1, D3072) | An outline that is not circles round systems: straight surveyed stretches with corners, a line along the disc's own edge, a slight waver for the old maps; a control from soft to angular | middling |
 | G4 | Routes: many stops, kinds, names, dates, through the systems on the way, journeys | middling |
 | G5 | Places, regions, text, grids, furniture | middling |
-| G6 | Settings of each design, pictures and posters out, speed with 5,000 systems, every starting galaxy looked at in every design | middling |
+| G6 | Pictures and posters out, speed with 5,000 systems, every starting galaxy looked at in every design (the settings of each design came in L1) | middling |
 
 ## 7. Known, guessed, found
 
@@ -109,6 +113,9 @@ Each step a sub-session on `claude/galaxy`, with pictures from the app at the en
 ## 8. Decided by the user
 
 29 December: "Build all eight". First Luminous and Atlas, with Photograph, in G1 (`BRIEF_G1.md`); the other five in G2.
+31 December: they are "too simple"; the electronic ones must be what travellers of a galaxy would work from, the old ones old,
+fantasy, vintage and without thousands of stars; borders are too round; a slider for every such thing; the looks come first
+(the whole of it: `BRIEF_L1.md`). Built in L1.
 
 ## The scripts
 

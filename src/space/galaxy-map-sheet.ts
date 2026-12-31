@@ -1,15 +1,18 @@
 // The sheet of a galaxy's 2D map drawn as a printed one (D3044): a frame with letters and numbers to find a place by, the
 // map's title, a key to its colours and signs, and a scale. Drawn over everything, at any size.
 import type { MapDesign, Rgb } from './galaxy-map-design.ts';
+import type { GalaxyFacts } from './galaxy-map-facts.ts';
 import type { LayerName } from './galaxy-map-layers.ts';
+import type { Look } from './galaxy-map-look.ts';
+import type { Network } from './galaxy-map-network.ts';
 import type { SectorGrid } from './galaxy-map-sectors.ts';
 
 export type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** (D3054) What a map can have beside grounds held, in the order of a key, and what each is called there. */
 export const SIGNS = { occupied: 'Occupied', disputed: 'Disputed', sphere: 'Sphere of influence', war: 'Front', allied: 'Allies', neutral: 'Neutral zone', closed: 'Closed border', open: 'Open border' } as const;
 export type SignKind = keyof typeof SIGNS;
-/** What a sheet says: its title and the line under it, the powers in its key (the greatest first), whether there are lanes; what the galaxy has of its own (not known yet: undefined; null: the galaxy itself is not drawn), so that the key says nothing that is not there; how the map is turned (radians, clockwise); its date alone, how many systems and lanes it has, where in the galaxy the sheet's middle is and how large that is (light-years), for read-outs; the lines its lanes make; which of `SIGNS` are on it; (D3059) the grid of sectors laid over it. */
-export interface SheetSaid { signs?: readonly SignKind[]; title: string; under: string; powers: ReadonlyArray<{ name: string; colour: Rgb; held?: number }>; lanes: boolean; has?: readonly LayerName[] | null; turn?: number; date?: string; counts?: { systems: number; lanes: number }; at?: readonly [number, number]; radius?: number; sectors?: SectorGrid; lines?: ReadonlyArray<{ colour: Rgb; from: string; to: string; stops: number; round: boolean }> }
+/** What a sheet says: its title and the line under it, the powers in its key (the greatest first), whether there are lanes; what the galaxy has of its own (not known yet: undefined; null: the galaxy itself is not drawn), so that the key says nothing that is not there; how the map is turned (radians, clockwise), and where the galaxy's middle is on it (pixels); its date alone, how many systems and lanes it has, where in the galaxy the sheet's middle is and how large that is (light-years), for read-outs; the lines its lanes make; which of `SIGNS` are on it; (D3059) the grid of sectors laid over it; (D3063) how the design is set, and what was measured of the galaxy (none: not there yet); (D3070) the places an index would name: the famous ones, then the stops of the lanes, without the capitals; each power's capital (`seat`, light-years) and how much of the galaxy's circle its ground takes (`share`, of 1); the place that distances are told from (`own`: the system chosen, or the galaxy's own); whose ground a place is on (light-years; null: nobody's); (D3066) the network the lanes make (`lines`: the same lines, for a key alone). */
+export interface SheetSaid { look?: Look; facts?: GalaxyFacts | null; net?: Network; places?: ReadonlyArray<{ name: string; x: number; y: number }>; signs?: readonly SignKind[]; title: string; under: string; powers: ReadonlyArray<{ name: string; colour: Rgb; held?: number; seat?: { name: string; x: number; y: number }; share?: number }>; own?: { name: string; x: number; y: number }; whose?(x: number, y: number): Rgb | null; lanes: boolean; has?: readonly LayerName[] | null; turn?: number; middle?: readonly [number, number]; date?: string; counts?: { systems: number; lanes: number }; at?: readonly [number, number]; radius?: number; sectors?: SectorGrid; lines?: ReadonlyArray<{ colour: Rgb; from: string; to: string; stops: number; round: boolean }> }
 /** Where it is drawn (pixels): its box; pixels a light-year; how large its letters are (1: as on a screen); what is kept free above its foot for what lies over the map there, on the left and on the right. */
 export interface SheetBox { x: number; y: number; w: number; h: number; scale: number; size: number; free?: { left: number; right: number } }
 /** How wide the frame is (pixels at size 1), and how far what lies within it keeps from it. */
@@ -21,8 +24,8 @@ export const squares = (w: number, h: number, size = 1): { across: number; down:
 /** The longest round distance that a scale of at most so many pixels shows (light-years). */
 export const scaleLength = (scale: number, most: number): number => { let best = 0; for (let p = 1; p < 1e7; p *= 10) for (const m of [1, 2, 5]) if (m * p * scale <= most) best = m * p; return best; };
 
-/** A sheet laid out: how far something of the map there (left, top, right, bottom) stands clear of its frame and its boxes (pixels; below 0: it is cut by the one or lies under another); whether that is too near for a name; and its drawing. */
-export interface Sheet { clear(l: number, t: number, r: number, b: number): number; cuts(l: number, t: number, r: number, b: number): boolean; draw(): void }
+/** A sheet laid out: how far something of the map there (left, top, right, bottom) stands clear of its frame and its boxes (pixels; below 0: it is cut by the one or lies under another); whether that is too near for a name; whether a sign there, so wide, lies under one of its boxes; and its drawing. */
+export interface Sheet { clear(l: number, t: number, r: number, b: number): number; cuts(l: number, t: number, r: number, b: number): boolean; hides(x: number, y: number, r: number): boolean; draw(): void }
 /** How a design lays out its own. */
 export type SheetMaker = (ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox) => Sheet | null;
 export const sheetOf = (ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox): Sheet | null => d.sheet?.(ctx, d, said, box) ?? null;
@@ -38,7 +41,7 @@ export function laying(ctx: Ctx, box: SheetBox, family: string, frame: number) {
     short: (text: string, f_: string, most: number, space = 0): string => { if (wide(text, f_, space) <= most) return text; let t = text; while (t.length > 1 && wide(`${t}…`, f_, space) > most) t = t.slice(0, -1).trimEnd(); return `${t}…`; },
     put: (l: number, t: number, bw: number, bh: number, draw: () => void): void => { boxes.push([l, t, l + bw, t + bh]); parts.push(draw); },
     done: (): Sheet => ({
-      clear, cuts: (l, t, r, b) => clear(l, t, r, b) < 2 * k,
+      clear, cuts: (l, t, r, b) => clear(l, t, r, b) < 2 * k, hides: (x_, y_, r) => boxes.some((q) => x_ + r > q[0] && x_ - r < q[2] && y_ + r > q[1] && y_ - r < q[3]),
       draw: () => { ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.textBaseline = 'middle'; for (const p of parts) p(); ctx.restore(); },
     }),
   };

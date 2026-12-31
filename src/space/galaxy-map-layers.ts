@@ -7,8 +7,8 @@ export const LAYERS = { old: { k: 1, most: 6000 }, young: { k: 1, most: 2000 }, 
 export type LayerName = keyof typeof LAYERS;
 export const LAYER_NAMES = ['old', 'young', 'dust', 'glow'] as const;
 
-/** A galaxy's layers: `n` by `n` cells of four bytes (old, young, dust, glow), the upper row first, reaching `half` light-years to each side of its middle; what is much of each in this galaxy (`norm`), by which a design measures it; its radius (light-years); which layers show as a thing of their own in it (`has`: a middle of old stars, dust), for a sheet's key. */
-export interface MapLayers { key: string; n: number; half: number; cells: Uint8Array; norm: readonly [number, number, number, number]; radius: number; has: readonly LayerName[] }
+/** A galaxy's layers: `n` by `n` cells of four bytes (old, young, dust, glow), the upper row first, reaching `half` light-years to each side of its middle; what is much of each in this galaxy (`norm`), by which a design measures it; its radius (light-years); which layers show as a thing of their own in it (`has`: a middle of old stars, dust), for a sheet's key; (D3068) how its arms wind (`winds`: galaxy-map-facts.ts `windsOf`; none: not told). */
+export interface MapLayers { key: string; n: number; half: number; cells: Uint8Array; norm: readonly [number, number, number, number]; radius: number; has: readonly LayerName[]; winds?: number }
 
 /** A layer's byte for a value, and the value for a byte. */
 export const toByte = (l: LayerName, v: number): number => { const { k, most } = LAYERS[l]; return Math.max(0, Math.min(255, Math.round((255 * Math.log1p(Math.max(v, 0) * k)) / Math.log1p(most * k)))); };

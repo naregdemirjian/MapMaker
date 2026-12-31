@@ -3,6 +3,200 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3075 (31 December 2026): what GitHub's Mac showed, and the Retina screen (L1)
+
+**Why.** The one run on GitHub's Mac (`107af8c0`, as D3062's: an Apple card, shared with others), to be laid beside D3062's table "After". Pictures a second, dragged / brought nearer / turned / borders on their way / the date played:
+
+| Design | One pixel, whole | 52,000 light-years | Retina, whole | 52,000 light-years |
+|---|---|---|---|---|
+| Luminous | 51/36/42/55/51 | 55/57/48/60/58 | 26/18/48/34/32 | 33/42/35/40/28 |
+| Atlas | 58/59/56/58/49 | 52/57/54/59/57 | 26/25/51/32/24 | 20/28/37/46/33 |
+| Photograph | 41/33/48/60/55 | 50/50/53/59/56 | 37/34/44/38/34 | 29/34/46/35/34 |
+| Celestial plate (the Relief) | 57/48/50/53/55 | 57/59/59/58/52 | 21/29/39/31/26 | 26/38/33/36/31 |
+| Antique chart | 52/51/58/59/54 | 57/60/60/60/59 | 24/33/43/29/18 | 35/35/35/32/29 |
+| Command table | 60/60/45/57/48 | 59/60/58/60/52 | 31/24/33/34/32 | 23/33/21/35/24 |
+| Route diagram | 55/58/57/60/57 | 60/58/52/58/58 | 36/32/52/40/32 | 33/33/35/41/37 |
+| Schematic | 58/58/57/57/56 | 59/59/58/60/57 | 29/26/28/33/33 | 35/47/45/50/41 |
+
+With one pixel to a point the new designs are as fast as the old (55 over all 80 numbers, 53 then). **At Retina they were a third slower** (33; 49 then).
+
+**What it was.** Not only a busy machine. The same run moved the whole galaxy again some minutes later, twice: the second time 51 brought nearer and 54 turned (56 and 56 in D3062's run); but the first movement after a map had opened 31 (48 then).
+- *The card was timed on full pictures.* D3062's last mend, made after its run and so never measured on a card, draws a map's first six moving pictures in full and waits for three of them, then for two more now and then. At Retina that is four times the pixels, and one picture in ten took the page 40 to 135 ms.
+- *The new grounds are heavier*: 15 to 33 ms a picture at Retina there, 13 to 19 before (the Antique chart 30, now 19); so all but the Photograph go as kept pictures while they are moved.
+- *The page's own work* for a moving picture went from 8 to 12 ms (one pixel: 5 to 10): the words of tables, dials and codes 2.6; in the Command table and the Schematic 2 to 2.4 (measured here) for finding where the values stand on the lines of light.
+
+**The mend.** (1) On a card, a picture of more than 4 million pixels is never drawn in full to see how fast the card is: a quarter of it is, beside what is shown; the first time in one go when the map first rests, so that its first movement begins with the kept, sharp picture. (2) A rough ground (brought nearer, or turned close in) may take 8 ms of a frame there, not 13: about one pixel to a point while it moves. (3) Where the values stand is found by bearing in a list made once: under 0.4 ms.
+
+**Measured here**, with a pretended card as slow as that Mac's (`kit/look.mjs`, `pretend`: now with a rate, its drawings waiting in a row): in a map's first movement at Retina seven pictures drawn in full before, none now; the page stood still 103 ms at the longest before, 26 now. With one pixel to a point nothing is changed but (3).
+
+**Not known: how fast Retina is on a real card now.** That takes another run (`mac.yml`, `galaxy-map`, 35 minutes); the brief allowed one, and it is used.
+
+**Left as it is.** The tables' words could be laid as kept pictures (the 2.6 ms): some 25 places in the eight designs.
+
+**Checked.** At rest the Command table, the Schematic and the Atlas are what they were, at 52,000 light-years to the byte. All 3,247 Node tests (one new: a value's place found as a search through all points finds it), types, build, the map's browser test (16 of 16 steps).
+
+## D3074 (31 December 2026): how fast the eight new designs move (L1)
+
+**Why.** Richer, three of them had become slow where there is no graphics card: the whole galaxy dragged, the Atlas went from 40 pictures a second to 23, the Celestial plate from 49 to 28, the Antique chart from 32 to 18.
+
+**What.**
+- *The whole galaxy in sight*: beyond its edge there is nothing but the design's own colour or its paper (measured in the app: seven of the eight). So a map that moves now lays the galaxy's kept picture alone, moved, turned, nearer or farther: nothing is drawn anew at the edges and nothing copied. The Celestial plate's engraving goes on over the whole sheet (`beyond`): round its picture lies a rougher one of what is there, in which lines too fine for it are their mean tone.
+- *Antique chart*: the net of wind lines was ruled twice through a round cut-out, 26 of a picture's 42 ms. Now each line's ends are worked out; the same to 4 levels of 255.
+- *Atlas*: its four small figures were printed anew at every angle, 12 ms a picture. Now once, and laid turned.
+- A shifted picture is copied and not blended: some 2 ms a picture in every design.
+
+**Measured without a graphics card**, before this step and now, in the same hour; pictures a second dragged / brought nearer / turned:
+
+| Design | Whole, before | Whole, now | 52,000 light-years, before | now |
+|---|---|---|---|---|
+| Luminous | 33/37/22 | 56/28/34 | 35/51/38 | 29/41/32 |
+| Atlas | 49/45/24 | 33/23/23 | 45/52/38 | 23/28/24 |
+| Photograph | 54/40/41 | 55/37/36 | 39/44/26 | 56/46/29 |
+| Celestial plate (the Relief) | 40/39/24 | 44/25/22 | 33/51/37 | 30/44/31 |
+| Antique chart | 31/34/18 | 47/25/25 | 29/43/32 | 26/33/27 |
+| Command table | 36/37/25 | 45/31/26 | 33/39/30 | 32/40/29 |
+| Route diagram | 45/33/22 | 56/36/35 | 44/37/21 | 34/43/25 |
+| Schematic | 44/20/20 | 52/33/27 | 37/22/17 | 35/38/27 |
+
+The same run differs there by a fifth from one time to the next. Slower than before: the Atlas (printed on paper that shows round it, and its borders dashed), and most designs a little when brought nearer.
+
+**Left as it is.** Dashed borders take 7 to 10 ms a picture close in without a card, mostly for stretches that are out of sight; to leave those out each border's dashes would have to be counted along it, for some four pictures a second more.
+
+**Checked.** Every design caught in mid-movement (dragged, turned, farther, nearer): nothing missing, no edge to be seen. At rest the pictures are what they were. All 3,246 Node tests, types, build; the map's browser test, with a new step for the panel (all controls there, single systems asked for and then found by the pointer, one step of Undo each, put back to the byte). That test found one thing to change in itself: it clicked a system that the Luminous design no longer shows in the whole view.
+
+## D3073 (31 December 2026): three small things found on the other galaxies (L1)
+
+- *Schematic*: the chart of what lies how far from the middle drew a round galaxy's last traces of dust and gas as tall spikes, for each curve was told "of the most there is". It now shows only what the galaxy has; its lower half is left out where there is neither. Its key stands over the charts, not on the curves; the bar's end and half the light are written apart; the scale goes to 10,000 where a middle is that bright.
+- *Route diagram*: the app's label said "Rings every 20,000 light-years" over a map with a square grid of 10,000. It says "Grid lines every 10,000 light-years".
+- *Antique chart*: a cloud of stars that lies alone is cut paler than one in an arm (it stood there as a smudge). Tried and left out: the arms cut by the light 2,600 light-years round: one heavy ring, no arms.
+
+**Checked.** The three galaxies whole, the Antique chart at 52,000 light-years too, the label in the app's window; 139 of the maps' own tests, three of them new (`test/galaxy-map-schematic.test.ts`).
+
+## D3072 (31 December 2026): a second look at all eight side by side; what the borders need next (L1)
+
+**Why.** Seen beside the others at full size, the Route diagram's galaxy was mist under broad coloured ribbons, and the Antique chart had dark blots where stars are born.
+
+**What.**
+- *Route diagram*: the galaxy is heightened in white on toned paper, as a draughtsman would: the arms clear and sharp, the old middle a warm glow, dust as threads of a deeper slate (paler near by, where it looked like rock), points of starlight, which have a control of their own. A power's ground deepens softly towards a fine line; the ribbon of one width is gone.
+- *Antique chart*: the arms are even bands of engraving; the washes under them are lighter.
+- An empty map has its date in every design. A control with steps says "2 of 3"; one that is on or off says so.
+
+**Borders: tried, not kept.** The user finds them "way too rounded". A new map's borders beginning less round (0.45, 0.3, 0.15 in place of 0.6; `l1-roundness.jpg`) look worse: the lower, the more the line follows single systems, in knobs and bubbles. New maps keep 0.6.
+
+**What the step after needs.** Towards empty space a border is the outline of circles round systems; no setting takes that away. What would: (a) stretches laid straight from point to point, some thousand light-years long, with true corners, as surveyed borders are, with a control from soft to angular; (b) at the galaxy's edge a line that follows the disc and not the last systems; (c) for the old maps, a border that wavers a little as one drawn by hand. All three belong to the outline itself, before any design draws it.
+
+**Checked.** Both looked at whole, at 52,000 and 15,000 light-years, with powers and without. The maps' own tests pass; in the test's kept project no words changed but the Photograph's.
+
+## D3071 (31 December 2026): the Photograph made over as a print from an observatory, tinted by hand (L1)
+
+**Why.** It was the 3D view's picture under coloured patches with fat outlines: the most beautiful thing the software has, half covered.
+
+**What.** The galaxy stays its own picture from straight above. What a power holds is tinted as photographs were tinted by hand: its colour lies over the light like a filter (what is bright takes it, what is dark stays dark), with a breath of light along the inside of a hairline border. So one sees every arm, dust lane and pink cloud through every ground. Fine crosses stand at round distances, as on the glass plates of observatories; a thin ring of degrees runs round; the title, the date, what it holds, the powers and the signs stand in the lower corner straight on the picture, which darkens there softly: no boxes. No single systems in the whole view.
+
+**Its controls.** Beside the common ones: *The galaxy* is how long it is exposed; colours, from black and white to twice as strong; crosses; ring of degrees; what stands beside it.
+
+**How.** A design whose galaxy is the 3D view's picture can now say how that is developed (`develop` in `galaxy-map-design.ts`): it is laid on the map's own canvas, then exposure, colours and the powers' filters, then the borders. The small pictures and a moved map on a slow computer do the same on the card.
+
+**For all designs.** A system, place or stop that lies under words or a table of the sheet is no longer drawn there, nor found by the pointer.
+
+**Tried and left out.** Stronger filters (0.6): close in the ground was one colour. A soft dark patch under the words: it looked like a smudge.
+
+**Checked.** On the Milky Way whole and at 52,000 light-years, with powers and without; whole on two other galaxies (on a round one without arms the grounds are plain, for there is nothing in them to shine through); with its controls far from what they are; in the app's window. Only this design's words changed in the test's kept project. New: `test/galaxy-map-photograph.test.ts`.
+
+## D3070 (31 December 2026): the Atlas made over as a plate of a great atlas of about 1890 (L1)
+
+**Why.** It was a school atlas's political map: flat pale colours with the galaxy hardly there, single systems by the hundred, a small legend. Too simple for "professional", too bare for "old".
+
+**What.** A round print in night blue on ivory paper, as the great atlases showed the heavens. The galaxy is drawn on stone with chalk: where stars stand the paper is left bare, in grain, not in smooth tints; buff in the old middle, pale blue in the arms, brown for dust, rose for gas. A power's ground is printed in an ink of its own in the blue's place, so the galaxy shines through every ground as white paper and no ground looks like land; its border is a dashed and dotted line with a narrow ribbon of its colour. Lanes are drawn as railways were. Fine points for stars; no single systems in the whole view.
+
+Round it a printed ring of degrees. Beside it on the bare paper: a title in Victorian type; the capitals and up to some seventy places with the square of the sheet each lies in (or its sector, where a grid of sectors is laid), as an atlas's index has them; what the galaxy measures, its arms from where to where; four small round prints, one for each thing it is made of; the key with the systems each power holds; the scale. Close in the title, the key and the scale stand on slips of paper, the rest gives way. Letters: Old Standard (after types of the 1890s, SIL licence), brought in with the software: 160 KB.
+
+**Its controls.** Second colours, grain of the stone, printed stars, age of the paper, ring of degrees, what stands beside it (four steps).
+
+**Tried and left out.** Bright inks for the powers: they led, and the galaxy came second. Dust as flat brown patches: they looked like holes; it has the stone's grain now.
+
+**Checked.** Whole and at 52,000 light-years, with powers and without, on the Milky Way and two other galaxies; in the app's window. Only this design's words changed in the test's kept project. New: `test/galaxy-map-atlas.test.ts`; the old sheet's paper is shared with the Antique chart (`galaxy-map-furniture.ts`).
+
+## D3069 (31 December 2026): the Relief becomes the Celestial plate: the galaxy in gold and silver, inlaid in steel (L1)
+
+**Why.** The user: "looks way too much like a piece of land. It doesn't look like it represents a galaxy. With the blue background and green stuff it looks like real life."
+
+**What.** Another idea of depth: a plate of dark blued steel as a goldsmith of another age would have made it. It is raised where the stars stand dense, and wires of gold and silver are hammered into it as this galaxy's arms wind: gold for the old stars, silver for the young, thicker and closer the more there are; dust is the steel left bare. Each wire is round, so they gleam where they lie across the light, which falls from the sheet's upper left however it is turned. The powers are clear enamel over the metal, their borders a gold wire, the lanes chains of small gold links, a front a red wire with drops of enamel. Round it a gilt ring of degrees, as on an astrolabe; outside the ring a pattern is turned into the steel as watchmakers did. Beside it small plates of dark enamel: name, date, what it holds, what the metals mean, the powers, the signs, a gilt scale. No single systems in the whole view; all are there at a quarter of the width. Its id stays, so a map kept with the Relief opens with it.
+
+**Its controls.** Height, polish, fineness of the wires, bare steel for dust, punched stars, engine turning, ring of degrees, what stands beside it (three steps).
+
+**Tried and left out.** The galaxy chased out of the metal in full relief (gold and silver hills): metal at once, but near by it looked like rock, land again. Tendrils in the sheet's corners: they ran into the title.
+
+**Checked.** Whole and at 52,000 light-years, with powers and without, on the Milky Way and two other galaxies; in the app's window. Only this design's words changed in the test's kept project. New: `galaxy-map-strokes.ts` (what several designs draw with on the card), `test/galaxy-map-celestial.test.ts`.
+
+## D3068 (31 December 2026): the Antique chart made over: a line engraving on vellum (L1)
+
+**Why.** The user: "The older style maps need more old, fantasy, vintage to them. Do you really think they will draw thousands of different stars?" It was speckled dots that hardly read as a galaxy, hundreds of small crosses, a bare sheet round it.
+
+**What.** The galaxy as an engraver of the seventeenth century would have cut it: lines round the middle that wind as this galaxy's own arms wind (measured from the plan it is built by; the card is told it as `uWinds`), swelling where the stars stand dense, broken into strokes and points where they are few, crossed where it is darkest. The nearer the map is brought, others grow in between, so nothing swims. Washes of watercolour under them: gold for the old middle, blue for the young arms, rose for the gas. In the whole view no single system but the capitals and the stops of the lanes; at a quarter of the width all are there.
+
+Round it: a ring of degrees; a net of thirty-two winds from sixteen places, as sea charts had it; a frame whose blocks measure true light-years; the title in scrolled leather with its date on a ribbon, and under it, in a sentence or two, what the galaxy measures (light, size, bar, arms: all measured); the powers by painted shields; a rose of the winds; dividers over the scale. Close in the texts give way to the map, the key stands on a plate. The borders are fine rows of points with a ribbon of colour. Letters: IM Fell (cut about 1670, SIL licence), brought in with the software: 170 KB.
+
+**Its controls.** Fineness of the lines, watercolour, wind lines, age of the vellum, ring of degrees, what stands beside it (four steps).
+
+**Tried and left out.** A sun drawn over the middle: it hid the finest part of the engraving and stood in the way of the names. A lighter patch with an edge behind the texts: it showed; now only a soft one.
+
+**Checked.** Whole and at 52,000 light-years, with powers and without, on the Milky Way and two other galaxies (one with a bar and two arms, one without arms); in the app's window. Only this design's words changed in the test's kept project. New: `galaxy-map-furniture.ts`, `test/galaxy-map-antique.test.ts`.
+
+## D3067 (31 December 2026): the Luminous made over as a projection of light (L1)
+
+**Why.** It was soft blobs of blue under fat glowing outlines: pretty, but nothing one could work from, and it hid the galaxy it showed.
+
+**What.** The galaxy as observatories show one, several instruments' pictures over one another, each kind of matter in a light of its own: old stars in pale gold, young ones in ice blue, glowing gas in rose, and dust in ember where starlight warms it (the dust's own amount times the stars' beside it; nothing invented). It is drawn from the finest layer there is, so arms and dust are threads, not smears. Over it points of light, the more the more stars there are; they stand still, and more come as the map is brought nearer. In a power's ground the galaxy shines in that power's colour in place of lying under a tint; its border is a thin line with a short light inside.
+
+Round it: a circle of degrees, bars for how much light the disc has which way (its old stars' share, its young ones'), pointers for which way the capitals lie. Beside it, on dark glass: its name, date and what it holds, what the four lights mean, the powers with the systems each holds, the signs, the scale; close in also a small galaxy with the part in sight marked, how much that is, and how far and which way from the middle. In the whole view a quarter of the single systems.
+
+**Its controls.** The strength of each of the four lights, the points, what stands round it (three steps), what stands beside it (three).
+
+**Seen on the way.** The Milky Way's old light, as it comes with the software, has faint squares (the picture is packed); drawn sharp they showed in the middle. It is drawn smoothed over some 250 light-years, where it is even anyway.
+
+**Changed knowingly.** The first design has a sheet now (tests told so). New tests: the controls (`galaxy-map-look.test.ts`), the measured facts and the frame's lines (`galaxy-map-facts.test.ts`).
+
+## D3066 (31 December 2026): the Route diagram made over as a pilot's chart (L1)
+
+**Why.** It was a tube map: fat lines on flat tints, no galaxy, and nothing a pilot could plan by.
+
+**What.** The galaxy lies under the lanes in white light on a cool grey sheet, dust and arms in it, so that it is seen as a galaxy at once and the coloured lines still stand out. A square grid, its distances on the frame (across and up from the galaxy's middle), turns with it. What a pilot needs, each true of this map: every line has a number and a colour; from stop to stop how far it is, on the lane itself; nearer in, which way the lane leaves each stop, in degrees, and a rose of degrees round each capital; where a line leaves the sheet, its end and how far that still is. Beside the galaxy: all lines at their true lengths, with their stops where they are and whose ground they run through, and a table of how far the capitals are from one another by the shortest way along the lanes. Distances are those between the systems themselves, their heights over the disc counted. No single systems in the whole view: they come in from 3.4 times nearer. Borders: a thin line with a narrow printed band of the power's colour. Its letters: Barlow Semi Condensed (open licence, made after road signs), six files, 110 KB.
+
+**Its controls.** Dust and gas, what is told along the lanes (three steps), the square grid, the roses, the tables beside it (three).
+
+**New for all designs.** The lanes as a network (`galaxy-map-network.ts`); the capitals' places. With "Single systems" at 0 none at all is there in the whole view (one or two were, as names are laid out for a map a little nearer).
+
+**Changed knowingly.** Its words in the test's kept project (and one name of the Schematic's); powers and borders are the same to the point. Red is now the last of the lines' colours: it is a front's.
+
+## D3065 (31 December 2026): the Command table made over as a display to steer by (L1)
+
+**Why.** It was nearest to what the user means by an instrument, but one web of glowing green contours: no galaxy to be recognised in it, and few readings.
+
+**What.** The galaxy in its own starlight, dim and blue, so that what stands on it is read at once; how bright it is tells how many Suns lie to a square parsec, and the key shows the same colours with their numbers. Its dust darkens it and is hatched nearer in, its glowing gas is tinted. Over it hairlines of what was measured (equal light, with values; the arms; the bar), rings with their distances, sectors with codes, a circle of degrees. Round the display rulers: how far from the galaxy's middle, across and up, with the middle of the view marked. Read-outs, all true: what the map holds; where the middle of the view is, how far from the core and which way, how much starlight, dust and gas lies there; the ways to the capitals from one's own place (the system chosen, or the galaxy's own star), in light-years and degrees; a cut along the line through the view's middle: light, dust, and whose ground it is; each power's systems and the share of the galaxy's circle its ground takes. Nearer in, a capital out of sight has a pointer on the edge, with its distance. Lines are fine, no glow; grounds are tinted and hatched along their border alone.
+
+**Its controls.** Lines of what was measured, net of sectors, dust and gas, read-outs (how many), beside those all have.
+
+**Changed knowingly.** Its words in the test's kept project; powers and borders are the same to the point.
+
+## D3064 (31 December 2026): the Schematic made anew as an astronomer's plate (L1)
+
+**Why.** The user of the Schematic: "way too cartoonish, not professional looking". It was flat discs, broad ribbons and a fat oval.
+
+**What.** The galaxy is printed as a negative on white, each measured layer in an ink of its own: old stars dark grey, young stars blue, dust ochre, glowing gas red with an outline. Over it, as lines, what was measured (`galaxy-map-facts.ts`): lines of equal starlight one magnitude apart, each with its value (Suns a square parsec), finer ones between them nearer in; the crest of each great arm, found along the arm's own line in the light of the young stars; the bar's axis. A circle of degrees round it; nearer in, the degrees stand round the edge of the sheet where the lines of bearing leave it. Beside the galaxy, as long as it leaves them room: how much of each layer lies how far from the middle (a chart), the galaxy's measures (its light, half of it, its fading, its edge, its bar), its arms with where they run and how steeply. Every number is measured from this galaxy's own layers. Ground in dispute: fine lines of both powers crossed, no broad stripes.
+
+**Measured** (the shipped Milky Way): 21 billion Suns, half of it within 20,200 light-years, edge (1 Sun a square parsec) at 53,800, bar 29,400 long at 153°, arms at 10° to 12°. Measuring takes 0.2 s, once for a galaxy.
+
+**Changed knowingly.** No design draws by flat shapes any more (`galaxy-map-flat.ts` stays for the tests and the smooth lines). Only the Schematic's words changed in the test's kept project; powers and borders are the same to the point.
+
+## D3063 (31 December 2026): "Look": a control for whatever a design of the 2D map does by itself (L1)
+
+**Why.** The user (31 December): "If you implement a system into one template (for example, in the vintage template, that there isn't many stars drawn out when zoomed out) then you must also make it an option for us to change it, like just an extra slider somewhere".
+
+**What.** A button "Look" beside the design's (and in the galaxy's Looks): sliders for the design in hand. All designs have: how many **single systems** show with the whole galaxy in sight (none to all), how much nearer the map is when **all of them** are there, how many **names**, how strongly **the galaxy** shows, how strongly **the powers' grounds** are tinted; and each design what it has of its own. Each design starts at its own best; a slider's own reset and "As the design has it" bring that back. Only what is set is kept, with the map, for each design by itself (`SkyLook.galaxyMap.look`), one Undo step each; a map with nothing set is kept as before, to the letter.
+
+**How systems come in.** Each has a lot of its own, so which are there hangs on the nearness alone; the last to come grow; one that is not drawn is not found by the pointer either. Capitals, the lanes' stops, the galaxy's own chosen systems and the one selected are always there; all are while a tool that gives systems or lanes is in hand.
+
 ## D3062 (30 December 2026): how fast a galaxy's 2D map moves on a real graphics card (G3b)
 
 **Why.** In three steps the 2D map's speed was only ever measured without a graphics card (D3051).

@@ -11,6 +11,7 @@ import { APPEARANCE_PARTS, DEFAULT_APPEARANCE, appearanceOf, sameAppearance, cur
 import { designOf } from '../../space/galaxy-map-designs.ts';
 import { placeMark, ATLAS_COLOURS } from '../../space/galaxy-marks.ts';
 import { MapBordersForm } from './GalaxyMapBorders.tsx';
+import { MapLookForm } from './GalaxyMapLook.tsx';
 import { MapSectorsForm } from './GalaxyMapSectors.tsx';
 import { GalaxyMapTiles } from './GalaxyMapDesigns.tsx';
 import { Slider } from './LabelStyles.tsx';
@@ -86,6 +87,7 @@ export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; in
         <p className="muted">The galaxy's look{'\u00a0'}<Help text="Changes show at once in 3D; a render keeps its look until rendered again." /></p>
 
         {mapped && <><h4>The map's design</h4><GalaxyMapTiles spaceId={space.id} />
+        <h4>Its look</h4><MapLookForm spaceId={space.id} />
         <h4>Borders</h4><MapBordersForm spaceId={space.id} />
         <h4>Sectors</h4><MapSectorsForm spaceId={space.id} /></>}
         {shows && <><h4>The galaxy</h4>

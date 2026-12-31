@@ -1,160 +1,188 @@
-// The Antique chart (D3046): the galaxy's 2D map as an old engraver would have cut it. The stars are fine dots, denser where they
-// stand denser; the powers' grounds are laid on in watercolour, stronger along a broken border; round it all runs a ring of
-// degrees. The parchment belongs to the sheet and lies still; dots and washes belong to the galaxy and move with it.
-import { billows, lot, lumps } from '../star-look/chart-marks.ts';
-import { blend, CINZEL, CORMORANT, type MapDesign, type Marked, type Rgb } from './galaxy-map-design.ts';
-import { along, type Between, stroke } from './galaxy-map-lines.ts';
-import { css, type Ctx, laying, scaleLength, type SheetMaker, WITHIN } from './galaxy-map-sheet.ts';
+// The Antique chart (D3046; made over in D3068): the galaxy's 2D map as an engraver of the seventeenth century would have cut it and
+// a painter coloured it. The stars are not drawn one by one: they are lines cut round the middle as the arms wind, that swell where
+// the stars stand dense and break into strokes and points where they are few. Washes of watercolour under them; the powers' grounds
+// tinted along their borders; a ring of degrees and the net of wind lines; round it a measured frame, a title in scrolled leather
+// with what the galaxy measures, the powers by their shields, a rose of thirty-two winds, dividers over the scale. The vellum
+// belongs to the sheet and lies still; lines and washes belong to the galaxy and move with it.
+import { blend, FELL, FELL_CAPS, type MapDesign, type Marked, type Rgb } from './galaxy-map-design.ts';
+import { round3 } from './galaxy-map-facts.ts';
+import { aged, cartouche, dividers, once, type Pen, REACH, shield, winds, windNet } from './galaxy-map-furniture.ts';
+import { along, type Between, signIn, type SignLook, stroke } from './galaxy-map-lines.ts';
+import { knobsOf, type Look, many, strength } from './galaxy-map-look.ts';
+import { css, type Ctx, laying, scaleLength, type SheetMaker, SIGNS } from './galaxy-map-sheet.ts';
+import { LINES, LOTS } from './galaxy-map-strokes.ts';
 
-const INK: Rgb = [64, 41, 22], PAPER: Rgb = [232, 213, 172], RED: Rgb = [138, 42, 24];
+const INK: Rgb = [54, 34, 18], PAPER: Rgb = [234, 216, 176], CREAM: Rgb = [244, 231, 200], RED: Rgb = [148, 44, 26], HALO: Rgb = [236, 219, 180];
+/** The painter's colours: ochre, rose, green, blue. */
+const WASHES: readonly Rgb[] = [[204, 156, 78], [178, 78, 56], [116, 138, 92], [58, 82, 118]];
 
-/** Lots for a cell (two numbers from 0 to 1), lumps by them, and the engraver's dots. */
-const HELPS = `
-vec2 lots(ivec3 c) { uvec3 v = uvec3(c) * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; return vec2(v.xy) / 4294967295.0; }
-float lump(vec2 p, int seed) { ivec2 i = ivec2(floor(p)); vec2 f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(lots(ivec3(i, seed)).x, lots(ivec3(i + ivec2(1, 0), seed)).x, f.x), mix(lots(ivec3(i + ivec2(0, 1), seed)).x, lots(ivec3(i + 1, seed)).x, f.x), f.y); }
-/** Lumps about \`size\` of the design's pixels across at any nearness, that stand still on the galaxy. */
-float lumpy(vec2 at, float px, float size, int seed) { float l = log2(px * size), i = floor(l); return mix(lump(at / exp2(i), seed + 7 * int(i)), lump(at / exp2(i + 1.0), seed + 7 * int(i) + 7), l - i); }
-/** Dots, \`want\` of them on one of the design's pixels: how much of the pixel is ink. Each has its place in the galaxy. Every cell of a grid has one, and so has every cell of the grid twice as fine: of its four the one the wider cell's dot stands in keeps that, the others get their own; so that the nearer it is seen the more there are, and none ever moves. */
-float dotted(vec2 at, float px, float want) {
-  float one = log2(4096.0 / px), most = one + 0.5 * log2(max(want, 1e-7)); int first = int(floor(one)) - 6, last = max(int(ceil(most)), first); if (most < float(first) - 3.0) return 0.0;
-  float cell = 4096.0 * exp2(-float(last)), ink = 0.0; vec2 q = at / cell; ivec2 c = ivec2(floor(q)), to = ivec2(sign(fract(q) - 0.5));
-  for (int n = 0; n < 4; n++) {
-    ivec2 me = c + ivec2(n & 1, n >> 1) * to; vec2 dot_ = vec2(0.0); float due = 0.0;
-    for (int b = first; b <= last; b++) {
-      float w = 4096.0 * exp2(-float(b)); ivec2 i = me >> (last - b), had = b == first ? i + 9 : ivec2(floor(dot_ / w)); if (had == i) continue;
-      vec2 r = lots(ivec3(i, b)); dot_ = (vec2(i) + 0.5 + 0.66 * (r - 0.5)) * w; float h = fract(r.x * 61.0 + r.y * 7.0);
-      due = b == first ? float(b) + 0.5 * log2(h + 0.001) : float(b - 1) + 0.5 * log2(1.0 + h + (all(notEqual(had, i)) ? 0.0 : (had.x != i.x) == (((i.x >> 1) + (i.y >> 1) & 1) == 0) ? 1.0 : 2.0));
-    }
-    float older = most - due; if (older <= 0.0) continue; float r = smoothstep(0.0, 0.35, older) * (0.60 + 0.16 * min(older, 4.0));
-    ink = max(ink, clamp((r - length(at - dot_) / px) * uOne + 0.5, 0.0, 1.0) * min(1.0, 2.0 * r * uOne));
-  }
-  return ink;
-}
-`;
+/** The vellum, as old as it is set to be. */
+const vellum = (ctx: Ctx, w: number, h: number, k: number, look: Look): void => aged(ctx, w, h, k, { paper: PAPER, dark: [122, 82, 38], pale: [252, 241, 214], age: look.age ?? 1, stains: 5, spots: 46, folds: [0.25, 0.5, 0.75] });
 
-/** The parchment: patches, darker edges that wander, a few stains, the tooth of the paper. */
-function parchment(ctx: Ctx, w: number, h: number, k: number): void {
-  const cols = 480, rows = Math.max(8, Math.round((cols * h) / w)), small = new OffscreenCanvas(cols, rows), g = small.getContext('2d')!, img = g.createImageData(cols, rows), W = w / k, H = h / k, by = Math.min(1.4, Math.max(0.5, Math.min(W, H) / 1000)), dark: Rgb = [112, 70, 30], pale: Rgb = [250, 238, 208];
-  const stains = Array.from({ length: 6 }, (_, i) => ({ x: lot(i, 1, 77) * W, y: lot(i, 2, 77) * H, r: (60 + 190 * lot(i, 3, 77) ** 1.5) * by, s: 0.5 + 0.5 * lot(i, 4, 77) }));
-  for (let j = 0, o = 0; j < rows; j++) for (let i = 0; i < cols; i++, o += 4) {
-    const x = ((i + 0.5) / cols) * W, y = ((j + 0.5) / rows) * H, soft = (billows(x / (330 * by) + 11, y / (330 * by) + 5, 5, 4) - 0.5) * 2, fine = billows(x / (60 * by), y / (60 * by), 405, 3) - 0.5, d = Math.min(x, y, W - x, H - y) + (billows(x / (210 * by) + 3, y / (210 * by) + 9, 905, 3) - 0.5) * 120 * by, corner = Math.hypot((2 * x) / W - 1, (2 * y) / H - 1);
-    let v = 0.17 * soft + 0.07 * fine + 0.62 * Math.max(0, 1 - Math.max(0, d) / (150 * by)) ** 2.4 + 0.2 * Math.max(0, corner - 0.72) ** 1.5;
-    for (const b of stains) { const r = Math.hypot(x - b.x, y - b.y) / b.r + (lumps(x / (46 * by) + b.x, y / (46 * by) + b.y, 1305) - 0.5) * 0.3; if (r < 1) v += 0.035 * b.s; v += 0.06 * b.s * Math.exp(-(((r - 1) / 0.035) ** 2)); }
-    const c = v > 0 ? dark : pale; img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = Math.round(255 * Math.min(1, Math.abs(v)));
-  }
-  g.putImageData(img, 0, 0); ctx.fillStyle = css(PAPER); ctx.fillRect(0, 0, w, h); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(small, 0, 0, w, h);
-  const n = 160, tooth = new OffscreenCanvas(n, n), q = tooth.getContext('2d')!, grain = q.createImageData(n, n); for (let i = 0; i < n * n; i++) { const v = lot(i % n, Math.floor(i / n), 31) + lot(Math.floor((i % n) / 2), Math.floor(i / n / 2), 32) - 1, a = Math.abs(v); grain.data.set(v > 0 ? [96, 60, 26, 26 * a] : [255, 246, 222, 34 * a], 4 * i); }
-  q.putImageData(grain, 0, 0); const p = ctx.createPattern(tooth, 'repeat'); if (p) { ctx.fillStyle = p; ctx.fillRect(0, 0, w, h); }
-}
-
-/** The numbers on the ring of degrees: which, and where from the middle (pixels), as many as have room. */
-const degrees = (r: number, turn: number, k: number): Array<{ d: number; a: number; x: number; y: number }> => {
-  const each = [30, 10, 5, 1].filter((d) => (d * Math.PI * r) / 180 >= 62 * k).pop() ?? 90;
-  return Array.from({ length: 360 / each }, (_, i) => { const d = i * each, a = turn - (d * Math.PI) / 180; return { d, a, x: (r + 21 * k) * Math.cos(a), y: (r + 21 * k) * Math.sin(a) }; });
-};
-/** The broken borders, and the ring of degrees where the chart ends: blocks of five degrees, a line at every one, their numbers. */
+/** How wide the ring of degrees is, inwards from the galaxy's edge (the design's pixels), and which of its degrees have a number. */
+const BAND = 21, numbered = (r: number, k: number): number => [90, 30, 10, 5, 2, 1].filter((d) => (d * Math.PI * r) / 180 >= 46 * k).pop() ?? 90;
+const pen = (ctx: Ctx, k: number): Pen => ({ ctx, k, ink: INK, paper: CREAM, washes: WASHES });
+/** The net of winds, the borders as fine rows of points, the ring of degrees at the galaxy's edge. */
 function marks(o: Marked): void {
-  const { ctx, size: k, turn, middle: [mx, my], width: W, height: H } = o, r = o.radius * o.scale, ink = css(INK, 0.85);
-  ctx.lineCap = 'butt'; ctx.setLineDash([7 * k, 3.6 * k]); ctx.lineWidth = 1.5 * k; for (const p of o.powers) { const b = o.border(p.id); if (b) { ctx.strokeStyle = css(blend(p.colour, [44, 24, 10], 0.5), 0.95); ctx.stroke(b); } } ctx.setLineDash([]);
-  const far = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(x - mx, y - my))), near = Math.hypot(Math.max(0, mx - W, -mx), Math.max(0, my - H, -my)); if (r > far || r + 30 * k < near) return;
-  const ring = (at: number, width: number): void => { ctx.lineWidth = width * k; ctx.beginPath(); ctx.arc(mx, my, at, 0, 2 * Math.PI); ctx.stroke(); }, rad = Math.PI / 180, on = (deg: number): number => -deg * rad + turn; ctx.strokeStyle = ink; ctx.fillStyle = ink;
-  ring(r, 1.2); ring(r + 5 * k, 0.8); ring(r + 8.5 * k, 1.5);
-  ctx.beginPath(); for (let d = 0; d < 360; d += 10) { ctx.moveTo(mx + r * Math.cos(on(d)), my + r * Math.sin(on(d))); ctx.arc(mx, my, r, on(d), on(d + 5), true); ctx.arc(mx, my, r + 5 * k, on(d + 5), on(d)); ctx.closePath(); } ctx.fill();
-  ctx.lineWidth = 0.7 * k; ctx.beginPath(); if (rad * r > 4 * k) for (let d = 0; d < 360; d++) { const a = on(d), to = r + (d % 5 ? 11 : 13) * k; ctx.moveTo(mx + (r + 8.5 * k) * Math.cos(a), my + (r + 8.5 * k) * Math.sin(a)); ctx.lineTo(mx + to * Math.cos(a), my + to * Math.sin(a)); } ctx.stroke();
-  if (o.few) return; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const { d, a, ...at } of degrees(r, turn, k)) { const x = mx + at.x, y = my + at.y; if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue; ctx.save(); ctx.translate(x, y); ctx.rotate(a + (Math.sin(a) > 0.02 ? -Math.PI / 2 : Math.PI / 2)); ctx.font = `600 ${((d % 30 ? 12 : 14) * k).toFixed(1)}px ${CORMORANT}`; ctx.fillText(`${d}°`, 0, 0); ctx.restore(); }
+  const { ctx, size: k, turn, middle: [mx, my], width: W, height: H, look } = o, r = o.radius * o.scale, TAU = 2 * Math.PI, far = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(x - mx, y - my))), near = Math.hypot(Math.max(0, mx - W, -mx), Math.max(0, my - H, -my)), seen = r < far + 30 * k && r + 8 * k > near, rad = Math.PI / 180, on = (deg: number): number => -deg * rad + turn;
+  // the winds: strong outside the galaxy, a breath of them over it
+  const w = look.winds ?? 1; if (w > 0 && !o.few && r < 60 * Math.max(W, H)) {
+    windNet(ctx, [mx, my], r, Math.max(0, r - BAND * k), turn, [W, H], k, [INK, [74, 104, 62], [158, 60, 40]], seen ? Math.min(1, 0.46 * w) : 0, near < r ? Math.min(1, 0.10 * w) : 0);
+  }
+  ctx.save(); ctx.lineCap = 'round'; ctx.setLineDash([0.01, 3.1 * k]); ctx.lineWidth = 1.7 * k; for (const p of o.powers) { const b = o.border(p.id); if (b) { ctx.strokeStyle = css(blend(p.colour, [40, 22, 10], 0.62), 0.95); ctx.stroke(b); } } ctx.restore();
+  if ((look.degrees ?? 1) < 1 || !seen) return; const a = r - BAND * k, ring = (at: number, width: number): void => { ctx.lineWidth = width * k; ctx.beginPath(); ctx.arc(mx, my, at, 0, TAU); ctx.stroke(); }; ctx.save(); ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.arc(mx, my, r, 0, TAU); ctx.arc(mx, my, a, 0, TAU, true); ctx.fillStyle = css(CREAM, 0.72); ctx.fill(); ctx.beginPath(); ctx.arc(mx, my, r, 0, TAU); ctx.arc(mx, my, r - 5.5 * k, 0, TAU, true); ctx.fillStyle = css(WASHES[0], 0.45); ctx.fill();
+  ctx.strokeStyle = css(INK, 0.95); ctx.fillStyle = css(INK, 0.95); ring(r, 1.5); ring(r - 5.5 * k, 0.8); ring(a, 1.1); ring(a - 2.4 * k, 0.55);
+  // blocks of five degrees, a stroke for each, every fifth longer; so near that a block is longer than the sheet, single degrees and tenths
+  const least = [5, 1, 0.5, 0.1, 0.05].find((d) => d * rad * r < 90 * k) ?? 0.05, tick = [1, 0.5, 0.1, 0.05, 0.01].find((d) => d * rad * r < 14 * k && d < least) ?? least / 5, facing = Math.atan2(-(H / 2 - my), W / 2 - mx) / rad + turn / rad, half = near > 0 || r > Math.max(W, H) ? Math.min(180, (Math.asin(Math.min(1, Math.hypot(W, H) / 2 / Math.max(r, 1))) / rad) * 1.6 + 2) : 180, from = Math.floor((facing - half) / (2 * least)) * 2, to = Math.ceil((facing + half) / least), full = half >= 180;
+  ctx.beginPath(); for (let i = full ? 0 : from; i < (full ? 360 / least : to); i += 2) { const p = on(i * least), q = on((i + 1) * least); ctx.moveTo(mx + r * Math.cos(p), my + r * Math.sin(p)); ctx.arc(mx, my, r, p, q, true); ctx.arc(mx, my, r - 5.5 * k, q, p); ctx.closePath(); } ctx.fill();
+  if (rad * tick * r > 3.2 * k) { ctx.lineWidth = 0.6 * k; ctx.beginPath(); const n = Math.round(least / tick); for (let i = full ? 0 : from * n; i < (full ? Math.round(360 / tick) : to * n); i++) { const p = on(i * tick), deep = r - (i % n ? 8 : 10) * k; ctx.moveTo(mx + (r - 5.5 * k) * Math.cos(p), my + (r - 5.5 * k) * Math.sin(p)); ctx.lineTo(mx + deep * Math.cos(p), my + deep * Math.sin(p)); } ctx.stroke(); }
+  if (!o.few) { const each = numbered(r, k); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `400 ${(11.5 * k).toFixed(1)}px ${FELL}`; for (let d = 0; d < 360; d += each) { const p = on(d), x = mx + (r - 15 * k) * Math.cos(p), y = my + (r - 15 * k) * Math.sin(p); if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue; ctx.save(); ctx.translate(x, y); ctx.rotate(p + (Math.sin(p) > 0.02 ? -Math.PI / 2 : Math.PI / 2)); ctx.fillText(`${d}°`, 0, 0.5 * k); ctx.restore(); } }
+  ctx.restore();
 }
 
-/** The ring's numbers, that nothing may lie on, and the ring itself, that nothing should. */
+/** The ring of degrees, that no name may lie on. */
 const taken: MapDesign['taken'] = ({ scale, turn, size: k, radius }) => {
-  const r = radius * scale, n = r < 12000 * k ? Math.ceil((2 * Math.PI * r) / (13 * k)) : 0; if (r > 1e5 * k) return [];
-  return [...degrees(r, turn, k).map(({ x, y }) => [x - 15 * k, y - 9 * k, x + 15 * k, y + 9 * k, 1e9] as const), ...Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n, x = (r + 6 * k) * Math.cos(a), y = (r + 6 * k) * Math.sin(a); return [x - 6 * k, y - 6 * k, x + 6 * k, y + 6 * k, 0.5] as const; })];
+  const r = radius * scale - 0.5 * BAND * k; if (r > 1e5 * k) return []; const n = r < 12000 * k ? Math.ceil((2 * Math.PI * r) / (18 * k)) : 0; void turn;
+  return Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n, x = r * Math.cos(a), y = r * Math.sin(a); return [x - 11 * k, y - 11 * k, x + 11 * k, y + 11 * k, 1e9] as const; });
 };
 
-/** A rose of sixteen points: its long ones lie as the ring's quarters do. */
-function rose(ctx: Ctx, x: number, y: number, r: number, turn: number, k: number): void {
-  const ink = css(INK), paper = css([240, 224, 188]); ctx.lineJoin = 'round'; ctx.fillStyle = css([240, 224, 188], 0.62); ctx.strokeStyle = ink; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
-  for (const [at, width] of [[1, 1.3], [0.92, 0.7], [0.5, 0.7]]) { ctx.lineWidth = width * k; ctx.beginPath(); ctx.arc(x, y, r * at, 0, 2 * Math.PI); ctx.stroke(); }
-  ctx.lineWidth = 0.7 * k; ctx.beginPath(); for (let i = 0; i < 72; i++) { const a = turn + (i * Math.PI) / 36; ctx.moveTo(x + 0.92 * r * Math.cos(a), y + 0.92 * r * Math.sin(a)); ctx.lineTo(x + (i % 2 ? 0.96 : 1) * r * Math.cos(a), y + (i % 2 ? 0.96 : 1) * r * Math.sin(a)); } ctx.stroke();
-  const point = (a: number, long: number, waist: number, spread: number): void => { const tip = [x + long * r * Math.cos(a), y + long * r * Math.sin(a)]; for (const s of [1, -1]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + waist * r * Math.cos(a + s * spread), y + waist * r * Math.sin(a + s * spread)); ctx.lineTo(tip[0], tip[1]); ctx.closePath(); ctx.fillStyle = s > 0 ? paper : ink; ctx.fill(); ctx.stroke(); } };
-  for (let i = 0; i < 8; i++) point(turn + Math.PI / 8 + (i * Math.PI) / 4, 0.5, 0.12, Math.PI / 8); for (let i = 0; i < 4; i++) point(turn + Math.PI / 4 + (i * Math.PI) / 2, 0.7, 0.16, Math.PI / 4); for (let i = 0; i < 4; i++) point(turn + (i * Math.PI) / 2, i === 0 ? 1.16 : 0.92, 0.19, Math.PI / 4);
-}
+// ---- what stands round it
 
+const number = (v: number): string => Math.round(v).toLocaleString('en-GB'), EDGE = 24;
 const sheet: SheetMaker = (ctx, _, said, box) => {
-  const { x, y, w, h, size: k } = box, on = laying(ctx, box, CORMORANT, 13), { f, font, spaced, wide, short } = on, room = f + (WITHIN + 7) * k, foot = y + h - room, ink = css(INK);
-  on.parts.push(() => { ctx.strokeStyle = css(INK, 0.8); for (const [o, width] of [[f, 0.8], [f - 4 * k, 1.7]]) { ctx.lineWidth = width * k; ctx.strokeRect(x + o, y + o, w - 2 * o, h - 2 * o); } });
-  const plate = (l: number, t: number, bw: number, bh: number): void => { ctx.fillStyle = css([240, 224, 188], 0.93); ctx.fillRect(l, t, bw, bh); ctx.strokeStyle = ink; ctx.lineWidth = 1.5 * k; ctx.strokeRect(l, t, bw, bh); ctx.lineWidth = 0.7 * k; ctx.strokeRect(l + 4 * k, t + 4 * k, bw - 8 * k, bh - 8 * k); };
+  const { x, y, w, h, size: k, scale: S } = box, on = laying(ctx, box, FELL, EDGE), { f, font, spaced, wide, short } = on, room = f + 13 * k, foot = y + h - room, ink = css(INK), beside = said.look?.beside ?? 3, facts = said.facts, [mx, my] = said.middle ?? [x + w / 2, y + h / 2], r = (said.radius ?? 0) * S, plain = font(400, 13.5), slant = font(400, 13.5, true), caps = font(400, 15, false, FELL_CAPS);
+  /** Whether a box stands clear of the galaxy: what is written on the bare vellum is there only as long as it does. */
+  const clear = (l: number, t: number, bw: number, bh: number): boolean => r > 0 && Math.hypot(Math.max(0, l - mx, mx - l - bw), Math.max(0, t - my, my - t - bh)) > r + 8 * k;
+  /** The vellum left bare round something written, so that no line runs through it. */
+  const bare = (l: number, t: number, bw: number, bh: number): void => { const e = 9 * k, off = w + 4 * bw; ctx.save(); ctx.beginPath(); ctx.rect(l - 2 * e, t - 2 * e, bw + 4 * e, bh + 4 * e); ctx.clip(); ctx.shadowColor = css(PAPER, 0.8); ctx.shadowBlur = 2.4 * e; ctx.shadowOffsetX = off; ctx.fillStyle = '#000'; ctx.fillRect(l - off, t, bw, bh); ctx.restore(); };
+  const ornament = (m: number, t: number, half: number): void => { const d = 2.8 * k; ctx.strokeStyle = ink; ctx.lineWidth = 0.8 * k; ctx.beginPath(); ctx.moveTo(m - half, t); ctx.lineTo(m - 2.2 * d, t); ctx.moveTo(m + 2.2 * d, t); ctx.lineTo(m + half, t); ctx.stroke(); ctx.fillStyle = css(RED); ctx.beginPath(); ctx.moveTo(m, t - d); ctx.lineTo(m + d, t); ctx.lineTo(m, t + d); ctx.lineTo(m - d, t); ctx.fill(); };
+
+  // ---- the frame: a band measured in light-years by blocks, corners with a star in each
+  const ly = scaleLength(S, Math.min(260 * k, 0.2 * w));
+  on.parts.push(() => {
+    ctx.fillStyle = css(PAPER); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.rect(x + f, y + f, w - 2 * f, h - 2 * f); ctx.fill('evenodd'); ctx.fillStyle = css(WASHES[0], 0.3); ctx.beginPath(); ctx.rect(x + 5 * k, y + 5 * k, w - 10 * k, h - 10 * k); ctx.rect(x + f, y + f, w - 2 * f, h - 2 * f); ctx.fill('evenodd');
+    const a = 8 * k, b = 14 * k, part = Math.max(ly * S * 0.25, 9 * k), lines: Array<[number, number]> = [[5, 1.7], [8, 0.7], [14, 0.7], [20.5, 0.7], [24, 1.5]]; ctx.fillStyle = ink; ctx.beginPath();
+    for (const [long, wide_, across] of [[w, h, true], [h, w, false]] as const) { const n = Math.ceil((long / 2 - f) / part); for (let i = -n; i < n; i++) { if (((i % 2) + 2) % 2) continue; const p = Math.max(f, long / 2 + i * part), q = Math.min(long - f, long / 2 + (i + 1) * part); if (q <= p) continue; for (const at of [a, wide_ - b]) if (across) ctx.rect(x + p, y + at, q - p, b - a); else ctx.rect(x + at, y + p, b - a, q - p); } } ctx.fill();
+    ctx.strokeStyle = ink; for (const [o, width] of lines) { ctx.lineWidth = width * k; ctx.strokeRect(x + o * k, y + o * k, w - 2 * o * k, h - 2 * o * k); }
+    for (const cx of [x + 5 * k, x + w - f]) for (const cy of [y + 5 * k, y + h - f]) { const s = f - 5 * k, mxx = cx + s / 2, myy = cy + s / 2; ctx.fillStyle = css(CREAM); ctx.fillRect(cx, cy, s, s); ctx.fillStyle = css(WASHES[1], 0.75); ctx.fillRect(cx, cy, s, s); ctx.lineWidth = 1.2 * k; ctx.strokeRect(cx, cy, s, s); ctx.fillStyle = css(CREAM); ctx.beginPath(); for (let i = 0; i < 16; i++) { const p = (i * Math.PI) / 8 - Math.PI / 2, u = (i % 2 ? 2.4 : i % 4 ? 5.4 : 8) * k; ctx.lineTo(mxx + u * Math.cos(p), myy + u * Math.sin(p)); } ctx.closePath(); ctx.fill(); ctx.lineWidth = 0.7 * k; ctx.stroke(); }
+  });
+
+  // ---- the title in its frame of leather, in the right upper corner; under it what the galaxy measures
+  let down = y + room;
   if (said.title && w >= 520 * k) {
-    const big = font(700, 19, false, CINZEL), small = font(600, 15, true), pad = 24 * k, most = 0.4 * w - 2 * pad, title = short(said.title.toUpperCase(), big, most, 2.6), under = said.under ? short(said.under, small, most) : '', long = wide(title, big, 2.6) - 2.6 * k, bw = Math.max(long, under ? wide(under, small) : 0) + 2 * pad, bh = (under ? 78 : 46) * k, l = x + w - room - bw, t = y + room, m = l + bw / 2;
+    const big = font(400, 27, false, FELL_CAPS), sub = font(400, 14.5, true), title = short(said.title.toUpperCase(), big, Math.min(0.34 * w, 420 * k), 2.4), held = said.counts ? [`${number(said.counts.systems)} systems`, ...(said.powers.length ? [`${number(said.powers.length)} power${said.powers.length === 1 ? '' : 's'}`] : []), ...(said.counts.lanes ? [`${number(said.counts.lanes)} lane${said.counts.lanes === 1 ? '' : 's'}`] : [])].join(', ') : '', date = said.date ?? (said.counts ? '' : said.under);
+    const long = wide(title, big, 2.4), bw = Math.max(long, held ? wide(held, sub) : 0, 210 * k) + 44 * k, bh = (held ? 72 : 52) * k, ribbon = date ? wide(date, sub) + 34 * k : 0, side = REACH.side * k, top = REACH.top * k, under = (ribbon ? REACH.foot : 12) * k, l = x + w - room - side - bw, t = y + room + top - 4 * k;
+    on.put(l - side, t - top, bw + 2 * side, bh + top + under, () => {
+      once(ctx, `title|${bw.toFixed(1)}|${bh.toFixed(1)}|${ribbon.toFixed(1)}|${k}`, l - side, t - top, bw + 2 * side, bh + top + under, (c, cl, ct) => cartouche(pen(c, k), cl + side, ct + top, bw, bh, ribbon));
+      const m = Math.round(l - side) + side + bw / 2, base = Math.round(t - top) + top; ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.font = big; spaced(2.4); ctx.fillText(title, m - long / 2 + 1.2 * k, base + (held ? 27 : 27.5) * k); spaced(0); ctx.textAlign = 'center';
+      if (held) { ornament(m, base + 45.5 * k, Math.min(bw / 2 - 24 * k, 84 * k)); ctx.font = sub; ctx.fillStyle = ink; ctx.fillText(held, m, base + 57.5 * k); } if (ribbon) { ctx.font = sub; ctx.fillStyle = ink; ctx.fillText(date, m, base + bh + 14.5 * k); }
+    }); down = t + bh + under + 14 * k;
+    // (in whole words of the chart's own age, and every number of it measured)
+    if (beside > 2 && facts && facts.light > 0) {
+      const about = [`Its stars give the light of ${facts.light >= 1e9 ? `${round3(facts.light / 1e6)} million` : round3(facts.light)} Suns, half of it within ${round3(facts.half)} light-years of its middle.`, `From edge to edge it measures ${round3(2 * facts.rim)} light-years${facts.bar ? `, and the bar across its middle ${round3(2 * facts.bar.half)}` : ''}.`, ...(facts.arms.length ? [`Its arms: ${facts.arms.map((q) => q.name.replace(/ Arm$/, '')).reduce((s, n, i, all) => (i ? `${s}${i === all.length - 1 ? ' & ' : ', '}${n}` : n), '')}.`] : [])].join(' ');
+      const width = 286 * k, words = about.split(' '), lines: string[] = []; let line_ = ''; for (const v of words) { const next = line_ ? `${line_} ${v}` : v; if (line_ && wide(next, slant) > width) { lines.push(line_); line_ = v; } else line_ = next; } lines.push(line_);
+      const row = 17.5 * k, th = lines.length * row, cl = x + w - room - side - bw / 2 - width / 2, left = Math.min(cl, x + w - room - width - 8 * k); if (clear(left, down, width, th)) { const at = down; on.put(left - 6 * k, at, width + 12 * k, th, () => { bare(left, at + 4 * k, width, th - 8 * k); ctx.font = slant; ctx.fillStyle = ink; ctx.textAlign = 'center'; lines.forEach((v, i) => ctx.fillText(v, left + width / 2, at + (i + 0.5) * row)); }); down += th + 16 * k; }
+    }
+  }
+
+  // ---- the powers by their shields, and what the signs mean: on the vellum where it is bare, on a plate of their own where it is not
+  const signs = said.signs ?? [], row = 21 * k, powers = said.powers, headed = beside > 1 && w >= 700 * k && h >= 420 * k && (powers.length > 0 || signs.length > 0);
+  if (headed) {
+    const fit = Math.max(1, Math.floor((0.44 * h) / row) - 2 - signs.length), shown = powers.length > fit ? powers.slice(0, Math.max(1, fit - 1)) : powers, more = powers.length > shown.length ? `and ${powers.length - shown.length} more` : '', texts = shown.map((p) => short(p.name, caps, 210 * k)), figures = shown.some((p) => p.held !== undefined), pad = 14 * k;
+    const inner = Math.max(...texts.map((v) => 26 * k + wide(v, caps) + (figures ? 52 * k : 0)), ...signs.map((q) => 40 * k + wide(SIGNS[q], plain)), 150 * k), rows = shown.length + (more ? 1 : 0), head = rows ? 38 * k : 6 * k, bh = head + rows * row + (signs.length ? signs.length * 18.5 * k + (rows ? 16 * k : 6 * k) : 4 * k), bw = inner + 2 * pad, high = Math.max(y + room, y + 78 * k), open = clear(x + room, high, bw, bh), l = x + room + (open ? 6 * k : 0), t = open ? high : foot - (box.free?.left ?? 0) - bh, from = l + pad;
     on.put(l, t, bw, bh, () => {
-      plate(l, t, bw, bh); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = big; spaced(2.6); ctx.fillText(title, m + 1.3 * k, t + 25 * k); spaced(0); if (!under) return;
-      const half = Math.min(bw / 2 - pad, 74 * k), at = t + 41.5 * k, d = 2.8 * k; ctx.lineWidth = 0.8 * k; ctx.strokeStyle = ink; ctx.beginPath(); ctx.moveTo(m - half, at); ctx.lineTo(m - 2 * d, at); ctx.moveTo(m + 2 * d, at); ctx.lineTo(m + half, at); ctx.stroke(); ctx.fillStyle = css(RED); ctx.beginPath(); ctx.moveTo(m, at - d); ctx.lineTo(m + d, at); ctx.lineTo(m, at + d); ctx.lineTo(m - d, at); ctx.fill(); ctx.fillStyle = ink; ctx.font = small; ctx.fillText(under, m, t + 57 * k);
+      if (open) bare(l + 8 * k, t + 6 * k, bw - 16 * k, bh - 12 * k); else { ctx.fillStyle = css(CREAM, 0.95); ctx.fillRect(l, t, bw, bh); ctx.strokeStyle = ink; ctx.lineWidth = 1.5 * k; ctx.strokeRect(l, t, bw, bh); ctx.lineWidth = 0.7 * k; ctx.strokeRect(l + 3.6 * k, t + 3.6 * k, bw - 7.2 * k, bh - 7.2 * k); }
+      let at = t + head; if (rows) { ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = font(400, 17, false, FELL_CAPS); spaced(1); ctx.fillText('The Powers', l + bw / 2, t + 16 * k); spaced(0); ornament(l + bw / 2, t + 29.5 * k, Math.min(70 * k, inner / 2)); }
+      shown.forEach((p, i) => { const c = at + 0.5 * row; shield(pen(ctx, k), from, c - 8.4 * k, 14.5 * k, p.colour); ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.font = caps; ctx.fillText(texts[i], from + 25 * k, c + 0.5 * k); if (p.held !== undefined) { ctx.textAlign = 'right'; ctx.font = plain; ctx.fillText(number(p.held), l + bw - pad, c + 0.5 * k); } at += row; });
+      if (more) { ctx.textAlign = 'left'; ctx.font = slant; ctx.fillStyle = ink; ctx.fillText(more, from + 25 * k, at + 0.5 * row); at += row; } if (signs.length && rows) { ctx.strokeStyle = css(INK, 0.6); ctx.lineWidth = 0.7 * k; ctx.beginPath(); ctx.moveTo(from, at + 6 * k); ctx.lineTo(from + inner, at + 6 * k); ctx.stroke(); at += 11 * k; }
+      for (const q of signs) { const c = at + 9.25 * k; ctx.save(); ctx.translate(from, c - 5.5 * k); signIn(ctx, SIGN_LOOK, ANTIQUE.between, q, 29 * k, 11 * k, k); ctx.restore(); ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.font = plain; ctx.fillText(SIGNS[q], from + 40 * k, c + 0.5 * k); at += 18.5 * k; }
     });
   }
-  if (w >= 700 * k && h >= 420 * k) { const r = 50 * k, l = x + room, t = foot - (box.free?.left ?? 0) - 2.34 * r; on.put(l, t, 2.34 * r, 2.34 * r, () => rose(ctx, l + 1.17 * r, t + 1.17 * r, r, said.turn ?? 0, k)); }
-  const ly = scaleLength(box.scale, Math.min(260 * k, 0.2 * w)), words = font(600, 14.5, true);
+
+  // ---- the rose of the winds, large where the vellum is bare, else small
+  if (beside > 0 && w >= 700 * k && h >= 420 * k) {
+    const place = (q: number): [number, number, number, number] => { const s = q * k, l = x + room, t = foot - (box.free?.left ?? 0) - 2 * s; return [l, t - 0.36 * s, 2 * s, 2.36 * s]; }, size = [118, 100, 84].find((q) => clear(...place(q))) ?? (headed && !clear(x + room, y + 78 * k, 200 * k, 200 * k) ? 0 : 54); if (size) { const [l, t, bw, bh] = place(size), s = size * k, turn = said.turn ?? 0; on.put(l, t, bw, bh, () => once(ctx, `rose|${s}|${turn.toFixed(3)}`, l - 4 * k - 0.36 * s, t, 2.8 * s + 8 * k, 2.8 * s + 8 * k, (c, cl, ct) => winds(pen(c, k), cl + 4 * k + 1.36 * s, ct + 1.36 * s, s - 2 * k, turn))); }
+  }
+
+  // ---- the scale, a pair of dividers standing on it
   if (ly && w >= 520 * k) {
-    const pad = 18 * k, len = ly * box.scale, text = `${ly.toLocaleString('en-GB')} light-year${ly === 1 ? '' : 's'}`, bw = Math.max(len, wide(text, words)) + 2 * pad, bh = 52 * k, l = x + w - room - (box.free?.right ?? 0) - bw, t = foot - bh, from = l + (bw - len) / 2, row = 3.2 * k, at = t + 32 * k;
-    on.put(l, t, bw, bh, () => { plate(l, t, bw, bh); ctx.fillStyle = ink; ctx.font = words; ctx.textAlign = 'center'; ctx.fillText(text, l + bw / 2, t + 18 * k); for (let i = 0; i < 5; i++) ctx.fillRect(from + (i * len) / 5, at + (i % 2 ? row : 0), len / 5, row); ctx.lineWidth = 0.8 * k; ctx.strokeRect(from, at, len, 2 * row); });
+    const pad = 20 * k, len = ly * S, text = `${number(ly)} light-year${ly === 1 ? '' : 's'}`, bw = Math.max(len, wide(text, slant)) + 2 * pad, high = beside > 0 ? 60 * k : 0, bh = 45 * k + high, l = x + w - room - (box.free?.right ?? 0) - bw, t = foot - bh, open = clear(l, t, bw, bh), from = l + (bw - len) / 2, bar = t + high + 9 * k, step = len / 4;
+    on.put(l, t, bw, bh, () => {
+      if (open) bare(l + 8 * k, t + 8 * k, bw - 16 * k, bh - 14 * k); else { ctx.fillStyle = css(CREAM, 0.95); ctx.fillRect(l, t, bw, bh); ctx.strokeStyle = ink; ctx.lineWidth = 1.5 * k; ctx.strokeRect(l, t, bw, bh); ctx.lineWidth = 0.7 * k; ctx.strokeRect(l + 3.6 * k, t + 3.6 * k, bw - 7.2 * k, bh - 7.2 * k); }
+      ctx.fillStyle = css(CREAM); ctx.fillRect(from, bar, len, 8 * k); ctx.fillStyle = css(WASHES[0], 0.5); ctx.fillRect(from, bar, len, 8 * k); ctx.fillStyle = ink; for (let i = 0; i < 4; i++) ctx.fillRect(from + i * step, bar + (i % 2 ? 4 * k : 0), step, 4 * k); ctx.strokeStyle = ink; ctx.lineWidth = 1 * k; ctx.strokeRect(from, bar, len, 8 * k); ctx.lineWidth = 0.7 * k; ctx.beginPath(); for (let i = 0; i <= 4; i++) { ctx.moveTo(from + i * step, bar + 8 * k); ctx.lineTo(from + i * step, bar + (i % 4 ? 10.5 : 12) * k); } ctx.stroke();
+      ctx.font = slant; ctx.textAlign = 'center'; ctx.fillStyle = ink; ctx.fillText(text, l + bw / 2, bar + 22 * k); if (high) dividers(pen(ctx, k), from + step, from + 3 * step, bar, 52 * k);
+    });
   }
   return on.done();
 };
 
-const HALO: Rgb = [240, 224, 188];
 /** Two swords crossed, their points up, at steps along a front. */
 function swords(o: Between): void {
   const { ctx, k } = o; along(o, 74 * k, (x, y, _a, _b, grown) => {
     if (grown < 0.3) return; const r = 8.6 * k * grown; ctx.save(); ctx.translate(x, y); ctx.fillStyle = css(HALO, 0.92); ctx.beginPath(); ctx.arc(0, 0, r * 1.12, 0, 2 * Math.PI); ctx.fill(); ctx.lineCap = 'round';
-    for (const s of [1, -1]) { ctx.save(); ctx.rotate((s * Math.PI) / 4); ctx.strokeStyle = css(INK); ctx.lineWidth = 1.5 * k * grown; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(0, 0.92 * r); ctx.stroke(); ctx.strokeStyle = css(RED); ctx.lineWidth = 1.7 * k * grown; ctx.beginPath(); ctx.moveTo(-0.3 * r, 0.52 * r); ctx.lineTo(0.3 * r, 0.52 * r); ctx.stroke(); ctx.restore(); }
+    for (const s of [1, -1]) { ctx.save(); ctx.rotate((s * Math.PI) / 4); ctx.strokeStyle = css(INK); ctx.lineWidth = 1.4 * k * grown; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(0, 0.92 * r); ctx.stroke(); ctx.strokeStyle = css(RED); ctx.lineWidth = 1.6 * k * grown; ctx.beginPath(); ctx.moveTo(-0.3 * r, 0.52 * r); ctx.lineTo(0.3 * r, 0.52 * r); ctx.stroke(); ctx.restore(); }
     ctx.restore();
   });
 }
+const SIGN_LOOK: SignLook = { own: [86, 112, 150], other: [178, 88, 60], ground: 0.42, rim: { colour: INK, width: 0.9 }, lines: [4, 1.1, 0.95], stripes: [8, 0.6], dots: [4.4, 0.8, 0.95], sphere: 0.24, zone: { colour: CREAM, alpha: 0.9, mark: INK }, allied: { colour: INK, width: 1.2, twice: true } };
+const halo = (width: number, alpha = 0.86): { colour: Rgb; alpha: number; width: number } => ({ colour: HALO, alpha, width });
+
 export const ANTIQUE: MapDesign = {
-  id: 'antique', name: 'Antique chart', hint: 'Parchment, the stars engraved as fine dots, watercolour along the borders.', paper: true, sky: PAPER, sheetOf: parchment, marks, taken, sheet,
+  id: 'antique', name: 'Antique chart', hint: 'An engraving on vellum, painted by hand: the stars as fine lines, wind lines, shields and a rose.', paper: true, sky: PAPER, measured: true, sheetOf: vellum, marks, taken, sheet,
+  knobs: knobsOf({ systems: 0, soon: 2 }, [
+    strength('fine', 'Fineness of the lines', 'How close together the lines of the engraving lie'), strength('wash', 'Watercolour', 'How strongly the galaxy itself is coloured: gold for its middle, blue for its arms, rose for its glowing gas'),
+    strength('winds', 'Wind lines', 'How strongly the net of wind lines is ruled'), strength('age', 'Age of the vellum', 'How old it looks: its patches, stains and folds'),
+    many('degrees', 'Ring of degrees', 'Whether a ring of degrees runs round the galaxy', 1), many('beside', 'Beside it', 'Its title and scale alone; with a rose and dividers; with the powers and the signs; with what the galaxy measures', 3),
+  ]),
   ground: {
-    clear: true, helps: HELPS, reach: { in: 54, parts: 84 },
+    clear: true, helps: LOTS + LINES, reach: { in: 54, parts: 84 },
     galaxy: `
-  vec4 f = fine(at), a = near(at), b = wide(at), c = far(at); float mid = smoothstep(1.2, 4.2, b.x), close = smoothstep(60.0, 12.0, px), whole = smoothstep(36.0, 105.0, px);
-  float arms = mix(0.25, 0.55, close) * f.y + mix(0.50, 0.33, close) * a.y + mix(0.25, 0.12, close) * b.y, dust = 1.0 - exp(-0.85 * (mix(0.35, 0.7, close) * f.z + mix(0.65, 0.3, close) * a.z));
-  // how dark it is to be: the arms, the disc, less where dust lies; the old middle light, darker towards its rim, as a ball is engraved
-  float tone = 0.10 * min(c.x, 2.0) * (1.0 - mid) + 0.05 * c.y + 0.95 * arms * arms / (arms * arms + 2.4), old = log(1.0 + b.x); tone *= 1.0 - 0.7 * dust; tone = mix(tone, max(0.62 - 0.17 * old, 0.08) * (1.0 - 0.6 * dust), mid);
-  tone = clamp(tone, 0.0, 1.0); float ink = 0.9 * dotted(at, px, mix(0.34, 0.60, whole) * pow(tone, 1.45)), wash = mix(0.30, 0.38, whole) * smoothstep(0.03, 0.75, tone) * (0.75 + 0.5 * lumpy(at, px, 60.0, 5)), gold = 0.30 * mid * (0.8 + 0.4 * lumpy(at, px, 42.0, 6)) * (1.0 - 0.5 * dust);
-  vec4 o = vec4(rgb(134.0, 92.0, 50.0), 1.0) * wash; o = o * (1.0 - gold) + vec4(rgb(226.0, 176.0, 84.0), 1.0) * gold;
-  return o * (1.0 - ink) + vec4(rgb(52.0, 32.0, 16.0), 1.0) * ink;`,
+  vec4 v = fine(at), n = near(at), b = wide(at), o = far(at); float by = px / (uHalf / MEANT), close = 1.0 - smoothstep(12.0, 60.0, by), r = max(length(at), 1.0), u = log(r / uRadius), a = atan(at.y, at.x);
+  // how dark it is to be: the old stars by powers of how many there are, the arms by their young light and by how it stands out from what lies round it, a cloud of stars that lies alone paler than one in an arm; all paler where dust lies in lanes
+  float old = clamp(log(1.0 + b.x * uNorm.x / 4.0) / log(1.0 + 640.0 / 4.0), 0.0, 1.0), y = mix(0.80 * b.y + 0.20 * o.y, 0.4 * b.y + 0.4 * n.y + 0.2 * v.y, close), alone = mix(0.64 + 0.36 * smoothstep(0.35, 1.10, o.y), 1.0, close), arms = 0.60 * y / (0.30 + y) * (0.20 + 0.80 * smoothstep(0.62, 1.42, mix(0.85 * b.y + 0.15 * o.y, b.y, close) / (o.y + 0.06)) * alone), lane = clamp(n.z / (o.z + 0.12) - 1.0, 0.0, 1.5) / 1.5;
+  float tone = clamp((0.74 * pow(old, 1.8) + 0.80 * arms) * (1.0 - 0.5 * lane) * look_galaxy, 0.0, 0.9);
+  float winds = abs(uWinds) > 0.03 ? uWinds : 0.10, every = 2.7 / (0.4 + 0.6 * look_fine), push = 0.010 * log(1.0 + 2.0 * b.y) + 0.006 * old;
+  float ink = engraved(r, u, a, px, winds, every, tone * 0.82, push, 3) * smoothstep(0.012, 0.05, tone);
+  ink = max(ink, 0.85 * engraved(r, u, a, px, -2.6 * winds, 1.3 * every, 0.34 * smoothstep(0.66, 0.95, tone), 0.0, 5) * smoothstep(0.66, 0.74, tone));
+  // washes under the lines: sepia, blue where the stars are young, gold in the middle, rose for the gas
+  float w = (0.75 + 0.5 * lumpy(at, px, 60.0, 5)) * smoothstep(0.01, 0.6, tone), gold = smoothstep(0.42, 0.95, old) * (0.8 + 0.4 * lumpy(at, px, 42.0, 6)), gas = (1.0 - exp(-0.40 * n.w)) * (0.7 + 0.6 * lumpy(at, px, 24.0, 7));
+  vec4 c = vec4(mix(rgb(176.0, 130.0, 74.0), rgb(72.0, 126.0, 172.0), smoothstep(0.06, 0.34, arms)), 1.0) * 0.30 * w; c = c * (1.0 - 0.30 * gas) + vec4(rgb(204.0, 104.0, 84.0), 1.0) * 0.30 * gas; c = c * (1.0 - 0.6 * gold) + vec4(rgb(222.0, 160.0, 54.0), 1.0) * 0.6 * gold; c *= min(look_wash, 1.6);
+  return c * (1.0 - ink) + vec4(rgb(44.0, 26.0, 13.0), 1.0) * ink;`,
     power: [{ lay: `
-  float in_ = within(p); if (in_ <= 0.0) return vec4(0.0); float px = uLy * uOne, wide = mix(16.0, 52.0, lumpy(place, px, 46.0, 21)), band = 1.0 - smoothstep(0.25 * wide, wide, p), pool = exp(-p * p / 7.0);
-  float a = in_ * (0.09 + (0.33 * band + 0.20 * pool) * mix(0.3, 1.0, alone)) * (0.80 + 0.40 * lumpy(place, px, 7.0, 33)); return vec4(mix(own * 0.92, vec3(0.55, 0.38, 0.22), 0.16) * a, a);` }],
+  float in_ = within(p); if (in_ <= 0.0) return vec4(0.0); float px = uLy * uOne, wide = mix(9.0, 20.0, lumpy(place, px, 46.0, 21)), band = 1.0 - smoothstep(0.3 * wide, wide, p), pool = exp(-p * p / 5.0);
+  float a = min(in_ * (0.13 + (0.34 * band + 0.16 * pool) * mix(0.3, 1.0, alone)) * (0.80 + 0.40 * lumpy(place, px, 7.0, 33)) * look_powers, 0.92); return vec4(mix(own * 0.86, vec3(0.50, 0.34, 0.18), 0.14) * a, a);` }],
     parts: `
   float px = uLy * uOne, shake = lumpy(place, px, 13.0, 51) - 0.5, slow = lumpy(place, px, 40.0, 57) - 0.5, uneven = 0.72 + 0.56 * lumpy(place, px, 9.0, 61); vec2 stood = place;
-  float in_ = within(min(p - 2.4, q + 2.0 * shake)); vec3 pen = mix(other, rgb(44.0, 24.0, 10.0), 0.45), wash = mix(other * 0.92, vec3(0.55, 0.38, 0.22), 0.14);
+  float in_ = within(min(p - 2.4, q + 2.0 * shake)); vec3 pen = mix(other, rgb(44.0, 24.0, 10.0), 0.45), wash = mix(other * 0.88, vec3(0.50, 0.34, 0.18), 0.14);
   // occupied: hatched by hand with a pen, over a wash along the line it is held to; disputed: washes in stripes; a sphere: rows of points; a neutral zone: stippled; allies: a double line in ink round them all
-  if (kind == OCCUPIED) { place += px * vec2(3.0 * slow, 2.2 * shake); float h = hatch(SLANT, 7.0, 1.6); place = stood; return over(ink(wash, in_ * (0.13 + 0.32 * exp(-max(q, 0.0) / 16.0))), ink(pen, max(min(1.0, 1.1 * uneven) * in_ * h, 0.95 * line(q + 2.0 * shake, 0.0, 1.5) * within(p)))); }
-  if (kind == DISPUTED) { place += px * vec2(11.0 * slow, 5.0 * shake); float b = bands(OTHER_SLANT, 25.0); place = stood; return over(ink(wash, in_ * b * 0.52 * uneven), ink(pen, 0.55 * line(q + 2.0 * shake, 0.0, 1.0) * within(p))); }
-  if (kind == SPHERE) return over(ink(wash, in_ * (0.10 + 0.24 * exp(-max(min(p, q), 0.0) / 15.0))), ink(pen, in_ * 0.92 * uneven * dots(8.0, 1.1)));
-  if (kind == NEUTRAL) { in_ = within(q + shake); return over(ink(rgb(244.0, 231.0, 198.0), 0.45 * in_), ink(rgb(64.0, 41.0, 22.0), max(0.85 * uneven * in_ * dots(4.6, 0.75), 0.75 * line(q + shake, 0.4, 0.8)))); }
-  return over(ink(rgb(240.0, 224.0, 188.0), 0.5 * line(p, -3.0, 5.0)), ink(rgb(52.0, 32.0, 16.0), 0.95 * max(line(p + 0.7 * shake, -2.2, 1.5), line(p + 0.7 * shake, -5.0, 0.9))));`,
+  if (kind == OCCUPIED) { place += px * vec2(3.0 * slow, 2.2 * shake); float h = hatch(SLANT, 6.0, 1.3); place = stood; return over(ink(wash, in_ * look_powers * (0.13 + 0.32 * exp(-max(q, 0.0) / 14.0))), ink(pen, max(min(1.0, 1.1 * uneven) * in_ * h, 0.95 * line(q + 2.0 * shake, 0.0, 1.3) * within(p)))); }
+  if (kind == DISPUTED) { place += px * vec2(9.0 * slow, 4.0 * shake); float b = bands(OTHER_SLANT, 16.0); place = stood; return over(ink(wash, in_ * b * 0.5 * uneven * look_powers), ink(pen, 0.55 * line(q + 2.0 * shake, 0.0, 1.0) * within(p))); }
+  if (kind == SPHERE) return over(ink(wash, in_ * look_powers * (0.10 + 0.24 * exp(-max(min(p, q), 0.0) / 13.0))), ink(pen, in_ * 0.92 * uneven * dots(7.0, 1.0)));
+  if (kind == NEUTRAL) { in_ = within(q + shake); return over(ink(rgb(244.0, 231.0, 198.0), 0.45 * in_), ink(rgb(54.0, 34.0, 18.0), max(0.85 * uneven * in_ * dots(4.4, 0.7), 0.75 * line(q + shake, 0.4, 0.8)))); }
+  return over(ink(rgb(240.0, 224.0, 188.0), 0.5 * line(p, -3.0, 5.0)), ink(rgb(48.0, 30.0, 15.0), 0.95 * max(line(p + 0.7 * shake, -2.2, 1.3), line(p + 0.7 * shake, -4.8, 0.8))));`,
   },
   between: {
     // a front in red strokes with crossed swords; a wall with its battlements; small rings
-    war: (o) => { stroke(o, HALO, 0.6, 5.4); stroke(o, RED, 1, 2.7, [9, 4.2]); swords(o); },
-    closed: (o) => { stroke(o, HALO, 0.6, 5); stroke(o, INK, 0.95, 1.5, [], 1.5); stroke(o, INK, 0.95, 3, [3.6, 3.6], -0.6); },
-    open: (o) => { const { ctx, k } = o; stroke(o, HALO, 0.55, 3.6); ctx.strokeStyle = css(INK, 0.95); ctx.lineWidth = 1 * k; ctx.beginPath(); along(o, 8 * k, (x, y, _a, _b, g) => { ctx.moveTo(x + 1.9 * k * g, y); ctx.arc(x, y, 1.9 * k * g, 0, 2 * Math.PI); }); ctx.stroke(); },
-    sphere: (o) => { stroke(o, blend(o.own, [44, 24, 10], 0.5), 0.95, 1.6, [1.7, 3.6]); },
-    zone: { family: CORMORANT, weight: 700, italic: true, size: 16.5, track: 0.1, colour: INK, alpha: 1, halo: { colour: [244, 231, 198], alpha: 1, width: 6 } },
+    war: (o) => { stroke(o, HALO, 0.6, 5); stroke(o, RED, 1, 2.3, [9, 4.2]); swords(o); },
+    closed: (o) => { stroke(o, HALO, 0.6, 5); stroke(o, INK, 0.95, 1.4, [], 1.5); stroke(o, INK, 0.95, 2.8, [3.4, 3.4], -0.6); },
+    open: (o) => { const { ctx, k } = o; stroke(o, HALO, 0.55, 3.6); ctx.strokeStyle = css(INK, 0.95); ctx.lineWidth = 0.9 * k; ctx.beginPath(); along(o, 8 * k, (x, y, _a, _b, g) => { ctx.moveTo(x + 1.8 * k * g, y); ctx.arc(x, y, 1.8 * k * g, 0, 2 * Math.PI); }); ctx.stroke(); },
+    sphere: (o) => { stroke(o, blend(o.own, [44, 24, 10], 0.5), 0.95, 1.4, [1.6, 3.4]); },
+    zone: { family: FELL, weight: 400, italic: true, size: 15.5, track: 0.1, colour: INK, alpha: 1, halo: { colour: [244, 231, 198], alpha: 1, width: 5 } },
   },
-  rings: { colour: INK, faint: 0.2, strong: 0.45, width: 0.8, spokes: 0.4, to: 1 },
+  rings: { colour: INK, faint: 0.2, strong: 0.42, width: 0.7, spokes: 0.3, to: 0.965 },
   // (ruled with the pen, a small ring where lines meet; the letters in red, as on an old sea chart)
-  grid: { within: true, strokes: [{ width: 1, alpha: 0.72, colour: INK }], joint: { form: 'ring', r: 2.6, colour: INK, alpha: 0.9, fill: [240, 224, 188] }, code: { family: CORMORANT, weight: 700, italic: true, size: 15.5, colour: RED, alpha: 0.95, halo: { colour: [240, 224, 188], alpha: 0.88, width: 3.6 } } },
-  lanes: { colour: (own) => (own ? blend(own, RED, 0.7) : RED), strokes: [{ width: 4.4, alpha: 0.5, colour: [240, 224, 188] }, { width: 2.3, alpha: 1 }], dash: [2.6, 3.2] },
-  dots: { form: 'star', r: 3.1, colour: () => [44, 26, 12], alpha: 1 },
+  grid: { within: true, strokes: [{ width: 0.9, alpha: 0.7, colour: INK }], joint: { form: 'ring', r: 2.4, colour: INK, alpha: 0.9, fill: CREAM }, code: { family: FELL, weight: 400, italic: true, size: 14.5, colour: RED, alpha: 0.95, halo: halo(3.2) } },
+  lanes: { colour: (own) => (own ? blend(own, RED, 0.7) : RED), strokes: [{ width: 4, alpha: 0.5, colour: HALO }, { width: 1.9, alpha: 1 }], dash: [2.4, 3] },
+  dots: { form: 'star', r: 3.2, colour: () => [40, 22, 10], alpha: 1 },
   capital: { form: 'star', r: 9.5, dot: 1.7, line: 1, colour: RED, fill: [246, 232, 200] },
-  places: { r: 3.8, colour: [60, 38, 20] }, chosen: [168, 40, 20],
+  places: { r: 3.8, colour: [56, 34, 18] }, chosen: [168, 40, 20],
   letters: {
-    power: { family: CINZEL, weight: 700, size: 22, most: 36, track: 0.95, caps: true, colour: (own) => blend(own, [38, 22, 10], 0.64), alpha: 0.96, halo: { colour: HALO, alpha: 0.6, width: 4 } },
-    arm: { family: CORMORANT, weight: 600, italic: true, size: 16.5, track: 0.2, colour: [66, 42, 22], alpha: 0.95, halo: { colour: HALO, alpha: 0.72, width: 3.4 } },
-    ring: { family: CORMORANT, weight: 600, italic: true, size: 14, colour: [58, 36, 18], alpha: 1, halo: { colour: HALO, alpha: 0.88, width: 3.6 } },
-    capital: { family: CINZEL, weight: 700, size: 13.5, track: 0.04, caps: true, colour: [96, 26, 14], alpha: 1, halo: { colour: HALO, alpha: 0.9, width: 3.6 } },
-    place: { family: CORMORANT, weight: 600, italic: true, size: 14.5, colour: [58, 36, 18], alpha: 1, halo: { colour: HALO, alpha: 0.88, width: 3.4 } },
-    system: { family: CORMORANT, weight: 600, size: 14.5, colour: [44, 26, 12], alpha: 1, halo: { colour: HALO, alpha: 0.88, width: 3.4 } },
+    power: { family: FELL_CAPS, weight: 400, size: 23, most: 38, track: 0.8, caps: true, colour: (own) => blend(own, [36, 20, 8], 0.66), alpha: 0.97, halo: halo(4, 0.62) },
+    arm: { family: FELL, weight: 400, italic: true, size: 17, track: 0.24, colour: [58, 36, 18], alpha: 0.96, halo: halo(3.2, 0.74) },
+    ring: { family: FELL, weight: 400, italic: true, size: 13, colour: [58, 36, 18], alpha: 1, halo: halo(3) },
+    capital: { family: FELL_CAPS, weight: 400, size: 16, track: 0.03, colour: [104, 26, 14], alpha: 1, halo: halo(3.2) },
+    place: { family: FELL, weight: 400, italic: true, size: 13.5, colour: [54, 32, 16], alpha: 1, halo: halo(3) },
+    system: { family: FELL, weight: 400, size: 13.5, colour: [40, 22, 10], alpha: 1, halo: halo(3) },
   },
 };

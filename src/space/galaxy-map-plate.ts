@@ -30,7 +30,7 @@ export const goesRound = (p: MapWindow, w: MapWindow): boolean => { const d = Ma
 
 /** The pictures of one map's ground: the latest; for what that does not reach what lies round it, and the latest that shows the whole galaxy. */
 export class MapPlates {
-  now: Plate | null = null; private whole: Plate | null = null; private round: Plate | null = null; private spare: OffscreenCanvas | null = null;
+  now: Plate | null = null; whole: Plate | null = null; private round: Plate | null = null; private spare: OffscreenCanvas | null = null;
   private empty(w: number, h: number): Draws { const c = this.spare ?? new OffscreenCanvas(w, h), x = c.getContext('2d')!; this.spare = null; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); } return x; }
   private set(p: Plate): Plate { if (this.now && this.now !== this.whole) this.spare = this.now.on; return (this.now = p); }
   /** Keeps a ground: `draw` lays it on an empty canvas. `whole`: it shows the whole galaxy, and is kept for that too. */
@@ -43,12 +43,12 @@ export class MapPlates {
   /** Shifts the latest by whole pixels; `draw` lays what comes in sight, a box of its window as it is now, and tells how sharp. */
   shift(dx: number, dy: number, draw: (x: Draws, w: MapWindow, box: readonly [number, number, number, number]) => number): Plate {
     const p = this.now!, { width: W, height: H, ly, turn } = p.w, x = this.empty(W, H), c = Math.cos(turn), n = Math.sin(turn), w: MapWindow = { ...p.w, at: [p.w.at[0] - (dx * c + dy * n) * ly, p.w.at[1] - (dx * n - dy * c) * ly] };
-    x.drawImage(p.on, dx, dy); return this.set({ ...p, on: x.canvas, w, fine: Math.min(p.fine, ...comesInSight(dx, dy, W, H).map((box) => draw(x, w, box))) });
+    x.globalCompositeOperation = 'copy'; x.drawImage(p.on, dx, dy); x.globalCompositeOperation = 'source-over'; return this.set({ ...p, on: x.canvas, w, fine: Math.min(p.fine, ...comesInSight(dx, dy, W, H).map((box) => draw(x, w, box))) });
   }
-  /** Lays the latest on a canvas, stretched and turned to another window, and round it what is kept of that (the whole galaxy's, where the other does not reach). Not (false) where they do not cover it, or where one of them would be less sharp there than `least`. `sky`: round the whole galaxy there is nothing but this colour. */
-  lay(ctx: CanvasRenderingContext2D, of: string, w: MapWindow, least: number, sky?: string): boolean {
-    const good = (q: Plate | null): Plate | null => (q?.of === of && q.fine * w.ly >= least * q.w.ly ? q : null), p = good(this.now), near = sky ? null : good(this.round), all = near && covers(near.w, w) ? near : good(this.whole), alone = !!p && covers(p.w, w); if (!p || !(alone || (all && (sky || covers(all.w, w))))) return false;
-    const { width: W, height: H } = w, m = laidIn(p.w, w), [a, b] = m, u = p.w.width / 2, v = p.w.height / 2; ctx.save(); ctx.imageSmoothingQuality = 'low';
+  /** Lays the latest on a canvas, stretched and turned to another window, and round it what is kept of that (the whole galaxy's, where the other does not reach). Not (false) where they do not cover it, or where one of them would be less sharp there than `least` (`round`: what lies round them, than that). `sky`: round the whole galaxy there is nothing but this colour ('': but what is there already). */
+  lay(ctx: CanvasRenderingContext2D, of: string, w: MapWindow, least: number, sky?: string, round = least): boolean {
+    const ends = sky !== undefined, good = (q: Plate | null, so = least): Plate | null => (q?.of === of && q.fine * w.ly >= so * q.w.ly ? q : null), whole = good(this.whole), p = good(this.now) ?? (ends ? whole : null), near = ends ? null : good(this.round, round), all = near && covers(near.w, w) ? near : whole, alone = !!p && covers(p.w, w); if (!p || !(alone || (all && (ends || covers(all.w, w))))) return false;
+    const { width: W, height: H } = w, m = laidIn(p.w, w), [a, b] = m, u = p.w.width / 2, v = p.w.height / 2; if (a === 1 && !b) { m[4] = u + Math.round(m[4] - u); m[5] = v + Math.round(m[5] - v); } ctx.save(); ctx.imageSmoothingQuality = 'low';
     if (!alone && sky) { ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H); }
     if (!alone && all && all !== p) {
       // (only where the latest does not lie: it may let the sheet through)
@@ -57,4 +57,6 @@ export class MapPlates {
     }
     ctx.setTransform(...m); ctx.drawImage(p.on, -u, -v); ctx.restore(); return true;
   }
+  /** (D3074) Where the whole galaxy was in sight there is nothing of it beyond that picture: moved, nearer or turned it is laid as it is, whatever comes in sight round it; there is what lay there already, or (`beyond`) what is kept of what a design draws there, as rough as that is. Not (false) where there is no such picture, or it is less sharp than `least`. */
+  goes(ctx: CanvasRenderingContext2D, of: string, w: MapWindow, least: number, beyond: boolean): boolean { return beyond ? !!this.now && this.now === this.whole && this.lay(ctx, of, w, least, undefined, 0) : this.lay(ctx, of, w, least, ''); }
 }

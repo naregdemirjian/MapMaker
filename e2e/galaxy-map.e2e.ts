@@ -4,7 +4,7 @@
 // lane, a change at a date); systems occupied, disputed and in a sphere of influence, a war between two powers, the borders'
 // controls, borders on their way from date to date (D3053 to D3056); ground by hand, a place kept clear, a treaty line, the
 // grids of sectors and borders by them (D3058 to D3061); its tools (click, double click, right click, box, wheel,
-// drags); its designs, one step of Undo, kept with the map, each a drawing of its own; the 3D as it was to the byte; no Map in
+// drags); its designs, one step of Undo, kept with the map, each a drawing of its own, and how one is set (D3063); the 3D as it was to the byte; no Map in
 // Presentation, nor for a galaxy from before the new look.
 import assert from 'node:assert/strict';
 import { Harness } from './harness.ts';
@@ -24,13 +24,13 @@ try {
   /** Waits until the map is at rest: its borders made, the same picture three times running. */
   const rest = async (most = 90_000): Promise<string> => { const end = Date.now() + most; let was = '', same = 0; for (;;) { const due = await page.evaluate(() => (window as any).__mapmaker.mapMoves().due), now = await canvasHash(); same = now === was && !due ? same + 1 : 0; if (same >= 3) return now; if (Date.now() > end) throw new Error('the map never came to rest'); was = now; await page.waitForTimeout(250); } };
   const see = async (view: string): Promise<void> => { await page.getByTestId('view-button').click(); await page.getByTestId(`view-${view}`).click(); await page.waitForFunction((v) => (window as any).__mapmaker.store.viewNow() === v, view); };
-  /** Star systems on the page that stand clear of every other star and of the edges, the nearest to a share of the canvas first. */
-  const clearOnes = (fx = 0.5, fy = 0.5, far = 14) => page.evaluate(([fx, fy, far]) => {
+  /** Star systems on the page that stand clear of every other star and of the edges, the nearest to a share of the canvas first; `seen`: only those the design shows there. */
+  const clearOnes = (fx = 0.5, fy = 0.5, far = 14, seen = false) => page.evaluate(([fx, fy, far, seen]) => {
     const m = (window as any).__mapmaker, c = document.querySelector('[data-testid=map-canvas]')!.getBoundingClientRect(), on: Array<{ id: number; x: number; y: number }> = [];
     for (let id = 0; id < 1700; id++) { const p = m.starToPage(id); if (p) on.push({ id, x: p[0], y: p[1] }); }
-    return on.filter((a) => a.id >= 1000 && a.x > c.left + 0.12 * c.width && a.x < c.right - 0.12 * c.width && a.y > c.top + 0.12 * c.height && a.y < c.bottom - 0.12 * c.height && on.every((b) => b === a || Math.hypot(a.x - b.x, a.y - b.y) > far))
+    return on.filter((a) => a.id >= 1000 && (!seen || m.starToPage(a.id, true)) && a.x > c.left + 0.12 * c.width && a.x < c.right - 0.12 * c.width && a.y > c.top + 0.12 * c.height && a.y < c.bottom - 0.12 * c.height && on.every((b) => b === a || Math.hypot(a.x - b.x, a.y - b.y) > far))
       .sort((a, b) => Math.hypot(a.x - c.left - fx * c.width, a.y - c.top - fy * c.height) - Math.hypot(b.x - c.left - fx * c.width, b.y - c.top - fy * c.height)).map((a) => a.id);
-  }, [fx, fy, far] as const);
+  }, [fx, fy, far, seen] as const);
   const where = async (id: number): Promise<P> => { const p = await h.hook<P | null>('starToPage', id); assert.ok(p, `star ${id} is on the page`); return p; };
   const clickStar = async (id: number, o = {}): Promise<void> => { const p = await where(id); await page.mouse.click(p[0], p[1], o); };
   const heldBy = (id: number) => st<string | undefined>(`s.engine.systemsAt(s.spaceId, s.time).get(${id})`);
@@ -176,9 +176,9 @@ try {
 
   await h.step('Its pointer: a click chooses, a click on nothing lets go; a double click brings the system to the middle; a right click asks; the wheel nears what is under it; a drag moves, a right drag turns; the map\'s find', async () => {
     if (await st<string>('s.viewNow()') !== 'map') { await see('map'); await rest(); }
-    const c = await h.centre(), [a] = await clearOnes(0.6, 0.6); await clickStar(a); assert.deepEqual(await st('s.selection'), { kind: 'star', id: a });
+    const c = await h.centre(), [a] = await clearOnes(0.6, 0.6, 14, true); await clickStar(a); assert.deepEqual(await st('s.selection'), { kind: 'star', id: a });
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null })); let p = await where(a); await page.mouse.dblclick(p[0], p[1]); await rest(); p = await where(a); assert.ok(Math.hypot(p[0] - c.cx, p[1] - c.cy) < 1.5, `brought to the middle (${p})`);
-    await page.mouse.click(p[0], p[1], { button: 'right' }); await page.getByTestId('space-menu-properties').waitFor(); await page.keyboard.press('Escape'); const [q] = await clearOnes(0.7, 0.4), at = await where(q), zoom = await st<number>('s.camera.zoom');
+    await page.mouse.click(p[0], p[1], { button: 'right' }); await page.getByTestId('space-menu-properties').waitFor(); await page.keyboard.press('Escape'); const [q] = await clearOnes(0.7, 0.4, 14, true), at = await where(q), zoom = await st<number>('s.camera.zoom');
     // (The pointer stands on a whole pixel: what is under it stays, and the system goes as much farther from it as the map grows.)
     const on = at.map(Math.round); await page.mouse.move(on[0], on[1]); for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -120); await rest(); const now = await where(q), by = 2 ** (await st<number>('s.camera.zoom') - zoom); assert.ok(by > 2); assert.ok(now.every((v, i) => Math.abs(v - on[i] - by * (at[i] - on[i])) < 0.5), `what is under the pointer stays (${at} then ${now})`); await h.screenshot('close');
     const drag = async (button: 'left' | 'right', dx: number, dy: number): Promise<void> => { await page.mouse.move(c.cx, c.cy - 150); await page.mouse.down({ button }); await page.mouse.move(c.cx + dx, c.cy - 150 + dy, { steps: 6 }); await page.mouse.up({ button }); };
@@ -196,6 +196,16 @@ try {
     await page.getByTestId('map-design-atlas').click(); await page.waitForFunction(() => document.querySelector('[data-testid=map-design]')?.getAttribute('data-design') === 'atlas'); const atlas = await rest(); assert.notEqual(atlas, luminous); assert.equal(await look(), '{"design":"atlas"}'); await h.screenshot('atlas');
     await page.keyboard.press('Escape'); await page.getByTestId('undo').click(); await page.waitForFunction(() => document.querySelector('[data-testid=map-design]')?.getAttribute('data-design') === 'luminous'); assert.equal(await look(), 'null'); assert.equal(await rest(), luminous); await page.getByTestId('redo').click();
     await h.saved(); await page.reload(); await page.locator('.project-row').first().dblclick(); await page.getByTestId('home-continue').click(); await page.getByTestId('studio-map').click(); await page.waitForFunction(() => [...Array(1700).keys()].some((i) => (window as any).__mapmaker.starToPage(i))); assert.equal(await st<string>('s.viewNow()'), 'map', 'opened as it was left'); assert.equal(await page.getByTestId('map-design').getAttribute('data-design'), 'atlas');
+  });
+
+  await h.step('How a design is set: a control for each thing it does by itself; single systems, none on this chart of the whole galaxy, come in when they are asked for, and only then the pointer finds them; one step of Undo each, kept with the map, and put back it is what it was to the byte', async () => {
+    const kept = () => st<string>('JSON.stringify(JSON.parse(s.world.get("map_space", s.spaceId).settings).space.look.galaxyMap)'), drag = async (key: string, to: number): Promise<void> => { const b = (await page.getByTestId(`map-look-${key}`).boundingBox())!, y = b.y + b.height / 2, x = (k: number): number => b.x + 8 + k * (b.width - 16); await page.mouse.move(x(0.5), y); await page.mouse.down(); for (let i = 1; i <= 5; i++) await page.mouse.move(x(0.5 + ((to - 0.5) * i) / 5), y); await page.mouse.up(); };
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: null, tool: 'select' }); s.setCamera(s.spaceHome()); }); await h.setDate('2160'); const plain = await rest(), free = (await clearOnes(0.6, 0.55)).find((id) => id !== given3D && id !== given2D)!; await clickStar(free); assert.equal(await st('s.selection'), null, 'a system that is not shown is not found by the pointer'); assert.equal(await rest(), plain);
+    await page.getByTestId('map-look-open').click(); await page.getByTestId('map-look-panel').waitFor(); for (const key of ['systems', 'soon', 'names', 'galaxy', 'powers', 'tint', 'grain', 'grains', 'age', 'degrees', 'beside']) assert.equal(await page.getByTestId(`map-look-${key}`).count(), 1, key); assert.equal(await page.getByTestId('map-look-reset').count(), 0);
+    await drag('systems', 1.05); await page.waitForFunction(() => document.querySelector('[data-testid=map-look-reset]')); assert.equal(await kept(), '{"design":"atlas","look":{"atlas":{"systems":1}}}'); assert.equal(await page.getByTestId('map-look-soon').count(), 0, 'nothing to say of those that come in later'); const all = await rest(); assert.notEqual(all, plain); await h.screenshot('look-systems');
+    await page.keyboard.press('Escape'); await page.getByTestId('map-look-panel').waitFor({ state: 'detached' }); await clickStar(free); assert.deepEqual(await st('s.selection'), { kind: 'star', id: free }); await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
+    await page.getByTestId('undo').click(); await page.waitForFunction(() => !(window as any).__mapmaker.store.world.get('map_space', (window as any).__mapmaker.store.spaceId).settings.includes('"look":{"atlas"')); assert.equal(await rest(), plain); await page.getByTestId('redo').click(); assert.equal(await rest(), all);
+    await page.getByTestId('map-look-open').click(); await drag('galaxy', 0.02); const faint = await rest(); assert.notEqual(faint, all); assert.match(await kept(), /^\{"design":"atlas","look":\{"atlas":\{"systems":1,"galaxy":0(\.\d+)?\}\}\}$/); await page.getByTestId('map-look-reset').click(); assert.equal(await rest(), plain); assert.equal(await kept(), '{"design":"atlas"}'); await page.keyboard.press('Escape');
   });
 
   await h.step('All eight, each its own drawing of what is held, at rest whole and near; with the pointer they are one map', async () => {

@@ -23,6 +23,7 @@ import { ringsOf, type MapLane } from '../../space/galaxy-map-draw.ts';
 import { wantMapLayers } from '../../space/galaxy-map-source.ts';
 import { drawsMaps, GalaxyMapView, moreOf } from '../../space/galaxy-map-view.ts';
 import { GalaxyMapBorders } from './GalaxyMapBorders.tsx';
+import { GalaxyMapLook } from './GalaxyMapLook.tsx';
 import { GalaxyMapDesigns } from './GalaxyMapDesigns.tsx';
 import { GroundOver } from './GalaxyMapGround.tsx';
 import { GalaxyMapSectors } from './GalaxyMapSectors.tsx';
@@ -252,7 +253,7 @@ export function SpaceView() {
     // (D3041) The 2D map: its own drawing, the galaxy itself beneath it where its design shows it as it looks.
     const map = design && galaxy && cat ? mapView.current : null;
     const mapFrame = map && map.draw(ctx, view, {
-      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, more: moreOf(look, stands, scene.radius), when: lookOnly ? undefined : time.day + time.ms / 864e5, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly, free: bare || quiet ? undefined : { left: 32, right: 116 },
+      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, more: moreOf(look, stands, scene.radius), when: lookOnly ? undefined : time.day + time.ms / 864e5, design: design!, looks: look?.galaxyMap?.look, all: s.tool === 'systems' || s.tool === 'lanes', selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly, free: bare || quiet ? undefined : { left: 32, right: 116 },
       content: { radius: scene.radius, stars: cat!.stars, arms: scene.armNames ?? [], holdings: stands?.holdings ?? new Map(), stands: stands?.stands, named: stands?.named, hand: stands?.hand, sectors: look?.galaxyMap?.sectors, lanes: mapLanes, title: space?.name ?? '', date: fmt(time) },
     }, volumeOk ? { sky: (look ?? DEFAULT_SKY).background, draw: () => { renderer.current.render(ctx, view, null, { grid: false, dropLines: false, transparent: false, live: true, names: 'none', look, volume: { galaxy: galaxy!, look: appearanceOf(galaxy!.appearance), first: () => firstSight(galaxy!) } }); return !renderer.current.lastVolume?.done; } } : undefined);
     if (map) { const r = renderer.current; r.lastStars = map.painter.lastStars; r.lastNames = map.painter.lastNames; r.lastArms = []; if (!volumeOk) r.lastVolume = null; }
@@ -539,13 +540,13 @@ export function SpaceView() {
   // (space-9, space-29, space-81) The caption: in full in the ☰ and on hover (no seed: the map's number is in its
   // Properties); on the map only what helps at a glance, the date or the rings' spacing.
   // (D3059: with a grid of sectors, how large those are)
-  const grid = design ? look?.galaxyMap?.sectors : undefined, ring = design ? `${(grid?.size ?? ringsOf(design, view.scale, scene.radius)).toLocaleString('en-GB')} light-years` : scene.rings?.[0]?.label ?? '';
+  const grid = design ? look?.galaxyMap?.sectors : undefined, ring = design ? `${(grid?.size ?? ringsOf(design, view.scale, scene.radius)).toLocaleString('en-GB')} light-years` : scene.rings?.[0]?.label ?? '', lines = design?.rings.squares ? 'grid lines' : 'rings';
   const rowMoons = scene.row && settings?.row ? settings.row.moons !== 'none' : false;
-  const note0 = settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, grid ? GRID_SAYS[grid.kind](ring) : `rings every ${ring}`) : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · rings every ${ring}` : scene.own ? `${cat?.stars.length ? `${countWords(cat.stars)} on ${fmt(time)}` : 'Nothing in it yet'} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}` : scene.unit === 'au' ? (scene.row ? `The Sun and the planets${rowMoons ? ' with their large moons' : ''} side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 light-years` : 'Loading the stars…';
+  const note0 = settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, grid ? GRID_SAYS[grid.kind](ring) : `${lines} every ${ring}`) : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · rings every ${ring}` : scene.own ? `${cat?.stars.length ? `${countWords(cat.stars)} on ${fmt(time)}` : 'Nothing in it yet'} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}` : scene.unit === 'au' ? (scene.row ? `The Sun and the planets${rowMoons ? ' with their large moons' : ''} side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 light-years` : 'Loading the stars…';
   // (space-90, D542) On a flat chart the numbers by the names are said once, in the caption's note.
   const chartHeights = chart && !scene.row && scene.unit !== 'au' && (look ?? DEFAULT_SKY).heights !== 'none';
   const note = chartHeights ? `${note0} · ${(look ?? DEFAULT_SKY).heights === 'symbols' ? 'marks by the names: above the plane (filled) or below it' : 'numbers by the names: light-years above (+) or below (−) the plane'}` : note0;
-  const short = !cat ? note : scene.unit === 'au' ? (scene.own && !cat.stars.length ? 'Nothing in it yet' : fmt(time)) : ring ? firstUp(grid ? GRID_SAYS[grid.kind](ring) : `rings every ${ring}`) : note;
+  const short = !cat ? note : scene.unit === 'au' ? (scene.own && !cat.stars.length ? 'Nothing in it yet' : fmt(time)) : ring ? firstUp(grid ? GRID_SAYS[grid.kind](ring) : `${lines} every ${ring}`) : note;
   const noteLine = <div className="scalebar space-note" data-testid="space-note" data-seed={settings?.invented?.seed ?? settings?.galaxy?.seed ?? ''}>{note}</div>;
   const caption = <div className="scalebar space-note" title={note} data-testid="space-caption">{short}</div>;
   const zoom = <div className="hud-buttons">
@@ -602,7 +603,7 @@ export function SpaceView() {
       {bodyDraft && seen?.own && <BodyDragNote sys={seen.own} draft={bodyDraft} time={time} frame={frame} />}
       {/* (space-4) Not on the Timeline's small map: adding is Map Studio's and History's. */}
       {!bare && calm.adds && !calm.lookOnly && scene.own && space && <div className="on-map plan-away"><OwnBar spaceId={space.id} /></div>}
-      {!bare && !quiet && calm.remakes && design && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}><GalaxyMapDesigns spaceId={space.id} /><GalaxyMapBorders spaceId={space.id} /><GalaxyMapSectors spaceId={space.id} /></div>}
+      {!bare && !quiet && calm.remakes && design && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}><GalaxyMapDesigns spaceId={space.id} /><GalaxyMapLook spaceId={space.id} /><GalaxyMapBorders spaceId={space.id} /><GalaxyMapSectors spaceId={space.id} /></div>}
       {!bare && !quiet && calm.remakes && !design && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}>
         <GalaxyButtons spaceId={space.id} galaxy={galaxy} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume() && !finalElsewhere} open={renderPanel} setOpen={setRenderPanel}
             start={(scale, samples) => {
