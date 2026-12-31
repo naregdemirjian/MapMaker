@@ -5,7 +5,7 @@ import { T, faceCells, faceOf, faceAB, colOf, rowOf, dirOf, cellMetres, tileAt }
 import { reliefAt, groundAt, coverAt, rasterAt, spreadColours, climateAtSea, reliefLevel, patternAdd, finerOn, reliefCellMetres, type ReliefMap, type CoverPicture } from './relief-map.ts';
 import { finerRuleOver, gridAdd } from './finer.ts';
 import { CLOSEST, type ReliefTileId } from './relief.ts';
-import type { DetailGrid } from '../../terrain/detail.ts';
+import { BUNDLED_M, type DetailGrid } from '../../terrain/detail.ts';
 
 /**
  * A close-up as the map reads it: at `level`, each tile's heights (T × T, blended at its joins) by face/x/y; once
@@ -129,10 +129,23 @@ function* closeUpSteps(c: CloseTiles, m: ReliefMap, r: Bounds, key: string, maxC
  * The close-up level for a view of `mpp` metres a pixel over a relief: the coarsest level no more than twice as coarse
  * as a pixel (at most about 150 m, level 8); null where the relief itself is that fine.
  */
-export function closeLevelFor(m: ReliefMap, mpp: number): number | null {
+export function closeLevelFor(m: ReliefMap, mpp: number, dpr = 1): number | null {
+  if (m.land) return realLevelFor(m.radiusKm, mpp / dpr);
   if (cellMetres(reliefLevel(m), m.radiusKm) <= 2 * mpp) return null;
   for (let L = reliefLevel(m) + 1; L <= CLOSEST; L++) if (cellMetres(L, m.radiusKm) <= 2 * mpp) return L;
   return CLOSEST;
+}
+
+/** The finest level land built from the real Earth is laid at: cells of some 27 m, as fine as the Earth's finest tiles in the middle latitudes. */
+const REAL_FINEST = 10.5;
+/**
+ * (Map Studio, D4040) The level for land built from the real Earth, laid from the Earth map's own tiles: by half levels, the
+ * coarsest whose cells are no wider than about one of the screen's pixels (`mpp`: metres to one of those), so that it is
+ * as sharp as the Earth map; null from as far as the Earth map shows its shipped heights.
+ */
+export function realLevelFor(radiusKm: number, mpp: number): number | null {
+  if (!(mpp <= BUNDLED_M)) return null;
+  return Math.min(REAL_FINEST, Math.ceil(2 * Math.log2(cellMetres(0, radiusKm) / (1.1 * mpp))) / 2);
 }
 
 /** The tiles at `level` over a region (read every half tile across it). */

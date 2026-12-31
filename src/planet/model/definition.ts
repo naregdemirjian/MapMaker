@@ -252,7 +252,14 @@ export interface PlanetDefinition {
   life: LifeSpec;
   /** How finely and how much of its history is simulated: the last `spanMyr` million years (default 500). */
   simulation: { quality: 'preview' | 'standard' | 'high'; spanMyr?: number };
+  /**
+   * (Map Studio, D4040) Its land today built from pieces of the real Earth, chosen to fit the land its history made:
+   * only where it was asked for. None: its own land, as ever. (The planet itself, its history and its climate are the same.)
+   */
+  land?: LandFrom;
 }
+/** (D4040) How a planet's land is built from the real Earth: how closely its own outline is followed (1: as planned; more: closer). */
+export interface LandFrom { from: 'earth'; outline?: number }
 
 /** The limits of every number (and whether it is whole). */
 const LIMITS = {
@@ -580,6 +587,8 @@ export function definitionOf(raw: unknown): PlanetDefinition | null {
     delete out.history.climate;
     out.simulation.quality = 'preview';
   }
+  // (Map Studio, D4040) Its land built from the real Earth, where it was asked for.
+  if (out.engine === 2 && isObj(raw.land) && raw.land.from === 'earth') { const o = num(raw.land.outline); out.land = { from: 'earth', ...(o !== undefined && o !== 1 ? { outline: Math.min(8, Math.max(0.25, o)) } : {}) }; }
   out.history.ageGyr = fit(out.history.ageGyr, 'history.ageGyr');
   out.star.stars = out.star.stars.map((s) => ({ ...s, massSun: fit(s.massSun, 'star.massSun') }));
   if (out.star.arrangement === 'single') out.star.stars = out.star.stars.slice(0, 1);

@@ -194,9 +194,15 @@ export function planetOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kin
 export function terrainLook(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): TerrainLook | null {
   const source = space && terrainSourceOf(space), look = source ? terrainLookOf(worldSettings(space).terrain) : null;
   // (D359) The richer relief is the Earth's alone: no planet is drawn with it, whatever its settings say.
-  if (look?.rich && source !== 'earth') delete look.rich;
+  // (Map Studio, D4040: but one whose land is built from pieces of the real Earth: that is the Earth's land.)
+  if (look?.rich && !drawnRich(space)) delete look.rich;
   return look;
 }
+
+/** (Map Studio, D4040) Whether a map's planet has its land built from pieces of the real Earth. */
+export const hasRealLand = (space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): boolean => !!simOf(space)?.land;
+/** (D359; Map Studio, D4040) Whether a map's land can be drawn with the richer relief: the Earth's, and land built from it. */
+export const drawnRich = (space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): boolean => terrainSourceOf(space) === 'earth' || hasRealLand(space);
 
 /** A world's sea level over time (D96): its points, checked and in time order (none on worlds without terrain). */
 export function seaLevelPoints(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): SeaLevelPoint[] {

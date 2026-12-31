@@ -35,7 +35,8 @@ export interface Foundation {
  * as it was made whatever the engine becomes.
  */
 export function foundationKey(def: PlanetDefinition, params: StageParams): string {
-  const { name: _n, preset: _p, ...rest } = def;
+  // (Map Studio, D4040: nor where its land today is built from the real Earth: that is laid over the planet, not in it.)
+  const { name: _n, preset: _p, land: _l, ...rest } = def;
   return keyOf({ foundation: FOUNDATION_FORMAT, definition: rest, level: params.level, durationMyr: params.durationMyr ?? null, frameEveryMyr: params.frameEveryMyr ?? null });
 }
 

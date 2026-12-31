@@ -1,0 +1,106 @@
+// Land from the real Earth in the interface (Map Studio, D4040): a planet's land built from pieces of the real Earth where
+// it was asked for, and its close-ups laid from the same pieces, both in a worker of their own (planet/real-land/worker.ts,
+// built to land-worker.js). The planet's own land stays as it is, kept apart: this is laid over it, and can be taken off.
+import { reliefArray, type ReliefMap } from '../planet/detail/relief-map.ts';
+import type { FromLand, ToLand } from '../planet/real-land/worker.ts';
+import type { BuiltLand } from '../planet/real-land/maker.ts';
+import type { LandFrom, PlanetDefinition } from '../planet/model/definition.ts';
+import type { DetailGrid } from '../terrain/detail.ts';
+
+/** The building's own version: a change to how pieces are chosen or laid gives a new key; what is kept with a project stays as it was made. */
+export const REAL_LAND_VERSION = 1;
+/** About how long a planet's building takes on a computer of four cores (s). */
+export const REAL_LAND_SECONDS = 240;
+/** What a planet's land built from the real Earth is kept under, beside its foundation (its own land's key has nothing of this). */
+export const landKeyPart = (land: LandFrom) => ({ realLand: REAL_LAND_VERSION, ...land });
+/** The planet with its own land: the same but for the choice. */
+export function ownLandOf(def: PlanetDefinition): PlanetDefinition {
+  if (!def.land) return def;
+  const { land: _l, ...own } = def;
+  return own;
+}
+
+const gone = () => new DOMException('Cancelled', 'AbortError');
+const start = () => new Worker(new URL('land-worker.js', document.baseURI), { type: 'module' });
+
+/** How the last building went (s), and the real places chosen, to read by the pictures' script (as window.__mapmaker is). */
+const tellBuilt = (b: Pick<BuiltLand, 'chosen' | 'seconds'> & { all: number }) => { (window as { __mapmakerRealLand?: typeof b }).__mapmakerRealLand = b; };
+
+/** Builds a planet's land from the real Earth, from its own (`own`, its relief with its whole picture): minutes, in a worker of its own. */
+export function buildRealLand(def: PlanetDefinition, own: ReliefMap, opts: { onProgress?: (share: number) => void; signal?: AbortSignal } = {}): Promise<ReliefMap> {
+  return new Promise((resolve, reject) => {
+    if (opts.signal?.aborted) { reject(gone()); return; }
+    const t0 = performance.now(), worker = start();
+    const end = () => { worker.terminate(); opts.signal?.removeEventListener('abort', stop); };
+    const stop = () => { end(); reject(gone()); };
+    opts.signal?.addEventListener('abort', stop);
+    worker.onerror = (e) => { end(); reject(new Error(e.message || 'The land could not be built.')); };
+    worker.onmessage = (e: MessageEvent<FromLand>) => {
+      const m = e.data;
+      if (m.type === 'progress') { opts.onProgress?.(m.share); return; }
+      end();
+      if (m.type !== 'built') { reject(new Error(m.type === 'failed' ? m.message : 'The land could not be built.')); return; }
+      const b = m.built, data = reliefArray(Int16Array, b.data.length);
+      data.set(b.data);
+      tellBuilt({ chosen: b.chosen, seconds: b.seconds, all: (performance.now() - t0) / 1000 });
+      resolve({ radiusKm: b.radiusKm, N: b.N, data, base: b.base, land: b.recipe });
+    };
+    const g = own.base!;
+    worker.postMessage({ type: 'build', id: 1, planet: { radiusKm: own.radiusKm, N: own.N, data: own.data, base: { width: g.width, height: g.height, step: g.step, data: g.data } }, seed: def.seed, ...(def.land?.outline !== undefined ? { outline: def.land.outline } : {}) } satisfies ToLand);
+  });
+}
+
+// ---- Close-ups ----
+
+type Bounds = { west: number; south: number; east: number; north: number };
+interface Job { done: (m: { grid: DetailGrid; holes: boolean } | undefined) => void; failed: (e: Error) => void; share: (f: number) => void }
+let closer: Worker | null = null, next = 1;
+const jobs = new Map<number, Job>(), given: string[] = [];
+/** Close-ups made with some of the Earth's tiles not to be had, and since when: made again after a minute. */
+const holed = new WeakMap<DetailGrid, number>();
+/** Whether a close-up lacked tiles and is worth making again. */
+export const holedLongAgo = (g: DetailGrid): boolean => { const at = holed.get(g); return at !== undefined && performance.now() - at > 60_000; };
+function worker(): Worker {
+  if (closer) return closer;
+  const w = start();
+  w.onmessage = (e: MessageEvent<FromLand>) => {
+    const m = e.data, j = jobs.get(m.id);
+    if (!j) return;
+    if (m.type === 'progress') { j.share(m.share); return; }
+    jobs.delete(m.id);
+    if (m.type === 'laid') j.done(m.made); else j.failed(new Error(m.type === 'failed' ? m.message : 'No close-up was laid.'));
+  };
+  w.onerror = () => { closer = null; given.length = 0; w.terminate(); for (const j of jobs.values()) j.failed(new Error('No close-up could be laid.')); jobs.clear(); };
+  return (closer = w);
+}
+/** One close-up laid from a planet's pieces (`key`: the planet's close-ups'), once the Earth's tiles are in; rejects with AbortError when given up. */
+function lay(key: string, m: ReliefMap, region: Bounds, level: number, maxCells: number, prio: number, share: (f: number) => void, stop?: AbortSignal): Promise<DetailGrid> {
+  return new Promise((resolve, reject) => {
+    if (stop?.aborted) { reject(gone()); return; }
+    const w = worker(), id = next++;
+    if (!given.includes(key)) {
+      w.postMessage({ type: 'land', key, recipe: m.land!, N: m.N, data: m.data } satisfies ToLand);
+      given.push(key);
+      while (given.length > 2) given.shift();
+    }
+    const drop = () => { if (jobs.delete(id)) { w.postMessage({ type: 'drop', id } satisfies ToLand); reject(gone()); } };
+    stop?.addEventListener('abort', drop);
+    const end = () => stop?.removeEventListener('abort', drop);
+    jobs.set(id, {
+      share,
+      done: (made) => { end(); if (!made) { reject(gone()); return; } if (made.holes) holed.set(made.grid, performance.now()); resolve(made.grid); },
+      failed: (e) => { end(); reject(e); },
+    });
+    w.postMessage({ type: 'close', id, key, ask: { region, level, maxCells, prio, slice: 40 } } satisfies ToLand);
+  });
+}
+
+/**
+ * A view's close-up on land built from the real Earth, and with it those of `rooms` (coarser, more around it: the
+ * coarsest first, soon there), each handed to `onRoom` as it is laid.
+ */
+export async function realCloseGrid(key: string, m: ReliefMap, region: Bounds, level: number, maxCells: number, onProgress: (share: number) => void, rooms: ReadonlyArray<{ level: number; region: Bounds }> = [], onRoom: (g: DetailGrid) => void = () => undefined, stop?: AbortSignal): Promise<DetailGrid> {
+  const order = [...rooms].sort((a, b) => a.level - b.level), others: Array<Promise<unknown>> = [];
+  order.forEach((r, i) => { others.push(lay(key, m, r.region, r.level, maxCells, i === 0 ? 0 : 2e4 + 1e4 * i, () => undefined, stop).then(onRoom, () => undefined)); });
+  return lay(key, m, region, level, maxCells, 1e4, onProgress, stop);
+}

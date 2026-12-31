@@ -1,0 +1,101 @@
+// Land from the real Earth, step 1 (Map Studio, D4040): a planet's land in the app itself, its own and the one built from
+// the real Earth, photographed at the user's map size in the plain terrain view; and the Earth map beside it. Copy it to
+// e2e/_real-land.e2e.ts (never committed there) and run it from the repository's folder, after a build:
+//   KEEP=<scratch>/kept/p11 OUT=<scratch>/shots TILES=<scratch>/tiles LAND=own,real VIEWS='[["world",0,0,0]]' \
+//     MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1 node --disable-warning=ExperimentalWarning e2e/_real-land.e2e.ts
+// KEEP: a kept project's folder (planet-close.e2e.ts makes one: a planet with its land in detail). With SAVE=1 what is
+// built is kept back into it, so that later runs open it at once. TILES: a folder the Earth's tiles are kept in from run to run.
+// LAND: own (the planet's own), real (built from the real Earth), earth (the Earth map). OUTLINE=2: its own outline followed
+// closer. AGAIN=1: every view once more afterwards (how long a view seen before takes). RECIPE=<file>: the real places used.
+import { writeFileSync, mkdirSync, existsSync, cpSync, rmSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import { Harness } from './harness.ts';
+
+const h = new Harness(`realland${process.env.PORT ?? ''}`, Number(process.env.PORT ?? 4481));
+const OUT = process.env.OUT ?? join(h.out, 'shots'), KEEP = process.env.KEEP!, LANDS = (process.env.LAND ?? 'own,real').split(',');
+const VIEWS: Array<[string, number, number, number]> = JSON.parse(process.env.VIEWS ?? '[["world",0,0,0]]');
+const OUTLINE = process.env.OUTLINE ? Number(process.env.OUTLINE) : undefined, PALETTE = process.env.PALETTE ?? 'natural';
+mkdirSync(OUT, { recursive: true });
+if (!KEEP || !existsSync(KEEP)) throw new Error('KEEP: the folder of a kept project');
+cpSync(KEEP, h.projects, { recursive: true });
+if (process.env.TILES) { mkdirSync(process.env.TILES, { recursive: true }); rmSync(join(h.projects, '.terrain-tiles'), { recursive: true, force: true }); symlinkSync(process.env.TILES, join(h.projects, '.terrain-tiles')); }
+
+try {
+  await h.open();
+  const { page } = h;
+  page.on('pageerror', (e) => console.log('  [pageerror]', String(e.stack ?? e).slice(0, 600)));
+  page.on('console', (m) => { if (m.type() === 'error') console.log('  [console]', m.text().slice(0, 300)); });
+  const note = () => page.evaluate(() => document.querySelector('[data-testid=relief-note]')?.textContent ?? '');
+  await h.step('The kept project opened', async () => {
+    await page.locator('.project-row').first().dblclick();
+    await page.getByTestId('studio-history').click();
+    await page.getByTestId('map-canvas').waitFor();
+    await page.evaluate(() => {
+      const s = (window as any).__mapmaker.store, sp = s.world.all('map_space').find((m: any) => String(m.name).startsWith('Planet'));
+      s.set({ spaceId: sp.id, layerId: s.world.all('layer').find((l: any) => l.space_id === sp.id)?.id ?? '', selection: null });
+    });
+    await page.waitForFunction(() => (document.querySelector('[data-testid=relief-note]')?.textContent ?? '').startsWith('Today\'s land'), undefined, { timeout: 600_000 });
+    for (let k = 0; k < 4; k++) {
+      const c = (await page.getByTestId('map-canvas').boundingBox())!, vp = page.viewportSize()!;
+      if (Math.round(c.width) === 1916 && Math.round(c.height) === 1118) break;
+      await page.setViewportSize({ width: vp.width + 1916 - Math.round(c.width), height: vp.height + 1118 - Math.round(c.height) });
+      await page.waitForTimeout(500);
+    }
+    const c = (await page.getByTestId('map-canvas').boundingBox())!;
+    console.log(`  canvas ${Math.round(c.width)} x ${Math.round(c.height)}; ${await note()}`);
+  });
+  const canvas = page.getByTestId('map-canvas');
+  // At rest: what the terrain was drawn with stands still, and no close-up is being made, for four looks 0.6 s apart.
+  const rest = async (): Promise<number> => {
+    const t0 = Date.now();
+    let last = '', still = 0, rested = t0;
+    for (let t = 0; t < 1200 && still < 4; t++) {
+      await page.waitForTimeout(600);
+      const now = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.stringify(s.renderer.lastTerrain) + (document.querySelector('[data-testid=closeup-making],[data-testid=terrain-loading]') ? Math.random() : ''); });
+      if (now === last) still++; else { still = 0; last = now; rested = Date.now(); }
+    }
+    return (rested - t0) / 1000;
+  };
+  for (const land of LANDS) {
+    await h.step(`The land: ${land}`, async () => {
+      if (land === 'earth') await page.evaluate(() => {
+        const s = (window as any).__mapmaker.store, sp = s.world.all('map_space').find((m: any) => !String(m.name).startsWith('Planet'));
+        s.openMap(sp.id); s.setFlatView(sp.id, 'terrain');
+      });
+      else {
+        await page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.all('map_space').find((m: any) => String(m.name).startsWith('Planet')); s.openMap(sp.id); s.setFlatView(sp.id, 'terrain'); });
+        const on = await page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId); return !!JSON.parse(sp.settings).sim?.definition?.land; });
+        if (land === 'real') {
+          const t0 = Date.now();
+          if (OUTLINE !== undefined) await page.evaluate((outline) => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), { land: _l, ...def } = JSON.parse(sp.settings).sim.definition; if (JSON.parse(sp.settings).sim.definition.land) s.showOwnLand(); s.buildRealLand({ ...def, land: { from: 'earth', outline } }); }, OUTLINE);
+          else if (!on) await page.getByTestId('real-land-on').click();
+          let said = 0;
+          while (!(await note()).startsWith('Today\'s land from the real Earth')) { await page.waitForTimeout(1000); if (Date.now() - said > 30_000) { said = Date.now(); console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${(await note()).slice(0, 160)}`); } if (Date.now() - t0 > 1_800_000) throw new Error('Not built in half an hour'); }
+          console.log(`  the land from the real Earth shown after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+          const built = await page.evaluate(() => (window as any).__mapmakerRealLand ?? null);
+          if (built) { console.log(`  in the worker: ${JSON.stringify(built.seconds)}, in all ${built.all.toFixed(0)} s, ${built.chosen.length} pieces`); if (process.env.RECIPE) writeFileSync(process.env.RECIPE, JSON.stringify(built.chosen)); }
+        } else if (on) { await page.getByTestId('real-land-off').click(); await page.waitForFunction(() => (document.querySelector('[data-testid=relief-note]')?.textContent ?? '').startsWith('Today\'s land in detail'), undefined, { timeout: 600_000 }); }
+      }
+      await page.evaluate((palette) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, { palette, colours: true, relief: true })); }, PALETTE);
+      await page.waitForTimeout(1500);
+    });
+    await h.step(`Its views: ${land}`, async () => {
+      for (let round = 0; round < (process.env.AGAIN ? 2 : 1); round++) for (const [name, lon, lat, zoom] of VIEWS) {
+        await page.evaluate(([lon, lat, zoom]) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lon, lat, zoom, rotation: 0 }); }, [lon, lat, zoom]);
+        const took = await rest();
+        await page.waitForTimeout(500);
+        if (!round) await canvas.screenshot({ path: join(OUT, `${land}-${name}.png`) });
+        const drawn = await page.evaluate(() => { const t = (window as any).__mapmaker.store.renderer.lastTerrain; return t ? { detail: String(t.detail ?? '').slice(0, 120), nest: String(t.nest ?? '').slice(0, 200) } : null; });
+        console.log(`  ${land}-${name}: at rest after ${took.toFixed(1)} s${round ? ' (seen before)' : ''}  ${JSON.stringify(drawn)}`);
+      }
+    });
+  }
+  if (process.env.SAVE) await h.step('Kept', async () => {
+    await h.saved();
+    await page.waitForTimeout(6000);
+    for (const f of ['Planet.mapmaker']) { rmSync(join(KEEP, f), { recursive: true, force: true }); cpSync(join(h.projects, f), join(KEEP, f), { recursive: true }); }
+  });
+  await h.finish();
+} catch (e) {
+  await h.finish(e);
+}

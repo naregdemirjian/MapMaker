@@ -5,7 +5,7 @@
 // keeps is what its shots and exports show (set in Presentation, or in Look…), and the first view here.
 // Only data and pure functions here; the store holds the choices (store.ts).
 import type { MapSpaceRow } from '../world-model/schema.ts';
-import { terrainSourceOf, terrainLook, shown, spaceSettingsOf, type SpaceSettings } from '../world-model/world-settings.ts';
+import { terrainSourceOf, terrainLook, drawnRich, shown, spaceSettingsOf, type SpaceSettings } from '../world-model/world-settings.ts';
 import { DEFAULT_TERRAIN_LOOK, terrainLookOf, type TerrainLook } from '../terrain/look.ts';
 import { flatOf } from '../domain/flat.ts';
 import { DEFAULT_SKY } from '../space/sky-look.ts';
@@ -50,7 +50,7 @@ export function flatViewOf(space: Space | null | undefined, kept: KeptView | und
 export function viewLook(space: Space | null | undefined): TerrainLook | null {
   const source = space ? terrainSourceOf(space) : null;
   if (!source) return null;
-  return terrainLook(space) ?? terrainLookOf({ ...DEFAULT_TERRAIN_LOOK, ...(source === 'earth' ? { rich: true } : {}) });
+  return terrainLook(space) ?? terrainLookOf({ ...DEFAULT_TERRAIN_LOOK, ...(drawnRich(space) ? { rich: true } : {}) });
 }
 
 /** What the globe shows of a map: the Earth, the map's own invented planet, one of the solar system's planets, or (D1170) a solar system of the user's own with all its worlds (null: nothing). */

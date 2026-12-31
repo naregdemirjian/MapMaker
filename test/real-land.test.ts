@@ -1,0 +1,230 @@
+// Land from the real Earth (Map Studio, D4040): a planet's land built from real pieces of the Earth. The way between the
+// planet and the Earth, laying the same land at any fineness, choosing the pieces, the file they are kept in, close-ups
+// laid from the Earth map's tiles, and the choice itself: off unless asked for, and everything as it was once taken back.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { deflateSync, inflateSync } from 'node:zlib';
+import { decodeTerrain, type ElevationGrid } from '../src/terrain/grid.ts';
+import { frameAt, fromPlane, kmBetween, laid, earthOf, toPlane, EARTH_KM, FACTOR_N, OWN_N, REACH_KM, type Piece } from '../src/planet/real-land/pieces.ts';
+import { finder, gridRaster, layHeights, lonLatCells, type EarthRaster, type Recipe } from '../src/planet/real-land/lay.ts';
+import { packRecipe, unpackRecipe } from '../src/planet/real-land/kept.ts';
+import { choosePieces, libraryOf } from '../src/planet/real-land/choose.ts';
+import { shapeOfGrid } from '../src/planet/real-land/describe.ts';
+import { layClose } from '../src/planet/real-land/maker.ts';
+import { cheapestCut } from '../src/planet/real-land/cut.ts';
+import { LANDMARKS, OUTLINES } from '../src/planet/real-land/famous.ts';
+import { dirOf, lonLatOf, faceCells } from '../src/planet/detail/cube.ts';
+import { RELIEF } from '../src/planet/detail/relief.ts';
+import { closeLevelFor } from '../src/planet/detail/closeup-map.ts';
+import { encodeRelief, decodeRelief, type ReliefMap } from '../src/planet/detail/relief-map.ts';
+import { setTileDecoder } from '../src/terrain/detail-maker.ts';
+import { tileLonLat, TILE } from '../src/terrain/detail.ts';
+import { definitionOf, newDefinition } from '../src/planet/model/definition.ts';
+import { foundationKey } from '../src/planet/foundation.ts';
+import { World } from '../src/world-model/world.ts';
+import { seedProject, createSimPlanet, setRealLand, setWorldTerrain, createWorld } from '../src/domain/commands.ts';
+import { terrainLook, simOf } from '../src/world-model/world-settings.ts';
+
+/** A piece all of whose disc is its own, with factors of 1. */
+const pieceOf = (over: Partial<Piece>): Piece => {
+  const own = new Uint8Array(OWN_N * OWN_N), h = (OWN_N - 1) / 2;
+  for (let j = 0; j < OWN_N; j++) for (let i = 0; i < OWN_N; i++) if (Math.hypot(i - h, j - h) * 10 <= REACH_KM) own[j * OWN_N + i] = 255;
+  return { at: [0, 0], from: [0, 0], turn: 0, mirror: false, own, land: new Float32Array(FACTOR_N * FACTOR_N).fill(1), sea: new Float32Array(FACTOR_N * FACTOR_N).fill(1), ...over };
+};
+/** Heights that are a smooth function of the place on the Earth, some 100 km from crest to crest. */
+const heightAt = (p: ArrayLike<number>) => 900 + 700 * Math.sin(55 * p[0] + 21 * p[2]) + 150 * Math.cos(60 * p[1]);
+const field = (W: number, H: number): ElevationGrid => {
+  const data = new Int16Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) data[j * W + i] = Math.round(heightAt(dirOf(-180 + ((i + 0.5) * 360) / W, 90 - ((j + 0.5) * 180) / H)));
+  return { width: W, height: H, step: 1, data };
+};
+
+test('the way from the planet to the Earth keeps distances, turns and mirrors about a piece\'s middle, over a pole and the date line too', () => {
+  for (const at of [[20, 30], [179.5, -10], [0, 89], [-77, -88]] as Array<[number, number]>) {
+    const f = frameAt(...at), out = new Float64Array(3), back = new Float64Array(2);
+    for (const [x, y] of [[0, 0], [300, -450], [-640, 20]]) {
+      fromPlane(f, 6371, x, y, out);
+      toPlane(f, 6371, out[0], out[1], out[2], back);
+      assert.ok(Math.hypot(back[0] - x, back[1] - y) < 1e-6);
+      assert.ok(Math.abs(kmBetween(at, lonLatOf(out), 6371) - Math.hypot(x, y)) < 1e-3);
+    }
+    for (const mirror of [false, true]) {
+      const l = laid(pieceOf({ at, from: [100, 47], turn: 1.1, mirror }), 6371), e = new Float64Array(3);
+      earthOf(l, 0, 0, e);
+      const [lon, lat] = lonLatOf(e);
+      assert.ok(kmBetween([lon, lat], [100, 47], EARTH_KM) < 1e-3, 'its middle is the real place\'s');
+      earthOf(l, 500, 0, e);
+      assert.ok(Math.abs(kmBetween(lonLatOf(e), [100, 47], EARTH_KM) - 500) < 1e-3);
+    }
+  }
+});
+
+test('laid at any fineness it is the same land: a real place\'s heights, turned and mirrored, at the planet\'s place', () => {
+  const raster = gridRaster(field(2880, 1440)), recipe: Recipe = { radiusKm: 6371, pieces: [pieceOf({ at: [30, 40], from: [-100, 35], turn: 0.7, mirror: true })] }, find = finder(recipe), l = find.laid[0];
+  const p = new Float64Array(2), e = new Float64Array(3);
+  for (const [w, d] of [[40, 0.1], [40, 0.01], [40, 0.0005]] as const) {
+    const cells = lonLatCells(31, 41, d, d, w, w, 6371), out = new Float32Array(w * w), dir = [0, 0, 0] as [number, number, number];
+    layHeights(find, cells, raster, out);
+    let worst = 0;
+    for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+      cells.dir(i, j, dir); toPlane(l.at, 6371, dir[0], dir[1], dir[2], p); earthOf(l, p[0], p[1], e);
+      worst = Math.max(worst, Math.abs(out[j * w + i] - heightAt(e)));
+    }
+    assert.ok(worst < 25, `cells of ${d}°: within ${worst.toFixed(1)} m of 1,700 m from trough to crest`);
+  }
+  // Where no piece lies the planet's own ground stays; without one it is told as empty.
+  const far = lonLatCells(-90, 0, 0.1, 0.1, 4, 4, 6371), out = new Float32Array(16);
+  layHeights(find, far, raster, out, { own: () => -3210 });
+  assert.ok(out.every((v) => v === -3210));
+  layHeights(find, far, raster, out);
+  assert.ok(out.every((v) => Number.isNaN(v)));
+});
+
+test('the cheapest cut goes round what is dear, and keeps to what must be each side\'s', () => {
+  // 20 × 20: the left column must be old, the right one new; dear everywhere but along two columns that step aside half way.
+  const n = 20, must = new Uint8Array(n * n), cost = new Float32Array(n * n).fill(10), gap = (j: number) => (j < 10 ? 8 : 9);
+  for (let j = 0; j < n; j++) { must[j * n] = 2; must[j * n + n - 1] = 1; cost[j * n + gap(j)] = cost[j * n + gap(j) + 1] = 0.01; }
+  const { mine } = cheapestCut(n, must, cost);
+  for (let j = 0; j < n; j++) { assert.equal(mine[j * n], 0); assert.equal(mine[j * n + n - 1], 1); const at = Array.from({ length: n }, (_, i) => mine[j * n + i]).indexOf(1); assert.equal(at, gap(j) + 1, `row ${j}`); }
+});
+
+const kept: Recipe = { radiusKm: 6000, pieces: [pieceOf({ at: [1.5, -2.25], from: [100.125, 47], turn: 2.5, mirror: true }), pieceOf({ at: [170, 80], land: Float32Array.from({ length: FACTOR_N * FACTOR_N }, (_, k) => 0.6 + (0.9 * k) / (FACTOR_N * FACTOR_N)), sea: Float32Array.from({ length: FACTOR_N * FACTOR_N }, (_, k) => 2 - (1.5 * (k % 41)) / 41) })] };
+const same = (a: Recipe, b: Recipe) => {
+  assert.equal(a.radiusKm, b.radiusKm); assert.equal(a.pieces.length, b.pieces.length);
+  a.pieces.forEach((p, i) => { const q = b.pieces[i]; assert.deepEqual([p.at, p.from, p.turn, p.mirror], [q.at, q.from, q.turn, q.mirror]); assert.deepEqual(p.own, q.own); for (const k of ['land', 'sea'] as const) p[k].forEach((v, j) => assert.ok(Math.abs(v - q[k][j]) < 1e-4)); });
+};
+test('the pieces are kept with the planet\'s relief, and read back the same; a relief without them is written as ever', async () => {
+  same(unpackRecipe(packRecipe(kept)), kept);
+  const N = 32, m: ReliefMap = { radiusKm: 6000, N, data: Int16Array.from({ length: 6 * N * N }, (_, k) => (k % 700) - 300), base: { width: 16, height: 8, step: 1, data: new Int16Array(128).fill(5) } };
+  const zip = (b: Uint8Array) => new Uint8Array(deflateSync(b)), un = (b: Uint8Array) => new Uint8Array(inflateSync(b));
+  const back = (await decodeRelief(await encodeRelief({ ...m, land: kept }, zip), un))!;
+  same(back.land!, kept);
+  assert.deepEqual(back.data, m.data); assert.deepEqual(back.base!.data, m.base!.data);
+  const plain = await encodeRelief(m, zip), head = JSON.parse(new TextDecoder().decode(plain.subarray(8, 8 + new DataView(plain.buffer).getUint32(4, true))));
+  assert.deepEqual(Object.keys(head), ['radiusKm', 'N', 'noSea', 'version', 'base', 'faces']);
+  assert.equal((await decodeRelief(plain, un))!.land, undefined);
+  // With the heights its water is worked out from as well (High's).
+  const both = (await decodeRelief(await encodeRelief({ ...m, waterBase: m.data.map((v) => v + 1), land: kept }, zip), un))!;
+  assert.deepEqual(both.waterBase, m.data.map((v) => v + 1)); same(both.land!, kept);
+});
+
+test('real pieces chosen for a small planet of its own: each fits, none twice near itself, none known at a glance, none left out', async () => {
+  const whole = await decodeTerrain(new Uint8Array(readFileSync(new URL('../data/terrain/earth-4096.bin', import.meta.url))), (z) => new Uint8Array(inflateSync(z)));
+  // (The shipped Earth at a quarter of its fineness: enough to try the choosing, in a tenth of the time.)
+  const earth: ElevationGrid = { width: 1024, height: 512, step: whole.step, data: new Int16Array(1024 * 512) };
+  for (let j = 0; j < 512; j++) for (let i = 0; i < 1024; i++) { let s = 0; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) s += whole.data[(4 * j + b) * 4096 + 4 * i + a]; earth.data[j * 1024 + i] = Math.round(s / 16); }
+  // One round land of some 1,200 km with a range in its middle, in a deep sea.
+  const km = (lon: number, lat: number) => kmBetween([lon, lat], [40, 10], 6371), H = (d: number) => (d < 1200 ? 200 + 2200 * Math.exp(-((d / 300) ** 2)) : d < 1500 ? -((d - 1200) / 300) * 4000 : -4000);
+  const planet: ElevationGrid = { width: 1024, height: 512, step: 1, data: new Int16Array(1024 * 512) };
+  for (let j = 0; j < 512; j++) for (let i = 0; i < 1024; i++) planet.data[j * 1024 + i] = Math.round(H(km(-180 + ((i + 0.5) * 360) / 1024, 90 - ((j + 0.5) * 180) / 512)));
+  const raster = gridRaster(earth), es = shapeOfGrid(earth, EARTH_KM), lib = libraryOf(es, raster, 400), ps = shapeOfGrid(planet, 6371), own = (p: ArrayLike<number>) => H(km(...lonLatOf(p))), out = (lon: number, lat: number) => lat > 45;
+  const make = (seed: number, only?: (lon: number, lat: number) => boolean) => choosePieces(ps, own, es, raster, lib, { seed, without: out, only });
+  const a = await make(3);
+  assert.ok(a.recipe.pieces.length >= 6 && a.recipe.pieces.length <= 24, `${a.recipe.pieces.length} pieces`);
+  a.recipe.pieces.forEach((p, i) => {
+    assert.ok(p.from[1] <= 45, 'none from what was left out');
+    for (const q of a.recipe.pieces.slice(0, i)) assert.ok(kmBetween(p.from, q.from, EARTH_KM) >= 849 || kmBetween(p.at, q.at, 6371) >= 5199, 'no real place twice near itself');
+    for (const f of [...p.land]) assert.ok(f >= 0.6 && f <= 1.5);
+  });
+  // The land stands where the planet's stood, and the open sea far from it is the planet's own.
+  const cells = lonLatCells(-180, 90, 1, 1, 360, 180, 6371), h = new Float32Array(360 * 180), which = new Int32Array(360 * 180);
+  layHeights(finder(a.recipe), cells, raster, h, { own, which });
+  let land = 0, all = 0, far = 0;
+  for (let j = 0; j < 180; j++) for (let i = 0; i < 360; i++) { const d = km(-179.5 + i, 89.5 - j), c = Math.cos(((89.5 - j) * Math.PI) / 180), k = j * 360 + i; if (d < 900) { all += c; if (h[k] > 0) land += c; } if (d > 2900) { far++; assert.equal(which[k], -1); assert.ok(Math.abs(h[k] + 4000) < 1); } }
+  assert.ok(land / all > 0.75 && far > 1000, `${((100 * land) / all).toFixed(0)} % of its middle is land`);
+  // Nothing known at a glance: of no famous outline or landmark does a piece show the greater part.
+  const back = new Float64Array(2), spot = new Float64Array(3);
+  for (const l of finder(a.recipe).laid) for (const [name, lon, lat, wide] of [...OUTLINES, ...LANDMARKS]) {
+    let on = 0, all = 0;
+    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= 17) {
+      fromPlane(frameAt(lon, lat), EARTH_KM, (x * wide) / 4, (y * wide) / 4, spot);
+      if (spot[0] * l.from.c[0] + spot[1] * l.from.c[1] + spot[2] * l.from.c[2] < 0.9) { all++; continue; }
+      toPlane(l.from, EARTH_KM, spot[0], spot[1], spot[2], back);
+      const i = Math.round((l.a * back[0] + l.c * back[1]) / 10 + (OWN_N - 1) / 2), j = Math.round((OWN_N - 1) / 2 - (l.b * back[0] + l.d * back[1]) / 10);
+      all++;
+      if (i >= 0 && j >= 0 && i < OWN_N && j < OWN_N && l.piece.own[j * OWN_N + i] > 127) on++;
+    }
+    assert.ok(on / all < 0.56, `${name}: ${Math.round((100 * on) / all)} % of it shown`);
+  }
+  // The same planet and seed give the same land; another seed another.
+  const near = (lon: number, lat: number) => km(lon, lat) < 700, b = await make(3, near), again = await make(3, near), c = await make(4, near), told = (r: typeof b) => r.recipe.pieces.map((p) => [p.at, p.from, p.turn, p.mirror]);
+  assert.ok(b.recipe.pieces.length >= 1 && b.recipe.pieces.length < a.recipe.pieces.length, 'only where asked');
+  assert.deepEqual(told(again), told(b));
+  assert.notDeepEqual(told(c), told(b));
+});
+
+const realFetch = globalThis.fetch;
+after(() => { globalThis.fetch = realFetch; });
+test('a close-up laid from the Earth map\'s tiles: only the tiles it needs, the real place\'s heights; without them the shipped Earth\'s', async () => {
+  let asked: string[] = [], lost = false;
+  setTileDecoder(async (b) => { const [z, x, y] = new Uint32Array(b.slice().buffer), h = new Float32Array(TILE * TILE); for (let j = 0, k = 0; j < TILE; j++) for (let i = 0; i < TILE; i++, k++) h[k] = heightAt(dirOf(...(tileLonLat(x + (i + 0.5) / TILE, y + (j + 0.5) / TILE, z) as [number, number]))); return h; });
+  globalThis.fetch = (async (url: string) => {
+    const m = /^api\/terrain-tiles\/(\d+)\?t=([^&]*)/.exec(String(url));
+    if (!m) throw new Error(`unexpected ${url}`);
+    const list = m[2].split(','), head = Buffer.alloc(4 * list.length), body: Buffer[] = [];
+    list.forEach((t, i) => { asked.push(`${m[1]}/${t}`); if (lost) return; head.writeUInt32LE(12, 4 * i); body.push(Buffer.from(new Uint32Array([Number(m[1]), ...t.split('.').map(Number)]).buffer)); });
+    return new Response(Buffer.concat([head, ...body]));
+  }) as typeof fetch;
+  const recipe: Recipe = { radiusKm: 6371, pieces: [pieceOf({ at: [30, 40], from: [-100, 35], turn: 0.7, mirror: true })] }, find = finder(recipe), l = find.laid[0], shipped = field(1440, 720);
+  const land = { key: 'k', find, radiusKm: 6371, own: () => -10, shipped }, ask = { region: { west: 31, east: 31.4, south: 40.8, north: 41.1 }, level: 8.5, maxCells: 4096, prio: 0, slice: 0 };
+  const made = (await layClose(land, ask))!, g = made.grid, p = new Float64Array(2), e = new Float64Array(3);
+  assert.equal(made.holes, false);
+  let worst = 0;
+  for (let j = 5; j < g.height; j += 37) for (let i = 5; i < g.width; i += 37) {
+    const d = dirOf(g.west + (i + 0.5) * g.dLon, g.north - (j + 0.5) * g.dLat);
+    toPlane(l.at, 6371, d[0], d[1], d[2], p); earthOf(l, p[0], p[1], e);
+    worst = Math.max(worst, Math.abs(g.data[j * g.width + i] - heightAt(e)));
+  }
+  assert.ok(worst < 4, `within ${worst.toFixed(1)} m`);
+  assert.ok(asked.length >= 2 && asked.length <= 12 && new Set(asked).size === asked.length, asked.join(' '));
+  assert.ok(g.key.startsWith('closeup:k:8.5:') && g.levels!.length > 5);
+  // No internet: the shipped Earth's own heights, and told so.
+  lost = true; asked = [];
+  const bare = (await layClose(land, { ...ask, region: { west: 32, east: 32.4, south: 41.8, north: 42.1 } }))!;
+  assert.equal(bare.holes, true);
+  const d = dirOf(32.2, 41.95), k = Math.floor((bare.grid.north - 41.95) / bare.grid.dLat) * bare.grid.width + Math.floor((32.2 - bare.grid.west) / bare.grid.dLon);
+  toPlane(l.at, 6371, d[0], d[1], d[2], p); earthOf(l, p[0], p[1], e);
+  assert.ok(Math.abs(bare.grid.data[k] - heightAt(e)) < 60);
+  // Given up: nothing.
+  assert.equal(await layClose(land, ask, { alive: false, done: 0, total: 0 }), undefined);
+});
+
+test('how fine a close-up is: as the Earth map, cells of about a pixel; a planet\'s own land by its own rule as before', () => {
+  const own: ReliefMap = { radiusKm: 6371, N: faceCells(RELIEF), data: new Int16Array(0) }, real = { ...own, land: kept };
+  assert.equal(closeLevelFor(real, 2900), null, 'as far as the Earth map shows its shipped heights');
+  for (const mpp of [2700, 1000, 300, 100, 40]) {
+    const at = closeLevelFor(real, mpp)!, metres = ((Math.PI / 2) * 6371000) / (2048 * 2 ** (at - RELIEF));
+    assert.ok(metres <= 1.25 * mpp && metres > 0.6 * mpp, `${mpp} m a pixel: cells of ${metres.toFixed(0)} m`);
+  }
+  assert.ok(closeLevelFor(real, 200, 2)! > closeLevelFor(real, 200)!, 'finer on a sharper screen');
+  assert.equal(closeLevelFor(own, 1000), closeLevelFor(own, 1000, 2));
+  assert.equal(closeLevelFor(own, 100), 8);
+});
+
+test('the choice: none unless asked for; the planet stays the same planet; taken back, everything is as it was', () => {
+  const def = newDefinition('earthlike', 11);
+  assert.equal('land' in definitionOf(def)!, false);
+  const real = definitionOf({ ...def, land: { from: 'earth' } })!;
+  assert.deepEqual(real.land, { from: 'earth' });
+  assert.deepEqual(definitionOf({ ...def, land: { from: 'earth', outline: 3 } })!.land, { from: 'earth', outline: 3 });
+  assert.equal(definitionOf({ ...def, land: { from: 'mars' } })!.land, undefined);
+  assert.equal(foundationKey(real, { level: 4 }), foundationKey(def, { level: 4 }), 'the same foundation');
+  const w = new World();
+  seedProject(w, 'Planets');
+  const id = createSimPlanet(w, 'Planet', def).result, rows = () => w.get('map_space', id)!, lookNow = () => terrainLook(rows());
+  setWorldTerrain(w, id, { palette: 'natural' });
+  // (The Earth's richer relief: not for a planet's own land.)
+  setWorldTerrain(w, id, { rich: true });
+  assert.equal(lookNow()!.rich, undefined);
+  const before = JSON.parse(rows().settings);
+  setRealLand(w, id, { from: 'earth' });
+  assert.deepEqual(simOf(rows())!.land, { from: 'earth' });
+  assert.equal(lookNow()!.rich, true); assert.equal(lookNow()!.palette, 'natural');
+  setWorldTerrain(w, id, { rich: false });
+  assert.ok(!lookNow()!.rich, 'and it can be turned off');
+  setRealLand(w, id, null);
+  assert.deepEqual(JSON.parse(rows().settings), before);
+  const earth = createWorld(w, 'Earth', 6371, 'natural-earth').result;
+  assert.throws(() => setRealLand(w, earth, { from: 'earth' }));
+});

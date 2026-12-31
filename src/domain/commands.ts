@@ -19,11 +19,11 @@ import {
 } from '../world-model/schema.ts';
 import { type Vec3, vecToLonLat, normalize, lonLatToVec, angle, arcDirectionAtEnd } from '../geo-kernel/vec.ts';
 import { TopologyError, type PathStep } from '../geo-kernel/arrangement.ts';
-import { worldSettings, terrainSourceOf, simOf, calendarOfSpace, EARTH_RADIUS_KM, type BasemapSource, type ShowSet, type ShowSettings } from '../world-model/world-settings.ts';
+import { worldSettings, terrainSourceOf, simOf, drawnRich, calendarOfSpace, EARTH_RADIUS_KM, type BasemapSource, type ShowSet, type ShowSettings } from '../world-model/world-settings.ts';
 import { frontSourceOf } from '../render-engine/front-source.ts';
 import { buildFrontField, frontLines, reachedAt } from '../render-engine/front-field.ts';
 import { borderShiftSteps, shiftDates, MAX_SHIFT_STEPS, type ShiftStep } from './border-shifts.ts';
-import { definitionOf, definitionProblems, canonicalDefinition, type PlanetDefinition } from '../planet/model/definition.ts';
+import { definitionOf, definitionProblems, canonicalDefinition, type LandFrom, type PlanetDefinition } from '../planet/model/definition.ts';
 import { skyLookOf, presetLook, type SkyLook } from '../space/sky-look.ts';
 import { mapBordersOf, unset, withoutPowers } from '../space/galaxy-map-settings.ts';
 import { asKept, type Held } from '../space/system-standing.ts';
@@ -254,6 +254,23 @@ export function setSimDefinition(world: World, spaceId: string, definition: Plan
   if (!def) throw new Error('That is not a planet that can be simulated.');
   return run(world, `Change the planet "${space.name}"`, (tx) => {
     tx.update('map_space', { ...space, radius_m: def.body.radiusKm * 1000, settings: JSON.stringify({ ...worldSettings(space), sim: { definition: canonicalDefinition(def) } }) });
+  });
+}
+
+/**
+ * (Map Studio, D4040) A simulated planet's land today built from pieces of the real Earth, or (null) its own again. The
+ * planet itself stays the same: its history, its climate, everything drawn on it. The land is drawn with the Earth's richer
+ * relief (D359), as a new map of the Earth is.
+ */
+export function setRealLand(world: World, spaceId: string, land: LandFrom | null): CommandResult<void> {
+  const space = world.get('map_space', spaceId), def = simOf(space);
+  if (!space || !def) throw new Error('Only a simulated planet can have its land built from the real Earth.');
+  const { land: _l, ...own } = def, settings = worldSettings(space), look = terrainLookOf(settings.terrain);
+  const definition = definitionOf(land ? { ...own, land } : own);
+  if (!definition) throw new Error('That is not a planet that can be simulated.');
+  const { rich: _r, ...plain } = look ?? DEFAULT_TERRAIN_LOOK;
+  return run(world, land ? `Build the land of "${space.name}" from the real Earth` : `Give "${space.name}" its own land again`, (tx) => {
+    tx.update('map_space', { ...space, settings: JSON.stringify({ ...settings, sim: { definition: canonicalDefinition(definition) }, ...(look ? { terrain: terrainLookOf(land ? { ...plain, rich: true } : plain) } : {}) }) });
   });
 }
 
@@ -1546,7 +1563,7 @@ export function setExportTerrain(world: World, spaceId: string, on: boolean): Co
   const first = on && !cur;
   const next = {
     ...settings,
-    ...(first ? { terrain: terrainLookOf({ ...DEFAULT_TERRAIN_LOOK, ...(source === 'earth' ? { rich: true } : {}) }) } : {}),
+    ...(first ? { terrain: terrainLookOf({ ...DEFAULT_TERRAIN_LOOK, ...(drawnRich(space) ? { rich: true } : {}) }) } : {}),
     show: { ...show, export: { ...show.export, terrain: on }, ...(first ? { working: { ...show.working, terrain: false } } : {}) },
   };
   return run(world, on ? `Show the terrain of "${space.name}" in presentation and exports` : `Hide the terrain of "${space.name}" in presentation and exports`,
@@ -1561,7 +1578,8 @@ export function setWorldTerrain(world: World, spaceId: string, patch: Partial<Te
   const cur = terrainLookOf(settings.terrain);
   // (D359) The richer relief is the Earth's alone, and an Earth map's terrain is turned on with it (the user's choice
   // of 8 December 2026); a look kept before stays as it was.
-  const earth = terrainSourceOf(space) === 'earth';
+  // (Map Studio, D4040: and so is a planet's whose land is built from pieces of the real Earth.)
+  const earth = drawnRich(space);
   // (D506, dialogs-3) Hidden, the look is kept aside; shown again, it comes back as it was, not as at first.
   const hidden = terrainLookOf(settings.terrainHidden);
   const next = patch ? terrainLookOf({ ...(cur ?? hidden ?? { ...DEFAULT_TERRAIN_LOOK, ...(earth ? { rich: true } : {}) }), ...patch }) : null;

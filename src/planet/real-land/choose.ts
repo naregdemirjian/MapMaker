@@ -14,6 +14,7 @@ import { LANDMARKS, OUTLINES } from './famous.ts';
 import { layHeights, type Cells, type EarthRaster, type Finder, type Recipe } from './lay.ts';
 import { earthOf, frameAt, fromPlane, kmBetween, laid, toPlane, EARTH_KM, FACTOR_KM, FACTOR_N, OWN_KM, OWN_N, REACH_KM, type Frame, type Laid, type Piece } from './pieces.ts';
 import { lonLatOf, type V3 } from '../detail/cube.ts';
+import { underIce } from '../../terrain/detail.ts';
 
 /** How far apart the places are that get a piece (km), and how far from land (km) the sea floor is still laid from pieces. */
 export const PLACES_KM = 960, SHORE_KM = 330;
@@ -26,8 +27,10 @@ export interface ChooseOptions {
   outline?: number;
   /** Real places never to be used: true for a longitude and latitude left out (the marks' test regions). */
   without?: (lon: number, lat: number) => boolean;
-  /** Whether places known at a glance may be used (the marks' tests rebuild the Earth itself). */
+  /** Whether places known at a glance may be used. */
   famous?: boolean;
+  /** Only the planet's places here are given a piece (the marks' tests rebuild one region at a time). */
+  only?: (lon: number, lat: number) => boolean;
   onProgress?: (done: number, total: number) => void;
   /** Called between places (so that a page or a worker can do other things): await it. */
   rest?: () => Promise<void> | void;
@@ -110,7 +113,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     for (let q = 0; q < dirs.length; q++) { const d = dirs[q][0] * cells[3 * k] + dirs[q][1] * cells[3 * k + 1] + dirs[q][2] * cells[3 * k + 2]; if (d > dot) { dot = d; best = q; } }
     needs[best] += area[k]; landOf[best] += area[k] * planet.wide[k];
   }
-  const open = new Set(all.map((_, i) => i).filter((i) => needs[i] > 0)), total = open.size, done: number[] = [];
+  const open = new Set(all.map((_, i) => i).filter((i) => needs[i] > 0 && (!opts.only || opts.only(...all[i])))), total = open.size, done: number[] = [];
   const laidPieces: Laid[] = [], used: Array<{ from: [number, number]; at: [number, number] }> = [];
   const P = new Float32Array(SPOTS * KINDS), PR = new Float32Array(RINGS.length * KINDS), Q = new Float32Array(SPOTS * KINDS);
   const n = OWN_N, h = (n - 1) / 2, G = n * n, must = new Uint8Array(G), cost = new Float32Array(G), old = new Float32Array(G), fresh = new Float32Array(G), dirOfCell = new Float64Array(3 * G);
@@ -234,13 +237,16 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
         fresh[k] = v > 0 ? v * land[fo] : v * sea[fo];
       }
       costOf(old, fresh, must, n, cost);
-      const { mine, total: sum } = cheapestCut(n, must, cost);
+      // (Tried at cells twice as large first: a tenth of the time, and near enough to tell which comes out best.)
+      const { mine, total: sum } = halfCut(n, must, cost);
       tries++;
       if (!opts.famous && known(l, mine, n, h)) continue;
       const v = c.cost + (sum / n) * 0.08;
       if (!pick || v < pick.v) pick = { c, mine, v, cut: sum / n, heights: fresh.slice() };
     }
     if (!pick) continue;
+    costOf(old, pick.heights, must, n, cost);
+    pick.mine = cheapestCut(n, must, cost).mine;
     const { c, mine } = pick, piece: Piece = { at, from: c.from, turn: c.turn, mirror: c.mirror, own: new Uint8Array(G), land: new Float32Array(FACTOR_N * FACTOR_N), sea: new Float32Array(FACTOR_N * FACTOR_N) };
     factorsOf(planet, earth, laid(piece, R), piece.land, piece.sea);
     const soft = bell(Float32Array.from(mine, (v, k) => (must[k] === NONE ? nearestOf(mine, must, n, k) : v)), n, 1.2);
@@ -302,9 +308,37 @@ function costOf(old: Float32Array, fresh: Float32Array, must: Uint8Array, n: num
   }
 }
 
-/** Whether a piece, as cut, shows a place known at a glance. */
+/** The cheapest cut found on cells twice as large (each what its four must be), told on the cells themselves. */
+function halfCut(n: number, must: Uint8Array, cost: Float32Array): { mine: Uint8Array; total: number } {
+  const m = Math.ceil(n / 2), must2 = new Uint8Array(m * m), cost2 = new Float32Array(m * m), mine = new Uint8Array(n * n);
+  for (let j = 0, k = 0; j < m; j++) for (let i = 0; i < m; i++, k++) {
+    let s = 0, c = 0, fresh = false, old = false;
+    for (let q = 0; q < 4; q++) {
+      const x = 2 * i + (q & 1), y = 2 * j + (q >> 1);
+      if (x >= n || y >= n) continue;
+      const o = y * n + x;
+      if (must[o] === NONE) continue;
+      s += cost[o]; c++;
+      if (must[o] === NEW) fresh = true; else if (must[o] === OLD) old = true;
+    }
+    must2[k] = !c ? NONE : fresh ? NEW : old ? OLD : FREE;
+    cost2[k] = c ? (2 * s) / c : 0;
+  }
+  const r = cheapestCut(m, must2, cost2);
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) mine[k] = must[k] === NONE || must[k] === OLD ? 0 : must[k] === NEW ? 1 : r.mine[(j >> 1) * m + (i >> 1)];
+  return { mine, total: r.total };
+}
+
+/** Whether a piece, as cut, shows a place known at a glance, or the smooth ice of Greenland or the Antarctic (which is no land's shape). */
 function known(l: Laid, mine: Uint8Array, n: number, h: number): boolean {
   const p = new Float64Array(2), e = new Float64Array(3);
+  let some = 0, ice = 0;
+  for (let j = 0; j < n; j += 4) for (let i = 0; i < n; i += 4) if (mine[j * n + i]) {
+    earthOf(l, (i - h) * OWN_KM, (h - j) * OWN_KM, e);
+    some++;
+    if (underIce((Math.atan2(e[1], e[0]) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, e[2]))) * 180) / Math.PI)) ice++;
+  }
+  if (ice > 0.03 * some) return true;
   const has = (lon: number, lat: number, km: number, share: number): boolean => {
     if (kmBetween([lon, lat], [(Math.atan2(l.from.c[1], l.from.c[0]) * 180) / Math.PI, (Math.asin(l.from.c[2]) * 180) / Math.PI], EARTH_KM) > REACH_KM + km) return false;
     const f = frameAt(lon, lat);

@@ -21,6 +21,7 @@ import { planetPipeline, simParams, simFoundation } from './planet-engine.ts';
 import { RELIEF_VERSION, reliefQuickSteps, topMade } from './planet-relief.ts';
 import { Api } from './api.ts';
 import { wearsColours } from './mapcolour-sim.ts';
+import { holedLongAgo, landKeyPart, realCloseGrid } from './real-land.ts';
 
 /** A planet's close-ups (`key`: the planet's, D287): in memory, and kept by the service. */
 export function serviceStore(key: string, memory: CloseStore = memoryStore()): CloseStore {
@@ -58,7 +59,7 @@ export function serviceStore(key: string, memory: CloseStore = memoryStore()): C
 /** The close-ups' own version (D286): a change to how they are made gives every planet's close-ups a new key. */
 export const CLOSEUP_VERSION = 1;
 /** A planet's key for its close-ups: its foundation, the relief's version and the close-ups' own. */
-export const closeupKey = (def: PlanetDefinition): string => keyOf({ closeups: CLOSEUP_VERSION, relief: RELIEF_VERSION, foundation: foundationKey(def, simParams(def)) });
+export const closeupKey = (def: PlanetDefinition): string => keyOf(def.land ? { closeups: CLOSEUP_VERSION, foundation: foundationKey(def, simParams(def)), land: landKeyPart(def.land) } : { closeups: CLOSEUP_VERSION, relief: RELIEF_VERSION, foundation: foundationKey(def, simParams(def)) });
 
 
 type Bounds = { west: number; south: number; east: number; north: number };
@@ -99,6 +100,8 @@ const given = () => new DOMException('Cancelled', 'AbortError');
  * being made let finish).
  */
 async function closeGrid(def: PlanetDefinition, m: ReliefMap, key: string, region: Bounds, level: number, cover: CoverPicture | null, onProgress: (share: number) => void, signal?: AbortSignal, fine = true, rooms: Room[] = [], onRoom?: (g: DetailGrid) => void, stop?: AbortSignal): Promise<DetailGrid> {
+  // (Map Studio, D4040) Land built from the real Earth: its close-ups laid from the same pieces, by the Earth's tiles.
+  if (m.land) return realCloseGrid(key, m, region, level, REAL_CELLS, onProgress, rooms, onRoom, stop ?? signal);
   const ctx = await contextOf(def, key), exec = planetPipeline().executor, steps = reliefQuickSteps();
   const want = tilesOver(region, level, m.radiusKm), pending: Array<Promise<unknown>> = [];
   const onLevel = (L: number, heights: Map<string, Float32Array>) => {
@@ -112,6 +115,9 @@ async function closeGrid(def: PlanetDefinition, m: ReliefMap, key: string, regio
   await Promise.all(pending);
   return g;
 }
+
+/** (Map Studio, D4040) The most cells a side of a close-up of land built from the real Earth (the Earth map's own, detail-cache.ts). */
+const REAL_CELLS = 4096;
 
 /** A close-up's tiles at a level (`heights`, blended at their joins) as the map's picture of a region: their ground made for `tiles`. */
 async function pictureOf(ctx: Context, m: ReliefMap, key: string, region: Bounds, level: number, heights: Map<string, Float32Array>, tiles: ReliefTileId[], cover: CoverPicture | null, fine: boolean, onProgress: (share: number) => void, signal?: AbortSignal, stop?: AbortSignal): Promise<DetailGrid> {
@@ -141,7 +147,14 @@ const KEEP = 8;
 const grids = new Map<string, DetailGrid>();
 let last: DetailGrid | null = null, making: { key: string; level: number; share: number; region: Bounds; stop: AbortController } | null = null, running: Promise<unknown> | null = null;
 /** Keeps a picture made (`final`: a close-up of a view, not one of its rooms). */
-const keep = (g: DetailGrid, final = true) => { grids.delete(g.key); grids.set(g.key, g); while (grids.size > KEEP) grids.delete(grids.keys().next().value!); if (final) last = g; };
+const keep = (g: DetailGrid, final = true) => {
+  grids.delete(g.key); grids.set(g.key, g);
+  while (grids.size > KEEP) grids.delete(grids.keys().next().value!);
+  if (final) last = g;
+  // (Map Studio, D4040: a texture's heights made beforehand are large: the last few alone keep theirs until drawn.)
+  let left = grids.size - 3;
+  for (const old of grids.values()) if (left-- > 0) delete old.levels;
+};
 /** A kept picture used: kept longest. */
 const touch = (g: DetailGrid) => { if (grids.get(g.key) === g) { grids.delete(g.key); grids.set(g.key, g); } };
 /**
@@ -190,7 +203,8 @@ let drawn: Array<{ grid: DetailGrid; since: number; whose: string }> = [];
  */
 export function closeUpStack(def: PlanetDefinition, m: ReliefMap, view: Bounds, level: number | null, roomOf: (margin: number) => Bounds | null, onChange: () => void, start: boolean, cover: CoverPicture | null, fine: boolean, base: () => DetailGrid | null, now: number): CloseUpStack | null {
   // (D352: with the land's fine pattern or without, as the map shows it.)
-  const key = closeupKey(def), coloured = !!(m.ground && m.water && cover), grain = coloured && fine && !!m.pattern, whose = `${key}|${coloured}|${grain}`;
+  // (Map Studio, D4040: those of land built from the real Earth have heights alone; its colours are the whole picture's.)
+  const key = closeupKey(def), coloured = !!(m.ground && m.water && cover) && !m.land, grain = coloured && fine && !!m.pattern, whose = `${key}|${coloured}|${grain}`;
   // (Map Studio, D4009: a grid wearing the satellite colours has no ground colours of its own.)
   const mine = [...grids.values()].filter((g) => g.key.startsWith(`closeup:${key}:`) && (!!g.colour && !wearsColours(g)) === coloured && g.key.includes(':grain:') === grain);
   const shown = (g: DetailGrid) => drawn.some((s) => s.grid === g);
@@ -201,7 +215,7 @@ export function closeUpStack(def: PlanetDefinition, m: ReliefMap, view: Bounds, 
   const finer = (a: DetailGrid, b: DetailGrid | null) => !b || order(a, b) < 0;
   let best: DetailGrid | null = null;
   for (const g of mine) if (covers(g, view) && finer(g, best)) best = g;
-  const enough = (g: DetailGrid) => level === null || (g.key.startsWith('closeup:') && levelOf(g) >= level);
+  const enough = (g: DetailGrid) => level === null || (g.key.startsWith('closeup:') && levelOf(g) >= level && !holedLongAgo(g));
   if (start) {
     // (One being made for another view given up: its tiles made are kept.)
     if (making && !making.stop.signal.aborted && (making.level !== level || !regionCovers(making.region, view))) making.stop.abort();
@@ -264,7 +278,7 @@ export function closeUpStack(def: PlanetDefinition, m: ReliefMap, view: Bounds, 
 
 /** The map's close-up for a view, made now if none covers it (for exports, D288: each frame waits for its own). */
 export async function closeUpNow(def: PlanetDefinition, m: ReliefMap, view: Bounds, region: Bounds, level: number, cover: CoverPicture | null = null, fine = true): Promise<DetailGrid> {
-  const key = closeupKey(def), coloured = !!(m.ground && m.water && cover), grain = coloured && fine && !!m.pattern;
+  const key = closeupKey(def), coloured = !!(m.ground && m.water && cover) && !m.land, grain = coloured && fine && !!m.pattern;
   const usable = (g: DetailGrid) => g.key.startsWith(`closeup:${key}:`) && (!!g.colour && !wearsColours(g)) === coloured && g.key.includes(':grain:') === grain && covers(g, view) && levelOf(g) >= level;
   // (One being made for the map is let finish first: the workers are shared.)
   while (running) await running.catch(() => undefined);

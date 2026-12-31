@@ -5,7 +5,7 @@ import { DialogFrame, InlineDialog } from '../shell/DialogFrame.tsx';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
-import { SHOW_ITEMS, shown, minLakeKm2, basemapSourceOf, terrainLook, terrainSourceOf, simOf, type ShowSet } from '../../world-model/world-settings.ts';
+import { SHOW_ITEMS, shown, minLakeKm2, basemapSourceOf, terrainLook, terrainSourceOf, simOf, hasRealLand, type ShowSet } from '../../world-model/world-settings.ts';
 import { lakeCount } from '../../render-engine/basemap.ts';
 import { terrainDrawable } from '../../render-engine/terrain-gl.ts';
 import { CitiesShownSection } from './Cities.tsx';
@@ -167,7 +167,7 @@ export function TerrainSection({ spaceId, look, earth, planet = false }: { space
             </select>
           </label>}
           {box('overTerritories', 'Relief over the countries too', 'terrain-over-territories')}
-          {earth && box('rich', 'Richer relief', 'terrain-rich', 'Large shapes bolder, shadows softer.')}
+          {(earth || hasRealLand(s.world?.get('map_space', spaceId))) && box('rich', 'Richer relief', 'terrain-rich', 'Large shapes bolder, shadows softer.')}
           {box('seaFloor', 'Relief of the sea floor', 'terrain-sea-floor')}
           <label className="range-row">Relief strength
             <span className="range-line"><input type="range" min={strengthToSlider(STRENGTH_MIN)} max={strengthToSlider(STRENGTH_MAX)} step={1} value={drag ?? strengthToSlider(look.strength)} onChange={(e) => strength(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} data-testid="terrain-strength" /><b data-testid="terrain-strength-text">{Math.round((drag !== null ? sliderToStrength(drag) : look.strength) * 100)}%</b></span>

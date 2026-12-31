@@ -80,6 +80,19 @@ await build({
   logLevel: 'warning',
 });
 
+// (Map Studio, D4040) The worker that builds a planet's land from pieces of the real Earth, and lays its close-ups.
+await build({
+  entryPoints: [join(root, 'src/planet/real-land/worker.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'chrome120',
+  outfile: join(out, 'ui/land-worker.js'),
+  sourcemap: true,
+  define,
+  logLevel: 'warning',
+});
+
 // (Flat maps, D8040) The worker that lays a great city's main roads and builds its quarters in the background.
 await build({
   entryPoints: [join(root, 'src/domain/flat-town-worker.ts')],
