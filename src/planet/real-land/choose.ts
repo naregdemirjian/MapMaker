@@ -10,6 +10,7 @@
 import { ballCell, ballCells, cubeMapAt, cubeMapOf, smoothOnBall, type CubeMap } from './ball.ts';
 import { bell, cheapestCut, FREE, NEW, NONE, OLD } from './cut.ts';
 import { describe, evenPlaces, factorsAt, spotOf, KINDS, RINGS, SHAPE_N, SHAPE_WIDE, SPOKES, SPOTS, type Shape } from './describe.ts';
+import { easeJoins } from './ease.ts';
 import { LANDMARKS, LANDMARK_SHARE, OUTLINES, OUTLINE_SHARE } from './famous.ts';
 import { layHeights, type Cells, type EarthRaster, type Finder, type Recipe } from './lay.ts';
 import { earthOf, frameAt, fromPlane, kmBetween, laid, toPlane, EARTH_KM, FACTOR_KM, FACTOR_N, OWN_KM, OWN_N, REACH_KM, type Frame, type Laid, type Piece } from './pieces.ts';
@@ -157,6 +158,8 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       if (must[k] === NEW) fresh0++; else shared++;
     }
     if (!fresh0) continue;
+    // No real place twice near itself.
+    const beside = used.filter((u) => kmBetween(u.at, at, R) < 5200), again = (from: [number, number]) => beside.some((u) => Math.abs(u.from[1] - from[1]) < 9 && kmBetween(u.from, from, EARTH_KM) < 850);
     // The real places most like it: every place, every turn, each also as in a mirror.
     const KEEP = 160, found: Array<{ i: number; t: number; m: boolean; v: number }> = [];
     let worst = Infinity;
@@ -170,10 +173,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       if (least > worst) continue;
       const from = lib.places[i];
       if (opts.without?.(from[0], from[1])) continue;
-      // No real place twice near itself.
-      let again = false;
-      for (const u of used) if (Math.abs(u.from[1] - from[1]) < 9 && kmBetween(u.from, from, EARTH_KM) < 850 && kmBetween(u.at, at, R) < 5200) { again = true; break; }
-      if (again) continue;
+      if (again(from)) continue;
       // (Its two best ways to lie.)
       let v1 = Infinity, t1 = 0, m1 = false, v2 = Infinity, t2 = 0, m2 = false;
       for (let m = 0; m < 2; m++) for (let t = 0; t < SPOKES; t++) {
@@ -215,7 +215,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       const wide = t < 12 ? 1 : t < 24 ? 0.5 : 0.25, f = frameAt(...c.from), a = 2 * Math.PI * rand(), km = 130 * wide * Math.sqrt(rand());
       fromPlane(f, EARTH_KM, km * Math.cos(a), km * Math.sin(a), e3);
       const from = lonLatOf(e3), turn = c.turn + (rand() - 0.5) * 0.5 * wide;
-      if (opts.without?.(from[0], from[1])) continue;
+      if (opts.without?.(from[0], from[1]) || again(from)) continue;
       const match = unlikeAt(P, earth, from, turn, c.mirror, outline, Q);
       if (match >= c.cost) continue;
       const meet = meets({ from, turn, mirror: c.mirror }, (c.cost - match) / Math.max(1e-9, MEET)), v = match + MEET * meet;
@@ -223,6 +223,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     }
     few.sort((a, b) => a.cost - b.cost);
     // The best of them cut against what lies there; the one that comes out best is laid.
+    const bends = bendsOf(n, rand);
     let pick: { c: Candidate; mine: Uint8Array; v: number; cut: number; heights: Float32Array } | null = null, tries = 0;
     for (const c of [...few, ...list.slice(10)]) {
       if (pick && (tries >= 4 || c.cost > pick.v)) break;
@@ -236,7 +237,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
         const v = real(e3[0], e3[1], e3[2]), fo = Math.round((FACTOR_N - 1) / 2 - y / FACTOR_KM) * FACTOR_N + Math.round(x / FACTOR_KM + (FACTOR_N - 1) / 2);
         fresh[k] = v > 0 ? v * land[fo] : v * sea[fo];
       }
-      costOf(old, fresh, must, n, cost);
+      costOf(old, fresh, must, n, bends, cost);
       // (Tried at cells twice as large first: a tenth of the time, and near enough to tell which comes out best.)
       const { mine, total: sum } = halfCut(n, must, cost);
       tries++;
@@ -245,12 +246,13 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       if (!pick || v < pick.v) pick = { c, mine, v, cut: sum / n, heights: fresh.slice() };
     }
     if (!pick) continue;
-    costOf(old, pick.heights, must, n, cost);
+    costOf(old, pick.heights, must, n, bends, cost);
     pick.mine = cheapestCut(n, must, cost).mine;
     const { c, mine } = pick, piece: Piece = { at, from: c.from, turn: c.turn, mirror: c.mirror, own: new Uint8Array(G), land: new Float32Array(FACTOR_N * FACTOR_N), sea: new Float32Array(FACTOR_N * FACTOR_N) };
     factorsOf(planet, earth, laid(piece, R), piece.land, piece.sea);
     const mask = Float32Array.from(mine, (v, k) => (must[k] === NONE ? nearestOf(mine, must, n, k) : v)), soft = bell(mask, n, 1.2);
     fadeAtSea(soft, mask, old, pick.heights, must, n);
+    sinkAtShores(soft, mask, mine, old, pick.heights, must, n);
     let sumL = 0, sumN = 0;
     for (let k = 0; k < G; k++) { piece.own[k] = must[k] === NONE ? 0 : Math.round(255 * soft[k]); if (mine[k]) { sumN++; if (pick.heights[k] > 0) sumL++; } }
     // (At its rim, where others lie: nothing of it, so that no edge is left.)
@@ -258,6 +260,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     recipe.pieces.push(piece); laidPieces.push(laid(piece, R)); used.push({ from: c.from, at });
     chosen.push({ at, from: c.from, turn: c.turn, mirror: c.mirror, match: c.match, meet: c.meet, cut: pick.cut, tries, land: [sumL / Math.max(1, sumN), landOf[place] / needs[place]] });
   }
+  easeJoins(recipe, earth);
   opts.onProgress?.(total, total);
   return { recipe, chosen, places: total };
 }
@@ -279,6 +282,31 @@ function fadeAtSea(soft: Float32Array, mask: Float32Array, old: Float32Array, fr
   for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
     if (must[k] === NONE || must[k] === OLD) continue;
     // (Nothing of it is left at the piece's rim, but where nothing else lies.)
+    const rim = (REACH_KM - RIM_KM) / OWN_KM - Math.hypot(i - h, j - h), room = must[k] === NEW ? 1 : Math.max(0, Math.min(1, rim / 8));
+    soft[k] += (wide[k] - soft[k]) * much[k] * room;
+  }
+}
+
+/** A shore made by a cut: how wide the land sinks there (cells: the bell's width), and how near to such a cut (cells). */
+const SINK = 5, SINK_NEAR = 7;
+/**
+ * Where a cut runs between one piece's land and the other's sea it would itself be the shore: a smooth line no real coast
+ * is like. So near it the two go over into each other widely: the land sinks into the sea, and the shore comes to lie
+ * where the real land's own valleys and hills put it, as on a drowned coast.
+ */
+function sinkAtShores(soft: Float32Array, mask: Float32Array, mine: Uint8Array, old: Float32Array, fresh: Float32Array, must: Uint8Array, n: number): void {
+  const h = (n - 1) / 2, near = new Float32Array(n * n);
+  let any = false;
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+    const q = j * n + i;
+    if (must[q] === NONE || old[q] > 0 === fresh[q] > 0 || (mine[q] === mine[q + 1] && mine[q] === mine[q + n] && mine[q] === mine[q - 1] && mine[q] === mine[q - n])) continue;
+    any = true;
+    for (let b = Math.max(0, j - SINK_NEAR); b <= Math.min(n - 1, j + SINK_NEAR); b++) for (let a = Math.max(0, i - SINK_NEAR); a <= Math.min(n - 1, i + SINK_NEAR); a++) if ((a - i) ** 2 + (b - j) ** 2 <= SINK_NEAR ** 2) near[b * n + a] = 1;
+  }
+  if (!any) return;
+  const wide = bell(mask, n, SINK), much = bell(near, n, 2.5);
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+    if (must[k] === NONE || must[k] === OLD) continue;
     const rim = (REACH_KM - RIM_KM) / OWN_KM - Math.hypot(i - h, j - h), room = must[k] === NEW ? 1 : Math.max(0, Math.min(1, rim / 8));
     soft[k] += (wide[k] - soft[k]) * much[k] * room;
   }
@@ -321,14 +349,28 @@ export function factorsOf(planet: Shape, earth: Shape, l: Laid, land: Float32Arr
 }
 
 /** What a line through each cell costs: how unlike the two look there, and more where the land is rough (a line shows less on plains, and none under the sea). */
-function costOf(old: Float32Array, fresh: Float32Array, must: Uint8Array, n: number, out: Float32Array): void {
+function costOf(old: Float32Array, fresh: Float32Array, must: Uint8Array, n: number, bends: Float32Array, out: Float32Array): void {
   for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
     if (must[k] === NONE) { out[k] = 0; continue; }
     const l = i > 0 ? k - 1 : k, r = i < n - 1 ? k + 1 : k, u = j > 0 ? k - n : k, d = j < n - 1 ? k + n : k;
     const a = old[k], b = fresh[k];
     const ra = a > 0 ? Math.abs(old[r] - old[l]) + Math.abs(old[d] - old[u]) : 0, rb = b > 0 ? Math.abs(fresh[r] - fresh[l]) + Math.abs(fresh[d] - fresh[u]) : 0;
-    out[k] = Math.abs(seen(a) - seen(b)) + 0.12 * Math.sqrt(ra + rb) + (a > 0 || b > 0 ? 0.4 : 0.05);
+    out[k] = (Math.abs(seen(a) - seen(b)) + 0.12 * Math.sqrt(ra + rb) + (a > 0 || b > 0 ? 0.4 : 0.05)) * bends[k];
   }
+}
+
+/** Where two places differ alike all over, the cheapest line would run dead straight, as no land's edge does: so some ground (spots some 70 and 30 km wide, by lot) costs up to twice as much, some half. */
+function bendsOf(n: number, rand: () => number): Float32Array {
+  const out = new Float32Array(n * n), e = (t: number) => t * t * (3 - 2 * t);
+  for (const [cell, much] of [[7, 1.7], [3, 0.9]]) {
+    const m = Math.ceil(n / cell) + 2, g = Float32Array.from({ length: m * m }, () => rand() - 0.5);
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+      const x = i / cell, y = j / cell, a = Math.floor(x), b = Math.floor(y), u = e(x - a), v = e(y - b), o = b * m + a;
+      out[k] += much * ((g[o] * (1 - u) + g[o + 1] * u) * (1 - v) + (g[o + m] * (1 - u) + g[o + m + 1] * u) * v);
+    }
+  }
+  for (let k = 0; k < out.length; k++) out[k] = Math.exp(out[k]);
+  return out;
 }
 
 /** The cheapest cut found on cells twice as large (each what its four must be), told on the cells themselves. */

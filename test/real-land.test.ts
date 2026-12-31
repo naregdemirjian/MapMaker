@@ -13,6 +13,7 @@ import { choosePieces, libraryOf } from '../src/planet/real-land/choose.ts';
 import { shapeOfGrid } from '../src/planet/real-land/describe.ts';
 import { layClose } from '../src/planet/real-land/maker.ts';
 import { cheapestCut } from '../src/planet/real-land/cut.ts';
+import { easeJoins } from '../src/planet/real-land/ease.ts';
 import { carryLakes, type EarthLakes } from '../src/planet/real-land/waters.ts';
 import { LANDMARKS, OUTLINES, OUTLINE_SHARE } from '../src/planet/real-land/famous.ts';
 import { dirOf, lonLatOf, faceCells } from '../src/planet/detail/cube.ts';
@@ -119,6 +120,29 @@ test('the cheapest cut goes round what is dear, and keeps to what must be each s
   for (let j = 0; j < n; j++) { assert.equal(mine[j * n], 0); assert.equal(mine[j * n + n - 1], 1); const at = Array.from({ length: n }, (_, i) => mine[j * n + i]).indexOf(1); assert.equal(at, gap(j) + 1, `row ${j}`); }
 });
 
+test('two places of very different height meet on a slope, not at a wall; away from the join, and at every shore, nothing changes', () => {
+  // An Earth with a plateau of 3,000 m in the west and a plain of 200 m in the east, in it a narrow sea with an island.
+  const W = 1440, H = 720, data = new Int16Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const lon = -180 + ((i + 0.5) * 360) / W; data[j * W + i] = lon < 0 ? 3000 : lon > 95.25 && lon < 96.75 && (lon < 95.75 || lon > 96.25) ? -100 : 200; }
+  const earth: ElevationGrid = { width: W, height: H, step: 1, data }, raster = gridRaster(earth), es = shapeOfGrid(earth, EARTH_KM);
+  // The plain's piece laid first; the plateau's over its western half, cut straight.
+  const half = pieceOf({ at: [-3, 0], from: [-90, 0] }), h = (OWN_N - 1) / 2;
+  half.own = half.own.map((v, k) => ((k % OWN_N) - h > 0 ? 0 : v)) as Uint8Array;
+  const make = (): Recipe => ({ radiusKm: 6371, pieces: [pieceOf({ at: [2, 0], from: [100, 0] }), { ...half, land: half.land.slice() }] });
+  const line = (r: Recipe) => { const out = new Float32Array(1400); layHeights(finder(r), lonLatCells(-10, 0.05, 0.01, 0.1, 1400, 1, 6371), raster, out, { own: () => -4000 }); return out; };
+  const cut = make(), eased = make();
+  easeJoins(eased, es);
+  const a = line(cut), b = line(eased), steepest = (v: Float32Array) => { let s = 0; for (let i = 100; i < 1360; i++) s = Math.max(s, Math.abs(v[i] - v[i - 9]) / 10); return s; };
+  assert.ok(steepest(a) > 80 && steepest(b) < 30, `${steepest(a).toFixed(0)} m/km as cut, ${steepest(b).toFixed(0)} eased`);
+  // (Some 400 km into the plateau, 300 km into the plain: as they were.)
+  assert.ok(Math.abs(b[340] - a[340]) < 90 && Math.abs(b[960] - a[960]) < 20, `${a[340]} ${b[340]} ${a[960]} ${b[960]}`);
+  a.forEach((v, i) => assert.equal(v > 0, b[i] > 0, 'no shore moves'));
+  // Nothing to ease: nothing changed.
+  const alone: Recipe = { radiusKm: 6371, pieces: [pieceOf({ at: [2, 0], from: [100, 0] })] };
+  easeJoins(alone, es);
+  assert.ok(alone.pieces[0].land.every((v) => Math.abs(v - 1) < 1e-3));
+});
+
 const kept: Recipe = { radiusKm: 6000, pieces: [pieceOf({ at: [1.5, -2.25], from: [100.125, 47], turn: 2.5, mirror: true }), pieceOf({ at: [170, 80], land: Float32Array.from({ length: FACTOR_N * FACTOR_N }, (_, k) => 0.6 + (0.9 * k) / (FACTOR_N * FACTOR_N)), sea: Float32Array.from({ length: FACTOR_N * FACTOR_N }, (_, k) => 2 - (1.5 * (k % 41)) / 41) })] };
 const same = (a: Recipe, b: Recipe) => {
   assert.equal(a.radiusKm, b.radiusKm); assert.equal(a.pieces.length, b.pieces.length);
@@ -155,7 +179,7 @@ test('real pieces chosen for a small planet of its own: each fits, none twice ne
   a.recipe.pieces.forEach((p, i) => {
     assert.ok(p.from[1] <= 45, 'none from what was left out');
     for (const q of a.recipe.pieces.slice(0, i)) assert.ok(kmBetween(p.from, q.from, EARTH_KM) >= 849 || kmBetween(p.at, q.at, 6371) >= 5199, 'no real place twice near itself');
-    for (const f of [...p.land]) assert.ok(f >= 0.6 && f <= 1.5);
+    for (const f of [...p.land]) assert.ok(f >= 0.6 * 0.12 - 1e-6 && f <= 1.9 + 1e-6);
   });
   // The land stands where the planet's stood, and the open sea far from it is the planet's own.
   const cells = lonLatCells(-180, 90, 1, 1, 360, 180, 6371), h = new Float32Array(360 * 180), which = new Int32Array(360 * 180);

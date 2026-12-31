@@ -17,6 +17,8 @@ export interface Shape {
   mean: Float32Array; share: Float32Array;
   /** Within some 100 km: the share of land; how rough the land is (the square root of its heights' spread within a cell, m). */
   near: Float32Array; rough: Float32Array;
+  /** Within some 50 km: how high the land lies (m). */
+  tall: Float32Array;
   /** Within some 200 km (`WIDE` cells a side): how high the land lies and how deep the sea is (m), and the share of land. */
   high: Float32Array; deep: Float32Array; wide: Float32Array;
 }
@@ -37,6 +39,7 @@ export function shapeOf(radiusKm: number, each: (put: (p: ArrayLike<number>, h: 
   const near = smoothOnBall(FINE, [share], 90 / radiusKm).fields[0];
   const rough = smoothOnBall(FINE, [spread], 80 / radiusKm, share).fields[0];
   for (let k = 0; k < n; k++) rough[k] = Math.sqrt(Math.sqrt(rough[k]));
+  const tall = smoothOnBall(FINE, [Float32Array.from(sl, (v, k) => (al[k] > 0 ? v / al[k] : 0))], 50 / radiusKm, share).fields[0];
   // The wide fields, from the means of four cells.
   const W = WIDE, m = 6 * W * W, lw = new Float32Array(m), lh = new Float32Array(m), dw = new Float32Array(m), dh = new Float32Array(m), whole = new Float32Array(m), r = FINE / WIDE;
   for (let f = 0; f < 6; f++) for (let j = 0; j < FINE; j++) for (let i = 0; i < FINE; i++) {
@@ -46,7 +49,7 @@ export function shapeOf(radiusKm: number, each: (put: (p: ArrayLike<number>, h: 
   }
   for (let o = 0; o < m; o++) { if (lw[o] > 0) lh[o] /= lw[o]; if (dw[o] > 0) dh[o] /= dw[o]; if (whole[o] > 0) { lw[o] /= whole[o]; dw[o] /= whole[o]; } }
   const high = smoothOnBall(W, [lh], 200 / radiusKm, lw), deep = smoothOnBall(W, [dh], 200 / radiusKm, dw), wide = smoothOnBall(W, [lw], 200 / radiusKm).fields[0];
-  return { radiusKm, mean, share, near, rough, high: high.fields[0], deep: deep.fields[0], wide };
+  return { radiusKm, mean, share, near, rough, tall, high: high.fields[0], deep: deep.fields[0], wide };
 }
 
 /** A longitude and latitude grid of heights described (the shipped Earth, or a map's own picture of its planet). */

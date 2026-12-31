@@ -20,6 +20,10 @@ for (let j = 1; j < H - 1; j++) for (let i = 0; i < W; i++) {
   if (which[k] !== which[s]) { off[k] = off[s] = 0; front.push(k, s); }
 }
 for (let d = 1; d < FAR; d++) { const next: number[] = []; for (const k of front) { const j = Math.floor(k / W), i = k - j * W; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const jj = j + b; if (jj < 0 || jj >= H) continue; const m = jj * W + ((i + a + W) % W); if (off[m] === FAR) { off[m] = d; next.push(m); } } } front = next; }
+// How much of the shore lies within some 25 km of a join (a shore made by a cut lies all along one; a real one only crosses it).
+let shore = 0, cut = 0;
+for (let j = 1; j < H - 1; j++) { const c = Math.cos((latOf(j * W) * Math.PI) / 180); for (let i = 0; i < W; i++) for (const [m, l] of [[j * W + ((i + 1) % W), 1], [(j + 1) * W + i, c]]) { const k = j * W + i; if (h[k] > 0 === h[m] > 0) continue; shore += l; if (off[k] <= 2) cut += l; } }
+console.log(`shore within 25 km of a join: ${((100 * cut) / shore).toFixed(1)} %`);
 const slope = new Float32Array(W * H).fill(-1), sum = new Float64Array(FAR + 1), n = new Float64Array(FAR + 1);
 for (let j = 1; j < H - 1; j++) {
   const la = 90 - ((j + 0.5) * 180) / H;
