@@ -16,7 +16,7 @@ import { tileRaster } from '../src/planet/real-land/tiles.ts';
 import { cheapestCut } from '../src/planet/real-land/cut.ts';
 import { easeJoins } from '../src/planet/real-land/ease.ts';
 import { carryLakes, type EarthLakes } from '../src/planet/real-land/waters.ts';
-import { LANDMARKS, OUTLINES, OUTLINE_SHARE } from '../src/planet/real-land/famous.ts';
+import { LANDMARKS, LESSER, OUTLINES, OUTLINE_SHARE, UPRIGHT } from '../src/planet/real-land/famous.ts';
 import { dirOf, lonLatOf, faceCells } from '../src/planet/detail/cube.ts';
 import { RELIEF } from '../src/planet/detail/relief.ts';
 import { closeLevelFor } from '../src/planet/detail/closeup-map.ts';
@@ -203,7 +203,7 @@ test('real pieces chosen for a small planet of its own: each fits, none twice ne
   assert.ok(land / all > 0.75 && far > 1000, `${((100 * land) / all).toFixed(0)} % of its middle is land`);
   // Nothing known at a glance: of no famous outline or landmark does a piece show the greater part.
   const back = new Float64Array(2), spot = new Float64Array(3);
-  for (const l of finder(a.recipe).laid) for (const [name, lon, lat, wide] of [...OUTLINES, ...LANDMARKS]) {
+  for (const l of finder(a.recipe).laid) for (const [name, lon, lat, wide] of [...OUTLINES, ...LANDMARKS, ...(!l.piece.mirror && Math.cos(l.piece.turn) > Math.cos(UPRIGHT) ? LESSER : [])]) {
     let on = 0, all = 0;
     for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= 17) {
       fromPlane(frameAt(lon, lat), EARTH_KM, (x * wide) / 4, (y * wide) / 4, spot);

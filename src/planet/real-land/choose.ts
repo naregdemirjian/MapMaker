@@ -11,7 +11,7 @@ import { ballCell, ballCells, cubeMapAt, cubeMapOf, smoothOnBall, type CubeMap }
 import { bell, cheapestCut, FREE, NEW, NONE, OLD } from './cut.ts';
 import { describe, evenPlaces, factorsAt, spotOf, KINDS, RINGS, SHAPE_N, SHAPE_WIDE, SPOKES, SPOTS, type Shape } from './describe.ts';
 import { easeJoins } from './ease.ts';
-import { LANDMARKS, LANDMARK_SHARE, OUTLINES, OUTLINE_SHARE } from './famous.ts';
+import { LANDMARKS, LANDMARK_SHARE, LESSER, OUTLINES, OUTLINE_SHARE, UPRIGHT } from './famous.ts';
 import { layHeights, type Cells, type EarthRaster, type Finder, type Recipe } from './lay.ts';
 import { earthOf, frameAt, fromPlane, kmBetween, laid, toPlane, EARTH_KM, FACTOR_KM, FACTOR_N, OWN_KM, OWN_N, REACH_KM, type Frame, type Laid, type Piece } from './pieces.ts';
 import { lonLatOf, type V3 } from '../detail/cube.ts';
@@ -453,6 +453,7 @@ function known(l: Laid, mine: Uint8Array, n: number, h: number): boolean {
     return on / all > share;
   };
   for (const [, lon, lat, km] of OUTLINES) if (has(lon, lat, km, OUTLINE_SHARE)) return true;
+  if (!l.piece.mirror && Math.cos(l.piece.turn) > Math.cos(UPRIGHT)) for (const [, lon, lat, km] of LESSER) if (has(lon, lat, km, OUTLINE_SHARE)) return true;
   for (const [, lon, lat, km] of LANDMARKS) if (has(lon, lat, km, LANDMARK_SHARE)) return true;
   return false;
 }
