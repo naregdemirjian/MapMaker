@@ -48,6 +48,8 @@ const MEANT = 65231.57;
 const GALAXY = `${HEAD}${TOLD}
 #define MEANT ${MEANT.toFixed(2)}
 uniform sampler2D uFine, uNear, uWide, uFar, uFace; uniform float uHalf, uCell, uFaceHalf; uniform vec4 uNorm; uniform float uRadius; uniform vec3 uSky;
+/** (D3068) How its arms wind: how much farther out they lead, by powers of e, for a radian round to the left (0: it has none). */
+uniform float uWinds;
 vec2 spot(vec2 at) { return vec2(0.5 + at.x / (2.0 * uHalf), 0.5 - at.y / (2.0 * uHalf)); }
 /** The layers as fine as they are (or as the pixel is). */
 vec4 fine(vec2 at) { float l = clamp(log2(uLy / uCell), 0.0, 6.0), i = floor(l); vec2 s = spot(at); vec4 a = smooth4(uFine, s, i); if (l > i) a = mix(a, smooth4(uFine, s, i + 1.0), l - i); return told(a) / uNorm; }
@@ -148,7 +150,7 @@ export class MapGround {
   /** Whether it is no card at all: the processor draws in its place. */
   readonly soft: boolean;
   private programs = new Map<string, Prog>(); private none: WebGLVertexArrayObject | null = null;
-  private fine: { key: string; tex: WebGLTexture; n: number; half: number; norm: readonly number[]; radius: number } | null = null; private calm: Soft[] = [];
+  private fine: { key: string; tex: WebGLTexture; n: number; half: number; norm: readonly number[]; radius: number; winds: number } | null = null; private calm: Soft[] = [];
   private face: { key: unknown; tex: WebGLTexture; half: number } | null = null;
   private fields = new Map<Float32Array, { tex: WebGLTexture; stamp?: number; both?: Float32Array }>();
   /** (D3056) The galaxy alone as a window shows it, and with all on it that stands still, kept from when borders move there until the map itself is moved. */
@@ -215,7 +217,7 @@ export class MapGround {
     if (this.fine?.key === l?.key) return; this.drop(); if (!l) return;
     const gl = this.gl, tex = this.texture(gl.LINEAR, gl.LINEAR_MIPMAP_NEAREST), levels = Math.floor(Math.log2(l.n)) + 1;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, l.n, l.n); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, l.n, l.n, gl.RGBA, gl.UNSIGNED_BYTE, l.cells); gl.generateMipmap(gl.TEXTURE_2D);
-    this.fine = { key: l.key, tex, n: l.n, half: l.half, norm: l.norm, radius: l.radius };
+    this.fine = { key: l.key, tex, n: l.n, half: l.half, norm: l.norm, radius: l.radius, winds: l.winds ?? 0 };
     let from = tex, first = true;
     for (const c of CALM) {
       const n = Math.min(c.n, l.n), a = this.half4(n), b = this.half4(n), sigma = Math.max((c.ly / MEANT) * n * 0.5, 0.6);
@@ -238,7 +240,7 @@ export class MapGround {
     if (last) { for (const s of w.steps.splice(0, i)) gl.deleteTexture(s.tex); gl.bindTexture(gl.TEXTURE_2D, w.steps[0].tex); gl.generateMipmap(gl.TEXTURE_2D); w.done = true; } gl.flush(); return w.done;
   }
   /** What every look at the galaxy needs: its layers. */
-  private galaxy(g: Prog): void { const f = this.fine; if (!f) return; this.look(g, 'uFine', f.tex, 0); this.calm.forEach((s, i) => this.look(g, ['uNear', 'uWide', 'uFar'][i], s.tex, i + 1)); this.set(g, 'uHalf', f.half); this.set(g, 'uCell', (2 * f.half) / f.n); this.set(g, 'uNorm', f.norm); this.set(g, 'uRadius', f.radius); }
+  private galaxy(g: Prog): void { const f = this.fine; if (!f) return; this.look(g, 'uFine', f.tex, 0); this.calm.forEach((s, i) => this.look(g, ['uNear', 'uWide', 'uFar'][i], s.tex, i + 1)); this.set(g, 'uHalf', f.half); this.set(g, 'uCell', (2 * f.half) / f.n); this.set(g, 'uNorm', f.norm); this.set(g, 'uRadius', f.radius); this.set(g, 'uWinds', f.winds); }
   /** Which picture of the galaxy from above it has. */
   get pictured(): unknown { return this.face?.key; }
   /** The galaxy's picture from straight above, `half` light-years from its middle to its edge (Photograph). */

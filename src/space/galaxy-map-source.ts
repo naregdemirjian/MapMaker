@@ -9,6 +9,7 @@ import { isNewMilkyWay } from './galaxy-milky-way.ts';
 import { finesOf, look6, plan6Key } from './galaxy6-view-on.ts';
 import { MADE, nameOnShelf } from './galaxy6-shelf.ts';
 import { askMapLayers } from './galaxy6-view-work.ts';
+import { windsOf } from './galaxy-map-facts.ts';
 import { type MapLayers, measured } from './galaxy-map-layers.ts';
 
 /** The Milky Way's layers as they come with the software: pictures in grey, one a layer. To be made anew whenever that Milky Way, or how a galaxy is worked out (`MADE`), changes: docs/research/galaxy-map-2d/kit/README.md. */
@@ -30,10 +31,10 @@ function keptOf(g: GalaxySettings, radius: number): Kept {
   const key = plan6Key(g); let k = all.get(key); if (k) { all.delete(key); all.set(key, k); return k; }
   k = { layers: null, draft: false, making: 0, asks: true, taking: false }; all.set(key, k); for (const [q, old] of all) { if (all.size <= IN_HAND) break; if (old !== k && !old.taking && !old.asks) all.delete(q); }
   const at = k, there = (l: MapLayers | null): void => { at.asks = false; if (l) { at.layers = l; at.making = null; } tell(); };
-  (isShipped(g) ? askMapLayers(SHIPPED.files.map((f) => new URL(assetUrl(f), document.baseURI).href), SHIPPED.n).then((cells) => laid(key, cells, SHIPPED.n, SHIPPED.half, radius)) : fromStore(g, key, radius)).then(there, () => there(null));
+  (isShipped(g) ? askMapLayers(SHIPPED.files.map((f) => new URL(assetUrl(f), document.baseURI).href), SHIPPED.n).then((cells) => laid(g, key, cells, SHIPPED.n, SHIPPED.half, radius)) : fromStore(g, key, radius)).then(there, () => there(null));
   return k;
 }
-const laid = (key: string, cells: Uint8Array, n: number, half: number, radius: number): MapLayers => ({ key, n, half, cells, ...measured(cells, n, half, radius), radius });
+const laid = (g: GalaxySettings, key: string, cells: Uint8Array, n: number, half: number, radius: number): MapLayers => ({ key, n, half, cells, ...measured(cells, n, half, radius), radius, winds: windsOf(g) });
 
 /**
  * The layers of a galaxy as they are now. Asked for the first time they are fetched; `wantMapLayers` has them made, and tells
@@ -55,7 +56,7 @@ export function wantMapLayers(g: GalaxySettings, radius: number, changed: () => 
       const step = Math.floor(20 * far) / 20; if (step !== k.making) { k.making = step; tell(); }
       k.taking = true; try {
         const whole = await vol.layers6(g, true), got = whole ?? (k.layers || watch ? null : await vol.layers6(g, false));
-        if (got) { k.layers = laid(whole ? plan6Key(g) : `${plan6Key(g)} draft`, got.cells, got.n, got.half, radius); k.draft = !whole; if (whole) { k.making = null; void keep(g, k.layers); } tell(); }
+        if (got) { k.layers = laid(g, whole ? plan6Key(g) : `${plan6Key(g)} draft`, got.cells, got.n, got.half, radius); k.draft = !whole; if (whole) { k.making = null; void keep(g, k.layers); } tell(); }
       } finally { k.taking = false; }
     }
     if (!ended && (k.asks || !k.layers || k.draft)) timer = window.setTimeout(() => { void go(); }, Math.max(EVERY_MS, watch ? 250 : Math.min(vol?.later ?? 0, 250)));
@@ -76,7 +77,7 @@ const through = (b: BlobPart, s: CompressionStream | DecompressionStream): Promi
 async function fromStore(g: GalaxySettings, key: string, radius: number): Promise<MapLayers | null> {
   const at = name(g), l = await inStore('maps', 'readonly', (s) => s.get(at)) as Laid | undefined; if (!l) return null;
   const cells = new Uint8Array(await through(l.packed, new DecompressionStream('gzip'))); if (cells.length !== l.n * l.n * 4) return null;
-  void inStore('maps', 'readwrite', (s) => s.put({ ...l, seen: Date.now() }, at)).catch(() => {}); return laid(key, cells, l.n, l.half, radius);
+  void inStore('maps', 'readwrite', (s) => s.put({ ...l, seen: Date.now() }, at)).catch(() => {}); return laid(g, key, cells, l.n, l.half, radius);
 }
 /** Laid away; of too many the ones not looked at for longest go. */
 async function keep(g: GalaxySettings, l: MapLayers): Promise<void> {

@@ -3,6 +3,20 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3068 (31 December 2026): the Antique chart made over: a line engraving on vellum (L1)
+
+**Why.** The user: "The older style maps need more old, fantasy, vintage to them. Do you really think they will draw thousands of different stars?" It was speckled dots that hardly read as a galaxy, hundreds of small crosses, a bare sheet round it.
+
+**What.** The galaxy as an engraver of the seventeenth century would have cut it: lines round the middle that wind as this galaxy's own arms wind (measured from the plan it is built by; the card is told it as `uWinds`), swelling where the stars stand dense, broken into strokes and points where they are few, crossed where it is darkest. The nearer the map is brought, others grow in between, so nothing swims. Washes of watercolour under them: gold for the old middle, blue for the young arms, rose for the gas. In the whole view no single system but the capitals and the stops of the lanes; at a quarter of the width all are there.
+
+Round it: a ring of degrees; a net of thirty-two winds from sixteen places, as sea charts had it; a frame whose blocks measure true light-years; the title in scrolled leather with its date on a ribbon, and under it, in a sentence or two, what the galaxy measures (light, size, bar, arms: all measured); the powers by painted shields; a rose of the winds; dividers over the scale. Close in the texts give way to the map, the key stands on a plate. The borders are fine rows of points with a ribbon of colour. Letters: IM Fell (cut about 1670, SIL licence), brought in with the software: 170 KB.
+
+**Its controls.** Fineness of the lines, watercolour, wind lines, age of the vellum, ring of degrees, what stands beside it (four steps).
+
+**Tried and left out.** A sun drawn over the middle: it hid the finest part of the engraving and stood in the way of the names. A lighter patch with an edge behind the texts: it showed; now only a soft one.
+
+**Checked.** Whole and at 52,000 light-years, with powers and without, on the Milky Way and two other galaxies (one with a bar and two arms, one without arms); in the app's window. Only this design's words changed in the test's kept project. New: `galaxy-map-furniture.ts`, `test/galaxy-map-antique.test.ts`.
+
 ## D3067 (31 December 2026): the Luminous made over as a projection of light (L1)
 
 **Why.** It was soft blobs of blue under fat glowing outlines: pretty, but nothing one could work from, and it hid the galaxy it showed.

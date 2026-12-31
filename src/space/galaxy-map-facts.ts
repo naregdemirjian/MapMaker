@@ -38,6 +38,15 @@ function blurred(f: Float32Array, sigma: number): Float32Array {
   for (const [along, line] of [[1, N], [N, 1]] as const) { const b = new Float32Array(N * N); for (let q = 0; q < N; q++) for (let i = 0; i < N; i++) { let s = 0; for (let j = -r; j <= r; j++) s += k[j + r] * a[q * line + clamp(i + j, 0, N - 1) * along]; b[q * line + i * along] = s / sum; } a = b; } return a;
 }
 
+/** How steeply a straight line through points climbs. */
+const fit = (pts: ReadonlyArray<readonly [number, number]>): number => { const n = pts.length, mx = pts.reduce((s, p) => s + p[0], 0) / n, my = pts.reduce((s, p) => s + p[1], 0) / n; return pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / pts.reduce((s, p) => s + (p[0] - mx) ** 2, 0); };
+/** How far a course turns round the middle at each of its points (radians, to the left), and how far out that is, by powers of e; from so far out on. */
+function woundOf(pts: ReadonlyArray<readonly [number, number]>, from: number): Array<readonly [number, number]> { const out: Array<readonly [number, number]> = []; let turn = 0, was: number | null = null; for (const [x, y] of pts) { const a = Math.atan2(y, x), r = Math.hypot(x, y); if (was !== null) turn += Math.atan2(Math.sin(a - was), Math.cos(a - was)); was = a; if (r > from) out.push([turn, Math.log(r)]); } return out; }
+/** (D3068) How a galaxy's arms wind: how much farther out they lead, by powers of e, for a radian round to the left; less than 0 where they open the other way, 0 where it has none. The mean of those it is built along, the longer the more. */
+export function windsOf(g: GalaxySettings): number {
+  let s = 0, w = 0; try { const p = plan6Of(g); for (const c of p.courses) { if (c.n <= 80) continue; const far = p.ly * c.x.reduce((m, x, i) => Math.max(m, Math.hypot(x, c.y[i])), 0), all = woundOf(Array.from(c.x, (x, i) => [x * p.ly, c.y[i] * p.ly] as const), 0.25 * far), span = all.length > 8 ? Math.abs(all[all.length - 1][0] - all[0][0]) : 0; if (span < 0.6) continue; const v = fit(all); if (!Number.isFinite(v)) continue; s += v * span; w += span; } } catch { /* one that has no plan has no arms to wind */ } return w ? s / w : 0;
+}
+
 function measuredOf(l: MapLayers, g: GalaxySettings, arms: ReadonlyArray<{ name: string; path?: ReadonlyArray<readonly number[]> }>): GalaxyFacts {
   // ---- the layers on a coarser grid, in true strength; the lower row first
   const lut = LAYER_NAMES.map((n) => Float32Array.from({ length: 256 }, (_, i) => ofByte(n, i))), grids = LAYER_NAMES.map(() => new Float32Array(N * N)), by = l.n / N, some = Math.max(1, Math.floor(by / 4)), h = (2 * l.half) / N;
@@ -54,7 +63,6 @@ function measuredOf(l: MapLayers, g: GalaxySettings, arms: ReadonlyArray<{ name:
   let half = 0; for (let r = 0, s = 0; r < RINGS; r++) { if (s + shines[r] >= light / 2) { half = (r + (light / 2 - s) / Math.max(shines[r], 1e-9)) * step; break; } s += shines[r]; }
   let rim = 0; for (let r = RINGS - 1; r > 0; r--) if (total(r) > 1) { rim = (r + 1) * step; break; }
   // (the disc's fall: a straight line through the logarithm of its old light, from a third of the way out to nine tenths)
-  const fit = (pts: ReadonlyArray<readonly [number, number]>): number => { const n = pts.length, mx = pts.reduce((s, p) => s + p[0], 0) / n, my = pts.reduce((s, p) => s + p[1], 0) / n; return pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / pts.reduce((s, p) => s + (p[0] - mx) ** 2, 0); };
   const out: Array<readonly [number, number]> = []; for (let r = Math.floor((0.33 * l.radius) / step); r < Math.min(RINGS, (0.8 * l.radius) / step); r++) if (rings.old[r] > 0.05) out.push([(r + 0.5) * step, Math.log(rings.old[r])]); const slope = out.length > 6 ? fit(out) : 0;
 
   // ---- lines of equal light, of the light as calm as a design's `wide` (galaxy-map-ground.ts), so that a design's own finer lines run between these and never across them
@@ -69,7 +77,7 @@ function measuredOf(l: MapLayers, g: GalaxySettings, arms: ReadonlyArray<{ name:
     const calm = (i: number): number => { let s = 0, w = 0; for (let q = -14; q <= 14; q++) { const at = away[i + q]; if (!at) continue; const v = Math.exp(-0.5 * (q / 6) ** 2); s += v * at.off; w += v; } return s / w; }, moved = pts.map(([x, y], i): [number, number] => { const o = calm(i); return [x + away[i].nx * o, y + away[i].ny * o]; });
     // (its name: that whose own line runs nearest)
     let name = '', least = Infinity; for (const a of arms) { if (!a.path || a.path.length < 3) continue; const n = Math.ceil(a.path.length / 20); let s = 0, c = 0; for (let i = 0; i < a.path.length; i += n) { let d = Infinity; for (const q of pts) d = Math.min(d, Math.hypot(q[0] - a.path[i][0], q[1] - a.path[i][1])); s += d; c++; } if (s / c < least) { least = s / c; name = a.name; } } if (least > 0.07 * l.radius) name = '';
-    const wound: Array<readonly [number, number]> = []; let turn = 0, was: number | null = null; for (const [x, y] of moved) { const a = Math.atan2(y, x), r = Math.hypot(x, y); if (was !== null) turn += Math.atan2(Math.sin(a - was), Math.cos(a - was)); was = a; if (r > 0.2 * l.radius) wound.push([turn, Math.log(r)]); }
+    const wound = woundOf(moved, 0.2 * l.radius);
     const span = wound.length ? Math.abs(wound[wound.length - 1][0] - wound[0][0]) : 0, far = moved.map((q) => Math.hypot(q[0], q[1])); facts.push({ name: name || `Arm ${k + 1}`, line: Float64Array.from(moved.flat()), from: Math.min(...far), to: Math.max(...far), pitch: span > 0.9 ? (Math.atan(Math.abs(fit(wound))) * 180) / Math.PI : null, great });
   }
   const { bar } = p.s, most = soft.map((f) => f.reduce((a, b) => Math.max(a, b), 0)) as unknown as GalaxyFacts['most'];

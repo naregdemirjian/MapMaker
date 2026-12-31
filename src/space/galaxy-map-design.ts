@@ -19,7 +19,7 @@ export const WHITE: Rgb = [255, 255, 255];
 /** A colour as the card is told it. */
 export const glsl = (c: Rgb): string => `rgb(${c.map((v) => v.toFixed(1)).join(', ')})`;
 /** The letters that come with the software. */
-export const INTER = 'Inter, "Helvetica Neue", Arial, sans-serif', RAJDHANI = 'Rajdhani, Inter, Arial, sans-serif', CORMORANT = '"Cormorant Garamond", Georgia, "Times New Roman", serif', CINZEL = 'Cinzel, "Cormorant Garamond", Georgia, serif', BARLOW = '"Barlow Semi Condensed", Inter, "Helvetica Neue", Arial, sans-serif', MONO = '"JetBrains Mono", Consolas, "Courier New", monospace';
+export const INTER = 'Inter, "Helvetica Neue", Arial, sans-serif', RAJDHANI = 'Rajdhani, Inter, Arial, sans-serif', CORMORANT = '"Cormorant Garamond", Georgia, "Times New Roman", serif', CINZEL = 'Cinzel, "Cormorant Garamond", Georgia, serif', BARLOW = '"Barlow Semi Condensed", Inter, "Helvetica Neue", Arial, sans-serif', FELL = '"IM Fell DW Pica", "Cormorant Garamond", Georgia, "Times New Roman", serif', FELL_CAPS = '"IM Fell DW Pica SC", "IM Fell DW Pica", "Cormorant Garamond", Georgia, serif', MONO = '"JetBrains Mono", Consolas, "Courier New", monospace';
 /** How a kind of name looks: its letters, its colour (of the power whose it is, where it is one's), and what keeps it clear of what is under it: a colour, how strong, how wide (pixels). */
 export interface Written extends Lettering { colour: Rgb | ((own: Rgb) => Rgb); alpha: number; halo: { colour: Rgb | ((own: Rgb) => Rgb); alpha: number; width: number } }
 /** A line drawn in strokes laid over one another: how wide (pixels), how strong, in what colour (else the line's own). */
