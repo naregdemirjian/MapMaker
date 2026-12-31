@@ -19,7 +19,7 @@ import {
 } from '../world-model/schema.ts';
 import { type Vec3, vecToLonLat, normalize, lonLatToVec, angle, arcDirectionAtEnd } from '../geo-kernel/vec.ts';
 import { TopologyError, type PathStep } from '../geo-kernel/arrangement.ts';
-import { worldSettings, terrainSourceOf, simOf, drawnRich, calendarOfSpace, EARTH_RADIUS_KM, type BasemapSource, type ShowSet, type ShowSettings } from '../world-model/world-settings.ts';
+import { worldSettings, terrainSourceOf, simOf, planetOf, drawnRich, calendarOfSpace, EARTH_RADIUS_KM, type BasemapSource, type ShowSet, type ShowSettings, type WorldSettings } from '../world-model/world-settings.ts';
 import { frontSourceOf } from '../render-engine/front-source.ts';
 import { buildFrontField, frontLines, reachedAt } from '../render-engine/front-field.ts';
 import { borderShiftSteps, shiftDates, MAX_SHIFT_STEPS, type ShiftStep } from './border-shifts.ts';
@@ -258,19 +258,26 @@ export function setSimDefinition(world: World, spaceId: string, definition: Plan
 }
 
 /**
- * (Map Studio, D4040) A simulated planet's land today built from pieces of the real Earth, or (null) its own again. The
- * planet itself stays the same: its history, its climate, everything drawn on it. The land is drawn with the Earth's richer
- * relief (D359), as a new map of the Earth is.
+ * (Map Studio, D4040) A planet's land today built from pieces of the real Earth, or (null) its own again. The planet itself
+ * stays the same: its history and climate, or the settings and strokes it was made with by hand, and everything drawn on
+ * it. The land is drawn with the Earth's richer relief (D359), as a new map of the Earth is.
  */
 export function setRealLand(world: World, spaceId: string, land: LandFrom | null): CommandResult<void> {
   const space = world.get('map_space', spaceId), def = simOf(space);
-  if (!space || !def) throw new Error('Only a simulated planet can have its land built from the real Earth.');
-  const { land: _l, ...own } = def, settings = worldSettings(space), look = terrainLookOf(settings.terrain);
-  const definition = definitionOf(land ? { ...own, land } : own);
-  if (!definition) throw new Error('That is not a planet that can be simulated.');
-  const { rich: _r, ...plain } = look ?? DEFAULT_TERRAIN_LOOK;
+  if (!space || !(def || planetOf(space))) throw new Error('Only an invented planet can have its land built from the real Earth.');
+  if (!def && land && !land.of) throw new Error('It is not said which heights that land was built from.');
+  const settings = worldSettings(space), look = terrainLookOf(settings.terrain), { rich: _r, ...plain } = look ?? DEFAULT_TERRAIN_LOOK;
+  let changed: WorldSettings;
+  if (def) {
+    const { land: _l, ...own } = def, definition = definitionOf(land ? { ...own, land } : own);
+    if (!definition) throw new Error('That is not a planet that can be simulated.');
+    changed = { ...settings, sim: { definition: canonicalDefinition(definition) } };
+  } else {
+    const { realLand: _b, ...own } = settings;
+    changed = land ? { ...own, realLand: { ...land, of: land.of! } } : own;
+  }
   return run(world, land ? `Build the land of "${space.name}" from the real Earth` : `Give "${space.name}" its own land again`, (tx) => {
-    tx.update('map_space', { ...space, settings: JSON.stringify({ ...settings, sim: { definition: canonicalDefinition(definition) }, ...(look ? { terrain: terrainLookOf(land ? { ...plain, rich: true } : plain) } : {}) }) });
+    tx.update('map_space', { ...space, settings: JSON.stringify({ ...changed, ...(look ? { terrain: terrainLookOf(land ? { ...plain, rich: true } : plain) } : {}) }) });
   });
 }
 

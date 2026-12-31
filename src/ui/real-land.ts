@@ -27,8 +27,8 @@ const start = () => new Worker(new URL('land-worker.js', document.baseURI), { ty
 /** How the last building went (s), and the real places chosen, to read by the pictures' script (as window.__mapmaker is). */
 const tellBuilt = (b: Pick<BuiltLand, 'chosen' | 'seconds'> & { all: number }) => { (window as { __mapmakerRealLand?: typeof b }).__mapmakerRealLand = b; };
 
-/** Builds a planet's land from the real Earth, from its own (`own`, its relief with its whole picture): minutes, in a worker of its own. */
-export function buildRealLand(def: PlanetDefinition, own: ReliefMap, opts: { onProgress?: (share: number) => void; signal?: AbortSignal } = {}): Promise<ReliefMap> {
+/** Builds a planet's land from the real Earth, from its own (`own`: its relief with its whole picture; of a map made by hand the picture alone): minutes, in a worker of its own. */
+export function buildRealLand(def: PlanetDefinition, own: ReliefMap | Pick<ReliefMap, 'radiusKm' | 'base'>, opts: { onProgress?: (share: number) => void; signal?: AbortSignal } = {}): Promise<ReliefMap> {
   return new Promise((resolve, reject) => {
     if (opts.signal?.aborted) { reject(gone()); return; }
     const t0 = performance.now(), worker = start();
@@ -47,7 +47,7 @@ export function buildRealLand(def: PlanetDefinition, own: ReliefMap, opts: { onP
       resolve({ radiusKm: b.radiusKm, N: b.N, data, base: b.base, land: b.recipe });
     };
     const g = own.base!;
-    worker.postMessage({ type: 'build', id: 1, planet: { radiusKm: own.radiusKm, N: own.N, data: own.data, base: { width: g.width, height: g.height, step: g.step, data: g.data } }, seed: def.seed, ...(def.land?.outline !== undefined ? { outline: def.land.outline } : {}) } satisfies ToLand);
+    worker.postMessage({ type: 'build', id: 1, planet: { radiusKm: own.radiusKm, ...('data' in own ? { N: own.N, data: own.data } : {}), base: { width: g.width, height: g.height, step: g.step, data: g.data } }, seed: def.seed, ...(def.land?.outline !== undefined ? { outline: def.land.outline } : {}) } satisfies ToLand);
   });
 }
 

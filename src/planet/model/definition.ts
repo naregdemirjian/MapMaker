@@ -258,8 +258,8 @@ export interface PlanetDefinition {
    */
   land?: LandFrom;
 }
-/** (D4040) How a planet's land is built from the real Earth: how closely its own outline is followed (1: as planned; more: closer). */
-export interface LandFrom { from: 'earth'; outline?: number }
+/** (D4040) How a planet's land is built from the real Earth: how closely its own outline is followed (1: as planned; more: closer). `of`: on a map made by hand, the heights it was built from (world-model/hand-land.ts). */
+export interface LandFrom { from: 'earth'; outline?: number; of?: string }
 
 /** The limits of every number (and whether it is whole). */
 const LIMITS = {

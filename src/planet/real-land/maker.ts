@@ -8,7 +8,7 @@ import { always, heightLevels, loadTile, type MaybeSea, type Wish } from '../../
 import { tileLonLat, type DetailGrid } from '../../terrain/detail.ts';
 import { CLOSE_CELL, shoal } from '../../terrain/edge-tiles.ts';
 import type { ElevationGrid } from '../../terrain/grid.ts';
-import { cellMetres, faceAB, faceCells, faceOf, colOf, rowOf } from '../detail/cube.ts';
+import { cellA, cellB, cellMetres, faceAB, faceCells, faceDir, faceOf, colOf, rowOf } from '../detail/cube.ts';
 import { reliefAt, BASE_HEIGHT, BASE_WIDTH, type ReliefMap } from '../detail/relief-map.ts';
 import { RELIEF } from '../detail/relief.ts';
 import { choosePieces, libraryOf, type Chosen, type ChooseOptions, type Library } from './choose.ts';
@@ -19,6 +19,17 @@ import { latOf, tileRaster, zoomFor } from './tiles.ts';
 
 /** The planet as the building reads it: its own relief, and its whole picture. */
 export type OwnLand = Pick<ReliefMap, 'radiusKm' | 'N' | 'data'> & { base: ElevationGrid };
+/** A planet that has only a whole picture of its heights (a map made by hand) as the building reads it: laid on the relief's cells. */
+export function ownFrom(base: ElevationGrid, radiusKm: number): OwnLand {
+  const N = faceCells(RELIEF), data = new Int16Array(6 * N * N), { width: W, height: H, step } = base, p: [number, number, number] = [0, 0, 0];
+  for (let f = 0, k = 0; f < 6; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
+    faceDir(f, cellA(i, N), cellB(j, N), p);
+    const x = (Math.atan2(p[1], p[0]) / (2 * Math.PI) + 0.5) * W - 0.5, y = Math.max(0, Math.min(H - 1.001, (0.5 - Math.asin(Math.max(-1, Math.min(1, p[2]))) / Math.PI) * H - 0.5));
+    const c = Math.floor(x), r = Math.floor(y), tx = x - c, ty = y - r, a = ((c % W) + W) % W, b = (a + 1) % W, o = r * W;
+    data[k] = Math.max(-32767, Math.min(32767, Math.round(((base.data[o + a] * (1 - tx) + base.data[o + b] * tx) * (1 - ty) + (base.data[o + W + a] * (1 - tx) + base.data[o + W + b] * tx) * ty) * step)));
+  }
+  return { radiusKm, N, data, base };
+}
 /** What is built: the pieces, the relief's cells (`N` along a face's side) and the whole picture; and what was chosen, for a look at it. */
 export interface BuiltLand { recipe: Recipe; radiusKm: number; N: number; data: Int16Array; base: ElevationGrid; chosen: Chosen[]; seconds: { described: number; chosen: number; laid: number } }
 
@@ -46,13 +57,15 @@ export async function layWhole(find: Finder, cells: Cells, raster: EarthRaster, 
 export async function buildLand(planet: OwnLand, earth: EarthKnown, opts: Pick<ChooseOptions, 'seed' | 'outline' | 'rest' | 'without' | 'famous'> & { onProgress?: (share: number) => void }): Promise<BuiltLand> {
   const t0 = performance.now(), tell = opts.onProgress ?? (() => undefined);
   const shape = shapeOfGrid(planet.base, planet.radiusKm), own = (p: ArrayLike<number>) => reliefAt(planet as ReliefMap, p), t1 = performance.now();
+  // (How far along: by what each part takes, the describing some 12 seconds, each place a third of one, the laying 10.)
+  let from = 0.05, to = 0.93;
   tell(0.04);
   const { onProgress: _p, ...choose } = opts;
-  const { recipe, chosen } = await choosePieces(shape, own, earth.shape, earth.raster, earth.library, { ...choose, onProgress: (d, n) => tell(0.04 + (0.88 * d) / Math.max(1, n)) });
+  const { recipe, chosen } = await choosePieces(shape, own, earth.shape, earth.raster, earth.library, { ...choose, onProgress: (d, n) => { const all = 22 + 0.33 * n; from = 12 / all; to = 1 - 10 / all; tell(from + ((to - from) * d) / Math.max(1, n)); } });
   const t2 = performance.now(), find = finder(recipe), N = Math.min(planet.N, faceCells(RELIEF)), data = new Int16Array(6 * N * N);
-  for (let f = 0; f < 6; f++) await layWhole(find, faceCellsOf(f, N, planet.radiusKm), earth.raster, own, data, f * N * N, async (j) => { tell(0.92 + (0.06 * (f + j / N)) / 6); await opts.rest?.(); });
+  for (let f = 0; f < 6; f++) await layWhole(find, faceCellsOf(f, N, planet.radiusKm), earth.raster, own, data, f * N * N, async (j) => { tell(to + (0.75 * (1 - to) * (f + j / N)) / 6); await opts.rest?.(); });
   const base: ElevationGrid = { width: BASE_WIDTH, height: BASE_HEIGHT, step: 1, data: new Int16Array(BASE_WIDTH * BASE_HEIGHT) };
-  await layWhole(find, lonLatCells(-180, 90, 360 / BASE_WIDTH, 180 / BASE_HEIGHT, BASE_WIDTH, BASE_HEIGHT, planet.radiusKm), earth.raster, own, base.data, 0, async (j) => { tell(0.98 + (0.02 * j) / BASE_HEIGHT); await opts.rest?.(); });
+  await layWhole(find, lonLatCells(-180, 90, 360 / BASE_WIDTH, 180 / BASE_HEIGHT, BASE_WIDTH, BASE_HEIGHT, planet.radiusKm), earth.raster, own, base.data, 0, async (j) => { tell(1 - (0.25 * (1 - to) * (1 - j / BASE_HEIGHT))); await opts.rest?.(); });
   const t3 = performance.now();
   return { recipe, radiusKm: planet.radiusKm, N, data, base, chosen, seconds: { described: (t1 - t0) / 1000, chosen: (t2 - t1) / 1000, laid: (t3 - t2) / 1000 } };
 }

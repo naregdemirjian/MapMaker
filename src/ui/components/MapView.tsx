@@ -73,7 +73,7 @@ import { parseJSON, slerpLonLat } from '../../temporal-engine/engine.ts';
 import { compare, fromStore, gregorian, formatYear } from '../../core-time/index.ts';
 import { basemapSourceOf, shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isPaleoEarth, simOf } from '../../world-model/world-settings.ts';
 import { stampsAt, OUTLINE_TOOLS, isRoundTip, tipped } from '../../terrain/sculpt.ts';
-import { sculpted } from '../../terrain/sculpt-cache.ts';
+import { BUILT, sculpted } from '../../terrain/sculpt-cache.ts';
 import { labelFont, onTurnedLabel, turnHandleAt, turnTowards } from '../../render-engine/label-style.ts';
 import type { LabelInfo } from '../../render-engine/map-renderer.ts';
 import { strokeAtScreen, strokeDistance, movedPath, scaledStroke, strokeCentre, resizeHandle } from '../../terrain/stroke-edit.ts';
@@ -94,6 +94,7 @@ import { seaLevelAt } from '../../terrain/sea-level.ts';
 import { ageOf, glacialSeaAt, paleoLabelAt } from '../../terrain/paleo.ts';
 import { reliefDetailSoon, coverPicture, reliefSeconds, sayMinutes, finerFromKept, lastMaking, sayMaking, RELIEF_CLOSE_M, QUALITIES, reliefKey } from '../planet-relief.ts';
 import { REAL_LAND_SECONDS } from '../real-land.ts';
+import { handLandOf } from '../../world-model/hand-land.ts';
 import { jobFor, secondsLeft, leftWords, stopJob, useJobs } from '../jobs.ts';
 import { closeUpStack, closeLevelFor, closeUpMaking, closeLevelWords } from '../planet-closeups.ts';
 import { defaultWorkers } from '../planet-engine.ts';
@@ -688,7 +689,9 @@ function TheMap() {
     // (Map Studio, D4018: and a dead or frozen world, before any of its colours are there, not in an Earth's green tints.)
     const tinted = !cover && simDef && carved && terrainShown && look && PALETTES[look.palette].cover ? tintsMeanwhile(simDef) : null, meanwhile = tinted && look ? { ...look, palette: tinted } : null;
     // (D338) A simulated planet's lakes on today's land in detail, as shapes (worked out a moment after its relief is there).
-    const lakes = simDef && ground && ground.key.includes(':relief:') && on('lakes') ? s.lakesOf(simDef) : null;
+    // (Map Studio, D4040) A map made by hand, shown with its land built from the real Earth: it has that land's lakes and close-ups, as a simulated planet's land in detail has.
+    const handDef = ground?.key.startsWith(BUILT) ? handLandOf(space, time) : null;
+    const lakes = on('lakes') ? (handDef ? s.lakesOf(handDef) : simDef && ground && ground.key.includes(':relief:') ? s.lakesOf(simDef) : null) : null;
     // (Rivers drawn on the map, D220: their water at any height.)
     const terrain = ground && carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? meanwhile ?? look : null, seaLevel, override: carved.touched && basemapSourceOf(space) === 'natural-earth' ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes, cover, detail: null as DetailGrid | null, nest: null as TerrainNest | null, photo: null as PhotoRegion | null } : null;
     if (terrain?.look) passes.add('terrain');
@@ -755,9 +758,10 @@ function TheMap() {
     // Close in on a simulated planet today (D277): its relief at about 5 km for the region in view and around it,
     // made once the map rests (meanwhile the last region's, where it reaches). (Whenever its relief is made: the
     // look's "finer heights" is the Earth's downloading.)
-    if (terrain && carved && simDef && ageOf(time) < 0.5 && !strokes.length) {
+    const closeDef = handDef ?? (simDef && ageOf(time) < 0.5 && !strokes.length ? simDef : null);
+    if (terrain && carved && closeDef) {
       // (With its ground's colours once made, D279: started here if not.)
-      const relief = s.groundOf(simDef) ?? s.reliefOf(simDef), coarse = relief?.ground && !(look && PALETTES[look.palette].own && !ownRock(simDef)) ? coverPicture(s.simCoverAt(simDef, 0)) : null; // (Map Studio, D4005: the satellite colours colour the close-ups' land themselves)
+      const relief = s.groundOf(closeDef) ?? s.reliefOf(closeDef), coarse = relief?.ground && !(look && PALETTES[look.palette].own && !ownRock(closeDef)) ? coverPicture(s.simCoverAt(closeDef, 0)) : null; // (Map Studio, D4005: the satellite colours colour the close-ups' land themselves)
       const mpp = metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000);
       if (relief && mpp < RELIEF_CLOSE_M) {
         const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
@@ -767,15 +771,15 @@ function TheMap() {
           // Earth's terrain is (D357): what was sharp kept over what covers the view, the pictures made with each
           // close-up of more around it (a level or two coarser) under it, each new one fading in.
           const level = closeLevelFor(relief, mpp, dpr);
-          const st = closeUpStack(simDef, relief, shows, level, (margin) => viewBounds(view, margin), () => store.notifyLive(), !moving, coarse, on('grain'), () => reliefDetailSoon(relief, s.reliefKeyOf(simDef), shows, around, () => store.notify(), !moving, 2048, coarse, on('grain')), started);
+          const st = closeUpStack(closeDef, relief, shows, level, (margin) => viewBounds(view, margin), () => store.notifyLive(), !moving, coarse, on('grain'), () => reliefDetailSoon(relief, s.reliefKeyOf(closeDef), shows, around, () => store.notify(), !moving, 2048, coarse, on('grain')), started);
           terrain.detail = st?.grids[0] ?? null;
           terrain.nest = st && (st.grids.length > 1 || st.settling) ? { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}` } : null;
           // (Map Studio, D4009) With the satellite colours each of these grids is coloured from its own heights and the
           // planet's climate (made a moment after the grid; the whole planet's picture meanwhile). Any other choice: none.
           if (st) {
-            const ownLook = !!cover && !!look && !!PALETTES[look.palette].own && !ownRock(simDef);
+            const ownLook = !handDef && !!cover && !!look && !!PALETTES[look.palette].own && !ownRock(closeDef);
             let made = '';
-            for (const g of st.grids) made += wearColours(g, ownLook ? simCloseColours(simDef, g, () => store.notify()) : null) ? '1' : '0';
+            for (const g of st.grids) made += wearColours(g, ownLook ? simCloseColours(closeDef, g, () => store.notify()) : null) ? '1' : '0';
             if (ownLook) terrain.nest = { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}|own:${made}` };
             // (D4011) And they come in over a moment, as the Earth's.
             if (ownLook && terrain.nest) { const come = coloursComeIn(st.grids, started); terrain.nest.colourFades = come.fades; terrain.nest.key += come.key; coloursComing = come.coming; }

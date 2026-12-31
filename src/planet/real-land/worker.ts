@@ -5,13 +5,13 @@ import { loadEarthTerrain, type ElevationGrid } from '../../terrain/grid.ts';
 import { pump, type Wish } from '../../terrain/detail-maker.ts';
 import type { DetailGrid } from '../../terrain/detail.ts';
 import { finder, type Recipe } from './lay.ts';
-import { buildLand, knowEarth, layClose, smoothOwn, type BuiltLand, type CloseAsk, type CloseLand, type OwnLand } from './maker.ts';
+import { buildLand, knowEarth, layClose, ownFrom, smoothOwn, type BuiltLand, type CloseAsk, type CloseLand, type OwnLand } from './maker.ts';
 import { carryLakes, earthLakes, type EarthLakes } from './waters.ts';
 import { decodeBasemap, lakeSizes, type BasemapFile } from '../../render-engine/basemap.ts';
 import type { PlanetLakes } from '../detail/lakes.ts';
 
 export type ToLand =
-  | { type: 'build'; id: number; planet: OwnLand; seed: number; outline?: number }
+  | { type: 'build'; id: number; planet: OwnLand | Pick<OwnLand, 'radiusKm' | 'base'>; seed: number; outline?: number }
   | { type: 'land'; key: string; recipe: Recipe; N: number; data: Int16Array }
   | { type: 'close'; id: number; key: string; ask: CloseAsk }
   | { type: 'lakes'; id: number; recipe: Recipe }
@@ -45,7 +45,8 @@ scope.onmessage = (e) => {
     let last = -1;
     void (async () => {
       const earth = knowEarth(await shipped());
-      const built = await buildLand(m.planet, earth, {
+      scope.postMessage({ type: 'progress', id: m.id, share: 0.03 });
+      const built = await buildLand('data' in m.planet ? m.planet : ownFrom(m.planet.base, m.planet.radiusKm), earth, {
         seed: m.seed, ...(m.outline !== undefined ? { outline: m.outline } : {}),
         onProgress: (share) => { if (share - last > 0.002 || share === 1) { last = share; scope.postMessage({ type: 'progress', id: m.id, share }); } },
       });

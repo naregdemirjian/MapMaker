@@ -1,10 +1,12 @@
 // Step 1's tools (D4040): what the scripts here share. The builder itself is the app's own (src/planet/real-land/).
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
+import { join } from 'node:path';
 import { decodeTerrain, type ElevationGrid } from '../../../../../../src/terrain/grid.ts';
 import { shapeOfGrid, type Shape } from '../../../../../../src/planet/real-land/describe.ts';
 import { dirOf, lonLatOf } from '../../../../../../src/planet/detail/cube.ts';
-import type { Cells } from '../../../../../../src/planet/real-land/lay.ts';
+import type { Cells, Recipe } from '../../../../../../src/planet/real-land/lay.ts';
+import { decodeRelief } from '../../../../../../src/planet/detail/relief-map.ts';
 
 /** The shipped Earth (4096 × 2048). */
 export const earthGrid = (): Promise<ElevationGrid> => decodeTerrain(new Uint8Array(readFileSync(new URL('../../../../../../data/terrain/earth-4096.bin', import.meta.url))), (z) => new Uint8Array(inflateSync(z)));
@@ -35,3 +37,9 @@ export function squareAt(lon: number, lat: number, halfKm: number, cellKm: numbe
 }
 export const saveF32 = (path: string, a: Float32Array) => writeFileSync(path, new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
 export const saveI16 = (path: string, a: Int16Array) => writeFileSync(path, new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+/** The recipe of a planet built from the real Earth: from its kept land (.mmr), or from a folder of build.mts. */
+export async function recipeOf(path: string): Promise<Recipe> {
+  if (!existsSync(join(path, 'recipe.json'))) return (await decodeRelief(new Uint8Array(readFileSync(path)), (b) => new Uint8Array(inflateSync(b))))!.land!;
+  const r = JSON.parse(readFileSync(join(path, 'recipe.json'), 'utf8'));
+  return { radiusKm: r.radiusKm, pieces: r.pieces.map((p: any) => ({ ...p, own: new Uint8Array(Buffer.from(p.own, 'base64')), land: Float32Array.from(p.land), sea: Float32Array.from(p.sea) })) };
+}

@@ -6,7 +6,7 @@
 // KEEP: a kept project's folder (planet-close.e2e.ts makes one: a planet with its land in detail). With SAVE=1 what is
 // built is kept back into it, so that later runs open it at once. TILES: a folder the Earth's tiles are kept in from run to run.
 // LAND: own (the planet's own), real (built from the real Earth), earth (the Earth map), drawn (the map made by hand,
-// byhand.json, as it is: HAND=<that file>). OUTLINE=2: its own outline followed
+// byhand.json, as it is: HAND=<that file>), hand (the same, its land built from the real Earth by its own switch). OUTLINE=2: its own outline followed
 // closer. RAIN=even: rivers as a quick planet's are, by the land they drain (for the map made by hand, which stands in for
 // a simulated planet with another climate: byhand.mts). AGAIN=1: every view once more afterwards (how long a view seen before takes). RECIPE=<file>: the real places used.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync, rmSync, symlinkSync } from 'node:fs';
@@ -62,13 +62,26 @@ try {
     }
     return (rested - t0) / 1000;
   };
+  // The land of the map made by hand built from the real Earth, by its own switch: the terrain's choices (the map's menu).
+  const buildByHand = async () => {
+    const t0 = Date.now(), open = async () => { if (!await page.getByTestId('quiet-panel').isVisible().catch(() => false)) await page.getByTestId('quiet-menu').first().click(); };
+    await open();
+    await page.getByTestId('hand-land-on').click();
+    await page.screenshot({ path: join(OUT, 'hand-switch.png') });
+    let said = 0;
+    while (!await page.getByTestId('hand-land-off').isVisible().catch(() => false)) { await page.waitForTimeout(1000); if (Date.now() - said > 15_000) { said = Date.now(); console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${await page.getByTestId('hand-land').textContent().catch(() => '')}`); await open(); } if (Date.now() - t0 > 900_000) throw new Error('The land of the map made by hand was not built'); }
+    console.log(`  the land from the real Earth shown after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${await page.getByTestId('hand-land').textContent()}`);
+    const built = await page.evaluate(() => (window as any).__mapmakerRealLand ?? null);
+    if (built) { console.log(`  in the worker: ${JSON.stringify(built.seconds)}, in all ${built.all.toFixed(0)} s, ${built.chosen.length} pieces`); if (process.env.RECIPE) writeFileSync(process.env.RECIPE, JSON.stringify(built.chosen)); }
+    await page.keyboard.press('Escape');
+  };
   for (const land of LANDS) {
     await h.step(`The land: ${land}`, async () => {
       if (land === 'earth') await page.evaluate(() => {
         const s = (window as any).__mapmaker.store, sp = s.world.all('map_space').find((m: any) => !String(m.name).startsWith('Planet'));
         s.openMap(sp.id); s.setFlatView(sp.id, 'terrain');
       });
-      else if (land === 'drawn') {
+      else if (land === 'drawn' || (land === 'hand' && !LANDS.includes('drawn'))) {
         await page.evaluate((map) => {
           const m = (window as any).__mapmaker, s = m.store, c = m.bench.commands, id = s.execute((w: any) => c.createWorld(w, 'By hand', 6371.0088));
           s.execute((w: any) => c.setPlanetLand(w, id, map.planet));
@@ -77,6 +90,9 @@ try {
         }, JSON.parse(readFileSync(process.env.HAND!, 'utf8')));
         await page.waitForTimeout(1500);
         await page.waitForFunction(() => !(document.body.textContent ?? '').includes('Making the planet'), undefined, { timeout: 240_000 });
+        if (land === 'hand') await buildByHand();
+      } else if (land === 'hand') {
+        await buildByHand();
       } else {
         await page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.all('map_space').find((m: any) => String(m.name).startsWith('Planet')); s.openMap(sp.id); s.setFlatView(sp.id, 'terrain'); });
         const on = await page.evaluate(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId); return !!JSON.parse(sp.settings).sim?.definition?.land; });

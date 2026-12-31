@@ -48,6 +48,7 @@ function keptSetting<T extends object>(key: string, first: T): T {
 import { defaultLook, type DisasterId, type DisasterWind, type DisasterGround } from '../domain/disasters.ts';
 import type { SculptTool, BrushTip } from '../terrain/sculpt.ts';
 import { ROUND_TIP } from '../terrain/sculpt.ts';
+import { BUILT, sculpted } from '../terrain/sculpt-cache.ts';
 import { DEFAULT_RIVER, type RiverSpec } from '../terrain/river-course.ts';
 import type { Biome } from '../terrain/biomes.ts';
 import { terrainSourceOf, planetOf, isGeologicalMap, simOf, terrainLook, spaceSettingsOf, isSpaceMap, calendarOfSpace, type SpaceSettings } from '../world-model/world-settings.ts';
@@ -64,6 +65,7 @@ import { draws6, galaxyOpens } from '../space/galaxy6-view-on.ts';
 import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject, defaultWorkers } from './planet-engine.ts';
 import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, makeLakes, bestLoaded, QUALITIES, GROUND_VERSION, reliefParts, reliefSeconds, finerFromKept, type ReliefQuality } from './planet-relief.ts';
 import { REAL_LAND_SECONDS } from './real-land.ts';
+import { HAND_OUTLINE, handLandOf, heightsMadeFrom, standIn } from '../world-model/hand-land.ts';
 import type { PlanetLakes } from '../planet/detail/lakes.ts';
 import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
@@ -1780,6 +1782,9 @@ export class AppStore {
     }
     const params = source === 'planet' ? planetOf(space) : null;
     if (!params) return null;
+    // (Map Studio, D4040) A map made by hand whose land is built from the real Earth: that land, once it is here (its own meanwhile).
+    const hand = handLandOf(space, t), built = hand ? this.reliefOf(hand)?.base : null;
+    if (built) { built.evenCells = true; return { grid: built, key: `${BUILT}${this.reliefKeyOf(hand!)}` }; }
     const key = planetKey(params), have = this.planets.get(key);
     if (have && have !== 'making') { have.evenCells = true; return { grid: have, key }; }
     if (!have) this.makePlanet(params, key);
@@ -2010,19 +2015,19 @@ export class AppStore {
   /** (D502) The planet whose land in detail is being made now: its name and its map, for the other maps' words. */
   reliefWho: { name: string; key: string; spaceId: string } | null = null;
   /** (D502, longwork-24) The land in detail asked for on another planet while one is made: made next. */
-  reliefNext: { def: PlanetDefinition; quality: ReliefQuality; spaceId: string; made?: () => void } | null = null;
+  reliefNext: { def: PlanetDefinition; quality: ReliefQuality; spaceId: string; made?: () => void; own?: ElevationGrid } | null = null;
   private reliefJob: JobHandle | null = null;
   /**
    * Makes a planet's relief of a quality (minutes), and keeps it with the project; the map uses it once made. (D502)
    * It is a long job: in the status bar, one count for the land and its colours (longwork-26), a Stop that asks past a
    * minute. Asked for while another planet's is made, it waits for that one and is made next (longwork-24).
    */
-  makeReliefFor(def: PlanetDefinition, quality: ReliefQuality = 'standard', spaceId = this.spaceId, made?: () => void): void {
+  makeReliefFor(def: PlanetDefinition, quality: ReliefQuality = 'standard', spaceId = this.spaceId, made?: () => void, own?: ElevationGrid): void {
     if (!reliefFor(def) || reliefLoaded(def, quality)) return;
     const k = reliefKey(def, quality);
     if (this.reliefStop) {
       if (this.reliefWho?.key === k) return;
-      this.reliefNext = { def, quality, spaceId, made };
+      this.reliefNext = { def, quality, spaceId, made, own };
       this.toast(`The land in detail of ${def.name} waits for that of ${this.reliefWho?.name ?? 'another planet'}, then is made.`, 'info');
       this.notify();
       return;
@@ -2036,7 +2041,8 @@ export class AppStore {
     // (longwork-26) One count for the land and its colours, shared as the time each takes here.
     const fromKept = quality === 'high' && finerFromKept(def), parts = reliefParts(quality, defaultWorkers(), fromKept);
     // (Map Studio, D4040: land built from the real Earth is another work, some four minutes; its colours follow alike.)
-    const real = def.land ? REAL_LAND_SECONDS : 0, all = (real || parts.top + parts.tiles + parts.joins + parts.finer + parts.picture) + parts.ground, landShare = all > 0 ? 1 - parts.ground / all : 1;
+    // (Of a map made by hand, `own` its heights: it has no history, and no colours of its own to follow.)
+    const real = def.land ? REAL_LAND_SECONDS : 0, ground = own ? 0 : parts.ground, all = (real || parts.top + parts.tiles + parts.joins + parts.finer + parts.picture) + ground, landShare = all > 0 ? 1 - ground / all : 1;
     const projectId = this.projectId, name = `Land of ${def.name}${quality === 'high' ? ' (High)' : ''}`;
     const here = () => this.projectId === projectId && this.spaceId === spaceId && this.mode === 'world';
     const job = startJob({
@@ -2054,18 +2060,20 @@ export class AppStore {
     const next = () => {
       const n = this.reliefNext;
       this.reliefNext = null;
-      if (n && this.projectId === projectId) this.makeReliefFor(n.def, n.quality, n.spaceId, n.made);
+      if (n && this.projectId === projectId) this.makeReliefFor(n.def, n.quality, n.spaceId, n.made, n.own);
     };
-    makeRelief(def, { quality, signal: stop.signal, onProgress: (f) => { this.reliefProgress = f; job.update({ share: f * landShare }); this.notifyLive(); } }).then(
+    makeRelief(def, { quality, signal: stop.signal, ...(own ? { own } : {}), onProgress: (f) => { this.reliefProgress = f; job.update({ share: f * landShare }); this.notifyLive(); } }).then(
       () => {
         this.reliefStates.delete(k); done();
         if (this.projectId !== projectId) { job.stopped(); return; }
         made?.();
+        const ready = () => job.done(`Land of ${def.name} ready.`, here() ? undefined : { label: 'Go to it', run: () => { if (this.projectId === projectId && this.world?.get('map_space', spaceId)) this.openMap(spaceId); } });
+        if (own) { ready(); this.notify(); next(); return; }
         // (longwork-26) Its colours follow in the same count, with no Stop of their own (they cannot be stopped).
         job.update({ share: landShare, step: 'Colouring the land', stop: undefined });
         this.colouring.wait(k, {
           job, from: landShare,
-          ready: () => job.done(`Land of ${def.name} ready.`, here() ? undefined : { label: 'Go to it', run: () => { if (this.projectId === projectId && this.world?.get('map_space', spaceId)) this.openMap(spaceId); } }),
+          ready,
           failed: () => job.failed(`The colours of the land of ${def.name} could not be made.`),
         });
         this.groundOf(def);
@@ -2076,7 +2084,7 @@ export class AppStore {
       (e: Error) => {
         this.reliefStates.set(k, 'none'); done();
         if (e.name === 'AbortError') job.stopped(`Stopped making the land in detail of ${def.name}: nothing was kept.`);
-        else job.failed(`The land in detail of ${def.name} could not be made: ${e.message}`, { label: 'Try again', run: () => { if (this.projectId === projectId) { this.openMap(spaceId); this.makeReliefFor(def, quality, spaceId, made); } } });
+        else job.failed(`The land in detail of ${def.name} could not be made: ${e.message}`, { label: 'Try again', run: () => { if (this.projectId === projectId) { this.openMap(spaceId); this.makeReliefFor(def, quality, spaceId, made, own); } } });
         this.notify();
         next();
       },
@@ -2090,6 +2098,19 @@ export class AppStore {
     const projectId = this.projectId, land = def.land ?? { from: 'earth' as const }, real = { ...def, land };
     const show = () => { const space = this.world?.get('map_space', spaceId); if (this.projectId === projectId && space && !simOf(space)?.land) this.execute((w) => setRealLand(w, spaceId, land)); };
     loadRelief(real).catch(() => null).then((m) => { if (this.projectId !== projectId) return; if (m) { show(); this.notify(); } else this.makeReliefFor(real, 'standard', spaceId, show); });
+  }
+  /** (Map Studio, D4040) The same for a map made by hand: from its heights at the moment shown, the outline drawn followed closely. */
+  buildHandLand(spaceId = this.spaceId): void {
+    const projectId = this.projectId, space = this.world?.get('map_space', spaceId), from = heightsMadeFrom(space, this.time);
+    if (!space || !from) return;
+    const land = { from: 'earth' as const, outline: HAND_OUTLINE, of: from.of }, def = standIn(space, from.params, land), plain = this.planets.get(planetKey(from.params));
+    const show = () => { if (this.projectId === projectId && this.world?.get('map_space', spaceId)) this.execute((w) => setRealLand(w, spaceId, land)); };
+    loadRelief(def).catch(() => null).then((m) => {
+      if (this.projectId !== projectId) return;
+      if (m) { show(); this.notify(); return; }
+      if (!plain || plain === 'making') { this.toast('This planet\'s own land is still being made: ask again in a moment.', 'info'); return; }
+      this.makeReliefFor(def, 'standard', spaceId, show, sculpted(plain, planetKey(from.params), from.strokes, (space.radius_m ?? 6371008.8) / 1000).grid);
+    });
   }
   /** (Map Studio, D4040) A planet's own land shown again (what was built stays kept). */
   showOwnLand(spaceId = this.spaceId): void { this.execute((w) => setRealLand(w, spaceId, null)); }
@@ -2111,7 +2132,7 @@ export class AppStore {
   groundOf(def: PlanetDefinition): ReliefMap | null {
     const relief = this.reliefOf(def);
     if (!relief) return null;
-    if (relief.groundBase) return relief;
+    if (relief.groundBase || def.land?.of) return relief; // (Map Studio, D4040: a map made by hand has no colours of its own to make)
     const k = this.reliefKeyOf(def);
     if (!this.groundStates.has(k)) {
       this.groundStates.set(k, 'making');

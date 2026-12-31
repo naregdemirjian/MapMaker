@@ -2,20 +2,12 @@
 // beside the land away from them (a join that shows as a wall or a ditch is steeper than the land round it), and where the
 // worst lie, to be looked at in the app:
 //   node joins.mts <the built land's .mmr, or a folder of build.mts> [how many]
-import { readFileSync, existsSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
-import { join } from 'node:path';
-import { decodeRelief } from '../../../../../../src/planet/detail/relief-map.ts';
-import { finder, gridRaster, layHeights, lonLatCells, type Recipe } from '../../../../../../src/planet/real-land/lay.ts';
+import { finder, gridRaster, layHeights, lonLatCells } from '../../../../../../src/planet/real-land/lay.ts';
 import { kmBetween } from '../../../../../../src/planet/real-land/pieces.ts';
-import { earthGrid } from './common.mts';
+import { earthGrid, recipeOf } from './common.mts';
 
 const [path, many = '12'] = process.argv.slice(2), W = 4096, H = 2048;
-let recipe: Recipe;
-if (existsSync(join(path, 'recipe.json'))) {
-  const r = JSON.parse(readFileSync(join(path, 'recipe.json'), 'utf8'));
-  recipe = { radiusKm: r.radiusKm, pieces: r.pieces.map((p: any) => ({ ...p, own: new Uint8Array(Buffer.from(p.own, 'base64')), land: Float32Array.from(p.land), sea: Float32Array.from(p.sea) })) };
-} else recipe = (await decodeRelief(new Uint8Array(readFileSync(path)), (b) => new Uint8Array(inflateSync(b))))!.land!;
+const recipe = await recipeOf(path);
 const R = recipe.radiusKm, h = new Float32Array(W * H), which = new Int32Array(W * H), raster = gridRaster(await earthGrid());
 layHeights(finder(recipe), lonLatCells(-180, 90, 360 / W, 180 / H, W, H, R), raster, h, { own: () => -3000, which });
 const cellKm = (Math.PI * R) / H, lonOf = (k: number) => -180 + (((k % W) + 0.5) * 360) / W, latOf = (k: number) => 90 - ((Math.floor(k / W) + 0.5) * 180) / H;

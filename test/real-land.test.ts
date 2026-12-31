@@ -14,7 +14,7 @@ import { shapeOfGrid } from '../src/planet/real-land/describe.ts';
 import { layClose } from '../src/planet/real-land/maker.ts';
 import { cheapestCut } from '../src/planet/real-land/cut.ts';
 import { carryLakes, type EarthLakes } from '../src/planet/real-land/waters.ts';
-import { LANDMARKS, OUTLINES } from '../src/planet/real-land/famous.ts';
+import { LANDMARKS, OUTLINES, OUTLINE_SHARE } from '../src/planet/real-land/famous.ts';
 import { dirOf, lonLatOf, faceCells } from '../src/planet/detail/cube.ts';
 import { RELIEF } from '../src/planet/detail/relief.ts';
 import { closeLevelFor } from '../src/planet/detail/closeup-map.ts';
@@ -24,8 +24,13 @@ import { tileLonLat, TILE } from '../src/terrain/detail.ts';
 import { definitionOf, newDefinition } from '../src/planet/model/definition.ts';
 import { foundationKey } from '../src/planet/foundation.ts';
 import { World } from '../src/world-model/world.ts';
-import { seedProject, createSimPlanet, setRealLand, setWorldTerrain, createWorld } from '../src/domain/commands.ts';
-import { terrainLook, simOf } from '../src/world-model/world-settings.ts';
+import { seedProject, createPlanet, createSimPlanet, setRealLand, setWorldTerrain, createWorld, addTerrainStamp } from '../src/domain/commands.ts';
+import { terrainLook, simOf, sculptOf } from '../src/world-model/world-settings.ts';
+import { handLandKept, handLandOf, heightsMadeFrom } from '../src/world-model/hand-land.ts';
+import { generatePlanet, planetParamsOf } from '../src/terrain/planet.ts';
+import { BUILT, sculpted } from '../src/terrain/sculpt-cache.ts';
+import { reliefAt } from '../src/planet/detail/relief-map.ts';
+import { ownFrom } from '../src/planet/real-land/maker.ts';
 
 /** A piece all of whose disc is its own, with factors of 1. */
 const pieceOf = (over: Partial<Piece>): Piece => {
@@ -170,7 +175,7 @@ test('real pieces chosen for a small planet of its own: each fits, none twice ne
       all++;
       if (i >= 0 && j >= 0 && i < OWN_N && j < OWN_N && l.piece.own[j * OWN_N + i] > 127) on++;
     }
-    assert.ok(on / all < 0.56, `${name}: ${Math.round((100 * on) / all)} % of it shown`);
+    assert.ok(on / all < OUTLINE_SHARE + 0.06, `${name}: ${Math.round((100 * on) / all)} % of it shown`);
   }
   // The same planet and seed give the same land; another seed another.
   const near = (lon: number, lat: number) => km(lon, lat) < 700, b = await make(3, near), again = await make(3, near), c = await make(4, near), told = (r: typeof b) => r.recipe.pieces.map((p) => [p.at, p.from, p.turn, p.mirror]);
@@ -252,4 +257,40 @@ test('the choice: none unless asked for; the planet stays the same planet; taken
   assert.deepEqual(JSON.parse(rows().settings), before);
   const earth = createWorld(w, 'Earth', 6371, 'natural-earth').result;
   assert.throws(() => setRealLand(w, earth, { from: 'earth' }));
+});
+
+test('on a map made by hand the choice is off unless asked for, holds for the heights it was built from, and is taken back whole', () => {
+  const w = new World();
+  seedProject(w, 'By hand');
+  const params = planetParamsOf({ preset: 'earthlike', seed: 5, sea: 0.7, continents: 5, mountains: 1, roughness: 1, ice: 0.1 })!, id = createPlanet(w, 'Drawn', 6371, params).result, rows = () => w.get('map_space', id)!, now = { day: 0, ms: 0 };
+  const stroke = (tool: 'mountains' | 'river' | 'biome', lat: number, more: object = {}) => addTerrainStamp(w, id, { tool, path: [[10, lat], [20, lat]], radiusKm: 300, strength: 2000, seed: 1, from: null, ...more } as Parameters<typeof addTerrainStamp>[2]).result;
+  stroke('mountains', 10);
+  setWorldTerrain(w, id, { palette: 'natural' });
+  assert.equal(handLandOf(rows(), now), null, 'none on a map never asked');
+  const before = JSON.parse(rows().settings), of = heightsMadeFrom(rows(), now)!.of, land = { from: 'earth' as const, outline: 3, of };
+  assert.throws(() => setRealLand(w, id, { from: 'earth' }), 'which heights must be said');
+  setRealLand(w, id, land);
+  const def = handLandOf(rows(), now)!;
+  assert.deepEqual(def.land, land); assert.equal(def.body.radiusKm, 6371); assert.equal(terrainLook(rows())!.rich, true);
+  // A river drawn runs on the built land; a stroke that changes the heights shows the map's own land, until built again.
+  stroke('river', 0);
+  assert.ok(handLandOf(rows(), now), 'a river changes nothing of it');
+  stroke('mountains', -20, { from: { day: 400, ms: 0 } });
+  assert.ok(handLandOf(rows(), now) && !handLandOf(rows(), { day: 500, ms: 0 }), 'at dates before the new stroke it still holds');
+  stroke('mountains', 30);
+  assert.equal(handLandOf(rows(), now), null);
+  assert.deepEqual(handLandKept(rows())!.land, land, 'and it is not forgotten');
+  // The strokes are in the built heights already: only the rivers drawn are laid on them.
+  const base: ElevationGrid = { width: 256, height: 128, step: 1, data: new Int16Array(256 * 128).fill(500) }, strokes = sculptOf(rows());
+  assert.ok(sculpted(base, 'planet:x', strokes, 6371).touched);
+  const on = sculpted(base, `${BUILT}x`, strokes, 6371), high = Math.max(...on.grid.data);
+  assert.equal(on.rivers.length, 1); assert.ok(high <= 500);
+  setRealLand(w, id, null);
+  const { sculpt: _s, ...rest } = JSON.parse(rows().settings), { sculpt: _t, ...was } = before;
+  assert.deepEqual(rest, was);
+  // Its heights as the building reads them: on the relief's cells, as the map's own picture has them.
+  const g = generatePlanet(params), own = ownFrom(g, 6371), n = 40;
+  let off = 0;
+  for (let k = 0; k < n; k++) { const i = (k * 977) % g.width, j = 40 + ((k * 331) % (g.height - 80)); off += Math.abs(reliefAt(own as ReliefMap, dirOf(-180 + ((i + 0.5) * 360) / g.width, 90 - ((j + 0.5) * 180) / g.height)) - g.data[j * g.width + i] * g.step); }
+  assert.ok(off / n < 60, `${(off / n).toFixed(0)} m off`);
 });

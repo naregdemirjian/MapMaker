@@ -50,6 +50,8 @@ export interface WorldSettings {
   planet?: PlanetParams;
   /** Strokes of the sculpting brush (D98), in the order drawn. */
   sculpt?: TerrainStamp[];
+  /** (Map Studio, D4040) A quick planet's land built from pieces of the real Earth, where it was asked for, and which heights it was built from (hand-land.ts). */
+  realLand?: { from: 'earth'; outline?: number; of: string };
   /** The Earth through geological time (D134): its land and sea at the moment shown, from the PALEOMAP PaleoDEMs. */
   paleo?: boolean;
   /** A simulated planet (D156): its definition; its land and sea at the moment shown come from its simulated history. */
@@ -200,7 +202,7 @@ export function terrainLook(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | '
 }
 
 /** (Map Studio, D4040) Whether a map's planet has its land built from pieces of the real Earth. */
-export const hasRealLand = (space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): boolean => !!simOf(space)?.land;
+export const hasRealLand = (space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): boolean => !!simOf(space)?.land || (!!planetOf(space) && !!worldSettings(space!).realLand);
 /** (D359; Map Studio, D4040) Whether a map's land can be drawn with the richer relief: the Earth's, and land built from it. */
 export const drawnRich = (space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): boolean => terrainSourceOf(space) === 'earth' || hasRealLand(space);
 

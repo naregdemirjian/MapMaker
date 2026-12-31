@@ -194,7 +194,7 @@ export async function keptRelief(def: PlanetDefinition, quality: ReliefQuality =
  * along it is (0 to 1); `signal` stops it. Of `quality` High (D283): the relief at about 5 km, then refined from it to
  * about 2.5 km.
  */
-export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (share: number) => void; signal?: AbortSignal; quality?: ReliefQuality } = {}): Promise<ReliefMap> {
+export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (share: number) => void; signal?: AbortSignal; quality?: ReliefQuality; own?: ElevationGrid } = {}): Promise<ReliefMap> {
   if (!reliefFor(def)) throw new Error('Only a planet of the second calculation has a detailed relief.');
   if (def.land) return makeRealRelief(def, opts);
   const quality = opts.quality ?? 'standard', high = quality === 'high';
@@ -260,8 +260,9 @@ export async function makeRelief(def: PlanetDefinition, opts: { onProgress?: (sh
  * (Map Studio, D4040) A planet's land built from pieces of the real Earth, from its own land in detail (which stays, kept
  * apart), and kept with the project under a key of its own. One quality: its close-ups are laid from the same pieces.
  */
-async function makeRealRelief(def: PlanetDefinition, opts: { onProgress?: (share: number) => void; signal?: AbortSignal }): Promise<ReliefMap> {
-  const own = (await loadBestRelief(ownLandOf(def)))?.relief;
+async function makeRealRelief(def: PlanetDefinition, opts: { onProgress?: (share: number) => void; signal?: AbortSignal; own?: ElevationGrid }): Promise<ReliefMap> {
+  // (`own`: the heights of a map made by hand, which are not to be made from a history.)
+  const own = opts.own ? { radiusKm: def.body.radiusKm, base: opts.own } as Pick<ReliefMap, 'radiusKm' | 'base' | 'noSea'> : (await loadBestRelief(ownLandOf(def)))?.relief;
   if (!own?.base) throw new Error('Its own land in detail is made first: the real land is chosen to fit it.');
   if (own.noSea) throw new Error('Only a planet with a sea can be built from the real Earth.');
   const map = await buildRealLand(def, own, { ...opts, onProgress: (f) => opts.onProgress?.(0.99 * f) });
@@ -508,7 +509,7 @@ async function groundNow(def: PlanetDefinition, relief: ReliefMap, opts: { onPro
  * they are not kept (worked out again in some seconds when the relief is read back).
  */
 export function makeLakes(def: PlanetDefinition, relief: ReliefMap, opts: { signal?: AbortSignal } = {}): Promise<ReliefMap> {
-  if (relief.lakeShapes && relief.water) return Promise.resolve(relief);
+  if (relief.lakeShapes && (relief.water || def.land?.of)) return Promise.resolve(relief);
   const running = lakeRuns.get(relief);
   if (running) return running;
   const run = lakesNow(def, relief, opts).finally(() => lakeRuns.delete(relief));
@@ -518,6 +519,8 @@ export function makeLakes(def: PlanetDefinition, relief: ReliefMap, opts: { sign
 const lakeRuns = new WeakMap<ReliefMap, Promise<ReliefMap>>();
 async function lakesNow(def: PlanetDefinition, relief: ReliefMap, opts: { signal?: AbortSignal }): Promise<ReliefMap> {
   if (relief.lakes) throw new Error('The lakes are worked out before they are laid into the relief\'s heights.');
+  // (Map Studio, D4040: a map made by hand has no history and no climate of its own: the real lakes of its pieces alone.)
+  if (def.land?.of) { relief.lakeShapes = await realLakesOf(relief); return relief; }
   const p = planetPipeline(), params = simParams(def), signal = opts.signal;
   await simFoundation(def, { signal });
   const src = await groundSourceOf(p, def, params, { signal });

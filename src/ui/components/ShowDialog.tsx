@@ -13,6 +13,7 @@ import { mapsOn } from '../../domain/links.ts';
 import { exportTerrain } from '../map-views.ts';
 import { PALETTES, STRENGTH_MIN, STRENGTH_MAX, type TerrainLook, type TerrainPalette } from '../../terrain/look.ts';
 import { HelpNote, Help } from './Help.tsx';
+import { HandLand } from './HandLand.tsx';
 
 // The relief strength slider: powers of two from a quarter to four times the usual.
 const strengthToSlider = (v: number) => Math.round(Math.log2(v) * 4);
@@ -184,6 +185,8 @@ export function TerrainSection({ spaceId, look, earth, planet = false }: { space
           {earth && look.detail && <button className="link pad-link" onClick={() => s.set({ dialog: 'prepare-heights', dialogBack: s.dialog === 'show' ? 'show' : null })} data-testid="terrain-prepare-link">Download ahead for offline…</button>}
         </div>
       )}
+      {/* (Map Studio, D4040) A quick planet's or drawn map's land built from the real Earth. */}
+      {planet && <HandLand spaceId={spaceId} />}
       {/* (D530, mapstudio-74) Prepare the Earth's heights with the terrain's settings. */}
       {earth && <button className="link pad-link" onClick={() => s.set({ dialog: 'prepare-heights' })} data-testid="terrain-prepare-link" title="Download the sharper heights of an area ahead: sharp at once, and offline">Prepare the Earth's heights…</button>}
     </section>
