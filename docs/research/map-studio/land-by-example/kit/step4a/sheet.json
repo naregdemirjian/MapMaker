@@ -1,0 +1,1030 @@
+{
+ "title": "Land from the real Earth, step 4A: mountains as ranges",
+ "lead": "<p><b>What this is.</b> Your review of step 1 said the mountains were “squarish, blob like”, and that a range like the Andes is thin and stretched because one plate meets another. <b>Now the builder lays ranges first, along the planet’s own plate lines</b>: where a plate dives under a coast it takes a real coast range (the Andes), where two lands met a real collision range (the Zagros, the Tian Shan), on an old join a worn range (the Urals, the Appalachians), above a trench at sea a real chain of islands. Up to three pieces of the same real range follow one another, so a range runs whole for some 2,400 km. Everything else is chosen as at step 1. The planet’s history itself is not changed.</p>\n<p><b>The pictures.</b> All from the app, at your map size, the plain terrain view. Numbers 1 to 42 are step 1’s places under step 1’s numbers; 43 to 70 are new. “Step 1 | now” is always the same place.</p>\n<p><b>How to answer.</b> By number. Most useful to know: do the ranges pass for real ones (49 to 69)? Are they too low or too thin from far (2 beside 43)? How much does the ring in 58 disturb?</p>\n<p><b>Nothing you made has changed.</b> Land built by step 1 and kept in a project stays as it is.</p>\n<div class=\"two\" style=\"margin-top:4mm\"><figure><img src=\"43.jpg\"><figcaption><b>Planet 11 as step 1 built it</b></figcaption></figure><figure><img src=\"2.jpg\"><figcaption><b>Planet 11 now</b></figcaption></figure></div>",
+ "parts": [
+  {
+   "title": "Whole planets, step 1 and now",
+   "text": "Four planets the software made, their land built from the real Earth: as step 1 built it, and as it is built now. Step 1’s white, squarish massifs are gone; ranges stand along the plates’ lines instead.",
+   "pictures": [
+    {
+     "n": 1,
+     "caption": "The real Earth, for comparison.",
+     "of": [
+      [
+       "earth/earth-world.png",
+       "the real Earth"
+      ]
+     ]
+    },
+    {
+     "n": 43,
+     "caption": "Planet 11 as step 1 built it: a few squarish massifs.",
+     "of": [
+      [
+       "p11oldfar/real-world.png",
+       "planet 11, step 1"
+      ]
+     ]
+    },
+    {
+     "n": 2,
+     "caption": "Planet 11 now: ranges along its coasts and where its lands met.",
+     "of": [
+      [
+       "p11far/real-world.png",
+       "planet 11, now"
+      ]
+     ]
+    },
+    {
+     "n": 3,
+     "caption": "The same planet with its own land (not built from the Earth).",
+     "of": [
+      [
+       "p11own/own-world.png",
+       "planet 11, its own land"
+      ]
+     ]
+    },
+    {
+     "n": 44,
+     "caption": "Planet 7 as step 1 built it.",
+     "of": [
+      [
+       "p7oldfar/real-world.png",
+       "planet 7, step 1"
+      ]
+     ]
+    },
+    {
+     "n": 31,
+     "caption": "Planet 7 now. This planet has little high land of its own, so its ranges are modest.",
+     "of": [
+      [
+       "p7far/real-world.png",
+       "planet 7, now"
+      ]
+     ]
+    },
+    {
+     "n": 45,
+     "caption": "Planet 3 as step 1 built it.",
+     "of": [
+      [
+       "p3old/real-world.png",
+       "planet 3, step 1"
+      ]
+     ]
+    },
+    {
+     "n": 46,
+     "caption": "Planet 3 now.",
+     "of": [
+      [
+       "p3now/real-world.png",
+       "planet 3, now"
+      ]
+     ]
+    },
+    {
+     "n": 47,
+     "caption": "Planet 5 as step 1 built it.",
+     "of": [
+      [
+       "p5old/real-world.png",
+       "planet 5, step 1"
+      ]
+     ]
+    },
+    {
+     "n": 48,
+     "caption": "Planet 5 now.",
+     "of": [
+      [
+       "p5now/real-world.png",
+       "planet 5, now"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Planet 11’s ranges, beside real ones at the same scale",
+   "text": "Left and right are always the same scale. “Step 1 | now” is the same place of the planet.",
+   "pictures": [
+    {
+     "n": 49,
+     "caption": "A coast above a trench, 5,200 km across. Step 1 gave it a plain; now a thin range runs 2,400 km along it, as the Andes do. (Real pieces: four stretches of the Andes, turned.)",
+     "of": [
+      [
+       "p11oldfar/real-r1-z3.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-r1-z3.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.42,
+      0.42
+     ]
+    },
+    {
+     "n": 50,
+     "caption": "The same range from far, beside the real Andes.",
+     "of": [
+      [
+       "p11far/real-r1-z2.png",
+       "planet 11"
+      ],
+      [
+       "earth/earth-andes-z2.png",
+       "the real Earth: the Andes"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 51,
+     "caption": "Closer, beside the Andes.",
+     "of": [
+      [
+       "p11far/real-r1-z3.png",
+       "planet 11"
+      ],
+      [
+       "earth/earth-andes-z3.png",
+       "the real Earth: the Andes"
+      ]
+     ],
+     "at": [
+      0.42,
+      0.5
+     ]
+    },
+    {
+     "n": 52,
+     "caption": "Closer, 2,600 km across.",
+     "of": [
+      [
+       "p11far/real-r1-z4.png",
+       "planet 11"
+      ],
+      [
+       "earth/earth-andes-z4.png",
+       "the real Earth: the Andes"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 53,
+     "caption": "Closer still, 1,300 km across.",
+     "of": [
+      [
+       "p11far/real-r1-z5.png",
+       "planet 11"
+      ],
+      [
+       "earth/earth-andes-z5.png",
+       "the real Earth: the Andes"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 54,
+     "caption": "A southern coast. Now a range 2,500 km long follows it, with a chain of small islands off it. (The Andes again, other stretches; the Lesser Antilles.)",
+     "of": [
+      [
+       "p11oldfar/real-r5-z3.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-r5-z3.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 55,
+     "caption": "The same coast range closer, beside New Guinea.",
+     "of": [
+      [
+       "p11far/real-r5-z4.png",
+       "planet 11"
+      ],
+      [
+       "earth/earth-newguinea-z4.png",
+       "the real Earth: New Guinea"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 56,
+     "caption": "Where two lands met: step 1’s square massif (it was western Tibet, turned) is gone; a lower, curved belt stands there now, still broad. (The Sierra Madre Occidental twice, the Andes.)",
+     "of": [
+      [
+       "p11oldfar/real-r2-z3.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-r2-z3.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 57,
+     "caption": "The same belt beside the Zagros.",
+     "of": [
+      [
+       "p11far/real-r2-z3.png",
+       "planet 11"
+      ],
+      [
+       "earth/earth-zagros-z3.png",
+       "the real Earth: the Zagros"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 58,
+     "caption": "A fault: in the lower half of “now” the ranges close to a ring round a green basin. Each is a real range (the Hindu Kush and Karakoram, the Atlas, the Tian Shan, the Andes), but several plate lines meet here, the Hindu Kush is strongly curved itself, and nothing keeps the ranges from closing.",
+     "of": [
+      [
+       "p11oldfar/real-r3-z3.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-r3-z3.png",
+       "now"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Planet 7’s ranges",
+   "text": "",
+   "pictures": [
+    {
+     "n": 59,
+     "caption": "A collision inland. Step 1: a broad massif. Now: curved ranges. (The Tian Shan, three stretches in a row.)",
+     "of": [
+      [
+       "p7oldfar/real-r1-z3.png",
+       "step 1"
+      ],
+      [
+       "p7far/real-r1-z3.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 60,
+     "caption": "The same beside the Alps.",
+     "of": [
+      [
+       "p7far/real-r1-z3.png",
+       "planet 7"
+      ],
+      [
+       "earth/earth-alps-z3.png",
+       "the real Earth: the Alps"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 61,
+     "caption": "A north coast above a trench: step 1 left it flat; now two coast ranges. (The Andes of central Chile; the north of New Guinea.)",
+     "of": [
+      [
+       "p7oldfar/real-r2-z3.png",
+       "step 1"
+      ],
+      [
+       "p7far/real-r2-z3.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 62,
+     "caption": "The same beside the Atlas.",
+     "of": [
+      [
+       "p7far/real-r2-z3.png",
+       "planet 7"
+      ],
+      [
+       "earth/earth-atlas-z3.png",
+       "the real Earth: the Atlas"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 63,
+     "caption": "An old join inland: step 1’s round massif is a range running north to south. (The Altai twice, the Tian Shan, the Canadian Rockies.)",
+     "of": [
+      [
+       "p7oldfar/real-r3-z3.png",
+       "step 1"
+      ],
+      [
+       "p7far/real-r3-z3.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.6,
+      0.6
+     ]
+    },
+    {
+     "n": 64,
+     "caption": "The same beside the Urals.",
+     "of": [
+      [
+       "p7far/real-r3-z3.png",
+       "planet 7"
+      ],
+      [
+       "earth/earth-urals-z3.png",
+       "the real Earth: the Urals"
+      ]
+     ],
+     "at": [
+      0.6,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Planets 3 and 5",
+   "text": "Two more planets, to show that planets 11 and 7 were no lucky cases.",
+   "pictures": [
+    {
+     "n": 65,
+     "caption": "Planet 3: step 1’s square massif; now lower ranges that stand round a basin, the ring of picture 58 again in a milder form. (The Atlas; the ranges of western Tajikistan.)",
+     "of": [
+      [
+       "p3oldr/real-r1-z3.png",
+       "step 1"
+      ],
+      [
+       "p3nowr/real-r1-z3.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.55,
+      0.55
+     ]
+    },
+    {
+     "n": 66,
+     "caption": "Planet 3, the same place closer.",
+     "of": [
+      [
+       "p3oldr/real-r1-z4.png",
+       "step 1"
+      ],
+      [
+       "p3nowr/real-r1-z4.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 67,
+     "caption": "Planet 3, an old join inland: step 1 gave it hills, now a thin range runs from north to south.",
+     "of": [
+      [
+       "p3oldr/real-r2-z3.png",
+       "step 1"
+      ],
+      [
+       "p3nowr/real-r2-z3.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.45,
+      0.45
+     ]
+    },
+    {
+     "n": 68,
+     "caption": "Planet 5: step 1’s two massifs; now ranges of modest height along the coasts. (The Qinling, two stretches in a row.)",
+     "of": [
+      [
+       "p5oldr/real-r1-z3.png",
+       "step 1"
+      ],
+      [
+       "p5nowr/real-r1-z3.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 69,
+     "caption": "Planet 5: step 1’s square massif; now a strongly curved range. The curve is the real range’s own (the Hindu Kush and the Karakoram, two stretches in a row); here it is too much of a horseshoe.",
+     "of": [
+      [
+       "p5oldr/real-r2-z3.png",
+       "step 1"
+      ],
+      [
+       "p5nowr/real-r2-z3.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 70,
+     "caption": "What the planets lack now: a broad high land behind a great collision. Left the highest belt of planet 11, right the Himalaya and Tibet at the same scale.",
+     "of": [
+      [
+       "p11far/real-r2-z3.png",
+       "planet 11"
+      ],
+      [
+       "earth/earth-himalaya-z3.png",
+       "the real Earth: the Himalaya and Tibet"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Step 1’s places again, under step 1’s numbers",
+   "text": "The same places as on step 1’s sheet. A planet’s land is chosen anew as a whole, so every place has other real ground than before.",
+   "pictures": [
+    {
+     "n": 4,
+     "caption": "The middle of the planet.",
+     "of": [
+      [
+       "p11oldfar/real-w2.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-w2.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.36,
+      0.36
+     ]
+    },
+    {
+     "n": 5,
+     "caption": "The west.",
+     "of": [
+      [
+       "p11oldfar/real-w1.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-w1.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.56,
+      0.56
+     ]
+    },
+    {
+     "n": 6,
+     "caption": "Step 1’s mountain land, far: step 1, now, and Europe at the same scale. This is the place of the ring (58).",
+     "of": [
+      [
+       "p11oldclose/real-a-z2.png",
+       "step 1"
+      ],
+      [
+       "p11close/real-a-z2.png",
+       "now"
+      ],
+      [
+       "earth/earth-a-z2.png",
+       "the real Earth: Europe"
+      ]
+     ]
+    },
+    {
+     "n": 7,
+     "caption": "The same, a region, beside the Alps. (Step 1’s picture of this zoom was not taken again.)",
+     "of": [
+      [
+       "p11close/real-a-z35.png",
+       "now"
+      ],
+      [
+       "earth/earth-a-z35.png",
+       "the real Earth: the Alps"
+      ]
+     ]
+    },
+    {
+     "n": 8,
+     "caption": "1,300 km across: step 1, now, the Alps. The middle of step 1’s massif is the basin inside the ring now.",
+     "of": [
+      [
+       "p11oldclose/real-a-z5.png",
+       "step 1"
+      ],
+      [
+       "p11close/real-a-z5.png",
+       "now"
+      ],
+      [
+       "earth/earth-a-z5.png",
+       "the real Earth: the Alps"
+      ]
+     ]
+    },
+    {
+     "n": 9,
+     "caption": "330 km across, a new place in the mountains as they are now, beside the Alps.",
+     "of": [
+      [
+       "p11closer/real-a-z7.png",
+       "now (a new place)"
+      ],
+      [
+       "earth/earth-a-z7.png",
+       "the real Earth: the Alps"
+      ]
+     ]
+    },
+    {
+     "n": 10,
+     "caption": "80 km across, the same new place, beside the Alps.",
+     "of": [
+      [
+       "p11closer/real-a-z9.png",
+       "now (a new place)"
+      ],
+      [
+       "earth/earth-a-z9.png",
+       "the real Earth: the Alps"
+      ]
+     ]
+    },
+    {
+     "n": 11,
+     "caption": "1,300 km across: the planet’s own land, step 1, now.",
+     "of": [
+      [
+       "p11own/own-a-z5.png",
+       "its own land"
+      ],
+      [
+       "p11oldclose/real-a-z5.png",
+       "step 1"
+      ],
+      [
+       "p11close/real-a-z5.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 12,
+     "caption": "Step 1’s coast with islands, far: step 1, now, western North America.",
+     "of": [
+      [
+       "p11oldclose/real-b-z2.png",
+       "step 1"
+      ],
+      [
+       "p11close/real-b-z2.png",
+       "now"
+      ],
+      [
+       "earth/earth-b-z2.png",
+       "the real Earth"
+      ]
+     ]
+    },
+    {
+     "n": 13,
+     "caption": "A region, beside British Columbia.",
+     "of": [
+      [
+       "p11close/real-b-z35.png",
+       "now"
+      ],
+      [
+       "earth/earth-b-z35.png",
+       "the real Earth: British Columbia"
+      ]
+     ]
+    },
+    {
+     "n": 14,
+     "caption": "1,300 km across: step 1, now, British Columbia. Step 1 had many islands here; now there is one land with a bay, and open sea beside it.",
+     "of": [
+      [
+       "p11oldclose/real-b-z5.png",
+       "step 1"
+      ],
+      [
+       "p11close/real-b-z5.png",
+       "now"
+      ],
+      [
+       "earth/earth-b-z5.png",
+       "the real Earth: British Columbia"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.2,
+      0.5
+     ]
+    },
+    {
+     "n": 15,
+     "caption": "330 km across, a new place on the coast as it is now.",
+     "of": [
+      [
+       "p11closer/real-b-z7.png",
+       "now (a new place)"
+      ],
+      [
+       "earth/earth-b-z7.png",
+       "the real Earth: British Columbia"
+      ]
+     ],
+     "at": [
+      0.72,
+      0.5
+     ]
+    },
+    {
+     "n": 16,
+     "caption": "80 km across, the same new place.",
+     "of": [
+      [
+       "p11closer2/real-b-z9.png",
+       "now (a new place)"
+      ],
+      [
+       "earth/earth-b-z9.png",
+       "the real Earth: British Columbia"
+      ]
+     ]
+    },
+    {
+     "n": 17,
+     "caption": "1,300 km across: the planet’s own land, step 1, now.",
+     "of": [
+      [
+       "p11own/own-b-z5.png",
+       "its own land"
+      ],
+      [
+       "p11oldclose/real-b-z5.png",
+       "step 1"
+      ],
+      [
+       "p11close/real-b-z5.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.5,
+      0.2
+     ]
+    },
+    {
+     "n": 18,
+     "caption": "Step 1’s lowland, far: step 1, now, South America.",
+     "of": [
+      [
+       "p11oldclose/real-c-z2.png",
+       "step 1"
+      ],
+      [
+       "p11close/real-c-z2.png",
+       "now"
+      ],
+      [
+       "earth/earth-c-z2.png",
+       "the real Earth"
+      ]
+     ]
+    },
+    {
+     "n": 19,
+     "caption": "A region, beside the Amazon at Manaus.",
+     "of": [
+      [
+       "p11close/real-c-z35.png",
+       "now"
+      ],
+      [
+       "earth/earth-c-z35.png",
+       "the real Earth: the Amazon"
+      ]
+     ]
+    },
+    {
+     "n": 20,
+     "caption": "1,300 km across: step 1, now, the Amazon. The branching lake is real ground too (a guess: the Sobradinho reservoir in Brazil).",
+     "of": [
+      [
+       "p11oldclose/real-c-z5.png",
+       "step 1"
+      ],
+      [
+       "p11close/real-c-z5.png",
+       "now"
+      ],
+      [
+       "earth/earth-c-z5.png",
+       "the real Earth: the Amazon"
+      ]
+     ]
+    },
+    {
+     "n": 21,
+     "caption": "330 km across, a new place in the lowland as it is now.",
+     "of": [
+      [
+       "p11closer/real-c-z7.png",
+       "now (a new place)"
+      ],
+      [
+       "earth/earth-c-z7.png",
+       "the real Earth: the Amazon"
+      ]
+     ]
+    },
+    {
+     "n": 22,
+     "caption": "80 km across, the same new place.",
+     "of": [
+      [
+       "p11closer/real-c-z9.png",
+       "now (a new place)"
+      ],
+      [
+       "earth/earth-c-z9.png",
+       "the real Earth: the Amazon"
+      ]
+     ]
+    },
+    {
+     "n": 23,
+     "caption": "1,300 km across: the planet’s own land, step 1, now.",
+     "of": [
+      [
+       "p11own/own-c-z5.png",
+       "its own land"
+      ],
+      [
+       "p11oldclose/real-c-z5.png",
+       "step 1"
+      ],
+      [
+       "p11close/real-c-z5.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 27,
+     "caption": "A map made by hand, its land built now: it works as before (a map made by hand has no plate lines, so it gets no ranges of this kind).",
+     "of": [
+      [
+       "hand/hand-world.png",
+       "made by hand, built from the real Earth"
+      ]
+     ]
+    },
+    {
+     "n": 32,
+     "caption": "Planet 7, the middle.",
+     "of": [
+      [
+       "p7oldfar/real-w2.png",
+       "step 1"
+      ],
+      [
+       "p7far/real-w2.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.72,
+      0.72
+     ]
+    },
+    {
+     "n": 33,
+     "caption": "Step 1’s “mountains between two seas”: the great massif is gone; ranges at the top right and along the south. (The Atlas; the Andes of Colombia.)",
+     "of": [
+      [
+       "p11oldfar/real-m1.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-m1.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 34,
+     "caption": "Step 1’s “ranges and high plains”: now one narrow range. Two faults: its lower half is a strip with other, finer ground than the land beside it, and a round pool stands on the north shore. (The Tian Shan; the Canadian Rockies.)",
+     "of": [
+      [
+       "p11oldfar/real-m2.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-m2.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.45,
+      0.45
+     ]
+    },
+    {
+     "n": 35,
+     "caption": "Step 1’s “islands and straits” (there it was shown from farther): other ground now, with fewer islands.",
+     "of": [
+      [
+       "p11oldclose/real-b-z5.png",
+       "step 1"
+      ],
+      [
+       "p11close/real-b-z5.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.3
+     ]
+    },
+    {
+     "n": 36,
+     "caption": "A lowland between two coasts.",
+     "of": [
+      [
+       "p11oldfar/real-l3.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-l3.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 37,
+     "caption": "Planet 7: a continent.",
+     "of": [
+      [
+       "p7oldfar/real-w1.png",
+       "step 1"
+      ],
+      [
+       "p7far/real-w1.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 38,
+     "caption": "Step 1’s island with straight sides (it was Patagonia’s fjords, now left out as a known place): other land now. The shore on the right of the neck is still straight.",
+     "of": [
+      [
+       "p11oldfar/real-x2.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-x2.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.42,
+      0.42
+     ]
+    },
+    {
+     "n": 39,
+     "caption": "Step 1’s round island with a ring: now an island with a real range along its plate line (New Guinea’s highlands). The broad round shelf is still there.",
+     "of": [
+      [
+       "p11oldfar/real-x4.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-x4.png",
+       "now"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.55
+     ]
+    },
+    {
+     "n": 40,
+     "caption": "Rivers beside their valleys: not this step’s work; the place has other, flatter ground now.",
+     "of": [
+      [
+       "p11oldfar/real-x7.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-x7.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 41,
+     "caption": "Step 1’s join in the mountains: the same place now, with other ground; no line shows here.",
+     "of": [
+      [
+       "p11oldclose/real-j1.png",
+       "step 1"
+      ],
+      [
+       "p11close/real-j1.png",
+       "now"
+      ]
+     ]
+    },
+    {
+     "n": 42,
+     "caption": "The sea floor far from land: unchanged, not this step’s work.",
+     "of": [
+      [
+       "p11oldfar/real-x8.png",
+       "step 1"
+      ],
+      [
+       "p11far/real-x8.png",
+       "now"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "after": [
+  "<h2>The marks: the form of the mountains (new)</h2><p>How far the ground above 1,000 m (first number) and above 2,000 m (second) lies along the plate lines: 1 is all along them, 0 is by chance. The Earth is measured against its own mapped plate lines.</p><table><tr><th>What</th><th class=\"n\">The Earth</th><th class=\"n\">Planet 11, own land</th><th class=\"n\">Planet 11, step 1</th><th class=\"n\">Planet 11, now</th><th class=\"n\">Planet 7, step 1</th><th class=\"n\">Planet 7, now</th></tr><tr><td>Lies along the plate lines (1 = all, 0 = chance)</td><td class=\"n\">0.53 / 0.67</td><td class=\"n\">0.18 / 0.13</td><td class=\"n\">0.15 / 0.10</td><td class=\"n\"><b>0.41 / 0.39</b></td><td class=\"n\">0.29 / 0.17</td><td class=\"n\"><b>0.52 / 0.56</b></td></tr><tr><td>In long pieces, share</td><td class=\"n\">95 / 93 %</td><td class=\"n\">63 / 29 %</td><td class=\"n\">78 / 41 %</td><td class=\"n\"><b>80 / 80 %</b></td><td class=\"n\">43 / 32 %</td><td class=\"n\"><b>70 / 90 %</b></td></tr><tr><td>Plate lines that carry a range</td><td class=\"n\">43 / 25 %</td><td class=\"n\">22 / 9 %</td><td class=\"n\">7 / 5 %</td><td class=\"n\"><b>26 / 21 %</b></td><td class=\"n\">17 / 9 %</td><td class=\"n\"><b>26 / 28 %</b></td></tr><tr><td>Width of a belt</td><td class=\"n\">515 / 499 km</td><td class=\"n\">365 / 277 km</td><td class=\"n\">435 / 315 km</td><td class=\"n\">261 / 149 km</td><td class=\"n\">490 / 283 km</td><td class=\"n\">285 / 146 km</td></tr><tr><td>Share of the land that high</td><td class=\"n\">20.8 / 6.0 %</td><td class=\"n\">12.2 / 6.1 %</td><td class=\"n\">12.5 / 5.3 %</td><td class=\"n\">13.0 / 3.7 %</td><td class=\"n\">9.5 / 2.7 %</td><td class=\"n\">9.7 / 2.0 %</td></tr></table><p>The first three rows are what you asked for, and they are now near the Earth’s. The last two rows are the price: <b>the ranges are about half as broad as the Earth’s, and ground above 2,000 m is rarer than it was</b>. Broad high lands like Tibet are no longer built.</p><h3>The test on the real Earth</h3><p>Six mountain regions of the Earth (the Andes, the Zagros, the Himalaya, the Alps, the Rockies, Sumatra) were rebuilt from pieces that come from at least 2,600 km away, with the Earth’s own plate lines told to the builder. The mean of the six:</p><table><tr><th>What</th><th class=\"n\">The truth</th><th class=\"n\">Step 1</th><th class=\"n\">Now</th></tr><tr><td>Lies along the plate lines</td><td class=\"n\">0.49 / 0.46</td><td class=\"n\">0.31 / 0.06</td><td class=\"n\"><b>0.42 / 0.48</b></td></tr><tr><td>In long pieces, share</td><td class=\"n\">58 / 58 %</td><td class=\"n\">43 / 47 %</td><td class=\"n\"><b>73 / 71 %</b></td></tr><tr><td>Plate lines that carry a range</td><td class=\"n\">40 / 24 %</td><td class=\"n\">28 / 21 %</td><td class=\"n\"><b>48 / 36 %</b></td></tr></table>",
+  "<h2>The test on the real Earth, in pictures</h2><p>Each row: the real region, step 1’s rebuilding, the rebuilding now (1,800 km across; a quick drawing, not the app). The ranges follow their lines again; the Andes and the Himalaya come out <b>lower and narrower</b> than they are, because nothing else on the Earth is like them and the test forbids their own ground.</p><div class=\"two\"><figure><img src=\"earth-andes.jpg\"><figcaption>The Andes: real, step 1, now</figcaption></figure><figure><img src=\"earth-zagros.jpg\"><figcaption>The Zagros</figcaption></figure><figure><img src=\"earth-himalaya.jpg\"><figcaption>The Himalaya (step 1 put an inland sea in Tibet)</figcaption></figure><figure><img src=\"earth-alps.jpg\"><figcaption>The Alps and Italy: no better than step 1; Italy is lost both times</figcaption></figure><figure><img src=\"earth-rockies.jpg\"><figcaption>The Rockies</figcaption></figure><figure><img src=\"earth-sumatra.jpg\"><figcaption>Sumatra</figcaption></figure></div>",
+  "<h2>The marks: step 1’s table again</h2><p>Eight regions of the real Earth rebuilt without any piece from their own neighbourhood, measured beside the truth.</p><table><tr><th>What</th><th class=\"n\">The truth</th><th class=\"n\">Step 1</th><th class=\"n\">Now</th><th>The mark</th><th>Reached</th></tr><tr><td>Length of the coasts</td><td class=\"n\">122,820 km</td><td class=\"n\">96,570 km (79 %)</td><td class=\"n\">94,600 km (77 %)</td><td>at least 90 %</td><td>not yet; no better</td></tr><tr><td>Islands</td><td class=\"n\">188</td><td class=\"n\">147 (78 %)</td><td class=\"n\">131 (70 %)</td><td>at least 90 %</td><td><b>not yet; worse</b></td></tr><tr><td>Steepness within a fifth of the truth: the middle, and the steepest tenth</td><td class=\"n\">8 regions</td><td class=\"n\">4 and 3</td><td class=\"n\">5 and 2</td><td>all 8</td><td>not yet</td></tr><tr><td>Pools without a way out near the sea, share of the land</td><td class=\"n\">0.20 %</td><td class=\"n\">0.13 %</td><td class=\"n\">0.75 % (seven regions 0.05 %, one 5.7 %)</td><td>no more than the truth</td><td><b>no; worse</b></td></tr><tr><td>Valleys without a way out, share of the land</td><td class=\"n\">4.9 %</td><td class=\"n\">5.0 %</td><td class=\"n\">5.0 %</td><td>no more than the truth</td><td>nearly</td></tr></table><p>The islands lost are nearly all in one region, the Alps with Italy and the Adriatic (53 real, 25 at step 1, 14 now): ranges laid inland there take land the small seas had. The pools are one case: in the Philippines’ region an island came out with a lagoon shut inside it. On the whole planets, where it counts, coasts and islands are a little <b>better</b> than at step 1:</p><table><tr><th>What</th><th class=\"n\">The Earth</th><th class=\"n\">Planet 11, own</th><th class=\"n\">Planet 11, step 1</th><th class=\"n\">Planet 11, now</th><th class=\"n\">Planet 7, own</th><th class=\"n\">Planet 7, step 1</th><th class=\"n\">Planet 7, now</th></tr><tr><td>Land</td><td class=\"n\">29.1 %</td><td class=\"n\">28.7 %</td><td class=\"n\">27.8 %</td><td class=\"n\">27.9 %</td><td class=\"n\">31.0 %</td><td class=\"n\">30.5 %</td><td class=\"n\">30.2 %</td></tr><tr><td>Coast, km to a million km² of land</td><td class=\"n\">5,007</td><td class=\"n\">4,865</td><td class=\"n\">4,955</td><td class=\"n\">5,079</td><td class=\"n\">3,710</td><td class=\"n\">3,886</td><td class=\"n\">4,112</td></tr><tr><td>Islands to a million km² of land</td><td class=\"n\">8.7</td><td class=\"n\">3.3</td><td class=\"n\">7.4</td><td class=\"n\">7.7</td><td class=\"n\">2.5</td><td class=\"n\">5.2</td><td class=\"n\">6.4</td></tr><tr><td>Steepness from afar (10 km): the middle, the steepest tenth</td><td class=\"n\">0.17° / 1.12°</td><td class=\"n\">0.18° / 1.05°</td><td class=\"n\">0.12° / 0.85°</td><td class=\"n\">0.13° / 0.97°</td><td class=\"n\">0.17° / 0.70°</td><td class=\"n\">0.12° / 0.62°</td><td class=\"n\">0.12° / 0.67°</td></tr><tr><td>Steepness closer (2.5 km): the middle, the steepest tenth</td><td class=\"n\">0.33° / 2.91°</td><td class=\"n\">0.29° / 1.81°</td><td class=\"n\">0.28° / 1.89°</td><td class=\"n\">0.29° / 2.28°</td><td class=\"n\">0.32° / 1.30°</td><td class=\"n\">0.27° / 1.65°</td><td class=\"n\">0.31° / 2.03°</td></tr><tr><td>Pools without a way out near the sea, share of the land</td><td class=\"n\">0.15 %</td><td class=\"n\">0.05 %</td><td class=\"n\">0.07 %</td><td class=\"n\">0.13 %</td><td class=\"n\">0.03 %</td><td class=\"n\">0.19 %</td><td class=\"n\">0.07 %</td></tr><tr><td>Valleys without a way out, share of the land</td><td class=\"n\">5.5 %</td><td class=\"n\">1.1 %</td><td class=\"n\">5.9 %</td><td class=\"n\">5.5 %</td><td class=\"n\">1.0 %</td><td class=\"n\">3.9 %</td><td class=\"n\">5.2 %</td></tr></table><h3>The same real ground more than once</h3><p>Measured more strictly than at step 1 (any 25 km of the Earth shown by more than one piece): planet 11 69 % of its land at step 1, 64 % now (three times and more: 38 %, now 27 %); planet 7 unchanged at 68 %. A planet has as much land as the Earth and needs the right kinds of it, so this cannot come near nothing; a stronger rule cost ranges and fit and was not kept.</p>",
+  "<h2>The times</h2><p>On this session’s computer (4 cores, no graphics card). Nothing was tuned for speed.</p><table><tr><th>What</th><th class=\"n\">Step 1</th><th class=\"n\">Now</th></tr><tr><td>Building a planet’s land from the real Earth, once (planet 7, alone)</td><td class=\"n\">4 minutes (492 pieces)</td><td class=\"n\">4 min 50 s (549 pieces)</td></tr><tr><td>&nbsp;&nbsp;&nbsp;the Earth’s places and ranges described</td><td class=\"n\"></td><td class=\"n\">15 to 25 s</td></tr><tr><td>&nbsp;&nbsp;&nbsp;the pieces chosen</td><td class=\"n\">3 min 30 s</td><td class=\"n\">3 min 50 s</td></tr><tr><td>&nbsp;&nbsp;&nbsp;the relief laid over the whole planet</td><td class=\"n\">10 s</td><td class=\"n\">11 s</td></tr><tr><td>The same with other work running beside it (planets 11, 3, 5; step 1: planet 7)</td><td class=\"n\">5 min</td><td class=\"n\">5 min 15 s to 6 min 30 s</td></tr><tr><td>A map made by hand: its land built (152 pieces)</td><td class=\"n\">2 minutes</td><td class=\"n\">1 min 30 s</td></tr><tr><td>A view until it stands still: the whole planet</td><td class=\"n\">1 s</td><td class=\"n\">1 s</td></tr><tr><td>&nbsp;&nbsp;&nbsp;far (6,000 to 14,000 km across)</td><td class=\"n\">3 to 22 s</td><td class=\"n\">2 to 20 s</td></tr><tr><td>&nbsp;&nbsp;&nbsp;a region (2,000 to 5,000 km across)</td><td class=\"n\">16 to 44 s</td><td class=\"n\">18 to 45 s</td></tr><tr><td>&nbsp;&nbsp;&nbsp;1,300 km across</td><td class=\"n\">18 to 44 s</td><td class=\"n\">18 to 27 s</td></tr></table><p>The views’ times were taken today with both versions of the app, other work running beside them. A view takes as long as it did.</p>",
+  "<h2>Every fault I can see</h2><table><tr><th>Fault</th><th>Pictures</th><th>What it needs</th></tr><tr><td><b>Ranges close to a ring round a basin</b> where several plate lines meet</td><td>58, 65</td><td>a rule for where lines meet: one range goes on, the others end</td></tr><tr><td><b>Seen from far the mountains are lower and thinner than the Earth’s</b>; no broad high land like Tibet or the Altiplano behind a great collision</td><td>2, 46, 48 beside 1; 70</td><td>plateaus as a kind of their own, laid behind the highest collision lines (Tibet itself is a known place and stays out)</td></tr><tr><td>Some of the highest lines get no range (5 of 77 places on planet 11): no real range that high is left unused near them; they keep step 1’s kind of land</td><td>–</td><td>more real ranges on the list (now 49); it is one line each</td></tr><tr><td>A range’s strip can show: finer or other ground than the land beside it, ending at a line</td><td>34, 61</td><td>closing the joins (step 4’s rest)</td></tr><tr><td>Water shut in where pieces meet: a round pool on a shore; in the test a lagoon inside an island</td><td>34; the marks</td><td>step 4’s rest and step 5 (water made to fit)</td></tr><tr><td>A horseshoe: a strongly curved real range (the Hindu Kush and the Karakoram) laid on a straighter line, or a plate line that bends back on itself</td><td>69, 56, 59</td><td>choosing a real range by how much it bends too: small</td></tr><tr><td>Rift valleys with their shoulders and rows of volcanoes are not built; a trench at sea gets islands only where the planet has small islands of its own</td><td>–</td><td>two more kinds of line; not started</td></tr><tr><td>Coasts 77 % and islands 70 % of the truth on the test regions: <b>the mark of 90 % is not reached, the islands are worse than at step 1</b> (the Mediterranean’s region)</td><td>the marks</td><td>the outline read finer along coasts, smaller pieces there: not built</td></tr><tr><td>Middling islands without a plate line are still round with a ring round the shelf; with one they are mended, the shelf’s ring stays</td><td>39</td><td>step 4’s rest</td></tr><tr><td>Shores still run straight where a cut goes through the sea; joins in mountains away from ranges are as before</td><td>38, 41</td><td>step 4’s rest: not built</td></tr><tr><td>The same real ground still comes more than once (two thirds of the land by the stricter measure); the Andes carry most coast ranges, so stretches of them come again on one planet</td><td>49, 54</td><td>more coast ranges on the list; steps 2 and 3</td></tr><tr><td>On the Earth test the Andes and the Himalaya come out lower and narrower than they are; the Alps’ region is no better than at step 1</td><td>the Earth test’s pictures</td><td>see “lower and thinner” above</td></tr><tr><td>Rivers beside their valleys, the sea floor far from land: as at step 1</td><td>40, 42</td><td>step 5</td></tr><tr><td>Building takes about a minute longer than at step 1</td><td>the times</td><td>not tuned, as agreed</td></tr></table>",
+  "<h2>Not built, and what I would do next</h2><p><b>Built:</b> part A (mountains as ranges, five kinds of cause), and of part B the known places (western Tibet, Patagonia’s fjords are out), a soft rule against the same ground twice, and island chains only where the planet’s islands are small.</p><p><b>Measured but not built:</b> smaller pieces along coasts (the builder reads a planet’s outline no finer than some 200 km; that is why Italy and the Adriatic are lost in the test); straight shores where a cut runs through the sea; joins in mountains. Two trials to win back the test’s coasts were not kept: each cost ranges.</p><p><b>Not taken again:</b> pictures 24 and 25 (how closely the outline is followed: the choice stands as you left it, freely) and 26, 28 to 30 (the map made by hand: 27 shows it still works).</p><p><b>Next I would:</b> 1. hear your eye on the ranges; 2. mend the ring and the horseshoe (58, 56) and give great collisions a high land behind them (70); 3. then step 4’s rest, the joins and straight shores; 4. then the outline read finer along coasts.</p><h2>The real places in the pictures</h2><p>No place known at a glance should show. If you recognise one, say in which picture: it is left out from then on.</p><table><tr><th>Pictures</th><th>The real places</th></tr><tr><td>49 to 53</td><td>the Andes: southern Chile at 39° S, northern Peru at 9° S, central Chile at 32° S (all three in a mirror), Colombia at 4° N</td></tr><tr><td>54, 55</td><td>the Andes at 37°, 43° and 31° S, northern Peru, central Peru; the Lesser Antilles for the islands</td></tr><tr><td>56, 57, 70</td><td>the Sierra Madre Occidental in Mexico, two stretches in a row (in a mirror); the Andes at 29° S; beside them Wyoming, Kenya, Iraq</td></tr><tr><td>58</td><td>the Hindu Kush and the Karakoram (two stretches, in a mirror), the Atlas, the Tian Shan, the Andes at 28° S</td></tr><tr><td>59, 60</td><td>the Tian Shan, three stretches in a row; the Andes of southern Peru on the coast at the foot</td></tr><tr><td>61, 62</td><td>the Andes of central Chile (in a mirror); the north of New Guinea</td></tr><tr><td>63, 64</td><td>the Altai (two stretches), the Tian Shan, the Canadian Rockies, the Appalachians</td></tr><tr><td>65 to 69</td><td>planet 3: the Atlas, western Tajikistan, the Urals; planet 5: the Qinling (two stretches), the Hindu Kush and the Karakoram (two stretches)</td></tr><tr><td>6 to 11</td><td>the Atlas and the Tian Shan; around them Yunnan in China and the Canadian Rockies</td></tr><tr><td>12 to 17, 35</td><td>Norway’s mountains and coast (turned by 75°); Normandy and the Channel coast (in a mirror)</td></tr><tr><td>18 to 23</td><td>the ranges of eastern Brazil (in a mirror), the Algerian Sahara, north-east Brazil, the northern Urals’ foreland</td></tr><tr><td>33</td><td>the Atlas; the Andes of Colombia (in a mirror)</td></tr><tr><td>34, 41</td><td>the Tian Shan (in a mirror); the Canadian Rockies</td></tr><tr><td>39</td><td>the highlands of New Guinea</td></tr></table>"
+ ]
+}

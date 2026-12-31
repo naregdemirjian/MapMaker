@@ -220,16 +220,19 @@ Kept true by the area's sessions at the end of every step: what is done, what is
     pieces of one real range in a row, as a strip, at about the planet's height. The form's mark (how far the high ground
     lies along the plate lines; the Earth 0.53 and 0.67): planet 11 0.18 and 0.13 own, 0.15 and 0.10 at step 1, **0.41 and
     0.39 now**; planet 7 0.52 and 0.56. On the Earth rebuilt with its own plate lines 0.42 and 0.48 (step 1 0.31 and 0.06).
-  - **Faults seen**: a ring of ranges round a basin (picture 52); belts half as broad as the Earth's and high plateaus rarer;
-    five of planet 11's highest places without a range; rift shoulders and rows of volcanoes not built; on the Earth test
-    the Andes and the Himalaya come out lower and narrower than they are.
+  - **Faults seen**: ranges close to a ring round a basin (pictures 58, 65); a strongly curved real range makes a horseshoe
+    (69); **from far the mountains are lower and thinner than the Earth's**, no broad high land behind a great collision
+    (70); five of planet 11's highest places without a range; rift shoulders and rows of volcanoes not built; on the Earth
+    test the Andes and the Himalaya come out lower and narrower than they are; one test region has a lagoon shut inside
+    an island (the pools' mark worse: 0.75 % against the truth's 0.20).
   - **Part B**: coasts 77 % and islands 70 % of the truth (step 1 79 and 78; the mark 90): **not reached, islands worse**,
-    the loss in the Mediterranean's region; on whole planet 11 nothing lost. The mend (smaller pieces along coasts) not
+    the loss in the Mediterranean's region; on whole planets 11 and 7 coasts and islands are a little better than step 1's. The mend (smaller pieces along coasts) not
     built. Round islands: mended where the island has a plate line. Straight shores and joins in mountains: not built.
     The same ground twice: a soft rule (planet 11 69 → 64 % by a new, stricter measure; planet 7 no gain). Two known places
     out (western Tibet, Patagonia's fjords).
-  - **Next, as the sub-session sees it**: the user's second round on the sheet; then the joins and straight shores (step 4's
-    rest), then the outline read finer along coasts. The times: 4 min 50 s to build a planet's land (step 1: 4 minutes).
+  - **Next, as the sub-session sees it**: the user's second round on the sheet; the ring and the horseshoe (a rule where
+    lines meet; choosing a real range by how much it bends), a high land behind great collisions; then the joins and
+    straight shores (step 4's rest), then the outline read finer along coasts. The times: 4 min 50 s to build a planet's land (step 1: 4 minutes).
 - 31 December 2026: **step 1 reviewed by the user; the next step runs as a sub-session** (D4044; the most able model at
   `xhigh`; its brief: `docs/research/map-studio/land-by-example/STEP4A.md`). The user: "The mountain ranges are always looking
   too square [...] squarish, blob like mountain ranges [...] the Andes are a thin stretched mountain range. There can be many
@@ -405,7 +408,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   Node first (`build.mts`, 4 minutes a planet; `TELL=1` says what each line got), judge it on the Earth with its own plate
   lines (`earth-test.mts`, 2 minutes, a picture a region: the truth, step 1, now) and on step 1's marks with the lines told
   (`../step1/marks.mts lines=`), then look in the app. **A mark can fall on the Earth test for a reason no planet has**: the
-  Mediterranean's coasts and the Philippines' great islands lost length to ranges and arcs, while planet 11 whole lost none.
+  Mediterranean's coasts and the Philippines' great islands lost length to ranges and arcs, while planets 11 and 7 lost none.
 - **What decides how built land looks** (D4042): which shapes are forbidden matters more for coasts than how the cuts are
   priced: with all 186 known places forbidden outright the rebuilt coasts fell from 81 to 66 % of the truth's length. Name a new one as lesser (`LESSER`: only
   mirrored or well turned) unless it is known from afar whichever way it lies.

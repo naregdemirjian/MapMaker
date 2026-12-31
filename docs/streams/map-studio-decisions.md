@@ -37,10 +37,11 @@ stand above the trenches: coast 22,730 km without them, 17,520 with); **ranges i
 coasts (22,370 against 19,060 km, 24 islands against 14). **Built**: an island arc only where the planet's islands are
 small (`ARC_MOST`: at most three tenths of the ground near is land); a great island's land is chosen as everywhere. Now
 **77 and 70 %** (94,600 of 122,820 km; 131 of 188 islands): the coasts as good as step 1's, the islands fewer, nearly all
-of it in the Alps' region (53 real, 25 at step 1, 14 now). On whole planet 11 nothing is lost: 5,001 km of coast to a
-million km² of land (step 1 4,955, the Earth 5,007), 6.8 islands (7.4; the Earth 8.7).
+of it in the Alps' region (53 real, 25 at step 1, 14 now). On the whole planets nothing is lost (D4048's table): planet
+11 has 5,079 km of coast to a million km² of land (step 1 4,955, the Earth 5,007) and 7.7 islands (7.4; 8.7), planet 7
+4,112 km (3,886) and 6.4 islands (5.2).
 **Why the mark is not reached, as far as seen**: a planet's outline is read no finer than some 200 km, on purpose (D4040),
-so Italy, Sardinia and the Adriatic come back as an open bay at step 1 and now alike (`pictures/step4a/earth-alps.png`).
+so Italy, Sardinia and the Adriatic come back as an open bay at step 1 and now alike (`pictures/step4a/earth-alps.jpg`).
 The brief's own mend, smaller pieces along the coasts, is a change to how places are spaced and described: **not built**.
 
 **Tried and not kept** (two trials): an inland range's strip ended before the planet's shore (the Alps' region worse:
@@ -72,11 +73,20 @@ the planets themselves.
 **Step 1's marks** (`kit/step1/marks.mts lines=`; eight regions of the Earth rebuilt, now with the Earth's plate lines told
 to the builder): coast 79 → 77 %, islands 78 → 70 % (D4049); steepness within a fifth of the truth in 5 and 2 of 8 regions
 (the middle, the steepest tenth; step 1: 4 and 3); the middles of the three mountain regions far nearer (Zagros 1.7° real,
-5.6 at step 1, 2.5 now; Rockies 3.2, 5.2, 2.8; Andes 3.1, 7.0, 2.7); pools 0.11 % (0.13; the truth 0.20); valleys without
-a way out 5.0 % (5.0; 4.9). **Planet 11 whole** (own, step 1, now; the Earth): land 28.7, 27.8, 28.0 % (29.1); coast to a
-million km² of land 4,865, 4,955, 5,001 (5,007); islands 3.3, 7.4, 6.8 (8.7); slope at 10 km 0.18°, 0.12°, 0.14° (0.17) and
-the steepest tenth 1.05°, 0.85°, 1.02° (1.12); at 2.5 km 0.29 / 1.81, 0.28 / 1.89, 0.25 / 2.06 (0.33 / 2.91); no way out
-1.1, 5.9, 5.6 % (5.5).
+5.6 at step 1, 2.5 now; Rockies 3.2, 5.2, 2.8; Andes 3.1, 7.0, 2.7); pools **0.75 %** (0.13; the truth 0.20): worse, all of it one case, an island in the
+Philippines' region with a lagoon shut inside it (5.7 % there; the other seven regions 0.05 %;
+`pictures/step4a/earth-philippines.jpg`); valleys without a way out 5.0 % (5.0; 4.9). **Whole planets, from the lands the app built and kept** (own, step 1, now; the Earth):
+
+| | planet 11 | planet 7 | the Earth |
+|---|---|---|---|
+| land, % | 28.7, 27.8, 27.9 | 31.0, 30.5, 30.2 | 29.1 |
+| coast, km to a million km² of land | 4,865, 4,955, 5,079 | 3,710, 3,886, 4,112 | 5,007 |
+| islands to a million km² of land | 3.3, 7.4, 7.7 | 2.5, 5.2, 6.4 | 8.7 |
+| slope at 10 km: the middle, the steepest tenth | 0.18° / 1.05°, 0.12° / 0.85°, 0.13° / 0.97° | 0.17° / 0.70°, 0.12° / 0.62°, 0.12° / 0.67° | 0.17° / 1.12° |
+| slope at 2.5 km | 0.29° / 1.81°, 0.28° / 1.89°, 0.29° / 2.28° | 0.32° / 1.30°, 0.27° / 1.65°, 0.31° / 2.03° | 0.33° / 2.91° |
+| valleys with no way out, % | 1.1, 5.9, 5.5 | 1.0, 3.9, 5.2 | 5.5 |
+
+Nothing on the whole planets is worse than at step 1; the coasts, the islands and the steep ground are nearer the Earth's.
 
 **The times** (4 cores, no graphics card, nothing tuned). Building a planet's land in the app: planet 7 alone 4 min 48 s
 (the Earth described 15 s, 549 pieces chosen 232 s, laid 11 s); planet 11 with other work beside it 5 min 20 s to 5 min 50 s
@@ -115,7 +125,7 @@ truth, step 1, now.
 | step 1 | 43 / 47 | 0.31 / 0.06 | 28 / 21 |
 | now | 73 / 71 | 0.42 / 0.48 | 48 / 36 |
 
-By eye (`pictures/step4a/earth-*.png`): the Andes, the Zagros and the Himalaya are ranges along their lines again, where
+By eye (`pictures/step4a/earth-*.jpg`): the Andes, the Zagros and the Himalaya are ranges along their lines again, where
 step 1 gave patches and, in Tibet, an inland sea. **Not like the truth**: all three come out lower and narrower (the
 Earth's two highest belts are unlike anything else on it, and the test forbids their own ground), and the Alps' region is
 no better than at step 1.
@@ -150,12 +160,16 @@ The app tells the builder a simulated planet's lines and crust (`makeRealRelief`
 built as before. **`REAL_LAND_VERSION` 2** (claimed); land built by version 1 and kept in a project stays in use as it
 is (looked for under its own name; a test).
 
-**Seen in the app** (`pictures/step4a/SHEET.pdf`): planet 11's square massif (step 1's picture 4) is a curved belt; a
-thin range 2,400 km long stands on the west coast of its eastern continent (44 to 47), another 2,500 km along a southern
-coast with a chain of islands beside it (48, 49). **Faults seen**: a ring of ranges round a basin (52); high plateaus
-are now rarer than on the Earth; five places on planet 11's highest collision lines get no range (no real range that
-high is left unused near them) and keep step 1's kind of land; rift shoulders and rows of volcanoes are not built;
-arcs with no islands of the planet's own get none.
+**Seen in the app** (`pictures/step4a/SHEET.pdf`, planets 11, 7, 3 and 5): step 1's white square massifs are gone on
+all four. Planet 11 has a thin range 2,400 km long on the west coast of its eastern continent (pictures 49 to 53, beside
+the Andes), another 2,500 km along a southern coast with a chain of islands off it (54, 55), a curved belt where its
+square massif stood (56); planet 7 curved ranges at a collision (59), coast ranges (61), a range from north to south on
+an old join (63). **Faults seen**: ranges close to a ring round a basin where several lines meet (58, 65); a strongly
+curved real range (the Hindu Kush and the Karakoram) makes a horseshoe (69): the choice does not look at how much a
+range bends; **seen from far the mountains are lower and thinner than the Earth's**, with no broad high land behind a
+great collision (70); five places on planet 11's highest lines get no range (no real range that high is left unused
+near them) and keep step 1's kind of land; a range's strip can show beside other ground (34, 61); rift shoulders and
+rows of volcanoes are not built; arcs with no islands of the planet's own get none.
 
 ### D4044. Land from the real Earth: step 1 judged, the user's first review, the next step (31 December 2026)
 
