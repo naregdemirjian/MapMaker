@@ -188,7 +188,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   that fits is chosen once and the same real place supplies every finer level (to 1 km from a packed library, closer through
   the Earth map's own tile service); a piece keeps its own sea level; first pieces of about 1,300 km; every place of the Earth
   labelled twice (how it looks, why); the pass marks set first.
-  **Waits for the user**: a yes to step 1 (the proof in the app: the builder's core for one simulated planet and one map made
+  **31 December: the user said "Ok begin"; step 1 runs as a sub-session** (the second model at `max`; its brief:
+  `docs/research/map-studio/land-by-example/STEP1.md`). **Before it the user chose (D4039, which comes before the PDF)**:
+  the software's own planets first; first pieces of 1,300 km and the outline free to change; famous outlines and landmarks
+  a fault; the internet for close-ups fine; **review rounds with the user after steps 1, 4, 5 and 6, 7, 8** (sheets of
+  numbered pictures in this chat, the plain terrain view; the satellite colours left out of this work); the library's size
+  by what looks best (a guess of 150 to 200 MB); no limit on the time to make a map while building, the time written down,
+  speed at step 8.
+  **Step 1** (the proof in the app: the builder's core for one simulated planet and one map made
   by hand, from far away to the closest zoom, with no new data; the marks' kit; the richer shading on; photographed beside the
   Earth at the user's map size; the gate: the user says go on or stop).
   **The steps, each a sub-session** (`docs/STREAMS.md`, "Sub-sessions" and "Effort"): 1 the proof in the app and the marks,
@@ -251,6 +258,17 @@ In the user's words, added to as they give the tasks.
   earth-like maps, that achieve the same level of quality and beauty as the earth terrain map that we already have." Earlier
   the same day the user asked whether the steps on the most able model truly need `max`: "be brutally honest [...] double
   check" (the answer: none does).
+- 30 and 31 December 2026, before the start (D4039). On working together: "I want you to generate the entire planet map,
+  with the planned thing, and I will tell you everything I find wrong with it, and you keep on improving the generation
+  [...] not only with the entire map, but also smaller and smaller regions [...] You show me a landscape, or varients, and
+  I choose which ones the best, or i just say what can be improved, and we keep doing it, with several of them, until its
+  good." On what comes first: "Mostly the planets the software creates, the priority is the planet the software creates."
+  Of the two continents on the PDF's page 7: "I prefer the right". On real shapes: "Yes it would bother me if I saw famous
+  shapes, especially in the zoomed out more. Not so much though when highly zoomed in. But if I saw a famous mountain in my
+  world like mount fuji just there in my world when zoomed in, that would also be bad". "yes, internet is fine." On the
+  colours: "forget about the satellite colours, lets just stick to what we already planned out". On the library's size:
+  "ok increase it to whatever you best see fit". On the time to make a map: "don't worry about how long it takes for now
+  [...] And then we can do performance later?" (answered: yes, the time written down at each step). 31 December: "Ok begin".
 
 So the area is the Map Studio and the making of a map's ground itself: heights, sculpting, rivers, seas, the planet
 maker, whatever map it is for. **The terrain view comes first; the satellite view is not worked on** (the user, 22

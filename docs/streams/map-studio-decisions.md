@@ -3,6 +3,36 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4039. Land from the real Earth: the user's choices before the start, and the start (31 December 2026)
+
+**Why.** Between 29 and 31 December the user settled what the plan left open, added a way of working, and on 31 December
+said "Ok begin". These lines come before the PDF where they differ from it (its page 13: download and speed).
+
+**The user's choices** (their words on the area's page):
+1. **Planets the software makes come first**; a map made by hand is tested too, second.
+2. **The right-hand continent of the PDF's page 7**: first pieces of about 1,300 km; a planet's outline may change freely
+   below some 600 km to be real.
+3. **Famous shapes are a fault**: a known outline seen from afar most of all; close in less so, but a famous single
+   landmark (the user named Mount Fuji) at any zoom too. The builder turns, mirrors, never uses a place twice nearby, cuts
+   famous outlines smaller or leaves them out; what the user spots is switched off for good.
+4. **The internet for the closest zooms is fine**: no set for offline close-ups.
+5. **Review rounds** (the user's idea): after a step the user gets sheets of numbered pictures taken in the app (the whole
+   map first, then smaller and smaller regions; versions of one place side by side where a choice is open), says what is
+   wrong or which is best, the fault is fixed and the same places shown again. After step 1 (up to three rounds; also the
+   gate: go on or stop), step 4, steps 5 and 6, step 7, step 8 (the mixed sheets: which one is real?). Steps 2 and 3 a quick
+   look. Each sheet says what is not built yet. What the user teaches goes into the builder's rules and the marks.
+6. **The satellite colours are left out of this work** ("forget about the satellite colours, lets just stick to what we
+   already planned out"): sheets and marks in the plain terrain view. They follow the new heights by rule as they are.
+7. **The library's size by what looks best, not by 150 MB** ("increase it to whatever you best see fit"): heights in steps
+   of 1 m (104 MB on the sample), the sea floor at what it needs; a guess of 150 to 200 MB; the number told at step 2.
+   Not the 300 to 400 MB that would only serve offline use.
+8. **No limit on the time to make a map while building** (the 3 minutes are no mark for now): the look first, the time
+   written down at every step, speed tuned at step 8. What makes it fast by design stays (one choice followed down; close
+   detail only where looked at).
+
+**Started**: step 1 as a sub-session on the second model at `max` (the brief: `docs/research/map-studio/land-by-example/
+STEP1.md`). Nothing built by this entry.
+
 ### D4038. Invented land from the real Earth: the plan gone over, second version (29 December 2026)
 
 **Why.** The user, 29 December: "Go over the entire plan, make sure the entire plan is perfect and makes your workflow for this
