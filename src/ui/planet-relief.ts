@@ -23,7 +23,7 @@ import type { DetailGrid } from '../terrain/detail.ts';
 import { faceCells } from '../planet/detail/cube.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { ElevationGrid } from '../terrain/grid.ts';
-import { buildRealLand, landKeyPart, ownLandOf } from './real-land.ts';
+import { buildRealLand, realLakesOf, landKeyPart, ownLandOf } from './real-land.ts';
 
 /**
  * The relief's own version: a change to how it is made gives it a new key, and planets with no relief yet get the
@@ -526,7 +526,8 @@ async function lakesNow(def: PlanetDefinition, relief: ReliefMap, opts: { signal
   const given = givenWater.get(relief), had = given ? await given : undefined, water = had && sameBits(waterSource.get(had), src) ? had : undefined;
   const r = (await p.executor.run('reliefLakes', { src, data: relief.data, level: reliefLevel(relief), ...(water ? { water } : relief.waterBase ? { heights: relief.waterBase } : {}) }, { signal })) as { water: ReliefWater; shapes: PlanetLakes };
   relief.water = r.water;
-  relief.lakeShapes = r.shapes;
+  // (Map Studio, D4040: land built from the real Earth has the real lakes its pieces came with, not those of 20 km cells.)
+  relief.lakeShapes = relief.land ? await realLakesOf(relief) : r.shapes;
   waterSource.set(r.water, src);
   givenWater.delete(relief);
   return relief;

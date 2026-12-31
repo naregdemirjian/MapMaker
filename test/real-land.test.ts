@@ -13,6 +13,7 @@ import { choosePieces, libraryOf } from '../src/planet/real-land/choose.ts';
 import { shapeOfGrid } from '../src/planet/real-land/describe.ts';
 import { layClose } from '../src/planet/real-land/maker.ts';
 import { cheapestCut } from '../src/planet/real-land/cut.ts';
+import { carryLakes, type EarthLakes } from '../src/planet/real-land/waters.ts';
 import { LANDMARKS, OUTLINES } from '../src/planet/real-land/famous.ts';
 import { dirOf, lonLatOf, faceCells } from '../src/planet/detail/cube.ts';
 import { RELIEF } from '../src/planet/detail/relief.ts';
@@ -79,6 +80,30 @@ test('laid at any fineness it is the same land: a real place\'s heights, turned 
   assert.ok(out.every((v) => v === -3210));
   layHeights(find, far, raster, out);
   assert.ok(out.every((v) => Number.isNaN(v)));
+});
+
+test('a real lake comes with its piece, turned and mirrored as its land is; one that a join cuts through is left out whole', () => {
+  const round = (lon: number, lat: number, km: number) => {
+    const f = frameAt(lon, lat), at = [0, 0, 0], ring = Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * 2 * Math.PI; fromPlane(f, EARTH_KM, km * Math.cos(a), 0.5 * km * Math.sin(a), at); return lonLatOf(at); });
+    return { lon: Float64Array.from(ring, (p) => p[0]), lat: Float64Array.from(ring, (p) => p[1]) };
+  };
+  // Two lakes 200 km east and 540 km west of the real place's middle, the first with an island; one far away.
+  const earth: EarthLakes = { rings: [round(12.67, 10, 40), round(12.67, 10, 8), round(5.89, 10, 40), round(60, 10, 40)], lake: Int32Array.from([0, 0, 2, 3]), areaKm2: Float64Array.from([2500, 0, 2513, 2513]) };
+  const p = pieceOf({ at: [179.9, 40], from: [10.84, 10], turn: Math.PI / 2, mirror: true });
+  const got = carryLakes({ radiusKm: 6371, pieces: [p] }, earth);
+  assert.equal(got.areaKm2.length, 2);
+  assert.deepEqual([...got.lake], [0, 0, 1]);
+  assert.deepEqual([...got.areaKm2], [2500, 2513]);
+  // (Mirrored, its east is west; turned a quarter, its west is south.)
+  const mid = (k: number) => { let lon = 0, lat = 0; for (let i = got.start[k]; i < got.start[k + 1]; i++) { lon += got.lon[i]; lat += got.lat[i]; } const n = got.start[k + 1] - got.start[k]; return [lon / n, lat / n]; };
+  const near = (km: number) => { const out = [0, 0, 0]; fromPlane(frameAt(179.9, 40), 6371, 0, km, out); return lonLatOf(out); };
+  assert.ok(kmBetween(mid(0) as [number, number], near(-200), 6371) < 3, 'the lake to the east lies to the south');
+  assert.ok(kmBetween(mid(2) as [number, number], near(542), 6371) < 12, 'the lake to the west lies to the north');
+  for (let k = 0; k + 1 < got.start.length; k++) for (let i = got.start[k] + 1; i < got.start[k + 1]; i++) assert.ok(Math.abs(got.lon[i] - got.lon[i - 1]) < 5, 'no shore jumps across the date line');
+  // Another piece laid over the south: the first lake is cut, the second whole.
+  const over = pieceOf({ at: [179.9, 32.6], from: [60, -30] });
+  const cut = carryLakes({ radiusKm: 6371, pieces: [p, over] }, earth);
+  assert.deepEqual([...cut.areaKm2], [2513]);
 });
 
 test('the cheapest cut goes round what is dear, and keeps to what must be each side\'s', () => {

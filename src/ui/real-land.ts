@@ -6,6 +6,7 @@ import type { FromLand, ToLand } from '../planet/real-land/worker.ts';
 import type { BuiltLand } from '../planet/real-land/maker.ts';
 import type { LandFrom, PlanetDefinition } from '../planet/model/definition.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
+import type { PlanetLakes } from '../planet/detail/lakes.ts';
 
 /** The building's own version: a change to how pieces are chosen or laid gives a new key; what is kept with a project stays as it was made. */
 export const REAL_LAND_VERSION = 1;
@@ -55,7 +56,7 @@ export function buildRealLand(def: PlanetDefinition, own: ReliefMap, opts: { onP
 type Bounds = { west: number; south: number; east: number; north: number };
 interface Job { done: (m: { grid: DetailGrid; holes: boolean } | undefined) => void; failed: (e: Error) => void; share: (f: number) => void }
 let closer: Worker | null = null, next = 1;
-const jobs = new Map<number, Job>(), given: string[] = [];
+const jobs = new Map<number, Job>(), given: string[] = [], lakeJobs = new Map<number, { done: (l: PlanetLakes) => void; failed: (e: Error) => void }>();
 /** Close-ups made with some of the Earth's tiles not to be had, and since when: made again after a minute. */
 const holed = new WeakMap<DetailGrid, number>();
 /** Whether a close-up lacked tiles and is worth making again. */
@@ -64,14 +65,19 @@ function worker(): Worker {
   if (closer) return closer;
   const w = start();
   w.onmessage = (e: MessageEvent<FromLand>) => {
-    const m = e.data, j = jobs.get(m.id);
+    const m = e.data, j = jobs.get(m.id), l = lakeJobs.get(m.id);
+    if (l) { lakeJobs.delete(m.id); if (m.type === 'lakes') l.done(m.lakes); else l.failed(new Error(m.type === 'failed' ? m.message : 'No lakes were carried.')); return; }
     if (!j) return;
     if (m.type === 'progress') { j.share(m.share); return; }
     jobs.delete(m.id);
     if (m.type === 'laid') j.done(m.made); else j.failed(new Error(m.type === 'failed' ? m.message : 'No close-up was laid.'));
   };
-  w.onerror = () => { closer = null; given.length = 0; w.terminate(); for (const j of jobs.values()) j.failed(new Error('No close-up could be laid.')); jobs.clear(); };
+  w.onerror = () => { closer = null; given.length = 0; w.terminate(); for (const j of [...jobs.values(), ...lakeJobs.values()]) j.failed(new Error('No close-up could be laid.')); jobs.clear(); lakeJobs.clear(); };
   return (closer = w);
+}
+/** The lakes of land built from the real Earth: the real ones that lie whole on its pieces, carried with them (waters.ts). */
+export function realLakesOf(m: ReliefMap): Promise<PlanetLakes> {
+  return new Promise((done, failed) => { const id = next++; lakeJobs.set(id, { done, failed }); worker().postMessage({ type: 'lakes', id, recipe: m.land! } satisfies ToLand); });
 }
 /** One close-up laid from a planet's pieces (`key`: the planet's close-ups'), once the Earth's tiles are in; rejects with AbortError when given up. */
 function lay(key: string, m: ReliefMap, region: Bounds, level: number, maxCells: number, prio: number, share: (f: number) => void, stop?: AbortSignal): Promise<DetailGrid> {
