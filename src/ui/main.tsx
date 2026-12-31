@@ -493,12 +493,12 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
     const p = lonLatToScreen(v && v.preview && v.view.width === fr.w && v.view.height === fr.h ? v.view : makeView(store.presentCamera ?? cameraAt(shot, store.shotFrame), fr.w, fr.h), lon, lat);
     return p ? [p[0] + fr.x + r.left, p[1] + fr.y + r.top] : null;
   },
-  /** Where a star of a space map was drawn on the page (D110), or null (not drawn, or not a space map). */
-  starToPage(id: number) {
+  /** Where a star of a space map was drawn on the page (D110), or null (not drawn, or not a space map). `seen`: only if it is seen there (D3063: a design of a galaxy's map may leave it for nearer by). */
+  starToPage(id: number, seen = false) {
     const v = shownSpace();
     const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement | null;
     const st = v?.stars.find((x) => x.id === id);
-    if (!v || !c || !st || c.dataset.space !== 'stars') return null;
+    if (!v || !c || !st || c.dataset.space !== 'stars' || (seen && st.hidden)) return null;
     const r = c.getBoundingClientRect();
     return [r.left + v.frame.x + st.x, r.top + v.frame.y + st.y];
   },

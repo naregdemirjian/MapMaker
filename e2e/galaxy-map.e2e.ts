@@ -24,13 +24,13 @@ try {
   /** Waits until the map is at rest: its borders made, the same picture three times running. */
   const rest = async (most = 90_000): Promise<string> => { const end = Date.now() + most; let was = '', same = 0; for (;;) { const due = await page.evaluate(() => (window as any).__mapmaker.mapMoves().due), now = await canvasHash(); same = now === was && !due ? same + 1 : 0; if (same >= 3) return now; if (Date.now() > end) throw new Error('the map never came to rest'); was = now; await page.waitForTimeout(250); } };
   const see = async (view: string): Promise<void> => { await page.getByTestId('view-button').click(); await page.getByTestId(`view-${view}`).click(); await page.waitForFunction((v) => (window as any).__mapmaker.store.viewNow() === v, view); };
-  /** Star systems on the page that stand clear of every other star and of the edges, the nearest to a share of the canvas first. */
-  const clearOnes = (fx = 0.5, fy = 0.5, far = 14) => page.evaluate(([fx, fy, far]) => {
+  /** Star systems on the page that stand clear of every other star and of the edges, the nearest to a share of the canvas first; `seen`: only those the design shows there. */
+  const clearOnes = (fx = 0.5, fy = 0.5, far = 14, seen = false) => page.evaluate(([fx, fy, far, seen]) => {
     const m = (window as any).__mapmaker, c = document.querySelector('[data-testid=map-canvas]')!.getBoundingClientRect(), on: Array<{ id: number; x: number; y: number }> = [];
     for (let id = 0; id < 1700; id++) { const p = m.starToPage(id); if (p) on.push({ id, x: p[0], y: p[1] }); }
-    return on.filter((a) => a.id >= 1000 && a.x > c.left + 0.12 * c.width && a.x < c.right - 0.12 * c.width && a.y > c.top + 0.12 * c.height && a.y < c.bottom - 0.12 * c.height && on.every((b) => b === a || Math.hypot(a.x - b.x, a.y - b.y) > far))
+    return on.filter((a) => a.id >= 1000 && (!seen || m.starToPage(a.id, true)) && a.x > c.left + 0.12 * c.width && a.x < c.right - 0.12 * c.width && a.y > c.top + 0.12 * c.height && a.y < c.bottom - 0.12 * c.height && on.every((b) => b === a || Math.hypot(a.x - b.x, a.y - b.y) > far))
       .sort((a, b) => Math.hypot(a.x - c.left - fx * c.width, a.y - c.top - fy * c.height) - Math.hypot(b.x - c.left - fx * c.width, b.y - c.top - fy * c.height)).map((a) => a.id);
-  }, [fx, fy, far] as const);
+  }, [fx, fy, far, seen] as const);
   const where = async (id: number): Promise<P> => { const p = await h.hook<P | null>('starToPage', id); assert.ok(p, `star ${id} is on the page`); return p; };
   const clickStar = async (id: number, o = {}): Promise<void> => { const p = await where(id); await page.mouse.click(p[0], p[1], o); };
   const heldBy = (id: number) => st<string | undefined>(`s.engine.systemsAt(s.spaceId, s.time).get(${id})`);
@@ -176,9 +176,9 @@ try {
 
   await h.step('Its pointer: a click chooses, a click on nothing lets go; a double click brings the system to the middle; a right click asks; the wheel nears what is under it; a drag moves, a right drag turns; the map\'s find', async () => {
     if (await st<string>('s.viewNow()') !== 'map') { await see('map'); await rest(); }
-    const c = await h.centre(), [a] = await clearOnes(0.6, 0.6); await clickStar(a); assert.deepEqual(await st('s.selection'), { kind: 'star', id: a });
+    const c = await h.centre(), [a] = await clearOnes(0.6, 0.6, 14, true); await clickStar(a); assert.deepEqual(await st('s.selection'), { kind: 'star', id: a });
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null })); let p = await where(a); await page.mouse.dblclick(p[0], p[1]); await rest(); p = await where(a); assert.ok(Math.hypot(p[0] - c.cx, p[1] - c.cy) < 1.5, `brought to the middle (${p})`);
-    await page.mouse.click(p[0], p[1], { button: 'right' }); await page.getByTestId('space-menu-properties').waitFor(); await page.keyboard.press('Escape'); const [q] = await clearOnes(0.7, 0.4), at = await where(q), zoom = await st<number>('s.camera.zoom');
+    await page.mouse.click(p[0], p[1], { button: 'right' }); await page.getByTestId('space-menu-properties').waitFor(); await page.keyboard.press('Escape'); const [q] = await clearOnes(0.7, 0.4, 14, true), at = await where(q), zoom = await st<number>('s.camera.zoom');
     // (The pointer stands on a whole pixel: what is under it stays, and the system goes as much farther from it as the map grows.)
     const on = at.map(Math.round); await page.mouse.move(on[0], on[1]); for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -120); await rest(); const now = await where(q), by = 2 ** (await st<number>('s.camera.zoom') - zoom); assert.ok(by > 2); assert.ok(now.every((v, i) => Math.abs(v - on[i] - by * (at[i] - on[i])) < 0.5), `what is under the pointer stays (${at} then ${now})`); await h.screenshot('close');
     const drag = async (button: 'left' | 'right', dx: number, dy: number): Promise<void> => { await page.mouse.move(c.cx, c.cy - 150); await page.mouse.down({ button }); await page.mouse.move(c.cx + dx, c.cy - 150 + dy, { steps: 6 }); await page.mouse.up({ button }); };
