@@ -112,6 +112,18 @@ export function inSmall(ctx: Ctx, said: { facts?: GalaxyFacts | null; radius?: n
 }
 /** Lines of the galaxy's own drawn as wide as told on the screen. */
 export function onGalaxy(o: Marked, draw: (px: number) => void): void { const { ctx, scale: S, middle: [mx, my] } = o, c = Math.cos(o.turn), s = Math.sin(o.turn); ctx.save(); ctx.transform(S * c, S * s, S * s, -S * c, mx, my); ctx.lineJoin = 'round'; draw(o.size / S); ctx.restore(); }
+/** (D3075) Every third point of a ring round the galaxy's middle, by its bearing (radians; made once). */
+const ways = new WeakMap<object, { at: Float64Array; of: Int32Array }>();
+function waysOf(ring: ArrayLike<number>): { at: Float64Array; of: Int32Array } {
+  let q = ways.get(ring); if (q) return q; const l = Array.from({ length: Math.ceil(ring.length / 6) }, (_, i) => [Math.atan2(ring[6 * i + 1], ring[6 * i]), 3 * i] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  ways.set(ring, q = { at: Float64Array.from(l, (v) => v[0]), of: Int32Array.from(l, (v) => v[1]) }); return q;
+}
+/** Which of these points lies nearest to a bearing, no farther from it than so much, and is good (null: none). */
+export function nearestWay(ring: ArrayLike<number>, bearing: number, most: number, good: (i: number) => boolean): number | null {
+  const { at, of } = waysOf(ring), n = at.length; if (!n) return null; const want = Math.atan2(Math.sin(bearing), Math.cos(bearing)), off = (i: number): number => { const d = Math.abs(at[((i % n) + n) % n] - want); return Math.min(d, 2 * Math.PI - d); };
+  let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (at[m] < want) lo = m + 1; else hi = m; }
+  for (let a = lo - 1, b = lo; b - a <= n; ) { const u = off(a), v = off(b), i = u < v ? a-- : b++; if (Math.min(u, v) > most) return null; const p = of[((i % n) + n) % n]; if (good(p)) return p; } return null;
+}
 /** The values of the lines of equal light, on them, where nothing else stands: one or two on each, about the same bearing from line to line, so that they read as a row. */
 export function levelWords(o: Marked, free: (l: number, t: number, r: number, b: number) => boolean, hand: { font: string; ink: string; halo: string; wide: number }): void {
   const { ctx, scale: S, size: k, middle: [mx, my], facts: f, width: W, height: H } = o; if (!f) return; const c = Math.cos(o.turn), s = Math.sin(o.turn), px = (x: number, y: number): [number, number] => [mx + S * (x * c + y * s), my + S * (x * s - y * c)];
@@ -119,8 +131,9 @@ export function levelWords(o: Marked, free: (l: number, t: number, r: number, b:
   for (const [n, { value, rings }] of f.levels.entries()) {
     const text = saysLevel(value), wide = ctx.measureText(text).width / 2 + 2 * k, half = 6 * k, ring = rings.reduce((a, b) => (b.length > a.length ? b : a)), m = ring.length / 2; let at: [number, number] | null = null;
     for (let q = 0, had = 0; q < 24 && had < 2; q++) {
-      const want = o.turn + 0.9 + n * 0.13 + (q * Math.PI) / 12; let best = -1, least = Infinity; for (let i = 0; i < m; i += 3) { const [x, y] = px(ring[2 * i], ring[2 * i + 1]); if (x < 0 || y < 0 || x > W || y > H) continue; const a = Math.atan2(y - my, x - mx) - want, d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (d < least) { least = d; best = i; } }
-      if (best < 0 || least > 0.2) continue; const [x, y] = px(ring[2 * best], ring[2 * best + 1]); if ((at && Math.hypot(at[0] - x, at[1] - y) < 260 * k) || !free(x - wide, y - half, x + wide, y + half)) continue;
+      // (told round the galaxy, so that a turn changes nothing: a bearing runs the other way round than the canvas's angles)
+      const best = nearestWay(ring, -(0.9 + n * 0.13 + (q * Math.PI) / 12), 0.2, (i) => { const [x, y] = px(ring[2 * i], ring[2 * i + 1]); return x >= 0 && y >= 0 && x <= W && y <= H; });
+      if (best === null) continue; const [x, y] = px(ring[2 * best], ring[2 * best + 1]); if ((at && Math.hypot(at[0] - x, at[1] - y) < 260 * k) || !free(x - wide, y - half, x + wide, y + half)) continue;
       const [ax, ay] = px(ring[2 * ((best + m - 3) % m)], ring[2 * ((best + m - 3) % m) + 1]), [bx, by] = px(ring[2 * ((best + 3) % m)], ring[2 * ((best + 3) % m) + 1]); let lean = Math.atan2(by - ay, bx - ax); if (Math.cos(lean) < 0) lean += Math.PI; if (Math.abs(Math.sin(lean)) > 0.96) continue;
       ctx.save(); ctx.translate(x, y); ctx.rotate(lean); ctx.strokeStyle = hand.halo; ctx.lineWidth = hand.wide * k; ctx.strokeText(text, 0, 0); ctx.fillStyle = hand.ink; ctx.fillText(text, 0, 0); ctx.restore(); at = [x, y]; had++;
     }

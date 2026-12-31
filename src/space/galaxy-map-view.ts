@@ -51,6 +51,10 @@ export const mapMoves: { at: number | null; drawn: number; /** The borders of wh
 
 /** A frame of a moving map that would take longer than this on the card (ms) is not drawn anew: its ground is moved as a picture; how long what comes in sight may take then; how long after the last move it rests (ms), at the least and, where the sharp picture takes long, at the most. */
 const FRAME_MS = 13, STRIP_MS = 7, REST_MS = [150, 600] as const;
+/** (D3075) On a card a picture of more pixels than this (a screen with two to a point) is not drawn in full to see how fast the card is, which held the page up for some frames' time: a quarter of it is, beside what is shown, and once the map rests where nothing is known yet. A rough ground may take so much of a frame there (ms): all else on the map is as large. */
+const LARGE = 4e6, ROUGH_MS = 8;
+/** How long a ground so large takes (ms); a large one of which nothing is known yet: a little longer than a frame has. */
+function needOf(g: MapGround | null, paint: GroundPaint, galaxy: boolean, pixels: number): number { const pace = g?.pace(paint, galaxy) ?? null; return pace !== null ? (pace * pixels) / 1e6 : g && !g.soft && pixels > LARGE ? FRAME_MS + 1 : 0; }
 /** When the map has rested so much longer, and its borders so long (ms), what lies round a close view is kept too. */
 const ROUND_MS = [600, 2500] as const;
 /** What comes in sight is drawn in a canvas so many pixels high, always the same (another measure, and a computer without a card makes the program anew: a sixth of a second), at most so many times as rough. */
@@ -149,11 +153,11 @@ export class GalaxyMapView {
       plain(() => { ctx.fillStyle = `rgb(${design.sky.join(',')})`; ctx.fillRect(0, 0, W, H); still(ctx, design, 'sheetOf', W / view.width, look, set); });
       if (design.flat) {
         // (the galaxy's flat shapes are the painter's, and so are the powers' where borders at rest are all there is: crisp, and nothing for the card to do; all else of theirs the card lays over the galaxy's)
-        const asked: GroundAsked = { paint, look, galaxy: false, sky: null }, need = m.few ? 0 : ((g?.pace(paint, false) ?? 0) * W * H) / 1e6, ready = g?.ready(paint);
+        const asked: GroundAsked = { paint, look, galaxy: false, sky: null }, need = m.few ? 0 : needOf(g, paint, false, W * H), ready = g?.ready(paint);
         if (!way && !fields.some((f) => f.part || f.bloc)) { /* the painter's */ } else if (g && ready) content.lay = () => { if (need <= FRAME_MS || goes) plain(() => ground(ctx, asked)); else later = this.moving(ctx, g, w, asked, fields, `${as}${held}`, need, all); }; else if (g) later = 30; else if (losses < 4) later = 500;
       } else if (g?.ready(paint)) {
         if (layers) g.layers(layers); const made = !layers || g.make(paint), galaxy = design.own ? faceOn(g, m.galaxy, m.tile ? 1024 : 4096) : !!layers && made, asked: GroundAsked = { paint, look, galaxy, sky: design.sheetOf ? null : design.sky };
-        const need = m.few ? 0 : ((g.pace(paint, galaxy) ?? 0) * W * H) / 1e6; if (need <= FRAME_MS || goes) plain(() => { ctx.imageSmoothingQuality = 'high'; ground(ctx, asked); }); else later = this.moving(ctx, g, w, asked, fields, `${as}${galaxy ? layers?.key ?? 'own' : ''}|${held}`, need, all); if (!made) later = 0;
+        const need = m.few ? 0 : needOf(g, paint, galaxy, W * H); if (need <= FRAME_MS || goes) plain(() => { ctx.imageSmoothingQuality = 'high'; ground(ctx, asked); }); else later = this.moving(ctx, g, w, asked, fields, `${as}${galaxy ? layers?.key ?? 'own' : ''}|${held}`, need, all); if (!made) later = 0;
       } else if (g) later = 30; else { this.plain(ctx, view, m, grounds, own); if (losses < 4) later = 500; }
     }
     if (design.pane) plain(() => still(ctx, design, 'pane', W / view.width, look, set));
@@ -165,11 +169,12 @@ export class GalaxyMapView {
 
   /** The ground where drawing it takes `need` ms, longer than a frame has: moved as a picture, with what comes in sight drawn to it; nearer, farther or turned, stretched, or drawn rough where that is the sharper; and drawn anew at rest. `of`: what it shows; `all`: the whole galaxy is in sight; `own`: it moves, and the galaxy is not drawn by this card at rest. When to draw again (ms; null: it is as it stays). */
   private moving(ctx: CanvasRenderingContext2D, g: MapGround, w: MapWindow, asked: GroundAsked, fields: readonly PowerField[], of: string, need: number, all: boolean, own = false): number | null {
-    const { width: W, height: H } = w, { plates } = this, rest = own ? REST_MS[0] : Math.max(REST_MS[0], Math.min(REST_MS[1], need / 2)), since = performance.now() - this.moved, still = !own && since >= rest, was = plates.now, share = need > FRAME_MS ? Math.max(ROUGHEST, Math.sqrt(FRAME_MS / need)) : 1, beyond = asked.galaxy && !!asked.paint.beyond; let p = was?.of === of && was.w.ly === w.ly && was.w.turn === w.turn && was.w.width === W && was.w.height === H ? was : null, off = 0;
+    const { width: W, height: H } = w, { plates } = this, rest = own ? REST_MS[0] : Math.max(REST_MS[0], Math.min(REST_MS[1], need / 2)), since = performance.now() - this.moved, still = !own && since >= rest, was = plates.now, large = !g.soft && W * H > LARGE, share = need > FRAME_MS ? Math.max(ROUGHEST, Math.sqrt((large ? ROUGH_MS : FRAME_MS) / need)) : 1, beyond = asked.galaxy && !!asked.paint.beyond; let p = was?.of === of && was.w.ly === w.ly && was.w.turn === w.turn && was.w.width === W && was.w.height === H ? was : null, off = 0;
     // (small pictures of other galaxies, this one's own making: they wait until the map rests, or each strip would wait behind a slice of theirs)
     if (since < rest) leaveCard(rest - since);
     // (a card looks slower than it is where it was asleep or busy, D3062: now and then a frame is drawn as it is, to see)
-    const tries = !still && g.tries(asked.paint, asked.galaxy); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const aside = large && !own, known = (): boolean => g.pace(asked.paint, asked.galaxy) !== null, asks = !still && g.tries(asked.paint, asked.galaxy), tries = asks && !aside; if (aside && !still && (asks || !known())) g.probe(w, asked, fields);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!still && !own && !tries && plates.goes(ctx, of, w, Math.max(share, 0.5), beyond)) { ctx.restore(); return rest; }
     if (p) {
       const m = laidIn(p.w, w), x = m[4] - W / 2, y = m[5] - H / 2, dx = Math.round(x), dy = Math.round(y); off = Math.max(Math.abs(x - dx), Math.abs(y - dy));
@@ -178,7 +183,7 @@ export class GalaxyMapView {
     const as = (): boolean => p?.fine === 1 && off < 0.05; if (still && !as()) { p = plates.keep(of, w, 1, (x) => x.drawImage(g.draw(w, { ...asked, rests: true }, fields), 0, 0), all); off = 0; }
     else if (tries) p = plates.keep(of, w, 0.99, (x) => x.drawImage(g.draw(w, asked, fields), 0, 0), all);
     if (p) ctx.drawImage(p.on, 0, 0); else if (!plates.lay(ctx, of, w, share)) { const rw = Math.round(W * share), rough = g.draw({ ...w, width: rw, height: Math.round(H * share), ly: (w.ly * W) / rw, size: (w.size * rw) / W }, asked, fields); ctx.drawImage(rough, 0, 0, W, H); if (was?.of !== of || was.fine <= share) plates.keep(of, w, share, (x) => x.drawImage(rough, 0, 0, W, H)); }
-    ctx.restore(); if (!as()) return rest;
+    ctx.restore(); if (!as()) return rest; for (let k = 0; k < 8 && aside && still && !known(); k++) g.probe(w, asked, fields);
     // (where even the roughest drawing takes longer than a frame has: once the map has rested a while, what lies round the window is kept too, for a turn to have something in its corners; where the whole galaxy is in sight, only for a design that draws something there)
     if (!still || (all ? !beyond : need * ROUGHEST ** 2 <= FRAME_MS) || plates.hasRound(of, w)) return null; const due = Math.max(rest + ROUND_MS[0] - since, ROUND_MS[1] - (performance.now() - this.went)); if (due > 0) return due;
     const r = roundOf(w), n = r.width; plates.keepRound(of, r, (x) => { const on = g.draw(r, { ...asked, aside: true }, fields, [0, 0, n, n], n <= W && n <= H ? [W, H] : undefined); x.drawImage(on, 0, on.height - n, n, n, 0, 0, n, n); }); return null;

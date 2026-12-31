@@ -26,8 +26,10 @@
 //   { …, "without": ["", "written", "letters", "words", "lines", "ground"] } (D3062): in place of that, brought nearer and turned with a part of the drawing
 //     left out ("": nothing): its bent letters, the names of systems, lines and fills, the ground; "written": the bent letters written anew each time
 //     and not laid as pictures of themselves: what each of them takes
-//   { "speed": true, "pretend": true, … } (D3062): without a graphics card as if there were a quick one, asleep after a rest (the ground is not drawn, but
-//     waited for as long as it would take): of each movement also how often the ground was drawn anew, laid from a kept picture (so is the Antique chart's paper) or from a rough one
+//   { "speed": true, "pretend": true, "rate": 3, … } (D3062, D3075): without a graphics card as if there were one that takes so many ms over a million pixels
+//     (3: GitHub's Mac), four times that when it has just woken, its drawings waiting in a row (the ground is not drawn, but waited for as long as it would
+//     take): of each movement also how often the ground was drawn anew, laid from a kept picture (so is the Antique chart's paper) or from a rough one, and how
+//     long the page stood still for the card. With "dpr": 2 as on a Retina screen
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -53,15 +55,17 @@ if (ask.without) await context.addInitScript(() => {
     if (n === 'drawImage' && !said.has(a[0])) { const q = `${a[0].width} x ${a[0].height}`; window.__from[q] = (window.__from[q] ?? 0) + 1; }
     if (window.__without === 'written' && said.has(a[0])) { this.save(); this.translate(a[1], a[2]); for (const t of said.get(a[0])) { this.save(); this.transform(...['a', 'b', 'c', 'd', 'e', 'f'].map((q) => t.at[q])); for (const [q, v] of t.look) this[q] = v; this[t.n](...t.a); this.restore(); } this.restore(); return; }
     if (parts[window.__without]?.[n]?.(a[0])) return; return was.apply(this, a); }; } });
-if (ask.pretend) await context.addInitScript(() => {
-  const P = WebGL2RenderingContext.prototype, D = CanvasRenderingContext2D.prototype, O = OffscreenCanvas.prototype, { getParameter, shaderSource, drawArrays, readPixels } = P, { drawImage } = D, { getContext } = O, map = new WeakSet(), card = new WeakSet();
-  let last = -1e9, woke = 0; const busy = () => { const t = performance.now(); if (t - last > 250) woke = t; last = t; }; window.__ground = {};
+if (ask.pretend) await context.addInitScript((rate) => {
+  const P = WebGL2RenderingContext.prototype, D = CanvasRenderingContext2D.prototype, O = OffscreenCanvas.prototype, { getParameter, shaderSource, drawArrays, readPixels, viewport } = P, { drawImage } = D, { getContext } = O, map = new WeakSet(), card = new WeakSet();
+  let last = -1e9, woke = 0, free = 0, px = 0, fresh = false; window.__ground = {}; window.__waits = [];
+  const works = (ms) => { const t = performance.now(); if (t - last > 250) woke = t; last = t; free = Math.max(free, t) + ms * (t - woke < 100 ? 4 : 1); };
   P.getParameter = function (q) { const v = getParameter.call(this, q); return typeof v === 'string' && /swiftshader|llvmpipe|software|basic render/i.test(v) ? 'a pretended card' : v; };
   P.shaderSource = function (s, t) { if (t.includes('uSheet')) map.add(this); shaderSource.call(this, s, t); };
-  P.drawArrays = function (...a) { busy(); if (!map.has(this) || this.canvas.width * this.canvas.height <= 2e5) drawArrays.apply(this, a); };
-  P.readPixels = function (...a) { if (map.has(this) && a[2] * a[3] === 1) { busy(); const t = performance.now(), ms = t - woke < 100 ? 90 : 4; while (performance.now() - t < ms); } readPixels.apply(this, a); };
+  P.viewport = function (x, y, w, h) { px = w * h; fresh = true; viewport.call(this, x, y, w, h); };
+  P.drawArrays = function (...a) { if (map.has(this) && fresh) { fresh = false; works((rate * px) / 1e6); } if (!map.has(this) || this.canvas.width * this.canvas.height <= 2e5) drawArrays.apply(this, a); };
+  P.readPixels = function (...a) { if (map.has(this) && a[2] * a[3] === 1) { const t = performance.now(); while (performance.now() < free); window.__waits.push(performance.now() - t); } readPixels.apply(this, a); };
   O.getContext = function (k, ...r) { const c = getContext.call(this, k, ...r); if (c && k === 'webgl2') card.add(this); return c; };
-  D.drawImage = function (...a) { const [s] = a; if (this.canvas.isConnected && this.canvas.width > 1000) { busy(); if (s instanceof OffscreenCanvas && s.width > 300) { const how = !card.has(s) ? 'kept' : s.width >= this.canvas.width ? 'anew' : 'rough'; window.__ground[how] = (window.__ground[how] ?? 0) + 1; } } drawImage.apply(this, a); }; });
+  D.drawImage = function (...a) { const [s] = a; if (this.canvas.isConnected && this.canvas.width > 1000) { if (s instanceof OffscreenCanvas && s.width > 300) { const how = !card.has(s) ? 'kept' : s.width >= this.canvas.width ? 'anew' : 'rough'; window.__ground[how] = (window.__ground[how] ?? 0) + 1; } } drawImage.apply(this, a); }; }, ask.rate ?? 3);
 const page = context.pages()[0] ?? await context.newPage(); page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
 const say = (s) => { console.log(s); if (ask.angle) appendFileSync(join(out, 'speed.txt'), `${s}\n`); };
 
@@ -164,7 +168,7 @@ try {
       if (ask.angle) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { row.push(`${kind} ${told2(await pace(kind))}`); await page.waitForTimeout(1500); } say(`${name}: ${row.join('; ')}`); if (!then) continue; }
       if (ask.angle) { const day = [dayOf(WHEN[first]), dayOf(WHEN[then])]; await goes(...day); const q = await goes(...day), p = await goes(day[0] - 1000, day[1] + 1000, true); say(`${name}: borders on their way ${told2(q)}; while the date is played ${told2(p)}, ${(p.time / 1000).toFixed(1)} s of it`); await date(day[0]); await page.waitForTimeout(1500); await page.screenshot({ path: join(out, `${name}.png`) }); continue; }
       if (ask.speed && then) { await page.waitForTimeout(6000); await goes(dayOf(WHEN[first]), dayOf(WHEN[then])); const q = await goes(dayOf(WHEN[first]), dayOf(WHEN[then])), p = await goes(dayOf(WHEN[first]) - 1000, dayOf(WHEN[then]) + 1000, true); console.log(`${name}: borders on their way ${q.rate.toFixed(1)} pictures a second (longest wait ${q.longest.toFixed(0)} ms); while the date is played ${p.rate.toFixed(1)} (${p.longest.toFixed(0)} ms, ${(p.time / 1000).toFixed(1)} s of it)`); await date(dayOf(WHEN[first])); continue; }
-      if (ask.speed) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { if (ask.pretend) await page.evaluate(() => { window.__ground = {}; }); const q = await pace(kind), ground = ask.pretend ? await page.evaluate(() => window.__ground) : {}; row.push(`${kind} ${told2(q)}${Object.keys(ground).length ? ` (its ground ${Object.entries(ground).map(([how, n]) => `${how} ${n} times`).join(', ')})` : ''}`); await page.waitForTimeout(2000); } console.log(`${name}: ${row.join(', ')} pictures a second`); continue; }
+      if (ask.speed) { await page.waitForTimeout(4000); const row = []; for (const kind of ['dragged', 'nearer', 'turned']) { if (ask.pretend) await page.evaluate(() => { window.__ground = {}; window.__waits = []; }); const q = await pace(kind), ground = ask.pretend ? await page.evaluate(() => window.__ground) : {}, waits = ask.pretend ? await page.evaluate(() => window.__waits) : []; row.push(`${kind} ${told2(q)}${Object.keys(ground).length ? ` (its ground ${Object.entries(ground).map(([how, n]) => `${how} ${n} times`).join(', ')}; the page waited for the card ${waits.length} times, ${waits.reduce((a, b) => a + b, 0).toFixed(0)} ms, at most ${Math.max(0, ...waits).toFixed(0)})` : ''}`); await page.waitForTimeout(2000); } console.log(`${name}: ${row.join(', ')} pictures a second`); continue; }
       if (then) { await rest(g, d === 'photograph'); await moved(dayOf(WHEN[then]), name); await date(dayOf(WHEN[first])); continue; }
       if (ask.window) { await rest(g, d === 'photograph'); for (const id of ask.click ?? []) await page.getByTestId(id).click(); await page.waitForTimeout(800); await page.screenshot({ path: join(out, `${name}-window.png`) }); console.log(`${name}-window.png`); for (const id of [...(ask.click ?? [])].reverse()) await page.getByTestId(id).click(); continue; }
       const late = await rest(g, d === 'photograph'), data = await page.evaluate(() => document.querySelector('[data-testid=map-canvas]').toDataURL('image/png')); writeFileSync(join(out, `${name}.png`), Buffer.from(data.slice(data.indexOf(',') + 1), 'base64')); console.log(`${name}.png${late}`);

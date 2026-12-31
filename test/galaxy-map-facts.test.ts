@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { atRing, factsOf, PARSEC, round3, saysSuns } from '../src/space/galaxy-map-facts.ts';
-import { bearingOf, bearingsOn, degreeStep, leastDegree, ringsOn, saysLevel, stepsOn, wayOut } from '../src/space/galaxy-map-frame.ts';
+import { bearingOf, bearingsOn, degreeStep, leastDegree, nearestWay, ringsOn, saysLevel, stepsOn, wayOut } from '../src/space/galaxy-map-frame.ts';
 import { type MapLayers, measured, toByte } from '../src/space/galaxy-map-layers.ts';
 import { lightRound } from '../src/space/galaxy-map-luminous.ts';
 import type { GalaxySettings } from '../src/space/galaxy.ts';
@@ -45,4 +45,17 @@ test('lines of bearing, rings and steps of distance meet the edge where they do,
   assert.equal(bearingsOn({ middle: [950, 560], turn: 0 }, e, 5).length, 72, 'from within, each bearing once'); assert.equal(wayOut(e, 900, 500), null); const out = wayOut(e, 5000, 560)!; assert.equal(out.side, 1); near(out.x, e[2], 1e-6); near(out.y, 560, 1e-6);
   // (steps of degrees stand no closer than asked for)
   const least = leastDegree({ middle: [950, 560], turn: 0 }, e); assert.ok(degreeStep(least, 40) * least >= 40); assert.ok(degreeStep(1000, 40) <= 0.05);
+});
+
+test('(D3075) the place of a value on its line of equal light: the point in sight that lies nearest to a bearing, as a search through all of them finds it', () => {
+  let seed = 7; const lot = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647; let found = 0, none = 0;
+  for (let k = 0; k < 40; k++) {
+    // (a ring that goes in and out, begun anywhere and running either way)
+    const m = 3 * (20 + Math.floor(300 * lot())), from = 7 * lot(), way = lot() < 0.5 ? 1 : -1, ring = new Float32Array(2 * m); for (let i = 0; i < m; i++) { const a = from + (way * 2 * Math.PI * (i + 0.4 * lot())) / m, r = 20000 * (1 + 0.3 * Math.sin(3 * a)); ring[2 * i] = r * Math.cos(a); ring[2 * i + 1] = r * Math.sin(a); }
+    const edge = 26000 * (2 * lot() - 1), good = (i: number): boolean => k % 4 === 0 || ring[2 * i] > edge;
+    for (let q = 0; q < 30; q++) {
+      const want = 20 * (lot() - 0.5), off = (i: number): number => { const d = Math.atan2(ring[2 * i + 1], ring[2 * i]) - want; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); }; let best = -1; for (let i = 0; i < m; i += 3) if (good(i) && (best < 0 || off(i) < off(best))) best = i;
+      const i = nearestWay(ring, want, 0.2, good); if (best < 0 || off(best) > 0.2) { assert.equal(i, null); none++; } else { assert.ok(i !== null && good(i) && i % 3 === 0); near(off(i), off(best), 1e-9); found++; }
+    }
+  } assert.ok(found > 500 && none > 100, `${found} found, ${none} not`); assert.equal(nearestWay([], 0, 0.2, () => true), null);
 });

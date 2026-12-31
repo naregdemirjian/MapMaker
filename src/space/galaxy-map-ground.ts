@@ -20,7 +20,7 @@ export interface GroundPaint { galaxy?: string; power: readonly PowerLay[]; part
 /** (D3045) A step of what a paint has made for a galaxy, once, as a picture of its layers' own measure: `n` cells a side, by the body of `vec4 make(vec2 at)`, that may look at the layers and at the steps before (`step0(at)`, `step1(at)` …; `ly(v)`: a length meant for a galaxy of the Milky Way's size); or the step before, smoothed over so many light-years. */
 export type MadeStep = { n: number; make: string } | { blur: number };
 /** What is painted: a design's paint; with the galaxy, or without it (it is being made, or drawn beneath by another); what is seen where there is none (0 to 255; null: what lies beneath). (D3056) `rests`: the map does, so the galaxy alone is kept for what comes; `aside`: a picture of another window meanwhile, which leaves that be; `moved`: the boxes of the picture in which powers that are on their way (`PowerField.stamp`) look otherwise than the moment before (none: anywhere). (D3063) `look`: how the design is set. */
-export interface GroundAsked { paint: GroundPaint; look: Look; galaxy: boolean; sky: readonly [number, number, number] | null; rests?: boolean; aside?: boolean; moved?: readonly Box[] }
+export interface GroundAsked { paint: GroundPaint; look: Look; galaxy: boolean; sky: readonly [number, number, number] | null; rests?: boolean; aside?: boolean; probe?: boolean; moved?: readonly Box[] }
 
 const VS = `#version 300 es
 precision highp float; uniform vec4 uBox; void main() { vec2 q = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)); gl_Position = vec4(mix(uBox.xy, uBox.zw, q), 0.0, 1.0); }`;
@@ -261,6 +261,8 @@ export class MapGround {
   pace(paint: GroundPaint, galaxy: boolean): number | null { return this.paces.get(paint)?.[galaxy ? 1 : 0].ms ?? null; }
   /** Whether a frame of a movement in which such a ground goes as a picture is to be drawn as it is, to see how long that takes now. */
   tries(paint: GroundPaint, galaxy: boolean): boolean { return this.paces.get(paint)?.[galaxy ? 1 : 0].again() ?? false; }
+  /** (D3075) Sees how fast the card is now: a quarter of the picture, from its middle, is drawn beside what is shown. */
+  probe(w: MapWindow, o: GroundAsked, powers: readonly PowerField[]): void { this.draw(w, { ...o, rests: false, aside: true, probe: true, moved: undefined }, powers, [w.width >> 2, w.height >> 2, w.width >> 1, w.height >> 1], [w.width, w.height]); }
   /** Draws the ground for a window (`part`: only this box of it, for a picture made in pieces: its lower left corner and size, pixels from the lower left; `room`: the canvas is so large, the box in its lower left corner, for many small ones one after the other: another measure each time costs more than they do). What is returned is its own canvas, good until the next. (D3056) While borders move over a map that rests, the galaxy and all on it that stands still are drawn once, and then no more than what looks otherwise. */
   draw(w: MapWindow, o: GroundAsked, powers: readonly PowerField[], part?: readonly [number, number, number, number], room?: readonly [number, number]): OffscreenCanvas {
     const gl = this.gl, [ox, oy, pw, ph] = part ?? [0, 0, w.width, w.height], c = this.canvas, [cw, ch] = room ?? [pw, ph], { paint, moved } = o, was = this.shows, told = (l: readonly PowerField[]): unknown[] => l.flatMap((p) => [p.inside, ...p.colour, ...(p.part?.other ?? [])]), alike = (a?: readonly unknown[], b?: readonly unknown[]): boolean => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
@@ -273,7 +275,7 @@ export class MapGround {
     const goes = !part && !room && there && powers.some((p) => p.stamp !== undefined) ? powers.filter((p) => p.stamp !== undefined || p.part?.stamp !== undefined || (!!p.part && (moved ?? [full]).some((b) => meet(laid(p), b)))) : [], stands = goes.length ? powers.filter((p) => !goes.includes(p)) : powers, under = goes.length ? [...base, ...told(stands)] : null; if (!o.aside) { this.keep(this.bare, base); if (under) this.keep(this.under, under); }
     const boxes = moved && goes.length && drawn && this.under.key ? moved : [full], apart = boxes[0] !== full;
     // (some are timed: read back, or the card would only have been asked)
-    let known = this.paces.get(paint); if (!known) this.paces.set(paint, known = [new CardPace(this.soft), new CardPace(this.soft)]); const kind = known[o.galaxy ? 1 : 0], from = performance.now(), timed = !goes.length && !this.bare.key && kind.times(pw * ph, from);
+    let known = this.paces.get(paint); if (!known) this.paces.set(paint, known = [new CardPace(this.soft), new CardPace(this.soft)]); const kind = known[o.galaxy ? 1 : 0], from = performance.now(), timed = !goes.length && (!!o.probe || !this.bare.key) && kind.times(pw * ph, from);
     const window = (g: Prog): void => { gl.useProgram(g.p); this.set(g, 'uSize', [w.width, w.height]); this.set(g, 'uAt', w.at); this.set(g, 'uTurn', [cos, sin]); this.set(g, 'uSheet', [Math.cos(sheet), Math.sin(sheet)]); this.set(g, 'uLy', w.ly); this.set(g, 'uOne', w.size); this.set(g, 'uOff', [ox, oy]); for (const k of knobs) this.set(g, `look_${k}`, o.look[k] ?? 1); };
     /** Lays powers' grounds, and then what is drawn over them, in a box of the picture. */
     const lay = (l: readonly PowerField[], box: Box): void => {
