@@ -45,6 +45,8 @@ export interface MapDesign {
   measured?: boolean;
   /** The galaxy itself is drawn as in the 3D view, from straight above; `ground` then only when that is not to be had. */
   own?: boolean;
+  /** (D3071) Then: what is done to that picture before anything is laid over it, and to it within the powers' grounds (their borders as lines on it); a canvas so many pixels wide and high. (`ground` has to do the same where the card draws it all.) */
+  develop?(ctx: Ctx, w: number, h: number, look: Look, grounds: ReadonlyArray<{ colour: Rgb; way: Path2D }>): void;
   /** How the card draws it all; or the powers alone, and the painter the galaxy's own flat shapes beneath them (null: not there yet), crisp at any nearness. */
   ground: GroundPaint; flat?(o: Marked, galaxy: FlatGalaxy | null): void;
   /** (D3055) What runs between two powers, over the ground: the front of a war, a closed and an open border; the broken outline of a sphere of influence; how "Neutral zone" is written in one; and all of it, and the standings of systems, as signs for a key (`s`: a box so wide and high, pixels, its left upper corner at 0, 0). */

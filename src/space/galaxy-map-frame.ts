@@ -81,6 +81,11 @@ export function onDial(o: Pick<Marked, 'ctx' | 'middle' | 'turn'>, r: number, d:
   const { ctx, middle: [mx, my], turn } = o, a = turn - d * RAD, x = mx + r * Math.cos(a), y = my + r * Math.sin(a); ctx.save(); ctx.translate(x, y); ctx.rotate(a + (Math.sin(a) > 0.02 ? -Math.PI / 2 : Math.PI / 2)); ctx.fillText(text, 0, 0); ctx.restore(); return [x, y];
 }
 
+/** Boxes along a ring round the galaxy's middle (its radius and half its width, pixels), for no name to lie on it (`MapDesign.taken`). */
+export function ringBoxes(r: number, half: number, k: number): Array<readonly [number, number, number, number, number]> {
+  const n = r < 12000 * k ? Math.ceil((2 * Math.PI * r) / (18 * k)) : 0; return Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n, x = r * Math.cos(a), y = r * Math.sin(a); return [x - half, y - half, x + half, y + half, 1e9] as const; });
+}
+
 /** A small chart's frame: where a value lies in it. */
 export interface Plot { l: number; t: number; w: number; h: number; x(v: number): number; y(v: number): number }
 /** A plot in a box: across from `x0` to `x1`, up from `y0` to `y1` (`logs`: by powers of ten). */

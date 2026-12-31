@@ -44,7 +44,7 @@ export function mapLooksOf(o: unknown): MapLooks | undefined {
   for (const [id, v] of table(o)) { const own = table(v).flatMap(([k, n]) => (typeof n === 'number' && Number.isFinite(n) ? [[k, clamp(n, -1e6, 1e6)] as const] : [])); if (own.length) out[id] = Object.fromEntries(own); } return Object.keys(out).length ? out : undefined;
 }
 /** How a knob's value is said. */
-export const saysKnob = (k: Knob, v: number): string => (k.as === 'count' ? String(Math.round(v)) : k.as === 'nearer' ? `${(2 ** v).toFixed(v < 2 && v % 1 ? 1 : 0)} × nearer` : `${Math.round(100 * v)} %`);
+export const saysKnob = (k: Knob, v: number): string => (k.as === 'count' ? ((k.most ?? 1) < 2 ? (Math.round(v) ? 'on' : 'off') : `${Math.round(v)} of ${k.most}`) : k.as === 'nearer' ? `${(2 ** v).toFixed(v < 2 && v % 1 ? 1 : 0)} × nearer` : `${Math.round(100 * v)} %`);
 
 /** How large a share of the single systems shows, by how much nearer than the whole galaxy the map is (doublings; `MapDrawn`): from the design's share, more and more, to all of them. */
 export function shareShown(look: Look, nearer: number): number { const { systems: s = 1, soon = 0 } = look; if (s >= 1 || nearer >= soon) return 1; const t = clamp((nearer - WHOLE) / Math.max(soon - WHOLE, 1e-6), 0, 1); return s + (1 - s) * t ** 1.6; }

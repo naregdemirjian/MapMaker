@@ -11,8 +11,9 @@ import { signIn, type SignLook, stroke, ticks } from './galaxy-map-lines.ts';
 import { knobsOf, many, strength } from './galaxy-map-look.ts';
 import { type NetLeg, type NetLine, onLeg } from './galaxy-map-network.ts';
 import { css, type Ctx, laying, scaleLength, type SheetMaker, type SheetSaid, SIGNS } from './galaxy-map-sheet.ts';
+import { LOTS, POINTS } from './galaxy-map-strokes.ts';
 
-const INK: Rgb = [24, 32, 46], GREY: Rgb = [92, 104, 120], PAPER: Rgb = [170, 183, 198], CARD: Rgb = [247, 249, 251], GRID: Rgb = [104, 122, 144], DUST: Rgb = [108, 122, 144], GAS: Rgb = [206, 96, 122], FRONT: Rgb = [200, 24, 40], SLATE: Rgb = [58, 72, 92];
+const INK: Rgb = [24, 32, 46], GREY: Rgb = [92, 104, 120], PAPER: Rgb = [160, 174, 192], DEEP: Rgb = [128, 144, 168], CARD: Rgb = [247, 249, 251], GRID: Rgb = [104, 122, 144], DUST: Rgb = [86, 100, 124], GAS: Rgb = [206, 96, 122], FRONT: Rgb = [200, 24, 40], SLATE: Rgb = [58, 72, 92];
 /** How wide its frame is (pixels): the grid's distances stand on it. */
 const FRAME = 19;
 /** The lines' colours: strong, and each as unlike those before it as may be. */
@@ -104,7 +105,7 @@ const sheet: SheetMaker = (ctx, _, said, box) => {
   const right = x + w - room; let down = y + room;
   const seats = net?.seats ?? [], cell = 54 * k, shown = seats.slice(0, 9), sideways = shown.length > 1 ? (shown.length - 1) * cell + Math.max(...shown.map((q) => wide(q.name, name))) + 2 * pad + 4 * k : 0;
   if (said.title && w >= 520 * k) {
-    const big = font(700, 21), most = 0.4 * w - 2 * pad, title = short(said.title, big, most), lanes = net?.lines.length ? `${net.lines.length} ${net.lines.length === 1 ? 'line' : 'lines'}, ${round3(net.lines.reduce((a, l) => a + l.long, 0))} light-years of lanes` : '', rows = [said.under, lanes].filter(Boolean).map((v) => short(v, small, most)), bw = Math.max(figures > 1 && w >= 1200 * k ? sideways : 0, wide(title, big), ...rows.map((v) => wide(v, small))) + 2 * pad, bh = 36 * k + rows.length * 17 * k + 4 * k, l = right - bw, t = down;
+    const big = font(700, 21), most = 0.4 * w - 2 * pad, title = short(said.title, big, most), lanes = net?.lines.length ? `${net.lines.length} ${net.lines.length === 1 ? 'line' : 'lines'}, ${round3(net.lines.reduce((a, l) => a + l.long, 0))} light-years of lanes` : '', rows = [said.under || said.date || '', lanes].filter(Boolean).map((v) => short(v, small, most)), bw = Math.max(figures > 1 && w >= 1200 * k ? sideways : 0, wide(title, big), ...rows.map((v) => wide(v, small))) + 2 * pad, bh = 36 * k + rows.length * 17 * k + 4 * k, l = right - bw, t = down;
     on.put(l, t, bw, bh, () => { card(l, t, bw, bh); ctx.fillStyle = css(INK); ctx.fillRect(l, t, bw, 5 * k); ctx.textAlign = 'left'; ctx.font = big; ctx.fillText(title, l + pad, t + 23 * k); ctx.font = small; ctx.fillStyle = css(GREY); rows.forEach((v, i) => ctx.fillText(v, l + pad, t + (43 + 17 * i) * k)); }); down += bh + 11 * k;
   }
   if (figures > 1 && shown.length > 1 && w >= 1200 * k) {
@@ -173,6 +174,7 @@ export const ROUTE: MapDesign = {
   id: 'route', name: 'Route diagram', hint: 'A pilot’s chart of the lanes: each line numbered, distances from stop to stop, bearings, and how far the capitals are along them; the galaxy lies under it.', paper: true, sky: PAPER, sheet, marks, small,
   knobs: knobsOf({ systems: 0, soon: 1.75 }, [
     strength('hidden', 'Dust and gas', 'How strongly the dust that hides and the glowing gas are marked'),
+    strength('points', 'Points of light', 'How many points stand for the stars themselves: the more stars, the more of them'),
     many('told', 'Told along the lanes', 'How much: the lines’ numbers; how far it is from stop to stop; which way a lane leaves a stop', 3),
     strength('net', 'Square grid', 'How strong the grid is that tells how far a place is from the galaxy’s middle, across and up; none leaves it out'),
     strength('roses', 'Roses of degrees', 'How strong the circle of degrees round each capital is; none leaves them out', 1, 1),
@@ -180,17 +182,18 @@ export const ROUTE: MapDesign = {
   ]),
   ground: {
     galaxy: `
-  vec4 v = fine(at), w = wide(at); float all = dot(v.xy, uNorm.xy), t = clamp(log(max(all, 1e-3) / 0.5) / log(700.0 / 0.5), 0.0, 1.0), by = px / (uHalf / MEANT), g = look_galaxy;
-  // starlight as white on the grey sheet, warmer where the stars are old; a little stronger where it stands out of what is round it, so that the arms are read
-  vec4 o = far(at); float broad = clamp(log(max(dot(o.xy, uNorm.xy), 1e-3) / 0.5) / log(700.0 / 0.5), 0.0, 1.0), light = clamp(pow(t, 1.25) + 2.0 * (t - broad), 0.0, 1.0), young = smoothstep(0.15, 1.6, v.y);
-  vec3 lit_ = mix(vec3(0.985, 0.968, 0.930), vec3(0.985, 0.992, 1.0), clamp(young + 1.0 - smoothstep(0.25, 0.75, t), 0.0, 1.0)); vec3 c = mix(${glsl(PAPER)}, lit_, min(1.0, light * g));
-  // (dust: a grey brown veil; glowing gas: a pale tint and, nearer, its outline)
-  float hides = 1.0 - exp(-0.7 * max(v.z - 0.2, 0.0)); c = mix(c, ${glsl(DUST)}, min(0.9, mix(0.46, 0.6, smoothstep(4.0, 70.0, by)) * hides * look_hidden * min(g, 1.0)));
-  return mix(c, ${glsl(GAS)}, min(0.9, look_hidden * min(g, 1.0) * (mix(0.34, 0.26, smoothstep(4.0, 70.0, by)) * smoothstep(0.6, 4.0, v.w) + 0.34 * (1.0 - smoothstep(4.0, 70.0, by)) * line(v.w, 0.8, slope(v.w), 0.9))));`,
-    reach: { in: 16, parts: 5 },
+  vec4 v = fine(at), n = near(at), o = far(at); float by = px / (uHalf / MEANT), g = look_galaxy, close = 1.0 - smoothstep(4.0, 70.0, by);
+  // the galaxy heightened in white on toned paper, a little deeper where the disc lies: the old stars a warm glow, the young ones clear and sharp, so that the arms are read
+  float old = clamp(log(1.0 + v.x * uNorm.x / 2.0) / 6.0, 0.0, 1.0), disc = smoothstep(0.0, 0.40, log(1.0 + dot(o.xy, uNorm.xy) / 2.0) / 6.2), arms = (1.0 - exp(-1.05 * v.y)) * (0.45 + 0.55 * smoothstep(0.6, 1.5, n.y / (o.y + 0.08)));
+  vec3 c = mix(${glsl(PAPER)}, ${glsl(DEEP)}, 0.85 * disc * min(g, 1.3)); c = mix(c, rgb(253.0, 246.0, 232.0), min(1.0, 1.25 * pow(old, 2.3) * g)); c = mix(c, rgb(248.0, 252.0, 255.0), min(0.97, mix(1.05, 0.72, close) * arms * g));
+  // (dust: threads of a deeper slate where it lies in lanes, a breath of it elsewhere, paler near by; points of light for the stars; glowing gas: a pale tint and, nearer, its outline)
+  float lane = smoothstep(0.0, 1.5, v.z / (o.z + 0.16) - 0.8), hides = (1.0 - exp(-0.8 * max(v.z - 0.12, 0.0))) * (0.22 + 0.78 * lane) * min(1.0, look_hidden * min(g, 1.0)); c = mix(c, ${glsl(DUST)}, min(0.86, mix(0.72, 0.34, close) * hides * max(1.0, look_hidden)));
+  vec2 s = stars(at, px, clamp(look_points * (0.05 + 0.50 * arms + 0.22 * old) * (1.0 - 0.7 * hides) * smoothstep(0.02, 0.5, o.x + o.y), 0.0, 0.9)); c = mix(c, vec3(1.0), s.x * mix(0.55, 0.85, close) * min(1.0, 2.0 * look_points));
+  return mix(c, ${glsl(GAS)}, min(0.9, look_hidden * min(g, 1.0) * (mix(0.26, 0.34, close) * smoothstep(0.6, 4.0, v.w) + 0.34 * close * line(v.w, 0.8, slope(v.w), 0.9))));`,
+    reach: { in: 34, parts: 5 }, helps: LOTS + POINTS,
     power: [{ lay: `
-  // a pale tint, a band of the colour along the border, a fine line
-  float in_ = within(p), near_ = mix(0.45, 1.0, alone), edge = line(p, 0.5, mix(0.8, 1.2, alone)) * near_, fill = look_powers * (0.10 + 0.32 * near_ * (1.0 - within(p - 7.0))) * in_; vec3 dark = own * 0.66; return vec4(own * fill * (1.0 - edge) + dark * edge, fill * (1.0 - edge) + edge);` }],
+  // a pale tint that deepens towards the border, as on printed charts, and a fine line
+  float in_ = within(p), near_ = mix(0.45, 1.0, alone), q = max(p, 0.0), edge = line(p, 0.5, mix(0.8, 1.15, alone)) * near_, fill = min(0.9, look_powers * (0.13 + near_ * (0.30 * exp(-q / 4.0) + 0.12 * exp(-q / 14.0)))) * in_; vec3 dark = own * 0.66; return vec4(own * fill * (1.0 - edge) + dark * edge, fill * (1.0 - edge) + edge);` }],
     parts: `
   float in_ = within(min(p - 1.2, q)); vec3 rim = other * 0.66, card = rgb(247.0, 249.0, 251.0);
   if (kind == OCCUPIED) return over(ink(other, 0.12 * in_ * look_powers), ink(rim, max(0.62 * in_ * hatch(SLANT, 6.5, 1.0), 0.95 * line(q, 0.0, 1.1) * within(p))));

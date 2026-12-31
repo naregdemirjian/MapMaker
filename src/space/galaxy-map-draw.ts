@@ -125,7 +125,7 @@ function eased(r: ArrayLike<number>): ArrayLike<number> {
 }
 const borders = new WeakMap<object, Path2D>();
 /** A power's border as a smooth line, in light-years: through the middles between its points (made once for each that is made). */
-function borderOf(g: MapGrounds | MapState, id: string): Path2D | null {
+export function borderOf(g: MapGrounds | MapState, id: string): Path2D | null {
   const rings = g.grounds.find((q) => q.id === id)?.rings; if (!rings) return null; let p = borders.get(rings); if (!p) borders.set(rings, p = softPath(rings.map(eased), g.unit)); return p;
 }
 /** How far the nearest border is from a place (light-years; told near one only). */
@@ -231,12 +231,14 @@ export class GalaxyMapPainter {
     ctx.setLineDash([]); ctx.lineCap = 'round';
 
     // ---- systems, places, capitals
-    const seen: Array<{ s: Star; x: number; y: number; own: Rgb | null; stop: boolean; in: number }> = [], special: Array<{ s: Star; x: number; y: number; capital: boolean }> = [];
+    const beneath = new Set<number>(), seen: Array<{ s: Star; x: number; y: number; own: Rgb | null; stop: boolean; in: number }> = [], special: Array<{ s: Star; x: number; y: number; capital: boolean }> = [];
     for (const [r, , s] of order) {
       const [x, y] = px(s.x, s.y); if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue; const h = c.holdings.get(s.id), by = c.stands?.get(s.id), own = by?.standing?.kind === 'occupied' ? rgb(c.named?.get(by.entity)?.colour ?? h?.color ?? '#888888') : h?.owner ? rgb(h.color) : null;
       // (a place whose name has no room yet is a dot like the others; and what has not come in yet is not drawn, nor found by the pointer)
       const sign = r === 0 || (r === 1 && (said.has(s.id) || o.selected === s.id)), is = sign || said.has(s.id) || o.selected === s.id ? 1 : Math.ceil(4 * grownAt(comesAt(r, s), there)) / 4;
-      this.lastStars.push({ ...(is ? {} : { hidden: true }), id: s.id, x, y, r: r === 0 ? design.capital.r * k * sized : r === 1 ? design.places.r * k * sized : r === 2 && kind ? (ends.has(s.id) ? kind.end : kind.stop) * k * wideOf(grow) : dot });
+      // (nor what lies under a box of the sheet, whose words may have no ground of their own)
+      const large = r === 0 ? design.capital.r * k * sized : r === 1 ? design.places.r * k * sized : r === 2 && kind ? (ends.has(s.id) ? kind.end : kind.stop) * k * wideOf(grow) : dot, off = o.selected !== s.id && !!sheet?.hides(x, y, large);
+      this.lastStars.push({ ...(is && !off ? {} : { hidden: true }), id: s.id, x, y, r: large }); if (off) { beneath.add(s.id); continue; }
       if (sign) special.push({ s, x, y, capital: r === 0 }); else if (is && !tiny && (!names.out.has(s.id) || o.selected === s.id)) seen.push({ s, x, y, own, stop: r === 2, in: is });
     }
     const groups = new Map<string, { own: Rgb | null; stop: boolean; in: number; at: number[] }>(); for (const q of seen) { if (kind && q.stop) continue; const key = `${q.own?.join() ?? ''}|${q.stop}|${q.in}`, g = groups.get(key); if (g) g.at.push(q.x, q.y); else groups.set(key, { own: q.own, stop: q.stop, in: q.in, at: [q.x, q.y] }); }
@@ -251,7 +253,7 @@ export class GalaxyMapPainter {
       if (d.edge) { ctx.fillStyle = css(d.edge.colour, d.edge.alpha * g.in); dots(g.at, r + 0.9 * k); } ctx.fillStyle = css(colour, d.alpha * g.in); dots(g.at, r);
     }
     // (a line's stops: white rings, larger where it ends or meets another)
-    if (kind) for (const big of [false, true]) { const r = (big ? kind.end : kind.stop) * k * wide, line = (kind.line ?? [1.7, 2.3])[big ? 1 : 0] * k * wide; ctx.beginPath(); for (const s of c.stars) { if (!stops.has(s.id) || ends.has(s.id) !== big || capitals.has(s.id)) continue; const [x, y] = px(s.x, s.y); if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue; ctx.moveTo(x + r - line / 2, y); ctx.arc(x, y, r - line / 2, 0, 2 * Math.PI); } ctx.fillStyle = css(WHITE); ctx.fill(); ctx.strokeStyle = css(kind.ink); ctx.lineWidth = line; ctx.stroke(); }
+    if (kind) for (const big of [false, true]) { const r = (big ? kind.end : kind.stop) * k * wide, line = (kind.line ?? [1.7, 2.3])[big ? 1 : 0] * k * wide; ctx.beginPath(); for (const s of c.stars) { if (!stops.has(s.id) || ends.has(s.id) !== big || capitals.has(s.id) || beneath.has(s.id)) continue; const [x, y] = px(s.x, s.y); if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue; ctx.moveTo(x + r - line / 2, y); ctx.arc(x, y, r - line / 2, 0, 2 * Math.PI); } ctx.fillStyle = css(WHITE); ctx.fill(); ctx.strokeStyle = css(kind.ink); ctx.lineWidth = line; ctx.stroke(); }
     for (const { s, x, y, capital } of special) if (!capital) this.place(ctx, design, s, x, y, k * sized);
     for (const { x, y, capital } of special) if (capital) this.capital(ctx, design, x, y, k * sized);
 
@@ -268,7 +270,7 @@ export class GalaxyMapPainter {
     if (!kind) bent(['arm', 'power']);
     const { ring, far } = design.letters; ctx.textAlign = 'left'; for (const q of names.rings) { const [x, y] = px(q.x, q.y); ctx.globalAlpha = q.fade ?? 1; if (!cut(x + q.dx, y + q.dy, q.w, ring.size * k)) this.word(ctx, far && Math.hypot(q.x, q.y) >= far.from * c.radius ? far : ring, q.text, x + q.dx, y + q.dy, k, WHITE); } ctx.globalAlpha = 1;
     const starAt = new Map(this.lastStars.map((s) => [s.id, s])), chosen = o.selected === null ? undefined : starAt.get(o.selected);
-    for (const n of names.beside) { const s = starAt.get(n.id); if (!s || cut(s.x + n.dx, s.y + n.dy, n.w, writtenOf(design, n).size * k)) continue; this.lastNames.push(n.name); ctx.globalAlpha = n.fade ?? 1; this.word(ctx, writtenOf(design, n), n.name, s.x + n.dx, s.y + n.dy, k, WHITE); } ctx.globalAlpha = 1;
+    for (const n of names.beside) { const s = starAt.get(n.id); if (!s || beneath.has(n.id) || cut(s.x + n.dx, s.y + n.dy, n.w, writtenOf(design, n).size * k)) continue; this.lastNames.push(n.name); ctx.globalAlpha = n.fade ?? 1; this.word(ctx, writtenOf(design, n), n.name, s.x + n.dx, s.y + n.dy, k, WHITE); } ctx.globalAlpha = 1;
     if (chosen) {
       ctx.strokeStyle = css(design.paper ? [255, 255, 255] : [0, 0, 0], 0.6); ctx.lineWidth = 4 * k; ctx.beginPath(); ctx.arc(chosen.x, chosen.y, Math.max(chosen.r + 4 * k, 8 * k), 0, 2 * Math.PI); ctx.stroke(); ctx.strokeStyle = css(design.chosen); ctx.lineWidth = 1.8 * k; ctx.stroke();
       if (!said.has(chosen.id)) this.word(ctx, design.letters.system, stars.get(chosen.id)?.name ?? '', chosen.x + Math.max(chosen.r + 4 * k, 8 * k) + 5 * k, chosen.y, k, WHITE);

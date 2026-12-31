@@ -140,14 +140,14 @@ export const ANTIQUE: MapDesign = {
     galaxy: `
   vec4 v = fine(at), n = near(at), b = wide(at), o = far(at); float by = px / (uHalf / MEANT), close = 1.0 - smoothstep(12.0, 60.0, by), r = max(length(at), 1.0), u = log(r / uRadius), a = atan(at.y, at.x);
   // how dark it is to be: the old stars by powers of how many there are, the arms by their young light and by how it stands out from what lies round it; both paler where dust lies in lanes
-  float old = clamp(log(1.0 + b.x * uNorm.x / 4.0) / log(1.0 + 640.0 / 4.0), 0.0, 1.0), y = mix(0.75 * b.y + 0.25 * n.y, 0.4 * b.y + 0.4 * n.y + 0.2 * v.y, close), arms = 0.92 * y / (0.9 + y) * (0.30 + 0.70 * smoothstep(0.55, 1.6, b.y / (o.y + 0.06))), lane = clamp(n.z / (o.z + 0.12) - 1.0, 0.0, 1.5) / 1.5;
+  float old = clamp(log(1.0 + b.x * uNorm.x / 4.0) / log(1.0 + 640.0 / 4.0), 0.0, 1.0), y = mix(0.75 * b.y + 0.25 * n.y, 0.4 * b.y + 0.4 * n.y + 0.2 * v.y, close), arms = 0.62 * y / (0.30 + y) * (0.20 + 0.80 * smoothstep(0.60, 1.45, b.y / (o.y + 0.06))), lane = clamp(n.z / (o.z + 0.12) - 1.0, 0.0, 1.5) / 1.5;
   float tone = clamp((0.74 * pow(old, 1.8) + 0.80 * arms) * (1.0 - 0.5 * lane) * look_galaxy, 0.0, 0.9);
   float winds = abs(uWinds) > 0.03 ? uWinds : 0.10, every = 2.7 / (0.4 + 0.6 * look_fine), push = 0.010 * log(1.0 + 2.0 * b.y) + 0.006 * old;
   float ink = engraved(r, u, a, px, winds, every, tone * 0.82, push, 3) * smoothstep(0.012, 0.05, tone);
   ink = max(ink, 0.85 * engraved(r, u, a, px, -2.6 * winds, 1.3 * every, 0.34 * smoothstep(0.66, 0.95, tone), 0.0, 5) * smoothstep(0.66, 0.74, tone));
   // washes under the lines: sepia, blue where the stars are young, gold in the middle, rose for the gas
   float w = (0.75 + 0.5 * lumpy(at, px, 60.0, 5)) * smoothstep(0.01, 0.6, tone), gold = smoothstep(0.42, 0.95, old) * (0.8 + 0.4 * lumpy(at, px, 42.0, 6)), gas = (1.0 - exp(-0.40 * n.w)) * (0.7 + 0.6 * lumpy(at, px, 24.0, 7));
-  vec4 c = vec4(mix(rgb(176.0, 130.0, 74.0), rgb(96.0, 134.0, 150.0), smoothstep(0.1, 0.5, arms)), 1.0) * 0.46 * w; c = c * (1.0 - 0.30 * gas) + vec4(rgb(204.0, 104.0, 84.0), 1.0) * 0.30 * gas; c = c * (1.0 - 0.6 * gold) + vec4(rgb(222.0, 160.0, 54.0), 1.0) * 0.6 * gold; c *= min(look_wash, 1.6);
+  vec4 c = vec4(mix(rgb(176.0, 130.0, 74.0), rgb(96.0, 134.0, 150.0), smoothstep(0.1, 0.42, arms)), 1.0) * 0.38 * w; c = c * (1.0 - 0.30 * gas) + vec4(rgb(204.0, 104.0, 84.0), 1.0) * 0.30 * gas; c = c * (1.0 - 0.6 * gold) + vec4(rgb(222.0, 160.0, 54.0), 1.0) * 0.6 * gold; c *= min(look_wash, 1.6);
   return c * (1.0 - ink) + vec4(rgb(44.0, 26.0, 13.0), 1.0) * ink;`,
     power: [{ lay: `
   float in_ = within(p); if (in_ <= 0.0) return vec4(0.0); float px = uLy * uOne, wide = mix(9.0, 20.0, lumpy(place, px, 46.0, 21)), band = 1.0 - smoothstep(0.3 * wide, wide, p), pool = exp(-p * p / 5.0);

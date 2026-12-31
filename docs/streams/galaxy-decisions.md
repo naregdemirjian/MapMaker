@@ -3,6 +3,37 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3072 (31 December 2026): a second look at all eight side by side; what the borders need next (L1)
+
+**Why.** Seen beside the others at full size, the Route diagram's galaxy was mist under broad coloured ribbons, and the Antique chart had dark blots where stars are born.
+
+**What.**
+- *Route diagram*: the galaxy is heightened in white on toned paper, as a draughtsman would: the arms clear and sharp, the old middle a warm glow, dust as threads of a deeper slate (paler near by, where it looked like rock), points of starlight, which have a control of their own. A power's ground deepens softly towards a fine line; the ribbon of one width is gone.
+- *Antique chart*: the arms are even bands of engraving; the washes under them are lighter.
+- An empty map has its date in every design. A control with steps says "2 of 3"; one that is on or off says so.
+
+**Borders: tried, not kept.** The user finds them "way too rounded". A new map's borders beginning less round (0.45, 0.3, 0.15 in place of 0.6; `l1-roundness.jpg`) look worse: the lower, the more the line follows single systems, in knobs and bubbles. New maps keep 0.6.
+
+**What the step after needs.** Towards empty space a border is the outline of circles round systems; no setting takes that away. What would: (a) stretches laid straight from point to point, some thousand light-years long, with true corners, as surveyed borders are, with a control from soft to angular; (b) at the galaxy's edge a line that follows the disc and not the last systems; (c) for the old maps, a border that wavers a little as one drawn by hand. All three belong to the outline itself, before any design draws it.
+
+**Checked.** Both looked at whole, at 52,000 and 15,000 light-years, with powers and without. The maps' own tests pass; in the test's kept project no words changed but the Photograph's.
+
+## D3071 (31 December 2026): the Photograph made over as a print from an observatory, tinted by hand (L1)
+
+**Why.** It was the 3D view's picture under coloured patches with fat outlines: the most beautiful thing the software has, half covered.
+
+**What.** The galaxy stays its own picture from straight above. What a power holds is tinted as photographs were tinted by hand: its colour lies over the light like a filter (what is bright takes it, what is dark stays dark), with a breath of light along the inside of a hairline border. So one sees every arm, dust lane and pink cloud through every ground. Fine crosses stand at round distances, as on the glass plates of observatories; a thin ring of degrees runs round; the title, the date, what it holds, the powers and the signs stand in the lower corner straight on the picture, which darkens there softly: no boxes. No single systems in the whole view.
+
+**Its controls.** Beside the common ones: *The galaxy* is how long it is exposed; colours, from black and white to twice as strong; crosses; ring of degrees; what stands beside it.
+
+**How.** A design whose galaxy is the 3D view's picture can now say how that is developed (`develop` in `galaxy-map-design.ts`): it is laid on the map's own canvas, then exposure, colours and the powers' filters, then the borders. The small pictures and a moved map on a slow computer do the same on the card.
+
+**For all designs.** A system, place or stop that lies under words or a table of the sheet is no longer drawn there, nor found by the pointer.
+
+**Tried and left out.** Stronger filters (0.6): close in the ground was one colour. A soft dark patch under the words: it looked like a smudge.
+
+**Checked.** Whole and at 52,000 light-years, with powers and without, on the Milky Way; with its controls far from what they are; in the app's window. Only this design's words changed in the test's kept project. New: `test/galaxy-map-photograph.test.ts`.
+
 ## D3070 (31 December 2026): the Atlas made over as a plate of a great atlas of about 1890 (L1)
 
 **Why.** It was a school atlas's political map: flat pale colours with the galaxy hardly there, single systems by the hundred, a small legend. Too simple for "professional", too bare for "old".

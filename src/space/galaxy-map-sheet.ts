@@ -24,8 +24,8 @@ export const squares = (w: number, h: number, size = 1): { across: number; down:
 /** The longest round distance that a scale of at most so many pixels shows (light-years). */
 export const scaleLength = (scale: number, most: number): number => { let best = 0; for (let p = 1; p < 1e7; p *= 10) for (const m of [1, 2, 5]) if (m * p * scale <= most) best = m * p; return best; };
 
-/** A sheet laid out: how far something of the map there (left, top, right, bottom) stands clear of its frame and its boxes (pixels; below 0: it is cut by the one or lies under another); whether that is too near for a name; and its drawing. */
-export interface Sheet { clear(l: number, t: number, r: number, b: number): number; cuts(l: number, t: number, r: number, b: number): boolean; draw(): void }
+/** A sheet laid out: how far something of the map there (left, top, right, bottom) stands clear of its frame and its boxes (pixels; below 0: it is cut by the one or lies under another); whether that is too near for a name; whether a sign there, so wide, lies under one of its boxes; and its drawing. */
+export interface Sheet { clear(l: number, t: number, r: number, b: number): number; cuts(l: number, t: number, r: number, b: number): boolean; hides(x: number, y: number, r: number): boolean; draw(): void }
 /** How a design lays out its own. */
 export type SheetMaker = (ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox) => Sheet | null;
 export const sheetOf = (ctx: Ctx, d: MapDesign, said: SheetSaid, box: SheetBox): Sheet | null => d.sheet?.(ctx, d, said, box) ?? null;
@@ -41,7 +41,7 @@ export function laying(ctx: Ctx, box: SheetBox, family: string, frame: number) {
     short: (text: string, f_: string, most: number, space = 0): string => { if (wide(text, f_, space) <= most) return text; let t = text; while (t.length > 1 && wide(`${t}…`, f_, space) > most) t = t.slice(0, -1).trimEnd(); return `${t}…`; },
     put: (l: number, t: number, bw: number, bh: number, draw: () => void): void => { boxes.push([l, t, l + bw, t + bh]); parts.push(draw); },
     done: (): Sheet => ({
-      clear, cuts: (l, t, r, b) => clear(l, t, r, b) < 2 * k,
+      clear, cuts: (l, t, r, b) => clear(l, t, r, b) < 2 * k, hides: (x_, y_, r) => boxes.some((q) => x_ + r > q[0] && x_ - r < q[2] && y_ + r > q[1] && y_ - r < q[3]),
       draw: () => { ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.textBaseline = 'middle'; for (const p of parts) p(); ctx.restore(); },
     }),
   };

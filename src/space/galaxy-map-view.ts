@@ -9,7 +9,7 @@ import type { MapGrounds } from './galaxy-map-borders.ts';
 import type { MapDesign } from './galaxy-map-design.ts';
 import { factsOf } from './galaxy-map-facts.ts';
 import { armsIn, flatGalaxy } from './galaxy-map-flat.ts';
-import { GalaxyMapPainter, type MapContent, type MapDrawn } from './galaxy-map-draw.ts';
+import { borderOf, GalaxyMapPainter, type MapContent, type MapDrawn } from './galaxy-map-draw.ts';
 import { type Box, boxOn, fewer, type GroundAsked, type GroundPaint, MapGround, type MapWindow, type PowerField } from './galaxy-map-ground.ts';
 import { type Look, lookKey, lookOf, type MapLooks } from './galaxy-map-look.ts';
 import { type Cells, changesIn, type MapFlow, MapMotion, type MapState, stateAt } from './galaxy-map-motion.ts';
@@ -140,6 +140,8 @@ export class GalaxyMapView {
         // (nor is it asked for again at every moment that borders are on their way over it)
         const kept = goes && soft ? this.beneath : null; if (kept?.key === there + key) plain(() => ctx.drawImage(kept.on, 0, 0));
         else { this.busy = beneath.draw(); this.beneath = null; if (goes && soft) { const on = new OffscreenCanvas(W, H); on.getContext('2d')!.drawImage(ctx.canvas, 0, 0); this.beneath = { key: there + key, on }; } }
+        // (its exposure, its colours, and the powers' filters over it)
+        if (design.develop) { const S = 1 / w.ly, c = S * Math.cos(w.turn), s = S * Math.sin(w.turn), at = new DOMMatrix([c, s, s, -c, W / 2 - (w.at[0] * c + w.at[1] * s), H / 2 - (w.at[0] * s - w.at[1] * c)]); plain(() => design.develop!(ctx, W, H, look, (state?.grounds ?? []).flatMap(({ id }) => { const b = borderOf(state!, id), colour = known.get(id)?.colour; if (!b || !colour) return []; const way = new Path2D(); way.addPath(b, at); return [{ colour: hexRgb(colour), way }]; }))); }
         if (!g?.ready(paint)) { if (g) later = 30; else { this.plain(ctx, view, m, grounds, true); if (losses < 4) later = 500; } } else plain(() => ground(ctx, { paint, look, galaxy: false, sky: null }));
         if (later === null && soft && !goes) { this.plates.keep(of, w, 1, (x) => x.drawImage(ctx.canvas, 0, 0), all); if (!this.busy) faceOn(g, m.galaxy, 2048); }
       }

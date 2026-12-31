@@ -6,7 +6,7 @@
 import { lumps } from '../star-look/chart-marks.ts';
 import { blend, type MapDesign, type Marked, type Rgb, STANDARD } from './galaxy-map-design.ts';
 import { type GalaxyFacts, round3, saysSuns } from './galaxy-map-facts.ts';
-import { dial } from './galaxy-map-frame.ts';
+import { dial, ringBoxes } from './galaxy-map-frame.ts';
 import { aged } from './galaxy-map-furniture.ts';
 import { sight } from './galaxy-map-grid.ts';
 import { signIn, type SignLook, stroke, ticks } from './galaxy-map-lines.ts';
@@ -28,9 +28,7 @@ function marks(o: Marked): void {
   if (!o.few) { const each = [90, 30, 10, 5, 2, 1].filter((d) => (d * Math.PI * r) / 180 >= 60 * k).pop() ?? 90; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `400 ${(10.5 * k).toFixed(1)}px ${STANDARD}`; for (let d = 0; d < 360; d += each) { const a = turn - (d * Math.PI) / 180, x = mx + (r + 13.6 * k) * Math.cos(a), y = my + (r + 13.6 * k) * Math.sin(a); if (x < -30 || y < -30 || x > o.width + 30 || y > o.height + 30) continue; ctx.save(); ctx.translate(x, y); ctx.rotate(a + (Math.sin(a) > 0.02 ? -Math.PI / 2 : Math.PI / 2)); ctx.fillText(`${d}°`, 0, 0.5 * k); ctx.restore(); } }
   ctx.restore();
 }
-const taken: MapDesign['taken'] = ({ scale, size: k, radius }) => {
-  const r = radius * scale + 0.5 * RING * k; if (r > 1e5 * k) return []; const n = r < 12000 * k ? Math.ceil((2 * Math.PI * r) / (18 * k)) : 0, e = 0.5 * RING * k; return Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n, x = r * Math.cos(a), y = r * Math.sin(a); return [x - e, y - e, x + e, y + e, 1e9] as const; });
-};
+const taken: MapDesign['taken'] = ({ scale, size: k, radius }) => ringBoxes(radius * scale + 0.5 * RING * k, 0.5 * RING * k, k);
 
 // ---- what stands beside it
 
