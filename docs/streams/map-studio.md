@@ -210,6 +210,26 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
   rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
 
+- 31 December 2026: **land from the real Earth, step 4A: mountains are ranges along a planet's plate lines; part B measured,
+  little of it built** (D4045 to D4051; the land's version 2; land built before and kept stays as it is).
+  - **The sheet for the user's second round**: `docs/research/map-studio/land-by-example/pictures/step4a/SHEET.pdf` (step 1's
+    places under step 1's numbers, before and after; the ranges beside real ones at the same scale from 43 on; planets 11, 7,
+    3 and 5; the marks, the times, every fault seen).
+  - **Part A, done**: where a planet's history gives a reason (a trench by a coast, a trench under its own small islands, a
+    collision, an old join, its other high land), a real range of that kind is laid first, along the line, up to three
+    pieces of one real range in a row, as a strip, at about the planet's height. The form's mark (how far the high ground
+    lies along the plate lines; the Earth 0.53 and 0.67): planet 11 0.18 and 0.13 own, 0.15 and 0.10 at step 1, **0.41 and
+    0.39 now**; planet 7 0.52 and 0.56. On the Earth rebuilt with its own plate lines 0.42 and 0.48 (step 1 0.31 and 0.06).
+  - **Faults seen**: a ring of ranges round a basin (picture 52); belts half as broad as the Earth's and high plateaus rarer;
+    five of planet 11's highest places without a range; rift shoulders and rows of volcanoes not built; on the Earth test
+    the Andes and the Himalaya come out lower and narrower than they are.
+  - **Part B**: coasts 77 % and islands 70 % of the truth (step 1 79 and 78; the mark 90): **not reached, islands worse**,
+    the loss in the Mediterranean's region; on whole planet 11 nothing lost. The mend (smaller pieces along coasts) not
+    built. Round islands: mended where the island has a plate line. Straight shores and joins in mountains: not built.
+    The same ground twice: a soft rule (planet 11 69 → 64 % by a new, stricter measure; planet 7 no gain). Two known places
+    out (western Tibet, Patagonia's fjords).
+  - **Next, as the sub-session sees it**: the user's second round on the sheet; then the joins and straight shores (step 4's
+    rest), then the outline read finer along coasts. The times: 4 min 50 s to build a planet's land (step 1: 4 minutes).
 - 31 December 2026: **step 1 reviewed by the user; the next step runs as a sub-session** (D4044; the most able model at
   `xhigh`; its brief: `docs/research/map-studio/land-by-example/STEP4A.md`). The user: "The mountain ranges are always looking
   too square [...] squarish, blob like mountain ranges [...] the Andes are a thin stretched mountain range. There can be many
@@ -309,7 +329,8 @@ New files of the area are yours too: name them so that it shows. So far: `docs/r
 `settle-worker.ts`, `src/ui/globe-lights.ts`, `src/ui/components/GlobeLights.tsx`, `src/globe3d/towns.ts`,
 `test/city-lights.test.ts`, `e2e/city-lights.e2e.ts` (in the Globe's files a few lines, marked D4033 to D4035). Land from
 the real Earth (D4040 to D4043): `src/planet/real-land/`, `src/ui/real-land.ts`, `src/world-model/hand-land.ts`,
-`src/ui/components/HandLand.tsx`, `test/real-land.test.ts` (elsewhere a few lines each, marked D4040).
+`src/ui/components/HandLand.tsx`, `test/real-land.test.ts` (elsewhere a few lines each, marked D4040); its ranges (D4045):
+`test/real-land-ranges.test.ts` (in `src/ui/planet-relief.ts` a few lines, marked D4045).
 
 ## Neighbours
 
@@ -380,6 +401,11 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   marks in some two minutes: run it before and after every change to the builder. `where.mts` says which real place lies under a
   picture. `app.e2e.ts` photographs the app; a plain view is ready in 1 to 50 s, a planet built in 4 minutes. A build of the same
   planet gives the same pieces every time, so a picture taken before a change can be taken again after it.
+- **Land from the real Earth, step 4A's kit** (D4045 to D4051): `kit/step4a/` there (the README's part on it). Try a rule in
+  Node first (`build.mts`, 4 minutes a planet; `TELL=1` says what each line got), judge it on the Earth with its own plate
+  lines (`earth-test.mts`, 2 minutes, a picture a region: the truth, step 1, now) and on step 1's marks with the lines told
+  (`../step1/marks.mts lines=`), then look in the app. **A mark can fall on the Earth test for a reason no planet has**: the
+  Mediterranean's coasts and the Philippines' great islands lost length to ranges and arcs, while planet 11 whole lost none.
 - **What decides how built land looks** (D4042): which shapes are forbidden matters more for coasts than how the cuts are
   priced: with all 186 known places forbidden outright the rebuilt coasts fell from 81 to 66 % of the truth's length. Name a new one as lesser (`LESSER`: only
   mirrored or well turned) unless it is known from afar whichever way it lies.

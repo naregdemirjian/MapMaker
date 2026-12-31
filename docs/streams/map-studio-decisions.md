@@ -3,6 +3,160 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4051. Land from the real Earth: the same real ground more than once, measured; a soft rule kept (31 December 2026)
+
+**Why.** Step 4A's part B, 4: a planet shows the same real ground more than once (step 1 said 43 % of the land).
+
+**Measured** (`kit/step4a/twice.mts`, a stricter measure than step 1's: a land cell counts where another piece shows the same
+25 km of the Earth): planet 11 step 1's way 69 % of the land twice, 38 % three times; planet 7 68 and 33 %. A planet has as
+much land as the Earth and needs the right kinds of it (coasts above all), so no rule can bring it near nothing.
+
+**Kept.** A real place that is on the planet already (a piece from within 850 km) counts against using it again, 0.2 for each
+time, three at most, in the measure of how unlike two places are (`AGAIN_MORE`; ranges' rows alike). Planet 11: 69 → 64 %
+twice, 38 → 27 % three times, the fit 3 % worse (0.570 → 0.588); planet 7: no gain (68 → 69, 33 → 32). The hard rule
+(none twice within 5,200 km) stays.
+
+**Tried and not kept.** No real place twice on the whole planet: the choice ran dry (241 of 596 places after 8 minutes, then
+none in a quarter of an hour). The soft rule at 0.5: 61 % and 22 %, but the fit 14 % worse and twice as many places along
+lines left without a range.
+
+### D4050. Land from the real Earth: two known places more; the lists (31 December 2026)
+
+Step 1's sheet showed western Tibet (picture 4, turned by 26°) and Patagonia's fjords (38, in a mirror). Both are in the list
+of outlines left out at any turn (`famous.ts`: `['western Tibet', 82, 33.2, 400]`, `['Patagonia’s fjords', -74.3, -49.5, 330]`).
+A new place is one line: a name, its middle, how far it reaches; `OUTLINES` for a shape known turned or mirrored too,
+`LESSER` for one known only upright, `LANDMARKS` for a single mountain or mark. Seen in the same list: Sumatra, Java, Luzon
+and Mindanao are left out as outlines, so the real coast range "Sumatra and Java" can hardly ever be laid.
+
+### D4049. Land from the real Earth, step 4A's part B: coasts, islands, joins: measured, one rule built, the rest not (31 December 2026)
+
+**Coasts and islands** (the mark: 90 % of the truth on eight regions of the Earth rebuilt). Step 1: 79 and 78 %. With
+ranges along the Earth's plate lines: 74 and 68 % at first. Looked for kind by kind (the regions rebuilt without the
+lines of one kind each): **island arcs** took the Philippines' land (real arcs of small islands laid where great islands
+stand above the trenches: coast 22,730 km without them, 17,520 with); **ranges inland by a sea** took the Mediterranean's
+coasts (22,370 against 19,060 km, 24 islands against 14). **Built**: an island arc only where the planet's islands are
+small (`ARC_MOST`: at most three tenths of the ground near is land); a great island's land is chosen as everywhere. Now
+**77 and 70 %** (94,600 of 122,820 km; 131 of 188 islands): the coasts as good as step 1's, the islands fewer, nearly all
+of it in the Alps' region (53 real, 25 at step 1, 14 now). On whole planet 11 nothing is lost: 5,001 km of coast to a
+million km² of land (step 1 4,955, the Earth 5,007), 6.8 islands (7.4; the Earth 8.7).
+**Why the mark is not reached, as far as seen**: a planet's outline is read no finer than some 200 km, on purpose (D4040),
+so Italy, Sardinia and the Adriatic come back as an open bay at step 1 and now alike (`pictures/step4a/earth-alps.png`).
+The brief's own mend, smaller pieces along the coasts, is a change to how places are spaced and described: **not built**.
+
+**Tried and not kept** (two trials): an inland range's strip ended before the planet's shore (the Alps' region worse:
+15,450 km, 8 islands); the shore counting double for inland ranges (the Alps' coasts back, 22,370 km and 24 islands, but
+because no inland range is laid there any more; on planet 11 twelve of 74 range pieces lost and the form's marks lower).
+
+**Middling islands, round with a ring** (picture 39): the same island now carries a real range along its plate line and
+has a real island's shape; islands without a line are as at step 1. **Straight shores where a cut runs through the sea,
+ranges that stop at a line** (38, 41): **not built**; the same places are on the sheet again, before and after.
+
+### D4048. Land from the real Earth, step 4A: the marks and the times (31 December 2026)
+
+**The form's mark** (`kit/step4a/form.mts`; ground above 1,000 m / above 2,000 m; against the plate lines a history gives
+itself: trenches by a coast or under islands, collisions; the Earth against Bird's):
+
+| | The Earth | 11 own | 11 step 1 | 11 now | 7 own | 7 step 1 | 7 now |
+|---|---|---|---|---|---|---|---|
+| share of the land, % | 20.8 / 6.0 | 12.2 / 6.1 | 12.5 / 5.3 | 13.0 / 3.7 | 9.9 / 3.5 | 9.5 / 2.7 | 9.7 / 2.0 |
+| in long pieces, % | 95 / 93 | 63 / 29 | 78 / 41 | 80 / 80 | 48 / 57 | 43 / 32 | 70 / 90 |
+| along its lines (1 along, 0 chance) | 0.53 / 0.67 | 0.18 / 0.13 | 0.15 / 0.10 | 0.41 / 0.39 | 0.22 / 0.05 | 0.29 / 0.17 | 0.52 / 0.56 |
+| lines with a range, % | 43 / 25 | 22 / 9 | 7 / 5 | 26 / 21 | 30 / 17 | 17 / 9 | 26 / 28 |
+| a belt's width, km | 515 / 499 | 365 / 277 | 435 / 315 | 261 / 149 | 383 / 260 | 490 / 283 | 285 / 146 |
+
+Step 1 had made the ranges *less* tied to the plate lines than the planets' own land. Now the high ground lies along them
+nearly as on the Earth. **Not like the Earth**: the belts are half as broad (no plateau behind a range: Tibet's kind is
+left out by the rule against broad single pieces and as a known place) and ground above 2,000 m is a third rarer than on
+the planets themselves.
+
+**Step 1's marks** (`kit/step1/marks.mts lines=`; eight regions of the Earth rebuilt, now with the Earth's plate lines told
+to the builder): coast 79 → 77 %, islands 78 → 70 % (D4049); steepness within a fifth of the truth in 5 and 2 of 8 regions
+(the middle, the steepest tenth; step 1: 4 and 3); the middles of the three mountain regions far nearer (Zagros 1.7° real,
+5.6 at step 1, 2.5 now; Rockies 3.2, 5.2, 2.8; Andes 3.1, 7.0, 2.7); pools 0.11 % (0.13; the truth 0.20); valleys without
+a way out 5.0 % (5.0; 4.9). **Planet 11 whole** (own, step 1, now; the Earth): land 28.7, 27.8, 28.0 % (29.1); coast to a
+million km² of land 4,865, 4,955, 5,001 (5,007); islands 3.3, 7.4, 6.8 (8.7); slope at 10 km 0.18°, 0.12°, 0.14° (0.17) and
+the steepest tenth 1.05°, 0.85°, 1.02° (1.12); at 2.5 km 0.29 / 1.81, 0.28 / 1.89, 0.25 / 2.06 (0.33 / 2.91); no way out
+1.1, 5.9, 5.6 % (5.5).
+
+**The times** (4 cores, no graphics card, nothing tuned). Building a planet's land in the app: planet 7 alone 4 min 48 s
+(the Earth described 15 s, 549 pieces chosen 232 s, laid 11 s); planet 11 with other work beside it 5 min 20 s to 5 min 50 s
+(566 pieces). Step 1: 4 minutes (492 pieces). In Node the choice takes 175 to 200 s, the laying 4 s. A view: as at step 1
+(a region 30 s, the whole planet at once; the times are on the sheet).
+
+### D4047. Land from the real Earth, ranges: tried and not kept (31 December 2026)
+
+- **The planet's height from its wide field** (200 km): a thin range's place reads low, so low real ranges were chosen:
+  the crest within 100 km of the line is used.
+- **Single broad pieces** (a plateau for one place): came back as the square massifs the user named. A broad real range
+  is laid only in a row long enough (`broadestFor`).
+- **Rows of one or two places only**: the ranges ended every 800 km; rows of up to three, the longest that fits first.
+- **A hard roof** (the planet's own high land cut at 1,500 m for the pieces beside a range): on the Earth test the Zagros'
+  and Himalaya's high ground fell to a third. A soft one (above 1,500 m counted at 0.35) is kept.
+- **Range pieces as whole rounds**: brought their own seas inland (a 250 km lake in the Andes' test). They are strips.
+- **Height counting little in the choice** (0.15): Appalachians for a 4,000 m line. It counts 0.4, and a range is laid by
+  one factor to the planet's height (0.75 to 1.35).
+- Also not kept: D4049's two trials, D4051's two.
+
+### D4046. Land from the real Earth, ranges: the test on the real Earth with its own plate lines (31 December 2026)
+
+**Why.** Nothing reasoned from the planets alone is built (D310): the Earth is the test, with a truth beside it.
+
+**What.** `kit/step4a/earth-test.mts`: six mountain regions of the Earth (the Andes, the Zagros, the Himalaya, the Alps,
+the Rockies, Sumatra) are rebuilt by the app's builder from pieces none of which comes from within 2,600 km, once step 1's
+way and once with the Earth's own plate lines (Bird's 2003 steps; `earth-lines.mts` fetches them, for measuring only: the
+app carries none) told to it as a planet's history is. Each gets the form's mark within 1,200 km and a picture: the
+truth, step 1, now.
+
+**Measured** (the mean of the six; ground above 1,000 m / above 2,000 m):
+
+| | in long pieces, % | along its lines | lines with a range, % |
+|---|---|---|---|
+| the Earth | 58 / 58 | 0.49 / 0.46 | 40 / 24 |
+| step 1 | 43 / 47 | 0.31 / 0.06 | 28 / 21 |
+| now | 73 / 71 | 0.42 / 0.48 | 48 / 36 |
+
+By eye (`pictures/step4a/earth-*.png`): the Andes, the Zagros and the Himalaya are ranges along their lines again, where
+step 1 gave patches and, in Tibet, an inland sea. **Not like the truth**: all three come out lower and narrower (the
+Earth's two highest belts are unlike anything else on it, and the test forbids their own ground), and the Alps' region is
+no better than at step 1.
+
+### D4045. Land from the real Earth, step 4A: mountains as ranges along a planet's plate lines (31 December 2026)
+
+**Why.** The user on step 1 (D4044): the mountains are "squarish, blob like"; a range is long and thin where one plate
+meets another, in many variations. Measured first (`kit/step4a/lines.mts`, `form.mts`): the Earth's ground above 2,000 m
+lies along its plate lines (0.67 of 1); planet 11's own does not (0.13) and step 1's less still (0.10): the builder chose
+each piece by the land around its own place, and a planet's own mountains are broad patches.
+
+**What** (`src/planet/real-land/causes.ts`, `ranges.ts`, `guide.ts`; `choose.ts`). Ranges are laid first.
+1. **Where a range belongs**, from the planet's history as it is (nothing of it is changed): a trench with a coast
+   within 700 km on the plate above (a coast range; the line 150 km off the coast, where the Earth's trenches lie); a
+   trench at sea with the planet's own small islands above it (an island arc); a collision on land (the high side from
+   the planet's heights); crust tagged as an old join (worn ranges; standing 1,800 m, as a collision); and the planet's
+   other high land above 1,300 m, 500 km clear of every line (along its long axis). Planet 11: 21 coast lines
+   (25,000 km), 20 collisions, 12 old joins, 5 arcs; planet 7: 12, 11, 18, 4.
+2. **The real ranges**: 49 of the Earth's, each a line with its kind and its high side (8 above trenches by a continent,
+   9 island arcs, 15 collisions, 17 old ones; a new one is one line in `REAL_RANGES`). Trenches are snapped to the deepest
+   floor, arcs to their islands; each knows its crest, how broad its high ground is and how far its coast lies.
+3. **Laying**: places every 800 km along a planet's line; a real range of the line's kind is laid along it, turned to
+   the line, its high side on the planet's, **up to three places from consecutive stretches of one real range** (a range
+   whole across the pieces). Chosen by where the land and sea lie, and by height (the planet's crest there against the
+   real one's); laid by one factor so that it stands about as high as the planet's land (0.75 to 1.35). A range's piece
+   is a **strip** along the line (its core, and 180 km more that later pieces may cut into), not a round. A broad real
+   range only in a row long enough for its breadth. A range of another kind that stands by a sea may serve a coast.
+   Above a trench a coast carries high mountains whatever the planet's own height says (at least 2,200 m sought).
+4. **Beside the ranges** the other pieces are chosen with the planet's own high land counting for less (above 1,500 m
+   at 0.35), so that its broad massifs do not come back as plateaus next to the ranges.
+The app tells the builder a simulated planet's lines and crust (`makeRealRelief`); a map made by hand has none and is
+built as before. **`REAL_LAND_VERSION` 2** (claimed); land built by version 1 and kept in a project stays in use as it
+is (looked for under its own name; a test).
+
+**Seen in the app** (`pictures/step4a/SHEET.pdf`): planet 11's square massif (step 1's picture 4) is a curved belt; a
+thin range 2,400 km long stands on the west coast of its eastern continent (44 to 47), another 2,500 km along a southern
+coast with a chain of islands beside it (48, 49). **Faults seen**: a ring of ranges round a basin (52); high plateaus
+are now rarer than on the Earth; five places on planet 11's highest collision lines get no range (no real range that
+high is left unused near them) and keep step 1's kind of land; rift shoulders and rows of volcanoes are not built;
+arcs with no islands of the planet's own get none.
+
 ### D4044. Land from the real Earth: step 1 judged, the user's first review, the next step (31 December 2026)
 
 **The main session's eye on step 1's sheet**: close in the land is real (pictures 8, 33); at middle distance a clear gain

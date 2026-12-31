@@ -5,7 +5,9 @@ out of them in layers. **`PLAN.pdf` is the plan as the user got it, in its secon
 `plan.html` is its source, `pictures/` its pictures and the first version's, `node kit/pdf.mjs plan.html PLAN.pdf`
 makes it again). The
 user's words: `REQUEST.md`. **Step 1 is built in the app** (31 December 2026, D4040 to D4043; `STEP1.md` was its brief): the
-sheet of numbered pictures for the user is `pictures/step1/SHEET.pdf`, its kit `kit/step1/` (below). Steps 2 to 8 are not built.
+sheet of numbered pictures for the user is `pictures/step1/SHEET.pdf`, its kit `kit/step1/` (below). **Step 4A, mountains as
+ranges, is built too** (D4045 to D4051; `STEP4A.md` was its brief; the sheet: `pictures/step4a/SHEET.pdf`; its kit
+`kit/step4a/`, below). Of step 4 the coasts, the joins and the straight shores are open; steps 2, 3 and 5 to 8 are not built.
 
 ## The design in short (second version)
 
@@ -120,9 +122,32 @@ with `MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1` in a cloud session.
 A planet's kept land for these: `satellite-colours/kit/planet-close.e2e.ts` with `KEEP=` and `DUMP=` (planet 11: `SEED=11
 QUALITY=high`, 9 minutes). `byhand.json` is the map made by hand of the sheet.
 
+## Step 4A's kit (`kit/step4a/`)
+
+Mountains as ranges (D4045). Node 22, from the repository's folder. A kept planet with its land in detail and its heights
+dumped comes from `satellite-colours/kit/planet-close.e2e.ts` (`KEEP=`, `DUMP=`), as for step 1.
+
+| Script | What it does | Time |
+|---|---|---|
+| `lines.mts <kept project> <heights.i16> <out>` | A planet's plate lines by kind over its own land, and how far its high ground lies from them (the first measure) | 20 s |
+| `form.mts <heights.i16> [lines.json]` | The form's mark: high ground in belts or patches, how long, how broad, how far along the lines | 10 s |
+| `earth-lines.mts <out.json>` | The Earth's plate lines by kind (Bird's 2003 steps, fetched; for measuring only) | 10 s |
+| `earth-ranges.mts <out.png>` | The builder's list of real ranges drawn over the Earth, with each one's crest | 20 s |
+| `build.mts <kept project> <heights.i16> <out>` | A planet's land built outside the app with its range lines (`PLAIN=1`: step 1's way; `TELL=1`: what each line got) | 4 min |
+| `crop.mts`, `../step1/view.mts` | Quick pictures of a build | seconds |
+| `earth-test.mts <earth-lines.json> <out> [regions]` | Six mountain regions of the Earth rebuilt step 1's way and with its plate lines; marks and pictures (`philippines`, `norway` by name) | 2 min |
+| `twice.mts <a build's folder>` | How much of a planet's land is real ground shown more than once (D4051) | 30 s |
+| `../step1/marks.mts … lines=<earth-lines.json>` | Step 1's marks with the Earth's plate lines told to the builder | 2 min |
+| `sheet.json` with `../step1/sheet.py` and `../pdf.mjs` | The sheet; `../step1/views.json` holds step 1's places, the new ones are in `views.json` here | seconds |
+
+A new real range is one line in `REAL_RANGES` (`src/planet/real-land/ranges.ts`): its name, kind, the side its high ground
+lies on, and its line; check it with `earth-ranges.mts`.
+
 ## Tried and not kept
 
 Splitting heights as square roots (coasts smoother, fewer islands: 51,910 km and 47 against 76,610 and 64 on the
 same continent). A sharp kind of land everywhere (lowlands break into pools). `anchor` (pools only halved, and 114
 islands where the truth has 75) and `mix` (the range stays continuous, the pools come back). Bringing a planet's
 heights to the Earth's proportions before dressing (they are close already: land over 3 km 7.0 → 5.2 %).
+
+Step 4A's (ranges, coasts, repeats): the decisions' D4047, D4049 and D4051.

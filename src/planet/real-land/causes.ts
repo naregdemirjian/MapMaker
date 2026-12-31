@@ -38,8 +38,12 @@ export interface RangeLine { kind: number; /** The side its high ground lies on,
 const LEAST_COAST = 500, LEAST_COLLISION = 300;
 /** How far from its trench (km) a coast may lie and still be that trench's; and how far off a coast a real trench lies (the line a coast's range is laid along is the planet's trench brought that near to its coast). */
 const COAST_FAR = 700;
-/** An island arc: the share of land near (within some 100 km) that says islands stand there; how far above its trench they may (km); the least length of one (km). */
-const ISLES = 0.02, ARC_FAR = 400, LEAST_ARC = 500;
+/**
+ * An island arc: the share of land near (within some 100 km) that says islands stand there, and the most of it (where more
+ * land stands above a trench at sea, a great island, real arcs of small islands would take its land away: its land is
+ * chosen as everywhere); how far above its trench the islands may stand (km); the least length of one (km).
+ */
+const ISLES = 0.02, ARC_MOST = 0.3, ARC_FAR = 400, LEAST_ARC = 500;
 export const COAST_KM = 150;
 
 const two = new Float32Array(2);
@@ -68,7 +72,7 @@ export function rangeLinesOf(c: PlanetCauses, planet: Shape): RangeLine[] {
           beside(p, d, side, off + 150, R, q);
           if (landAt(q) >= 0.5) { on[k] = 1; far[k] = off; }
         }
-        if (!on[k]) { let most = ISLES; for (let off = 50; off <= ARC_FAR; off += 25) { beside(p, d, side, off, R, q); const l = landAt(q); if (l > most) { most = l; isles[k] = 1; islesFar[k] = off; } } }
+        if (!on[k]) { let most = ISLES; for (let off = 50; off <= ARC_FAR; off += 25) { beside(p, d, side, off, R, q); const l = landAt(q); if (l > most) { most = l; isles[k] = 1; islesFar[k] = off; } } if (most > ARC_MOST) isles[k] = 0; }
       } else { let s = 0; for (const g of [1, -1]) { beside(p, d, g, 150, R, q); s += landAt(q) / 2; beside(p, d, g, 300, R, q); lean[k] += g * highAt(q); } on[k] = s >= 0.5 ? 1 : 0; }
     }
     // Gaps of up to 150 km closed; then each stretch long enough.
