@@ -1,90 +1,17 @@
 // The designs of a galaxy's 2D map (D3041, D3045): each one entry of the table at the end. What a design says:
-// galaxy-map-design.ts. Those of a file of their own: Luminous (galaxy-map-luminous.ts), Relief (galaxy-map-relief.ts), Antique chart
-// (galaxy-map-antique.ts), Command table (galaxy-map-command.ts), Route diagram
-// (galaxy-map-route.ts), Schematic (galaxy-map-schematic.ts).
+// galaxy-map-design.ts. Each has a file of its own: Luminous (galaxy-map-luminous.ts), Atlas (galaxy-map-atlas.ts), Celestial plate
+// (galaxy-map-relief.ts: it took the Relief's place), Antique chart (galaxy-map-antique.ts), Command table (galaxy-map-command.ts),
+// Route diagram (galaxy-map-route.ts), Schematic (galaxy-map-schematic.ts); but for the Photograph, which stands here.
 import { ANTIQUE } from './galaxy-map-antique.ts';
+import { ATLAS } from './galaxy-map-atlas.ts';
 import { COMMAND } from './galaxy-map-command.ts';
-import { blend, glsl, INTER, type MapDesign, type Rgb, WHITE } from './galaxy-map-design.ts';
-import { marks, signIn, type SignLook, stroke, ticks } from './galaxy-map-lines.ts';
+import { blend, INTER, type MapDesign, WHITE } from './galaxy-map-design.ts';
+import { marks, stroke, ticks } from './galaxy-map-lines.ts';
 import { LUMINOUS } from './galaxy-map-luminous.ts';
 import { RELIEF } from './galaxy-map-relief.ts';
 import { ROUTE } from './galaxy-map-route.ts';
 import { SCHEMATIC } from './galaxy-map-schematic.ts';
-import { atlasSheet } from './galaxy-map-sheet.ts';
 import { knobsOf } from './galaxy-map-look.ts';
-
-// ---- Atlas
-
-const TINTS: readonly Rgb[] = [[233, 237, 237], [216, 226, 233], [196, 211, 226], [172, 193, 216], [147, 172, 203], [122, 149, 187]];
-const FRONT: Rgb = [186, 28, 34];
-const ATLAS_SIGNS: SignLook = { own: [150, 176, 206], other: [72, 84, 108], ground: 0.6, rim: { colour: [70, 84, 108], width: 1.2 }, lines: [4.6, 1.5, 0.95], stripes: [7, 0.62], dots: [5.4, 0.9, 1], sphere: 0.26, zone: { colour: [250, 248, 242], alpha: 1, mark: [62, 70, 88] }, allied: { colour: [30, 34, 44], width: 2 } };
-const ATLAS: MapDesign = {
-  id: 'atlas', name: 'Atlas', hint: 'Paper, flat tints by how dense the stars are, a frame and a key.', knobs: knobsOf({ systems: 1, soon: 2 }), paper: true, sky: [246, 243, 235],
-  ground: {
-    reach: { in: 12, parts: 4 },
-    galaxy: `
-  vec4 a = near(at), b = wide(at), c = far(at);
-  float close = smoothstep(60.0, 12.0, px), mid = smoothstep(1.0, 4.0, b.x);
-  // how dense the stars are: the arms by their young light, the disc by its old
-  float s = pow(mix(0.20, 0.36, close) * a.y + mix(0.58, 0.44, close) * b.y + 0.42 * min(c.x, 3.0) * (1.0 - 0.5 * mid) + 0.12 * c.y, 0.72), g = slope(s);
-  vec3 l = rgb(246.0, 243.0, 235.0), ink = rgb(88.0, 110.0, 140.0);
-  ${[0.14, 0.38, 0.66, 0.94, 1.24, 1.62].map((v, i) => `l = mix(l, ${glsl(TINTS[i])}, past(s, ${v.toFixed(2)}, g));`).join('\n  ')}
-  // (the middle's alone: a bright cloud of old stars out in the disc is no middle)
-  float w = log(1.0 + min(b.x, 0.85 * c.x)), gw = slope(w);
-  float t = max(max(max(line(s, 0.14, g, 0.9), line(s, 0.38, g, 0.9)), max(line(s, 0.66, g, 0.9), line(s, 0.94, g, 0.9))), max(line(s, 1.24, g, 0.9), line(s, 1.62, g, 0.9)));
-  l = mix(l, ink, 0.42 * t);
-  // dust: two soft browns
-  float d = mix(0.45, 0.68, close) * a.z + mix(0.55, 0.32, close) * b.z, gd = slope(d);
-  l = mix(l, rgb(206.0, 190.0, 168.0), 0.42 * past(d, 1.0, gd));
-  l = mix(l, rgb(176.0, 154.0, 130.0), 0.34 * past(d, 2.0, gd));
-  // the old middle
-  vec3 warm = mix(rgb(238.0, 217.0, 168.0), rgb(249.0, 237.0, 204.0), past(w, 2.25, gw));
-  warm = mix(warm, rgb(214.0, 184.0, 138.0), 0.55 * past(d, 1.0, gd)); warm = mix(warm, rgb(190.0, 156.0, 112.0), 0.42 * past(d, 2.0, gd));
-  l = mix(l, warm, past(w, 1.45, gw));
-  l = mix(l, rgb(150.0, 116.0, 62.0), 0.55 * max(line(w, 1.45, gw, 0.9), 0.6 * line(w, 2.25, gw, 0.9)));
-  return l;`,
-    power: [{ times: true, lay: `
-  float in_ = within(p), band = in_ * (1.0 - smoothstep(9.0, 11.0, p)) * mix(0.25, 1.0, alone);
-  vec3 m = mix(vec3(1.0), 0.5 * own + 0.5, 0.62) * mix(vec3(1.0), 0.6 * own + 0.4, 0.42 * band);
-  return vec4(m * in_, in_);` }, { only: 3, lay: `
-  float edge = line(p, mix(0.5, 0.8, alone), mix(0.9, 1.7, alone)) * mix(0.55, 1.0, alone); return vec4(own * 0.55 * edge, edge);` }],
-    parts: `
-  float in_ = within(min(p - 2.4, q)); vec3 paper = rgb(250.0, 248.0, 242.0), dark = other * 0.58;
-  // occupied: lines in the other's ink; disputed: stripes of both tints; a sphere: a pale tint with dots; a neutral zone: dots on bare paper; allies: one more line round them all
-  if (kind == OCCUPIED) return over(ink(mix(other, vec3(1.0), 0.45), 0.34 * in_), ink(dark, max(in_ * 0.92 * hatch(SLANT, 7.5, 1.9), line(q, 0.0, 1.7) * within(p))));
-  if (kind == DISPUTED) { float b = bands(OTHER_SLANT, 18.0); return over(ink(mix(mix(own, vec3(1.0), 0.45), mix(other, vec3(1.0), 0.2), b), in_ * 0.72), ink(mix(own, other, 0.5) * 0.5, 0.8 * line(q, 0.0, 0.9) * within(p))); }
-  if (kind == SPHERE) return over(ink(mix(other, vec3(1.0), 0.3), 0.20 * in_), ink(dark, 0.85 * in_ * dots(8.5, 1.05)));
-  if (kind == NEUTRAL) { in_ = within(q); return over(ink(paper, 0.80 * in_), ink(rgb(62.0, 70.0, 88.0), max(0.9 * in_ * dots(5.5, 0.85), line(q, 0.4, 0.9)))); }
-  return over(ink(paper, 0.9 * line(p, -0.9, 1.2)), ink(rgb(30.0, 34.0, 44.0), line(p, -2.5, 2.2)));`,
-  },
-  between: {
-    // a front with teeth to both sides; a line with bars across it; short dashes
-    war: (o) => { stroke(o, [250, 248, 242], 0.85, 5.4); stroke(o, FRONT, 1, 2.8); marks(o, 21, [[[-8.2, 0.6], [-0.8, 0.6], [-4.5, 6.8]], [[8.2, -0.6], [0.8, -0.6], [4.5, -6.8]]], FRONT); },
-    closed: (o) => { stroke(o, [250, 248, 242], 0.8, 4.6); stroke(o, [30, 34, 44], 1, 2.2); ticks(o, 9, [[0, -4.2, 0, 4.2]], [30, 34, 44], 1, 1.5); },
-    open: (o) => { stroke(o, [250, 248, 242], 0.7, 3.4); stroke(o, [30, 34, 44], 1, 1.5, [4, 5.5]); }, sphere: (o) => { stroke(o, blend(o.own, [0, 0, 0], 0.42), 1, 1.5, [5.5, 3.6]); },
-    zone: { family: INTER, weight: 600, size: 10.5, track: 0.2, caps: true, colour: [44, 52, 68], alpha: 1, halo: { colour: [250, 248, 242], alpha: 0.95, width: 3.6 } },
-    sign: (ctx, kind, w, h, k) => signIn(ctx, ATLAS_SIGNS, ATLAS.between, kind, w, h, k),
-  },
-  rings: { colour: [60, 70, 86], faint: 0.2, strong: 0.5, width: 0.9, spokes: 0.42 },
-  // (a printer's hairline, its paper left a little open beside it)
-  grid: { strokes: [{ width: 2.8, alpha: 0.4, colour: [250, 248, 242] }, { width: 0.9, alpha: 0.62, colour: [52, 62, 82] }], code: { family: INTER, weight: 600, size: 10, colour: [52, 62, 82], alpha: 0.95, halo: { colour: [250, 248, 242], alpha: 0.85, width: 3 } } },
-  lanes: { colour: (own) => (own ? blend(own, [18, 26, 44], 0.5) : [32, 70, 146]), strokes: [{ width: 4, alpha: 0.6, colour: [250, 248, 242] }, { width: 1.7, alpha: 1 }] },
-  dots: { r: 1.35, colour: () => [30, 32, 38], alpha: 1, edge: { colour: [250, 248, 242], alpha: 0.55 } },
-  capital: { form: 'square', r: 5, dot: 2.1, line: 1.3, colour: [24, 27, 34], fill: [252, 251, 247] },
-  places: { r: 3.6, colour: [58, 66, 82] }, chosen: [196, 60, 40],
-  letters: {
-    power: { family: INTER, weight: 600, size: 21, most: 36, track: 1, caps: true, colour: (own) => blend(own, [22, 24, 32], 0.52), alpha: 0.95, halo: { colour: (own) => blend(own, [252, 250, 245], 0.82), alpha: 0.62, width: 4 } },
-    arm: { family: INTER, weight: 400, italic: true, size: 12, track: 0.3, caps: true, colour: [62, 80, 108], alpha: 0.95, halo: { colour: [246, 244, 238], alpha: 0.7, width: 3 } },
-    ring: { family: INTER, weight: 400, size: 10, colour: [70, 80, 98], alpha: 1, halo: { colour: [246, 244, 238], alpha: 0.8, width: 3 } },
-    capital: { family: INTER, weight: 700, size: 13.5, colour: [20, 22, 28], alpha: 1, halo: { colour: [250, 248, 242], alpha: 0.9, width: 3.6 } },
-    place: { family: INTER, weight: 400, italic: true, size: 11, colour: [48, 56, 72], alpha: 1, halo: { colour: [250, 248, 242], alpha: 0.88, width: 3.2 } },
-    system: { family: INTER, weight: 400, size: 11, colour: [26, 28, 34], alpha: 1, halo: { colour: [250, 248, 242], alpha: 0.88, width: 3.2 } },
-  },
-  sheet: atlasSheet({
-    ink: [44, 52, 68], paper: [250, 248, 242], family: INTER, swatch: (own) => ({ fill: blend(WHITE, own, 0.42), line: blend(own, [0, 0, 0], 0.42) }),
-    tints: [{ name: 'Few stars to many', of: TINTS }, { name: 'Old stars of the middle', of: [[238, 217, 168], [249, 237, 204]], needs: 'old' }, { name: 'Dust', of: [[206, 190, 168], [176, 154, 130]], needs: 'dust' }],
-  }),
-};
 
 // ---- Photograph
 

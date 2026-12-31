@@ -3,6 +3,20 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3070 (31 December 2026): the Atlas made over as a plate of a great atlas of about 1890 (L1)
+
+**Why.** It was a school atlas's political map: flat pale colours with the galaxy hardly there, single systems by the hundred, a small legend. Too simple for "professional", too bare for "old".
+
+**What.** A round print in night blue on ivory paper, as the great atlases showed the heavens. The galaxy is drawn on stone with chalk: where stars stand the paper is left bare, in grain, not in smooth tints; buff in the old middle, pale blue in the arms, brown for dust, rose for gas. A power's ground is printed in an ink of its own in the blue's place, so the galaxy shines through every ground as white paper and no ground looks like land; its border is a dashed and dotted line with a narrow ribbon of its colour. Lanes are drawn as railways were. Fine points for stars; no single systems in the whole view.
+
+Round it a printed ring of degrees. Beside it on the bare paper: a title in Victorian type; the capitals and up to some seventy places with the square of the sheet each lies in (or its sector, where a grid of sectors is laid), as an atlas's index has them; what the galaxy measures, its arms from where to where; four small round prints, one for each thing it is made of; the key with the systems each power holds; the scale. Close in the title, the key and the scale stand on slips of paper, the rest gives way. Letters: Old Standard (after types of the 1890s, SIL licence), brought in with the software: 160 KB.
+
+**Its controls.** Second colours, grain of the stone, printed stars, age of the paper, ring of degrees, what stands beside it (four steps).
+
+**Tried and left out.** Bright inks for the powers: they led, and the galaxy came second. Dust as flat brown patches: they looked like holes; it has the stone's grain now.
+
+**Checked.** Whole and at 52,000 light-years, with powers and without, on the Milky Way and two other galaxies; in the app's window. Only this design's words changed in the test's kept project. New: `test/galaxy-map-atlas.test.ts`; the old sheet's paper is shared with the Antique chart (`galaxy-map-furniture.ts`).
+
 ## D3069 (31 December 2026): the Relief becomes the Celestial plate: the galaxy in gold and silver, inlaid in steel (L1)
 
 **Why.** The user: "looks way too much like a piece of land. It doesn't look like it represents a galaxy. With the blue background and green stuff it looks like real life."

@@ -1,6 +1,8 @@
 // The furniture of an old chart (D3068), drawn with a pen and a little watercolour: a title's frame of scrolled leather with a
 // ribbon under it, a rose of thirty-two winds with a lily, dividers standing over a scale, a painted shield, a sun with straight
-// and waving rays, and the net of wind lines that a chart was ruled with. Plain drawing on a canvas, all of it from curves.
+// and waving rays, the net of wind lines that a chart was ruled with, and the old sheet itself. Plain drawing on a canvas, all of it
+// from curves and lots.
+import { billows, lot, lumps } from '../star-look/chart-marks.ts';
 import type { Rgb } from './galaxy-map-design.ts';
 import { css, type Ctx } from './galaxy-map-sheet.ts';
 
@@ -105,4 +107,31 @@ export function windNet(ctx: Ctx, middle: Point, r: number, turn: number, size: 
   const [mx, my] = middle, [W, H] = size, far = Math.hypot(W, H) + Math.hypot(mx - W / 2, my - H / 2) + r, at = (i: number): Point => [mx + r * Math.cos(turn + (i * TAU) / 16), my + r * Math.sin(turn + (i * TAU) / 16)]; ctx.save(); ctx.lineWidth = 0.7 * k; ctx.lineCap = 'butt';
   // (a line from place i to place j bears the mean of the two, a quarter turn on: a thirty-second for each step)
   for (const kind of [0, 1, 2] as const) { ctx.strokeStyle = css(colours[kind], alpha * [1, 0.85, 0.7][kind]); ctx.beginPath(); for (let i = 0; i < 16; i++) for (let j = i + 1; j < 16; j++) { const step = Math.min(j - i, 16 - j + i), wind = (i + j) % 4 === 0 ? 0 : (i + j) % 2 === 0 ? 1 : 2; if (wind !== kind || step < 5) continue; const [ax, ay] = at(i), [bx, by] = at(j), d = Math.hypot(bx - ax, by - ay), cx = (ax + bx) / 2, cy = (ay + by) / 2, ux = (bx - ax) / d, uy = (by - ay) / d; ctx.moveTo(cx - ux * far, cy - uy * far); ctx.lineTo(cx + ux * far, cy + uy * far); } ctx.stroke(); } ctx.restore();
+}
+
+/** An old sheet: patches, the tooth of its skin or fibres; as old as `age` says (1: as it was thought): darker towards its edges, a few stains and spots, and the folds it was kept in (shares of its width; one across). */
+export interface Aged { paper: Rgb; dark: Rgb; pale: Rgb; age: number; stains: number; spots: number; folds: readonly number[] }
+export function aged(ctx: Ctx, w: number, h: number, k: number, s: Aged): void {
+  const { age, dark, pale } = s;
+  const cols = 480, rows = Math.max(8, Math.round((cols * h) / w)), small = new OffscreenCanvas(cols, rows), g = small.getContext('2d')!, img = g.createImageData(cols, rows), W = w / k, H = h / k, by = Math.min(1.4, Math.max(0.5, Math.min(W, H) / 1000));
+  const stains = Array.from({ length: s.stains }, (_, i) => ({ x: lot(i, 1, 77) * W, y: lot(i, 2, 77) * H, r: (60 + 170 * lot(i, 3, 77) ** 1.5) * by, s: 0.4 + 0.6 * lot(i, 4, 77) })), spots = Array.from({ length: s.spots }, (_, i) => ({ x: lot(i, 5, 78) * W, y: lot(i, 6, 78) * H, r: (2 + 7 * lot(i, 7, 78) ** 3) * by, s: lot(i, 8, 78) }));
+  for (let j = 0, o = 0; j < rows; j++) for (let i = 0; i < cols; i++, o += 4) {
+    const x = ((i + 0.5) / cols) * W, y = ((j + 0.5) / rows) * H, soft = (billows(x / (330 * by) + 11, y / (330 * by) + 5, 5, 4) - 0.5) * 2, fine = billows(x / (60 * by), y / (60 * by), 405, 3) - 0.5, d = Math.min(x, y, W - x, H - y) + (billows(x / (240 * by) + 3, y / (240 * by) + 9, 905, 4) - 0.5) * 190 * by, corner = Math.hypot((2 * x) / W - 1, (2 * y) / H - 1);
+    let v = 0.06 * soft + 0.03 * fine + age * (0.07 * soft + 0.05 * fine + 0.27 * Math.max(0, 1 - Math.max(0, d) / (230 * by)) ** 1.8 + 0.16 * Math.max(0, corner - 0.7) ** 1.4);
+    if (age > 0) { for (const b of stains) { const r = Math.hypot(x - b.x, y - b.y) / b.r + (lumps(x / (46 * by) + b.x, y / (46 * by) + b.y, 1305) - 0.5) * 0.34; if (r < 1) v += 0.02 * b.s * age; v += 0.035 * b.s * age * Math.exp(-(((r - 1) / 0.03) ** 2)); } for (const b of spots) { const r = Math.hypot(x - b.x, y - b.y) / b.r; if (r < 3) v += 0.12 * b.s * age * Math.exp(-r * r); } }
+    const c = v > 0 ? dark : pale; img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = Math.round(255 * Math.min(1, Math.abs(v)));
+  }
+  g.putImageData(img, 0, 0); ctx.fillStyle = css(s.paper); ctx.fillRect(0, 0, w, h); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(small, 0, 0, w, h);
+  // the folds: three down, one across, each a little darker on one side and worn pale on its ridge
+  if (age > 0 && s.folds.length) { const fold = (x0: number, y0: number, x1: number, y1: number): void => { const across = x0 === x1, long = across ? h : w; for (const [off, wide, c, a] of [[0, 26, dark, 0.055], [-13, 13, dark, 0.05], [0.6, 1.5, pale, 0.42], [-0.7, 1, dark, 0.2]] as const) { const o = off * k, b = wide * k, grad = across ? ctx.createLinearGradient(x0 + o, 0, x0 + o + b, 0) : ctx.createLinearGradient(0, y0 + o, 0, y0 + o + b); const full = css(c, a * age), none = css(c, 0); if (wide > 5) { grad.addColorStop(off < 0 ? 1 : 0, full); grad.addColorStop(off < 0 ? 0 : 1, none); ctx.fillStyle = grad; } else ctx.fillStyle = full; if (across) ctx.fillRect(x0 + o, y0, b, long); else ctx.fillRect(x0, y0 + o, long, b); } void x1; void y1; }; for (const q of s.folds) fold(Math.round(w * q), 0, Math.round(w * q), h); fold(0, Math.round(h / 2), w, Math.round(h / 2)); }
+  const n = 160, tooth = new OffscreenCanvas(n, n), q = tooth.getContext('2d')!, grain = q.createImageData(n, n); for (let i = 0; i < n * n; i++) { const v = lot(i % n, Math.floor(i / n), 31) + lot(Math.floor((i % n) / 2), Math.floor(i / n / 2), 32) - 1, a = Math.abs(v); grain.data.set(v > 0 ? [96, 60, 26, 24 * a] : [255, 246, 222, 32 * a], 4 * i); }
+  q.putImageData(grain, 0, 0); const p = ctx.createPattern(tooth, 'repeat'); if (p) { ctx.fillStyle = p; ctx.fillRect(0, 0, w, h); }
+}
+
+/** Pictures of the furniture, each drawn once for a size and kept: the last few. (Where there is no canvas for that: drawn each time.) */
+const kept = new Map<string, OffscreenCanvas>();
+export function once(ctx: Ctx, key: string, l: number, t: number, w: number, h: number, draw: (ctx: Ctx, l: number, t: number) => void): void {
+  if (typeof OffscreenCanvas === 'undefined' || !(w > 0 && h > 0) || w * h > 4e7) { draw(ctx, l, t); return; }
+  let c = kept.get(key); if (!c) { c = new OffscreenCanvas(Math.ceil(w), Math.ceil(h)); const g = c.getContext('2d'); if (!g) { draw(ctx, l, t); return; } draw(g, 0, 0); }
+  kept.delete(key); kept.set(key, c); if (kept.size > 12) kept.delete(kept.keys().next().value!); ctx.drawImage(c, Math.round(l), Math.round(t));
 }

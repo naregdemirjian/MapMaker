@@ -4,10 +4,9 @@
 // tinted along their borders; a ring of degrees and the net of wind lines; round it a measured frame, a title in scrolled leather
 // with what the galaxy measures, the powers by their shields, a rose of thirty-two winds, dividers over the scale. The vellum
 // belongs to the sheet and lies still; lines and washes belong to the galaxy and move with it.
-import { billows, lot, lumps } from '../star-look/chart-marks.ts';
 import { blend, FELL, FELL_CAPS, type MapDesign, type Marked, type Rgb } from './galaxy-map-design.ts';
 import { round3 } from './galaxy-map-facts.ts';
-import { cartouche, dividers, type Pen, REACH, shield, winds, windNet } from './galaxy-map-furniture.ts';
+import { aged, cartouche, dividers, once, type Pen, REACH, shield, winds, windNet } from './galaxy-map-furniture.ts';
 import { along, type Between, signIn, type SignLook, stroke } from './galaxy-map-lines.ts';
 import { knobsOf, type Look, many, strength } from './galaxy-map-look.ts';
 import { css, type Ctx, laying, scaleLength, type SheetMaker, SIGNS } from './galaxy-map-sheet.ts';
@@ -17,22 +16,8 @@ const INK: Rgb = [54, 34, 18], PAPER: Rgb = [234, 216, 176], CREAM: Rgb = [244, 
 /** The painter's colours: ochre, rose, green, blue. */
 const WASHES: readonly Rgb[] = [[204, 156, 78], [178, 78, 56], [116, 138, 92], [58, 82, 118]];
 
-/** The vellum: patches, the tooth of the skin; as old as it is set to be: darker towards its edges, a few stains and spots, and the folds it was kept in. */
-function vellum(ctx: Ctx, w: number, h: number, k: number, look: Look): void {
-  const age = look.age ?? 1, cols = 480, rows = Math.max(8, Math.round((cols * h) / w)), small = new OffscreenCanvas(cols, rows), g = small.getContext('2d')!, img = g.createImageData(cols, rows), W = w / k, H = h / k, by = Math.min(1.4, Math.max(0.5, Math.min(W, H) / 1000)), dark: Rgb = [122, 82, 38], pale: Rgb = [252, 241, 214];
-  const stains = Array.from({ length: 5 }, (_, i) => ({ x: lot(i, 1, 77) * W, y: lot(i, 2, 77) * H, r: (60 + 170 * lot(i, 3, 77) ** 1.5) * by, s: 0.4 + 0.6 * lot(i, 4, 77) })), spots = Array.from({ length: 46 }, (_, i) => ({ x: lot(i, 5, 78) * W, y: lot(i, 6, 78) * H, r: (2 + 7 * lot(i, 7, 78) ** 3) * by, s: lot(i, 8, 78) }));
-  for (let j = 0, o = 0; j < rows; j++) for (let i = 0; i < cols; i++, o += 4) {
-    const x = ((i + 0.5) / cols) * W, y = ((j + 0.5) / rows) * H, soft = (billows(x / (330 * by) + 11, y / (330 * by) + 5, 5, 4) - 0.5) * 2, fine = billows(x / (60 * by), y / (60 * by), 405, 3) - 0.5, d = Math.min(x, y, W - x, H - y) + (billows(x / (240 * by) + 3, y / (240 * by) + 9, 905, 4) - 0.5) * 190 * by, corner = Math.hypot((2 * x) / W - 1, (2 * y) / H - 1);
-    let v = 0.06 * soft + 0.03 * fine + age * (0.07 * soft + 0.05 * fine + 0.27 * Math.max(0, 1 - Math.max(0, d) / (230 * by)) ** 1.8 + 0.16 * Math.max(0, corner - 0.7) ** 1.4);
-    if (age > 0) { for (const b of stains) { const r = Math.hypot(x - b.x, y - b.y) / b.r + (lumps(x / (46 * by) + b.x, y / (46 * by) + b.y, 1305) - 0.5) * 0.34; if (r < 1) v += 0.02 * b.s * age; v += 0.035 * b.s * age * Math.exp(-(((r - 1) / 0.03) ** 2)); } for (const b of spots) { const r = Math.hypot(x - b.x, y - b.y) / b.r; if (r < 3) v += 0.12 * b.s * age * Math.exp(-r * r); } }
-    const c = v > 0 ? dark : pale; img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = Math.round(255 * Math.min(1, Math.abs(v)));
-  }
-  g.putImageData(img, 0, 0); ctx.fillStyle = css(PAPER); ctx.fillRect(0, 0, w, h); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(small, 0, 0, w, h);
-  // the folds: three down, one across, each a little darker on one side and worn pale on its ridge
-  if (age > 0) { const fold = (x0: number, y0: number, x1: number, y1: number): void => { const across = x0 === x1, long = across ? h : w; for (const [off, wide, c, a] of [[0, 26, dark, 0.055], [-13, 13, dark, 0.05], [0.6, 1.5, pale, 0.42], [-0.7, 1, dark, 0.2]] as const) { const o = off * k, b = wide * k, grad = across ? ctx.createLinearGradient(x0 + o, 0, x0 + o + b, 0) : ctx.createLinearGradient(0, y0 + o, 0, y0 + o + b); const full = css(c, a * age), none = css(c, 0); if (wide > 5) { grad.addColorStop(off < 0 ? 1 : 0, full); grad.addColorStop(off < 0 ? 0 : 1, none); ctx.fillStyle = grad; } else ctx.fillStyle = full; if (across) ctx.fillRect(x0 + o, y0, b, long); else ctx.fillRect(x0, y0 + o, long, b); } void x1; void y1; }; for (const q of [0.25, 0.5, 0.75]) fold(Math.round(w * q), 0, Math.round(w * q), h); fold(0, Math.round(h / 2), w, Math.round(h / 2)); }
-  const n = 160, tooth = new OffscreenCanvas(n, n), q = tooth.getContext('2d')!, grain = q.createImageData(n, n); for (let i = 0; i < n * n; i++) { const v = lot(i % n, Math.floor(i / n), 31) + lot(Math.floor((i % n) / 2), Math.floor(i / n / 2), 32) - 1, a = Math.abs(v); grain.data.set(v > 0 ? [96, 60, 26, 24 * a] : [255, 246, 222, 32 * a], 4 * i); }
-  q.putImageData(grain, 0, 0); const p = ctx.createPattern(tooth, 'repeat'); if (p) { ctx.fillStyle = p; ctx.fillRect(0, 0, w, h); }
-}
+/** The vellum, as old as it is set to be. */
+const vellum = (ctx: Ctx, w: number, h: number, k: number, look: Look): void => aged(ctx, w, h, k, { paper: PAPER, dark: [122, 82, 38], pale: [252, 241, 214], age: look.age ?? 1, stains: 5, spots: 46, folds: [0.25, 0.5, 0.75] });
 
 /** How wide the ring of degrees is, inwards from the galaxy's edge (the design's pixels), and which of its degrees have a number. */
 const BAND = 21, numbered = (r: number, k: number): number => [90, 30, 10, 5, 2, 1].filter((d) => (d * Math.PI * r) / 180 >= 46 * k).pop() ?? 90;
@@ -63,14 +48,6 @@ const taken: MapDesign['taken'] = ({ scale, turn, size: k, radius }) => {
 };
 
 // ---- what stands round it
-
-/** Pictures of the furniture, each drawn once for a size and kept: the last few. (Where there is no canvas for that: drawn each time.) */
-const kept = new Map<string, OffscreenCanvas>();
-function once(ctx: Ctx, key: string, l: number, t: number, w: number, h: number, draw: (ctx: Ctx, l: number, t: number) => void): void {
-  if (typeof OffscreenCanvas === 'undefined' || !(w > 0 && h > 0) || w * h > 4e7) { draw(ctx, l, t); return; }
-  let c = kept.get(key); if (!c) { c = new OffscreenCanvas(Math.ceil(w), Math.ceil(h)); const g = c.getContext('2d'); if (!g) { draw(ctx, l, t); return; } draw(g, 0, 0); }
-  kept.delete(key); kept.set(key, c); if (kept.size > 12) kept.delete(kept.keys().next().value!); ctx.drawImage(c, Math.round(l), Math.round(t));
-}
 
 const number = (v: number): string => Math.round(v).toLocaleString('en-GB'), EDGE = 24;
 const sheet: SheetMaker = (ctx, _, said, box) => {
