@@ -210,7 +210,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
   rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
 
-- 31 December 2026: **land from the real Earth, step 1: done, waits for the user's eye** (D4040 to D4043). In the app, off
+- 31 December 2026: **step 1 reviewed by the user; the next step runs as a sub-session** (D4044; the most able model at
+  `xhigh`; its brief: `docs/research/map-studio/land-by-example/STEP4A.md`). The user: "The mountain ranges are always looking
+  too square [...] squarish, blob like mountain ranges [...] the Andes are a thin stretched mountain range. There can be many
+  variations. Otherwise it's looking good, and continue". So: part A, mountains as ranges along the planet's plate lines;
+  part B, coasts, islands, joins. Then the same sheet again for the user's second round; after it the rivers (step 5), the
+  library (2) and the reader (3).
+- 31 December 2026: **land from the real Earth, step 1: done** (D4040 to D4043). In the app, off
   unless asked for: "Build it from the real Earth" at the foot of a simulated planet's map (its land in detail made first;
   4 minutes, in the background); "Build its land from the real Earth" in the ☰ menu of the terrain view of a map made by hand
   (2 minutes). "Its own land" takes it off. Kept planets and maps stay as they are.

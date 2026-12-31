@@ -3,6 +3,26 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4044. Land from the real Earth: step 1 judged, the user's first review, the next step (31 December 2026)
+
+**The main session's eye on step 1's sheet**: close in the land is real (pictures 8, 33); at middle distance a clear gain
+(4, 5: crisp coasts, a sea floor by the land, no bubbles); the whole planet (2 beside 3) better but not yet like the Earth:
+coasts too smooth, few small islands, mountains still patches. Known places seen: picture 4's high land (Tibet turned),
+picture 38 (Patagonia's fjords). Step 1 accepted as the proof.
+
+**The user's review** (31 December): "The mountain ranges are always looking too square. All the [invented] maps are just like
+that, there is always just a couple of squarish, blob like mountain ranges and it doesn't look natural. For example: the
+Chilean mountain range, it is when a long tectonic plate collides with another, and thus the Andes are a thin stretched
+mountain range. There can be many variations. Otherwise it's looking good, and continue". Nothing else named; the outline
+question (picture 24) not answered: it stays free for the software's own planets.
+
+**Decided.** The order of the plan changes: the builder's open parts before the library and the reader. The next step
+(`docs/research/map-studio/land-by-example/STEP4A.md`): **part A, mountains as ranges** along the planet's plate lines, of as
+many kinds as their causes (D4038 called shapes above 600 km "outside this plan": the user's review takes that back; the
+planet's history is still not changed, only the builder's reading of it); then part B, coasts, islands and joins. A
+sub-session on the most able model at `xhigh` (the plan's effort for the builder; the rule of 24 December ran out on
+31 December 08:00 UTC). The sheet comes back with the same places and numbers.
+
 ### D4043. Land from the real Earth, step 1: the marks and the times (31 December 2026)
 
 **Why.** The plan's pass marks are to be measured from step 1 on, the same way at every step (D4038, 6).
