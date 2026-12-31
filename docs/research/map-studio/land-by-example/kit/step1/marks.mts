@@ -1,5 +1,6 @@
 // The marks of step 1 (D4040; the plan's page 13), one command, some minutes (after a build: it starts the app's service):
-//   node --disable-warning=ExperimentalWarning marks.mts tiles=<folder> [regions=alps,norway] [own=<.mmr> real=<.mmr>] [out=<file.json>]
+//   node --disable-warning=ExperimentalWarning marks.mts tiles=<folder> [regions=alps,norway] [own=<.mmr> real=<.mmr>] [out=<file.json>] [lines=<earth-lines.json>]
+// lines= (step 4A, D4045): the Earth's own plate lines (../step4a/earth-lines.mts), told to the builder as a planet's are, so that the regions are rebuilt with ranges along them.
 // 1. The truth test: eight regions of the real Earth rebuilt by the app's own builder from pieces of the Earth none of which
 //    comes from within 2,600 km, and measured beside the real ones: coast and islands on 2,400 km squares at 10 km cells;
 //    slopes, pools and valleys with no way out on 640 km squares at 1 km cells, from the Earth map's tiles.
@@ -11,6 +12,7 @@ import { inflateSync } from 'node:zlib';
 import { decodeRelief, reliefAt, type ReliefMap } from '../../../../../../src/planet/detail/relief-map.ts';
 import { cellA, cellB, faceDir, type V3 } from '../../../../../../src/planet/detail/cube.ts';
 import { choosePieces, libraryOf } from '../../../../../../src/planet/real-land/choose.ts';
+import type { PlanetCauses } from '../../../../../../src/planet/real-land/causes.ts';
 import { evenPlaces } from '../../../../../../src/planet/real-land/describe.ts';
 import { finder, gridRaster, layHeights, type Cells, type Finder } from '../../../../../../src/planet/real-land/lay.ts';
 import { smoothOwn } from '../../../../../../src/planet/real-land/maker.ts';
@@ -26,6 +28,11 @@ const REGIONS: Array<[string, [number, number], [number, number], string]> = [
   ['alps', [12, 44.5], [10.5, 46.3], 'mountains by a sea'], ['norway', [13, 62], [9.5, 62], 'fjords'], ['zagros', [52, 32], [50, 33.2], 'folded mountains'], ['philippines', [120, 8], [125, 8], 'islands'],
   ['westafrica', [2, 10], [2, 11], 'lowland'], ['rockies', [-118, 44], [-115, 45], 'mountains and basins'], ['amazon', [-57, -3], [-61, -5], 'river lowland'], ['andes', [-69, -31], [-69.5, -31], 'a great range'],
 ];
+const causes: PlanetCauses | undefined = arg.lines ? (() => {
+  const all = JSON.parse(readFileSync(arg.lines, 'utf8')) as Array<{ kind: number; rate: number; side: number; pts: Array<[number, number]> }>, start = [0], xyz: number[] = [];
+  for (const l of all) { for (const [lon, lat] of l.pts) { const lo = (lon * Math.PI) / 180, la = (lat * Math.PI) / 180; xyz.push(Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)); } start.push(xyz.length / 3); }
+  return { lineStart: Int32Array.from(start), lineXyz: Float32Array.from(xyz), lineKind: Uint8Array.from(all.map((l) => l.kind)), lineRate: Float32Array.from(all.map((l) => l.rate)), lineSide: Int8Array.from(all.map((l) => l.side)) };
+})() : undefined;
 const NEAR = 2600, wanted = arg.regions ? arg.regions.split(',') : REGIONS.map((r) => r[0]);
 const earth = await earthGrid(), raster = gridRaster(earth), earthRead = readerOf(earth), served = await serveTiles(arg.tiles ?? '.tmp/marks-tiles', Number(arg.port ?? 4490));
 /** The real Earth at a square's cells, from its tiles: one piece that is the place itself. */
@@ -45,7 +52,7 @@ if (planned.length) {
   const es = shape(earth, EARTH_KM), lib = libraryOf(es, raster);
   said(`the Earth described: ${lib.places.length} real places`);
   for (const [name, mid, near, kind] of planned) {
-    const t = performance.now(), { recipe } = await choosePieces(es, earthRead, es, raster, lib, { seed: 1, without: (lon, lat) => kmBetween([lon, lat], mid, EARTH_KM) < NEAR, only: (lon, lat) => kmBetween([lon, lat], mid, EARTH_KM) < 2300 });
+    const t = performance.now(), { recipe } = await choosePieces(es, earthRead, es, raster, lib, { seed: 1, without: (lon, lat) => kmBetween([lon, lat], mid, EARTH_KM) < NEAR, only: (lon, lat) => kmBetween([lon, lat], mid, EARTH_KM) < 2300, ...(causes ? { causes } : {}) });
     const seconds = (performance.now() - t) / 1000, find = finder(recipe), F = squareAt(mid[0], mid[1], 1200, 10, EARTH_KM), N = squareAt(near[0], near[1], 320, 1, EARTH_KM);
     const farOf = (h: Float32Array): Far => ({ coast: coastKm(h, 240, 10), islands: islands(h, 240, 10), land: 100 * landShare(h), pools: pools(h, 240, 10)[1] });
     const a = farOf(far(null, F)), b = farOf(far(find, F));

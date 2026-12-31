@@ -1,6 +1,9 @@
 // Land from the real Earth, mountains as ranges (Map Studio, D4045): the lines of a planet a range belongs on, the real
 // ranges laid along them (the right way round, the high side on the planet's high side), and the choice with them.
 import { test } from 'node:test';
+import { definitionOf, newDefinition } from '../src/planet/model/definition.ts';
+import { reliefKey, reliefKeysKept } from '../src/ui/planet-relief.ts';
+import { landKeyPart, REAL_LAND_VERSION, REAL_LAND_VERSIONS_KEPT } from '../src/ui/real-land.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
@@ -158,4 +161,19 @@ test('the choice with a planet\'s lines: real ranges along them first, named; wi
   assert.ok(plain.chosen.every((c) => !c.range));
   assert.deepEqual(key(none), key(plain));
   assert.notDeepEqual(key(a), key(plain));
+});
+
+test('land built by an earlier version and kept in a project stays in use: it is looked for under its own name, after today\'s', () => {
+  const def = newDefinition('earthlike', 11), real = definitionOf({ ...def, land: { from: 'earth' } })!;
+  // A planet with its own land: its names as ever, none of them a built land's.
+  const own = reliefKeysKept(def, 'high'), keys = reliefKeysKept(real, 'high');
+  assert.equal(own[0], reliefKey(def, 'high'));
+  assert.ok(keys.every((k) => !own.includes(k)));
+  assert.equal(keys[0], reliefKey(real, 'high'));
+  assert.equal(keys.length, 1 + REAL_LAND_VERSIONS_KEPT.length);
+  assert.equal(new Set(keys).size, keys.length, 'each its own');
+  assert.ok(REAL_LAND_VERSION > Math.max(...REAL_LAND_VERSIONS_KEPT) && REAL_LAND_VERSIONS_KEPT.includes(1));
+  // (The name says the version: version 1's is what it was before there was a second.)
+  assert.deepEqual(landKeyPart({ from: 'earth' }, 1), { realLand: 1, from: 'earth' });
+  assert.deepEqual(landKeyPart({ from: 'earth' }), { realLand: REAL_LAND_VERSION, from: 'earth' });
 });

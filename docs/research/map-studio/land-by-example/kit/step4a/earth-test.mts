@@ -22,8 +22,10 @@ const said = (s: string) => console.log(`${((performance.now() - t0) / 1000).toF
 const REGIONS: Array<[string, [number, number], string]> = [
   ['andes', [-69, -24], 'a coast range above a trench'], ['zagros', [51, 31], 'a collision\'s folded belt'], ['himalaya', [84, 30], 'a collision with high land behind'],
   ['alps', [12, 44.5], 'mountains by a sea'], ['rockies', [-118, 44], 'mountains and basins'], ['sumatra', [102, -1], 'an island range above a trench'],
+  // (Asked for by name only: step 1's regions of islands and fjords, for the coasts.)
+  ['philippines', [120, 8], 'islands above trenches'], ['norway', [13, 62], 'fjords'],
 ];
-const NEAR = 2600, BUILT = 2300, SEEN = 1200, wanted = only ? only.split(',') : REGIONS.map((r) => r[0]);
+const NEAR = 2600, BUILT = 2300, SEEN = 1200, wanted = only ? only.split(',') : REGIONS.slice(0, 6).map((r) => r[0]);
 mkdirSync(out, { recursive: true });
 const earth = await earthGrid(), raster = gridRaster(earth), read = readerOf(earth), es = shape(earth, EARTH_KM), lib = libraryOf(es, raster);
 // The Earth's lines as a planet's are told (tectonics/features.ts); for the mark, those a range belongs on: trenches with land above them and collisions on land.
