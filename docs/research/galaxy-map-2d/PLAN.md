@@ -93,9 +93,11 @@ Each step a sub-session on `claude/galaxy`, with pictures from the app at the en
 | G2, **done** (29 December, D3045 to D3052) | The other five: Relief, Antique chart, Command table, Route diagram, Schematic; the eight chosen by small pictures of the very galaxy; G1's faults; a kept picture moved where the card is slow | large |
 | G3a, **done** (29 December, D3053 to D3057) | Borders shaped for the map and for each power; systems occupied, disputed, in a sphere of influence; fronts, allies, neutral zones, closed and open borders; each in all eight designs; borders that move with the date | large |
 | G3b, **done** (30 December, D3058 to D3062) | Ground drawn by hand with a brush and a shape, places kept clear, treaty lines, dated as borders are; a grid of sectors in each design's own hand, and borders that run along it; speeds on a real graphics card | large |
+| L1, **done** (31 December, D3063 to D3074; `BRIEF_L1.md`) | The eight designs made over after the user's judgement: four instruments, three old charts, the Photograph; the Relief became the Celestial plate; no single systems in the whole view of six; the panel *Look* with a control for every rule a design follows | large |
+| Borders less round (proposed in L1, D3072) | An outline that is not circles round systems: straight surveyed stretches with corners, a line along the disc's own edge, a slight waver for the old maps; a control from soft to angular | middling |
 | G4 | Routes: many stops, kinds, names, dates, through the systems on the way, journeys | middling |
 | G5 | Places, regions, text, grids, furniture | middling |
-| G6 | Settings of each design, pictures and posters out, speed with 5,000 systems, every starting galaxy looked at in every design | middling |
+| G6 | Pictures and posters out, speed with 5,000 systems, every starting galaxy looked at in every design (the settings of each design came in L1) | middling |
 
 ## 7. Known, guessed, found
 
@@ -111,6 +113,9 @@ Each step a sub-session on `claude/galaxy`, with pictures from the app at the en
 ## 8. Decided by the user
 
 29 December: "Build all eight". First Luminous and Atlas, with Photograph, in G1 (`BRIEF_G1.md`); the other five in G2.
+31 December: they are "too simple"; the electronic ones must be what travellers of a galaxy would work from, the old ones old,
+fantasy, vintage and without thousands of stars; borders are too round; a slider for every such thing; the looks come first
+(the whole of it: `BRIEF_L1.md`). Built in L1.
 
 ## The scripts
 

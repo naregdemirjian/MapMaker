@@ -3,6 +3,35 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3074 (31 December 2026): how fast the eight new designs move (L1)
+
+**Why.** Richer, three of them had become slow where there is no graphics card: the whole galaxy dragged, the Atlas went from 40 pictures a second to 23, the Celestial plate from 49 to 28, the Antique chart from 32 to 18.
+
+**What.**
+- *The whole galaxy in sight*: beyond its edge there is nothing but the design's own colour or its paper (measured in the app: seven of the eight). So a map that moves now lays the galaxy's kept picture alone, moved, turned, nearer or farther: nothing is drawn anew at the edges and nothing copied. The Celestial plate's engraving goes on over the whole sheet (`beyond`): round its picture lies a rougher one of what is there, in which lines too fine for it are their mean tone.
+- *Antique chart*: the net of wind lines was ruled twice through a round cut-out, 26 of a picture's 42 ms. Now each line's ends are worked out; the same to 4 levels of 255.
+- *Atlas*: its four small figures were printed anew at every angle, 12 ms a picture. Now once, and laid turned.
+- A shifted picture is copied and not blended: some 2 ms a picture in every design.
+
+**Measured without a graphics card**, before this step and now, in the same hour; pictures a second dragged / brought nearer / turned:
+
+| Design | Whole, before | Whole, now | 52,000 light-years, before | now |
+|---|---|---|---|---|
+| Luminous | 33/37/22 | 56/28/34 | 35/51/38 | 29/41/32 |
+| Atlas | 49/45/24 | 33/23/23 | 45/52/38 | 23/28/24 |
+| Photograph | 54/40/41 | 55/37/36 | 39/44/26 | 56/46/29 |
+| Celestial plate (the Relief) | 40/39/24 | 44/25/22 | 33/51/37 | 30/44/31 |
+| Antique chart | 31/34/18 | 47/25/25 | 29/43/32 | 26/33/27 |
+| Command table | 36/37/25 | 45/31/26 | 33/39/30 | 32/40/29 |
+| Route diagram | 45/33/22 | 56/36/35 | 44/37/21 | 34/43/25 |
+| Schematic | 44/20/20 | 52/33/27 | 37/22/17 | 35/38/27 |
+
+The same run differs there by a fifth from one time to the next. Slower than before: the Atlas (printed on paper that shows round it, and its borders dashed), and most designs a little when brought nearer.
+
+**Left as it is.** Dashed borders take 7 to 10 ms a picture close in without a card, mostly for stretches that are out of sight; to leave those out each border's dashes would have to be counted along it, for some four pictures a second more.
+
+**Checked.** Every design caught in mid-movement (dragged, turned, farther, nearer): nothing missing, no edge to be seen. At rest the pictures are what they were. All 3,246 Node tests, types, build; the map's browser test, with a new step for the panel (all controls there, single systems asked for and then found by the pointer, one step of Undo each, put back to the byte). That test found one thing to change in itself: it clicked a system that the Luminous design no longer shows in the whole view.
+
 ## D3073 (31 December 2026): three small things found on the other galaxies (L1)
 
 - *Schematic*: the chart of what lies how far from the middle drew a round galaxy's last traces of dust and gas as tall spikes, for each curve was told "of the most there is". It now shows only what the galaxy has; its lower half is left out where there is neither. Its key stands over the charts, not on the curves; the bar's end and half the light are written apart; the scale goes to 10,000 where a middle is that bright.
