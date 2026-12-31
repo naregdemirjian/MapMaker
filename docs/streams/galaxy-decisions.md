@@ -3,6 +3,348 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3062 (30 December 2026): how fast a galaxy's 2D map moves on a real graphics card (G3b)
+
+**Why.** In three steps the 2D map's speed was only ever measured without a graphics card (D3051).
+
+**How.** A run of its own on GitHub's Mac (`mac.yml`, `galaxy-map`; an Apple card, shared with others), nothing else in it: the Milky Way with its five powers, their fronts and zones, in a window of 1,916 x 1,118, once with one pixel to a point and once with two (Retina). Pictures a second, by the browser's own clock: dragged / brought nearer / turned / borders on their way / the date played. The same movement twice in one run can differ there by ten, once by fifteen.
+
+**Before** (`9c59c847`):
+
+| Design | One pixel, whole | 52,000 light-years | Retina, whole | 52,000 light-years |
+|---|---|---|---|---|
+| Luminous | 43/30/26/52/40 | 56/52/44/59/48 | 32/35/29/43/44 | 51/46/40/43/36 |
+| Atlas | 57/31/25/54/38 | 57/57/46/46/50 | 54/46/38/55/49 | 44/39/38/25/36 |
+| Photograph | 47/25/21/47/41 | 32/42/40/55/51 | 43/19/21/44/35 | 33/35/26/49/35 |
+| Relief | 57/38/30/59/49 | 55/55/43/59/47 | 43/30/26/43/38 | 38/53/44/50/44 |
+| Antique chart | 57/41/30/46/41 | 47/45/41/59/53 | 56/38/27/37/30 | 33/45/36/46/39 |
+| Command table | 51/25/17/55/55 | 58/50/43/54/45 | 40/30/27/42/31 | 47/51/34/46/46 |
+| Route diagram | 58/43/38/58/54 | 56/58/53/60/52 | 59/47/44/52/46 | 56/55/55/56/53 |
+| Schematic | 59/46/28/57/51 | 57/50/42/59/45 | 56/43/38/58/44 | 57/53/51/55/50 |
+
+**After** (`26d13ca8`):
+
+| Design | One pixel, whole | 52,000 light-years | Retina, whole | 52,000 light-years |
+|---|---|---|---|---|
+| Luminous | 51/35/36/52/46 | 54/49/56/58/55 | 44/40/49/56/48 | 52/39/46/54/53 |
+| Atlas | 56/50/60/56/44 | 43/56/56/57/46 | 48/48/56/38/42 | 51/50/48/42/32 |
+| Photograph | 44/34/50/48/47 | 31/44/47/59/49 | 44/17/45/47/46 | 43/47/43/51/48 |
+| Relief | 50/52/56/53/51 | 37/51/57/57/56 | 44/46/52/58/50 | 53/49/56/59/51 |
+| Antique chart | 58/47/56/45/52 | 55/56/58/58/51 | 53/55/53/42/36 | 47/43/51/54/44 |
+| Command table | 58/53/59/59/50 | 58/60/60/60/56 | 48/44/44/49/43 | 43/53/51/54/52 |
+| Route diagram | 60/59/58/60/59 | 60/59/60/60/59 | 56/46/52/53/53 | 56/51/56/58/55 |
+| Schematic | 60/56/60/60/60 | 59/58/59/60/58 | 59/55/58/58/46 | 56/59/58/58/54 |
+
+Of the 160 numbers 60 were 50 or more, now 104; 47 were under 40, now 10.
+
+**What held it up, and the mend.** Not the card but the page's own work: 8 to 17 ms a picture dragged, 17 to 51 turned. The bent letters of the arms' and powers' names were shaped anew by the browser at every new angle and size. While a map moves they are now laid as kept pictures; at rest they are written as before, to the pixel. Measured in the closing run with nothing else different: turned, 57 pictures a second with it and 44 without (Retina 55 and 41), the page's own work 4 to 13 ms against 12 to 31.
+
+**A quick card was taken for a slow one; mended after the run.** Whether the ground is drawn anew in every frame or moved as a kept picture goes by how long the card takes, and that was timed at the first drawings, when the card is asleep and still makes its program. On the Mac most designs so began their first movement with 24 blurred frames (0.4 s), and with one pixel to a point the Relief turned was a quarter as sharp in 149 frames of 151, for good. Now only drawings within a movement count, the best of the last six, and a card found slow is tried again, ever more seldom but without an end (`galaxy-map-pace.ts`). Without a card all is as it was.
+
+*Proved* by a test with made-up cards (asleep, busy, slow, none), and in the app with a browser that pretends to have a quick card that sleeps (`"pretend"` in the kit): the Relief was drawn anew in 0 of 81 frames dragged, 42 of 88 brought nearer and 79 of 91 turned, now in all. **Not measured on a real card** (one run before, one after); in that run the movements that were drawn in full size throughout went at 48 to 60 pictures a second, on the Retina screen at 41 to 60 (the Photograph aside).
+
+**Still short, with its cause.** *The Photograph* is the slowest, some 50 at its best and 17 to 44 in its first movements, with waits of a third of a second: once everything is made the page's own work is only 5 to 9 ms, and leaving any part of it out changes nothing, so it is the card, which draws the galaxy itself there as in 3D (told by what is left over, not looked into). *Luminous* brought nearer or turned is uneven, 35 to 58. *The date played* on a Retina screen: 32 to 55, with 6 to 19 ms of the page's own work a picture (new borders at every moment).
+
+## D3061 (30 December 2026): a power's panel, the Cast and the lists of changes on a galaxy's map (G3b)
+
+**Why.** A power's panel on a galaxy's map said "On [date]: no territory" and offered "Draw territory for ...", for a power that holds a hundred systems there.
+
+**What.** On a galaxy's map that part is now "On this map": how many star systems it holds at the date viewed, how many of them are taken from others, how many of its own are occupied, how many lean to it; what is drawn for it by hand and its treaty lines, each picked by a click; "Give star systems to ..." and "Paint ground for ...". Where it holds nothing yet, a button goes to the first date at which it does. On every other map the panel is as it was.
+
+**Found on the way, and mended.** The Cast on a map of space told every power's land in km² and greyed them all: it now greys those that hold nothing on that map at the date. A star system given and a lane changed were an empty line in the lists of changes: they now say what was given to whom.
+
+## D3060 (30 December 2026): ground, places kept clear and treaty lines are drawn by hand on a galaxy's 2D map (G3b)
+
+**Why.** Until now only a star system made ground. The brief: a brush and a shape for the chosen power, a place that is no one's, a line between two powers that their border follows; painting must feel direct.
+
+**What** (`ui/ground-hand.ts`, `GalaxyMapGround.tsx`). On the page History, a galaxy seen as its 2D map has three tools more: the **brush** (B) and the **shape** (G), which are the two that draw land on maps of lands, in their old places, and the **treaty line** (L). Above the map stands to whom it goes (a power, a new one, "Nobody: kept clear", with the brush also "Take away what was drawn"), how wide the brush is ([ and ] too) and from which date; Alt takes away. A shape and a line are set corner by corner and ended by Enter, a double click or the first corner; Backspace takes the last corner back. A treaty line is between the two powers it runs beside, or the two that are chosen.
+
+- *Direct*: what is drawn lies under the pointer at once, on a canvas of its own over the map, which is not drawn again for it, and stays there until the borders have followed.
+- *Picked, changed, deleted*: Select picks a star first, then what is drawn, then the power whose ground it is. Its panel tells whose it is, since when and until when; there it is given to another, ended on the date viewed or deleted. Corners are dragged, the dot between two makes a new one, one dragged onto the next goes.
+- *One step of Undo each.* A stroke that touches the one just drawn for the same power on the same date becomes a part of it.
+
+**Chosen.** Places kept clear and treaty lines are marked only with a tool in hand or when picked: otherwise the map shows what they do, not how they were drawn. Taking away works on what was drawn by hand; to cut into what a power has by its systems the place is kept clear.
+
+**Names.** With ground far from its systems a power's name went out there at the first stroke, since nothing is in its way on empty ground: it now stays by its systems unless there is less than half the room for it. And one that finds no room inside ground that lies in several pieces stands beside the largest piece; before, beside the box round them all, near none of them (the one thing that can look otherwise on a map of before).
+
+**Found by looking, and mended.** On a sharp screen, or with the view's setting "Fastest", the outline of what was picked was drawn at the wrong size and place. And the sheet for drawing by hand lay over every galaxy's map, empty: without a graphics card it cost each picture of a drag 3 ms (the Relief at 52,000 light-years: 30 pictures a second against 34). It is there only while something is on it. Both are held by the browser test now.
+
+**Falls short.** On the Relief a red or yellow power's ground painted over the sea is dark: the design multiplies its colour there, as it always did. Left, because a map with nothing drawn must stay the same; it can be settled with the designs' settings (G6).
+
+## D3059 (30 December 2026): a grid of sectors on a galaxy's 2D map, and borders that run along it (G3b)
+
+**Why.** The brief's fourth and fifth parts; the plan's panel C.
+
+**What** (`galaxy-map-sectors.ts`, `galaxy-map-grid.ts`, `GalaxyMapSectors.tsx`). A button "Sectors" beside "Borders"; the same in the galaxy's Looks. *Rings and wedges* (how wide a ring, 1 to 48 wedges, turned by how much), *squares* or *hexagons* (how large). At first the widest round number of which the galaxy has five: 10,000 light-years on the Milky Way. Every sector has a code: on rings a letter from the middle outwards and a number from the right round to the left (C07), on the others a letter from the left and a number from above (F4).
+
+**Each design draws it in its own hand**, in place of its own rings and lines of bearing (the Command table's codes become the grid's): glowing lines with points where they meet (Luminous), fine ink (Atlas), broken lines with crosses (Photograph), ivory cut into the ground (Relief), ink with small rings and red codes (Antique chart), light with crosses (Command table), broad pale bands (Route diagram), dots (Schematic). A code stands where nothing else does, in a sector's middle first, else elsewhere in it, or not at all. The Atlas's frame then loses its own letters. With no grid set every design is as it was, to the byte.
+
+**Borders by sectors**, a switch of the map: a sector is the ground of whoever holds most of the systems in it, nobody's where none is held or two hold as many. The borders run along the edges with the gap, what is occupied, disputed or leaning, the fronts and the zones as ever. The brush gives and takes whole sectors, a shape those whose middle lies in it; they keep the grid they were given on, so that another one laid later leaves them. A treaty line changes nothing there, and its options say so.
+
+**Kept** with the map's look, only when one is set. No new format number.
+
+## D3058 (30 December 2026): what is drawn by hand on a galaxy's 2D map, kept by its date, and what the borders make of it (G3b)
+
+**Kept** (`galaxy-map-hand.ts`) as a dated change of its own kind, as who holds a system is: there from the map's date on, or by the event that is being recorded, until it is ended; one step of Undo; told in the lists of changes; copied with its map, gone with its power. **No new format number.** A project of before the step opens the same: its map in all eight designs, whole and at 52,000 light-years across, is the same to the byte. Held by a test on a project that version made (`test/galaxy-map-before.test.ts`): its borders and every word of all eight designs, at three dates.
+
+**What the borders make of it** (`galaxy-map-laid.ts`, beside the page, after the star maps' engine):
+
+- *A power's ground* is its own as it was drawn, whatever systems lie in it or none; what others have by their systems keeps off it by the gap. A power that has nothing else is a power of the map, with its name, colour and place in the key.
+- *Kept clear*: no border reaches in, and those there are stop at its edge. What is drawn later lies over what was drawn before.
+- *A treaty line*: the border of the two is the line. From each of its ends the border goes the shortest way back to where it was, and the land between goes to the power on that side, whoever's systems lie there; what was occupied there is that power's own then. A neutral zone runs along it.
+- All of it moves with the date as borders do (D3056).
+
+**Not by the engine's own areas and lines**, as the brief had thought. Tried on two powers side by side: its line only stops how far a power reaches, so a border that lies elsewhere stays there; its area for a power without a system does not appear, and it keeps no gap round it. On star maps all that stays as it is.
+
+**Tried and mended.** Between two powers whose systems stand evenly the border can run exactly through the middles of the cells it is made on: a treaty line then did nothing. Held by a test now.
+
+## D3057 (29 December 2026): what looking at all eight showed, and G2's two small faults (G3a)
+
+**Names.**
+
+- A power's, a system's and a ring's name keep off a front and a closed border wherever they can stand elsewhere; also so that none runs between two letters of a word (on the Relief one stood between the C and the H of a power's name).
+- "Neutral zone" stood in the middle of its zone, under a lane or on systems. It now looks for the straightest stretch with neither, stands still on the galaxy, and glides while borders move.
+- *G2's fault*: on the Route diagram a lane could cut a letter in the smallest ground. The name is written smaller there, down to 8.4 pixels, before it is crossed.
+
+**Keys.** The samples of the Relief and the Command table show their stripes as the map does.
+
+**Speed without a graphics card** (1,916 x 1,118; pictures a second).
+
+- *G2's fault*, the Relief close in without the whole galaxy having been seen: turned 12 before, 25 to 34 now at 52,000 light-years across; 19 and 33 to 48 at 15,000 (the computer it is measured on is itself faster and slower from hour to hour). Once the map has rested, what lies round the view is kept too, a quarter as sharp. *Tried and mended*: drawn right after every movement of the borders, it halved the speed of the next one close in; it now waits until they have been still for two and a half seconds.
+- The Schematic had become slower than in G2, because the card laid its grounds. Plain borders are flat shapes again, as they were: 58 to 59 dragged. With standings on it 54 dragged, 23 brought nearer, 21 turned.
+
+**A map with none of it set, beside G2's**, pixel by pixel, whole and at 52,000 light-years across: Atlas, Relief, Antique chart, Route diagram and Schematic are the same to the pixel; Luminous too in one and the same project (between two projects made alike, only the order in which touching powers are laid differs); the Photograph (compared whole only) but for 21 of 2.1 million pixels, by one step of 255. The Command table's fine hatching lies some pixels elsewhere, knowingly: brought nearer, its lines used to jump by half their distance when more came in; now those there stay and others come between them.
+
+**Left as the star maps' engine has it.** Where a neighbour's reach is doubled, a system hard pressed may stand in the gap between the two borders. A power three times as strong moves its border by a few pixels only, where reaches overlap (the hint says so).
+
+**The pictures** (`docs/research/galaxy-map-2d/`): `g3a-eight-whole.jpg`, `g3a-eight-close.jpg`, each design at full size `g3a-full-*.jpg`, `g3a-controls.jpg`, `g3a-moving.jpg`, `g3a-studio.jpg`, `g3a-panels.jpg` (where each thing is set).
+
+## D3056 (29 December 2026): the borders move with the date (G3a)
+
+**Why.** The brief's fifth part: when the date is played or dragged a border flows from where it was to where it will be, and at rest it is exactly that date's.
+
+**What** (`galaxy-map-motion.ts`). When the date is another and its borders are too, the map goes there in nine tenths of a second (a third of that where the next change waits already). Every border leaves its old line at once and reaches the new one everywhere at the same time. Ground won apart from the rest (an outpost, a new power) swells from its own middle and those round it give way; ground lost shrinks so. Occupied, disputed and leaning stretches roll in from the power they are with; a neutral zone opens from the border between its two sides; a front runs where the borders are now. A power's name goes along letter by letter; where it would have to turn over, it goes out and comes in, as every other name does. Names, capitals and the key are those of the borders seen.
+
+**At once**, without a movement: what the user changes at a date (a system given, a control dragged, a relationship), another map, the first sight of one, and everywhere where the computer is set to show less movement.
+
+**How.** Both states are made beside the page as ever; each tells how far inside its border a place lies. What is between them is a mean of the two: so two grounds never lie on each other and the gap between them stays, at every moment, and at both ends the border is that of the date to the point (tests). At rest the picture is the same to the byte as that of a project opened at that date (browser test). The star maps let a change begin some days before its date and arrive on it; here a date at rest shows its own borders, as the brief asks, so the way there runs by the clock. A film of the 2D map (G6) can ask for the same moments by the date (`stateAt`).
+
+**Speed without a graphics card** (1,916 x 1,118; pictures a second, `kit/look.mjs` with `move` and `speed`), the whole galaxy and 52,000 light-years across; with a card it could not be measured here.
+
+| | on their way, whole | close in | date played, whole | close in |
+|---|---|---|---|---|
+| Atlas | 27 to 32 | 15 to 17 | 13 to 19 | 7 to 10 |
+| Luminous, Photograph | 24 to 27 | 14 to 18 | 13 to 20 | 6 to 11 |
+| Relief, Command, Schematic | 24 to 31 | 15 to 18 | 14 to 20 | 5 to 10 |
+| Route diagram | 30 to 34 | 19 | 18 to 22 | 8 to 11 |
+| Antique chart | 19 to 20 | 12 | 12 to 15 | 6 to 7 |
+
+(Measured twice, when it was built and at the end of the step; the computer is itself faster and slower from hour to hour. The Photograph once.) It was 6 and 1 at first. What helped: the galaxy and all that stands still are kept, and only the boxes in which something looks otherwise are drawn again (the same to the pixel as a whole drawing, all eight designs); where a power lays nothing, or the same all round, one look at its cells in place of eight; the 3D galaxy's making waits.
+
+**Not done**: drawing the next moment ahead while the last is shown.
+
+## D3055 (29 December 2026): what is between two powers, drawn where their grounds meet (G3a)
+
+**Why.** The brief's third part: a front, allies, a neutral zone, a closed or an open border.
+
+**What.** War and alliance were there (the relationships, D72). Added to them, where they are kept and set (a power's panel, "Relationships"): **a neutral zone, a closed border, an open border**, begun and ended by a date or an event as a war is. They go for any two countries; only a galaxy's 2D map draws them, and their hints say so. Kept in the same rows, so an older version reads the project and shows the bare word (neutral, closed, open). No new format number.
+
+**On the map** (`galaxy-map-parts.ts`, made beside the page with the borders):
+
+- *At war*: a front between what each of the two **holds**: round an occupied stretch, not along the border it was taken over. Of a war, a zone, a closed and an open border the first is drawn.
+- *Allied*: one line round them and the gap between them; their border between them is drawn weak. All that are allied with each other are one; an ally's ally is not.
+- *A neutral zone*: a strip as wide as one system reaches (set for the whole map or for two powers under "Borders", where a zone is), taken from both sides alike, as on the star maps: a system close to the border may stand in it. Its name stands in it where it has room.
+- *A closed border*: bars or ticks across; *an open one*: the two grounds' borders are weak towards each other.
+
+**Tried and mended.** Fronts first ran on past the corner of a ground, where the gap widens: they end where it begins to.
+
+## D3054 (29 December 2026): a system can be occupied, disputed or in a sphere of influence (G3a)
+
+**Why.** The brief's second part. "Held" alone cannot tell of a war.
+
+**What.** The Star systems tool and a system's panel have "As" beside the power: Held, Occupied, Disputed, Sphere of influence. *Occupied*: the power holds it now and it stays its owner's. *Disputed*: the power claims it, its holder stays. *Sphere of influence*: it leans to the power, whoever holds it or nobody. A stretch is given in one step; those of it that cannot be so are left (a free system has no owner to be occupied from), and where none can the software says why.
+
+**Kept** on what holdings are kept on, dated and undone as they are, with one word more in the same record (`owner`, `rival` or `sphere`; `space/system-standing.ts`). A map without it reads as before; an older version reads the holder and passes over the word. **No new format number.** `entity` is always who holds the system now: so the 3D and the Picture show an occupied system as its occupier's, as the brief asks. A power that is deleted takes its claims with it; what it occupied goes back to its owner.
+
+**On the map** an occupied stretch stays in its owner's ground and border, marked with the occupier's colour, its systems' dots in it too; the numbers of a key count who holds now. A sphere among free systems is the ground the power would have more if they were its own.
+
+**All eight designs draw each in their own hand.** One sense runs through them, so that what was learnt on one is read on the next: thin lines are an occupied stretch, broad stripes in both colours a disputed one, dots with a broken outline a sphere. Colours, weights, edges and what a zone is filled with are each design's own, and so is every line between two powers: a front is a glowing line with sparks (Luminous), teeth (Atlas), a white-edged line with diamonds (Photograph), a line of trenches (Relief), red strokes with crossed swords (Antique chart), chevrons on an alarm line (Command table), a zigzag (Route diagram), large teeth (Schematic). Written as one small paint per design for the graphics card (`GroundPaint.parts`) and one hand for its lines (`MapDesign.between`, `galaxy-map-lines.ts`). All of it stands still on the galaxy, and more of it comes in between as it is brought nearer. The keys of the five designs that have one name what is on the map and only that, each with a sample drawn as the map draws it.
+
+## D3053 (29 December 2026): the borders of a galaxy's 2D map are shaped by the user (G3a)
+
+**Why.** The brief's first part: the star maps let one shape a border, the galaxy's map did not.
+
+**What** (`galaxy-map-settings.ts`, `GalaxyMapBorders.tsx`). A button "Borders" beside the design's, once a power holds a system; the same in the galaxy's Looks, and a power's own in its panel while the 2D map is seen. For the whole map: reach, roundness, bridging, the gap, the smallest island and hole. For one power: these and its strength, and its gap to each neighbour. (Strength is offered for a power alone: the same for all changes nothing.) What a power does not set is the map's. Lengths are shown in light-years and kept in reaches of a system, so they fit a galaxy of any size. Each drag is one step of Undo; one press puts back what was set.
+
+**Kept** with the map's look, only what was set. With nothing set the borders are those of G2 number for number, held by a test that asks the engine what G2 asked. No new format number.
+
+**How.** The star maps' engine has all but the last two, and is asked for them. Islands and holes: the grounds are made, their pieces measured, and made again without the systems of the small ones. A power's largest piece is never an island (tried first without that rule: a power of small pieces vanished). While a control is held, the engine's coarser pass follows the hand (some 50 to 100 ms beside the page, 0.3 s at the shortest reach); let go, the fine borders come (0.15 to 0.6 s; 1.2 s at the shortest reach).
+
+## D3052 (29 December 2026): G1's faults mended, and what looking at eight designs showed (G2)
+
+**Mended from G1.**
+
+- *Luminous's border beside a very bright middle* keeps the power's colour (`g2-glow.jpg`): its glow lies over what is beneath as far as it is strong, and no longer adds up to white. Elsewhere it is as it was.
+- *The Photograph without a graphics card*: 7 to 9 pictures a second before, 57 to 60 now (D3051). Two very large pictures had been laid down anew at every step.
+- *The whole galaxy in the home view*: it was there already, with all that is held (looked at in all eight designs on the Milky Way, in the five new ones on the two Studio galaxies too). The cut in `g1-full-*.jpg` was made by the script that took the picture.
+- *Luminous close in* is as soft as it was (its layers have 42 light-years a cell).
+
+**Found by looking, mended.**
+
+- *A lane through a power's name.* In the Route diagram, where the lanes are thick and lie over the names, a name goes where none of its letters is cut: between two of its words, its words wider apart, a small step aside, or a little smaller. In the smallest ground a letter may still be cut.
+- *Great names under a sheet's boxes.* Close in the letters of a power's or an arm's name ran on under the title and the read-outs, half seen through them, and were cut by the frame. Now each letter pales within 9 pixels of a box or the frame and is gone before either cuts it (the Atlas too).
+- *A star between two words of a name* read as one of its letters ("Westerlund+1"): it is not drawn at that nearness; the pointer still finds it. (Tried first: the name goes elsewhere. Where it is crowded it then had no place at all.)
+- *Letters were measured before their fonts had come*, so names stood a little off until the next change: they are laid out again once the fonts are there.
+- *Distances on the rings* are written in another ink where they lie on another ground (the Relief's sea).
+- *With the whole galaxy in sight* the Relief's ranges are steeper and the Antique chart's arms have more ink than close in: they were fainter than their sketches.
+
+**Checked.** Node tests for the lanes and names, for the letters by a sheet's boxes and for the stars between words; the rest by eye. The map's browser test walks all eight designs, whole and near.
+
+## D3051 (29 December 2026): the ground of a galaxy's 2D map is kept as a picture while the map is moved (G2)
+
+**Why.** Without a graphics card a map drawn anew at every step moved at 7 to 32 pictures a second, and each new design would have had the same fault.
+
+**What** (`galaxy-map-plate.ts`, used by `galaxy-map-view.ts`), for every design that asks the card. Where a frame would take longer than 13 ms, the ground (galaxy and powers) is kept as a picture: dragging shifts it and draws only the strips that come in sight; the wheel and a turn stretch it, with the whole galaxy's picture round it. All that stands on the map (rings, lanes, signs, names, sheet) is drawn sharp in every frame. 0.15 to 0.6 seconds after the last move the ground is drawn anew. Until then nothing is made beside it: small pictures of the project's other galaxies, or the galaxy itself, wait as they do in 3D (a render goes on). **A card fast enough for all of it draws all of it in every frame, as before.**
+
+**Measured here, without a graphics card**, 1,916 x 1,118, the Milky Way with five powers and four lanes, pictures a second while dragged:
+
+| Design | Whole, before | now | 52,000 light-years across, before | now |
+|---|---|---|---|---|
+| Luminous | 17 | 44 | 19 | 39 |
+| Atlas | 27 | 49 | 19 | 45 |
+| Photograph | 9 | 57 | 7 | 60 |
+| Relief | 27 | 59 | 12 | 38 |
+| Antique chart | 17 | 33 | 15 | 29 |
+| Command table | 23 | 46 | 21 | 39 |
+| Route diagram | 32 | 49 | 23 | 53 |
+| Schematic (asks nothing of the card) | 52 | 57 | 57 | 60 |
+
+With the wheel 31 to 58 (before 6 to 50). Turned 15 to 53: about as before, the Photograph four times as fast. While other galaxies' small pictures were in the making 31 to 60 dragged (`kit/look.mjs`; before they waited the Relief went at 8 to 30). In the first seconds after the map opens it is slower (Luminous 17, the Route diagram 28). **On a real graphics card: not measured.**
+
+**Learnt, for whoever goes on here.** A card's canvas that changes its measure makes its program anew without a card, 150 ms: so the strips are drawn in a canvas of one measure. Reading a canvas back (a test does it) moves it off the card for good and slows every later frame: a measure of speed must not read back. Smoothing reads one row beyond a strip's edge: strips are drawn a row larger, or hairlines show. Whatever else asks the card for work holds each strip up by 40 to 100 ms: all of it goes through one gate (`leaveCard`, `galaxy-volume.ts`). While the Photograph's own galaxy is being made its kept pictures serve alone.
+
+**Falls short.** What comes in sight is a little soft until the map rests. Turned close in before the whole galaxy was in sight once, there is no picture to go round the kept one: the Relief, the costliest, then goes at 11 pictures a second.
+
+## D3050 (29 December 2026): the galaxy map's designs are chosen by small pictures of this very galaxy (G2)
+
+**What** (`GalaxyMapDesigns.tsx`; `g2-picker.jpg`). The button on the map says "Design: Atlas"; under it stand the eight, four by two, each a true small drawing of this galaxy with its powers, capitals and lanes, by the code that draws the map. One click chooses, the panel stays open to try another, and the choice is one step of Undo. The same eight stand at the head of the galaxy's Looks, two abreast. No words but the names; each design's purpose shows when the pointer rests on it.
+
+**How.** A small picture is drawn as a map 520 pixels wide without names and made small, its lines as thin as they are on the map. Each is drawn once for a galaxy, its powers and lanes, and again only when one of these changes.
+
+## D3049 (29 December 2026): the galaxy's 2D map as a *Schematic* (G2)
+
+**What** (`galaxy-map-schematic.ts`, `galaxy-map-flat.ts`). A diagram on a dark ground, all of flat shapes with clean edges: the disc as rings, the arms as ribbons with their names in them, the bar and the middle, the powers laid over them see-through.
+
+**The shapes come from what the galaxy is built from**, not off a picture: each arm along its own line, as wide as it is great, narrowing where the disc ends; the bar and the middle where their own light is the greater. A galaxy without arms is drawn by six lines of equal light. So it is there at once, needs no graphics card, and is crisp at any nearness.
+
+**Falls short.** A galaxy's small spurs are left out where they would only blur an arm.
+
+## D3048 (29 December 2026): the galaxy's 2D map as a *Route diagram* (G2)
+
+**What** (`galaxy-map-route.ts`). A transit map: the lanes are thick lines in strong colours on white paper, their stops white rings, their ends larger and named in bold, with a key; galaxy and powers lie pale beneath.
+
+**Chosen.** Lanes have no names in a project, so a line is what goes on end to end: it ends at a power's first system and where nothing goes on, and the key calls it by its two ends ("Ephn – Jorx, 12 stops"). Colours go by the order the lanes were made in: a new lane leaves the others' colours alone. Names and routes with stops of the user's own: G4.
+
+## D3047 (29 December 2026): the galaxy's 2D map as a *Command table* (G2)
+
+**What** (`galaxy-map-command.ts`). A lit display in a dark room: glowing lines of equal star density, hatched powers, amber lanes, sectors with codes.
+
+**Chosen.** Sectors are rings (the widest round number the galaxy has five of) by twelve wedges, lettered from the middle outwards and numbered round. Nearer in each is cut in four, and its parts carry one figure more: C07, C07-3, C07-31. They are a grid only; sectors of the user's own are G3's. **Its read-outs are all true**: the date, the number of systems, powers and lanes, how much is in sight, the sector in the middle, how many systems each power holds. Nothing is there for show.
+
+## D3046 (29 December 2026): the galaxy's 2D map as an *Antique chart* (G2)
+
+**What** (`galaxy-map-antique.ts`). Parchment; the stars engraved as fine dots, denser where they stand denser; the powers in watercolour, stronger along a broken border; a ring of degrees, a rose, a title in old letters.
+
+**Chosen.** Every dot has its place in the galaxy: it moves with the map and stays when one comes nearer, and others come in between. Paper, stains and rose belong to the sheet and lie still.
+
+**Falls short.** The sketch's arms are a little darker still at the bar's ends.
+
+## D3045 (29 December 2026): the galaxy's 2D map as a *Relief*; a new design is a file of its own (G2)
+
+**What** (`galaxy-map-relief.ts`). A map of a land: how dense the stars are is how high it lies. The arms are its ranges, the disc its lowlands, the dust its valleys, the old middle a high massif, the emptiness round it a sea that deepens outwards. The light falls from the upper left however the map is turned. Close in fine lines of equal height come out.
+
+**Chosen.** The young stars' clumps are held back and the arms smoothed along their own direction: the first try had rows of round hills where a range should be. Very thin outskirts are raised a little, so that the land goes as far as the galaxy does.
+
+**A new design** is a file of its own that says (`galaxy-map-design.ts`) how the card draws the ground (with steps worked out once for a galaxy), how rings, lanes, signs and names stand over it, what lies still beneath or over it (paper, glass), and what it draws on the galaxy itself (degrees, sectors). `galaxy-map-designs.ts` is the list.
+
+**Looked at, all five** (D3045 to D3049), the app's full size: `g2-eight.jpg`, all eight side by side; `g2-beside-1.jpg`, `-2`, each beside its sketch; `g2-closer-1.jpg`, `-2`, at 52,000 and 15,000 light-years across; `g2-studio-1.jpg`, `-2`, a barred spiral and a round galaxy without arms, made in the Studio; `g2-full-*.jpg`, the five whole maps. By eye each is at least as good as its sketch but for the Antique chart's ink (above); names are clear of one another in all; every design reads at all three nearnesses.
+
+## D3044 (29 December 2026): what stands on a galaxy's 2D map: rings, lanes, signs, the Atlas's sheet (G1)
+
+**What** (`galaxy-map-draw.ts`, `galaxy-map-sheet.ts`).
+
+- *Lanes*: one smooth curve through the systems they go on through; a lane alone is bowed a little. (In the sketches they were jagged.) A lane coming into being grows from its first system, as in 3D.
+- *Capitals*: the system a power has held longest at the map's date; held alike long, the one given first. Nothing is stored for it. A capital of the user's own choice belongs to G3.
+- *Rings* finer the closer in (1, 2 or 5 times a power of ten, some 100 pixels apart or more), lines of bearing in the Atlas and the Photograph.
+- *The Atlas's sheet*: a frame with letters and numbers, a title, a key (it leaves out dust, or a golden middle, where a galaxy has none), a scale. The title stands top right and the key above the app's own line, for the app's buttons have the other corners. A name that the frame or a box would cut is left out.
+- *The Timeline page's small map*: thinner lines, capitals and lanes, of the powers' names those that have room and can be read (none under 8.5 pixels), no other systems: they were dust there.
+- *A sharp screen* shows the same map, finer: every line is measured in the design's own pixels, not the screen's.
+- *Wars' fronts* are not drawn on Map yet (G3).
+
+**Checked.** Tests of the lanes, capitals, rings and the sheet's cuts; the app's rooms walked through with Map chosen (History, Timeline, Looks, Plan, a saved view, the map's own find).
+
+## D3043 (29 December 2026): names on a galaxy's 2D map that never lie on one another (G1)
+
+**Why.** In the sketches names collided here and there; the brief asks for none.
+
+**What** (`galaxy-map-names.ts`). For each nearness (six steps to a doubling) and turn all names are laid out once for the whole map and stand still while it is moved. The order says who gives way: capitals, the powers' names, the arms', the rings' distances, places, systems on a lane, held systems, the rest. The Sun (or an invented galaxy's home) is always named. A power's name is bent as the galaxy is, along the deepest stretch of its ground, as large as the ground allows, and goes round its capital and the capital's name; where it has no room it stands beside its ground. Close in it is said again every so far. A system gets the best of eight places about its sign, or no name yet: the nearer, the more.
+
+**Measured** (633 systems, five powers, four lanes): 11 to 24 ms for a layout; when only moved, nothing. Not one name on another in the tests: at four nearnesses and turns, and in each design with every capital at twelve places of its ground.
+
+**Found by looking, mended.** A power's name over its capital and the capital's name; a system named whose sign lay under a letter; a lane through a ring's distance; the Pleiades named and not the Sun beside them. **Speed**: laid out four times as fast as at first (a step of the wheel close in took 100 ms).
+
+## D3042 (29 December 2026): true borders on a galaxy's 2D map, by the star maps' engine (G1)
+
+**What** (`galaxy-map-borders.ts`). `generateBorders` as it is, nothing changed in the star maps' files: a galaxy's systems are given to it in units of a quarter of what one reaches, and its shapes are scaled back. So a galaxy of any size asks of it what a star map does. A held system reaches as far as in the 3D's realms (2,205 light-years in the Milky Way). Closed and smooth, a gap between neighbours, no specks; a pocket with a system in it that nobody holds stays open, one without is filled.
+
+**Speed.** 330 to 550 ms for 535 held systems: so made beside the page, one state at a time and the newest asked for next; those before are seen meanwhile. 16 states are kept, by who holds what.
+
+**Tried, not kept.** Less round and less joined shapes at the same reach: knobbly, and full of holes between a power's own systems.
+
+## D3041 (29 December 2026): a galaxy map has a third view, *Map*: the galaxy itself drawn as a map, in three designs (G1)
+
+**Why.** The user, 29 December: "more of just a 2d real 'map' like kind of view to it, instead of directly looking at a 3d object ... But most importantly: is how the actual galaxy would look"; "Build all eight". The brief: `docs/research/galaxy-map-2d/BRIEF_G1.md`.
+
+**What.**
+
+- ***Map* under View**, beside 3D and Picture: the same powers, systems, lanes and dates; Select, Star systems and Lanes work on it. Its own place and nearness; a saved view brings both back. For galaxies of the new look only, and only while working: Presentation, posters and pictures sent out still show the 3D or the Picture (G6).
+- **Three designs** (`galaxy-map-designs.ts`), one table where a new one is one more entry: *Luminous* (the first seen), *Atlas*, *Photograph*. The one chosen is kept with the map's look, one step of Undo; a map without one is saved as it always was (no new number of the project's format).
+- **The galaxy's layers behind one door** (`galaxy-map-source.ts`): old starlight, young starlight, dust, glowing gas, 3,072 cells a side. The default Milky Way's come with the software (0.84 MB); any other galaxy's are taken from the finished galaxy the 3D shows, a draft's before, and kept on the computer. `kit/README.md` says how to make the shipped ones again; a test fails when that is due.
+- **The ground** (`galaxy-map-ground.ts`) is drawn by the graphics card with smooth curves through the cells, every line worked out where it is seen: sharp at any nearness and in any size. Without WebGL: plain grounds on the galaxy's painted picture, in the Atlas on bare paper.
+
+**Measured.** Layers made by the app beside the study's own: mean difference 0, at most 1 of 255. A Studio galaxy's are there after 95 to 110 s here, without a graphics card. 3D and Picture are as before to the byte (seven views, against the build before the step).
+
+**Speed, all here, without a graphics card**, 1,916 x 1,118, five powers, dragged: Luminous 23 to 26 frames a second, Atlas 19 to 22, Photograph 6 (the 3D lies beneath it); with the wheel 17 to 25, 11 to 18, 8 to 12; sharp again 0.2 to 0.6 s after the hand rests, in one go that takes 0.3 to 1.3 s. The page's own work is 2 to 6 ms a frame. **On a real card: not measured**; reckoned from what a pixel reads, a few ms a frame.
+
+**Looked at in the app at full size** (`g1-*.jpg`): `g1-designs.jpg`, each design beside its sketch; `g1-closer.jpg`, the sketches' three nearnesses beside the app's; `g1-studio.jpg`, a barred spiral and a round galaxy without arms, made in the Studio; `g1-full-*.jpg`, the three whole maps at the screen's own size. By eye each is better than its sketch: lanes smooth, names clear of one another, dust crisp where the sketches were blurred.
+
+**Found and mended on the way: finished galaxies were never kept on some computers.** Two parts of the software opened the same store in the browser, each making only its own place in it. Where the picture of a galaxy of an older look had been painted first, the finished new ones had no place: every map made its galaxy anew each time it was opened. One opener now (`galaxy-store.ts`), which also mends a store already there.
+
+**Found by looking, mended.** Round galaxies had an empty map (their stars stand in a body laid only for photographs); the map stood nearly still when dragged without a card (its speed was learnt from an empty first picture); on the Timeline page's small map names and signs far too large; without WebGL a photograph without its galaxy.
+
+**Falls short.** Close in (15,000 light-years across) Luminous is soft: its layers have 42 light-years a cell; there a star map takes over. A border beside a very bright middle glows nearly white. A saved view's small picture shows its place in the galaxy from straight above, not its design. Without a graphics card a Studio galaxy's first map is a draft for one to two minutes, and Photograph is coarse for long: the first finished picture came after three and a half minutes here (other work beside it), one of another place after about one.
+
+## D3040 (29 December 2026): 2D galaxy maps are planned: a third view of the same galaxy map, eight designs sketched
+
+**Why.** The user, 29 December: "Ok now it's time for us to work on 2d galaxy maps ... more of just a 2d real 'map' like kind of view to it, instead of directly looking at a 3d object. So first, lets plan this out, how it will work, how borders and everything like that would work on this and routes. Check out the star maps one ... But most importantly: is how the actual galaxy would look. Come up with several different possible designs."
+
+**What.** A plan and sketches only; nothing is built. `docs/research/galaxy-map-2d/PLAN.md`, four sheets beside it, the scripts in `trial/`.
+
+- **A view, not a new kind of map**: *Map* beside 3D and Picture under View; the same powers, held systems, lanes and dates (D438).
+- **Not the star maps' screen made huge**: it ends at 200 light-years by its geometry (a piece of a sphere, 1,000 light-years a unit) and hangs on star rows; a galaxy's systems are made from settings and numbered. Borrowed instead: the star maps' border engine (one pure routine, no star limit, only its limits in light-years), their moving borders, their idea that a template is a different drawing. What their files need (a scale) is asked through the control room.
+- **Eight designs of the galaxy itself**, each drawn from the galaxy's own layers (star density, dust, young stars, glowing clouds, the arms' lines): Photograph (today's flat chart), Luminous, Atlas, Relief, Antique chart, Command table, Route diagram, Schematic.
+- **Borders**: by reach as on star maps, by whole sectors, by brush and drawn areas; the star maps' standings; through time.
+- **Routes**: many stops, kinds, names, dates, laid through the systems on the way so that they run along the arms.
+- **Steps** G1 to G6 in the plan.
+
+**Read from the code** (two readings, 29 December): the facts above; View on a galaxy offers 3D and Picture only, the flat chart lies three steps down in Looks, and pictures sent out follow that setting, not View (a fault of today). **Measured** by a made-up run of the border engine, not in the app: 2,000 systems 0.6 s, 5,000 systems 1.6 s, uncached.
+
+**Tried in the sketches, weak.** A dial "following the arms" (reach farther in dense space): it changes little, because the systems already lie along the arms. Close in, under some 10,000 light-years across, the galaxy's layers have no finer detail: there a star map takes over by a link.
+
+**The sketches** are by hand-written scripts from the app's own Milky Way (its picture from above, its arm lines, names and 600 systems); the powers and lanes are invented examples. They are not the app's drawing.
+
+**Waits for the user**: which designs to build, and which two first (recommended: Luminous and Atlas).
+
 ## D3039 (28 December 2026): no hard white flecks in thick dust: a gap seen aslant closes, the more, the more dust lies on the way
 
 **Why.** Seen while judging the moving view on GitHub's Mac (the user's wish of 28 December: the look above all, D3034): in the *finished* picture hard-edged white flecks, dotted white lines and squiggles stood in thick dust, seen from 10 to 50 degrees over the disc; plainest at 28, as a new map opens. So before step 9 too.

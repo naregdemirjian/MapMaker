@@ -7,9 +7,11 @@ import { createRoot } from 'react-dom/client';
 import { moveableWindows } from './window-drag.ts';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow, MILKY_WAY_FACE } from '../space/galaxy-pictures.ts';
+import { mapMoves } from '../space/galaxy-map-view.ts';
 import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf, faceShot } from '../space/galaxy-volume.ts';
 import { runGalaxyCardTest } from '../space/galaxy-card-test.ts';
 import { galaxyLens, type Look6On, newMilkyWay, setLook6 } from '../space/galaxy6-view-on.ts';
+import { layersMade } from '../space/galaxy-map-source.ts';
 import { DEFAULT_GALAXY, galaxyModel, galaxyCached, type GalaxySettings } from '../space/galaxy.ts';
 import { DEFAULT_APPEARANCE, appearanceOf } from '../space/galaxy-look.ts';
 import { makeSpaceView, spaceCamera } from '../space/space-view.ts';
@@ -114,11 +116,15 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   /** (D3011) Look 6 of the galaxies on or off, for the tests ('tiny': small galaxies, made in seconds); the map drawn again. */
   setLook6(v: Look6On, quick?: number) { setLook6(v, quick); store.set({}); },
   look6State() { return galaxyVolume()?.look6State ?? null; },
+  /** (D3041) The layers of a galaxy's 2D map out of the finished galaxy (none given: the default Milky Way's), for the tests and for the pictures that come with the software (docs/research/galaxy-map-2d/kit/layers.mjs). */
+  galaxyMapLayers(g: GalaxySettings = { ...DEFAULT_GALAXY, ...newMilkyWay() }) { return layersMade(g); },
   /** (D502) The long jobs under way and the notes they left, for the tests. */
   jobs() { const j = jobsNow(); return { running: j.running.map((x) => ({ kind: x.kind, key: x.key, name: x.name, share: x.share, step: x.step ?? null })), notes: j.notes.map((n) => ({ kind: n.kind, text: n.text, how: n.how })), question: j.question?.text ?? null }; },
   resetJobs,
   /** The Galaxy Studio's draft for the tests (D491): 'quick', 'low' (the 3D at low detail, as on a graphics card) or null (by the card). */
   setDesignDraft,
+  /** (D3056) Whether the borders of a galaxy's 2D map are on their way from one date to another. */
+  mapMoves() { return { ...mapMoves }; },
   galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false, finalBusy: v.finalBusy } : null; },
   /**
    * A galaxy drawn at once by the graphics card (its `still`, as exports draw it) in a view, `w` by `h`, with the default

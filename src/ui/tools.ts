@@ -29,6 +29,7 @@ export const TOOLS: ToolInfo[] = [
   { id: 'disaster', key: 'D', group: 'land', name: 'Disasters', hint: 'Strikes, quakes, eruptions, floods, fires, impacts, droughts: choose one, then click the map.' },
   { id: 'field', key: 'F', group: 'land', name: 'Conditions', hint: 'Place fire, smoke, floods, radiation or heatmaps that rise and fade by themselves.' },
   { id: 'lanes', key: 'N', group: 'space', name: 'Lanes', hint: 'Click two stars for a lane between them: a route, jump lane or supply line.' },
+  { id: 'treaty', key: 'L', group: 'space', name: 'Treaty line', hint: 'On a galaxy\'s 2D map: a line between two powers that their border follows.' },
   { id: 'draw-pen', key: 'P', group: 'design', name: 'Pen', hint: 'Draw lines and shapes on the chosen country\'s design; Select moves their points.' },
   { id: 'shape', key: 'U', group: 'design', name: 'Shapes', hint: 'Drag for a rectangle or ellipse on the chosen country\'s design.' },
   { id: 'draw-brush', key: 'B', group: 'design', name: 'Brush', hint: 'Paint a smoothed stroke by hand on the chosen country\'s design.' },
@@ -55,6 +56,14 @@ export const solarMap = (w: World | null | undefined, spaceId: string): boolean 
 
 /** The tools that work on a space map (D110); the others draw on the surface of a world. */
 export const SPACE_TOOLS: string[] = ['select', 'systems', 'lanes'];
+/** (D3060) The tools that draw on a galaxy seen as its 2D map, beside those (the store says which map is seen so); what the first two do there. */
+export const HAND_TOOLS: string[] = ['lasso', 'polygon', 'treaty'];
+export const drawnOn = { galaxy: (_spaceId: string): boolean => false };
+const HAND_SAID: Partial<Record<Tool, string>> = { lasso: 'Paint ground for a power, whatever systems lie in it, or keep a place clear of all.', polygon: 'Ground set corner by corner, whatever systems lie in it.' };
+/** The keys of these there, for the line at the foot of the window (null: not on such a map). */
+export const handKeysOf = (id: string, spaceId: string): string | null => (!drawnOn.galaxy(spaceId) ? null : id === 'lasso' ? 'Alt: take away · [ and ]: narrower, wider · 1–9: who gets it · 0: nobody · I: whose ground is under the pointer.' : id === 'polygon' || id === 'treaty' ? 'Enter: finish · Backspace: the last one back · Esc: give it up.' : null);
+/** A tool in the words of the map it is in hand on, where that is a galaxy's 2D map. */
+export const handSaid = (t: ToolInfo, spaceId: string): ToolInfo => (HAND_SAID[t.id] && drawnOn.galaxy(spaceId) ? { ...t, hint: HAND_SAID[t.id]! } : t);
 
 /** The tools of the ground (D235): Map Studio's. Select is in every studio that draws; the rest are History's. */
 export const GROUND_TOOLS: string[] = ['sculpt', 'build'];
@@ -92,7 +101,7 @@ export function toolsFor(w: World, spaceId: string, page: ToolPage = 'history'):
     // (D538, history-42) Today's Earth regions only where the map is the Earth: not on invented planets, the ancient
     // Earth, flat maps or city maps.
     && (t.id !== 'regions' || (sp?.kind !== 'plane' && !['planet', 'sim', 'paleo'].includes(terrainSourceOf(sp) ?? '')))
-    && (!space || SPACE_TOOLS.includes(t.id)) && ((t.id !== 'systems' && t.id !== 'lanes') || space));
+    && (!space || SPACE_TOOLS.includes(t.id) || (HAND_TOOLS.includes(t.id) && drawnOn.galaxy(spaceId))) && ((t.id !== 'systems' && t.id !== 'lanes' && t.id !== 'treaty') || space)).map((t) => handSaid(t, spaceId));
 }
 
 /** The tool a plain key takes in hand on a map in a page, if it has one for it there. */

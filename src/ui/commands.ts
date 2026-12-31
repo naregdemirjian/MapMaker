@@ -212,7 +212,7 @@ export const COMMANDS: Command[] = [
   // (planets-81) A key for each of a planet map's views: a look at the globe and back is one key each.
   ...VIEW_NAMES.map(([id, name]): Command => ({
     // (D530, mapstudio-21) Map, Terrain and Globe by Ctrl+1, 2, 3; (D548) 1, 2, 3 in the View button's order too.
-    id: `view-${id}`, name, ...(VIEW_KEYS[id] ? { shortcut: VIEW_KEYS[id] } : {}), visible: (s) => s.viewsNow().some((v) => v.id === id), enabled: (s) => s.viewsNow().some((v) => v.id === id && !v.disabled),
+    id: `view-${id}`, name, ...(id === 'map' ? { nameNow: (s: AppStore) => (isSpaceMap(space(s)) ? 'Map' : name) } : {}), ...(VIEW_KEYS[id] ? { shortcut: VIEW_KEYS[id] } : {}), visible: (s) => s.viewsNow().some((v) => v.id === id), enabled: (s) => s.viewsNow().some((v) => v.id === id && !v.disabled),
     checked: (s) => s.viewNow() === id, run: (s) => s.chooseView(id),
     why: (s) => s.viewsNow().find((v) => v.id === id)?.disabled,
     keyNow: (s) => { const i = s.viewsNow().findIndex((v) => v.id === id); return i >= 0 && i < 9 ? String(i + 1) : undefined; },
@@ -281,7 +281,7 @@ export const COMMANDS: Command[] = [
   // (Map Studio, D4034) The lights of a planet's cities, found by the words one would look for.
   { id: 'city-lights', name: 'City lights at night, on the globe…', visible: (s) => canLight(space(s)), enabled: (s) => canLight(space(s)), why: () => 'Open the map of a planet of your own first', run: () => openCityLights() },
   { id: 'space-look', name: 'How it looks…', visible: (s) => isSpaceMap(space(s)), run: (s) => s.set({ dialog: 'sky-look' }) },
-  { id: 'galaxy-render', name: 'Photo-like picture…', visible: (s) => spaceSettingsOf(space(s))?.catalogue === 'galaxy', enabled: (s) => s.pageNow() === 'map' && !s.galaxyPicture(), run: () => window.dispatchEvent(new Event('mapmaker:render-panel')) },
+  { id: 'galaxy-render', name: 'Photo-like picture…', visible: (s) => spaceSettingsOf(space(s))?.catalogue === 'galaxy', enabled: (s) => s.pageNow() === 'map' && !s.galaxyPicture() && !s.galaxyMap(), why: (s) => (s.galaxyMap() ? 'It is taken of the galaxy in 3D: choose View, 3D first' : undefined), run: () => window.dispatchEvent(new Event('mapmaker:render-panel')) },
   { id: 'statistics', name: 'Statistics…', enabled: (s) => world(s) && !!space(s) && space(s)!.kind !== 'plane' && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('statistics', 'statistics') },
   // History
   { id: 'new-event', name: 'New event…', shortcut: 'Ctrl+E', enabled: world, run: dialog('new-event') },

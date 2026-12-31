@@ -26,6 +26,8 @@ import { StatusMark } from '../status.tsx';
 import { compare, type Instant } from '../../core-time/index.ts';
 import { featureColor, type FeatureKind } from '../../render-engine/feature-style.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
+import { isSpaceMap } from '../../world-model/world-settings.ts';
+import { holdersAt } from '../../space/system-standing.ts';
 
 /** Which country each city stands in at the date viewed: worked out once per state of the project and date. */
 let cityMemo: { key: string; map: Map<string, string> } | null = null;
@@ -229,14 +231,14 @@ export const EntityRows = memo(function EntityRows({ section, filter, land, span
   const flat = (): OutlinerItem[] => (section === 'countries' ? lists.political : section === 'characters' ? lists.characters : lists.others).filter((e) => named(e) && (!only || only.has(e.id))).map((e) => ({ kind: 'entity', e, depth: 0, cities: 0 }));
   let items = filter.trim() || only ? flat() : lists.items[section];
   // (D519, scale-7) Countries holding no land on the date viewed are dimmed (as areas not there); (scale-3) one called otherwise at
-  // that date has that name after its own, in grey. (D675) People and cities not on the map then are dimmed too, and by date after the others.
+  // that date has that name after its own, in grey. (D3061) On a map of space, those that hold nothing there. (D675) People and cities not on the map then are dimmed too, and by date after the others.
   const there = section !== 'countries' && s.engine ? new Set(s.engine.charactersAt(s.spaceId, s.time).map((c) => c.entity)) : null;
   if (there && byDate && !filter.trim() && !items.some((it) => it.kind === 'group')) items = [...items.filter((it) => it.kind === 'entity' && there.has(it.e.id)), ...items.filter((it) => it.kind === 'entity' && !there.has(it.e.id))];
   const order = useRef<string[]>([]);
   order.current = items.filter((it): it is Extract<OutlinerItem, { kind: 'entity' }> => it.kind === 'entity').map((it) => it.e.id);
   if (only && !items.length) return <div className="muted pad" data-testid="list-none-in-view">None in view.</div>;
   if (filter.trim() && !items.length) return <div className="muted list-none" data-testid="list-nothing">Nothing called “{filter.trim()}”.</div>;
-  const row = rowsWith(land, s.time, span), held = !land && section === 'countries' && s.engine && s.layerId && w.get('layer', s.layerId)?.kind === 'partition' ? new Set([...s.engine.partitionState(s.spaceId, s.layerId, s.time).values()].map((x) => x.value)) : null;
+  const row = rowsWith(land, s.time, span), held = section === 'countries' && s.engine && isSpaceMap(w.get('map_space', s.spaceId)) ? holdersAt(s.engine, s.spaceId, s.time) : !land && section === 'countries' && s.engine && s.layerId && w.get('layer', s.layerId)?.kind === 'partition' ? new Set([...s.engine.partitionState(s.spaceId, s.layerId, s.time).values()].map((x) => x.value)) : null;
   return <>{items.map((it) => {
     if (it.kind === 'group') {
       const folded = s.collapsed.includes(`grp:${it.g.id}`);

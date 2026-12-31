@@ -68,7 +68,7 @@ export function touchedBy(diffs: readonly RowDiff[], get: Get): StepWork {
         else if (it?.op === 'annex') { touch('entity', it.from, '~'); touch('entity', it.to, '~'); }
         else if (it?.op === 'shape') { touch('feature', it.feature, '~'); }
         else if (it?.op === 'relate') { const x = row<RelationRow>('relation', String(it.relation)); touch('entity', x?.a, '~'); touch('entity', x?.b, '~'); }
-        else touch('entity', it?.entity, '~');
+        else for (const id of [it?.entity, it?.owner, it?.rival, it?.sphere]) touch('entity', id, '~');
         break;
       }
       case 'entity': touch('entity', id, how); works.add(only(d, 'style', 'color') ? 'l' : 'p'); break;

@@ -39,6 +39,8 @@ import { TakesPartGroup } from '../components/TakesPart.tsx';
 import { TypeDot, TypeSelect } from '../components/EventTypes.tsx';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { StarPanel } from '../components/Stars.tsx';
+import { PowerMapBorders } from '../components/GalaxyMapBorders.tsx';
+import { GroundPanel, PowerOnGalaxy } from '../components/GalaxyMapGround.tsx';
 import { OwnBodiesGroup } from '../components/OwnSystem.tsx';
 import { ownSystemOn } from '../../domain/own-system.ts';
 import { RiverPanel, StrokePanel } from '../components/RiverPanel.tsx';
@@ -311,6 +313,7 @@ export function Inspector() {
       {sel?.kind === 'layer' && <LayerPanel id={sel.id} />}
       {sel?.kind === 'change' && <ChangePanel id={sel.id} />}
       {sel?.kind === 'star' && <StarPanel id={sel.id} />}
+      {sel?.kind === 'ground' && <GroundPanel key={sel.id} id={sel.id} spaceId={sel.spaceId} />}
       {sel?.kind === 'river' && <RiverPanel id={sel.id} spaceId={sel.spaceId} />}
       {sel?.kind === 'stroke' && <StrokePanel id={sel.id} spaceId={sel.spaceId} />}
       {sel?.kind === 'group' && <GroupPanel id={sel.id} />}
@@ -729,6 +732,7 @@ function EntityPanel({ id }: { id: string }) {
   const focusKey = useFocusRequest(s.focusName);
   if (!e) return null;
   const political = e.type_id === 'polity' || e.type_id === 'faction', placeLike = e.type_id === 'character' || e.type_id === 'settlement';
+  const here = w.get('map_space', s.spaceId), onGalaxy = !!here && isSpaceMap(here) && spaceSettingsOf(here)?.catalogue === 'galaxy';
   // (Read from the map's own state where its land over time is not read, or not yet.)
   const line = land?.lines.get(id), radius = w.get('map_space', s.spaceId)?.radius_m ?? 6371000;
   let area = 0;
@@ -768,7 +772,9 @@ function EntityPanel({ id }: { id: string }) {
           for countries and factions: a planet, a moon or a habitat has none. */}
       {/* (D520, timeline-82) On the Timeline page: first the events it takes part in; its map parts folded. */}
       {onTimeline && itsEvents}
-      {political && <PropGroup id={onTimeline ? 'entity:territory-folded' : 'entity:territory'} title="Territory" folded={onTimeline}>
+      {/* (D3061) On a galaxy's map, what it holds there: the part on land is of the maps of lands. */}
+      {political && onGalaxy && <PowerOnGalaxy id={id} folded={onTimeline} />}
+      {political && !onGalaxy && <PropGroup id={onTimeline ? 'entity:territory-folded' : 'entity:territory'} title="Territory" folded={onTimeline}>
       <div className="stat" data-testid="entity-area" title={area >= 1e7 ? `${Math.round(area / 1e6).toLocaleString('en')} km²` : undefined}>On {fmt(s.time)}: {area ? aboutKm2(area / 1e6) : 'no territory'}</div>
       {!area && <HeldLand id={id} line={line} />}
       {/* (D547, properties-33) No land on the date viewed: the way to its time. */}
@@ -811,6 +817,7 @@ function EntityPanel({ id }: { id: string }) {
       <OwnText self={id} title={e.name} value={notes} onChange={setNotes} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} placeholder="Add a note…" testId="entity-notes" />
       <PicturesSection holder={{ kind: 'entity', id }} />
       </PropGroup>
+      {political && <PowerMapBorders id={id} />}
       {e.type_id !== 'body' && <PropGroup id="entity:relations" title="Relationships"><RelationsSection id={id} /></PropGroup>}
       {e.type_id !== 'body' && <PropGroup id="entity:names" title="Names over time"><NamesSection id={id} /></PropGroup>}
       {political && w.all('sequence').length > 0 && <PropGroup id="entity:shots" title="Shots it is seen in" folded><ShotLines list={shotsSeeing(id)} /></PropGroup>}

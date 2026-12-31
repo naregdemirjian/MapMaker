@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { store } from './store.ts';
 import { landAt, readLand, type LandLedger, type LandLine } from '../domain/land-ledger.ts';
 import { addMs, compare, type Instant } from '../core-time/index.ts';
+import { isSpaceMap } from '../world-model/world-settings.ts';
 
 /** (Milliseconds at a time.) */
 const SLICE = 5;
@@ -16,7 +17,7 @@ const listeners = new Set<() => void>();
 /** The layer of countries viewed and the state of its history, or null where there is none (a map of space, no map). */
 function asked(): { where: string; key: string; layer: string } | null {
   const w = store.world, e = store.engine, layer = store.layerId, l = layer ? w?.get('layer', layer) : undefined;
-  if (!w || !e || !l || l.kind !== 'partition' || l.space_id !== store.spaceId || !w.arrangements.has(store.spaceId)) return null;
+  if (!w || !e || !l || l.kind !== 'partition' || l.space_id !== store.spaceId || !w.arrangements.has(store.spaceId) || isSpaceMap(w.get('map_space', store.spaceId))) return null;
   const where = `${w.serial}|${e.branch}|${store.spaceId}|${layer}`;
   return { where, layer, key: `${where}|${e.revision}|${w.arrangement(store.spaceId).revision}` };
 }

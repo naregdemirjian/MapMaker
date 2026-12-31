@@ -18,6 +18,15 @@ import type { GalaxySettings } from '../../space/galaxy.ts';
 import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
 import { appearanceOf, currentRender, galaxyShapeKey } from '../../space/galaxy-look.ts';
 import { draws6, galaxyLens, renderLens } from '../../space/galaxy6-view-on.ts';
+import { designOf } from '../../space/galaxy-map-designs.ts';
+import { ringsOf, type MapLane } from '../../space/galaxy-map-draw.ts';
+import { wantMapLayers } from '../../space/galaxy-map-source.ts';
+import { drawsMaps, GalaxyMapView, moreOf } from '../../space/galaxy-map-view.ts';
+import { GalaxyMapBorders } from './GalaxyMapBorders.tsx';
+import { GalaxyMapDesigns } from './GalaxyMapDesigns.tsx';
+import { GroundOver } from './GalaxyMapGround.tsx';
+import { GalaxyMapSectors } from './GalaxyMapSectors.tsx';
+import * as byHand from '../ground-hand.ts';
 import { pictureView, panPicture, zoomPicture, turnPicture, pictureCamera, isPictureCamera, pictureFit, toPicture } from '../../space/galaxy-picture-view.ts';
 import { faceLater } from '../studio-drafts.ts';
 import { galaxyRenderJob, onGalaxyRender, renderGalaxy, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST, renderPace, renderUnits } from '../galaxy-render-job.ts';
@@ -34,7 +43,9 @@ import { finishLook } from '../../presentation/looks.ts';
 import { currentShot, frameRect } from './MapView.tsx';
 import { PreviewExtras } from './Presentation.tsx';
 import { placementMode } from './Characters.tsx';
+import { giveSystems } from './SystemStandings.tsx';
 import { holdingsAt, lanesFor, warsAmong } from '../../space/realms.ts';
+import { standsAt } from '../../space/system-standing.ts';
 import { DEFAULT_SKY } from '../../space/sky-look.ts';
 import { OwnBar, ownMenuItems } from './OwnSystem.tsx';
 import { dragWay, draggedAlong, draggedOut, type BodyDrag, type DragWay } from '../own-drag.ts';
@@ -77,9 +88,11 @@ function countWords(stars: Array<{ kind?: string }>): string {
 }
 
 /** What a galaxy map shows (D116), for the note on the map. */
-function galaxyNote(g: NonNullable<ReturnType<typeof spaceSettingsOf>>['galaxy'] & object, cat: { stars: Array<{ minor?: boolean }> }, ring: string): string {
+const GRID_SAYS = { rings: (size: string) => `sectors in rings of ${size}`, squares: (size: string) => `sectors of ${size}`, hexes: (size: string) => `sectors ${size} wide` };
+const firstUp = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+function galaxyNote(g: NonNullable<ReturnType<typeof spaceSettingsOf>>['galaxy'] & object, cat: { stars: Array<{ minor?: boolean }> }, lines: string): string {
   const systems = cat.stars.filter((s) => s.minor).length;
-  return `${g.kind === 'milkyway' ? 'The Milky Way' : 'A galaxy of your own'} · ${systems.toLocaleString('en-GB')} star systems${g.kind === 'milkyway' ? ` and ${cat.stars.length - systems} places` : ''} · rings every ${ring}`;
+  return `${g.kind === 'milkyway' ? 'The Milky Way' : 'A galaxy of your own'} · ${systems.toLocaleString('en-GB')} star systems${g.kind === 'milkyway' ? ` and ${cat.stars.length - systems} places` : ''} · ${lines}`;
 }
 
 export function SpaceView() {
@@ -87,11 +100,13 @@ export function SpaceView() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderer = useRef(new SpaceRenderer());
+  // (D3041) What draws a galaxy seen as its 2D map.
+  const mapView = useRef(new GalaxyMapView());
   // (D666) The size of the map's box, and what it shows beyond the frame Work gives it (in Plan), as on every map.
   const size = useMapBox(wrapRef, 800, 600), plan = useSides().on;
   const [, force] = useState(0);
   // ((D671) `plan`, `press`: in Plan, the hand that writes and draws, and the right button pressed on a shot's picture.)
-  const drag = useRef<{ kind: 'none' } | { kind: 'plan' } | { kind: 'press'; at: [number, number] } | { kind: 'orbit' | 'pan' | 'dolly' | 'slide' | 'turn'; x: number; y: number; moved: number; start: Camera; menu?: boolean } | { kind: 'overlay'; id: string; x: number; y: number; from: { x: number; y: number } } | { kind: 'box'; x: number; y: number; cx: number; cy: number }
+  const drag = useRef<{ kind: 'none' } | { kind: 'plan' } | { kind: 'hand' } | { kind: 'press'; at: [number, number] } | { kind: 'orbit' | 'pan' | 'dolly' | 'slide' | 'turn'; x: number; y: number; moved: number; start: Camera; menu?: boolean } | { kind: 'overlay'; id: string; x: number; y: number; from: { x: number; y: number } } | { kind: 'box'; x: number; y: number; cx: number; cy: number }
     | { kind: 'body'; x: number; y: number; moved: number; from: BodyDrag; view: View3; way: DragWay | null; orbit: OwnOrbit | null }>({ kind: 'none' });
   // (space-38, D572) A planet or moon being dragged: the orbit it would have, shown at once and kept when let go; the
   // map's reach as it was when the drag began, and where the pointer is, for the note beside it.
@@ -158,8 +173,12 @@ export function SpaceView() {
   const rendering = !!job && job.spaceId === space?.id && !shot && !job.paused;
   const renderHeld = !!job && job.spaceId === space?.id && !shot && job.paused;
   const picture = render && (shot ? isPictureCamera(stored) : !!s.galaxyPicture()) ? render : null;
+  // (D3041) The 2D map, in the design kept with the map's look: flat, and drawn in place of the 3D.
+  const design = galaxy && !shot && !rendering && s.galaxyMap() ? designOf(look?.galaxyMap?.design) : null;
+  // (D3060) What a person draws on it by hand (ground-hand.ts): not in Plan, whose hand draws there, nor on the Timeline's small one.
+  const hands = !!design && !!cat && !plan && !presentation && !lookOnly;
   // (Side by side, D133: always flat.)
-  const chart = !picture && (!!look?.chart || !!scene.row);
+  const chart = !picture && (!!look?.chart || !!scene.row || !!design);
   // (The working view in three dimensions is always level, D215: a turn given to the chart is kept for the chart, not
   // carried into the stars seen in three dimensions. A shot's own Rotation still turns its picture. A picture's
   // camera on a map without its render: the start.)
@@ -181,16 +200,26 @@ export function SpaceView() {
     const st = best && cat?.byId.get(best.id);
     return st ? placeOf(st) : null;
   }
-  const volumeOk = !!galaxy && !picture && !!galaxyVolume();
+  const volumeOk = !!galaxy && !picture && (!design || !!design.own) && !!galaxyVolume();
+  // (D3041) While the 2D map is seen, what of its galaxy it is drawn from is made, and drawn as it comes.
+  const mapOf = design && galaxy ? `${galaxyShapeKey(galaxy)}|${design.own && volumeOk ? 'own' : ''}` : '';
+  useEffect(() => {
+    if (!mapOf || !galaxy) return; const draw = () => force((n) => n + 1), card = drawsMaps(draw), layers = wantMapLayers(galaxy, scene.radius, draw, mapOf.endsWith('own'));
+    return () => { card(); layers(); };
+  }, [mapOf]);
   // (D909) A poster of a galaxy, or another map's render, being made: this map's 3D view waits for it (the card is the
   // final picture's), its latest picture held; said at the foot of the map.
   const jobsNow = useJobs();
-  const finalElsewhere = !!galaxy && !rendering && !!galaxyVolume()?.finalBusy ? (jobsNow.running.some((j) => j.kind === 'poster') ? 'A poster is being drawn' : 'A render is being made') : null;
+  const finalElsewhere = !!galaxy && !rendering && (!design || !!design.own) && !!galaxyVolume()?.finalBusy ? (jobsNow.running.some((j) => j.kind === 'poster') ? 'A poster is being drawn' : 'A render is being made') : null;
   // Realms and lanes at the moment shown (in a shot, a star newly held grows into its realm).
   // (In a shot, history as the shot's timeline has it, D150.)
   const eng = s.engine && shot ? s.engineFor(shot.branch) : s.engine;
   const holdings = space && eng ? holdingsAt(s.world!, eng, space.id, time, shot ? (t0) => screenSecondsSince(shot, s.shotFrame, t0) : undefined) : undefined;
   const lanes = space && eng ? lanesFor(s.world!, eng, space.id, time) : undefined;
+  // (D3041: the 2D map draws nobody's in its design's own colour)
+  const mapLanes: MapLane[] = design && space && eng ? eng.lanesAt(space.id, time).map((l) => ({ a: l.a, b: l.b, colour: (l.entity && s.world!.get('entity', l.entity)?.color) || null, progress: l.progress })) : [];
+  // (D3054: what the 2D map tells beside "held", and between two powers; in 3D a system is its holder's)
+  const stands = design && space && eng && holdings ? standsAt(s.world!, eng, space.id, time, holdings) : null;
   const wars = s.world && eng ? warsAmong(s.world, eng, time) : undefined;
   // The Lanes tool: the first star clicked, waiting for the second.
   const [laneFrom, setLaneFrom] = useState<number | null>(null);
@@ -220,7 +249,14 @@ export function SpaceView() {
     ctx.setTransform(dpr, 0, 0, dpr, frame.x * dpr, frame.y * dpr);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, frame.w, frame.h); ctx.clip();
-    renderer.current.render(ctx, view, cat, {
+    // (D3041) The 2D map: its own drawing, the galaxy itself beneath it where its design shows it as it looks.
+    const map = design && galaxy && cat ? mapView.current : null;
+    const mapFrame = map && map.draw(ctx, view, {
+      galaxy: galaxy!, cat: cat!, reach: scene.realmReach ?? scene.radius / 50, more: moreOf(look, stands, scene.radius), when: lookOnly ? undefined : time.day + time.ms / 864e5, design: design!, selected: laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), few: lookOnly, free: bare || quiet ? undefined : { left: 32, right: 116 },
+      content: { radius: scene.radius, stars: cat!.stars, arms: scene.armNames ?? [], holdings: stands?.holdings ?? new Map(), stands: stands?.stands, named: stands?.named, hand: stands?.hand, sectors: look?.galaxyMap?.sectors, lanes: mapLanes, title: space?.name ?? '', date: fmt(time) },
+    }, volumeOk ? { sky: (look ?? DEFAULT_SKY).background, draw: () => { renderer.current.render(ctx, view, null, { grid: false, dropLines: false, transparent: false, live: true, names: 'none', look, volume: { galaxy: galaxy!, look: appearanceOf(galaxy!.appearance), first: () => firstSight(galaxy!) } }); return !renderer.current.lastVolume?.done; } } : undefined);
+    if (map) { const r = renderer.current; r.lastStars = map.painter.lastStars; r.lastNames = map.painter.lastNames; r.lastArms = []; if (!volumeOk) r.lastVolume = null; }
+    else renderer.current.render(ctx, view, cat, {
       transparent: !!shot?.transparent, grid: !scene.row && (shot ? shot.graticule : true), dropLines: scene.dropLines !== false, row: scene.row, live: true,
       names: shot && !shot.labels ? 'none' : lookOnly ? 'few' : 'auto', selected: shot ? null : laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), holdings, lanes,
       rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, armNames: scene.armNames, planets: scene.planets, atlas: scene.atlas && !shot && (s.tool === 'systems' || s.tool === 'lanes') ? { ...scene.atlas, pick: true } : scene.atlas,
@@ -232,15 +268,18 @@ export function SpaceView() {
       look, wars, seconds: shot ? s.shotFrame / shot.fps : undefined,
     });
     // (Not yet as smooth as it gets: drawn again next frame.)
-    const lv = renderer.current.lastVolume;
+    const lv = renderer.current.lastVolume, made = lv?.making ?? mapFrame?.making ?? undefined;
     // (D3029) The galaxy still being made after a second: said at the foot of the map, in steps of five in a hundred.
-    if (lv?.making === undefined) comingFrom.current = 0; else comingFrom.current ||= performance.now();
-    setComing(lv?.making === undefined || performance.now() - comingFrom.current < 1000 ? null : 5 * Math.floor(20 * lv.making));
+    if (made === undefined) comingFrom.current = 0; else comingFrom.current ||= performance.now();
+    setComing(made === undefined || performance.now() - comingFrom.current < 1000 ? null : 5 * Math.floor(20 * made));
     // ((D3011) `later`: nothing new for so long (ms), while a galaxy at rest is made: the page's own drawing would only slow that.)
     // ((D3030) And then only if there is something new, or the line at the foot is due.)
     const ask = (): void => { const due = coming === null && !!comingFrom.current && performance.now() - comingFrom.current >= 1000, ms = due ? 0 : galaxyVolume()?.waits() ?? 0; if (ms) laterAsked.current = window.setTimeout(ask, ms); else force((n) => n + 1); };
-    if (lv && !lv.done && lv.later) laterAsked.current = window.setTimeout(ask, lv.later);
+    // (D3056: borders on their way are drawn in every frame of the screen; while the date is played each has its own drawing already)
+    if (mapFrame?.later === 0) { if (!s.timePlaying) soon(); }
+    else if (lv && !lv.done && lv.later) laterAsked.current = window.setTimeout(ask, lv.later);
     else if (lv && !lv.done) soon();
+    else if (mapFrame && mapFrame.later !== null) laterAsked.current = window.setTimeout(() => force((n) => n + 1), mapFrame.later);
     // The box being drawn with the Star systems tool.
     const d = drag.current;
     if (d.kind === 'box') {
@@ -260,6 +299,7 @@ export function SpaceView() {
       ctx.lineWidth = 1;
       ctx.strokeRect(frame.x - 0.5, frame.y - 0.5, frame.w + 1, frame.h + 1);
     } else overlayRects = [];
+    if (hands && map) byHand.seen({ spaceId: s.spaceId, view, dpr, radius: scene.radius, reach: scene.realmReach ?? scene.radius / 50, hand: stands?.hand, sectors: look?.galaxyMap?.sectors, cat: cat!, grounds: map.last, light: !!design!.paper });
     planFrame(planDraws ? { pic: planPic, moves: shot ? 'still' : chart || picture ? undefined : 'turns' } : null, canvasRef);
     shown = { view, frame, stars: renderer.current.lastStars, names: renderer.current.lastNames, arms: renderer.current.lastArms, volume: renderer.current.lastVolume, picture: !!picture };
   });
@@ -327,8 +367,10 @@ export function SpaceView() {
     // (On a chart, D131, a drag moves the chart and a right-drag turns it; in three dimensions, a drag turns the view
     // round, a drag with the right button (or Shift, D215) moves it sideways, and a drag with the middle button
     // (D231) moves the camera forward, up, or back, down, through the stars.)
-    const other = e.button === 2 || e.shiftKey;
+    // ((D3060) With a tool of the hand's in hand, the right and the middle button, Shift and Space move the 2D map, as on the maps of countries.)
+    const drawn = hands ? byHand.pressed(e, p) : null, other = (e.button === 2 || e.shiftKey) && drawn !== 'move';
     if (e.button === 1) e.preventDefault();
+    if (drawn === 'ours') { drag.current = { kind: 'hand' }; return; }
     if (rendering) return;
     // (A galaxy's render, D434: a drag moves the picture and a right-drag turns it, as on a flat map.)
     if (picture) { drag.current = { kind: other ? 'turn' : 'slide', x: p[0], y: p[1], moved: 0, start: stored }; return; }
@@ -353,7 +395,7 @@ export function SpaceView() {
     const primaries = [...new Set(ids.map(primaryOf))];
     const all = [...new Set(primaries.flatMap(systemOf))];
     const label = primaries.length === 1 ? cat?.byId.get(primaries[0])?.name ?? 'a star' : `${primaries.length} star systems`;
-    store.execute((w) => cmd.holdStars(w, { spaceId: space.id, stars: all, entity: store.paintValue ?? '', mode: placementMode(), label }));
+    giveSystems(space.id, all, store.paintValue ?? '', label);
   };
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current, p = local(e);
@@ -369,6 +411,8 @@ export function SpaceView() {
       if (orbit) { d.orbit = orbit; setBodyDraft({ id: d.from.id, orbit, R: d.from.R, way: d.way, x: p[0], y: p[1] }); }
       return;
     }
+    // (D3060) What is drawn follows the pointer through every place it passed, on a canvas of its own: the map itself is not drawn again.
+    if (hands) { const cursor = byHand.moved((e.nativeEvent.getCoalescedEvents?.() ?? []).map(local).concat([p]), d.kind !== 'none'); e.currentTarget.style.cursor = cursor ?? 'grab'; if (d.kind === 'hand') return; }
     // ((space-38) The pointer says what can be dragged.)
     if (d.kind === 'none' && scene.own && !plan) e.currentTarget.style.cursor = draggableAt(p) !== null ? 'move' : 'grab';
     if (d.kind !== 'orbit' && d.kind !== 'pan' && d.kind !== 'dolly' && d.kind !== 'slide' && d.kind !== 'turn') return;
@@ -404,6 +448,7 @@ export function SpaceView() {
       giveStars(renderer.current.lastStars.filter((st) => st.x >= x0 && st.x <= x1 && st.y >= y0 && st.y <= y1).map((st) => st.id));
       return;
     }
+    if (d.kind === 'hand') { byHand.letGo(); return; }
     if (d.kind === 'body' && d.moved >= 4) {
       // (space-38, D572) Let go: the orbit kept as one step of Undo; the body chosen. A drag along changes only where it starts.
       setBodyDraft(null);
@@ -420,6 +465,8 @@ export function SpaceView() {
     // Star systems tool, it is given.
     const hit = renderer.current.starAt(p[0], p[1]);
     const star = hit === null ? null : primaryOf(hit);
+    // (D3060) A corner of a shape or a treaty line; with Select, where no star is, what is drawn by hand there or the power whose ground it is.
+    if (hands && e.button === 0 && (star === null || byHand.toolInHand()) && byHand.clicked(p)) return;
     // (D451) A right click on a solar system of the user's own: what can be done with the body there, or added.
     if (e.button === 2 && scene.own && space && !lookOnly) { if (star !== null) store.set({ selection: { kind: 'star', id: star } }); openMenu({ clientX: e.clientX, clientY: e.clientY, preventDefault: () => undefined }, ownMenuItems(space.id, star), star !== null ? cat?.byId.get(star)?.name : space.name); return; }
     // (input-15) A right-click that did not move, on any other map of space: what can be done with the star or body
@@ -454,7 +501,7 @@ export function SpaceView() {
   }
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {
     // A star double-clicked: the view turns around it. (In Plan a click writes.)
-    if (plan) return;
+    if (plan || (hands && byHand.clickedTwice())) return;
     const p = local(e);
     const star = renderer.current.starAt(p[0], p[1]);
     const st = star !== null ? cat?.byId.get(star) : null;
@@ -491,13 +538,14 @@ export function SpaceView() {
 
   // (space-9, space-29, space-81) The caption: in full in the ☰ and on hover (no seed: the map's number is in its
   // Properties); on the map only what helps at a glance, the date or the rings' spacing.
-  const ring = scene.rings?.[0]?.label ?? '';
+  // (D3059: with a grid of sectors, how large those are)
+  const grid = design ? look?.galaxyMap?.sectors : undefined, ring = design ? `${(grid?.size ?? ringsOf(design, view.scale, scene.radius)).toLocaleString('en-GB')} light-years` : scene.rings?.[0]?.label ?? '';
   const rowMoons = scene.row && settings?.row ? settings.row.moons !== 'none' : false;
-  const note0 = settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, ring) : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · rings every ${ring}` : scene.own ? `${cat?.stars.length ? `${countWords(cat.stars)} on ${fmt(time)}` : 'Nothing in it yet'} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}` : scene.unit === 'au' ? (scene.row ? `The Sun and the planets${rowMoons ? ' with their large moons' : ''} side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 light-years` : 'Loading the stars…';
+  const note0 = settings?.catalogue === 'galaxy' && settings.galaxy && cat ? galaxyNote(settings.galaxy, cat, grid ? GRID_SAYS[grid.kind](ring) : `rings every ${ring}`) : settings?.catalogue === 'invented' && cat ? `${cat.stars.length} invented stars within ${cat.radiusLy} light-years · rings every ${ring}` : scene.own ? `${cat?.stars.length ? `${countWords(cat.stars)} on ${fmt(time)}` : 'Nothing in it yet'} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}` : scene.unit === 'au' ? (scene.row ? `The Sun and the planets${rowMoons ? ' with their large moons' : ''} side by side on ${fmt(time)}` : `The Sun and the planets on ${fmt(time)} · ${settings?.scale === 'true' ? 'distances true to scale' : 'distances compressed'}`) : cat ? `${cat.stars.length} stars within ${cat.radiusLy} light-years${scene.planets ? ` · ${scene.planets.size} with known planets (dotted rings)` : ''} · rings every 10 light-years` : 'Loading the stars…';
   // (space-90, D542) On a flat chart the numbers by the names are said once, in the caption's note.
   const chartHeights = chart && !scene.row && scene.unit !== 'au' && (look ?? DEFAULT_SKY).heights !== 'none';
   const note = chartHeights ? `${note0} · ${(look ?? DEFAULT_SKY).heights === 'symbols' ? 'marks by the names: above the plane (filled) or below it' : 'numbers by the names: light-years above (+) or below (−) the plane'}` : note0;
-  const short = !cat ? note : scene.unit === 'au' ? (scene.own && !cat.stars.length ? 'Nothing in it yet' : fmt(time)) : ring ? `Rings every ${ring}` : note;
+  const short = !cat ? note : scene.unit === 'au' ? (scene.own && !cat.stars.length ? 'Nothing in it yet' : fmt(time)) : ring ? firstUp(grid ? GRID_SAYS[grid.kind](ring) : `rings every ${ring}`) : note;
   const noteLine = <div className="scalebar space-note" data-testid="space-note" data-seed={settings?.invented?.seed ?? settings?.galaxy?.seed ?? ''}>{note}</div>;
   const caption = <div className="scalebar space-note" title={note} data-testid="space-caption">{short}</div>;
   const zoom = <div className="hud-buttons">
@@ -531,11 +579,12 @@ export function SpaceView() {
   const finder = cat && !empty ? <StarFinder cat={cat} kind={scene.own ? 'own' : scene.unit === 'au' ? 'solar' : galaxy ? 'galaxy' : 'stars'} folded={!quiet} onPick={(st) => { store.set({ selection: { kind: 'star', id: st.id } }); store.setCamera(centredOn(st, true)); }} /> : null;
 
   return (
-    <div className="map-wrap" ref={wrapRef}>
+    <div className={design?.sheet && !lookOnly ? 'map-wrap on-sheet' : 'map-wrap'} ref={wrapRef}>
       <canvas ref={canvasRef} className="map-canvas" style={{ width: size.w, height: size.h, cursor: planDraws ? cursorNow() : 'grab' }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onDoubleClick={onDoubleClick} onContextMenu={(e) => e.preventDefault()} data-testid="map-canvas" data-space="stars"
         // (D618, views-100) A map from the Maps list dropped on a planet, moon, star or star system: linked as that one.
         onDragOver={(e) => { if (plan || presentation || lookOnly || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE)) return; e.preventDefault(); const p = local(e); e.dataTransfer.dropEffect = renderer.current.starAt(p[0], p[1]) !== null ? 'link' : 'none'; }}
-        onDrop={(e) => { const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || plan || presentation || lookOnly) return; e.preventDefault(); const p = local(e), hit = renderer.current.starAt(p[0], p[1]), st = hit !== null ? cat?.byId.get(hit) : undefined; if (st) linkDropped(id, { thing: { body: st.id, name: st.name }, name: st.name }); else store.toast('Drop the map on a planet, a moon or a star to link it there.', 'refusal'); }} onPointerLeave={() => { if (plan) handLeaves(); }} onPointerCancel={() => { if (plan) { drag.current = { kind: 'none' }; handStops(); } }} />
+        onDrop={(e) => { const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || plan || presentation || lookOnly) return; e.preventDefault(); const p = local(e), hit = renderer.current.starAt(p[0], p[1]), st = hit !== null ? cat?.byId.get(hit) : undefined; if (st) linkDropped(id, { thing: { body: st.id, name: st.name }, name: st.name }); else store.toast('Drop the map on a planet, a moon or a star to link it there.', 'refusal'); }} onPointerLeave={() => { if (plan) handLeaves(); else if (hands) byHand.gone(); }} onPointerCancel={() => { if (plan) { drag.current = { kind: 'none' }; handStops(); } else if (hands) { drag.current = { kind: 'none' }; byHand.gone(true); } }} />
+      {hands && <GroundOver w={size.w} h={size.h} />}
       {!lookOnly && <PlanOnMap pic={planPic} w={size.w} h={size.h} />}
       {(bare || (!lookOnly && calm.adds)) && <PlanGuide pic={planPic} w={size.w} h={size.h} />}
       {!bare && <QuietMenu>
@@ -553,7 +602,8 @@ export function SpaceView() {
       {bodyDraft && seen?.own && <BodyDragNote sys={seen.own} draft={bodyDraft} time={time} frame={frame} />}
       {/* (space-4) Not on the Timeline's small map: adding is Map Studio's and History's. */}
       {!bare && calm.adds && !calm.lookOnly && scene.own && space && <div className="on-map plan-away"><OwnBar spaceId={space.id} /></div>}
-      {!bare && !quiet && calm.remakes && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}>
+      {!bare && !quiet && calm.remakes && design && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}><GalaxyMapDesigns spaceId={space.id} /><GalaxyMapBorders spaceId={space.id} /><GalaxyMapSectors spaceId={space.id} /></div>}
+      {!bare && !quiet && calm.remakes && !design && galaxy && space && <div className="galaxy-bar plan-away" onPointerDown={(e) => e.stopPropagation()}>
         <GalaxyButtons spaceId={space.id} galaxy={galaxy} picture={!!picture} hasRender={!!render} rendering={rendering} job={job} canRender={!!galaxyVolume() && !finalElsewhere} open={renderPanel} setOpen={setRenderPanel}
             start={(scale, samples) => {
               setRenderPanel(false);

@@ -5,7 +5,7 @@ import { type Card6, doJobs, guessMakeCosts, type MakeJob, type MakeKind, type M
 import { freeLifted, type Lifted6, liftedOf, liftedRoom, liftJobs, metJobs, veilOf } from './galaxy6-lifted.ts';
 import { type Born6, type Fine6, hazeJobs, lightJob, makePrograms } from './galaxy6-make.ts';
 import { faintestYoung, farther } from './galaxy6-light.ts';
-import { Making6, type Staged6 } from './galaxy6-making.ts';
+import { type Made6, Making6, type Staged6 } from './galaxy6-making.ts';
 import { Near6, nearPrograms } from './galaxy6-near.ts';
 import { addedJob, aroundJobs, atUsual, deepIn, emptyJob, type Eye6, eyeValues, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
@@ -90,6 +90,8 @@ export class Ready6 {
   }
   /** (D3030) All it is, to be kept on this computer; null: it has not all its pieces (yet), or is but a soft picture's. */
   get all6(): Whole6 | null { const wide = this.near?.kept ?? null; return this.faint || !this.ground || (this.near && !wide) ? null : { made: this.making.made!, ground: this.ground, wide, meter: this.meter }; }
+  /** (D3041) Its maps, for the layers of its 2D map (galaxy-map-pack.ts). */
+  get made(): Made6 { return this.making.made!; }
   private set(): Sets6 { return { stars: new Stars6(this.card, this.h), at: null, deep: '' }; }
   get moving(): Sets6 { return (this.few ??= this.set()); }
   get resting(): Sets6 { return (this.all ??= this.set()); }

@@ -1557,6 +1557,24 @@ p.small { font-size: 11px; }
 .galaxy-render-panel label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .galaxy-render-panel select { flex: 1; max-width: 170px; }
 .galaxy-render-panel .row-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+/* (D3044) A galaxy's 2D map with a sheet's frame round it: what lies over the map stands inside that. */
+.map-wrap.on-sheet > :is(.quiet-menu, .space-find.folded, .galaxy-bar) { margin: 24px 0 0 24px; }
+.map-wrap.on-sheet > .map-hud { margin: 0 0 24px 24px; }
+.map-wrap.on-sheet > .hud-corner { margin: 0 24px 24px 0; }
+.map-wrap.on-sheet > .space-find.folded:not(:focus-within):not(.has-text) input { opacity: 1; background: var(--over); }
+/* (D3041) The designs of a galaxy's 2D map, each a small picture of it. */
+:is([data-testid=map-design], [data-testid=map-borders-open], [data-testid=map-sectors-open]) svg { margin-left: 4px; vertical-align: -2px; }
+.ground-over { position: absolute; left: 0; top: 0; pointer-events: none; }
+.ground-panel > label.inline { margin: 8px 12px 2px 0; }
+.map-borders label.check { justify-content: flex-start; margin: 8px 0 2px; }
+/* (D3053) How its borders are shaped. */
+.map-borders .slider-value { min-width: 60px; }
+.map-borders-panel { width: 340px; max-height: min(560px, calc(100vh - 190px)); overflow-y: auto; }
+.map-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+.map-design { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 4px; font-size: 12px; background: none; }
+.map-design canvas { display: block; width: 100%; aspect-ratio: 168 / 98; border-radius: 3px; }
+.map-design-panel { width: max-content; max-width: min(762px, calc(100vw - 80px)); }
+.map-design-panel .map-designs { grid-template-columns: repeat(auto-fill, 178px); width: 736px; max-width: 100%; }
 
 /* Number boxes that can be dragged up and down (D228). */
 input[type=number]:not(:focus):not(:disabled) { cursor: ns-resize; }

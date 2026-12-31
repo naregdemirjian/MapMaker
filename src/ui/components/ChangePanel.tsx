@@ -15,6 +15,7 @@ import { RoutineTick, MoveNotes } from './ArrivalChoice.tsx';
 import { givesLand } from '../../domain/border-switches.ts';
 import { fmt } from '../inputs.tsx';
 import { landWords } from '../land.ts';
+import { skyChange } from '../sky-changes.ts';
 import { Icon } from './Icon.tsx';
 
 type S = ReturnType<typeof useStore>;
@@ -97,6 +98,8 @@ export function describeEffect(s: S, f: EffectRow): string {
     const i = parseJSON<{ entity: string; lon?: number; lat?: number; off?: boolean }>(f.intent, { entity: '' });
     return i.off ? `${name(i.entity)} leaves the map` : `${name(i.entity)} is at ${Math.abs(i.lat ?? 0).toFixed(2)}°${(i.lat ?? 0) >= 0 ? 'N' : 'S'}, ${Math.abs(i.lon ?? 0).toFixed(2)}°${(i.lon ?? 0) >= 0 ? 'E' : 'W'}`;
   }
+  // (D3058) On a map of space: a star system, a lane, ground drawn by hand (the first two said nothing before).
+  const sky = skyChange(w, f, name); if (sky) return `${sky}${f.at_day !== null ? ` (at ${momentText(fromStore(f.at_day, f.at_ms ?? 0))})` : ''}`;
   // (D505, history-55) Summed up per country: a starting map's change gives land to dozens, once per parcel.
   // (D547, properties-44) In words: who gains how much and where; the layer named only when the map has several.
   const few = changeOwners(s, f, false).length <= 3;

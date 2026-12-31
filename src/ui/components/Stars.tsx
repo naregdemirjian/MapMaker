@@ -16,6 +16,7 @@ import { outlinerLists } from '../panels/CastRows.tsx';
 import { OwnBodyFacts } from './OwnSystem.tsx';
 import { Help } from './Help.tsx';
 import { Icon } from './Icon.tsx';
+import { giveSystems, StandingChoice, StandingOf, stepAt } from './SystemStandings.tsx';
 import { asRow } from '../rows.ts';
 
 /** (properties-95) A star's brightness against the Sun's, in words. */
@@ -48,7 +49,7 @@ export function StarPanel({ id }: { id: number }) {
   const g = galacticOf(st.x, st.y, st.z);
   const holderId = s.engine?.systemsAt(s.spaceId, s.time).get(id);
   const holder = holderId ? s.world!.get('entity', holderId) ?? null : null;
-  const steps = s.engine ? s.engine.systemSteps(s.spaceId, id) : [];
+  const steps = s.engine ? s.engine.systemSteps(s.spaceId, id) : [], now = stepAt(steps, s.time);
   const lanes = s.engine ? s.engine.lanesAt(s.spaceId, s.time).filter((l) => l.a === id || l.b === id) : [];
   return (
     <div className="panel" data-testid="star-panel">
@@ -86,11 +87,11 @@ export function StarPanel({ id }: { id: number }) {
         {system.map((x) => <div {...asRow} key={x.id} className={`row ${x.id === id ? 'sel' : ''}`} onClick={() => s.set({ selection: { kind: 'star', id: x.id } })}><span className="swatch" style={{ background: starColour(x.spect) }} />{x.name} <span className="muted">· {starKind(x.spect).toLowerCase()}</span></div>)}
       </PropGroup>}
       <PropGroup id="star:held" title="Held by">
-      <div data-testid="star-holder">{holder ? <><span className="swatch" style={{ background: holder.color }} />{s.engine!.nameAt(holder.id, s.time) ?? holder.name} <span className="muted">on {fmt(s.time)}</span></> : <span className="muted">Nobody on {fmt(s.time)}</span>}</div>
+      <div data-testid="star-holder">{holder ? <><span className="swatch" style={{ background: holder.color }} />{s.engine!.nameAt(holder.id, s.time) ?? holder.name} <span className="muted">on {fmt(s.time)}</span></> : <span className="muted">Nobody on {fmt(s.time)}</span>}{galaxy && now && <StandingOf step={now} />}</div>
       {steps.length > 0 && <div className="star-history">
         {steps.map((x) => { const e = x.entity ? s.world!.get('entity', x.entity) : null; const ev = s.world!.get('event', x.eventId); return (
           <div key={x.effectId} className="row" data-testid="star-step">
-            <span className="date">{x.t.day === -Infinity ? 'From the beginning' : fmt(x.t)}</span> {e ? <><span className="swatch" style={{ background: e.color }} />{e.name}</> : 'nobody'}{ev && !isBaseEvent(ev.id) ? <span className="muted"> · {ev.name}</span> : null}
+            <span className="date">{x.t.day === -Infinity ? 'From the beginning' : fmt(x.t)}</span> {e ? <><span className="swatch" style={{ background: e.color }} />{e.name}</> : 'nobody'}{galaxy && <StandingOf step={x} row />}{ev && !isBaseEvent(ev.id) ? <span className="muted"> · {ev.name}</span> : null}
             <span className="row-tools">
               {x.t.day !== -Infinity && <button className="small" onClick={() => s.setTime(x.t)}>Go to</button>}
               <button className="remove-x icon-only" title="Take this change back out" aria-label="Take this change back out" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, x.effectId))}><Icon name="close" size={12} /></button>
@@ -99,10 +100,11 @@ export function StarPanel({ id }: { id: number }) {
         ); })}
       </div>}
       {/* (space-51, D542) Given here, as the Star systems tool gives it: from the date viewed, its whole system. */}
+      <StandingChoice testId="star-as" row />
       <label className="inline" title={`From ${fmt(s.time)}${s.recordEventId ? ' (in the event being recorded)' : ''}; the ${solar ? 'Planets' : 'Star systems'} tool gives several at once`}>Give to…
-        <select value="" onChange={(e) => { const v = e.target.value; if (v === '') return; const all = solar ? [id] : systemOf(cat, id); s.execute((w) => cmd.holdStars(w, { spaceId: s.spaceId, stars: all, entity: v === '-' ? '' : v, mode: placementMode(), label: st.name })); }} data-testid="star-give">
+        <select value="" onChange={(e) => { const v = e.target.value; if (v === '') return; const all = solar ? [id] : systemOf(cat, id); giveSystems(s.spaceId, all, v === '-' ? '' : v, st.name); }} data-testid="star-give">
           <option value="">Choose…</option>
-          {holder && <option value="-" title="No longer held by anyone">Nobody</option>}
+          {(holder || now?.sphere) && <option value="-" title="No longer held by anyone">Nobody</option>}
           {outlinerLists(s).political.filter((o) => o.id !== holder?.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
       </label>

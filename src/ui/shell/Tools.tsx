@@ -29,8 +29,10 @@ import { SplitToolOptions } from '../components/SplitMerge.tsx';
 import { SmartBrushControls } from '../components/SmartBrush.tsx';
 import { RegionToolOptions } from '../components/Regions.tsx';
 import { ReachToolOptions } from '../components/Reach.tsx';
+import { givenWords, StandingChoice } from '../components/SystemStandings.tsx';
 import { RangeReset } from './Reset.tsx';
-import { TOOLS, toolsFor, stackOf, toolSaid, solarMap, type ToolInfo } from '../tools.ts';
+import { TOOLS, toolsFor, stackOf, toolSaid, solarMap, HAND_TOOLS, type ToolInfo } from '../tools.ts';
+import { GroundOptions } from '../components/GalaxyMapGround.tsx';
 import { ToolIcon } from './ToolIcon.tsx';
 import { fmt } from '../inputs.tsx';
 import { outlinerLists } from '../panels/CastRows.tsx';
@@ -236,7 +238,7 @@ export function ToolOptions() {
     const id = s.execute((wd) => cmd.createEntity(wd, { type_id: 'polity', name: name.trim() }));
     if (id) s.set({ paintValue: id });
   }); };
-  const tool = found && toolSaid(found, solar);
+  const tool = found && toolSaid(found, solar), byHand = HAND_TOOLS.includes(s.tool) && s.galaxyMap(); // (D3060: on a galaxy's 2D map)
   // (Words of explanation cut short to one line: the whole of them on hovering.)
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => { for (const el of bar.current?.querySelectorAll<HTMLElement>('.toolbar.sub > .muted') ?? []) { const t = el.textContent ?? ''; if (el.title !== t) el.title = t; } });
@@ -257,7 +259,7 @@ export function ToolOptions() {
       <span className="tool-name" data-testid="tool-name">{tool?.name}</span>
       {/* (D578, history-18) One short hint for every tool, here just above the map (the bottom line keeps the keys);
           not where the tool's own options already say how it is used. */}
-      {tool && !OWN_HINT.has(tool.id) && <span className="muted tool-hint" title={tool.hint} data-testid="tool-hint">{shortHint(tool)}</span>}
+      {tool && !OWN_HINT.has(tool.id) && !byHand && <span className="muted tool-hint" title={tool.hint} data-testid="tool-hint">{shortHint(tool)}</span>}
       {s.tool === 'systems' && isSpaceMap(w.get('map_space', s.spaceId)) && (
         <div className="toolbar sub" data-testid="systems-options">
           <label className="inline">Give to
@@ -267,7 +269,8 @@ export function ToolOptions() {
               <option value="__new">New country or faction…</option>
             </select>
           </label>
-          <span className="muted" data-testid="systems-hint">{solar ? 'Click a planet' : 'Click a star'}, or hold Ctrl and drag a box around several: {s.paintValue ? `held by ${w.get('entity', s.paintValue)?.name ?? '?'}` : 'held by nobody'} from {rec ? `"${rec.name}"` : fmt(s.time)}.</span>
+          <StandingChoice testId="systems-as" />
+          <span className="muted" data-testid="systems-hint">{solar ? 'Click a planet' : 'Click a star'}, or hold Ctrl and drag a box around several: {givenWords(s.spaceId, s.paintValue)} from {rec ? `"${rec.name}"` : fmt(s.time)}.</span>
         </div>
       )}
       {s.tool === 'lanes' && isSpaceMap(w.get('map_space', s.spaceId)) && (
@@ -282,7 +285,8 @@ export function ToolOptions() {
           <span className="muted" data-testid="lanes-hint">{solar ? 'Click a planet' : 'Click a star'}, then another: a lane between them from {rec ? `"${rec.name}"` : fmt(s.time)}.{rec && rec.end_day !== null && <Help text="Click two stars: a lane growing from the first to the second over the event" />}</span>
         </div>
       )}
-      {(s.tool === 'lasso' || s.tool === 'polygon' || s.tool === 'pen') && (
+      {byHand && <GroundOptions />}
+      {!byHand && (s.tool === 'lasso' || s.tool === 'polygon' || s.tool === 'pen') && (
         <div className="toolbar sub">
           <label className="inline">Give to
             {/* (D578, history-96, -33) The last few given land to first; "Nobody" at the end of the list. */}

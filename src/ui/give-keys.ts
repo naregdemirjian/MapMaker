@@ -3,6 +3,7 @@
 // pointer.
 import { store } from './store.ts';
 import { countryAtPage } from './components/MapView.tsx';
+import { powerUnder } from './ground-hand.ts';
 import { outlinerLists } from './panels/CastRows.tsx';
 
 /** The tools that give land to the one chosen in Give to. */
@@ -44,7 +45,7 @@ export function giveKey(e: KeyboardEvent, page: string): boolean {
     return !!id;
   }
   if ((e.key === 'i' || e.key === 'I') && pointer) {
-    const who = countryAtPage(pointer[0], pointer[1]);
+    const who = store.galaxyMap() ? powerUnder(pointer[0], pointer[1]) : countryAtPage(pointer[0], pointer[1]);
     if (who) give(who); else store.toast('No country under the pointer');
     return true;
   }
