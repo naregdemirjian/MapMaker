@@ -3,6 +3,134 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4043. Land from the real Earth, step 1: the marks and the times (31 December 2026)
+
+**Why.** The plan's pass marks are to be measured from step 1 on, the same way at every step (D4038, 6).
+
+**What.** One command (`docs/research/map-studio/land-by-example/kit/step1/marks.mts`, some two minutes) does two things:
+eight regions of the real Earth of different kinds are rebuilt by the app's own builder from pieces none of which comes
+from within 2,600 km, and measured beside the truth; and a planet's own land and its built land are measured beside the
+Earth. `joins.mts` lists the steepest joins, `where.mts` says which real place lies under any place of a planet.
+
+**The marks** (the final builder; the truth, and the same regions rebuilt; the plan's marks, p. 13):
+
+| Region | Coast, km | Islands | Slope, middle / steepest tenth | Pools, % | No way out, % |
+|---|---|---|---|---|---|
+| Alps | 28,550 → 22,810 | 53 → 25 | 3.3 / 17.7° → 3.4 / 12.5° | 0.11 → 0.06 | 6.7 → 4.1 |
+| Norway | 31,090 → 22,660 | 44 → 39 | 2.5 / 8.6 → 2.4 / 8.4 | 0.88 → 0.05 | 4.7 → 2.8 |
+| Zagros | 11,770 → 11,110 | 6 → 15 | 1.7 / 10.0 → 5.6 / 13.7 | 0.20 → 0 | 7.4 → 6.7 |
+| Philippines | 30,300 → 20,170 | 73 → 58 | 2.9 / 9.1 → 2.8 / 9.1 | 0.35 → 0.28 | 5.2 → 3.2 |
+| West Africa | 4,140 → 4,820 | 3 → 5 | 0.4 / 1.0 → 0.4 / 1.8 | 0 → 0 | 0.3 → 4.1 |
+| Rockies | 7,270 → 4,290 | 7 → 1 | 3.2 / 10.6 → 5.2 / 11.9 | 0 → 0 | 7.4 → 14.0 |
+| Amazon | 3,550 → 3,250 | 0 → 3 | 0.3 / 0.9 → 0.2 / 0.5 | 0.05 → 0.16 | 3.7 → 0.1 |
+| Andes | 6,150 → 7,460 | 2 → 1 | 3.1 / 15.1 → 7.0 / 22.9 | 0 → 0.53 | 3.8 → 4.9 |
+
+Together: coast 79 %, islands 78 % (the mark 90: **not reached**); steepness within a fifth in 4 of 8 (the middle) and 3 of 8 (the steepest
+tenth: **not reached**); pools 0.20 → 0.13 % (**reached**); valleys without a way out 4.9 → 5.0 % (as good as); as sharp as the Earth map
+(**reached**: the same tiles, the same cells); no visible join at five zooms: **not reached** (no walls, but smeared strips and straight shores).
+
+| Planets, whole | The Earth | 11 today | 11 built | 7 today | 7 built |
+|---|---|---|---|---|---|
+| land, % | 29.1 | 28.7 | 27.8 | 31.0 | 30.5 |
+| coast, km a million km² of land | 5,007 | 4,865 | 4,955 | 3,710 | 3,886 |
+| islands a million km² of land | 8.7 | 3.3 | 7.4 | 2.5 | 5.2 |
+| slope at 10 km, middle / steepest tenth | 0.17 / 1.12° | 0.18 / 1.05 | 0.12 / 0.85 | 0.17 / 0.70 | 0.12 / 0.62 |
+| slope at 2.5 km | 0.33 / 2.91° | 0.29 / 1.81 | 0.28 / 1.89 | 0.32 / 1.30 | 0.27 / 1.65 |
+| pools at 2.5 km, % | 0.15 | 0.05 | 0.07 | 0.03 | 0.19 |
+| no way out, % | 5.5 | 1.1 | 5.9 | 1.0 | 3.9 |
+
+The built land is gentler from afar than the Earth's and than the planets' own (0.12° against 0.17 and 0.18): the cause was not looked for; the
+reader (step 3) should choose by the kind of land.
+
+**The times** (4 cores, no graphics card, nothing tuned): making planet 11 itself 518 s; building its land 4 minutes once (the Earth's 7,918
+places described 14 s, 492 pieces chosen 200 s, the planet's relief laid 10 s), kept in the project (25 MB) and there again in 8 s; the
+map made by hand 126 s (152 pieces). A view until it stands still, first seen and seen again: z2 19 to 27 s and 16 to 21; z3.5 39 to 46 and
+36 to 40; z5 30 to 32 and 27; z7 13 to 31 and 12 to 24; z9 12 to 36 and 25. (The Earth map, with other work running: 1 to 4, 30 to 39, 21 to
+45, 17 to 39, 20 to 36.) Seen again is nearly as slow because the pieces are laid anew each time: keeping a laid view is the plain gain (step 8).
+
+**The sheet**: `docs/research/map-studio/land-by-example/pictures/step1/SHEET.pdf`, 42 numbered pictures; its last pages say every fault seen and
+the step that mends it, and which real place each picture comes from.
+
+### D4042. Land from the real Earth, step 1: how the pieces meet, and what is never shown (31 December 2026)
+
+**Why.** The first planet built in the app showed plain faults where pieces meet: a wall some 1,000 m high through a
+range, cuts running dead straight, and smooth curved shores where a cut ran between one piece's land and another's sea.
+Later ones showed the same valley twice, the Red Sea, and the Alaska Peninsula, upright.
+
+**What.**
+1. **Both sides come down to one height** (`src/planet/real-land/ease.ts`): on some 100 km to each side of a join the land of
+   both goes over into a height between theirs, nearer the lower. It is done with the factor each piece keeps for its land's
+   height, so no shore moves and every finer level is the same land.
+2. **Cuts bend**: ground by lot (spots 70 and 30 km wide) costs more or less to cut through, so a cut through alike land is
+   no straight line.
+3. **A shore made by a cut sinks**: there the two pieces go over into each other on some 70 km, and the shore comes to lie
+   where the real hills and valleys put it.
+4. **Out at sea a join fades over 100 km**, clear of land and islands (before: dark lines where a shelf ended).
+5. **No ground twice near itself**: a piece that, as cut, shows ground another shows already within 5,200 km is refused.
+   Before, neighbouring real places could show the same valley twice (3.5 % of planet 11's land, now 1.6 %, all of it from
+   pieces farther apart than that).
+6. **No hole**: where every candidate is refused, the place is searched again without the refused real places. (For one build
+   an island of planet 7 had stayed a bare diamond of the planet's own land.)
+7. **Two lists of known shapes** (`famous.ts`): 97 great ones never come; 89 lesser ones, known to who knows maps, only in a
+   mirror or turned by more than 60°. One list of 186 that never come was tried first: it forbids the most ragged coasts there
+   are, and the rebuilt test coasts fell from 81 to 66 % of the truth's length; with two lists 79 %.
+8. **The Caspian's floor** close in is kept from the shipped Earth where a tile has only its surface, as the Earth map does (D355).
+
+**Measured** (planet 11, land's steepness in m a km on the joins, 20 to 40 km beside them, 60 km and more off): before 6.8, 7.0,
+7.4; now 6.2, 6.8, 7.2. No wall found; the steepest joins look like a range's front. 9.3 % of the shore lies within 25 km of a join.
+
+**Tried and not kept.** For the middling islands (900 km; their shore is made by cuts, smooth, with a ridge round the shelf): a
+cut through a shore costing more, and ten pieces cut and compared where it was four (twice the time to choose): the same
+islands to the eye, no less shore beside a join. They need smaller pieces along coasts (step 4).
+
+### D4041. Land from the real Earth, step 1: maps made by hand (31 December 2026)
+
+**Why.** The brief's second part: a map made by hand dressed the same way, its outline followed closer.
+
+**What.** A quick planet, as it is, sculpted or drawn, has the choice "Build its land from the real Earth" in the ☰ menu of its
+terrain view and in the Show window's Terrain part. The pieces are chosen from the heights the map has at that moment
+(cells of 20 km), with its land and sea weighed three times as much as for a simulated planet. The map keeps its strokes and
+settings as they were; beside them it keeps that its land is built, and a mark of the heights it was built from. After a new
+stroke the mark no longer fits: the map shows the user's own land, and the choice says so and offers to build again. Rivers
+drawn and biomes painted do not count as a change. "Its own land" takes it off.
+
+**Measured.** A map drawn with the app's own tools (`kit/step1/byhand.json`: three lands, a gulf, two ranges, four islands): 152 pieces,
+126 s until shown. In the picture of its main continent land and sea are the same in 96 % of the points. A drawn range comes back as several
+real massifs in its place, not as one line (steps 3 and 7).
+
+**Left for later.** Which parts of a map should keep the user's exact shore and which may change (step 7, the user's tools).
+
+### D4040. Land from the real Earth, step 1: a whole planet in the app (31 December 2026)
+
+**Why.** The user, 31 December: "Ok begin" (D4039). Step 1 is the proof in the app itself, not in trial pictures.
+
+**What.** `src/planet/real-land/` (its files say how), `src/ui/real-land.ts`, a worker of its own:
+1. **Places** 960 km apart wherever land lies within 330 km. Each gets one real piece, 1,440 km across, in a flat plane of its own;
+   the plane is carried onto the Earth and onto the planet by distance and direction, so poles and the date line are places
+   like any other, and nothing is stretched on a planet of the Earth's size.
+2. **The choice**: land and sea, height, roughness and depth on five rings and 24 directions, against 7,918 real places in every
+   turn and in a mirror; how well it meets what is laid; the best cut against its neighbours along the cheapest line. A piece
+   keeps its own sea level: its heights are only multiplied by a smooth factor (0.6 to 1.5).
+3. **Known shapes are left out** (D4042, 7), 18 single mountains, and the ice sheets' smooth domes.
+4. **Close in** the same pieces are laid again from the Earth map's own tiles, through the local data service, for the view at
+   hand: as sharp as the Earth map at the same zoom, down to its closest. No new data is shipped. Without internet the land
+   stays as sharp as the shipped Earth (10 km).
+5. **The Earth's own lakes** come with their pieces; one that a join cuts through is left out.
+6. **The richer relief** (D359) is on for built land.
+7. **The switch**: "Build it from the real Earth" at the foot of a planet's map, once its land in detail is made. Off unless asked for;
+   "Its own land" takes it off at once. The planet's own relief stays kept beside it.
+
+**Kept planets and maps do not change**: nothing is read or written for a planet that was not asked (checked: the kept files' marks
+before and after are the same, and so is the land once the choice is taken back). The built land is kept in the project as a
+relief of its own (25 MB), with its pieces: opened again it is there in about 8 s. Version `REAL_LAND_VERSION` 1 (`CLAIMS.md`): a
+change to how land is built needs the next number.
+
+**Decided here.** The outline free below 600 km as the plan says (a version followed closer is on the sheet); pieces turned along
+plate lines not tried (step 3 reads the lines); a planet whose land was sculpted by hand shows no close-ups, as before.
+
+**In the Earth area's files nothing was changed.** Shared files: a few lines each in `MapView.tsx`, `ShowDialog.tsx`, `store.ts`, `commands.ts`,
+`export-driver.ts`, `scripts/build.mjs`, marked D4040.
+
 ### D4039. Land from the real Earth: the user's choices before the start, and the start (31 December 2026)
 
 **Why.** Between 29 and 31 December the user settled what the plan left open, added a way of working, and on 31 December

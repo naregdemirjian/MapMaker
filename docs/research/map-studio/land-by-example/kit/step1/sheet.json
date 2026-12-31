@@ -1,0 +1,674 @@
+{
+ "title": "Land from the real Earth, step 1: the proof in the app",
+ "lead": "<p><b>What this is.</b> Planet 11, made by the software, with its land built out of <b>real pieces of the Earth</b>: 492 pieces of about 1,300 km, turned or mirrored, fitted to the planet’s own map. Every picture was taken in the app itself, at your map size, in the plain terrain view.</p>\n<p><b>How to answer.</b> By number: “good”, “not good”, or what disturbs you. One question is yours: how closely the outline should be followed (pictures 24 and 25).</p>\n<p><b>To try it.</b> In a planet’s Terrain view, bottom left: “Build it from the real Earth”. “Its own land” takes it off again. It is off unless you turn it on; nothing you made has changed.</p>\n<div class=\"two\" style=\"margin-top:5mm\"><figure><img src=\"3.jpg\"><figcaption><b>Planet 11 as it is today</b></figcaption></figure><figure><img src=\"2.jpg\"><figcaption><b>Planet 11 built from the real Earth</b></figcaption></figure></div>",
+ "parts": [
+  {
+   "title": "The whole planet",
+   "text": "The real Earth in the app, planet 11 built from it, and planet 11 as it is today.",
+   "pictures": [
+    {
+     "n": 1,
+     "caption": "The real Earth.",
+     "of": [
+      [
+       "earth/terrain-world.png",
+       "the real Earth"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 2,
+     "caption": "Planet 11, its land built from pieces of the real Earth.",
+     "of": [
+      [
+       "best/real-world.png",
+       "planet 11, built from the real Earth"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 3,
+     "caption": "The same planet as it is today.",
+     "of": [
+      [
+       "own/own-world.png",
+       "planet 11 as it is today"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 4,
+     "caption": "Before and after, the same place: the middle of the planet.",
+     "of": [
+      [
+       "own/own-w2.png",
+       "as it is today"
+      ],
+      [
+       "best/real-w2.png",
+       "built from the real Earth"
+      ]
+     ],
+     "at": [
+      0.62,
+      0.62
+     ],
+     "quality": 84
+    },
+    {
+     "n": 5,
+     "caption": "Before and after: the west.",
+     "of": [
+      [
+       "own/own-w1.png",
+       "as it is today"
+      ],
+      [
+       "best/real-w1.png",
+       "built from the real Earth"
+      ]
+     ],
+     "at": [
+      0.7,
+      0.7
+     ],
+     "quality": 84
+    }
+   ]
+  },
+  {
+   "title": "Down into a mountain land",
+   "text": "Five zooms into one place of planet 11 (left), each beside the Alps at the same scale (right).",
+   "pictures": [
+    {
+     "n": 6,
+     "caption": "Far: planet 11 beside Europe, the same scale.",
+     "of": [
+      [
+       "final/real-a-z2.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-a-z2.png",
+       "the real Earth: Europe"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 7,
+     "caption": "A region: planet 11 beside the Alps, the same scale.",
+     "of": [
+      [
+       "final/real-a-z35.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-a-z35.png",
+       "the real Earth: the Alps"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 8,
+     "caption": "1,300 km across: planet 11 beside the Alps, the same scale.",
+     "of": [
+      [
+       "final/real-a-z5.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-a-z5.png",
+       "the real Earth: the Alps"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 9,
+     "caption": "330 km across: planet 11 beside the Alps, the same scale.",
+     "of": [
+      [
+       "final/real-a-z7.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-a-z7.png",
+       "the real Earth: the Alps"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 10,
+     "caption": "80 km across: planet 11 beside the Alps, the same scale.",
+     "of": [
+      [
+       "final/real-a-z9.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-a-z9.png",
+       "the real Earth: the Alps"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 11,
+     "caption": "Before and after, 1,300 km across: the same place of planet 11.",
+     "of": [
+      [
+       "own/own-a-z5.png",
+       "as it is today"
+      ],
+      [
+       "final/real-a-z5.png",
+       "built from the real Earth"
+      ]
+     ],
+     "quality": 84
+    }
+   ]
+  },
+  {
+   "title": "Down to a coast with islands",
+   "text": "Five zooms into one place of planet 11 (left), each beside the coast of British Columbia (right).",
+   "pictures": [
+    {
+     "n": 12,
+     "caption": "Far: planet 11 beside western North America, the same scale.",
+     "of": [
+      [
+       "final/real-b-z2.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-b-z2.png",
+       "the real Earth: western North America"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 13,
+     "caption": "A region: planet 11 beside British Columbia, the same scale.",
+     "of": [
+      [
+       "final/real-b-z35.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-b-z35.png",
+       "the real Earth: British Columbia"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 14,
+     "caption": "1,300 km across: planet 11 beside British Columbia, the same scale.",
+     "of": [
+      [
+       "final/real-b-z5.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-b-z5.png",
+       "the real Earth: British Columbia"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 15,
+     "caption": "330 km across: planet 11 beside British Columbia, the same scale.",
+     "of": [
+      [
+       "final/real-b-z7.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-b-z7.png",
+       "the real Earth: British Columbia"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 16,
+     "caption": "80 km across: planet 11 beside British Columbia, the same scale.",
+     "of": [
+      [
+       "final/real-b-z9.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-b-z9.png",
+       "the real Earth: British Columbia"
+      ]
+     ],
+     "at": [
+      0.7,
+      0.5
+     ],
+     "quality": 84
+    },
+    {
+     "n": 17,
+     "caption": "Before and after, 1,300 km across: the same place of planet 11.",
+     "of": [
+      [
+       "own/own-b-z5.png",
+       "as it is today"
+      ],
+      [
+       "final/real-b-z5.png",
+       "built from the real Earth"
+      ]
+     ],
+     "quality": 84
+    }
+   ]
+  },
+  {
+   "title": "Down into a lowland with rivers",
+   "text": "Five zooms into one place of planet 11 (left), each beside the Amazon at Manaus (right).",
+   "pictures": [
+    {
+     "n": 18,
+     "caption": "Far: planet 11 beside South America, the same scale.",
+     "of": [
+      [
+       "final/real-c-z2.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-c-z2.png",
+       "the real Earth: South America"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 19,
+     "caption": "A region: planet 11 beside the Amazon at Manaus, the same scale.",
+     "of": [
+      [
+       "final/real-c-z35.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-c-z35.png",
+       "the real Earth: the Amazon at Manaus"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 20,
+     "caption": "1,300 km across: planet 11 beside the Amazon at Manaus, the same scale.",
+     "of": [
+      [
+       "final/real-c-z5.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-c-z5.png",
+       "the real Earth: the Amazon at Manaus"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 21,
+     "caption": "330 km across: planet 11 beside the Amazon at Manaus, the same scale.",
+     "of": [
+      [
+       "final/real-c-z7.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-c-z7.png",
+       "the real Earth: the Amazon at Manaus"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 22,
+     "caption": "80 km across: planet 11 beside the Amazon at Manaus, the same scale.",
+     "of": [
+      [
+       "final/real-c-z9.png",
+       "planet 11"
+      ],
+      [
+       "sheet/earth-c-z9.png",
+       "the real Earth: the Amazon at Manaus"
+      ]
+     ],
+     "at": [
+      0.72,
+      0.5
+     ],
+     "quality": 84
+    },
+    {
+     "n": 23,
+     "caption": "Before and after, 1,300 km across: the same place of planet 11.",
+     "of": [
+      [
+       "own/own-c-z5.png",
+       "as it is today"
+      ],
+      [
+       "final/real-c-z5.png",
+       "built from the real Earth"
+      ]
+     ],
+     "quality": 84
+    }
+   ]
+  },
+  {
+   "title": "Your choice: how closely the outline is followed",
+   "text": "Freely (middle) is what the plan says and what all the other pictures show. Closely (right) keeps more of the planet’s own bays and inner seas. Both look natural to me. I would keep “freely” for planets the software makes, and “closely” for maps made by hand, where the outline is yours.",
+   "pictures": [
+    {
+     "n": 24,
+     "caption": "The middle of the planet, three times.",
+     "of": [
+      [
+       "own/own-w2.png",
+       "as it is today"
+      ],
+      [
+       "best/real-w2.png",
+       "outline followed freely"
+      ],
+      [
+       "o3/real-w2.png",
+       "outline followed closely"
+      ]
+     ],
+     "at": [
+      0.62,
+      0.62,
+      0.62
+     ],
+     "quality": 84
+    },
+    {
+     "n": 25,
+     "caption": "The west, three times.",
+     "of": [
+      [
+       "own/own-w1.png",
+       "as it is today"
+      ],
+      [
+       "best/real-w1.png",
+       "outline followed freely"
+      ],
+      [
+       "o3/real-w1.png",
+       "outline followed closely"
+      ]
+     ],
+     "at": [
+      0.72,
+      0.72,
+      0.72
+     ],
+     "quality": 84
+    }
+   ]
+  },
+  {
+   "title": "A map made by hand",
+   "text": "A map drawn with the app’s own land tools, and the same map with its land built from the real Earth.",
+   "pictures": [
+    {
+     "n": 26,
+     "caption": "Before and after: the main continent.",
+     "of": [
+      [
+       "handh/hand-switch.png",
+       "as drawn"
+      ],
+      [
+       "handg/hand-z2.png",
+       "built from the real Earth"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 27,
+     "caption": "The whole map, built.",
+     "of": [
+      [
+       "handg/hand-world.png",
+       "made by hand, built from the real Earth"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 28,
+     "caption": "Closer, 1,300 km across: before and after.",
+     "of": [
+      [
+       "handg/drawn-z5.png",
+       "as drawn"
+      ],
+      [
+       "handg/hand-z5.png",
+       "built from the real Earth"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 29,
+     "caption": "Closer still, 330 km across.",
+     "of": [
+      [
+       "handg/hand-z7.png",
+       "made by hand, built from the real Earth"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 30,
+     "caption": "Where to turn it on: at the foot of a planet’s map (left); in the ☰ menu of a map made by hand (right).",
+     "of": [
+      [
+       "own/own-w2.png",
+       "a planet the software made"
+      ],
+      [
+       "handh/hand-switch.png",
+       "a map made by hand"
+      ]
+     ],
+     "at": [
+      0,
+      0
+     ],
+     "quality": 84
+    }
+   ]
+  },
+  {
+   "title": "A second planet",
+   "text": "Planet 7, built the same way: planet 11 was no lucky case.",
+   "pictures": [
+    {
+     "n": 31,
+     "caption": "Planet 7, whole, built from the real Earth.",
+     "of": [
+      [
+       "g7/real-world.png",
+       "planet 7, built from the real Earth"
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 32,
+     "caption": "Planet 7, before and after, the same place.",
+     "of": [
+      [
+       "g7/own-w2.png",
+       "as it is today"
+      ],
+      [
+       "g7/real-w2.png",
+       "built from the real Earth"
+      ]
+     ],
+     "at": [
+      0.78,
+      0.78
+     ],
+     "quality": 84
+    }
+   ]
+  },
+  {
+   "title": "The best",
+   "text": "Five places that convince me most, whole.",
+   "pictures": [
+    {
+     "n": 33,
+     "caption": "Planet 11: mountains between two seas.",
+     "of": [
+      [
+       "best/real-m1.png",
+       ""
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 34,
+     "caption": "Planet 11: ranges and high plains.",
+     "of": [
+      [
+       "best/real-m2.png",
+       ""
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 35,
+     "caption": "Planet 11: islands and straits.",
+     "of": [
+      [
+       "final/real-b-z35.png",
+       ""
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 36,
+     "caption": "Planet 11: a lowland between two coasts.",
+     "of": [
+      [
+       "best/real-l3.png",
+       ""
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 37,
+     "caption": "Planet 7: a continent.",
+     "of": [
+      [
+       "g7/real-w1.png",
+       ""
+      ]
+     ],
+     "quality": 84
+    }
+   ]
+  },
+  {
+   "title": "The worst",
+   "text": "Five faults I see myself, whole. The list after the pictures says which step mends each.",
+   "pictures": [
+    {
+     "n": 38,
+     "caption": "An island with straight sides at its top: there a cut between two pieces runs through the sea and makes the shore.",
+     "of": [
+      [
+       "best/real-x2.png",
+       ""
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 39,
+     "caption": "A middling island with a round, smooth outline and a ring round its shelf.",
+     "of": [
+      [
+       "best/real-x4.png",
+       ""
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 40,
+     "caption": "Rivers beside their valleys, some over hills. On the right the hills stop at a smooth strip, where two pieces meet.",
+     "of": [
+      [
+       "best/real-x7.png",
+       ""
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 41,
+     "caption": "A join in the mountains: the line from top to bottom in the middle, where ranges of two different lands meet.",
+     "of": [
+      [
+       "final/real-j1.png",
+       ""
+      ]
+     ],
+     "quality": 84
+    },
+    {
+     "n": 42,
+     "caption": "Far from land the sea floor is still the planet’s own: rings and scratches beside the real sea floor.",
+     "of": [
+      [
+       "best/real-x8.png",
+       ""
+      ]
+     ],
+     "quality": 84
+    }
+   ]
+  }
+ ],
+ "after": [
+  "<h2>The marks</h2><p>Eight regions of the real Earth were rebuilt by the same builder without any piece from their own neighbourhood (2,600 km), and measured beside the truth. Reaching every mark is the later steps’ work.</p>\n<table><tr><th>What</th><th class=\"n\">The truth</th><th class=\"n\">Rebuilt</th><th>The mark</th><th>Reached</th></tr>\n<tr><td>Length of the coasts</td><td class=\"n\">122,820 km</td><td class=\"n\">96,570 km (79 %)</td><td>at least 90 %</td><td>not yet</td></tr>\n<tr><td>Islands</td><td class=\"n\">188</td><td class=\"n\">147 (78 %)</td><td>at least 90 %</td><td>not yet</td></tr>\n<tr><td>Steepness within a fifth of the truth: the middle, and the steepest tenth</td><td class=\"n\">8 regions</td><td class=\"n\">4 and 3 regions</td><td>all 8</td><td>not yet</td></tr>\n<tr><td>Pools without a way out near the sea, share of the land</td><td class=\"n\">0.20 %</td><td class=\"n\">0.13 %</td><td>no more than the truth</td><td><b>yes</b></td></tr>\n<tr><td>Valleys without a way out, share of the land</td><td class=\"n\">4.9 %</td><td class=\"n\">5.0 %</td><td>no more than the truth</td><td>nearly</td></tr>\n<tr><td>Joins you can see</td><td class=\"n\">none</td><td class=\"n\">no walls; smeared strips, straight shores</td><td>none</td><td>not yet</td></tr>\n<tr><td>As sharp as the Earth map at the same zoom</td><td class=\"n\">–</td><td class=\"n\">the same source, the same fineness</td><td>as sharp</td><td><b>yes</b></td></tr></table>\n<h3>The two planets beside the Earth</h3><table><tr><th>What</th><th class=\"n\">The Earth</th><th class=\"n\">Planet 11 today</th><th class=\"n\">Planet 11 built</th><th class=\"n\">Planet 7 today</th><th class=\"n\">Planet 7 built</th></tr><tr><td>Land</td><td class=\"n\">29.1 %</td><td class=\"n\">28.7 %</td><td class=\"n\">27.8 %</td><td class=\"n\">31.0 %</td><td class=\"n\">30.5 %</td></tr><tr><td>Coast, km to a million km² of land</td><td class=\"n\">5,007</td><td class=\"n\">4,865</td><td class=\"n\">4,955</td><td class=\"n\">3,710</td><td class=\"n\">3,886</td></tr><tr><td>Islands to a million km² of land</td><td class=\"n\">8.7</td><td class=\"n\">3.3</td><td class=\"n\">7.4</td><td class=\"n\">2.5</td><td class=\"n\">5.2</td></tr><tr><td>Steepness from afar (10 km): the middle</td><td class=\"n\">0.17°</td><td class=\"n\">0.18°</td><td class=\"n\">0.12°</td><td class=\"n\">0.17°</td><td class=\"n\">0.12°</td></tr><tr><td>Steepness from afar (10 km): the steepest tenth</td><td class=\"n\">1.12°</td><td class=\"n\">1.05°</td><td class=\"n\">0.85°</td><td class=\"n\">0.70°</td><td class=\"n\">0.62°</td></tr><tr><td>Steepness closer (2.5 km): the middle</td><td class=\"n\">0.33°</td><td class=\"n\">0.29°</td><td class=\"n\">0.28°</td><td class=\"n\">0.32°</td><td class=\"n\">0.27°</td></tr><tr><td>Steepness closer (2.5 km): the steepest tenth</td><td class=\"n\">2.91°</td><td class=\"n\">1.81°</td><td class=\"n\">1.89°</td><td class=\"n\">1.30°</td><td class=\"n\">1.65°</td></tr><tr><td>Pools without a way out near the sea, share of the land</td><td class=\"n\">0.15 %</td><td class=\"n\">0.05 %</td><td class=\"n\">0.07 %</td><td class=\"n\">0.03 %</td><td class=\"n\">0.19 %</td></tr><tr><td>Valleys without a way out, share of the land</td><td class=\"n\">5.5 %</td><td class=\"n\">1.1 %</td><td class=\"n\">5.9 %</td><td class=\"n\">1.0 %</td><td class=\"n\">3.9 %</td></tr></table>",
+  "<h2>The times</h2><p>On this session’s computer (4 cores, no graphics card). Nothing was tuned for speed.</p><table><tr><th>What</th><th class=\"n\">Time</th></tr><tr><td>Making planet 11 itself, as today (High)</td><td class=\"n\">9 minutes</td></tr><tr><td>Building its land from the real Earth, once</td><td class=\"n\">4 minutes</td></tr><tr><td>&nbsp;&nbsp;&nbsp;the choice: the Earth’s 7,918 places described, 492 pieces chosen</td><td class=\"n\">3 min 30 s</td></tr><tr><td>&nbsp;&nbsp;&nbsp;the relief: the pieces laid over the whole planet</td><td class=\"n\">10 s</td></tr><tr><td>Opening the project again (the built land is kept in it, 25 MB)</td><td class=\"n\">8 s</td></tr><tr><td>A map made by hand: its land built (152 pieces)</td><td class=\"n\">2 minutes</td></tr></table><h3>A view, until it stands still</h3><table><tr><th>Zoom</th><th class=\"n\">First seen</th><th class=\"n\">Seen again</th><th class=\"n\">The Earth map, first seen</th></tr><tr><td>The whole planet</td><td class=\"n\">1 s</td><td class=\"n\">1 s</td><td class=\"n\">1 s</td></tr><tr><td>Far</td><td class=\"n\">19 to 27 s</td><td class=\"n\">16 to 21 s</td><td class=\"n\">1 to 4 s</td></tr><tr><td>A region</td><td class=\"n\">39 to 46 s</td><td class=\"n\">36 to 40 s</td><td class=\"n\">30 to 39 s</td></tr><tr><td>1,300 km across</td><td class=\"n\">30 to 32 s</td><td class=\"n\">26 to 27 s</td><td class=\"n\">21 to 45 s</td></tr><tr><td>330 km across</td><td class=\"n\">13 to 31 s</td><td class=\"n\">12 to 24 s</td><td class=\"n\">17 to 39 s</td></tr><tr><td>80 km across</td><td class=\"n\">12 to 36 s</td><td class=\"n\">24 to 25 s</td><td class=\"n\">20 to 36 s</td></tr></table><p>Until then the coarser picture shows. A view seen again takes nearly as long, because its pieces are laid anew each time: keeping a laid view is a plain gain for later. (The Earth map’s times were taken earlier, with other work running.)</p>",
+  "<h2>Every fault I can see, and the step that mends it</h2><table><tr><th>Fault</th><th>Pictures</th><th>Mended by</th></tr><tr><td>Middling islands (some 900 km) are too round and smooth, with a ring round the shelf</td><td>39; far views</td><td>smaller pieces, closed joins (step 4)</td></tr><tr><td>Shores run straight where a cut goes through the sea</td><td>38</td><td>step 4</td></tr><tr><td>In mountains a join can be seen: ranges stop at a line, or fade into a smooth strip</td><td>41, 40 (right side)</td><td>step 4</td></tr><tr><td>Coasts and islands a fifth short of the real ones</td><td>the marks</td><td>step 4</td></tr><tr><td>Small island chains of the planet itself are lost where a piece covers the sea</td><td>3 beside 2</td><td>step 4</td></tr><tr><td>Close in, rivers run beside their valleys, some over hills (the Earth map’s own do so at the closest zoom, but less)</td><td>40, 21, 22</td><td>water made to fit (step 5)</td></tr><tr><td>Lakes that a cut goes through are left out</td><td>–</td><td>step 5</td></tr><tr><td>Far from land the sea floor is still the planet’s own: rings, scratches, rows of dots; seams on the shelf</td><td>42, 2</td><td>step 5</td></tr><tr><td>The steepness is off where the Earth has no fitting piece (western Iran, the Andes and the Rockies in the test)</td><td>the marks</td><td>the library and its labels (steps 2 and 3)</td></tr><tr><td>From afar the built land is a little gentler than the Earth’s (0.12° against 0.17°)</td><td>the marks</td><td>reading what kind of land belongs where (step 3)</td></tr><tr><td>The same real ground comes again far away (5,200 km and more): 43 % of the land, the Pamirs and Canada’s Arctic islands more than once</td><td>2</td><td>steps 2 and 3</td></tr><tr><td>A high plateau by the sea may be recognised: it is Tibet, turned by 26°</td><td>4 (right half, top left)</td><td>say so, and it is out</td></tr><tr><td>A mountain range drawn by hand comes back as several real massifs, not as one line</td><td>26, 28</td><td>reading what is drawn (steps 3 and 7)</td></tr><tr><td>The Earth map shows glaciers in white and a thin light line along the coasts; planets have neither, as before</td><td>6, 9</td><td>small; when you want it</td></tr><tr><td>Without internet the land is only as sharp as the Earth map that comes with the app (10 km)</td><td>close zooms</td><td>the library (step 2)</td></tr></table>",
+  "<h2>Not built yet, and what I would do next</h2><p><b>Left out of this step:</b> mountain belts along the plates’ edges (not tried); satellite colours (they still show the planet’s own land); the packed library; reading what you draw; your own tools for choosing pieces. A simulated planet changed by hand shows no close-ups, as before.</p>\n<p><b>Next, I would do step 4 before steps 2 and 3.</b> The pieces themselves already look like the Earth. What still gives the planet away are the round islands, the straight shores and the joins, all three step 4’s. The rivers (step 5) come right after.</p><h2>The real places in the pictures</h2><p>No place known at a glance should show. If you recognise one, say in which picture: it is left out from then on.</p><table><tr><th>Pictures</th><th>The real places</th></tr><tr><td>6 to 11</td><td>the Pamirs in Tajikistan and the Tian Shan (in a mirror, turned by 150°); around them the Gobi’s edge in China, central Mexico, Missouri</td></tr><tr><td>12 to 17, 35</td><td>Canada’s Arctic islands (in a mirror, turned by 60°); around them Bristol Bay in Alaska, New Brunswick, southern Thailand and Burma, north-west Australia</td></tr><tr><td>18 to 23</td><td>Indiana, Illinois and Arkansas (in a mirror, turned by 65°); Senegal and Mali (turned by 90°), where the two closest views are; the Algerian Sahara, Mozambique, north-east Brazil, Guiana</td></tr><tr><td>4, 24</td><td>western Tibet and the Ganges plain (turned by 26°), South Sudan, Paraguay, Arnhem Land in Australia, Ontario, Carolina, southern Brazil; at the foot north-west Argentina with Chile’s desert coast, Iraq and western Iran</td></tr><tr><td>5, 25</td><td>Burma, northern Brazil, Arnhem Land, Poland and Germany, north-west Alaska, the southern Urals, Mauritania</td></tr><tr><td>26 to 29</td><td>Ethiopia’s highlands (turned by 135°) for the range drawn in the north-west, Namibia’s desert coast beside it; Brazil, Congo, Texas, the Canadian prairies, the Algerian Sahara, central Siberia, Queensland</td></tr><tr><td>32</td><td>the Altai and Mongolia, the Canadian plains, Kansas and Illinois, northern Australia, the lower Amazon, north-west Iran</td></tr><tr><td>37</td><td>western Siberia, the Pamirs, the coast of the Andes at Peru’s and Chile’s border (in a mirror), British Columbia, Mauritania, the Amazon, west Australia</td></tr><tr><td>33</td><td>the Trans-Alai and the Tian Shan (turned by 90°), central Chile (turned by 180°)</td></tr><tr><td>34, 41</td><td>north-west Argentina and Chile (turned by 150°), Iraq and western Iran (in a mirror)</td></tr><tr><td>36</td><td>Arnhem Land (in a mirror), the coast of Texas (turned by 86°), Paraguay, Guyana, Ontario</td></tr><tr><td>38, 39</td><td>southern Chile (in a mirror) with Haida Gwaii and northern Madagascar; New Guinea’s highlands, northern Peru</td></tr><tr><td>40</td><td>central Siberia (in a mirror)</td></tr></table>"
+ ]
+}

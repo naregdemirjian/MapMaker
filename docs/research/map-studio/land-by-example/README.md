@@ -4,7 +4,8 @@ The user's idea of 29 December 2026: a library of labelled pieces of the real Ea
 out of them in layers. **`PLAN.pdf` is the plan as the user got it, in its second version** (14 pages, D4038;
 `plan.html` is its source, `pictures/` its pictures and the first version's, `node kit/pdf.mjs plan.html PLAN.pdf`
 makes it again). The
-user's words: `REQUEST.md`. Nothing is built in the app.
+user's words: `REQUEST.md`. **Step 1 is built in the app** (31 December 2026, D4040 to D4043; `STEP1.md` was its brief): the
+sheet of numbered pictures for the user is `pictures/step1/SHEET.pdf`, its kit `kit/step1/` (below). Steps 2 to 8 are not built.
 
 ## The design in short (second version)
 
@@ -114,7 +115,7 @@ with `MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1` in a cloud session.
 | `where.mts <.mmr or folder> [lon,lat …]` | Which real place lies under a place of the planet; without places, its great lakes | 10 s |
 | `marks.mts tiles=<folder> [regions=…] [own=<.mmr> real=<.mmr>] [out=…]` | The marks (D4043): regions of the real Earth rebuilt, a planet's two lands beside the Earth | 2 to 5 min |
 | `app.e2e.ts` (copied to `e2e/_real-land.e2e.ts`) | The app itself: a kept planet's own land, the built one, the Earth map, a map made by hand; any views, 1,916 × 1,118 | 4 min to build, a view 1 to 50 s |
-| `sheet.py`, `../pdf.mjs` | The numbered pictures, and the sheet as a page and a PDF | seconds |
+| `sheet.py` with `sheet.json`, then `../pdf.mjs` | The numbered pictures (`<n>.jpg`), and the sheet as a page and a PDF; `sheet.json` holds its words and which of the app's pictures each one is made of | seconds |
 
 A planet's kept land for these: `satellite-colours/kit/planet-close.e2e.ts` with `KEEP=` and `DUMP=` (planet 11: `SEED=11
 QUALITY=high`, 9 minutes). `byhand.json` is the map made by hand of the sheet.

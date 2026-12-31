@@ -188,8 +188,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   that fits is chosen once and the same real place supplies every finer level (to 1 km from a packed library, closer through
   the Earth map's own tile service); a piece keeps its own sea level; first pieces of about 1,300 km; every place of the Earth
   labelled twice (how it looks, why); the pass marks set first.
-  **31 December: the user said "Ok begin"; step 1 runs as a sub-session** (the second model at `max`; its brief:
-  `docs/research/map-studio/land-by-example/STEP1.md`). **Before it the user chose (D4039, which comes before the PDF)**:
+  **31 December: the user said "Ok begin"; step 1 is done as a sub-session** (its brief:
+  `docs/research/map-studio/land-by-example/STEP1.md`; D4040 to D4043; the next line). **Before it the user chose (D4039, which
+  comes before the PDF)**:
   the software's own planets first; first pieces of 1,300 km and the outline free to change; famous outlines and landmarks
   a fault; the internet for close-ups fine; **review rounds with the user after steps 1, 4, 5 and 6, 7, 8** (sheets of
   numbered pictures in this chat, the plain terrain view; the satellite colours left out of this work); the library's size
@@ -208,6 +209,19 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **A brief for a step carries**: the way of working (the README's "design in short"), the trial code as a model (`kit/dress2.py`,
   `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
   rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
+
+- 31 December 2026: **land from the real Earth, step 1: done, waits for the user's eye** (D4040 to D4043). In the app, off
+  unless asked for: "Build it from the real Earth" at the foot of a simulated planet's map (its land in detail made first;
+  4 minutes, in the background); "Build its land from the real Earth" in the ☰ menu of the terrain view of a map made by hand
+  (2 minutes). "Its own land" takes it off. Kept planets and maps stay as they are.
+  - **The sheet for the user**: `docs/research/map-studio/land-by-example/pictures/step1/SHEET.pdf` (42 numbered pictures from
+    the app at 1,916 × 1,118; the marks, the times, every fault seen with the step that mends it, the real place behind each picture).
+  - **What it shows**: beside the real Earth the built land holds at all five zooms in three places. The marks: pools and
+    sharpness reached; coasts and islands four fifths of the real ones, steepness and unseen joins not yet.
+  - **The user's to say**: go on or stop; the outline freely or closely (pictures 24 and 25; recommended: freely for planets
+    the software makes, closely for maps made by hand); every shape recognised (it goes into `famous.ts`).
+  - **Recommended next**: step 4 before steps 2 and 3 (smaller pieces along coasts and closed joins: the faults seen from
+    afar), the rivers of step 5 right after. A change to how land is built: `REAL_LAND_VERSION` 2 (`CLAIMS.md`).
 
 ## What the user asked for
 
@@ -287,7 +301,9 @@ New files of the area are yours too: name them so that it shows. So far: `docs/r
 (D4000): `src/terrain/mapcolour*.ts`, `scripts/build-mapcolour-earth.ts`, `test/mapcolour*`,
 `data/terrain/earth-mapcolour-*`. The city lights (D4032 to D4034): `src/domain/city-lights.ts`, `src/terrain/settle.ts`,
 `settle-worker.ts`, `src/ui/globe-lights.ts`, `src/ui/components/GlobeLights.tsx`, `src/globe3d/towns.ts`,
-`test/city-lights.test.ts`, `e2e/city-lights.e2e.ts` (in the Globe's files a few lines, marked D4033 to D4035).
+`test/city-lights.test.ts`, `e2e/city-lights.e2e.ts` (in the Globe's files a few lines, marked D4033 to D4035). Land from
+the real Earth (D4040 to D4043): `src/planet/real-land/`, `src/ui/real-land.ts`, `src/world-model/hand-land.ts`,
+`src/ui/components/HandLand.tsx`, `test/real-land.test.ts` (elsewhere a few lines each, marked D4040).
 
 ## Neighbours
 
@@ -354,5 +370,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   never read the relief's heights (the model runs again a tile); after sculpting they are off; a quick planet has cells of 20 km
   and no detail; the Earth's richer relief is kept from planets by one line; the Earth map's close detail comes from the Terrain
   Tiles through the local data service (the Earth area's files).
+- **Land from the real Earth, step 1's kit** (D4043): `kit/step1/` there (the README's last part but one). `marks.mts` measures the
+  marks in some two minutes: run it before and after every change to the builder. `where.mts` says which real place lies under a
+  picture. `app.e2e.ts` photographs the app; a plain view is ready in 1 to 50 s, a planet built in 4 minutes. A build of the same
+  planet gives the same pieces every time, so a picture taken before a change can be taken again after it.
+- **What decides how built land looks** (D4042): which shapes are forbidden matters more for coasts than how the cuts are
+  priced: with all 186 known places forbidden outright the rebuilt coasts fell from 81 to 66 % of the truth's length. Name a new one as lesser (`LESSER`: only
+  mirrored or well turned) unless it is known from afar whichever way it lies.
 - **The standing-wishes page (`CLAUDE.md`) is at its word limit**: the wish "the satellite view is not worked on" is
   on this page only, until the control room puts it there.

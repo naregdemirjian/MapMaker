@@ -38,6 +38,11 @@ for part in sheet['parts']:
         d = ImageDraw.Draw(im)
         for i, (f, label) in enumerate(files):
             a = Image.open(os.path.join(shots, f)).convert('RGB')
+            if k == 1 and a.size != (W, H):  # a picture of the whole window: made smaller to fit
+                t = min(W / a.size[0], H / a.size[1])
+                a = a.resize((round(a.size[0] * t), round(a.size[1] * t)), Image.LANCZOS)
+                im.paste(a, ((W - a.size[0]) // 2, (H - a.size[1]) // 2))
+                a = im.copy()
             assert a.size == (W, H), (f, a.size)
             if k > 1:
                 mid = (p.get('at') or [0.5] * k)[i] * W
@@ -65,7 +70,8 @@ body { font-family: Inter, "Helvetica Neue", Arial, sans-serif; color: #1d1f21; 
 h1 { font-size: 24pt; margin: 0 0 3mm } h2 { font-size: 15pt; margin: 0 0 2mm } p { margin: 0 0 2mm } ul { margin: 0 0 2mm; padding-left: 5mm } li { margin: 0 0 1mm }
 figure { margin: 0 } img { display: block; width: 100%; border-radius: 1mm } figcaption { font-size: 9.5pt; margin-top: 1.5mm }
 .one img { width: auto; max-width: 100%; max-height: 158mm; margin: 0 auto } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm }
-table { border-collapse: collapse; font-size: 9.4pt; width: 100% } th { text-align: left; border-bottom: .35mm solid #1d1f21; padding: 1mm 2mm 1mm 0 } td { border-bottom: .2mm solid #d5d8db; padding: 1mm 2mm 1mm 0; vertical-align: top } td.n, th.n { text-align: right }
+table { border-collapse: collapse; font-size: 9.4pt; width: 100% } th { text-align: left; border-bottom: .35mm solid #1d1f21; padding: 1mm 2mm 1mm 0 } td { border-bottom: .2mm solid #d5d8db; padding: 1mm 2mm 1mm 0; vertical-align: top } td.n, th.n { text-align: right } td.n + td:not(.n), th.n + th:not(.n) { padding-left: 6mm }
+h3 { font-size: 12pt; margin: 5mm 0 1.5mm } table + p { margin-top: 3mm }
 """
 pages = []
 add = lambda inner: pages.append(inner)

@@ -68,9 +68,12 @@ try {
   // The land of the map made by hand built from the real Earth, by its own switch: the terrain's choices (the map's menu).
   const buildByHand = async () => {
     const t0 = Date.now(), open = async () => { if (!await page.getByTestId('quiet-panel').isVisible().catch(() => false)) await page.getByTestId('quiet-menu').first().click(); };
+    const far = VIEWS.find((v) => v[3] > 1 && v[3] < 3); // the switch photographed from afar, before it is used
+    if (far) { await page.evaluate(([lon, lat, zoom]) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lon, lat, zoom, rotation: 0 }); }, [far[1], far[2], far[3]]); await rest(); }
     await open();
+    await page.getByTestId('hand-land-on').hover();
+    await canvas.screenshot({ path: join(OUT, 'hand-switch.png') });
     await page.getByTestId('hand-land-on').click();
-    await page.screenshot({ path: join(OUT, 'hand-switch.png') });
     let said = 0;
     while (!await page.getByTestId('hand-land-off').isVisible().catch(() => false)) { await page.waitForTimeout(1000); if (Date.now() - said > 15_000) { said = Date.now(); console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${await page.getByTestId('hand-land').textContent().catch(() => '')}`); await open(); } if (Date.now() - t0 > 900_000) throw new Error('The land of the map made by hand was not built'); }
     console.log(`  the land from the real Earth shown after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${await page.getByTestId('hand-land').textContent()}`);
