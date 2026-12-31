@@ -19,6 +19,8 @@ import { underIce } from '../../terrain/detail.ts';
 
 /** How far apart the places are that get a piece (km), and how far from land (km) the sea floor is still laid from pieces. */
 export const PLACES_KM = 960, SHORE_KM = 330;
+/** Within this distance on the planet (km) no real place is shown twice. */
+const AGAIN_KM = 5200;
 /** How close to its rim (km) a piece is never used against another: room for the join to fade. */
 const RIM_KM = 40;
 
@@ -115,7 +117,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     needs[best] += area[k]; landOf[best] += area[k] * planet.wide[k];
   }
   const open = new Set(all.map((_, i) => i).filter((i) => needs[i] > 0 && (!opts.only || opts.only(...all[i])))), total = open.size, done: number[] = [];
-  const laidPieces: Laid[] = [], used: Array<{ from: [number, number]; at: [number, number] }> = [];
+  const laidPieces: Laid[] = [], used: Array<{ from: [number, number]; at: [number, number]; laid: Laid }> = [];
   const P = new Float32Array(SPOTS * KINDS), PR = new Float32Array(RINGS.length * KINDS), Q = new Float32Array(SPOTS * KINDS);
   const n = OWN_N, h = (n - 1) / 2, G = n * n, must = new Uint8Array(G), cost = new Float32Array(G), old = new Float32Array(G), fresh = new Float32Array(G), dirOfCell = new Float64Array(3 * G);
   const sx = new Float32Array(G), sy = new Float32Array(G), sz = new Float32Array(G), so = new Float32Array(G);
@@ -159,7 +161,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     }
     if (!fresh0) continue;
     // No real place twice near itself.
-    const beside = used.filter((u) => kmBetween(u.at, at, R) < 5200), again = (from: [number, number]) => beside.some((u) => Math.abs(u.from[1] - from[1]) < 9 && kmBetween(u.from, from, EARTH_KM) < 850);
+    const beside = used.filter((u) => kmBetween(u.at, at, R) < AGAIN_KM), again = (from: [number, number]) => beside.some((u) => Math.abs(u.from[1] - from[1]) < 9 && kmBetween(u.from, from, EARTH_KM) < 850);
     // The real places most like it: every place, every turn, each also as in a mirror.
     const KEEP = 160, found: Array<{ i: number; t: number; m: boolean; v: number }> = [];
     let worst = Infinity;
@@ -241,7 +243,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       // (Tried at cells twice as large first: a tenth of the time, and near enough to tell which comes out best.)
       const { mine, total: sum } = halfCut(n, must, cost);
       tries++;
-      if (!opts.famous && known(l, mine, n, h)) continue;
+      if ((!opts.famous && known(l, mine, n, h)) || shownNear(l, mine, n, h, beside.map((u) => u.laid))) continue;
       const v = c.cost + (sum / n) * 0.08;
       if (!pick || v < pick.v) pick = { c, mine, v, cut: sum / n, heights: fresh.slice() };
     }
@@ -257,7 +259,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     for (let k = 0; k < G; k++) { piece.own[k] = must[k] === NONE ? 0 : Math.round(255 * soft[k]); if (mine[k]) { sumN++; if (pick.heights[k] > 0) sumL++; } }
     // (At its rim, where others lie: nothing of it, so that no edge is left.)
     for (let k = 0; k < G; k++) if (must[k] === OLD && soft[k] < 0.01) piece.own[k] = 0;
-    recipe.pieces.push(piece); laidPieces.push(laid(piece, R)); used.push({ from: c.from, at });
+    recipe.pieces.push(piece); laidPieces.push(laid(piece, R)); used.push({ from: c.from, at, laid: laidPieces[laidPieces.length - 1] });
     chosen.push({ at, from: c.from, turn: c.turn, mirror: c.mirror, match: c.match, meet: c.meet, cut: pick.cut, tries, land: [sumL / Math.max(1, sumN), landOf[place] / needs[place]] });
   }
   easeJoins(recipe, earth);
@@ -392,6 +394,25 @@ function halfCut(n: number, must: Uint8Array, cost: Float32Array): { mine: Uint8
   const r = cheapestCut(m, must2, cost2);
   for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) mine[k] = must[k] === NONE || must[k] === OLD ? 0 : must[k] === NEW ? 1 : r.mine[(j >> 1) * m + (i >> 1)];
   return { mine, total: r.total };
+}
+
+/** Whether a piece, as cut, shows ground that one of the pieces near it (`beside`) shows already: more than a hundredth of it. */
+function shownNear(l: Laid, mine: Uint8Array, n: number, h: number, beside: Laid[]): boolean {
+  const e = new Float64Array(3), p = new Float64Array(2), far = Math.cos((2 * REACH_KM) / EARTH_KM), reach = Math.cos(REACH_KM / EARTH_KM);
+  const some = beside.filter((b) => b.from.c[0] * l.from.c[0] + b.from.c[1] * l.from.c[1] + b.from.c[2] * l.from.c[2] > far);
+  if (!some.length) return false;
+  let all = 0, twice = 0;
+  for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) if (mine[j * n + i]) {
+    all++;
+    earthOf(l, (i - h) * OWN_KM, (h - j) * OWN_KM, e);
+    for (const b of some) {
+      if (e[0] * b.from.c[0] + e[1] * b.from.c[1] + e[2] * b.from.c[2] < reach) continue;
+      toPlane(b.from, EARTH_KM, e[0], e[1], e[2], p);
+      const x = Math.round((b.a * p[0] + b.c * p[1]) / OWN_KM + h), y = Math.round(h - (b.b * p[0] + b.d * p[1]) / OWN_KM);
+      if (x >= 0 && y >= 0 && x < n && y < n && b.piece.own[y * n + x] > 127) { twice++; break; }
+    }
+  }
+  return twice > 0.01 * all;
 }
 
 /** Whether a piece, as cut, shows a place known at a glance, or the smooth ice of Greenland or the Antarctic (which is no land's shape). */

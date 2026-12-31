@@ -181,6 +181,18 @@ test('real pieces chosen for a small planet of its own: each fits, none twice ne
     for (const q of a.recipe.pieces.slice(0, i)) assert.ok(kmBetween(p.from, q.from, EARTH_KM) >= 849 || kmBetween(p.at, q.at, 6371) >= 5199, 'no real place twice near itself');
     for (const f of [...p.land]) assert.ok(f >= 0.6 * 0.12 - 1e-6 && f <= 1.9 + 1e-6);
   });
+  // Nor any ground of it: what one piece shows, no other shows again (all of this planet's lie near each other).
+  const l2 = finder(a.recipe).laid, q3 = new Float64Array(3), q2 = new Float64Array(2), at = (l: (typeof l2)[number], x: number, y: number) => { const i = Math.round(x / 10 + (OWN_N - 1) / 2), j = Math.round((OWN_N - 1) / 2 - y / 10); return i >= 0 && j >= 0 && i < OWN_N && j < OWN_N ? l.piece.own[j * OWN_N + i] : 0; };
+  l2.forEach((l, i) => l2.slice(0, i).forEach((b, j) => {
+    let all = 0, twice = 0;
+    for (let y = -700; y <= 700; y += 40) for (let x = -700; x <= 700; x += 40) if (at(l, x, y) > 127) {
+      all++; earthOf(l, x, y, q3);
+      if (q3[0] * b.from.c[0] + q3[1] * b.from.c[1] + q3[2] * b.from.c[2] < 0.99) continue;
+      toPlane(b.from, EARTH_KM, q3[0], q3[1], q3[2], q2);
+      if (at(b, b.a * q2[0] + b.c * q2[1], b.b * q2[0] + b.d * q2[1]) > 127) twice++;
+    }
+    assert.ok(twice <= 0.03 * all + 2, `pieces ${i} and ${j} show ${twice} of ${all} places both`);
+  }));
   // The land stands where the planet's stood, and the open sea far from it is the planet's own.
   const cells = lonLatCells(-180, 90, 1, 1, 360, 180, 6371), h = new Float32Array(360 * 180), which = new Int32Array(360 * 180);
   layHeights(finder(a.recipe), cells, raster, h, { own, which });
