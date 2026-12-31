@@ -4,16 +4,19 @@
 import { reliefArray, type ReliefMap } from '../planet/detail/relief-map.ts';
 import type { FromLand, ToLand } from '../planet/real-land/worker.ts';
 import type { BuiltLand } from '../planet/real-land/maker.ts';
+import type { PlanetCauses } from '../planet/real-land/causes.ts';
 import type { LandFrom, PlanetDefinition } from '../planet/model/definition.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import type { PlanetLakes } from '../planet/detail/lakes.ts';
 
-/** The building's own version: a change to how pieces are chosen or laid gives a new key; what is kept with a project stays as it was made. */
-export const REAL_LAND_VERSION = 1;
+/** The building's own version: a change to how pieces are chosen or laid gives a new key; what is kept with a project stays as it was made. (2, D4045: mountain ranges laid along a planet's plate lines first.) */
+export const REAL_LAND_VERSION = 2;
 /** About how long a planet's building takes on a computer of four cores (s). */
 export const REAL_LAND_SECONDS = 240;
 /** What a planet's land built from the real Earth is kept under, beside its foundation (its own land's key has nothing of this). */
-export const landKeyPart = (land: LandFrom) => ({ realLand: REAL_LAND_VERSION, ...land });
+export const landKeyPart = (land: LandFrom, version = REAL_LAND_VERSION) => ({ realLand: version, ...land });
+/** (D4045) The versions before whose land, kept with a project, stays in use as it was made (a recipe is laid the same by every version). */
+export const REAL_LAND_VERSIONS_KEPT: readonly number[] = [1];
 /** The planet with its own land: the same but for the choice. */
 export function ownLandOf(def: PlanetDefinition): PlanetDefinition {
   if (!def.land) return def;
@@ -28,7 +31,7 @@ const start = () => new Worker(new URL('land-worker.js', document.baseURI), { ty
 const tellBuilt = (b: Pick<BuiltLand, 'chosen' | 'seconds'> & { all: number }) => { (window as { __mapmakerRealLand?: typeof b }).__mapmakerRealLand = b; };
 
 /** Builds a planet's land from the real Earth, from its own (`own`: its relief with its whole picture; of a map made by hand the picture alone): minutes, in a worker of its own. */
-export function buildRealLand(def: PlanetDefinition, own: ReliefMap | Pick<ReliefMap, 'radiusKm' | 'base'>, opts: { onProgress?: (share: number) => void; signal?: AbortSignal } = {}): Promise<ReliefMap> {
+export function buildRealLand(def: PlanetDefinition, own: ReliefMap | Pick<ReliefMap, 'radiusKm' | 'base'>, opts: { onProgress?: (share: number) => void; signal?: AbortSignal; /** (D4045) What the planet's history says of where ranges belong. */ causes?: PlanetCauses } = {}): Promise<ReliefMap> {
   return new Promise((resolve, reject) => {
     if (opts.signal?.aborted) { reject(gone()); return; }
     const t0 = performance.now(), worker = start();
@@ -47,7 +50,7 @@ export function buildRealLand(def: PlanetDefinition, own: ReliefMap | Pick<Relie
       resolve({ radiusKm: b.radiusKm, N: b.N, data, base: b.base, land: b.recipe });
     };
     const g = own.base!;
-    worker.postMessage({ type: 'build', id: 1, planet: { radiusKm: own.radiusKm, ...('data' in own ? { N: own.N, data: own.data } : {}), base: { width: g.width, height: g.height, step: g.step, data: g.data } }, seed: def.seed, ...(def.land?.outline !== undefined ? { outline: def.land.outline } : {}) } satisfies ToLand);
+    worker.postMessage({ type: 'build', id: 1, planet: { radiusKm: own.radiusKm, ...('data' in own ? { N: own.N, data: own.data } : {}), base: { width: g.width, height: g.height, step: g.step, data: g.data } }, seed: def.seed, ...(def.land?.outline !== undefined ? { outline: def.land.outline } : {}), ...(opts.causes ? { causes: opts.causes } : {}) } satisfies ToLand);
   });
 }
 

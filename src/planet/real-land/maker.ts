@@ -54,7 +54,7 @@ export async function layWhole(find: Finder, cells: Cells, raster: EarthRaster, 
 }
 
 /** Builds a planet's land from the real Earth. `onProgress`: how far along (0 to 1). */
-export async function buildLand(planet: OwnLand, earth: EarthKnown, opts: Pick<ChooseOptions, 'seed' | 'outline' | 'rest' | 'without' | 'famous'> & { onProgress?: (share: number) => void }): Promise<BuiltLand> {
+export async function buildLand(planet: OwnLand, earth: EarthKnown, opts: Pick<ChooseOptions, 'seed' | 'outline' | 'rest' | 'without' | 'famous' | 'causes'> & { onProgress?: (share: number) => void }): Promise<BuiltLand> {
   const t0 = performance.now(), tell = opts.onProgress ?? (() => undefined);
   const shape = shapeOfGrid(planet.base, planet.radiusKm), own = (p: ArrayLike<number>) => reliefAt(planet as ReliefMap, p), t1 = performance.now();
   // (How far along: by what each part takes, the describing some 12 seconds, each place a third of one, the laying 10.)

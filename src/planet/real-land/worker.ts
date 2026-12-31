@@ -7,11 +7,12 @@ import type { DetailGrid } from '../../terrain/detail.ts';
 import { finder, type Recipe } from './lay.ts';
 import { buildLand, knowEarth, layClose, ownFrom, smoothOwn, type BuiltLand, type CloseAsk, type CloseLand, type OwnLand } from './maker.ts';
 import { carryLakes, earthLakes, type EarthLakes } from './waters.ts';
+import type { PlanetCauses } from './causes.ts';
 import { decodeBasemap, lakeSizes, type BasemapFile } from '../../render-engine/basemap.ts';
 import type { PlanetLakes } from '../detail/lakes.ts';
 
 export type ToLand =
-  | { type: 'build'; id: number; planet: OwnLand | Pick<OwnLand, 'radiusKm' | 'base'>; seed: number; outline?: number }
+  | { type: 'build'; id: number; planet: OwnLand | Pick<OwnLand, 'radiusKm' | 'base'>; seed: number; outline?: number; /** (D4045) What the planet's history says of where ranges belong; none: a map made by hand. */ causes?: PlanetCauses }
   | { type: 'land'; key: string; recipe: Recipe; N: number; data: Int16Array }
   | { type: 'close'; id: number; key: string; ask: CloseAsk }
   | { type: 'lakes'; id: number; recipe: Recipe }
@@ -47,7 +48,7 @@ scope.onmessage = (e) => {
       const earth = knowEarth(await shipped());
       scope.postMessage({ type: 'progress', id: m.id, share: 0.03 });
       const built = await buildLand('data' in m.planet ? m.planet : ownFrom(m.planet.base, m.planet.radiusKm), earth, {
-        seed: m.seed, ...(m.outline !== undefined ? { outline: m.outline } : {}),
+        seed: m.seed, ...(m.outline !== undefined ? { outline: m.outline } : {}), ...(m.causes ? { causes: m.causes } : {}),
         onProgress: (share) => { if (share - last > 0.002 || share === 1) { last = share; scope.postMessage({ type: 'progress', id: m.id, share }); } },
       });
       scope.postMessage({ type: 'built', id: m.id, built }, [built.data.buffer as ArrayBuffer, built.base.data.buffer as ArrayBuffer]);

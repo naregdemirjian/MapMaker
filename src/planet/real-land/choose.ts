@@ -7,7 +7,7 @@
 // mirror; by how well it meets what is laid already; and so that no real place comes twice near itself and none known at
 // a glance comes at all (famous.ts). Then it is cut against what lies there along the cheapest line (cut.ts). What comes
 // out is the recipe (pieces.ts), from which any part of the planet can be laid at any cell size (lay.ts).
-import { ballCell, ballCells, cubeMapAt, cubeMapOf, smoothOnBall, type CubeMap } from './ball.ts';
+import { ballCell, ballCells, ballRead, cubeMapAt, cubeMapOf, smoothOnBall, type CubeMap } from './ball.ts';
 import { bell, cheapestCut, FREE, NEW, NONE, OLD } from './cut.ts';
 import { describe, evenPlaces, factorsAt, spotOf, KINDS, RINGS, SHAPE_N, SHAPE_WIDE, SPOKES, SPOTS, type Shape } from './describe.ts';
 import { easeJoins } from './ease.ts';
@@ -16,8 +16,8 @@ import { layHeights, type Cells, type EarthRaster, type Finder, type Recipe } fr
 import { earthOf, frameAt, fromPlane, kmBetween, laid, toPlane, EARTH_KM, FACTOR_KM, FACTOR_N, OWN_KM, OWN_N, REACH_KM, type Frame, type Laid, type Piece } from './pieces.ts';
 import { lonLatOf, type V3 } from '../detail/cube.ts';
 import { rangeLinesOf, type PlanetCauses } from './causes.ts';
-import { markCore, middleOf, pieceOf, runsFor, spotsAlong, type Run } from './guide.ts';
-import { lineAt, lineKm, realRanges, type Range } from './ranges.ts';
+import { broadOf, broadestFor, markCore, middleOf, pieceOf, runsFor, spotsAlong, type Run } from './guide.ts';
+import { lineAt, lineKm, realRanges, RANGE, type Range } from './ranges.ts';
 import { underIce } from '../../terrain/detail.ts';
 
 /** How far apart the places are that get a piece (km), and how far from land (km) the sea floor is still laid from pieces. */
@@ -40,6 +40,8 @@ export interface ChooseOptions {
   /** What the planet's own history says of where ranges belong (causes.ts); none: a map made by hand. */
   causes?: PlanetCauses;
   onProgress?: (done: number, total: number) => void;
+  /** Told of every place along a line: what was laid there, or why nothing (for a look at it). */
+  tell?: (what: string) => void;
   /** Called between places (so that a page or a worker can do other things): await it. */
   rest?: () => Promise<void> | void;
 }
@@ -114,7 +116,28 @@ const closeTo = (these: Array<[number, number]>, p: [number, number], km: number
 interface Candidate { from: [number, number]; turn: number; mirror: boolean; match: number; meet: number; cost: number }
 
 /** The most of how unlike in its land and sea a real range's stretch may be to a planet's place and still be laid there; how much a place more in a row is worth; how many are tried. */
-const RANGE_MOST = 2.2, RANGE_MORE = 0.12, RANGE_TRIES = 10;
+const RANGE_MOST = 2.2, RANGE_MORE = 0.5, RANGE_TRIES = 10;
+/** How much the height of the land by a line counts in the choice of its real range (the planet's own land says how high its range stands, though never under `RANGE_LEAST` m (above a trench `COAST_LEAST`: every such coast of the Earth has high mountains; an island arc `ARC_LEAST`) nor over `RANGE_TOP`: a planet's highest land stands higher than any but two or three of the Earth's ranges; its form is the real one's). */
+const RANGE_HIGH = 0.4, RANGE_LEAST = 1200, COAST_LEAST = 2200, ARC_LEAST = 300, RANGE_TOP = 4000;
+/** A range's land is laid all by one factor, so that it stands about as high as the planet's own land there: no lower and no higher than these (the form stays the real one's; farther it looks false close in). */
+const LIFT: readonly [number, number] = [0.75, 1.35];
+const liftFor = (top: number, crest: number) => Math.max(LIFT[0], Math.min(LIFT[1], top / Math.max(1, crest)));
+/** How much farther than its own ground (guide.ts) a range's piece reaches every way (km): beyond, the land is chosen as everywhere. */
+const STRIP_KM = 180;
+/** Beside a planet's ranges its land above this (m, the mean within some 200 km) counts as only `ROOF_MORE` of what is above: a planet's own high land is squarish and without form; the Earth's stands in ranges, with plains of some such height between them and behind. */
+const ROOF_M = 1500, ROOF_MORE = 0.35;
+const crestDir: V3 = [0, 0, 0], crestOne = new Float32Array(1);
+/** The highest land within 300 km of a place (m; as it shows at some 50 km). */
+function crestAt(s: Shape, at: readonly [number, number]): number {
+  const f = frameAt(at[0], at[1]);
+  let top = 0;
+  for (let r = 0; r <= 300; r += 100) for (let q = 0; q < (r ? 12 : 1); q++) {
+    fromPlane(f, s.radiusKm, r * Math.cos((q * Math.PI) / 6), r * Math.sin((q * Math.PI) / 6), crestDir);
+    ballRead(SHAPE_N, [s.tall], crestDir, crestOne);
+    if (crestOne[0] > top) top = crestOne[0];
+  }
+  return top;
+}
 
 export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) => number, earth: Shape, raster: EarthRaster, lib: Library, opts: ChooseOptions): Promise<{ recipe: Recipe; chosen: Chosen[]; places: number; /** Places that needed a piece and got none. */ bare: number }> {
   const R = planet.radiusKm, outline = opts.outline ?? 1, rand = mulberry(opts.seed * 7919 + 17), recipe: Recipe = { radiusKm: R, pieces: [] }, chosen: Chosen[] = [];
@@ -138,9 +161,14 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
   /** How many of the laid pieces are ranges', and the ground that stays theirs (on the cells of `SHAPE_N`). */
   let ranged = 0;
   const core = lines.length ? new Uint8Array(6 * SHAPE_N * SHAPE_N) : null;
+  // (A range's piece is a strip along its line, not a whole round: `strip` the ground of all those laid, `mine` of the one being laid.)
+  const strip = core ? new Uint8Array(core.length) : null, own1 = core ? new Uint8Array(core.length) : null;
   const P = new Float32Array(SPOTS * KINDS), PR = new Float32Array(RINGS.length * KINDS), Q = new Float32Array(SPOTS * KINDS);
   const n = OWN_N, h = (n - 1) / 2, G = n * n, must = new Uint8Array(G), cost = new Float32Array(G), old = new Float32Array(G), fresh = new Float32Array(G), dirOfCell = new Float64Array(3 * G);
   const sx = new Float32Array(G), sy = new Float32Array(G), sz = new Float32Array(G), so = new Float32Array(G);
+  /** A piece's whole round (to ask of a piece not yet cut whether it could show a known place). */
+  const disc = new Uint8Array(G);
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) disc[k] = Math.hypot(i - h, j - h) * OWN_KM <= REACH_KM ? 1 : 0;
   const LAB = 2, e3 = new Float64Array(3), px = new Float64Array(2), cr = new Float64Array(2), one = new Float32Array(16);
   /** A real height at a direction of the Earth (between its four cells). */
   const real = (x: number, y: number, z: number) => {
@@ -166,19 +194,20 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       plane.dir(i, j, dir);
       dirOfCell[3 * k] = dir[0]; dirOfCell[3 * k + 1] = dir[1]; dirOfCell[3 * k + 2] = dir[2];
       let there = !wanted(dir), held = false;
-      for (let q = 0; q < around.length && !there; q++) { const l = laidPieces[around[q]]; toPlane(l.at, R, dir[0], dir[1], dir[2], px); there = Math.hypot(px[0], px[1]) <= REACH_KM - RIM_KM; }
+      const cell = strip ? ballCell(SHAPE_N, dir) : 0;
+      for (let q = 0; q < around.length && !there; q++) { if (around[q] < ranged && !strip![cell]) continue; const l = laidPieces[around[q]]; toPlane(l.at, R, dir[0], dir[1], dir[2], px); there = Math.hypot(px[0], px[1]) <= REACH_KM - RIM_KM; }
       if (general && core && core[ballCell(SHAPE_N, dir)]) for (let q = 0; q < around.length && !held; q++) if (around[q] < ranged) { const l = laidPieces[around[q]]; toPlane(l.at, R, dir[0], dir[1], dir[2], px); held = Math.hypot(px[0], px[1]) <= REACH_KM - RIM_KM; }
-      must[k] = !there ? NEW : r > REACH_KM - RIM_KM || held ? OLD : FREE;
+      must[k] = !general && !own1![cell] ? OLD : !there ? NEW : r > REACH_KM - RIM_KM || held ? OLD : FREE;
       if (must[k] === NEW) fresh0++; else shared++;
     }
     return { fresh0, shared };
   };
-  /** A real place laid at a place (`fresh`) and cut against what lies there, on cells twice as large (a tenth of the time, and near enough to tell which comes out best). `plain`: its land at its own height. */
-  const cutOf = (at: [number, number], c: Pick<Piece, 'from' | 'turn' | 'mirror'>, bends: Float32Array, plain: boolean): { l: Laid; mine: Uint8Array; sum: number } => {
+  /** A real place laid at a place (`fresh`) and cut against what lies there, on cells twice as large (a tenth of the time, and near enough to tell which comes out best). `lift`: its land all by that one factor (a range's, see `LIFT`); 0: by the planet's own heights from place to place. */
+  const cutOf = (at: [number, number], c: Pick<Piece, 'from' | 'turn' | 'mirror'>, bends: Float32Array, lift: number): { l: Laid; mine: Uint8Array; sum: number } => {
     const l = laid({ at, ...c }, R);
     const land = new Float32Array(FACTOR_N * FACTOR_N), sea = new Float32Array(FACTOR_N * FACTOR_N);
-    factorsOf(planet, earth, l, land, sea);
-    if (plain) land.fill(1);
+    factorsOf(lower, earth, l, land, sea);
+    if (lift) land.fill(lift);
     for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
       if (must[k] === NONE) { fresh[k] = 0; continue; }
       const x = (i - h) * OWN_KM, y = (h - j) * OWN_KM;
@@ -191,12 +220,12 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     return { l, mine, sum };
   };
   /** A tried piece laid for good (after `lookAt` there): cut at the cells themselves, its joins made, and written down. */
-  const settle = (at: [number, number], c: Candidate, heights: Float32Array, bends: Float32Array, plain: boolean, run: number, note: Pick<Chosen, 'cut' | 'tries'> & { land: number; range?: string }): void => {
+  const settle = (at: [number, number], c: Candidate, heights: Float32Array, bends: Float32Array, lift: number, run: number, note: Pick<Chosen, 'cut' | 'tries'> & { land: number; range?: string }): void => {
     costOf(old, heights, must, n, bends, cost);
     const mine = cheapestCut(n, must, cost).mine;
     const piece: Piece = { at, from: c.from, turn: c.turn, mirror: c.mirror, own: new Uint8Array(G), land: new Float32Array(FACTOR_N * FACTOR_N), sea: new Float32Array(FACTOR_N * FACTOR_N) };
-    factorsOf(planet, earth, laid(piece, R), piece.land, piece.sea);
-    if (plain) piece.land.fill(1);
+    factorsOf(lower, earth, laid(piece, R), piece.land, piece.sea);
+    if (lift) piece.land.fill(lift);
     const mask = Float32Array.from(mine, (v, k) => (must[k] === NONE ? nearestOf(mine, must, n, k) : v)), soft = bell(mask, n, 1.2);
     fadeAtSea(soft, mask, old, heights, must, n);
     sinkAtShores(soft, mask, mine, old, heights, must, n);
@@ -208,50 +237,75 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     chosen.push({ at, from: c.from, turn: c.turn, mirror: c.mirror, match: c.match, meet: c.meet, cut: note.cut, tries: note.tries, land: [sumL / Math.max(1, sumN), note.land], ...(note.range ? { range: note.range } : {}) });
   };
 
+  // (Where a planet has lines, its high land is its ranges' business: the land beside them is sought and laid lower, see `ROOF_M`.)
+  const lower: Shape = lines.length ? { ...planet, high: planet.high.map((v) => (v > ROOF_M ? ROOF_M + ROOF_MORE * (v - ROOF_M) : v)) } : planet;
   // Ranges first: along each of the planet's lines that a range belongs on, real ranges of the same cause.
   for (let li = 0, run = 0; li < lines.length; li++) {
     const line = lines[li], spots = spotsOf[li], L = lineKm(line.line), half = L / spots.length / 2, lot = mulberry(opts.seed * 7919 + 4001 + 613 * li), spot: V3 = [0, 0, 0];
-    const ats = spots.map((s) => middleOf(line, s, R)), Ps = ats.map((at) => { const v = new Float32Array(SPOTS * KINDS); describe(planet, at[0], at[1], v); return v; }), refused: Array<[number, number]> = [];
+    const ats = spots.map((s) => middleOf(line, s, R)), Ps = ats.map((at) => { const v = new Float32Array(SPOTS * KINDS); describe(planet, at[0], at[1], v); return v; }), refused: Array<[number, number]> = [], tops = ats.map((at) => Math.sqrt(Math.min(RANGE_TOP, Math.max(line.kind === RANGE.arc ? ARC_LEAST : line.kind === RANGE.coast ? COAST_LEAST : RANGE_LEAST, crestAt(planet, at)))));
     for (let k = 0; k < spots.length;) {
       await opts.rest?.();
       opts.onProgress?.(told++, total);
       // (Not where another line's range lies already, nor outside what is to be built.)
       lineAt(line.line, spots[k], spot);
-      if (core![ballCell(SHAPE_N, spot)] || (opts.only && !opts.only(...ats[k])) || lookAt(ats[k], false).fresh0 < 0.1 * G) { k++; continue; }
+      const stripAt = (j: number) => { own1!.fill(0); markCore(own1!, SHAPE_N, line, spots[j] - half, spots[j] + half, R, STRIP_KM); };
+      stripAt(k);
+      if (core![ballCell(SHAPE_N, spot)] || (opts.only && !opts.only(...ats[k])) || lookAt(ats[k], false).fresh0 < 0.1 * G) { opts.tell?.(`line ${li} (kind ${line.kind}), place ${k}: taken already`); k++; continue; }
       const runs = runsFor(line, spots, k, lib.ranges);
       const worth = (r: Run): number => {
         let s = 0;
-        for (let j = 0; j < r.count; j++) { const c = pieceOf(r, lib.ranges[r.range], line, spots[k + j], spots[k], R); describeTurned(earth, c.from, c.turn, c.mirror, Q); s += unlikeShore(Ps[k + j], Q); }
-        return (outline * s) / r.count - RANGE_MORE * (r.count - 1);
+        for (let j = 0; j < r.count; j++) { const c = pieceOf(r, lib.ranges[r.range], line, spots[k + j], spots[k], R), crest = crestAt(earth, c.from); describeTurned(earth, c.from, c.turn, c.mirror, Q); s += outline * unlikeShore(Ps[k + j], Q) + (RANGE_HIGH * (Math.sqrt(liftFor(tops[k + j] ** 2, crest) * crest) - tops[k + j]) ** 2) / 81; }
+        return s / r.count - RANGE_MORE * (r.count - 1);
       };
       for (const r of runs) r.cost += worth(r);
       runs.sort((a, b) => a.cost - b.cost);
       // The best of them moved nearer to their line or farther from it, each to where its shore fits the planet's best.
-      const few: Run[] = [];
-      for (const r of runs) { if (few.length >= 3 * RANGE_TRIES) break; if (!few.some((f) => f.range === r.range && f.travel === r.travel && f.mirror === r.mirror && Math.abs(f.start - r.start) < 250)) few.push(r); }
+      // (Of those that may be laid at all by what is known beforehand: no real place twice near itself, none left out. No more than six of one real range, so that others are tried where it cannot be laid.)
+      const few: Run[] = [], per = new Map<number, number>();
+      const may = (r: Run): number => {
+        let j = 0;
+        for (; j < r.count; j++) { const c = pieceOf(r, lib.ranges[r.range], line, spots[k + j], spots[k], R); if (opts.without?.(c.from[0], c.from[1]) || closeTo(refused, c.from, 300) || used.some((u) => u.run !== run && Math.abs(u.from[1] - c.from[1]) < 9 && kmBetween(u.from, c.from, EARTH_KM) < 850 && kmBetween(u.at, c.at, R) < AGAIN_KM)) break; }
+        return j;
+      };
+      for (const r of runs) {
+        if (few.length >= 3 * RANGE_TRIES || r.cost > RANGE_MOST + 0.5) break;
+        if ((per.get(r.range) ?? 0) >= 6 || few.some((f) => f.range === r.range && f.travel === r.travel && f.mirror === r.mirror && Math.abs(f.start - r.start) < 250)) continue;
+        const can = may(r);
+        if (!can || (can < r.count && broadOf(lib.ranges[r.range], r.start, r.start + r.travel * (spots[k + can - 1] - spots[k])) > broadestFor(can))) continue;
+        few.push(r); per.set(r.range, (per.get(r.range) ?? 0) + 1);
+      }
       for (const r of few) for (const shift of [-150, -75, 75, 150]) { const moved = { ...r, shift, cost: 0 }; moved.cost = r.cost - worth(r) + worth(moved); if (moved.cost < r.cost) Object.assign(r, moved); }
       few.sort((a, b) => a.cost - b.cost);
-      let laidHere = 0, tries = 0;
+      let laidHere = 0, tries = 0, name = '';
       for (const r of few) {
         if (tries >= RANGE_TRIES || r.cost > RANGE_MOST) break;
-        const realRange = lib.ranges[r.range];
+        // The run's pieces, as many of them as may be laid at all: no real place twice near itself, none known at a glance.
+        const realRange = lib.ranges[r.range], row: Array<{ c: ReturnType<typeof pieceOf>; beside: typeof used }> = [];
+        // (A broad one is laid in its whole row or not at all, see guide.ts: so each of its pieces is looked at whole beforehand.)
+        const whole = r.count > 1 && broadOf(realRange, r.start, r.start + r.travel * (spots[k + r.count - 1] - spots[k])) > broadestFor(1);
         for (let j = 0; j < r.count; j++) {
-          const c = pieceOf(r, realRange, line, spots[k + j], spots[k], R);
-          if (opts.without?.(c.from[0], c.from[1]) || closeTo(refused, c.from, 300)) break;
-          const beside = used.filter((u) => u.run !== run && kmBetween(u.at, c.at, R) < AGAIN_KM);
-          if (beside.some((u) => Math.abs(u.from[1] - c.from[1]) < 9 && kmBetween(u.from, c.from, EARTH_KM) < 850)) break;
-          const { fresh0 } = lookAt(c.at, false);
-          if (fresh0 < 0.1 * G) break;
-          const bends = bendsOf(n, lot), { l, mine, sum } = cutOf(c.at, c, bends, true);
+          const c = pieceOf(r, realRange, line, spots[k + j], spots[k], R), beside = used.filter((u) => u.run !== run && kmBetween(u.at, c.at, R) < AGAIN_KM);
+          if (opts.without?.(c.from[0], c.from[1]) || closeTo(refused, c.from, 300) || beside.some((u) => Math.abs(u.from[1] - c.from[1]) < 9 && kmBetween(u.from, c.from, EARTH_KM) < 850) || (whole && !opts.famous && known(laid(c, R), disc, n, h))) break;
+          row.push({ c, beside });
+        }
+        if (!row.length || (row.length < r.count && broadOf(realRange, r.start, r.start + r.travel * (spots[k + row.length - 1] - spots[k])) > broadestFor(row.length))) continue;
+        for (let j = 0; j < row.length; j++) {
+          const { c, beside } = row[j];
+          stripAt(k + j);
+          if (lookAt(c.at, false).fresh0 < 0.1 * G) break;
+          const bends = bendsOf(n, lot), lift = liftFor(tops[k + j] ** 2, crestAt(earth, c.from)), { l, mine, sum } = cutOf(c.at, c, bends, lift);
           tries++;
           if ((!opts.famous && known(l, mine, n, h)) || shownNear(l, mine, n, h, beside.map((u) => u.laid))) { refused.push(c.from); break; }
           describeTurned(earth, c.from, c.turn, c.mirror, Q);
-          settle(c.at, { ...c, match: unlikeShore(Ps[k + j], Q), meet: 0, cost: r.cost }, fresh.slice(), bends, true, run, { cut: sum / n, tries, land: 0, range: realRange.name });
+          settle(c.at, { ...c, match: unlikeShore(Ps[k + j], Q), meet: 0, cost: r.cost }, fresh.slice(), bends, lift, run, { cut: sum / n, tries, land: 0, range: realRange.name });
           markCore(core!, SHAPE_N, line, spots[k + j] - half, spots[k + j] + half, R);
-          laidHere++;
+          for (let q = 0; q < own1!.length; q++) if (own1![q]) strip![q] = 1;
+          ranged = laidPieces.length;
+          laidHere++; name = realRange.name;
         }
         if (laidHere) break;
       }
+      opts.tell?.(`line ${li} (kind ${line.kind}, ${Math.round(L)} km), place ${k}: ${laidHere ? `${laidHere} of ${name}` : `none (the best ${few[0] ? `${lib.ranges[few[0].range].name} at ${few[0].cost.toFixed(2)}` : 'none'}, ${tries} tried)`}; its land ${(tops[k] ** 2).toFixed(0)} m`);
       run++;
       k += Math.max(1, laidHere);
     }
@@ -271,7 +325,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     }
     open.delete(place); done.push(place);
     const at = all[place];
-    describe(planet, at[0], at[1], P);
+    describe(lower, at[0], at[1], P);
     ringsOf(P, 0, PR, 0);
     // What lies there already, on the piece's own plane.
     const { fresh0, shared } = lookAt(at, true);
@@ -350,7 +404,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       const bends = bendsOf(n, lot);
       for (const c of [...few, ...list.slice(10)]) {
         if (pick && (tries - before >= 4 || c.cost > pick.v)) break;
-        const { l, mine, sum } = cutOf(at, c, bends, false);
+        const { l, mine, sum } = cutOf(at, c, bends, 0);
         tries++;
         if ((!opts.famous && known(l, mine, n, h)) || shownNear(l, mine, n, h, beside.map((u) => u.laid))) { if (!closeTo(refused, c.from, 100)) refused.push(c.from); continue; }
         const v = c.cost + (sum / n) * 0.08;
@@ -358,7 +412,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       }
     }
     if (!pick) { bare++; continue; }
-    settle(at, pick.c, pick.heights, pick.bends, false, -1, { cut: pick.cut, tries, land: landOf[place] / needs[place] });
+    settle(at, pick.c, pick.heights, pick.bends, 0, -1, { cut: pick.cut, tries, land: landOf[place] / needs[place] });
   }
   easeJoins(recipe, earth);
   opts.onProgress?.(total, total);

@@ -23,7 +23,9 @@ import type { DetailGrid } from '../terrain/detail.ts';
 import { faceCells } from '../planet/detail/cube.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { ElevationGrid } from '../terrain/grid.ts';
-import { buildRealLand, realLakesOf, landKeyPart, ownLandOf } from './real-land.ts';
+import { buildRealLand, realLakesOf, landKeyPart, ownLandOf, REAL_LAND_VERSIONS_KEPT } from './real-land.ts';
+import { causesOf, type PlanetCauses } from '../planet/real-land/causes.ts';
+import { meshAt } from '../planet/mesh/icosphere.ts';
 
 /**
  * The relief's own version: a change to how it is made gives it a new key, and planets with no relief yet get the
@@ -45,9 +47,9 @@ export const qualityLevel = (q: ReliefQuality): number => (q === 'high' ? HIGH :
 /** The key of a planet's relief as a version of the relief kept it. */
 const reliefKeyAt = (def: PlanetDefinition, quality: ReliefQuality, version: number): string => keyOf({ relief: version, foundation: foundationKey(def, simParams(def)), ...(quality === 'standard' ? {} : { quality }) });
 /** (Map Studio, D4040) The key of a planet's land built from the real Earth: one of its own beside its own land's, by the building's version alone (a kept one stays whatever the relief becomes). */
-const realKey = (def: PlanetDefinition, quality: ReliefQuality): string => keyOf({ ...landKeyPart(def.land!), foundation: foundationKey(def, simParams(def)), ...(quality === 'standard' ? {} : { quality }) });
+const realKey = (def: PlanetDefinition, quality: ReliefQuality, version?: number): string => keyOf({ ...landKeyPart(def.land!, version), foundation: foundationKey(def, simParams(def)), ...(quality === 'standard' ? {} : { quality }) });
 /** The keys a planet's kept relief is looked for under: today's, then those of the versions before that stay in use. */
-export const reliefKeysKept = (def: PlanetDefinition, quality: ReliefQuality = 'standard'): string[] => (def.land ? [reliefKey(def, quality)] : [reliefKey(def, quality), ...RELIEF_VERSIONS_KEPT.map((v) => reliefKeyAt(def, quality, v))]);
+export const reliefKeysKept = (def: PlanetDefinition, quality: ReliefQuality = 'standard'): string[] => (def.land ? [reliefKey(def, quality), ...REAL_LAND_VERSIONS_KEPT.map((v) => realKey(def, quality, v))] : [reliefKey(def, quality), ...RELIEF_VERSIONS_KEPT.map((v) => reliefKeyAt(def, quality, v))]);
 /** The key a planet's relief is kept under: the planet as defined (its foundation's key), the relief's version and its quality (High's apart, D283). */
 const keys = new Map<string, string>();
 export function reliefKey(def: PlanetDefinition, quality: ReliefQuality = 'standard'): string {
@@ -265,7 +267,15 @@ async function makeRealRelief(def: PlanetDefinition, opts: { onProgress?: (share
   const own = opts.own ? { radiusKm: def.body.radiusKm, base: opts.own } as Pick<ReliefMap, 'radiusKm' | 'base' | 'noSea'> : (await loadBestRelief(ownLandOf(def)))?.relief;
   if (!own?.base) throw new Error('Its own land in detail is made first: the real land is chosen to fit it.');
   if (own.noSea) throw new Error('Only a planet with a sea can be built from the real Earth.');
-  const map = await buildRealLand(def, own, { ...opts, onProgress: (f) => opts.onProgress?.(0.99 * f) });
+  // (D4045) What its history says of where mountain ranges belong: its plate lines of today and its crust's cells (a map made by hand has none).
+  let causes: PlanetCauses | undefined;
+  if (!opts.own) {
+    const p = planetPipeline(), params = simParams(def), o = { signal: opts.signal };
+    await simFoundation(def, o);
+    const lines = (await p.product('features', def, params, o)).data as unknown as Parameters<typeof causesOf>[0], history = (await p.product('tectonics', def, params, o)).data as unknown as Parameters<typeof causesOf>[1];
+    causes = causesOf(lines, history, meshAt(params.level as number).xyz);
+  }
+  const map = await buildRealLand(def, own, { ...opts, ...(causes ? { causes } : {}), onProgress: (f) => opts.onProgress?.(0.99 * f) });
   remember(reliefKey(def), map);
   const project = foundationProjectNow();
   if (project) void encodeRelief(map, deflateInBrowser).then((bytes) => Api.saveRelief(project, reliefKey(def), bytes)).catch(() => undefined);

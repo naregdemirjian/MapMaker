@@ -63,7 +63,7 @@ export function beside(p: ArrayLike<number>, dir: ArrayLike<number>, side: numbe
 
 /** A real range: its name, its kind (`RANGE`), the side its high ground lies on walking along its points (1 left, −1 right, 0: on the line itself), and its line (longitude and latitude, degrees). */
 export type RealRange = readonly [name: string, kind: number, side: number, points: ReadonlyArray<readonly [number, number]>];
-const { coast, collision, old } = RANGE;
+const { coast, collision, old, arc } = RANGE;
 export const REAL_RANGES: ReadonlyArray<RealRange> = [
   // Above a trench by a continent (the line: the trench).
   ['the Andes', coast, -1, [[-76.5, -52], [-76.5, -49], [-76, -45.5], [-75.3, -42], [-74.6, -38.5], [-73.6, -35], [-72.8, -32], [-72.2, -29], [-71.6, -26], [-71.3, -23], [-71.3, -21], [-72, -19], [-73.5, -17.5], [-75.9, -15.7], [-78, -13], [-80, -10], [-81.3, -7], [-81.9, -4.5], [-81.6, -3.2], [-81.2, -1], [-80.6, 1], [-79.6, 2.5], [-78.8, 4], [-78.2, 6]]],
@@ -74,6 +74,16 @@ export const REAL_RANGES: ReadonlyArray<RealRange> = [
   ['Japan, the Kurils and Kamchatka', coast, 1, [[141.9, 34.2], [143, 37], [144.5, 40.8], [147, 43], [151, 45.5], [155, 48.5], [159, 51.5], [162.5, 54], [164, 55.2]]],
   ['the Makran', coast, 1, [[57.5, 24.5], [60, 24.3], [62.5, 24.2], [65, 24.3]]],
   ['the north of New Guinea', coast, -1, [[132.5, 0], [135.5, -0.5], [138.8, -1.2], [141, -2], [143.5, -2.8]]],
+  // Island arcs above trenches at sea: each along its islands; the side: the plate above (the sea behind the arc).
+  ['the Aleutians', arc, -1, [[-164.5, 54.5], [-168, 53.3], [-172, 52.3], [-176, 51.8], [180, 51.5], [176, 52], [173, 52.8]]],
+  ['the Kurils', arc, 1, [[145.5, 44], [148, 45.5], [150.5, 46.8], [152.8, 48.2], [154.5, 49.5], [156, 50.5]]],
+  ['the Izu, Bonin and Mariana Islands', arc, -1, [[139.5, 34], [140.3, 31], [141.3, 27.5], [142.5, 24], [144.8, 20.5], [145.8, 18], [145.7, 15.2], [144.8, 13.4]]],
+  ['the Lesser Antilles', arc, 1, [[-61.7, 12.1], [-61.2, 13.2], [-61, 14.5], [-61.4, 15.4], [-61.7, 16.3], [-62.2, 17.3], [-63, 18.1]]],
+  ['Tonga and the Kermadec Islands', arc, -1, [[-173.9, -15.9], [-174.5, -18.6], [-175.2, -21.2], [-176.5, -24], [-177.9, -29.2], [-178.6, -31.4], [-179.5, -34]]],
+  ['the Ryukyu Islands', arc, -1, [[130.5, 30.5], [129.5, 28.3], [128, 26.5], [126, 25], [124, 24.4]]],
+  ['Vanuatu', arc, 1, [[166.6, -13.5], [167.5, -15.5], [168.3, -17.7], [169.3, -19.5], [169.8, -20.3]]],
+  ['the Solomon Islands', arc, 1, [[154.5, -5.5], [156.5, -6.8], [158.5, -8], [160.5, -9.5], [162, -10.6]]],
+  ['the Andaman and Nicobar Islands', arc, 1, [[92.8, 13.5], [92.7, 12], [92.8, 10.5], [93.3, 8.5], [93.8, 7.2]]],
   // Where two continents met (the line: the belt's front; the side: the high land behind it).
   ['the Himalaya', collision, 1, [[73.5, 33.5], [76, 31.5], [78.5, 29.7], [81, 28.2], [84, 27.3], [87, 26.7], [90, 26.7], [93, 27], [95.5, 27.8]]],
   ['the Zagros', collision, 1, [[45, 35], [46.5, 33], [48.5, 31.5], [50.5, 29.8], [52.5, 28.3], [54.5, 27.2], [56.5, 26.8]]],
@@ -111,7 +121,7 @@ export const REAL_RANGES: ReadonlyArray<RealRange> = [
 ];
 
 /** A real range made ready: its line on the Earth, and what lies across it at each of its points. */
-export interface Range { name: string; kind: number; side: number; line: BallLine; /** At each point: the highest ground within 400 km to its high side (or either side), m. */ crest: Float32Array; /** Of a range above a trench: how far from the trench its coast lies (km, the middle of its points'). */ shore: number }
+export interface Range { name: string; kind: number; side: number; line: BallLine; /** At each point: the highest ground within 400 km to its high side (or either side), m. */ crest: Float32Array; /** At each point: how broad its high ground is across it (km): the ground at least half as high as its crest, from 300 km on its other side to 900 km on its high side (600 km to both where it has none). */ broad: Float32Array; /** Of a range above a trench: how far from the trench its coast lies (km, the middle of its points'). */ shore: number; /** Of any other range, at each point: how far the sea lies to its left and to its right (km; none within 400 km: infinite). */ sea?: [Float32Array, Float32Array] }
 
 /** The real ranges made ready from the Earth's heights (`at`: the height at a direction, m): each trench moved onto the deepest floor within 150 km of where the list has it. */
 export function realRanges(at: (p: ArrayLike<number>) => number, radiusKm: number): Range[] {
@@ -129,12 +139,27 @@ export function realRanges(at: (p: ArrayLike<number>) => number, radiusKm: numbe
       }
       line = ballLine(moved, radiusKm, line.stepKm, 200);
     }
-    const crest = new Float32Array(line.n);
+    if (kind === RANGE.arc) {
+      // (An arc's line onto its islands: the highest ground within 60 km of where the list has it.)
+      const moved: V3[] = [];
+      for (let i = 0; i < line.n; i++) {
+        lineAt(line, i * line.stepKm, p, d);
+        let best = 0, high = -Infinity;
+        for (let off = -60; off <= 60; off += 10) { beside(p, d, 1, off, radiusKm, q); const h = at(q) - 8 * Math.abs(off); if (h > high) { high = h; best = off; } }
+        beside(p, d, 1, best, radiusKm, q);
+        moved.push([q[0], q[1], q[2]]);
+      }
+      line = ballLine(moved, radiusKm, line.stepKm, 200);
+    }
+    const crest = new Float32Array(line.n), broad = new Float32Array(line.n);
     for (let i = 0; i < line.n; i++) {
       lineAt(line, i * line.stepKm, p, d);
       let top = -Infinity;
-      for (const s of side ? [side] : [1, -1]) for (let off = 0; off <= 400; off += 20) { beside(p, d, s, off, radiusKm, q); top = Math.max(top, at(q)); }
+      for (const s of side && kind !== RANGE.arc ? [side] : [1, -1]) for (let off = 0; off <= (kind === RANGE.arc ? 100 : 400); off += 20) { beside(p, d, s, off, radiusKm, q); top = Math.max(top, at(q)); }
       crest[i] = top;
+      if (kind === RANGE.arc) continue;
+      const level = Math.max(700, top / 2);
+      for (let off = side ? -300 : -600; off <= (side ? 900 : 600); off += 25) { beside(p, d, side || 1, off, radiusKm, q); if (at(q) >= level) broad[i] += 25; }
     }
     // (Its coast: the first land to its high side that goes on for 60 km.)
     const coasts: number[] = [];
@@ -143,6 +168,15 @@ export function realRanges(at: (p: ArrayLike<number>) => number, radiusKm: numbe
       for (let off = 0; off <= 500; off += 10) { beside(p, d, side, off, radiusKm, q); if (!(at(q) > 0)) continue; beside(p, d, side, off + 60, radiusKm, q); if (at(q) > 0) { coasts.push(off); break; } }
     }
     coasts.sort((x, y) => x - y);
-    return { name, kind, side, line, crest, shore: coasts.length ? coasts[coasts.length >> 1] : 0 };
+    // (A range of another kind by a sea: the first sea to each side that goes on for 60 km.)
+    let sea: [Float32Array, Float32Array] | undefined;
+    if (kind === RANGE.collision || kind === RANGE.old) {
+      sea = [new Float32Array(line.n).fill(Infinity), new Float32Array(line.n).fill(Infinity)];
+      for (let i = 0; i < line.n; i++) {
+        lineAt(line, i * line.stepKm, p, d);
+        for (const g of [0, 1]) for (let off = 20; off <= 400; off += 20) { beside(p, d, g ? -1 : 1, off, radiusKm, q); if (at(q) > 0) continue; beside(p, d, g ? -1 : 1, off + 60, radiusKm, q); if (!(at(q) > 0)) { sea[g][i] = off; break; } }
+      }
+    }
+    return { name, kind, side, line, crest, broad, shore: coasts.length ? coasts[coasts.length >> 1] : 0, ...(sea ? { sea } : {}) };
   });
 }
