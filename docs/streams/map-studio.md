@@ -234,7 +234,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   - **For the user to say**: how many great ranges a planet may have (the bar is one number: now the Earth's count on
     average); whether a weak coast above a trench should get a range like the Andes all the same.
   - **Next**: a real edge all round a plateau; then the coasts, islands and joins of D4049; then the rivers (step 5).
-- 1 January 2027: **the user's second review; the third round runs as a sub-session** (D4052; the most able model at
+- 1 January 2027: **the user's third review; the fourth round runs as a sub-session** (D4059; the most able model at
+  `xhigh`; its brief: `docs/research/map-studio/land-by-example/STEP4C.md`): the mountains' last faults (a great range's high
+  land with a real edge all round, no hard bar for "great", a weak coast's modest range), then coasts, islands and joins.
+  **The plan after it, whole (the user refused a shorter one)**: the water step, now with **how rivers are drawn** (thickness
+  by the flow, from afar only the greatest, matched to the Earth map's) and **the open sea** (real sea floor along the plate
+  lines; picture 42's stroke-drawn trenches) added at the user's word; the library; the reader's rest; close in (speed: a view
+  takes 20 to 40 s); the user's tools; the big test. A review round by the user after each step that is seen.
+- 1 January 2027: **the user's second review; the third round ran as a sub-session** (D4052; the most able model at
   `xhigh`; its brief, with the review whole: `docs/research/map-studio/land-by-example/STEP4B.md`). The user: ranges too thin
   and low, really high land lost, trench and range two separate things, odd ranges "put close together"; "Do not overdo
   this"; and the principle that the same conditions give the same range's ground, different "BECAUSE [...] THEY DON'T HAVE THE
@@ -340,6 +347,13 @@ In the user's words, added to as they give the tasks.
   real one is built from "pieces of the same mountain range"; it differs "BECAUSE [...] THEY DON'T HAVE THE EXACT SAME
   CONDITIONS"; few massive ranges ("Do not overdo this"); "a blocky looking mountain range shouldn't be completely off
   restriction".
+- 1 January 2027, on the third sheet (D4059): great ranges by the world's own history ("if it didn't suffer from any then
+  tough luck"); "A range like the andes should be done when the similar conditions are met"; the rivers "dominating the entire
+  map [...] in the fully zoomed out view, I don't really want to see any rivers at all unless it really is massive. The
+  thickness of the river should, at most times, represent the true thickness in real life. Try to mimic it best from what we
+  have with the earth terrain map"; the sea: "Weird ass curved line doesn't look real at all [...] so many weird looking
+  trenches"; "I don't really want this project to go on for too much longer", then, of a shorter plan: "forget about the
+  shorter plan, add in the steps of the sea and the rivers".
 - 30 and 31 December 2026, before the start (D4039). On working together: "I want you to generate the entire planet map,
   with the planned thing, and I will tell you everything I find wrong with it, and you keep on improving the generation
   [...] not only with the entire map, but also smaller and smaller regions [...] You show me a landscape, or varients, and

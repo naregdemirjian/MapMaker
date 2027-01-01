@@ -3,6 +3,41 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4059. Land from the real Earth: the third round judged, the user's third review; rivers' drawing and the open sea added to the plan (1 January 2027)
+
+**The main session's eye on the third round's sheet**: picture 11's place is a colossal mountain land now, the ring of 58 is
+gone, great ranges are few and by the history; but a great range's high land reads as a cut-out block (58, 78), the thin
+coast range of the round before is low hills (51, 52: a weak coast by the history), high land is still a third to a half
+short, planet 7 has no great range. Accepted as a step.
+
+**The user** (1 January): the count of great ranges "really depends on the world itself [...] if it didn't suffer from any
+then tough luck"; "A range like the andes should be done when the similar conditions are met"; "otherwise, everything looks
+good". So no number is set by hand: a sliding scale by the cause takes the hard bar's place; a weak coast gets a weak coast's
+modest real range.
+
+**New from the user, added to the plan's water step** (not built; the user: "add in the steps of the sea and the rivers"):
+1. **How rivers are drawn.** "the rivers are looking really weird [...] too many rivers [...] all the ones in these invented
+   maps seem a similar thickness [...] the rivers really just look like they are dominating the entire map. So in the fully
+   zoomed out view, I don't really want to see any rivers at all unless it really is massive. The thickness of the river
+   should, at most times, represent the true thickness in real life. Try to mimic it best from what we have with the earth
+   terrain map." Looked up: a planet's rivers carry their flow in m³/s and a rank of ten by it (`src/terrain/rivers.ts`;
+   every river of 150 m³/s or more is one), so which river is a main one is known from its conditions (the rain on its
+   basin). To build: the thickness by the flow and which rivers show at which zoom, matched to the Earth map's own (count
+   the Earth map's rivers and their widths at each zoom first). Told to the user: a true width cannot be drawn from afar
+   (the Amazon's 3 km against 21 km a dot); the order and the proportion can.
+2. **The open sea.** Picture 42: "Weird ass curved line doesn't look real at all. And I'm seeing so many weird looking
+   trenches in the seas". That is the planet's own trench drawn as a stroke (D344, D307; nothing of the builder's yet). To
+   build, as the plan's step 5 had it: the sea floor far from land from real sea floor along the planet's plate lines
+   (trenches, ridges, plains, chains of sea mountains), by the ranges' machinery.
+
+**Pictures 91 to 94** ("stretched horizontally"): the range lies at 60° S on a flat map (twice as wide east to west there);
+the real range beside it at 36° N. Not the builder; sheets now compare at like latitudes.
+
+**A shorter plan was offered and refused** ("forget about the shorter plan"): the whole plan stands. **The order now**: the
+fourth round (the mountains' last faults, then coasts, islands, joins: `STEP4C.md`; a sub-session, the most able model at
+`xhigh`); the water (rivers in their valleys, how rivers are drawn, lakes, the open sea); the library; the reader's rest;
+close in (speed); the user's tools; the big test.
+
 ### D4058. Land from the real Earth, the third round: every fault seen, what is not built (1 January 2027)
 
 Seen in the app's own pictures (the sheet of D4057) and in the marks.
