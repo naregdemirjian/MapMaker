@@ -3,6 +3,34 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4052. Land from the real Earth: the round of the ranges judged, the user's second review, the third round (1 January 2027)
+
+**The main session's eye on step 4A's sheet**: close up the ranges are a real gain (49 to 53: a thin chain along a coast,
+whole from end to end, beside the Andes; 55, 60); from afar the square massifs are gone but the mountains are too low and too
+thin (2 beside 43); rings where lines meet (58). Accepted as a step, not as the mountains' end.
+
+**The user's review** (1 January; whole in `docs/research/map-studio/land-by-example/STEP4B.md`): the ranges look thin, like
+"3 really large and thinly stretched individual mountains" (31); "we've lost a lot on just very high mountain ranges in general
+[...] a blocky looking mountain range shouldn't be completely off restriction"; trench and range "look more like [...] two
+separate things" (51, 52); "weird mountain ranges", "separate mountain ranges put close together" (68); at picture 11's place
+"some collosal mountain range [...] on average [...] above 5000m"; "Do not overdo this"; and the principle: a place with the
+same conditions as a real one is built from "pieces of the same mountain range", and differs from it "BECAUSE [...] THEY DON'T
+HAVE THE EXACT SAME CONDITIONS". Then: "Go on".
+
+**Answered, and decided.** Right on every point. Two rules of the main session's own are turned round:
+1. **Known places.** Outright bans of a range's ground go (western Tibet was banned at the main session's own word on sheet
+   1, which took the high land behind collisions away). What stays out: an outline known from afar, and a single landmark
+   (D4039). A range's inside is free to use; the invented range differs because its line does (length, bend, direction,
+   stretches mirrored or in another order). A second range of the same real kind on one planet takes other stretches.
+2. **Every line alike** goes: a line's strength from the planet's history, a real range's from its own cause; alike causes,
+   the same range's ground; the strongest few colossal, the many middling and low; broad high land by its cause only.
+Also: trench, coast, range and the land behind from one real place; one knot where lines meet; broad enough to read as a
+range from afar. One correction given to the user: coast hills, a flat valley, then the range is a real kind (central Chile,
+California): a variety, not a fault in itself.
+
+**Not known yet**: how much of a cause's size a planet's history keeps (how long a collision has lasted): the round's first
+thing to look up. **Started**: the third round as a sub-session, the most able model at `xhigh` (the brief: `STEP4B.md`).
+
 ### D4051. Land from the real Earth: the same real ground more than once, measured; a soft rule kept (31 December 2026)
 
 **Why.** Step 4A's part B, 4: a planet shows the same real ground more than once (step 1 said 43 % of the land).

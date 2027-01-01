@@ -210,6 +210,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
   rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
 
+- 1 January 2027: **the user's second review; the third round runs as a sub-session** (D4052; the most able model at
+  `xhigh`; its brief, with the review whole: `docs/research/map-studio/land-by-example/STEP4B.md`). The user: ranges too thin
+  and low, really high land lost, trench and range two separate things, odd ranges "put close together"; "Do not overdo
+  this"; and the principle that the same conditions give the same range's ground, different "BECAUSE [...] THEY DON'T HAVE THE
+  EXACT SAME CONDITIONS". So: mountains by the size of their cause (a line's strength, few colossal ranges, broad high land by
+  its cause, a range's inside free to use, one knot where lines meet), then coasts, islands, joins. After it the rivers
+  (step 5), the library (2), the reader's rest (3).
 - 31 December 2026: **land from the real Earth, step 4A: mountains are ranges along a planet's plate lines; part B measured,
   little of it built** (D4045 to D4051; the land's version 2; land built before and kept stays as it is).
   - **The sheet for the user's second round**: `docs/research/map-studio/land-by-example/pictures/step4a/SHEET.pdf` (step 1's
@@ -301,6 +308,14 @@ In the user's words, added to as they give the tasks.
   earth-like maps, that achieve the same level of quality and beauty as the earth terrain map that we already have." Earlier
   the same day the user asked whether the steps on the most able model truly need `max`: "be brutally honest [...] double
   check" (the answer: none does).
+- 31 December 2026, on step 1's sheet (D4044): "The mountain ranges are always looking too square. All the [invented] maps are
+  just like that, there is always just a couple of squarish, blob like mountain ranges and it doesn't look natural. For
+  example: the Chilean mountain range, it is when a long tectonic plate collides with another, and thus the Andes are a thin
+  stretched mountain range. There can be many variations. Otherwise it's looking good, and continue". 1 January 2027, on the
+  ranges' sheet (D4052; whole in `docs/research/map-studio/land-by-example/STEP4B.md`): a place with the same conditions as a
+  real one is built from "pieces of the same mountain range"; it differs "BECAUSE [...] THEY DON'T HAVE THE EXACT SAME
+  CONDITIONS"; few massive ranges ("Do not overdo this"); "a blocky looking mountain range shouldn't be completely off
+  restriction".
 - 30 and 31 December 2026, before the start (D4039). On working together: "I want you to generate the entire planet map,
   with the planned thing, and I will tell you everything I find wrong with it, and you keep on improving the generation
   [...] not only with the entire map, but also smaller and smaller regions [...] You show me a landscape, or varients, and
