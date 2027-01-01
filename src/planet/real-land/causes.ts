@@ -38,6 +38,8 @@ export interface RangeLine {
   across: ReturnType<typeof acrossOf>; strength: Float32Array; size: number;
   /** (D4053) Whether it belongs to one of the planet's few great systems of ranges (`GREAT_SIZE`), and to which system of lines (−1: none). */
   great: boolean; system: number;
+  /** (D4061) How great its system is, from 0 (none: `GREAT_FROM` and less) to 1 (`GREAT_SIZE` and more): a nearly great cause gets a nearly great range. */
+  greatness: number;
 }
 /**
  * Lines with a high cause that come within `JOIN_KM` of each other (the breadth of a highland with lines on both its
@@ -49,10 +51,16 @@ export interface RangeLine {
  * 1,400 it was 2, 0, 1 and 1, half the Earth's, and planet 5's high land was half lost).
  */
 export const JOIN_KM = 900, GREAT_SIZE = 1000;
+/**
+ * (D4061) No hard bar: from this size on a system is the greater the nearer it comes to `GREAT_SIZE` (planet 7's massif, a
+ * system of 858, had got none of a great range's height or breadth). The Earth's third, the Zagros at 300, stays at none:
+ * its two stand far above the rest as before.
+ */
+export const GREAT_FROM = 500;
 /** Outside a great system no line asks for a cause greater than this (so a planet's few great ranges stand where its history made them, and high ranges elsewhere). */
 export const LESSER_STRENGTH = 0.6;
 /** What a line asks for, for the order the lines are laid in: its strength, outside a great system no more than `LESSER_STRENGTH`. */
-export const askOf = (l: RangeLine) => (l.great ? l.size : Math.min(l.size, LESSER_STRENGTH));
+export const askOf = (l: RangeLine) => Math.min(l.size, LESSER_STRENGTH + l.greatness * (1 - LESSER_STRENGTH));
 function systemsOf(lines: RangeLine[], R: number): void {
   const strong = lines.map((_, i) => i).filter((i) => lines[i].size >= HIGH && lines[i].kind !== RANGE.arc), of = new Map<number, number>(strong.map((i) => [i, i])), near = Math.cos(JOIN_KM / R);
   const root = (i: number): number => { while (of.get(i) !== i) i = of.get(i)!; return i; };
@@ -60,7 +68,7 @@ function systemsOf(lines: RangeLine[], R: number): void {
   for (let a = 0; a < strong.length; a++) for (let b = a + 1; b < strong.length; b++) if (root(strong[a]) !== root(strong[b]) && touch(lines[strong[a]].line, lines[strong[b]].line)) of.set(root(strong[b]), root(strong[a]));
   const sum = new Map<number, number>();
   for (const i of strong) sum.set(root(i), (sum.get(root(i)) ?? 0) + lines[i].size ** 2 * lineKm(lines[i].line));
-  for (const i of strong) { lines[i].system = root(i); lines[i].great = sum.get(root(i))! >= GREAT_SIZE; }
+  for (const i of strong) { const size = sum.get(root(i))!; lines[i].system = root(i); lines[i].great = size >= GREAT_SIZE; lines[i].greatness = Math.max(0, Math.min(1, (size - GREAT_FROM) / (GREAT_SIZE - GREAT_FROM))); }
 }
 /** The size of the system a line belongs to (a line of none: its own). */
 export function systemSize(lines: RangeLine[], l: RangeLine): number {
@@ -69,7 +77,7 @@ export function systemSize(lines: RangeLine[], l: RangeLine): number {
 /** A line with the size of its cause read from the planet's own land. */
 function sized(planet: Shape, l: Pick<RangeLine, 'kind' | 'side' | 'rate' | 'line'>): RangeLine {
   const across = acrossOf(planet, l.line, l.kind === RANGE.arc ? 0 : l.side), st = strengthsOf(l.kind, l.rate, across, l.line.stepKm);
-  return { ...l, across, strength: st.at, size: st.whole, great: false, system: -1 };
+  return { ...l, across, strength: st.at, size: st.whole, great: false, system: -1, greatness: 0 };
 }
 
 /** The least length of such a line (km): a trench's, a collision's. */
@@ -159,7 +167,8 @@ export function rangeLinesOf(c: PlanetCauses, planet: Shape): RangeLine[] {
   const sizedLines = out.map((l) => sized(planet, l)).sort((a, b) => b.size - a.size || lineKm(b.line) - lineKm(a.line));
   systemsOf(sizedLines, R);
   // (The great systems' lines first, so that the greatest real ranges go to them; then by what each asks for.)
-  return sizedLines.sort((a, b) => askOf(b) - askOf(a) || b.size - a.size || lineKm(b.line) - lineKm(a.line));
+  // (D4061: the wholly great first, as before the sliding scale: a nearly great system's strongest line does not take the Earth's greatest range from them.)
+  return sizedLines.sort((a, b) => (b.great ? 1 : 0) - (a.great ? 1 : 0) || askOf(b) - askOf(a) || b.size - a.size || lineKm(b.line) - lineKm(a.line));
 }
 
 /** How far from a line of today (km) an old join still counts as that line's own, and the least length of an old range (km). */

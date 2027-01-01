@@ -111,8 +111,9 @@ function lieOf(line: RangeLine, r: Range, start: number, end: number, from: numb
   // (The real belt as it comes to lie by the planet's line: its middle, and half its breadth.)
   // (No broader than the planet's place asks for: beyond that the real land is there to be chosen or not, as any land.)
   // (A great system's line keeps the real belt whole, its far edge with it: a plateau cut through its middle has no edge.)
-  const most = line.great ? GREAT_HALF : HALF[1];
-  const half = Math.max(HALF[0], Math.min(most, Math.min(line.great ? Infinity : asked, meanAlong(r.across.wide, r.line, start, end, 150)) / 2 + EDGE_KM));
+  // (D4061: as far as its system is great, see causes.ts.)
+  const most = HALF[1] + line.greatness * (GREAT_HALF - HALF[1]);
+  const half = Math.max(HALF[0], Math.min(most, Math.min(line.greatness >= 1 ? Infinity : asked, meanAlong(r.across.wide, r.line, start, end, 150)) / 2 + EDGE_KM));
   let lo = Math.max(offP - most, offP - half), hi = Math.min(offP + most, offP + half);
   // (A coast's range keeps its coast: its own ground begins at the line, off the shore.)
   if (line.kind === RANGE.coast) { lo = Math.min(lo, 0); hi = Math.max(hi, 400); }
