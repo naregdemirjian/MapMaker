@@ -158,11 +158,15 @@ test('the choice with a planet\'s lines: real ranges along them first, named; wi
   assert.ok(carried >= 1, `a range across pieces: ${told.join('; ')}`);
   // The same again; and without lines, or with lines that give no range, the choice of step 1.
   const again = await choosePieces(ps, own, es, raster, lib, { seed: 5, only, causes });
-  const key = (r: typeof a) => r.recipe.pieces.map((p) => [p.at, p.from, p.turn, p.mirror]);
+  // (D4069: the open sea's pieces are laid last and change nothing of the land's: the land's pieces are compared.)
+  const key = (r: typeof a) => r.recipe.pieces.filter((_, i) => r.chosen[i].kind !== 'sea').map((p) => [p.at, p.from, p.turn, p.mirror]);
   assert.deepEqual(key(again), key(a));
+  assert.deepEqual(again.recipe.pieces.map((p) => [p.at, p.from, p.turn, !!p.sunk]), a.recipe.pieces.map((p) => [p.at, p.from, p.turn, !!p.sunk]), 'the sea the same again too');
+  assert.ok(a.recipe.pieces.every((p, i) => !!p.sunk === (a.chosen[i].kind === 'sea')), 'a piece of the open sea lays no land, and no other piece is such');
   const plain = await choosePieces(ps, own, es, raster, lib, { seed: 5, only }), none = await choosePieces(ps, own, es, raster, lib, { seed: 5, only, causes: linesOf([{ kind: LINE.ridge, side: 0, pts: along(-4, -25, -4, 25) }]) });
   assert.ok(plain.chosen.every((c) => !c.range));
   assert.deepEqual(key(none), key(plain));
+  assert.ok(none.chosen.some((c) => c.kind === 'sea'), 'a ridge in the open sea: real sea floor along it');
   assert.notDeepEqual(key(a), key(plain));
 });
 

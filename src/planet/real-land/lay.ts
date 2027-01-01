@@ -5,7 +5,7 @@
 // The cells go by small squares: the way from the planet to the Earth is worked out at a square's corners and read
 // between them; the last laid piece comes first, and what it hides is not worked out at all.
 import { dirOf, faceOf, faceAB, faceDir, cellA, cellB, type V3 } from '../detail/cube.ts';
-import { laid, toPlane, planeRead, earthOf, OWN_KM, OWN_N, FACTOR_KM, FACTOR_N, REACH_KM, type Laid, type Piece } from './pieces.ts';
+import { laid, sunk, toPlane, planeRead, earthOf, OWN_KM, OWN_N, FACTOR_KM, FACTOR_N, REACH_KM, type Laid, type Piece } from './pieces.ts';
 import type { ElevationGrid } from '../../terrain/grid.ts';
 
 /** What a planet's land is built from: its pieces, in the order they are laid. */
@@ -179,6 +179,7 @@ export function layHeights(find: Finder, cells: Cells, earth: EarthRaster | ((pi
           let s = 0;
           for (let q = 0, o = (iy - 1) * pwide + ix - 1; q < 4; q++, o += pwide) s += cy[q] * (buf[o] * cx[0] + buf[o + 1] * cx[1] + buf[o + 2] * cx[2] + buf[o + 3] * cx[3]);
           s *= s > 0 ? la + (lb - la) * u : sa + (sb - sa) * u;
+          if (l.piece.sunk) s = sunk(s);
           const at = (j0 - r0 + j) * width + i0 + i;
           out[at] += room * w * s;
           if (which && room * w >= 0.5) which[at] = near[r];

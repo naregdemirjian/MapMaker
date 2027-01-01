@@ -210,6 +210,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
   rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
 
+- 1 January 2027: **the fifth round, parts B and C: high lands from whole real high lands, and the open sea's floor
+  from real sea floor** (D4068, D4069; the land's version 5, land built by versions 1 to 4 and kept stays as it is).
+  Behind a range the range's own real land goes on over the planet's high land (the user's named place, picture 11, is a
+  knot of real high mountains again, no smooth half); closed real high lands (the Andes' high middle, Ethiopia, Iran)
+  where they fit; never a plateau cut out of open high ground. **The marks on height are not reached** (land above
+  2,000 / 3,000 m: planet 11 3.4 / 1.2 % against a mark of 4.1 / 2.3; planets 5, 3 and 7 near at 2,000 m): the Earth's
+  high land lies in two lumps, a planet's in a dozen. The open sea: real trenches along the planet's trenches of
+  today, real ridges along its ridges by their rate, real deep floor between, all brought to the planet's own depths;
+  a piece of the open sea lays no land (`Piece.sunk`). The deep sea's small relief: 10 m before, 78 m now, the Earth's
+  82; smooth floor 84 %, now 30, the Earth's 30. **Not built**: hot spots' chains; the coast's mark and the joins on land
+  are as the round before. The sheet: `docs/research/map-studio/land-by-example/pictures/step5a/SHEET.html`.
 - 1 January 2027: **the fifth round, part A: a planet's rivers are drawn by the water they carry** (D4067; drawing
   only, so kept planets and maps show it too; the Earth map's own rivers unchanged, proved pixel for pixel). From afar
   only rivers of 10,000 m³/s and more (planet 11: 11 lines on the whole planet, before 1,900), more at each zoom, all

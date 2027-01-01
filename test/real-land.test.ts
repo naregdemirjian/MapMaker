@@ -174,7 +174,7 @@ test('real pieces chosen for a small planet of its own: each fits, none twice ne
   const planet: ElevationGrid = { width: 1024, height: 512, step: 1, data: new Int16Array(1024 * 512) };
   for (let j = 0; j < 512; j++) for (let i = 0; i < 1024; i++) planet.data[j * 1024 + i] = Math.round(H(km(-180 + ((i + 0.5) * 360) / 1024, 90 - ((j + 0.5) * 180) / 512)));
   const raster = gridRaster(earth), es = shapeOfGrid(earth, EARTH_KM), lib = libraryOf(es, raster, 400), ps = shapeOfGrid(planet, 6371), own = (p: ArrayLike<number>) => H(km(...lonLatOf(p))), out = (lon: number, lat: number) => lat > 45;
-  const make = (seed: number, only?: (lon: number, lat: number) => boolean) => choosePieces(ps, own, es, raster, lib, { seed, without: out, only });
+  const make = (seed: number, only?: (lon: number, lat: number) => boolean) => choosePieces(ps, own, es, raster, lib, { seed, without: out, only, noSea: true });
   const a = await make(3);
   // (D4060: the pieces of places as before; beside them small ones along the shore, where the outline was not the planet's.)
   const kindOf = (i: number) => a.chosen[i].kind, broad = a.chosen.filter((c) => !c.kind).length;

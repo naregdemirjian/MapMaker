@@ -10,7 +10,7 @@ import type { Recipe } from './lay.ts';
 const VERSION = 1, OWN = OWN_N * OWN_N, FACTOR = FACTOR_N * FACTOR_N, PARTS = 1e4;
 
 export function packRecipe(r: Recipe): Uint8Array {
-  const n = r.pieces.length, meta = new TextEncoder().encode(JSON.stringify({ version: VERSION, radiusKm: r.radiusKm, own: OWN_N, factor: FACTOR_N, pieces: r.pieces.map((p) => [...p.at, ...p.from, p.turn, p.mirror ? 1 : 0]) }));
+  const n = r.pieces.length, meta = new TextEncoder().encode(JSON.stringify({ version: VERSION, radiusKm: r.radiusKm, own: OWN_N, factor: FACTOR_N, pieces: r.pieces.map((p) => [...p.at, ...p.from, p.turn, p.mirror ? 1 : 0, ...(p.sunk ? [1] : [])]) }));
   const out = new Uint8Array(4 + meta.length + n * OWN + 4 * n * FACTOR), low = 4 + meta.length + n * OWN, high = low + 2 * n * FACTOR;
   new DataView(out.buffer).setUint32(0, meta.length, true);
   out.set(meta, 4);
@@ -29,5 +29,5 @@ export function unpackRecipe(bytes: Uint8Array): Recipe {
   if (meta.version !== VERSION || meta.own !== OWN_N || meta.factor !== FACTOR_N || bytes.length !== high + 2 * n * FACTOR) throw new Error('A planet\'s pieces of real land kept in another layout');
   let k = 0;
   const factor = (): Float32Array => { const f = new Float32Array(FACTOR); for (let q = 0, v = 0; q < FACTOR; q++, k++) { v = (v + (bytes[low + k] | (bytes[high + k] << 8))) & 0xffff; f[q] = v / PARTS; } return f; };
-  return { radiusKm: meta.radiusKm, pieces: meta.pieces.map(([a, b, c, d, turn, mirror], i): Piece => ({ at: [a, b], from: [c, d], turn, mirror: mirror === 1, own: bytes.slice(at0 + i * OWN, at0 + (i + 1) * OWN), land: factor(), sea: factor() })) };
+  return { radiusKm: meta.radiusKm, pieces: meta.pieces.map(([a, b, c, d, turn, mirror, sunk], i): Piece => ({ at: [a, b], from: [c, d], turn, mirror: mirror === 1, ...(sunk === 1 ? { sunk: true } : {}), own: bytes.slice(at0 + i * OWN, at0 + (i + 1) * OWN), land: factor(), sea: factor() })) };
 }

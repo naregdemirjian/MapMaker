@@ -3,6 +3,98 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4069. The fifth round, part C: the open sea's floor from real sea floor (1 January 2027)
+
+**Why.** The user asked for the open sea; picture 42: far from land a planet's floor was the engine's own: trenches drawn
+as strokes and rings, chains as rows of dots, all on a blank floor.
+
+**Measured first** (`kit/step5a/sea.mts`: the sea farther than 300 km from land, cells of 20 km, 66° south to north):
+
+| | the Earth | planet 11, its own | planet 11, now | planet 7, its own | planet 7, now |
+|---|---|---|---|---|---|
+| Shallower than 3,500 m / to 4,500 / to 6,000 / deeper (%) | 18 / 35 / 47 / 1.0 | 11 / 37 / 52 / 0.5 | 18 / 38 / 44 / 0.8 | 11 / 35 / 54 / 0.2 | 18 / 35 / 46 / 0.7 |
+| Trenches (floor 1,200 m below the floor round it): % and km a million km² | 0.7, 83 | 0.8, 105 | 1.0, 121 | 0.6, 73 | 1.0, 127 |
+| Stands 1,000 m above the floor round it (%) | 3.4 | 1.6 | 2.6 | 1.8 | 2.9 |
+| Small relief at 60 km: the middle; nine tenths under (m) | 82; 359 | 10; 62 | 78; 332 | 9; 67 | 81; 355 |
+| Smooth floor, under 40 m (%) | 30 | 84 | 30 | 83 | 30 |
+
+So a planet's own deep sea was right in the large (as deep as the Earth's, with as much trench) and wrong in the small:
+a tenth of the Earth's relief, five sixths of it blank. The planet's own depths stay the guide; the grain and the forms
+come from real floor.
+
+**What** (`src/planet/real-land/seafloor.ts`, a block at the end of `choosePieces`; the builder's version 5 still).
+After all land is laid, the open sea (farther from land than the land's own shore zone, and deeper than 1,500 m) is
+laid from real sea floor by the same machinery (a piece, its cheapest cut, its `sea` factors that bring the real floor
+to the planet's depth from place to place): (1) along the planet's **trenches of today**, real trenches of the open ocean
+(the Mariana, Izu-Bonin, Tonga, Kermadec, Aleutian, South Sandwich), the real line on the planet's line, its arc on the
+side of the plate above, one real trench as far as it reaches, a piece every 600 km with a belt of 220 km to either
+side its own; (2) along its **ridges**, real ridges that spread about as fast (the East Pacific Rise, the Southeast,
+Central and Southwest Indian Ridges, the Mid-Atlantic Ridge north and south; the listed lines are laid onto the real
+floor's deepest or shallowest within 150 km); (3) **between them**, every 900 km, real floor about as deep with no land
+within 700 km and no listed line within 350 km, turned so that it deepens the way the planet's floor does, the best
+joining of three. **A piece of the open sea lays no land** (`Piece.sunk`): what of its real ground stands above 200 m
+under the sea is folded to a bank between 200 and 6 m deep, so a real arc's islands become banks and the planet's
+outline is untouched. Near land nothing changes: the land's pieces keep their shelves and slopes, and the join runs in
+the outer part of the shore zone where it shows least. Land kept by versions 1 to 4 stays in use.
+
+**Checked.** Unit tests (`test/real-land-seafloor.test.ts`: the stretches in the open sea, a real line laid the right
+way round and the right side, no land from a sunk piece, the recipe keeps the mark). The land is the same to the last
+figure with and without the sea (the marks on height: the same). Time in Node without small pieces and islands: 296 s
+before, 463 s now (600 pieces, then 1,027).
+
+**Tried and not kept.** Trenches by great lands in the list (the Philippine, Java, Kuril, Puerto Rico Trench): before
+pieces were sunk, the Philippine Trench laid an island the size of Samar into planet 11's open sea; sunk, such a land
+would be a huge bank: left out of the list.
+
+**Not built, known faults.** Hot spots' chains from real seamount chains (the builder is not told the planet's hot
+spots; the planet's own rows of dots are gone with its floor, real seamounts come only by chance with the real floor).
+A trench's stretch in the open sea can be short (300 to 500 km): a stub of real trench with its bank. From afar the
+floor's grain changes its run from piece to piece. A real trench is used several times on one planet (six real ones for
+some 13 to 18 stretches). A real ridge is laid on the planet's line by its listed line, piece by piece: where the
+planet's line bends otherwise than the real one, the ridge's axis is offset at a join.
+
+### D4068. The fifth round, part B: a planet's high lands from whole real high lands (1 January 2027)
+
+**Why.** The fourth round took the cut-out plateaus away by not laying them: the user's named place (picture 11) was half
+a smooth pale plain with a straight scarp, and land above 2,000 and 3,000 m had fallen to half and a third of the
+planet's own.
+
+**Measured first** (`kit/step5a/highlands.mts`, ground as it reads at 50 km). The Earth's high land stands in two great
+lumps: above 2,500 m Tibet with its neighbours (3.4 M km²) and the Andes' high middle (0.98 M km²), then nothing above
+0.1 M km². A planet's stands in 12 to 22 roundish lumps of 0.3 to 1.3 M km² (planet 11: 19 lumps above 2,500 m, 5.2 M km²
+together, about the Earth's whole). **The Earth has almost no high land closed all round at a lump's size**: only the
+Andes' high middle; every part of Tibet that covers a lump goes on high past it for half to four fifths of the way
+round, and Tibet's inside is smooth (`kit/step5a/highland-try.mts`).
+
+**What** (`src/planet/real-land/highlands.ts`, a block in `choosePieces` after the ranges; the builder's version 5,
+version 4's land kept). Each lump of the planet's own land above 2,000 m of at least 40,000 km², the largest first:
+(1) where a range lies on it, **that range's own real land goes on** over what of the lump is still free, by the
+range's own motion of the ball, in as many pieces as its size needs: one real land with no join between range and
+plateau (the named place: the Karakoram's and the Pamir's land behind its range, four pieces); (2) else the real high
+ground whose heights at 50 km lie most like the lump's (real land lower than the planet's counts six times; closed
+rims and rough ground are preferred): the Andes' high middle, Ethiopia, Iran, Armenia, the Colorado Rockies, lifted
+by up to a quarter; (3) a range's low back on a lump (real ground under 1,200 m where the planet stands above 2,000)
+is free for such a high land; (4) **a real place whose high ground goes on past the lump more than half the way round
+is not taken**: it would be a plateau cut out of open high ground.
+
+| Land above 2,000 / 3,000 m (% of land; builds without small pieces and islands) | the Earth | planet 11 | planet 5 | planet 3 | planet 7 |
+|---|---|---|---|---|---|
+| The planet's own | 6.0 / 3.2 | 6.1 / 3.5 | 7.7 / 4.0 | 4.5 / 2.3 | 3.5 / 1.4 |
+| The round before | | 3.2 / 1.1 | 4.1 / 1.7 | 2.6 / 1.0 | 1.7 / 0.4 |
+| Now | | 3.4 / 1.2 | 4.8 / 2.2 | 2.9 / 1.1 | 2.2 / 0.8 |
+| The mark (not a third below its own) | | 4.1 / 2.3 | 5.1 / 2.7 | 3.0 / 1.5 | 2.3 / 0.9 |
+| Great ranges (its own; the round before; now) | 2 | 12; 5; 5 | 10; 7; 7 | 7; 3; 3 | 8; 1; 1 |
+
+**The marks on height are not reached** (near on planets 5, 3 and 7 at 2,000 m; far on planet 11), and cannot be with
+real ground alone: a planet has as much high land as the whole Earth in a dozen lumps, the Earth's lies in two, no real
+place is shown twice within 5,200 km, and the only way to more is the cut-out the user refused. The named place is a
+knot of real high mountains with no smooth half (seen in the app). Great ranges are as few as the round before.
+
+**Tried and not kept.** High lands laid before the ranges by the outline alone: low plateaus of the right outline
+(Angola, South Africa lifted a quarter) for lumps 3,700 m high. The same with the height weighed: central Tibet lowered
+to four fifths in five pieces, 1.97 M km² for a lump of 0.8 M: a smooth white plateau, a third of its edge a cut. Cut-outs
+let through where they were the most like (planet 11 at 2, 21: a lens of Tibet): the fourth round's fault again.
+
 ### D4067. The fifth round, part A: a planet's rivers drawn by the water they carry (1 January 2027)
 
 **Why.** The user, 1 January: the invented maps' rivers "dominate the entire map", all "a similar thickness"; "in the

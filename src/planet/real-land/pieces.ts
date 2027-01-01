@@ -29,6 +29,8 @@ export interface Piece {
   /** How far it is turned (radians, anticlockwise from the Earth's east to the planet's), and whether it is laid as in a mirror (its east and west changed about, before it is turned). */
   turn: number;
   mirror: boolean;
+  /** (D4069) A piece of the open sea: what of its real ground stands above `SUNK_M` under the sea is laid as a bank under water (`sunk`): the open sea stays sea. */
+  sunk?: boolean;
   own: Uint8Array;
   land: Float32Array;
   sea: Float32Array;
@@ -89,3 +91,8 @@ export function kmBetween(a: readonly [number, number], b: readonly [number, num
   const R = Math.PI / 180, dLat = (b[1] - a[1]) * R, dLon = (b[0] - a[0]) * R, s = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * R) * Math.cos(b[1] * R) * Math.sin(dLon / 2) ** 2;
   return 2 * radiusKm * Math.asin(Math.min(1, Math.sqrt(s)));
 }
+
+/** (D4069) A piece of the open sea lays no land: real ground above this depth (m) is folded under the sea. */
+export const SUNK_M = 200;
+/** A height as a piece of the open sea lays it: the deep floor as it is; an island and its shelf as a bank between `SUNK_M` and a few metres under the sea, its form kept (the higher the real land, the shallower the bank). */
+export const sunk = (v: number): number => (v > -SUNK_M ? -SUNK_M * (1 - 0.97 * Math.tanh((v + SUNK_M) / 1500)) : v);

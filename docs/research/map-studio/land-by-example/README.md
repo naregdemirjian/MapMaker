@@ -12,8 +12,9 @@ ranges, is built too** (D4045 to D4051; `STEP4A.md` was its brief; the sheet: `p
 mountains' last faults, then coasts and islands, is built** (1 January 2027, D4060 to D4065; `STEP4C.md` was its brief; the
 sheet: `pictures/step4c/SHEET.pdf`; its kit `kit/step4c/`, below). Of step 4 the coast's mark, the joins on land and a
 plateau's real edge are open (D4065); steps 2, 3 and 5 to 8 are not built. **The fifth round** (1 January 2027, D4067 on;
-`STEP5A.md` is its brief; the sheet: `pictures/step5a/`; its kit `kit/step5a/`, below): how rivers are drawn (built), high
-land with real edges, the open sea.
+`STEP5A.md` was its brief; the sheet: `pictures/step5a/SHEET.html`; its kit `kit/step5a/`, below), **built**: how rivers are
+drawn (D4067), a planet's high lands from whole real high lands (D4068; the marks on height not reached), the open
+sea's floor from real sea floor (D4069; hot spots' chains not built). The land's version is 5.
 
 ## The design in short (second version)
 
@@ -190,7 +191,7 @@ judged from one build.
 
 ## Step 5A's kit (`kit/step5a/`)
 
-How rivers are drawn (D4067), then high land and the open sea. Node 22, from the repository's folder; kept planets as for
+How rivers are drawn (D4067), then high land (D4068) and the open sea (D4069). Node 22, from the repository's folder; kept planets as for
 step 4A.
 
 | Script | What it does | Time |
@@ -199,6 +200,12 @@ step 4A.
 | `../step1/app.e2e.ts` with `RIVERS=<folder>` | Writes out of the app what a map's rivers are worked out from (heights, run-off) and its lakes' sizes | with a run |
 | `rivers.mts <folder> <land> …` | A planet's rivers measured the same way, before (three widths by rank) and now (by the water: `src/render-engine/river-flows.ts`) | seconds |
 | `lakes-earth.mts [<folder> <land> …]` | The Earth map's lakes by scale beside the lakes a planet's rule draws at each zoom | seconds |
+| `highlands.mts <name>=<heights.i16> …` | The high lands of the Earth and of planets, level by level (`LEVELS`, `LEAST`, `SHOW`, `NOEARTH=1`): how many lumps, how large | seconds |
+| `highland-try.mts <planet-heights.i16> [lumps] [each]` | For a planet's largest lumps the real high places most like each (`MORE=1`: sixty a lump, with how much each covers, how much of its ring is high, how rough) | a minute |
+| `lumps.mts <own heights.i16> <a build's heights.i16>` | Where a planet's own high land is lost: lump by lump, its own ground above 2,000 and 3,000 m and what the build has there | seconds |
+| `place.mts <heights.i16> <out.png> <lon> <lat> <zoom> [range-lines.json] [w h]` | A Node picture of a place with the planet's range lines (not the app's picture: for a first look only) | seconds |
+| `../step4a/build.mts` with `ONLY=lon,lat,km` (`NOHIGH=1`, `NOBACKS=1`, `NOSEA=1`) | A build of one region alone (15 to 25 s): to try a rule of the high lands or the sea; the switches leave a part of this round out | seconds |
+| `sea.mts <name>=<heights.i16> …` (`EARTH=1`) | What the deep sea is made of: shares by depth, trenches, what stands above its surroundings, the small relief, the smooth share: the Earth's marks and a planet's | seconds |
 | `sheet.json` with `../step4c/sheet.py` and `../pdf.mjs` | The sheet (`python3 -I kit/step4c/sheet.py kit/step5a/sheet.json <the app's pictures> pictures/step5a pictures/step5a/SHEET.html pictures/step4c kit/step4c/sheet.json`) | seconds |
 
 **Before and after of a change to drawing alone**: the same kept project photographed by two builds of the app (a copy
