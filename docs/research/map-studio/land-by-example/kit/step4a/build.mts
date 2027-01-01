@@ -1,7 +1,8 @@
 // Builds a kept planet's land from real pieces outside the app (the app's own builder), with the planet's own plate
 // lines read from its kept project, to try the ranges quickly (D4045):
 //   node build.mts <a kept project's folder> <planet-heights.i16> <out folder> [seed] [outline]
-// PLAIN=1: without the planet's lines (step 1's way). Writes base.i16 (4096 × 2048, whole metres), which.i32 (each
+// PLAIN=1: without the planet's lines (step 1's way). NOSMALL=1, NOISLANDS=1, NOHIGH=1: without the small pieces, the whole
+// islands, the whole high lands. ONLY=lon,lat,km: only the places within so many km east, west, north and south of a place. Writes base.i16 (4096 × 2048, whole metres), which.i32 (each
 // cell's piece), pieces.json, recipe.json, range-lines.json (the planet's lines a range belongs on) and world.png (the
 // built land with those lines: a coast's pink, a collision's red, an old join's yellow; PLAIN: the same lines, to compare).
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -28,7 +29,7 @@ const own = readerOf(planet), raster = gridRaster(earth), lines = rangeLinesOf(c
 const NAME: Record<number, string> = { [RANGE.coast]: 'coast', [RANGE.collision]: 'collision', [RANGE.old]: 'old', [RANGE.arc]: 'island arc' };
 for (const k of [RANGE.coast, RANGE.collision, RANGE.old, RANGE.arc]) { const some = lines.filter((l) => l.kind === k); console.log(`  ${NAME[k]}: ${some.length} lines, ${Math.round(some.reduce((s, l) => s + (l.line.n - 1) * l.line.stepKm, 0)).toLocaleString('en')} km`); }
 let t = performance.now(), told = 0;
-const { recipe, chosen, places, bare } = await choosePieces(ps, own, es, raster, lib, { seed: Number(seed), outline: Number(outline), ...(process.env.PLAIN ? {} : { causes }), ...(process.env.NOSMALL ? { noSmall: true } : {}), ...(process.env.NOISLANDS ? { noIslands: true } : {}), ...(process.env.TELL ? { tell: (s: string) => console.log('    ' + s) } : {}), onProgress: (d, n) => { if (d - told >= 40) { told = d; console.log(`  ${d} of ${n}, ${((performance.now() - t) / 1000).toFixed(0)} s`); } } });
+const { recipe, chosen, places, bare } = await choosePieces(ps, own, es, raster, lib, { seed: Number(seed), outline: Number(outline), ...(process.env.PLAIN ? {} : { causes }), ...(process.env.NOSMALL ? { noSmall: true } : {}), ...(process.env.NOBACKS ? { noBacks: true } : {}), ...(process.env.NOISLANDS ? { noIslands: true } : {}), ...(process.env.NOHIGH ? { noHighlands: true } : {}), ...(process.env.ONLY ? { only: ((a: number[]) => (lon: number, lat: number) => { let d = lon - a[0]; if (d > 180) d -= 360; if (d < -180) d += 360; return Math.abs(d) * Math.cos((lat * Math.PI) / 180) * 111 < a[2] && Math.abs(lat - a[1]) * 111 < a[2]; })(process.env.ONLY.split(',').map(Number)) } : {}), ...(process.env.TELL ? { tell: (s: string) => console.log('    ' + s) } : {}), onProgress: (d, n) => { if (d - told >= 40) { told = d; console.log(`  ${d} of ${n}, ${((performance.now() - t) / 1000).toFixed(0)} s`); } } });
 const seconds = (performance.now() - t) / 1000, ranged = chosen.filter((c) => c.range), mean = (f: (c: (typeof chosen)[number]) => number) => (chosen.reduce((s, c) => s + f(c), 0) / chosen.length).toFixed(3);
 console.log(`chosen: ${recipe.pieces.length} pieces of ${places} places in ${seconds.toFixed(1)} s (${bare} bare); ${ranged.length} of them along lines; match ${mean((c) => c.match)}, meet ${mean((c) => c.meet)}, cut ${mean((c) => c.cut)}, tries ${mean((c) => c.tries)}`);
 const by = new Map<string, number>();

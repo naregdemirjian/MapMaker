@@ -175,7 +175,7 @@ test('land built by an earlier version and kept in a project stays in use: it is
   assert.equal(keys[0], reliefKey(real, 'high'));
   assert.equal(keys.length, 1 + REAL_LAND_VERSIONS_KEPT.length);
   assert.equal(new Set(keys).size, keys.length, 'each its own');
-  assert.ok(REAL_LAND_VERSION > Math.max(...REAL_LAND_VERSIONS_KEPT) && REAL_LAND_VERSIONS_KEPT.includes(1) && REAL_LAND_VERSIONS_KEPT.includes(2) && REAL_LAND_VERSIONS_KEPT.includes(3));
+  assert.ok(REAL_LAND_VERSION > Math.max(...REAL_LAND_VERSIONS_KEPT) && REAL_LAND_VERSIONS_KEPT.includes(1) && REAL_LAND_VERSIONS_KEPT.includes(2) && REAL_LAND_VERSIONS_KEPT.includes(3) && REAL_LAND_VERSIONS_KEPT.includes(4));
   // (The name says the version: version 1's is what it was before there was a second.)
   assert.deepEqual(landKeyPart({ from: 'earth' }, 1), { realLand: 1, from: 'earth' });
   assert.deepEqual(landKeyPart({ from: 'earth' }), { realLand: REAL_LAND_VERSION, from: 'earth' });
