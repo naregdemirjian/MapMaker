@@ -7,7 +7,9 @@ makes it again). The
 user's words: `REQUEST.md`. **Step 1 is built in the app** (31 December 2026, D4040 to D4043; `STEP1.md` was its brief): the
 sheet of numbered pictures for the user is `pictures/step1/SHEET.pdf`, its kit `kit/step1/` (below). **Step 4A, mountains as
 ranges, is built too** (D4045 to D4051; `STEP4A.md` was its brief; the sheet: `pictures/step4a/SHEET.pdf`; its kit
-`kit/step4a/`, below). Of step 4 the coasts, the joins and the straight shores are open; steps 2, 3 and 5 to 8 are not built.
+`kit/step4a/`, below). **The third round, mountains by the size of their cause, is built** (1 January 2027, D4053 to D4058;
+`STEP4B.md` was its brief; the sheet: `pictures/step4b/SHEET.pdf`; its kit `kit/step4b/`, below). Of step 4 the coasts, the
+joins and the straight shores are open; steps 2, 3 and 5 to 8 are not built.
 
 ## The design in short (second version)
 
@@ -142,6 +144,24 @@ dumped comes from `satellite-colours/kit/planet-close.e2e.ts` (`KEEP=`, `DUMP=`)
 
 A new real range is one line in `REAL_RANGES` (`src/planet/real-land/ranges.ts`): its name, kind, the side its high ground
 lies on, and its line; check it with `earth-ranges.mts`.
+
+## Step 4B's kit (`kit/step4b/`)
+
+Mountains by the size of their cause (D4053 to D4058). Node 22, from the repository's folder; kept planets as for step 4A.
+
+| Script | What it does | Time |
+|---|---|---|
+| `facts.mts <kept project> <heights.i16> <out prefix>` | What a planet's history keeps of each line a range belongs on, the strength the builder gives it, and a picture of the lines by strength over the planet's own land | 30 s |
+| `earth-rank.mts <earth-lines.json> <out prefix>` | The same ranking on the Earth: every real range of the list and the Earth's own plate lines (the Himalaya's and the Andes' must stand on top) | 30 s |
+| `heights.mts <name>=<heights.i16> …` | Land above 1,000, 2,000, 3,000 and 4,000 m, the belts' breadth, the great pieces above 3,000 m (`EARTH=1`: the Earth first) | 10 s |
+| `../step4a/build.mts` with `TELL=1` | What each place of each line asked for and got (strength, height, breadth, the real range, its lift, what was refused) | 4 min |
+| `../step4a/earth-test.mts` with `NEAR=0 FAMOUS=1` | The Earth rebuilt from the whole Earth, itself included: does each line take its own range back? | 2 min |
+| `sheet.json`, `views.json`, `sheet.py`, `../pdf.mjs` | The sheet: the round before's panels (cut from its own sheet's pictures) beside today's; `ONLY=11,58` makes single pictures | seconds |
+
+**How to judge a change**: one build a planet in Node (`build.mts`, then `heights.mts` and `../step4a/form.mts` on its
+`base.i16`), on planets 11 and 5 (great systems) and 7 (none); the round before's sources on the same planets give the
+"before" (a snapshot of the commit, its own `build.mts`). The bar for a great system (`GREAT_SIZE` in `causes.ts`) is the one
+number that says how many great ranges a planet gets.
 
 ## Tried and not kept
 

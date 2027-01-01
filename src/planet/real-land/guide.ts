@@ -24,6 +24,8 @@ const CORE: Record<number, [number, number]> = { [RANGE.coast]: [0, 520], [RANGE
  * more than `HALF[1]` (what a piece's round covers between two places).
  */
 const MID: readonly [number, number] = [150, 450], HALF: readonly [number, number] = [220, 520], EDGE_KM = 80;
+/** Half the breadth (km) of the own ground of a great system's range at most: the real belt whole, as Tibet is between the Himalaya and the Kunlun. */
+const GREAT_HALF = 620;
 
 /** Where along a line (km) its pieces' places lie. */
 export function spotsAlong(l: BallLine): number[] {
@@ -108,8 +110,10 @@ function lieOf(line: RangeLine, r: Range, start: number, end: number, from: numb
   const offP = bySea ? OFF[RANGE.coast] : line.side ? (r.side ? midR : q50(meanAlong(line.across.mid, line.line, from, to, 150), 100, MID[1] - 50)) : 0, offR = bySea ? offP : midR;
   // (The real belt as it comes to lie by the planet's line: its middle, and half its breadth.)
   // (No broader than the planet's place asks for: beyond that the real land is there to be chosen or not, as any land.)
-  const half = Math.max(HALF[0], Math.min(HALF[1], Math.min(asked, meanAlong(r.across.wide, r.line, start, end, 150)) / 2 + EDGE_KM));
-  let lo = Math.max(offP - HALF[1], offP - half), hi = Math.min(offP + HALF[1], offP + half);
+  // (A great system's line keeps the real belt whole, its far edge with it: a plateau cut through its middle has no edge.)
+  const most = line.great ? GREAT_HALF : HALF[1];
+  const half = Math.max(HALF[0], Math.min(most, Math.min(line.great ? Infinity : asked, meanAlong(r.across.wide, r.line, start, end, 150)) / 2 + EDGE_KM));
+  let lo = Math.max(offP - most, offP - half), hi = Math.min(offP + most, offP + half);
   // (A coast's range keeps its coast: its own ground begins at the line, off the shore.)
   if (line.kind === RANGE.coast) { lo = Math.min(lo, 0); hi = Math.max(hi, 400); }
   return { offP, offR, core: [lo, hi] };

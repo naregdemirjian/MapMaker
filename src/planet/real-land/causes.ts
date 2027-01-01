@@ -44,10 +44,11 @@ export interface RangeLine {
  * sides) are one system of ranges, as the Andes' stretches are, or the Himalaya with the Karakoram. A system's size is
  * how much crust it has raised: each line's strength squared (a range's height times its breadth) times its length
  * (km), all together. From `GREAT_SIZE` on it is a great one. On the Earth, by its own plate lines, the Himalaya's
- * system comes to some 2,700 and the Andes' to 2,100; the next, the Zagros, to 300: so the Earth has two. The bar stands at two thirds of
- * the Andes': a planet has as many great systems as its history gives it, some none.
+ * system comes to some 2,700 and the Andes' to 2,100; the next, the Zagros, to 300: so the Earth has two. The bar stands at half
+ * the Andes': a planet has as many great systems as its history gives it, some none (four test planets: 3, 0, 1 and 4; at
+ * 1,400 it was 2, 0, 1 and 1, half the Earth's, and planet 5's high land was half lost).
  */
-export const JOIN_KM = 900, GREAT_SIZE = 1400;
+export const JOIN_KM = 900, GREAT_SIZE = 1000;
 /** Outside a great system no line asks for a cause greater than this (so a planet's few great ranges stand where its history made them, and high ranges elsewhere). */
 export const LESSER_STRENGTH = 0.6;
 /** What a line asks for, for the order the lines are laid in: its strength, outside a great system no more than `LESSER_STRENGTH`. */

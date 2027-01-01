@@ -25,7 +25,8 @@ const REGIONS: Array<[string, [number, number], string]> = [
   // (Asked for by name only: step 1's regions of islands and fjords, for the coasts.)
   ['philippines', [120, 8], 'islands above trenches'], ['norway', [13, 62], 'fjords'],
 ];
-const NEAR = 2600, BUILT = 2300, SEEN = 1200, wanted = only ? only.split(',') : REGIONS.slice(0, 6).map((r) => r[0]);
+// (Step 4B, D4053: NEAR=0 FAMOUS=1 rebuilds each region from the whole Earth, itself and its known places included: does each line take its own range back?)
+const NEAR = Number(process.env.NEAR ?? 2600), BUILT = 2300, SEEN = 1200, wanted = only ? only.split(',') : REGIONS.slice(0, 6).map((r) => r[0]);
 mkdirSync(out, { recursive: true });
 const earth = await earthGrid(), raster = gridRaster(earth), read = readerOf(earth), es = shape(earth, EARTH_KM), lib = libraryOf(es, raster);
 // The Earth's lines as a planet's are told (tectonics/features.ts); for the mark, those a range belongs on: trenches with land above them and collisions on land.
@@ -51,7 +52,7 @@ for (const [name, mid, kind] of REGIONS.filter((r) => wanted.includes(r[0]))) {
   for (const l of makers) { let part: Array<[number, number]> = []; for (const q of l) { if (inside(q[0], q[1])) part.push(q); else { if (part.length > 1) here.push(part); part = []; } } if (part.length > 1) here.push(part); }
   for (const [what, withLines] of [['step 1', false], ['now', true]] as const) {
     const t = performance.now(), names: string[] = [];
-    const { recipe, chosen } = await choosePieces(es, read, es, raster, lib, { seed: 1, without: (lon, lat) => kmBetween([lon, lat], mid, EARTH_KM) < NEAR, only: (lon, lat) => kmBetween([lon, lat], mid, EARTH_KM) < BUILT, ...(withLines ? { causes } : {}) });
+    const { recipe, chosen } = await choosePieces(es, read, es, raster, lib, { seed: 1, without: (lon, lat) => kmBetween([lon, lat], mid, EARTH_KM) < NEAR, only: (lon, lat) => kmBetween([lon, lat], mid, EARTH_KM) < BUILT, ...(process.env.FAMOUS ? { famous: true } : {}), ...(process.env.TELL ? { tell: (t: string) => { if (withLines && /^line/.test(t)) console.log(`         ${t.slice(0, 230)}`); } } : {}), ...(withLines ? { causes } : {}) });
     for (const c of chosen) if (c.range && kmBetween(c.at, mid, EARTH_KM) < SEEN + 300 && !names.includes(c.range)) names.push(c.range);
     const h = truth.slice(), part = new Float32Array(W * H);
     layHeights(finder(recipe), cellsAll, raster, part, { own: read });

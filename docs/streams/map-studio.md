@@ -210,6 +210,30 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
   rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
 
+- 1 January 2027: **land from the real Earth, the third round: mountains by the size of their cause: built; the coasts,
+  islands and joins not reached** (D4053 to D4058; the land's version 3; land built before and kept stays as it is).
+  - **The sheet for the user's third round**: `docs/research/map-studio/land-by-example/pictures/step4b/SHEET.pdf` (the same
+    places and numbers; the pictures the user named first, each as the round before beside now; then the whole planets; then
+    each great range from afar and at zooms 2 to 5 beside the real range it is built from).
+  - **What is built**: every plate line gets a strength from what it has built on the planet and how it closes today; every
+    real range the same from the real ground. A range is chosen by how alike the causes are and laid as high and broad as
+    its line asks. **Great ranges are few by history**: only a great system of lines (strong lines close together; the
+    Earth has two: the Himalaya's and the Andes') may ask for a great range: planet 11 has three, planet 7 none, planet 3
+    one, planet 5 four. Behind a great line the real belt is laid whole (broad high land by its cause). A range's inside
+    is free to use (the Alps, the Himalaya, Tibet); only outlines known from afar and landmarks stay out.
+  - **What it shows**: the place of the user's picture 11 is a colossal knot of real ground (the Hindu Kush and the
+    Karakoram), white on its peaks; from afar planet 11 has three great massifs and fewer, lower ranges elsewhere; belts
+    above 2,000 m are twice as broad as the round before (149 → 287 km; the Earth 499); land above 3,000 m 1.0 → 1.7 % on
+    planet 11 (its own 3.5; the Earth 3.2). A planet's land is built in 3 min 30 s (the round before 4 min 50 s).
+  - **Faults, plainly**: (1) a great range's plateau has a real edge on one side only: its other sides are cuts, a rounded
+    smooth block (58, 77, 78, 81); (2) weak coasts lost their range (49 to 55): by their history they are weak, but the
+    user asked for trench and range as one thing there; (3) the marks on high land are still a third to a half under the
+    planets' own, and the form's mark along the lines fell (planet 11: 0.40 → 0.27 above 1,000 m); (4) a line still takes
+    different real ranges along its length where the supply runs out: the Earth has too few great ranges for a planet with
+    three; lesser ranges are lifted by up to 1.4; (5) planet 7 gets no great range though its own land has one massif.
+  - **For the user to say**: how many great ranges a planet may have (the bar is one number: now the Earth's count on
+    average); whether a weak coast above a trench should get a range like the Andes all the same.
+  - **Next**: a real edge all round a plateau; then the coasts, islands and joins of D4049; then the rivers (step 5).
 - 1 January 2027: **the user's second review; the third round runs as a sub-session** (D4052; the most able model at
   `xhigh`; its brief, with the review whole: `docs/research/map-studio/land-by-example/STEP4B.md`). The user: ranges too thin
   and low, really high land lost, trench and range two separate things, odd ranges "put close together"; "Do not overdo
@@ -419,6 +443,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   marks in some two minutes: run it before and after every change to the builder. `where.mts` says which real place lies under a
   picture. `app.e2e.ts` photographs the app; a plain view is ready in 1 to 50 s, a planet built in 4 minutes. A build of the same
   planet gives the same pieces every time, so a picture taken before a change can be taken again after it.
+- **Land from the real Earth, step 4B's kit** (D4053 to D4058): `kit/step4b/` there (the README's part on it). `facts.mts` says
+  what a planet's history keeps of each line and the strength it gets; `heights.mts` the land above 1,000 to 4,000 m and the
+  great pieces; `build.mts` with `TELL=1` what every place of a line asked for and got. **The round before's builder on the
+  same planets is the "before"**: a snapshot of its commit (`git archive`), its own `build.mts`, today's measuring tools.
+  `sheet.py` there puts the round before's panels (cut from its sheet's pictures) beside today's. The bar for a great
+  system (`GREAT_SIZE`, `causes.ts`) says how many great ranges a planet gets: judge it on planets 11, 5 and 7 together.
 - **Land from the real Earth, step 4A's kit** (D4045 to D4051): `kit/step4a/` there (the README's part on it). Try a rule in
   Node first (`build.mts`, 4 minutes a planet; `TELL=1` says what each line got), judge it on the Earth with its own plate
   lines (`earth-test.mts`, 2 minutes, a picture a region: the truth, step 1, now) and on step 1's marks with the lines told
