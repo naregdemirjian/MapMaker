@@ -210,6 +210,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
   rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
 
+- 1 January 2027: **the fifth round judged; the sixth round runs as a sub-session** (D4070; the most able model at
+  `xhigh`; its brief: `docs/research/map-studio/land-by-example/STEP5B.md`): the water finished: (A) the sea's last faults
+  (trenches at sea few and by their cause: from afar a planet's oceans still show a score of short dark arcs; ridges that
+  read; no patches), (B) lakes by climate, (C) rivers in their valleys close in, lakes in real basins, river mouths. The
+  fourth and fifth sheets are with the user; asked, not blocking: is the high land enough to the eye, or may a real high
+  land come twice on a planet. **After it**: the high lands' edges, cold coasts, island seas, joins on land; the library
+  and the reader's rest; close in (speed: a planet takes 17 to 21 minutes, a view 20 to 40 s); tools; the big test.
 - 1 January 2027: **the fifth round, parts B and C: high lands from whole real high lands, and the open sea's floor
   from real sea floor** (D4068, D4069; the land's version 5, land built by versions 1 to 4 and kept stays as it is).
   Behind a range the range's own real land goes on over the planet's high land (the user's named place, picture 11, is a

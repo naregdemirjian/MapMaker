@@ -3,6 +3,31 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4070. Land from the real Earth: the fifth round judged by the main session; the sixth round's order (1 January 2027)
+
+**The main session's eye on the fifth round's sheet** (`pictures/step5a/`; 2, 4, 9 to 11, 21, 22, 38, 42, 56, 58, 64, 72
+to 74, 78, 97, 201 to 207, 223, 224, 226, 228, 231 looked at). The best round so far. **Rivers**: from afar a planet
+shows a handful of great rivers where 1,900 lines crowded it (201, 202); closer they thin towards their sources (205 to
+207); the Earth map is the same pixel for pixel. **High land**: the user's named place is rugged high mountains all over
+again (11), close in as sharp as the Alps (9, 10); planet 5's plateau kept (97). **The sea**: picture 42's stroke-drawn
+ring is real deep-sea floor; a trench at sea reads as the Mariana Trench beside it (228). **Faults**: from afar the oceans
+still show a score of short dark arcs (74): the user's "so many weird looking trenches" is not yet met; ridges too faint
+(226); 58's knot has a straight edge and the hills round a lake basin south of it still read as a ring; scatters of small
+lakes in warm lowlands (56, 64); a white coast range lost by another draw (38); close in no river shows in the mountain
+valleys (9, 10); a planet takes 17 to 21 minutes.
+
+**The height mark.** D4068 measured why it is not reached: a planet's own high land stands in a dozen roundish lumps, the
+Earth's in two, and the Earth has almost no high land closed all round. So "not a third below the planet's own" asks for
+what the Earth cannot give without cut-outs or the same real land twice. Planet 11 now 3.4 / 1.2 % above 2,000 / 3,000 m
+(its own 6.1 / 3.5; the Earth 6.0 / 3.2). **The user is asked** whether the high land now is enough to the eye (2, 31),
+or a real high land may come twice on a planet, turned and far apart. Not blocking.
+
+**The sixth round** (`STEP5B.md`; a sub-session, the most able model at `xhigh`; started at once, as D4066: none of it
+hangs on the user's reviews of the fourth and fifth sheets): the water finished: (A) the sea's last faults, trenches at
+sea few and by their cause first; (B) lakes by climate; (C) rivers in their valleys, lakes in real basins, mouths.
+**After it**, with the user's reviews: the high lands' edges and lobes, cold coasts, island seas, joins on land; the
+library and the reader's rest; close in (speed); the user's tools; the big test.
+
 ### D4069. The fifth round, part C: the open sea's floor from real sea floor (1 January 2027)
 
 **Why.** The user asked for the open sea; picture 42: far from land a planet's floor was the engine's own: trenches drawn
