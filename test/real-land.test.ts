@@ -176,11 +176,14 @@ test('real pieces chosen for a small planet of its own: each fits, none twice ne
   const raster = gridRaster(earth), es = shapeOfGrid(earth, EARTH_KM), lib = libraryOf(es, raster, 400), ps = shapeOfGrid(planet, 6371), own = (p: ArrayLike<number>) => H(km(...lonLatOf(p))), out = (lon: number, lat: number) => lat > 45;
   const make = (seed: number, only?: (lon: number, lat: number) => boolean) => choosePieces(ps, own, es, raster, lib, { seed, without: out, only });
   const a = await make(3);
-  assert.ok(a.recipe.pieces.length >= 6 && a.recipe.pieces.length <= 24, `${a.recipe.pieces.length} pieces`);
+  // (D4060: the pieces of places as before; beside them small ones along the shore, where the outline was not the planet's.)
+  const kindOf = (i: number) => a.chosen[i].kind, broad = a.chosen.filter((c) => !c.kind).length;
+  assert.ok(broad >= 6 && broad <= 24 && a.recipe.pieces.length <= 80, `${broad} pieces of places, ${a.recipe.pieces.length} in all`);
+  assert.ok(a.chosen.every((c) => c.kind !== 'island'), 'no island where the planet has none');
   assert.equal(a.bare, 0, 'no place left without a piece');
   a.recipe.pieces.forEach((p, i) => {
     assert.ok(p.from[1] <= 45, 'none from what was left out');
-    for (const q of a.recipe.pieces.slice(0, i)) assert.ok(kmBetween(p.from, q.from, EARTH_KM) >= 849 || kmBetween(p.at, q.at, 6371) >= 5199, 'no real place twice near itself');
+    a.recipe.pieces.slice(0, i).forEach((q, j) => assert.ok(kmBetween(p.from, q.from, EARTH_KM) >= (kindOf(i) || kindOf(j) ? 249 : 849) || kmBetween(p.at, q.at, 6371) >= 5199, 'no real place twice near itself'));
     for (const f of [...p.land]) assert.ok(f >= 0.6 * 0.12 - 1e-6 && f <= 1.9 + 1e-6);
   });
   // Nor any ground of it: what one piece shows, no other shows again (all of this planet's lie near each other).
@@ -220,6 +223,31 @@ test('real pieces chosen for a small planet of its own: each fits, none twice ne
   assert.ok(b.recipe.pieces.length >= 1 && b.recipe.pieces.length < a.recipe.pieces.length, 'only where asked');
   assert.deepEqual(told(again), told(b));
   assert.notDeepEqual(told(c), told(b));
+});
+
+test('a middling island of a planet is laid as one whole real island of about its size, its own sea round it (D4060)', async () => {
+  const whole = await decodeTerrain(new Uint8Array(readFileSync(new URL('../data/terrain/earth-4096.bin', import.meta.url))), (z) => new Uint8Array(inflateSync(z)));
+  const earth: ElevationGrid = { width: 2048, height: 1024, step: whole.step, data: new Int16Array(2048 * 1024) };
+  for (let j = 0; j < 1024; j++) for (let i = 0; i < 2048; i++) { let s = 0; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) s += whole.data[(2 * j + b) * 4096 + 2 * i + a]; earth.data[j * 2048 + i] = Math.round(s / 4); }
+  // An island 330 by 130 km, lying aslant in a deep sea: some 34,000 km².
+  const f = frameAt(40, 10), xy = new Float64Array(2), turn = 0.6;
+  const H = (p: ArrayLike<number>) => { toPlane(f, 6371, p[0], p[1], p[2], xy); const u = xy[0] * Math.cos(turn) + xy[1] * Math.sin(turn), v = xy[1] * Math.cos(turn) - xy[0] * Math.sin(turn), d = Math.hypot(u / 165, v / 65); return p[0] * f.c[0] + p[1] * f.c[1] + p[2] * f.c[2] < 0.9 ? -4000 : d < 1 ? 50 + 900 * (1 - d) : Math.max(-4000, -(d - 1) * 3000); };
+  const planet: ElevationGrid = { width: 2048, height: 1024, step: 1, data: new Int16Array(2048 * 1024) };
+  for (let j = 0; j < 1024; j++) for (let i = 0; i < 2048; i++) planet.data[j * 2048 + i] = Math.round(H(dirOf(-180 + ((i + 0.5) * 360) / 2048, 90 - ((j + 0.5) * 180) / 1024)));
+  const raster = gridRaster(earth), es = shapeOfGrid(earth, EARTH_KM), lib = libraryOf(es, raster, 400), ps = shapeOfGrid(planet, 6371);
+  assert.ok(lib.islands.length > 100, `${lib.islands.length} real islands known`);
+  const a = await choosePieces(ps, H, es, raster, lib, { seed: 3 });
+  assert.equal(a.chosen[0].kind, 'island');
+  const isle = a.recipe.pieces[0], real = lib.islands.find((r) => kmBetween(r.at, isle.from, EARTH_KM) < 1)!;
+  assert.ok(real && real.km2 > 0.5 * 34000 && real.km2 < 2 * 34000, `a real island of ${Math.round(real?.km2)} km²`);
+  // What is laid: one land of about that size, and open sea all round it.
+  const N = 200, h = new Float32Array(N * N);
+  layHeights(finder(a.recipe), { width: N, height: N, km: 5, dir: (i, j, out) => { fromPlane(f, 6371, (i - N / 2 + 0.5) * 5, (N / 2 - 0.5 - j) * 5, out); } }, raster, h, { own: H });
+  let land = 0, rim = 0;
+  for (let k = 0; k < N * N; k++) if (h[k] > 0) { land++; const i = k % N, j = Math.floor(k / N); if (i < 4 || j < 4 || i >= N - 4 || j >= N - 4) rim++; }
+  assert.ok(land * 25 > 0.4 * real.km2 && land * 25 < 2.5 * real.km2 && rim === 0, `${land * 25} km² of land laid for a real island of ${Math.round(real.km2)} km²; ${rim} cells of it at the edge`);
+  // None where it is not wanted.
+  assert.ok((await choosePieces(ps, H, es, raster, lib, { seed: 3, noIslands: true })).chosen.every((c) => c.kind !== 'island'));
 });
 
 const realFetch = globalThis.fetch;
