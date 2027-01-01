@@ -249,6 +249,12 @@ const LIFTED = 1;
  * edge. How much the share of such border counts against a run.
  */
 const OPEN = 2.5;
+/**
+ * (D4063) And a border open by more than this share is a block's however well the range fits otherwise (two of four
+ * sides cut: the Kunlun with Tibet behind it, cut at both ends of a short line): it counts `OPEN_OVER` more, so that
+ * such a range is taken only where nothing else fits at all.
+ */
+const OPEN_MOST = 0.3, OPEN_OVER = 3;
 const liftFor = (top: number, crest: number) => Math.max(LIFT[0], Math.min(LIFT[1], top / Math.max(1, crest)));
 /** No stretch of a real range is laid twice on a planet as a range: not from within this (km) of one laid already. */
 const RANGE_AGAIN_KM = 600;
@@ -329,7 +335,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
    * be the new piece's, and how many may be either's. A range's own ground stays what it is under every later piece that
    * is no range's (`general`).
    */
-  const lookAt = (at: [number, number], general: boolean): { fresh0: number; shared: number } => {
+  const lookAt = (at: [number, number], general: boolean, byStrip = false): { fresh0: number; shared: number } => {
     const frame = frameAt(...at);
     const around = laidPieces.map((_, i) => i).filter((i) => { const c = laidPieces[i].at.c; return c[0] * frame.c[0] + c[1] * frame.c[1] + c[2] * frame.c[2] > Math.cos(Math.min(Math.PI, (2 * REACH_KM + 60) / R)); });
     const here: Finder = { laid: laidPieces, near: () => around, reachKm: 0 }, plane = planeCells(frame, R, n, OWN_KM), dir: V3 = [0, 0, 0];
@@ -341,8 +347,11 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       plane.dir(i, j, dir);
       dirOfCell[3 * k] = dir[0]; dirOfCell[3 * k + 1] = dir[1]; dirOfCell[3 * k + 2] = dir[2];
       // (D4061: by what is laid there in truth. Where a range's own ground was left out of it, or the planet's own still shows, the next piece must lie.)
-      const isle = kept[ballCell(KEPT_N, dir)] === 1, w = whichAt[k], there = !wanted(dir) || isle || w >= 0;
-      const cell = strip ? ballCell(SHAPE_N, dir) : 0, held = isle || (general && !!core && core[ballCell(SHAPE_N, dir)] === 1 && w >= 0 && w < ranged);
+      const isle = kept[ballCell(KEPT_N, dir)] === 1, w = whichAt[k], cell = strip ? ballCell(SHAPE_N, dir) : 0;
+      let there = !wanted(dir) || isle || w >= 0;
+      // (Whether a line's place is taken already is asked as D4053 did, by the strips of the ranges laid before: where lines meet, the range laid first goes on whole as one knot, and a lesser line's range is not laid over it.)
+      if (byStrip && !there && strip![cell]) for (let q = 0; q < around.length && !there; q++) { toPlane(laidPieces[around[q]].at, R, dir[0], dir[1], dir[2], px); there = Math.hypot(px[0], px[1]) <= REACH_KM - RIM_KM; }
+      const held = isle || (general && !!core && core[ballCell(SHAPE_N, dir)] === 1 && w >= 0 && w < ranged);
       // (D4053: where two ranges meet, the one laid first, of the greater cause, goes on whole; the other ends before its own ground.)
       must[k] = !general && (!own1![cell] || (coreOf![cell] && coreOf![cell] !== nowRun)) ? OLD : !there ? NEW : r > REACH_KM - RIM_KM || held ? OLD : FREE;
       if (must[k] === NEW) fresh0++; else shared++;
@@ -421,7 +430,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       stripAt(k);
       nowRun = run + 1;
       const first = middleOf(line, spots[k], R);
-      if (core![ballCell(SHAPE_N, spot)] || (opts.only && !opts.only(...first)) || lookAt(first, false).fresh0 < 0.1 * G) { opts.tell?.(`line ${li} (kind ${line.kind}), place ${k}: taken already`); k++; continue; }
+      if (core![ballCell(SHAPE_N, spot)] || strip![ballCell(SHAPE_N, spot)] || (opts.only && !opts.only(...first)) || lookAt(first, false, true).fresh0 < 0.1 * G) { opts.tell?.(`line ${li} (kind ${line.kind}), place ${k}: taken already`); k++; continue; }
       // (A range's own ground: no broader than its places ask for.)
       const askedWide = (count: number) => { let w = 0; for (let j = 0; j < count; j++) w += wants[Math.min(spots.length - 1, k + j)].wide; return Math.max(ASKED_LEAST, w / count); };
       const runs = runsFor(line, spots, k, lib.ranges, false, arc ? undefined : askedWide), turns = new Map<number, number>(), overOf = new Map<Run, number>();
@@ -475,11 +484,11 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       /** (What counts against a run for the real ground of it that the planet shows already.) */
       const seenBefore = (r: Run): number => { let s = 0; for (let j = 0; j < r.count; j++) s += usedAt(pieceOf(r, lib.ranges[r.range], line, spots[k + j], spots[k], R).from); return s / r.count; };
       // (By their causes first: only the better of them are looked at for their land and sea, which takes long.)
-      const causeOf = new Map<Run, number>(), openCost = new Map<Run, number>(), fits = (r: Run) => r.cost - (causeOf.get(r) ?? 0) - (openCost.get(r) ?? 0);
+      const causeOf = new Map<Run, number>(), openCost = new Map<Run, number>(), openShare = new Map<Run, number>(), fits = (r: Run) => r.cost - (causeOf.get(r) ?? 0) - (openCost.get(r) ?? 0);
       for (const r of runs) { const c = byCause(r); causeOf.set(r, c); r.cost += c; }
       runs.sort((a, b) => a.cost - b.cost);
       runs.length = Math.min(runs.length, 900);
-      for (const r of runs) { const o = OPEN * openOf(r); openCost.set(r, o); r.cost += byShore(r) + seenBefore(r) + o; }
+      for (const r of runs) { const share = openOf(r), o = OPEN * share + (share > OPEN_MOST ? OPEN_OVER : 0); openShare.set(r, share); openCost.set(r, o); r.cost += byShore(r) + seenBefore(r) + o; }
       runs.sort((a, b) => a.cost - b.cost);
       // The best of them moved nearer to their line or farther from it, each to where its shore fits the planet's best.
       // (Of those that may be laid at all by what is known beforehand: no real place twice near itself, no stretch of a real range twice, none left out. No more than six of one real range, so that others are tried where it cannot be laid.)
@@ -555,7 +564,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
           laidHere++; name = realRange.name; lineRange = r.range;
           how += `${j ? ';' : ''} ${there.strength.toFixed(2)}, ${there.top.toFixed(0)} m × ${lift.toFixed(2)}, ${there.wide.toFixed(0)} km`;
         }
-        if (laidHere) { how = ` at ${r.cost.toFixed(2)} (its cause, land, breadth:${how}; own ground ${r.core[0].toFixed(0)} to ${r.core[1].toFixed(0)} km; ${Math.round((100 * (openCost.get(r) ?? 0)) / OPEN)} % of its border open; others: ${few.filter((f) => f !== r).slice(0, 4).map((f) => `${lib.ranges[f.range].name} ×${f.count} ${f.cost.toFixed(2)} (${Math.round((100 * (openCost.get(f) ?? 0)) / OPEN)} %)`).join(', ')})`; break; }
+        if (laidHere) { how = ` at ${r.cost.toFixed(2)} (its cause, land, breadth:${how}; own ground ${r.core[0].toFixed(0)} to ${r.core[1].toFixed(0)} km; ${Math.round(100 * (openShare.get(r) ?? 0))} % of its border open; others: ${few.filter((f) => f !== r).slice(0, 4).map((f) => `${lib.ranges[f.range].name} ×${f.count} ${f.cost.toFixed(2)} (${Math.round(100 * (openShare.get(f) ?? 0))} %)`).join(', ')})`; break; }
       }
       const w = wants[k];
       opts.tell?.(`line ${li} (kind ${line.kind}, ${Math.round(L)} km${line.greatness > 0 ? `, great ${line.greatness.toFixed(2)}` : ''}), place ${k}, asks ${w.strength.toFixed(2)}, ${w.top.toFixed(0)} m, ${w.wide.toFixed(0)} km: ${laidHere ? `${laidHere} of ${name}${how}` : `none (the best ${few[0] ? `${lib.ranges[few[0].range].name} at ${few[0].cost.toFixed(2)}` : runs[0] ? `${lib.ranges[runs[0].range].name} at ${runs[0].cost.toFixed(2)}, not to be laid` : 'none'}, ${tries} tried)`}`);

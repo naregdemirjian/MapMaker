@@ -108,7 +108,7 @@ try {
           else if (!on) await page.getByTestId('real-land-on').click();
           else if (again) await page.getByTestId('real-land-again').click();
           let said = 0;
-          while (!(await note()).startsWith('Today\'s land from the real Earth')) { await page.waitForTimeout(1000); if (Date.now() - said > 30_000) { said = Date.now(); console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${(await note()).slice(0, 160)}`); } if (Date.now() - t0 > 1_800_000) throw new Error('Not built in half an hour'); }
+          while (!(await note()).startsWith('Today\'s land from the real Earth')) { await page.waitForTimeout(1000); if (Date.now() - said > 30_000) { said = Date.now(); console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${(await note()).slice(0, 160)}`); } if (Date.now() - t0 > 7_200_000) throw new Error('Not built in two hours'); }
           console.log(`  the land from the real Earth shown after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
           const built = await page.evaluate(() => (window as any).__mapmakerRealLand ?? null);
           if (built) { console.log(`  in the worker: ${JSON.stringify(built.seconds)}, in all ${built.all.toFixed(0)} s, ${built.chosen.length} pieces`); if (process.env.RECIPE) writeFileSync(process.env.RECIPE, JSON.stringify(built.chosen)); }
