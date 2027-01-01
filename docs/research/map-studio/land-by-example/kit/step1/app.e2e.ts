@@ -8,7 +8,7 @@
 // LAND: own (the planet's own), real (built from the real Earth), earth (the Earth map), drawn (the map made by hand,
 // byhand.json, as it is: HAND=<that file>), hand (the same, its land built from the real Earth by its own switch). OUTLINE=2: its own outline followed
 // closer. RAIN=even: rivers as a quick planet's are, by the land they drain. AGAIN=1: every view once more afterwards (how
-// long a view seen before takes). COLOURED=1: each picture only once the planet's colours from space are made (its foot says so until then). RECIPE=<file>: the real places used.
+// long a view seen before takes). RIVERS=<folder>: the heights and the run-off a map's rivers are worked out from (../step5a/rivers.mts). COLOURED=1: each picture only once the planet's colours from space are made (its foot says so until then). RECIPE=<file>: the real places used.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { Harness } from './harness.ts';
@@ -126,6 +126,24 @@ try {
         if (!round) await canvas.screenshot({ path: join(OUT, `${land}-${name}.png`) });
         const drawn = await page.evaluate(() => { const t = (window as any).__mapmaker.store.renderer.lastTerrain; return t ? { detail: String(t.detail ?? '').slice(0, 120), nest: String(t.nest ?? '').slice(0, 200) } : null; });
         console.log(`  ${land}-${name}: at rest after ${took.toFixed(1)} s${round ? ' (seen before)' : ''}  ${JSON.stringify(drawn)}`);
+      }
+      // (Step 5A, D4067) RIVERS=<folder>: the heights the map's rivers are worked out on and the water that runs off them, for ../step5a/rivers.mts.
+      if (process.env.RIVERS && land !== 'earth') {
+        mkdirSync(process.env.RIVERS, { recursive: true });
+        const ask = () => page.evaluate(() => {
+          const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), def = JSON.parse(sp.settings).sim?.definition ?? null, rain = def ? s.simRunoffAt(def, 0) : null;
+          if (!g || (def?.engine === 2 && !rain)) return null;
+          const b64 = (v: ArrayBufferView) => { const u = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); let o = ''; for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(o); };
+          return { key: g.key, width: g.grid.width, height: g.grid.height, step: g.grid.step, radiusKm: (sp.radius_m ?? 6371008.8) / 1000, heights: b64(g.grid.data), lakes: def && s.lakesOf(def) ? Array.from(s.lakesOf(def).areaKm2 as Float32Array, (a) => Math.round(a)) : null, rain: rain ? { width: rain.width, height: rain.height, radiusKm: rain.radiusKm, yearSeconds: rain.yearSeconds, data: b64(rain.data) } : null };
+        });
+        let d = await ask();
+        for (let t = 0; !d && t < 300; t++) { await page.waitForTimeout(1000); d = await ask(); }
+        if (!d) throw new Error('No heights or run-off to write out');
+        writeFileSync(join(process.env.RIVERS, `${land}-heights.i16`), Buffer.from(d.heights, 'base64'));
+        if (d.rain) writeFileSync(join(process.env.RIVERS, `${land}-rain.f32`), Buffer.from(d.rain.data, 'base64'));
+        writeFileSync(join(process.env.RIVERS, `${land}.json`), JSON.stringify({ key: d.key, width: d.width, height: d.height, step: d.step, radiusKm: d.radiusKm, rain: d.rain ? { width: d.rain.width, height: d.rain.height, radiusKm: d.rain.radiusKm, yearSeconds: d.rain.yearSeconds } : null }));
+        if (d.lakes) writeFileSync(join(process.env.RIVERS, `${land}-lakes.json`), JSON.stringify({ areaKm2: d.lakes }));
+        console.log(`  ${land}: the heights (${d.width} x ${d.height}) and the run-off written to ${process.env.RIVERS}`);
       }
     });
   }

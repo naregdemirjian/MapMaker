@@ -11,7 +11,9 @@ ranges, is built too** (D4045 to D4051; `STEP4A.md` was its brief; the sheet: `p
 `STEP4B.md` was its brief; the sheet: `pictures/step4b/SHEET.pdf`; its kit `kit/step4b/`, below). **The fourth round, the
 mountains' last faults, then coasts and islands, is built** (1 January 2027, D4060 to D4065; `STEP4C.md` was its brief; the
 sheet: `pictures/step4c/SHEET.pdf`; its kit `kit/step4c/`, below). Of step 4 the coast's mark, the joins on land and a
-plateau's real edge are open (D4065); steps 2, 3 and 5 to 8 are not built.
+plateau's real edge are open (D4065); steps 2, 3 and 5 to 8 are not built. **The fifth round** (1 January 2027, D4067 on;
+`STEP5A.md` is its brief; the sheet: `pictures/step5a/`; its kit `kit/step5a/`, below): how rivers are drawn (built), high
+land with real edges, the open sea.
 
 ## The design in short (second version)
 
@@ -185,6 +187,23 @@ being edited (a build reads them when it starts). **A small change to a rule cha
 one range tried less on one line moves that line's lot, and every later piece with it; the kind of land stays, the
 places do not. So after the last change every planet is built and photographed again, and a single place is never
 judged from one build.
+
+## Step 5A's kit (`kit/step5a/`)
+
+How rivers are drawn (D4067), then high land and the open sea. Node 22, from the repository's folder; kept planets as for
+step 4A.
+
+| Script | What it does | Time |
+|---|---|---|
+| `rivers-earth.mts` | The Earth map's rivers at each zoom of the plain view at 1,916 × 1,118: lines, km to a million km² of land, shares by line width: the marks | seconds |
+| `../step1/app.e2e.ts` with `RIVERS=<folder>` | Writes out of the app what a map's rivers are worked out from (heights, run-off) and its lakes' sizes | with a run |
+| `rivers.mts <folder> <land> …` | A planet's rivers measured the same way, before (three widths by rank) and now (by the water: `src/render-engine/river-flows.ts`) | seconds |
+| `lakes-earth.mts [<folder> <land> …]` | The Earth map's lakes by scale beside the lakes a planet's rule draws at each zoom | seconds |
+| `sheet.json` with `../step4c/sheet.py` and `../pdf.mjs` | The sheet (`python3 -I kit/step4c/sheet.py kit/step5a/sheet.json <the app's pictures> pictures/step5a pictures/step5a/SHEET.html pictures/step4c kit/step4c/sheet.json`) | seconds |
+
+**Before and after of a change to drawing alone**: the same kept project photographed by two builds of the app (a copy
+of the sources as they were, with its own `dist`, and today's), each on its own `PORT`; the Earth map's pictures
+compared pixel for pixel (without the bar at the foot).
 
 ## Tried and not kept
 

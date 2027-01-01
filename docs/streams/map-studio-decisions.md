@@ -3,6 +3,54 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4067. The fifth round, part A: a planet's rivers drawn by the water they carry (1 January 2027)
+
+**Why.** The user, 1 January: the invented maps' rivers "dominate the entire map", all "a similar thickness"; "in the
+fully zoomed out view, I don't really want to see any rivers at all unless it really is massive. The thickness [...]
+should [...] represent the true thickness in real life. Try to mimic it best from [...] the earth terrain map."
+
+**Measured first** (the plain terrain view at 1,916 × 1,118; km of river drawn to a million km² of ice-free land, and its
+shares in the three line widths 1.6 / 1.05 / 0.65 px; `kit/step5a/rivers-earth.mts`, `rivers.mts`, `lakes-earth.mts`):
+
+| | far (zoom 0 to 1.4) | zoom 2 | zoom 3 and closer |
+|---|---|---|---|
+| The Earth map (685 lines, then 2,101) | 1,913 km: 21 / 47 / 32 % | 4,511: 9 / 22 / 69 % | the same |
+| Planet 11, before (1,900 lines) | 2,851: 11 / 53 / 36 % | the same | the same |
+| Planet 11, now | zoom 0: 71 (11 lines, all thick); zoom 1: 512 (123 lines: 51 / 49 / 0) | 1,499 (553 lines): 18 / 33 / 50 | 2,778 to 2,851: 9 / 17 / 74 |
+| Planet 7, before (1,647 lines) | 2,298: 9 / 45 / 46 % | the same | the same |
+| Planet 7, now | zoom 0: 40 (8 lines); zoom 1: 301 (73 lines) | 929 (359 lines): 17 / 31 / 52 | 2,231 to 2,298: 7 / 13 / 80 |
+
+So the brief's "the Earth's far view keeps only the greater ranks" does not hold at the user's size (the Earth map
+draws all 685 lines of its far set from zoom 0); what differs is that a planet drew two thirds of its length in the
+two thicker widths, whole trees to their sources, where the Earth map draws two thirds hair thin. Natural Earth's
+ranks go by a river's length and fame, not its water (the Nile is of the first rank).
+
+**Built** (`src/render-engine/river-flows.ts`, new; three lines beside the planets' own in `map-renderer.ts`; drawing
+only, no kept data changed, so kept planets and maps show it too). A planet's rivers carry their water in m³/s along
+their length (rivers.ts); where it is known they are drawn by it:
+- **Which show**: a stretch whose water is in truth at least a thirtieth of a pixel wide: the whole planet shows rivers
+  of 10,000 m³/s and more (the Mississippi's, the Mekong's, the Amazon's kind; a planet without one shows none), each
+  doubling of the zoom lets in a quarter of the flow, all are there from a zoom of 3. The user's wish outranks the
+  Earth map here: the far view is far sparser than the Earth map's.
+- **How thick**: by the square root of the flow, as the true width goes, made wider for all alike: 1.6 px from 5,000
+  m³/s, a hair line (0.65 px) below 800: the Earth map's own thickest and thinnest, and about its shares. Along the
+  river: thin at the source, thicker after each great tributary. The true width is drawn where it is more (the
+  greatest rivers from a zoom of 4.5, all from 7.5).
+- **No stubs**: a line of which less than 16 px would show is left out unless a river that shows runs into it.
+
+**Checked**: in the app, planets 11 and 7 (the land of the round before, the same kept projects) whole and at four
+closer zooms, before and after, beside the Earth map (the sheet's first part, `pictures/step5a/`); **the Earth map's
+own rivers: twelve views at zooms 0 to 4.5 before and after, the same pixel for pixel**; `test/river-flows.test.ts`.
+**Lakes (the brief's point 4)**: measured, not changed: a planet's lakes do not crowd the far view (planet 11: 1.0 /
+3.2 / 6.0 / 7.0 lakes to a million km² at zoom 0 / 1 / 2 / 4; the Earth map 3.1, then 11.3); 36's scatter is the
+land's own (a real lake district laid in a lowland), for the round after.
+
+**Tried and not kept**: a first rule (rivers from 4,500 m³/s on the whole planet, widths against the least shown by
+the power 0.3): at zoom 2 nearly all rivers were back as short side hairs, and close in half the length stood in the
+middle width (the Earth map: a fifth). **Not built**: a planet's rivers whose water is not known (a quick planet, the
+first calculation, a map by hand) are drawn as before; they would need a flow reckoned from the land they drain.
+**A guess, not measured**: the real rivers' flows by Natural Earth's rank (from memory), used only to set 5,000 m³/s.
+
 ### D4066. Land from the real Earth: the fourth round judged by the main session; the fifth round's order (1 January 2027)
 
 **The main session's eye on the fourth round's sheet** (`pictures/step4c/`; 2, 4, 5, 8, 11, 15, 23, 31, 36, 38, 39, 51 to

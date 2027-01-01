@@ -29,6 +29,7 @@ import { Outlines, type Stretch, carriedOn, changesRound, inPlaceOf, paintLand, 
 import { terrainSlowness } from './front-terrain.ts';
 import { screenToLonLat, meridianOf, makeView, metresPerPixel, cornerReach, FLAT_EXTENT_DEG, DESIGN_WIDTH, type View, type Camera, type Room } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
+import { drawRiverFlows } from './river-flows.ts';
 import { BasemapPainter, chooseScale, landMaskOf, visibleBounds, boxIntersects, drawRiverLines, drawDrawnRivers, drawRiverWater, drawPlanetLakes, lakeSetKey, leastLakeKm2, DEFAULT_BASEMAP_STYLE, LandMask, type Basemap, type BasemapStyle, type RiverSet, type LakeSet } from './basemap.ts';
 import type { RiverShape } from '../terrain/river-course.ts';
 import { INLAND_WATER } from '../planet/life/rock-colours.data.ts';
@@ -934,6 +935,8 @@ export class MapRenderer {
   /** The effects each country was drawn with in the last frame (those turned on, in order: its own or its layer's, then its group's, D237). */
   lastLooks: Record<string, string[]> = {};
   /** What of the terrain the last frame drew (D95): its colours, relief over the plain land, relief over the territories; the sea level (D96). */
+  /** (Map Studio, D4067) How many classes of a planet's rivers the last base picture drew by their water (river-flows.ts); for the tests. */
+  lastRiverClasses = 0;
   lastTerrain = { colours: false, relief: false, overTerritories: false, seaLevel: 0, cover: false, detail: '', nest: '', photo: '' };
   /** For benchmarks and tests: how many sheets have been made, and snapshots of layers worked out. */
   stats = { sheets: 0, snaps: 0, snapsFollowed: 0 };
@@ -2792,6 +2795,8 @@ export class MapRenderer {
         else if (reliefOnLand) this.layTerrain(c, view, sheet, terrain!, 'relief', undefined, this.seaOf(c, view, sheet, null, seaLevel));
         // (D293) Ground seen as from space: its rivers as their water is, by the water they carry.
         if (planetRivers && terrain!.cover?.trueLight && terrain!.rivers!.flows && terrainColours) drawRiverWater(c, view, sheet, terrain!.rivers!, RIVER_WATER, metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000));
+        // (Map Studio, D4067) A planet's rivers whose water is known: by the water they carry, as the Earth map draws its own (river-flows.ts).
+        else if (planetRivers && terrain!.rivers!.flows) this.lastRiverClasses = drawRiverFlows(c, view, sheet, terrain!.rivers!, riverColour(tLook), ((space?.radius_m ?? 6371008.8) * view.unit) / view.projection.scale(), space?.radius_m ?? 6371008.8);
         else if (planetRivers) drawRiverLines(c, view, sheet, terrain!.rivers!, riverColour(tLook));
         // (D338) A planet's lakes, as the Earth's are drawn: the sea's colour on the plain land (a look's own colour for
         // lakes; nothing where no sea is drawn beneath), with terrain colours the sea's own just under its surface.

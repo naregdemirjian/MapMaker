@@ -210,6 +210,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
   rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
 
+- 1 January 2027: **the fifth round, part A: a planet's rivers are drawn by the water they carry** (D4067; drawing
+  only, so kept planets and maps show it too; the Earth map's own rivers unchanged, proved pixel for pixel). From afar
+  only rivers of 10,000 m³/s and more (planet 11: 11 lines on the whole planet, before 1,900), more at each zoom, all
+  from a zoom of 3; thick by the water (1.6 px from 5,000 m³/s, a hair line for the small, the true width close in);
+  no stubs. Pictures: the fifth sheet's first part, `docs/research/map-studio/land-by-example/pictures/step5a/`.
+  Not built: rivers whose water is not known (quick planets, maps by hand) are drawn as before. Lakes measured: they
+  do not crowd the far view; unchanged. **Next in the round**: (B) high land back with real edges, (C) the open sea.
 - 1 January 2027: **the fourth round judged; the fifth round runs as a sub-session** (D4066; the most able model at
   `xhigh`; its brief: `docs/research/map-studio/land-by-example/STEP5A.md`): (A) how rivers are drawn (thickness by the
   flow, from afar only the greatest, matched to the Earth map's), (B) high land back with real edges (the user's picture 11
