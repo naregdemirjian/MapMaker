@@ -26,6 +26,9 @@ test('a planet\'s trenches and ridges in the open sea: only where the sea is ope
   assert.equal(runs[0].side, 1);
   assert.ok(Math.abs(runs[0].to - runs[0].from - 2200) < 120, `the trench only as far as the open sea goes (${Math.round(runs[0].to - runs[0].from)} km of 4,400)`);
   assert.equal(runs[1].kind, SEA.ridge);
+  // (A trench's stub gets no real trench: a ridge as short does get its floor.)
+  const short = seaRunsOf(linesOf([{ kind: LINE.trench, side: 1, rate: 80, pts: along(60, 0, 65, 0) }, { kind: LINE.ridge, side: 0, rate: 80, pts: along(60, 20, 65, 20) }]), EARTH_KM, () => true);
+  assert.deepEqual(short.map((r) => r.kind), [SEA.ridge]);
   assert.equal(runs[1].spots.length, Math.ceil(lineKm(runs[1].line) / SEA_ALONG_KM));
   assert.ok(runs[1].spots.every((km, i) => km > runs[1].from && km < runs[1].to && (i === 0 || km > runs[1].spots[i - 1])));
 });

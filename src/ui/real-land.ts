@@ -9,7 +9,7 @@ import type { LandFrom, PlanetDefinition } from '../planet/model/definition.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import type { PlanetLakes } from '../planet/detail/lakes.ts';
 
-/** The building's own version: a change to how pieces are chosen or laid gives a new key; what is kept with a project stays as it was made. (2, D4045: mountain ranges laid along a planet's plate lines first. 3, D4053: each range by the size of its cause. 4, D4060: whole real islands, and the outline read finer along coasts. 5, D4068: a planet's high lands from whole real high lands.) */
+/** The building's own version: a change to how pieces are chosen or laid gives a new key; what is kept with a project stays as it was made. (2, D4045: mountain ranges laid along a planet's plate lines first. 3, D4053: each range by the size of its cause. 4, D4060: whole real islands, and the outline read finer along coasts. 5, D4068 and D4069: a planet's high lands from whole real high lands; the open sea's floor from real sea floor.) */
 export const REAL_LAND_VERSION = 5;
 /** About how long a planet's building takes on a computer of four cores (s). */
 export const REAL_LAND_SECONDS = 900;

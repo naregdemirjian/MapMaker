@@ -24,6 +24,8 @@ import { LINE } from '../tectonics/features.ts';
 export const SEA = { ridge: 1, trench: 2 } as const;
 /** Along a line one piece carries at most so much of it (km: a piece reaches 720 km from its middle, and a line in few pieces has few joins, where a real line's run is offset against the next piece's); its own floor reaches so far to either side of the line (km); a stretch of line shorter than this (km) gets none. */
 export const SEA_ALONG_KM = 1200, SEA_BELT_KM = 220, SEA_RUN_LEAST_KM = 300;
+/** A trench's stretch in the open sea shorter than this (km) gets no real trench: a real trench so short is a stub of its arc, cut at both ends (a stroke again); the floor there is laid as the open floor round it. Round a line's belt a piece first takes so much more (km), which the floor laid after it may take back where the two join best: else every belt ends at its own straight edge. */
+export const SEA_TRENCH_LEAST_KM = 700, SEA_ROOM_KM = 160;
 /** Places of the floor between the lines: so far apart (km). */
 export const SEA_PLACES_KM = 900;
 
@@ -87,7 +89,7 @@ export function seaRunsOf(c: PlanetCauses, radiusKm: number, deep: (p: ArrayLike
       if (on && start < 0) start = i;
       if (!on && start >= 0) {
         const from = start * line.stepKm, to = (i - 1) * line.stepKm, L = to - from;
-        if (L >= SEA_RUN_LEAST_KM) { const count = Math.max(1, Math.ceil(L / SEA_ALONG_KM)); out.push({ kind, side: c.lineSide[l], rate: c.lineRate[l], line, from, to, spots: Array.from({ length: count }, (_, q) => from + ((q + 0.5) * L) / count) }); }
+        if (L >= (kind === SEA.trench ? SEA_TRENCH_LEAST_KM : SEA_RUN_LEAST_KM)) { const count = Math.max(1, Math.ceil(L / SEA_ALONG_KM)); out.push({ kind, side: c.lineSide[l], rate: c.lineRate[l], line, from, to, spots: Array.from({ length: count }, (_, q) => from + ((q + 0.5) * L) / count) }); }
         start = -1;
       }
     }

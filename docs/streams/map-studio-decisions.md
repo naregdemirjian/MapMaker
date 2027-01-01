@@ -27,8 +27,8 @@ After all land is laid, the open sea (farther from land than the land's own shor
 laid from real sea floor by the same machinery (a piece, its cheapest cut, its `sea` factors that bring the real floor
 to the planet's depth from place to place): (1) along the planet's **trenches of today**, real trenches of the open ocean
 (the Mariana, Izu-Bonin, Tonga, Kermadec, Aleutian, South Sandwich), the real line on the planet's line, its arc on the
-side of the plate above, one real trench as far as it reaches, a piece every 600 km with a belt of 220 km to either
-side its own; (2) along its **ridges**, real ridges that spread about as fast (the East Pacific Rise, the Southeast,
+side of the plate above, one real trench as far as it reaches, in as few pieces as reach it (one to 1,200 km), a belt
+of 220 km to either side its own; **a trench's stretch under 700 km in the open sea gets none** (see below); (2) along its **ridges**, real ridges that spread about as fast (the East Pacific Rise, the Southeast,
 Central and Southwest Indian Ridges, the Mid-Atlantic Ridge north and south; the listed lines are laid onto the real
 floor's deepest or shallowest within 150 km); (3) **between them**, every 900 km, real floor about as deep with no land
 within 700 km and no listed line within 350 km, turned so that it deepens the way the planet's floor does, the best
@@ -42,16 +42,26 @@ way round and the right side, no land from a sunk piece, the recipe keeps the ma
 figure with and without the sea (the marks on height: the same). Time in Node without small pieces and islands: 296 s
 before, 463 s now (600 pieces, then 1,027).
 
-**Tried and not kept.** Trenches by great lands in the list (the Philippine, Java, Kuril, Puerto Rico Trench): before
+**Seen in the app and mended** (picture 42's place, first build): a trench's stub of 350 km was a short gash with a
+pale square bank (a real arc cut at both ends: a stroke again), and a slow ridge's rough floor ended at its belt's
+straight edge. So: no real trench for a stretch under 700 km (the floor there is laid as the open floor round it; 5
+of planet 11's 13 stretches), and a line's piece first takes 160 km more round its belt, which the floor laid after
+it takes back where the two join best.
+
+**Tried and not kept.** A piece every 600 km along a line: a real trench's run was offset at each join (two pieces
+for 800 km). Trenches by great lands in the list (the Philippine, Java, Kuril, Puerto Rico Trench): before
 pieces were sunk, the Philippine Trench laid an island the size of Samar into planet 11's open sea; sunk, such a land
 would be a huge bank: left out of the list.
 
 **Not built, known faults.** Hot spots' chains from real seamount chains (the builder is not told the planet's hot
 spots; the planet's own rows of dots are gone with its floor, real seamounts come only by chance with the real floor).
-A trench's stretch in the open sea can be short (300 to 500 km): a stub of real trench with its bank. From afar the
-floor's grain changes its run from piece to piece. A real trench is used several times on one planet (six real ones for
-some 13 to 18 stretches). A real ridge is laid on the planet's line by its listed line, piece by piece: where the
-planet's line bends otherwise than the real one, the ridge's axis is offset at a join.
+A planet has more and shorter trenches in the open sea than the Earth (the history's own, CLAUDE.md's open list): from
+afar they read as scattered short gashes where the Earth has a few long arcs by its lands. A planet's ridges do not
+read from afar as the Earth's long pale swells: the swell is the planet's own depth, which is not a ridge's. From afar
+the floor's grain changes its run from piece to piece. A real trench is used several times on one planet (six real
+ones for 8 to 12 stretches), a real ridge too (six for some 45), and where the ridges as fast were used near by a fast
+ridge gets a slow one's rough floor. A real ridge is laid on the planet's line piece by piece: where the planet's line
+bends otherwise than the real one, the ridge's axis is offset at a join.
 
 ### D4068. The fifth round, part B: a planet's high lands from whole real high lands (1 January 2027)
 

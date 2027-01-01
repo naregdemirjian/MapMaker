@@ -16,7 +16,7 @@ import { faceCellsOf, finder, layHeights, type Cells, type EarthRaster, type Fin
 import { earthOf, frameAt, fromPlane, kmBetween, laid, planeRead, sunk, toPlane, EARTH_KM, FACTOR_KM, FACTOR_N, OWN_KM, OWN_N, REACH_KM, type Frame, type Laid, type Piece } from './pieces.ts';
 import { dirOf, lonLatOf, type V3 } from '../detail/cube.ts';
 import { islandsOf, type Island } from './islands.ts';
-import { floorAt, realSeaLines, seaPieceAt, seaPlacesOf, seaRunsOf, SEA, SEA_ALONG_KM, SEA_BELT_KM, SEA_PLACES_KM, type SeaLine, type SeaPlace } from './seafloor.ts';
+import { floorAt, realSeaLines, seaPieceAt, seaPlacesOf, seaRunsOf, SEA, SEA_ALONG_KM, SEA_BELT_KM, SEA_PLACES_KM, SEA_ROOM_KM, type SeaLine, type SeaPlace } from './seafloor.ts';
 import { highLandsOf, likeHighLands, rootsOf, FOOT_M, HIGH_AROUND_KM, HIGH_KM2, HIGH_M } from './highlands.ts';
 import { rangeLinesOf, LESSER_STRENGTH, type PlanetCauses, type RangeLine } from './causes.ts';
 import { markCore, meanAlong, middleOf, pieceOf, runsFor, spotsAlong, turnAlong, type Run } from './guide.ts';
@@ -1162,7 +1162,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
         opts.onProgress?.(told++, total);
         // (Where the real line ends before the planet's does, it is gone along again from its start.)
         const along = (t0 + (km - run.from)) % Math.max(100, lr), pc = seaPieceAt(run.line, km, R, real.line, back ? lr - along : along, back), half = Math.max(150, L / run.spots.length / 2 - 40), cw = Math.cos(pc.way), sw = Math.sin(pc.way);
-        const belt = (x: number, y: number) => Math.abs(x * cw + y * sw) <= half && Math.abs(-x * sw + y * cw) <= SEA_BELT_KM;
+        const belt = (x: number, y: number) => Math.abs(x * cw + y * sw) <= half + SEA_ROOM_KM && Math.abs(-x * sw + y * cw) <= SEA_BELT_KM + SEA_ROOM_KM;
         if (lookSea(pc.at, belt) < 40) continue;
         const bends = bendsOf(n, lot), { sum } = cutOf(pc.at, { ...pc, sunk: true }, bends, 0);
         settle(pc.at, { ...pc, match: 0, meet: 0, cost: 0 }, fresh.slice(), bends, 0, -4, { cut: sum / n, tries: 1, land: 0, kind: 'sea', far: 400 });
