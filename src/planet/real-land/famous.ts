@@ -1,6 +1,11 @@
 // Land from the real Earth (Map Studio, D4040): places left out, because they are known at a glance: a planet with
 // Italy's boot on it, turned or not, is no invented planet (the user's wish, D4039). A first list: the great shapes, and of
 // the largest the parts that are known by themselves (half of Britain is still Scotland).
+//
+// (D4053, the user's review of 1 January 2027) Only outlines known from afar and single landmarks stay out. A range's
+// inside is no outline: the Alps, the Himalaya with the Ganges plain, western Tibet and the Tarim basin are free again
+// (they had been left out whole, and with them the only ground of their kind); Sumatra and Java are known by their ends
+// alone (the lesser shapes below), Luzon, Mindanao, California's valley and Lake Titicaca only as they stand on the maps.
 
 /** How much of an outline's round may lie on one piece, and how much of a landmark's. */
 export const OUTLINE_SHARE = 0.4, LANDMARK_SHARE = 0.3;
@@ -9,10 +14,10 @@ export const OUTLINES: ReadonlyArray<readonly [name: string, lon: number, lat: n
   // Europe and the lands round the Mediterranean
   ['Italy', 13, 41.8, 480], ['Sicily', 14.2, 37.5, 170], ['Italy’s heel and toe', 16.8, 39.8, 210], ['Sardinia and Corsica', 9.1, 41, 260], ['Britain and Ireland', -4, 54.5, 480], ['Ireland', -8, 53.4, 210], ['Iceland', -18.7, 65, 240],
   ['Iberia', -4, 40, 520], ['Denmark', 10.5, 56, 200], ['the Netherlands', 5.3, 52.5, 170], ['Greece', 23, 38.3, 280], ['Crete', 24.9, 35.2, 140], ['Cyprus', 33.2, 35, 130],
-  ['the Alps', 9.8, 46, 340], ['the Carpathians’ ring', 21.5, 47.2, 360], ['the Baltic’s gulfs', 22, 60, 420], ['the Gulf of Bothnia', 20.5, 63, 300],
+  ['the Carpathians’ ring', 21.5, 47.2, 360], ['the Baltic’s gulfs', 22, 60, 420], ['the Gulf of Bothnia', 20.5, 63, 300],
   ['Crimea', 34.3, 45.3, 180], ['the Black Sea', 35, 43.2, 480], ['the Bosporus and Marmara', 28.3, 40.7, 150], ['Gibraltar', -5.5, 35.8, 200],
   // Asia
-  ['the Himalaya and the Ganges plain', 84, 28.6, 560], ['the Tarim basin', 82.5, 39, 460], ['western Tibet', 82, 33.2, 400], ['Malaya', 102, 4.2, 380], ['Malaya’s end', 103, 2.4, 230], ['Sumatra', 101.5, -0.7, 520], ['Java', 110, -7.3, 460], ['Luzon', 121.2, 16.4, 300], ['Mindanao', 124.9, 7.8, 250], ['the Bohai', 120.3, 38.4, 330], ['Sakhalin', 143, 50, 420],
+  ['Malaya', 102, 4.2, 380], ['Malaya’s end', 103, 2.4, 230], ['the Bohai', 120.3, 38.4, 330], ['Sakhalin', 143, 50, 420],
   ['the Caspian Sea', 51, 42, 450], ['the Aral Sea', 60, 45, 220], ['Sinai', 34, 29, 200], ['the Dead Sea', 35.5, 31.8, 110], ['the Persian Gulf', 52, 26.8, 380], ['Qatar', 51.2, 25.3, 110],
   ['the south of India', 78, 12, 420], ['India’s end', 77.8, 9.6, 220], ['Sri Lanka', 80.7, 7.7, 190], ['Korea', 127.5, 37.3, 340], ['Honshu', 138, 36.5, 480],
   ['Taiwan', 121, 23.7, 180], ['Sulawesi', 121.3, -2, 380], ['Borneo', 114, 1, 520], ['the Bird’s Head of New Guinea', 133, -2, 230],
@@ -24,11 +29,11 @@ export const OUTLINES: ReadonlyArray<readonly [name: string, lon: number, lat: n
   ['Spencer Gulf', 137, -34.4, 250],
   ['Tasmania', 146.6, -42, 200], ['the Gulf of Carpentaria', 139.3, -14.5, 480], ['New Zealand, north', 175.7, -38.8, 320], ['New Zealand, south', 170.5, -44, 360],
   // The Americas
-  ['California’s great valley', -120.6, 37.6, 380], ['its south', -119.6, 36.2, 180], ['its north', -122, 39.4, 160], ['the Mississippi’s delta', -90, 29.6, 160], ['the Bering Strait', -168, 65.6, 260], ['Panama', -80, 8.7, 250],
+  ['the Mississippi’s delta', -90, 29.6, 160], ['the Bering Strait', -168, 65.6, 260], ['Panama', -80, 8.7, 250],
   ['Maracaibo', -71.4, 10, 220], ['the Amazon’s mouth', -50, -0.6, 230], ['the River Plate', -57.5, -35, 220], ['Patagonia’s fjords', -74.3, -49.5, 330],
   ['Florida', -81.7, 28, 330], ['Florida’s end', -81, 26.2, 180], ['Baja California', -112.5, 27, 520], ['Baja California’s end', -110.3, 24, 220], ['the head of its gulf', -114.2, 31, 170], ['Cuba', -79, 21.7, 450], ['Hispaniola', -71, 19, 290], ['Yucatan', -89, 20, 330],
   ['Newfoundland', -56, 48.7, 270], ['the Great Lakes', -84.5, 45, 480], ['Lake Superior', -87.6, 47.8, 260], ['Lake Michigan', -87, 43.9, 230], ['Lake Huron', -82, 44.8, 210], ['Lake Erie and Lake Ontario', -79.8, 42.9, 250], ['Cape Cod and Long Island', -71.3, 41.4, 150], ['the Chesapeake', -76.2, 38, 150],
-  ['San Francisco Bay', -122.2, 37.8, 80], ['the Great Salt Lake', -112.5, 41.1, 110], ['Lake Titicaca', -69.4, -15.8, 130],
+  ['San Francisco Bay', -122.2, 37.8, 80], ['the Great Salt Lake', -112.5, 41.1, 110],
   ['the Manicouagan ring', -68.7, 51.4, 60], ['the Grand Canyon', -112.3, 36.2, 110],
   ['Hawaii', -157.5, 20.7, 300], ['the Galapagos', -91, -0.5, 150],
 ];
@@ -57,6 +62,8 @@ export const LESSER: ReadonlyArray<readonly [name: string, lon: number, lat: num
   ['Nova Scotia', -63.3, 45.3, 230], ['Vancouver Island', -125.8, 49.7, 230], ['Puget Sound', -122.6, 47.8, 110], ['Tierra del Fuego', -69.5, -54, 260], ['Lake Winnipeg', -97.8, 52.3, 230],
   ['the Great Bear Lake', -121, 66, 170], ['the Great Slave Lake', -114, 61.8, 220], ['Chiloé', -73.8, -42.6, 140], ['Valdés', -64, -42.5, 100], ['Lagoa dos Patos', -51.4, -31, 170],
   ['the Falklands', -59.4, -51.7, 150],
+  // (D4053) Known as they stand on the Earth's maps, but a range's own inside or a lake within one: turned round or in a mirror they pass.
+  ['Luzon', 121.2, 16.4, 300], ['Mindanao', 124.9, 7.8, 250], ['California’s great valley', -120.6, 37.6, 380], ['Lake Titicaca', -69.4, -15.8, 130],
 ];
 /** Upright: not mirrored, and turned by less than this (radians). */
 export const UPRIGHT = Math.PI / 3;

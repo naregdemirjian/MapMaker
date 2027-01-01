@@ -8,7 +8,7 @@
 // Nothing of the planet's history is changed: this is only how the builder reads it.
 import { ballRead } from './ball.ts';
 import { SHAPE_N, SHAPE_WIDE, type Shape } from './describe.ts';
-import { ballLine, beside, lineAt, lineKm, RANGE, STEP_KM, type BallLine } from './ranges.ts';
+import { acrossOf, ballLine, beside, lineAt, lineKm, strengthsOf, HIGH, RANGE, STEP_KM, type BallLine } from './ranges.ts';
 import type { V3 } from '../detail/cube.ts';
 
 /** The kinds of a planet's plate lines as tectonics/features.ts names them (`LINE` there). */
@@ -32,7 +32,44 @@ export function causesOf(lines: Pick<PlanetCauses, 'lineStart' | 'lineXyz' | 'li
 }
 
 /** A line of a planet that a range belongs on. */
-export interface RangeLine { kind: number; /** The side its high ground lies on, walking along it (1 left, −1 right, 0 not known). */ side: number; rate: number; line: BallLine }
+export interface RangeLine {
+  kind: number; /** The side its high ground lies on, walking along it (1 left, −1 right, 0 not known). */ side: number; rate: number; line: BallLine;
+  /** (D4053) What stands across it on the planet's own land (`acrossOf`), and the size of its cause at each of its points and as a whole (`strengthOf`: from 0 to 1). */
+  across: ReturnType<typeof acrossOf>; strength: Float32Array; size: number;
+  /** (D4053) Whether it belongs to one of the planet's few great systems of ranges (`GREAT_SIZE`), and to which system of lines (−1: none). */
+  great: boolean; system: number;
+}
+/**
+ * Lines with a high cause that come within `JOIN_KM` of each other (the breadth of a highland with lines on both its
+ * sides) are one system of ranges, as the Andes' stretches are, or the Himalaya with the Karakoram. A system's size is
+ * how much crust it has raised: each line's strength squared (a range's height times its breadth) times its length
+ * (km), all together. From `GREAT_SIZE` on it is a great one. On the Earth, by its own plate lines, the Himalaya's
+ * system comes to some 2,700 and the Andes' to 2,100; the next, the Zagros, to 300: so the Earth has two, and a planet
+ * has as many as its history gives it, some none.
+ */
+export const JOIN_KM = 900, GREAT_SIZE = 1000;
+/** Outside a great system no line asks for a cause greater than this (so a planet's few great ranges stand where its history made them, and high ranges elsewhere). */
+export const LESSER_STRENGTH = 0.6;
+/** What a line asks for, for the order the lines are laid in: its strength, outside a great system no more than `LESSER_STRENGTH`. */
+export const askOf = (l: RangeLine) => (l.great ? l.size : Math.min(l.size, LESSER_STRENGTH));
+function systemsOf(lines: RangeLine[], R: number): void {
+  const strong = lines.map((_, i) => i).filter((i) => lines[i].size >= HIGH && lines[i].kind !== RANGE.arc), of = new Map<number, number>(strong.map((i) => [i, i])), near = Math.cos(JOIN_KM / R);
+  const root = (i: number): number => { while (of.get(i) !== i) i = of.get(i)!; return i; };
+  const touch = (a: BallLine, b: BallLine) => { for (let i = 0; i < a.n; i += 2) for (let j = 0; j < b.n; j += 2) if (a.xyz[3 * i] * b.xyz[3 * j] + a.xyz[3 * i + 1] * b.xyz[3 * j + 1] + a.xyz[3 * i + 2] * b.xyz[3 * j + 2] > near) return true; return false; };
+  for (let a = 0; a < strong.length; a++) for (let b = a + 1; b < strong.length; b++) if (root(strong[a]) !== root(strong[b]) && touch(lines[strong[a]].line, lines[strong[b]].line)) of.set(root(strong[b]), root(strong[a]));
+  const sum = new Map<number, number>();
+  for (const i of strong) sum.set(root(i), (sum.get(root(i)) ?? 0) + lines[i].size ** 2 * lineKm(lines[i].line));
+  for (const i of strong) { lines[i].system = root(i); lines[i].great = sum.get(root(i))! >= GREAT_SIZE; }
+}
+/** The size of the system a line belongs to (a line of none: its own). */
+export function systemSize(lines: RangeLine[], l: RangeLine): number {
+  return l.system < 0 ? l.size ** 2 * lineKm(l.line) : lines.reduce((s, o) => s + (o.system === l.system ? o.size ** 2 * lineKm(o.line) : 0), 0);
+}
+/** A line with the size of its cause read from the planet's own land. */
+function sized(planet: Shape, l: Pick<RangeLine, 'kind' | 'side' | 'rate' | 'line'>): RangeLine {
+  const across = acrossOf(planet, l.line, l.kind === RANGE.arc ? 0 : l.side), st = strengthsOf(l.kind, l.rate, across, l.line.stepKm);
+  return { ...l, across, strength: st.at, size: st.whole, great: false, system: -1 };
+}
 
 /** The least length of such a line (km): a trench's, a collision's. */
 const LEAST_COAST = 500, LEAST_COLLISION = 300;
@@ -47,9 +84,9 @@ const ISLES = 0.02, ARC_MOST = 0.3, ARC_FAR = 400, LEAST_ARC = 500;
 export const COAST_KM = 150;
 
 const two = new Float32Array(2);
-/** The lines of a planet that a range belongs on, the longest first. `planet`: its land described (describe.ts). */
+/** The lines of a planet that a range belongs on, the one that asks for the greatest range first (D4053: `askOf`; of two alike the stronger, then the longer). `planet`: its land described (describe.ts). */
 export function rangeLinesOf(c: PlanetCauses, planet: Shape): RangeLine[] {
-  const R = planet.radiusKm, out: RangeLine[] = [], p: V3 = [0, 0, 0], d: V3 = [0, 0, 0], q: V3 = [0, 0, 0];
+  const R = planet.radiusKm, out: Bare[] = [], p: V3 = [0, 0, 0], d: V3 = [0, 0, 0], q: V3 = [0, 0, 0];
   const landAt = (v: ArrayLike<number>) => { ballRead(SHAPE_N, [planet.near], v, two); return two[0]; };
   const highAt = (v: ArrayLike<number>) => { ballRead(SHAPE_WIDE, [planet.high, planet.wide], v, two); return two[1] > 0.05 ? two[0] : 0; };
   for (let i = 0; i + 1 < c.lineStart.length; i++) {
@@ -118,11 +155,15 @@ export function rangeLinesOf(c: PlanetCauses, planet: Shape): RangeLine[] {
     }
   }
   out.push(...oldJoins(c, planet, out.filter((l) => l.kind !== RANGE.arc)));
-  return out.sort((a, b) => lineKm(b.line) - lineKm(a.line));
+  const sizedLines = out.map((l) => sized(planet, l)).sort((a, b) => b.size - a.size || lineKm(b.line) - lineKm(a.line));
+  systemsOf(sizedLines, R);
+  // (The great systems' lines first, so that the greatest real ranges go to them; then by what each asks for.)
+  return sizedLines.sort((a, b) => askOf(b) - askOf(a) || b.size - a.size || lineKm(b.line) - lineKm(a.line));
 }
 
 /** How far from a line of today (km) an old join still counts as that line's own, and the least length of an old range (km). */
 const OLD_CLEAR = 500, LEAST_OLD = 500;
+type Bare = Pick<RangeLine, 'kind' | 'side' | 'rate' | 'line'>;
 /** An old join whose land still stands this high along it (m, the mean of its highest) counts as a young one. */
 const YOUNG_M = 1800;
 /** Land of a planet that stands this high (m, within some 50 km) far from every line above is a range's too. */
@@ -133,14 +174,14 @@ const STAND_M = 1300;
  * is longest. Then the same of the planet's other high land far from all these lines: whatever in its history raised it,
  * its mountains are a range along the way it is longest.
  */
-function oldJoins(c: PlanetCauses, planet: Shape, today: RangeLine[]): RangeLine[] {
+function oldJoins(c: PlanetCauses, planet: Shape, today: Bare[]): Bare[] {
   const joins = through(c, planet, today, false);
   return [...joins, ...through(c, planet, [...today, ...joins], true)];
 }
-function through(c: PlanetCauses, planet: Shape, today: RangeLine[], standing: boolean): RangeLine[] {
+function through(c: PlanetCauses, planet: Shape, today: Bare[], standing: boolean): Bare[] {
   const { cellXyz: xyz, cellKind: kinds, cellTags: tags } = c;
   if (!xyz || !kinds || !tags) return [];
-  const R = planet.radiusKm, n = kinds.length, cellKm = Math.sqrt((4 * Math.PI * R * R) / n), out: RangeLine[] = [];
+  const R = planet.radiusKm, n = kinds.length, cellKm = Math.sqrt((4 * Math.PI * R * R) / n), out: Bare[] = [];
   const far = Math.cos(OLD_CLEAR / R), near: number[] = [];
   for (const t of today) for (let k = 0; k < t.line.n; k += 2) near.push(t.line.xyz[3 * k], t.line.xyz[3 * k + 1], t.line.xyz[3 * k + 2]);
   const cells: number[] = [];

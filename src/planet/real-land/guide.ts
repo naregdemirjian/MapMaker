@@ -11,12 +11,19 @@ import { frameAt, toPlane, EARTH_KM } from './pieces.ts';
 import { beside, lineAt, lineKm, RANGE, type BallLine, type Range } from './ranges.ts';
 import { COAST_KM, type RangeLine } from './causes.ts';
 
-/** How far apart along a line its pieces lie (km), and how many in a row come from one real range. */
-export const ALONG_KM = 800, RUN = 3;
-/** How far from its line, to the high side, a piece's middle lies (km), by the line's kind. */
+/** How far apart along a line its pieces lie (km), and how many in a row come from one real range at most (D4053: a range reads as one where it goes on whole; three before). */
+export const ALONG_KM = 800, RUN = 6;
+/** How far from its line, to the high side, a piece's middle lies where nothing says better (km), by the line's kind. */
 const OFF: Record<number, number> = { [RANGE.coast]: 250, [RANGE.collision]: 200 };
-/** The ground by a line that stays the range's own (km from the line: towards its other side, and towards its high side; with no high side, that far to both), by the line's kind. */
+/** The ground by a line that stays the range's own where nothing says better (km from the line: towards its other side, and towards its high side; with no high side, that far to both), by the line's kind. */
 const CORE: Record<number, [number, number]> = { [RANGE.coast]: [0, 520], [RANGE.collision]: [120, 480], [RANGE.old]: [220, 220], [RANGE.arc]: [250, 200] };
+/**
+ * (D4053) A range's whole breadth comes from one real place: the piece's middle lies where the real belt's middle lies
+ * from its line (no nearer than `MID[0]` km and no farther than `MID[1]`), and the ground that stays the range's own is
+ * the real belt's breadth and `EDGE_KM` more to each side, no less than `HALF[0]` km to each side of its middle and no
+ * more than `HALF[1]` (what a piece's round covers between two places).
+ */
+const MID: readonly [number, number] = [150, 450], HALF: readonly [number, number] = [220, 520], EDGE_KM = 80;
 
 /** Where along a line (km) its pieces' places lie. */
 export function spotsAlong(l: BallLine): number[] {
@@ -51,20 +58,60 @@ export interface Run {
   cost: number;
   /** Of a range that is no trench's, laid by a planet's coast: how far behind its own coast its line lies (km), as a negative distance. */
   shore?: number;
+  /** (D4053) How far from the planet's line the piece's middle lies, to its high side, and how far from the real line the real piece's, to the real range's (km). */
+  offP: number; offR: number;
+  /** The ground that stays the range's own: from and to (km from the planet's line, towards its high side). */
+  core: [number, number];
 }
 
-/** The middle of the piece for a place of a planet's line (`spot`: km along it). */
-export function middleOf(line: RangeLine, spot: number, radiusKm: number): [number, number] {
-  return placeBy(line.line, spot, 1, line.side || 1, line.side ? (OFF[line.kind] ?? 0) : 0, radiusKm).at;
+/** The mean of what is known at each point of a line (`v`) between two places along it (km), and `more` km beyond each. */
+export function meanAlong(v: Float32Array, l: BallLine, from: number, to: number, more = 0): number {
+  const lo = Math.max(0, Math.round((Math.min(from, to) - more) / l.stepKm)), hi = Math.min(l.n - 1, Math.round((Math.max(from, to) + more) / l.stepKm));
+  let s = 0, c = 0;
+  for (let i = lo; i <= hi; i++) { s += v[i]; c++; }
+  return c ? s / c : 0;
+}
+/** How much a line turns to the left between two places along it (radians, the way it is listed; `more` km beyond each). */
+export function turnAlong(l: BallLine, from: number, to: number, more = 0): number {
+  const lo = Math.max(0, Math.min(from, to) - more), hi = Math.min(lineKm(l), Math.max(from, to) + more), was: V3 = [0, 0, 0];
+  let turn = 0;
+  for (let km = lo, first = true; km <= hi + 1e-6; km += 100, first = false) {
+    lineAt(l, km, p, d);
+    // (From one step to the next: the angle between the two directions, to the left where the new one leans that way.)
+    if (!first) turn += Math.atan2((was[1] * d[2] - was[2] * d[1]) * p[0] + (was[2] * d[0] - was[0] * d[2]) * p[1] + (was[0] * d[1] - was[1] * d[0]) * p[2], was[0] * d[0] + was[1] * d[1] + was[2] * d[2]);
+    was[0] = d[0]; was[1] = d[1]; was[2] = d[2];
+  }
+  return turn;
+}
+const q50 = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, 50 * Math.round(v / 50)));
+
+/** The middle of the piece for a place of a planet's line (`spot`: km along it), `off` km to its high side (none given: by its kind). */
+export function middleOf(line: RangeLine, spot: number, radiusKm: number, off?: number): [number, number] {
+  return placeBy(line.line, spot, 1, line.side || 1, off ?? (line.side ? (OFF[line.kind] ?? 0) : 0), radiusKm).at;
 }
 
 /** A run's piece for a place of the planet's line (`spot`: km along it; `first`: the run's first place's). */
 export function pieceOf(run: Run, real: Range, line: RangeLine, spot: number, first: number, radiusKm: number): { at: [number, number]; from: [number, number]; turn: number; mirror: boolean } {
-  const off = line.side ? (OFF[line.kind] ?? 0) : 0, side = line.side || 1;
-  const here = placeBy(line.line, spot, 1, side, off, radiusKm);
+  const side = line.side || 1;
+  const here = placeBy(line.line, spot, 1, side, run.offP, radiusKm);
   // (A real coast put on the planet's: the real trench lies as far off its coast as it does, the planet's line `COAST_KM`.)
-  const there = placeBy(real.line, run.start + run.travel * (spot - first), run.travel, run.mirror ? -side : side, off + run.shift + (line.kind === RANGE.coast ? (run.shore ?? real.shore) - COAST_KM : 0), EARTH_KM);
+  // (The real piece's middle lies to the real range's own high side; of one without, to the side that comes to lie on the planet's.)
+  const there = placeBy(real.line, run.start + run.travel * (spot - first), run.travel, real.side && real.kind !== RANGE.arc && run.shore === undefined ? real.side * run.travel : run.mirror ? -side : side, run.offR + run.shift + (line.kind === RANGE.coast ? (run.shore ?? real.shore) - COAST_KM : 0), EARTH_KM);
   return { at: here.at, from: there.at, turn: run.mirror ? here.angle + there.angle - Math.PI : here.angle - there.angle, mirror: run.mirror };
+}
+
+/** Where a run's pieces lie from their lines, and the ground that stays the range's own (see `MID`), for a real stretch (`start` to `end`, km along the real range) on the planet's places from `from` to `to` (km along its line). */
+function lieOf(line: RangeLine, r: Range, start: number, end: number, from: number, to: number, bySea = false): Pick<Run, 'offP' | 'offR' | 'core'> {
+  if (line.kind === RANGE.arc || r.kind === RANGE.arc) { const off = line.side ? (OFF[line.kind] ?? 0) : 0, [back, front] = CORE[line.kind] ?? [200, 200]; return { offP: off, offR: off, core: line.side ? [-back, front] : [-Math.max(back, front), Math.max(back, front)] }; }
+  const midR = r.side ? q50(meanAlong(r.across.mid, r.line, start, end, 150), MID[0], MID[1]) : 0;
+  // (A range of another kind put by a planet's coast is laid by its own shore, see `pieceOf`: both middles as far from their lines.)
+  const offP = bySea ? OFF[RANGE.coast] : line.side ? (r.side ? midR : q50(meanAlong(line.across.mid, line.line, from, to, 150), 100, MID[1] - 50)) : 0, offR = bySea ? offP : midR;
+  // (The real belt as it comes to lie by the planet's line: its middle, and half its breadth.)
+  const half = Math.max(HALF[0], Math.min(HALF[1], meanAlong(r.across.wide, r.line, start, end, 150) / 2 + EDGE_KM));
+  let lo = Math.max(offP - HALF[1], offP - half), hi = Math.min(offP + HALF[1], offP + half);
+  // (A coast's range keeps its coast: its own ground begins at the line, off the shore.)
+  if (line.kind === RANGE.coast) { lo = Math.min(lo, 0); hi = Math.max(hi, 400); }
+  return { offP, offR, core: [lo, hi] };
 }
 
 /** A range reads as one where it is some two and a half times as long as it is broad: how broad (km) a real range's high ground may be for a row of so many places. */
@@ -98,8 +145,8 @@ function seaBy(r: Range, from: number, to: number, g: number): number | null {
   return mid <= SEA_FAR ? mid : null;
 }
 
-/** The runs to be tried for the places of a planet's line from the `k`-th on: every real range of a kind that fits, every stretch of it (100 km apart), both ways, as it is and as in a mirror. */
-export function runsFor(line: RangeLine, spots: number[], k: number, ranges: Range[]): Run[] {
+/** The runs to be tried for the places of a planet's line from the `k`-th on: every real range of a kind that fits, every stretch of it (100 km apart), both ways, as it is and as in a mirror. `broadest`: step 4A's rule, that a broad real range is laid only in a long row (D4053: not any more, a range's breadth goes by its cause). */
+export function runsFor(line: RangeLine, spots: number[], k: number, ranges: Range[], broadest = false): Run[] {
   const out: Run[] = [], most = Math.min(RUN, spots.length - k);
   ranges.forEach((r, i) => {
     // (By a planet's coast above a trench, where the Earth's few such ranges are used up or known at a glance: a real range of another kind that stands by a sea, its sea to the trench's side.)
@@ -115,12 +162,13 @@ export function runsFor(line: RangeLine, spots: number[], k: number, ranges: Ran
         if (!bySea && line.side && r.side && high !== r.side) continue;
         if (bySea && r.side && high !== r.side) continue;
         for (let u = margin; u <= L - margin - span + 1e-6; u += 100) {
-          // (Broad high ground reads as a belt only where it is long: on a piece or two it stands as a block.)
-          const start = travel > 0 ? u : L - u;
-          if (broadOf(r, start, start + travel * span) > broadestFor(count)) continue;
-          if (!bySea) { out.push({ range: i, start, travel, mirror, shift: 0, count, cost: worse }); continue; }
-          const far = seaBy(r, start, start + travel * span, high > 0 ? 1 : 0);
-          if (far !== null) out.push({ range: i, start, travel, mirror, shift: 0, count, cost: worse, shore: -far });
+          const start = travel > 0 ? u : L - u, end = start + travel * span;
+          // (Step 4A: broad high ground reads as a belt only where it is long: on a piece or two it stands as a block.)
+          if (broadest && broadOf(r, start, end) > broadestFor(count)) continue;
+          const lie = lieOf(line, r, start, end, spots[k], spots[k + count - 1]);
+          if (!bySea) { out.push({ range: i, start, travel, mirror, shift: 0, count, cost: worse, ...lie }); continue; }
+          const far = seaBy(r, start, end, high > 0 ? 1 : 0);
+          if (far !== null) out.push({ range: i, start, travel, mirror, shift: 0, count, cost: worse, shore: -far, ...lieOf(line, r, start, end, spots[k], spots[k + count - 1], true) });
         }
       }
     }
@@ -128,11 +176,11 @@ export function runsFor(line: RangeLine, spots: number[], k: number, ranges: Ran
   return out;
 }
 
-/** Marks the ground by a stretch of a planet's line (`from` to `to` km along it) as the range's own, on a ball's cells (`n` a side of a face); `more`: that much (km) farther every way. */
-export function markCore(core: Uint8Array, n: number, line: RangeLine, from: number, to: number, radiusKm: number, more = 0): void {
-  const [back, front] = CORE[line.kind] ?? [200, 200], lo = (line.side ? -back : -Math.max(back, front)) - more, hi = (line.side ? front : Math.max(back, front)) + more;
+/** Marks the ground by a stretch of a planet's line (`from` to `to` km along it) as the range's own (`mark`: with what), on a ball's cells (`n` a side of a face); `more`: that much (km) farther every way; `across`: from and to where across the line (km towards its high side; none given: by its kind). */
+export function markCore(core: Uint8Array | Int16Array, n: number, line: RangeLine, from: number, to: number, radiusKm: number, more = 0, across?: readonly [number, number], mark = 1): void {
+  const [back, front] = CORE[line.kind] ?? [200, 200], lo = (across ? across[0] : line.side ? -back : -Math.max(back, front)) - more, hi = (across ? across[1] : line.side ? front : Math.max(back, front)) + more;
   for (let km = from - more; km <= to + more; km += 20) {
     lineAt(line.line, km, p, d);
-    for (let off = lo; off <= hi; off += 20) { beside(p, d, line.side || 1, off, radiusKm, q); core[ballCell(n, q)] = 1; }
+    for (let off = lo; off <= hi; off += 20) { beside(p, d, line.side || 1, off, radiusKm, q); core[ballCell(n, q)] = mark; }
   }
 }

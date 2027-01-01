@@ -99,7 +99,9 @@ test('a real range laid along a planet\'s line: it runs the line\'s way, its hig
     run.mirror ? mirrored++ : plain++;
     for (let k = 0; k < run.count; k++) {
       const piece = pieceOf(run, real, line, spots[k], spots[0], 6371), l = laid(piece, 6371);
-      assert.deepEqual(piece.at, middleOf(line, spots[k], 6371));
+      // (D4053: the piece's middle lies where the real belt's middle lies from its line.)
+      assert.deepEqual(piece.at, middleOf(line, spots[k], 6371, run.offP));
+      assert.ok(run.offP >= 0 && run.offP <= 450 && run.core[0] <= 0 && run.core[1] >= 400 && run.core[1] <= run.offP + 520);
       // A point of the planet's line, and one 200 km farther along it: on the Earth, on the real line's side of the piece, the same way along it.
       const real0 = run.start + run.travel * (spots[k] - spots[0]);
       for (const step of [-200, 0, 200]) {
@@ -108,7 +110,8 @@ test('a real range laid along a planet\'s line: it runs the line\'s way, its hig
         lineAt(real.line, real0 + run.travel * step, q);
         // (The real line lies `shift` and the real coast's own distance farther from the piece's middle: within that, the same place.)
         const off = kmBetween(lonLatOf(spot) as [number, number], lonLatOf(q) as [number, number], EARTH_KM);
-        assert.ok(off < Math.abs(run.shift) + Math.abs((run.shore ?? real.shore) - COAST_KM) + 60, `${real.name}: ${off.toFixed(0)} km from the real line`);
+        // (D4053: a real range without a high side lies with its axis in the middle of the planet's belt, that much from the planet's line.)
+        assert.ok(off < Math.abs(run.shift) + Math.abs((run.shore ?? real.shore) - COAST_KM) + Math.abs(run.offP - run.offR) + 60, `${real.name}: ${off.toFixed(0)} km from the real line`);
         // The planet's high side there is the real range's high side.
         // (Of a range by a sea the planet's line lies off its coast, the real one behind it: so much farther in.)
         beside(p, d, line.side, 300 + (run.shore !== undefined ? COAST_KM - run.shore : 0), 6371, e);
