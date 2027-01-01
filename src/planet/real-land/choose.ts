@@ -132,6 +132,12 @@ const RANGE_MOST = 2.2, RANGE_MORE = 0.9, RANGE_LONGER = 0.3, RANGE_TRIES = 10;
 const CAUSE = 6, RANGE_HIGH = 0.4, BROAD = 0.8, BEND = 0.6, BEND_FREE = 0.45;
 /** A real range of a greater cause than asked for counts that much more against it (it would be laid lower than it is, and be gone for a line that asks for it). */
 const CAUSE_OVER = 10;
+/** A real stretch whose cause is greater than a line's places ask for by more than this (the mean along it) is not laid there: a great range on a weak line would be a great range too many. */
+const OVER_MOST = 0.2;
+/** Nor one whose land would stand higher than asked for by more than this (m, the mean along it, lowered as far as may be). */
+const HIGH_OVER_M = 600;
+/** What a run of the real range a line has begun with is worth more than another's; and the least breadth (km) a place is taken to ask for. */
+const RANGE_SAME = 0.6, ASKED_LEAST = 200;
 /** Of all that counts for or against a real stretch, only how its land and sea fit the planet's can rule it out (`RANGE_MOST`): a range of a lesser cause than asked for is still this line's range. */
 /** The land a cause of a size raises at the least (m, as it shows at some 50 km), whatever the planet's own land there: by the Earth's ranges of such causes. An island arc's: `ARC_LEAST`. */
 const topFor = (strength: number) => 700 + 3000 * strength, ARC_LEAST = 300;
@@ -140,7 +146,7 @@ const LESSER_MOST = { strength: LESSER_STRENGTH, top: 3300, wide: 650 } as const
 /** No line asks for land higher than the Earth's own highest (m, as it shows at some 50 km: Tibet's), and no land is lifted above it: a plateau lifted further stands all in snow, a white patch without form. */
 const TOP_MOST = 5200;
 /** A range's land is laid all by one factor, so that it stands about as high as its cause says: no lower and no higher than these (the form stays the real one's; farther it looks false close in). */
-const LIFT: readonly [number, number] = [0.8, 1.25];
+const LIFT: readonly [number, number] = [0.8, 1.4];
 const liftFor = (top: number, crest: number) => Math.max(LIFT[0], Math.min(LIFT[1], top / Math.max(1, crest)));
 /** No stretch of a real range is laid twice on a planet as a range: not from within this (km) of one laid already. */
 const RANGE_AGAIN_KM = 600;
@@ -285,6 +291,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     // (The planet's land about a place's piece, by how far from the line its middle lies.)
     const about = new Map<number, { at: [number, number]; P: Float32Array }>(), aboutAt = (j: number, off: number) => { let a = about.get(1000 * j + off); if (!a) { const at = middleOf(line, spots[j], R, off), P = new Float32Array(SPOTS * KINDS); describe(planet, at[0], at[1], P); about.set(1000 * j + off, (a = { at, P })); } return a; };
     const refused: Array<[number, number]> = [];
+    let lineRange = -1;
     /** What a real range shows at a place along it: the size of its cause, its land's height, its high ground's breadth. */
     const realAt = (r: Range, km: number, from: [number, number]) => { const i = Math.max(0, Math.min(r.line.n - 1, Math.round(km / r.line.stepKm))); return { strength: r.strength[i], top: arc ? crestAt(earth, from) : meanAlong(r.across.top, r.line, km, km, 250), wide: meanAlong(r.across.wide, r.line, km, km, 250) }; };
     for (let k = 0; k < spots.length;) {
@@ -297,21 +304,27 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       nowRun = run + 1;
       const first = middleOf(line, spots[k], R);
       if (core![ballCell(SHAPE_N, spot)] || (opts.only && !opts.only(...first)) || lookAt(first, false).fresh0 < 0.1 * G) { opts.tell?.(`line ${li} (kind ${line.kind}), place ${k}: taken already`); k++; continue; }
-      const runs = runsFor(line, spots, k, lib.ranges), turns = new Map<number, number>();
+      // (A range's own ground: no broader than its places ask for.)
+      const askedWide = (count: number) => { let w = 0; for (let j = 0; j < count; j++) w += wants[Math.min(spots.length - 1, k + j)].wide; return Math.max(ASKED_LEAST, w / count); };
+      const runs = runsFor(line, spots, k, lib.ranges, false, arc ? undefined : askedWide), turns = new Map<number, number>(), overOf = new Map<Run, number>();
       /** How unlike the causes are, and how the real stretch bends otherwise than the line: known without a look at the land. */
       const byCause = (r: Run): number => {
         const real = lib.ranges[r.range];
-        let s = 0;
+        let s = 0, over = 0;
         for (let j = 0; j < r.count; j++) {
           const km = r.start + r.travel * (spots[k + j] - spots[k]), w = wants[k + j], i = Math.max(0, Math.min(real.line.n - 1, Math.round(km / real.line.stepKm)));
           if (arc) continue;
           const top = meanAlong(real.across.top, real.line, km, km, 250), wide = meanAlong(real.across.wide, real.line, km, km, 250);
+          // (Too great a cause, or land that would stand too high: each by its own measure, together.)
+          over += (Math.max(0, real.strength[i] - w.strength) + (Math.max(0, liftFor(w.top, top) * top - w.top) / HIGH_OVER_M) * OVER_MOST) / r.count;
           s += (CAUSE + (real.strength[i] > w.strength ? CAUSE_OVER : 0)) * (w.strength - real.strength[i]) ** 2 + (RANGE_HIGH * (Math.sqrt(liftFor(w.top, top) * top) - Math.sqrt(w.top)) ** 2) / 81 + BROAD * ((w.wide - wide) / 700) ** 2;
         }
         let here = turns.get(r.count);
         if (here === undefined) turns.set(r.count, (here = turnAlong(line.line, spots[k], spots[k + r.count - 1], 300)));
         const end = r.start + r.travel * (spots[k + r.count - 1] - spots[k]), there = turnAlong(real.line, r.start, end, 300) * r.travel * (r.mirror ? -1 : 1);
-        return s / r.count + BEND * Math.max(0, Math.abs(here - there) - BEND_FREE) ** 2 - RANGE_MORE * Math.min(1, r.count - 1) - RANGE_LONGER * Math.max(0, r.count - 2);
+        overOf.set(r, over);
+        // (The real range this line has begun with is the line's own: its other stretches first.)
+        return s / r.count + BEND * Math.max(0, Math.abs(here - there) - BEND_FREE) ** 2 - RANGE_MORE * Math.min(1, r.count - 1) - RANGE_LONGER * Math.max(0, r.count - 2) - (r.range === lineRange ? RANGE_SAME : 0);
       };
       /** How unlike the land and sea about the pieces are (and, of an island arc, how high its islands stand). */
       const byShore = (r: Run): number => {
@@ -339,13 +352,13 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       };
       for (const r of runs) {
         if (few.length >= 3 * RANGE_TRIES) break;
-        if (fits(r) > RANGE_MOST + 0.5 || (per.get(r.range) ?? 0) >= 6 || few.some((f) => f.range === r.range && f.travel === r.travel && f.mirror === r.mirror && Math.abs(f.start - r.start) < 250)) continue;
-        if (!may(r)) continue;
+        if (fits(r) > RANGE_MOST + 0.5 || (overOf.get(r) ?? 0) > OVER_MOST || (per.get(r.range) ?? 0) >= 6 || few.some((f) => f.range === r.range && f.travel === r.travel && f.mirror === r.mirror && Math.abs(f.start - r.start) < 250)) continue;
+        // (Whole rows only: a row that may be laid in part is there as a shorter one too, at its own worth.)
+        if (may(r) < r.count) continue;
         few.push(r); per.set(r.range, (per.get(r.range) ?? 0) + 1);
       }
       for (const r of few) for (const shift of [-150, -75, 75, 150]) { const moved = { ...r, shift, cost: 0 }; moved.cost = r.cost - byShore(r) + byShore(moved); if (moved.cost < r.cost) { r.shift = shift; r.cost = moved.cost; } }
       few.sort((a, b) => a.cost - b.cost);
-      if (opts.tell && opts.famous === undefined && (globalThis as { process?: { env: Record<string, string> } }).process?.env.FEW) for (const r of few.slice(0, 8)) opts.tell(`      few: ${lib.ranges[r.range].name} ×${r.count} at ${r.cost.toFixed(2)} (cause ${(causeOf.get(r) ?? 0).toFixed(2)}, may ${may(r)}) start ${r.start.toFixed(0)} travel ${r.travel} mirror ${r.mirror} shift ${r.shift}`);
       let laidHere = 0, tries = 0, name = '', how = '';
       for (const r of few) {
         if (tries >= RANGE_TRIES) break;
@@ -371,7 +384,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
           markCore(coreOf!, SHAPE_N, line, spots[k + j] - half, spots[k + j] + half, R, 0, r.core, run + 1);
           for (let q = 0; q < own1!.length; q++) if (own1![q]) strip![q] = 1;
           ranged = laidPieces.length;
-          laidHere++; name = realRange.name;
+          laidHere++; name = realRange.name; lineRange = r.range;
           how += `${j ? ';' : ''} ${there.strength.toFixed(2)}, ${there.top.toFixed(0)} m × ${lift.toFixed(2)}, ${there.wide.toFixed(0)} km`;
         }
         if (laidHere) { how = ` at ${r.cost.toFixed(2)} (its cause, land, breadth:${how}; own ground ${r.core[0].toFixed(0)} to ${r.core[1].toFixed(0)} km)`; break; }

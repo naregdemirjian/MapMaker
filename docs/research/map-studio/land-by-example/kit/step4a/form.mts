@@ -24,7 +24,7 @@ export function coarse(h: ArrayLike<number>, W: number, H: number, w = 2048): Fl
 }
 
 /** The mark of form of heights on `w` × `h` cells (the whole ball) for the ground above `level` (m). `lines`: range-making lines (degrees). */
-export function formOf(z: Float32Array, w: number, h: number, level: number, lines: Array<Array<[number, number]>> | null = null, opts: { maxLat?: number; skip?: (lon: number, lat: number) => boolean } = {}): Form {
+export function formOf(z: Float32Array, w: number, h: number, level: number, lines: Array<Array<[number, number]>> | null = null, opts: { maxLat?: number; skip?: (lon: number, lat: number) => boolean; perLine?: Array<{ weight: number; along: number }> } = {}): Form {
   const maxLat = opts.maxLat ?? 66, cell = (2 * Math.PI * KM) / w, latOf = (j: number) => 90 - ((j + 0.5) * 180) / h, lonOf = (i: number) => -180 + ((i + 0.5) * 360) / w;
   const j0 = Math.ceil(((90 - maxLat) / 180) * h), j1 = Math.floor(((90 + maxLat) / 180) * h), cos = Float64Array.from({ length: h }, (_, j) => Math.max(0.05, Math.cos(latOf(j) * D2R)));
   const high = new Uint8Array(w * h);
@@ -94,10 +94,10 @@ export function formOf(z: Float32Array, w: number, h: number, level: number, lin
   // Along: the high ground's direction against the nearest line's.
   let along: number | null = null, lined: number | null = null;
   if (lines?.length) {
-    const pts: Array<[number, number, number, number, number]> = []; // x y z of a point of a line, and its direction (east, north)
-    for (const l of lines) for (let q = 0; q + 1 < l.length; q++) {
+    const pts: Array<[number, number, number, number, number]> = [], lineOf: number[] = []; // x y z of a point of a line, and its direction (east, north)
+    for (const [li, l] of lines.entries()) for (let q = 0; q + 1 < l.length; q++) {
       const [lo0, la0] = l[q], [lo1, la1] = l[q + 1], d = Math.hypot((lo1 - lo0) * Math.cos(la0 * D2R), la1 - la0) * 111.2, n = Math.max(1, Math.round(d / 50));
-      for (let t = 0; t < n; t++) { const lo = lo0 + ((lo1 - lo0) * (t + 0.5)) / n, la = la0 + ((la1 - la0) * (t + 0.5)) / n, c = Math.cos(la * D2R); pts.push([c * Math.cos(lo * D2R), c * Math.sin(lo * D2R), Math.sin(la * D2R), (((lo1 - lo0 + 540) % 360) - 180) * c, la1 - la0]); }
+      for (let t = 0; t < n; t++) { const lo = lo0 + ((lo1 - lo0) * (t + 0.5)) / n, la = la0 + ((la1 - la0) * (t + 0.5)) / n, c = Math.cos(la * D2R); pts.push([c * Math.cos(lo * D2R), c * Math.sin(lo * D2R), Math.sin(la * D2R), (((lo1 - lo0 + 540) % 360) - 180) * c, la1 - la0]); lineOf.push(li); }
     }
     let sw = 0, sc = 0, has = 0;
     const near = Math.cos(500 / KM), got = new Uint8Array(pts.length);
@@ -110,6 +110,8 @@ export function formOf(z: Float32Array, w: number, h: number, level: number, lin
       if (best < 0) continue;
       const dl = Math.atan2(pts[best][4], pts[best][3]), c2 = Math.cos(2 * (dir[k] - dl));
       sw += belt[k] * cos[j]; sc += belt[k] * c2 * cos[j];
+      // (For a look at which lines the mark comes from: each line's own weight and sum.)
+      if (opts.perLine) { const o = (opts.perLine[lineOf[best]] ??= { weight: 0, along: 0 }); o.weight += belt[k] * cos[j]; o.along += belt[k] * c2 * cos[j]; }
       if (dot > Math.cos(300 / KM) && belt[k] > 0.5 && c2 > 0.5) for (let q = Math.max(0, best - 2); q <= Math.min(pts.length - 1, best + 2); q++) if (pts[q][0] * pts[best][0] + pts[q][1] * pts[best][1] + pts[q][2] * pts[best][2] > Math.cos(120 / KM)) got[q] = 1;
     }
     for (let q = 0; q < pts.length; q++) has += got[q];

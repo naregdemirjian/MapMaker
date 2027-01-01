@@ -101,13 +101,14 @@ export function pieceOf(run: Run, real: Range, line: RangeLine, spot: number, fi
 }
 
 /** Where a run's pieces lie from their lines, and the ground that stays the range's own (see `MID`), for a real stretch (`start` to `end`, km along the real range) on the planet's places from `from` to `to` (km along its line). */
-function lieOf(line: RangeLine, r: Range, start: number, end: number, from: number, to: number, bySea = false): Pick<Run, 'offP' | 'offR' | 'core'> {
+function lieOf(line: RangeLine, r: Range, start: number, end: number, from: number, to: number, bySea = false, asked = Infinity): Pick<Run, 'offP' | 'offR' | 'core'> {
   if (line.kind === RANGE.arc || r.kind === RANGE.arc) { const off = line.side ? (OFF[line.kind] ?? 0) : 0, [back, front] = CORE[line.kind] ?? [200, 200]; return { offP: off, offR: off, core: line.side ? [-back, front] : [-Math.max(back, front), Math.max(back, front)] }; }
   const midR = r.side ? q50(meanAlong(r.across.mid, r.line, start, end, 150), MID[0], MID[1]) : 0;
   // (A range of another kind put by a planet's coast is laid by its own shore, see `pieceOf`: both middles as far from their lines.)
   const offP = bySea ? OFF[RANGE.coast] : line.side ? (r.side ? midR : q50(meanAlong(line.across.mid, line.line, from, to, 150), 100, MID[1] - 50)) : 0, offR = bySea ? offP : midR;
   // (The real belt as it comes to lie by the planet's line: its middle, and half its breadth.)
-  const half = Math.max(HALF[0], Math.min(HALF[1], meanAlong(r.across.wide, r.line, start, end, 150) / 2 + EDGE_KM));
+  // (No broader than the planet's place asks for: beyond that the real land is there to be chosen or not, as any land.)
+  const half = Math.max(HALF[0], Math.min(HALF[1], Math.min(asked, meanAlong(r.across.wide, r.line, start, end, 150)) / 2 + EDGE_KM));
   let lo = Math.max(offP - HALF[1], offP - half), hi = Math.min(offP + HALF[1], offP + half);
   // (A coast's range keeps its coast: its own ground begins at the line, off the shore.)
   if (line.kind === RANGE.coast) { lo = Math.min(lo, 0); hi = Math.max(hi, 400); }
@@ -146,7 +147,7 @@ function seaBy(r: Range, from: number, to: number, g: number): number | null {
 }
 
 /** The runs to be tried for the places of a planet's line from the `k`-th on: every real range of a kind that fits, every stretch of it (100 km apart), both ways, as it is and as in a mirror. `broadest`: step 4A's rule, that a broad real range is laid only in a long row (D4053: not any more, a range's breadth goes by its cause). */
-export function runsFor(line: RangeLine, spots: number[], k: number, ranges: Range[], broadest = false): Run[] {
+export function runsFor(line: RangeLine, spots: number[], k: number, ranges: Range[], broadest = false, asked?: (count: number) => number): Run[] {
   const out: Run[] = [], most = Math.min(RUN, spots.length - k);
   ranges.forEach((r, i) => {
     // (By a planet's coast above a trench, where the Earth's few such ranges are used up or known at a glance: a real range of another kind that stands by a sea, its sea to the trench's side.)
@@ -165,10 +166,10 @@ export function runsFor(line: RangeLine, spots: number[], k: number, ranges: Ran
           const start = travel > 0 ? u : L - u, end = start + travel * span;
           // (Step 4A: broad high ground reads as a belt only where it is long: on a piece or two it stands as a block.)
           if (broadest && broadOf(r, start, end) > broadestFor(count)) continue;
-          const lie = lieOf(line, r, start, end, spots[k], spots[k + count - 1]);
+          const lie = lieOf(line, r, start, end, spots[k], spots[k + count - 1], false, asked?.(count));
           if (!bySea) { out.push({ range: i, start, travel, mirror, shift: 0, count, cost: worse, ...lie }); continue; }
           const far = seaBy(r, start, end, high > 0 ? 1 : 0);
-          if (far !== null) out.push({ range: i, start, travel, mirror, shift: 0, count, cost: worse, shore: -far, ...lieOf(line, r, start, end, spots[k], spots[k + count - 1], true) });
+          if (far !== null) out.push({ range: i, start, travel, mirror, shift: 0, count, cost: worse, shore: -far, ...lieOf(line, r, start, end, spots[k], spots[k + count - 1], true, asked?.(count)) });
         }
       }
     }
