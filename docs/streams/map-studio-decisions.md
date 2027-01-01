@@ -3,6 +3,85 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4065. Land from the real Earth, the fourth round: every fault seen, what is not built (1 January 2027)
+
+**The sheet**: `docs/research/map-studio/land-by-example/pictures/step4c/SHEET.pdf` (109 pages; the same places and
+numbers, the round before beside now; new: 108 to 113, three coasts of planet 11 beside Norway, the Visayas and Morocco
+at the same scale and about the same latitude, and 114, planet 7 large). Made by `kit/step4c/`; the app's pictures.
+
+**What the pictures show.** The cut-out plateaus are gone (58, 77, 78, 81; 91 to 94; 68, 101 to 106): real ranges with
+real edges, lower. Planet 7 has its massif (95, 96, 114). Islands are whole real islands (4, 5, 110; 39's ring is gone);
+coasts follow the planet's own outline closer. The hand map works (27).
+
+**Faults** (the sheet's last pages hold the list with the pictures):
+1. **Less high land** (D4064): real ranges of 3,000 m where lines ask 4,100 to 5,200 m; picture 11's knot half smooth
+   plain with one straight scarp (8, 11, 58).
+2. The Altai's ranges round their lake basin may read as a ring (58, 78, 81; 102, 103): the user's eye must say.
+3. Straight or soft edges left: planet 7's massif ends at a straight west edge (95, 96); smooth pale lobes where a
+   plateau's piece is eased (69, 105, 106); dark blurred hollows on planet 3's plateau (92, 93). One great range is
+   still laid with 45 % of its border a cut (planet 5's nearly great line, 69: nothing else fits).
+4. **A cold coast is far too plain** (108, 109; 13 to 16): no fjords, no skerries at 61° north. The fjord coast of 15
+   and 16 is not back: the place lies at 15° south, where by D4060's latitude rule it does not belong.
+5. **An island sea has few, large, round islands** (110, 111; the Philippines' region 69 % of its coast). Islets of one
+   cell are a third too many, also off smooth coasts (53). A real island comes up to five to eight times a planet,
+   never nearer than 5,200 km (153 of planet 11's islands from 80 real ones); its sea floor ends at hard edges (52, 61).
+6. A bay with square corners and inlets with straight sides (5), an angular bay (70, 88), a scatter of too many small
+   lakes (36), a great island's two lakes (39).
+7. Scandinavia's fjord-cut mountains at 12° north (39): the cold counts for coasts and islands, not for line ranges.
+8. Weak coasts better, not good: 51 to 53 the same low hills (800 m where 1,300 m asked), three bare places (54);
+   hills along an old join where the planet's own land is a lowland (19, 20, 23).
+9. **Joins on land hardly better**: smooth ground without grain between ranges (34, 59, 60), a range's strip showing
+   (59), a coast range ending in a knob (61); a straight shore softened, not mended (38).
+10. Close in the land is too gentle on the Earth test (D4064). The Earth's great ranges run out as before (107, 69);
+    weak lines still mix real ranges. Slow: 13 to 14 minutes a planet.
+
+**Not built**: a plateau with real edges (only: no cut ones); neighbours that agree in kind; fjord and skerry coasts;
+small islands where the planet has none. Not looked into: why the planet's own outline is angular at 70 and 88.
+
+**Next, as this session sees it**: whole real highlands laid as the islands are (the Altiplano, Tibet's parts, the Pamir,
+each with its rim), or a rim range along an open cut, so that high land comes back with real edges (faults 1, 3);
+cold low coasts' pieces sought first along cold coasts, and small real islands laid with a great island's piece (4, 5);
+the cold counted for line ranges (7); a real island once a planet (5); then neighbours that agree in kind (9); then
+the rivers' drawing and the open sea, as planned (D4059). For the user to say: fault 2, the hills of fault 8, and whether lower
+great ranges with real edges are the right trade for now.
+
+### D4064. Land from the real Earth, the fourth round: the marks and the times (1 January 2027)
+
+**High land** (% of the land above 1,000 / 2,000 / 3,000 / 4,000 m; the Earth 20.8 / 6.0 / 3.2 / 2.0; `kit/step4b/heights.mts`):
+
+| planet | its own | the round before | now | belts above 1,000 / 2,000 m, km: before → now |
+|---|---|---|---|---|
+| 11 | 12.2 / 6.1 / 3.5 / 1.7 | 12.4 / 4.0 / 1.7 / 0.8 | **10.9 / 3.1 / 1.1 / 0.3** | 365 / 287 → 305 / 196 |
+| 7 | 9.9 / 3.5 / 1.4 / 0.5 | 8.8 / 1.8 / 0.4 / 0.1 | **8.5 / 1.5 / 0.4 / 0.2** | 268 / 162 → 305 / 222 |
+| 3 | 12.8 / 4.5 / 2.3 / 1.1 | 10.8 / 2.8 / 0.9 / 0.3 | **10.9 / 2.5 / 1.0 / 0.5** | 290 / 232 → 329 / 329 |
+| 5 | 18.4 / 7.7 / 4.0 / 2.1 | 16.5 / 5.0 / 2.2 / 1.3 | **16.0 / 4.3 / 1.7 / 0.9** | 392 / 330 → 399 / 283 |
+
+**The mark left open by D4057 (not a third below the planet's own above 2,000 and 3,000 m) is not reached**, and planets
+11 and 5 stand lower than the round before: their cut-out plateaus were their high land (D4063). Never above the
+planet's own. The form along the lines (above 1,000 / 2,000 m; the Earth 0.53 / 0.67), before → now: planet 11 0.27 /
+0.33 → 0.26 / 0.29; 7 0.27 / 0.30 → 0.25 / 0.29; 3 0.23 / 0.30 → 0.29 / 0.33; 5 0.22 / 0.25 → 0.23 / 0.25. Pieces above
+3,000 m of 60,000 km² or more, and the greatest: planet 11 5, 0.40 million km² (the round before 6, 0.46); 7 1, 0.40 million km²; 3 3, 0.81; 5 7, 0.89.
+
+**Coasts and islands on the Earth's eight regions**: D4060's table (coast 86 %, at 80 km 86 %, islands 118 %; the mark
+90: the islands' reached and over, the coast's not). **Step 1's near marks at 1 km** on the same regions
+(`kit/step1/marks.mts`; the truth / the round before / now): pools by the sea 0.20 / 0.22 / **0.12 %** of the land (over
+the truth in 2 of 8 regions; read at 10 km in 4 of 8); valleys with no way out 4.9 / 5.6 / **7.3 %** (worse: the Alps',
+the Rockies', the Andes' regions); the middle slope 2.17° / 1.85° / **1.32°**, the steepest tenth 9.12° / 7.56° / 5.63°;
+within a fifth of the truth in 2 and 2 regions of 8 before, **2 and 1 now** (steps 1 and 4A: 4 and 3, 5 and 2). The
+built land is gentler close in: four times as many pieces, each eased into its neighbours.
+
+**On whole planets** (coast in km and islands to a million km² of land; the Earth 5,007 and 8.7): planet 11 its own
+4,865 and 3.3, the round before 5,116 and 7.6, now **5,402 and 8.4**; planet 7 3,658 and 2.5, 4,122 and 6.4,
+**4,301 and 6.1**. The land's share, own / before / now: planet 11 29.3 / 28.5 / 29.1 %; 7 30.8 / 30.2 / 30.8; 3 27.9 /
+27.4 / 27.7; 5 29.4 / 28.8 / 29.2.
+
+**The times** (this session's computer, 4 cores, no graphics card; nothing tuned). A planet's land built once in the
+app: planet 7 12 min 51 s, planet 5 12 min 54 s, planet 3 13 min 46 s, planet 11 (High) 13 min 59 s (the round before:
+3 min 2 s to 4 min 33 s). Of it the Earth described 12 to 29 s, the pieces chosen 11 to 13 min (2,140 to
+2,510 pieces; some 550 before), the relief laid 21 to 26 s. A map made by hand 4 min (631 pieces; step 1: 2 min
+6 s, 152 pieces). A view once the land is built: as before. The app says how long is left, and building can be stopped.
+In Node a planet takes 15 to 17 minutes, two at a time (`kit/step4a/build.mts`).
+
 ### D4063. Land from the real Earth, version 4: no range cut on two sides; one knot where lines meet (1 January 2027)
 
 **Why.** With D4061's weight alone the first pictures from the app still showed the pale block of picture 58: two lines of
@@ -103,7 +182,7 @@ Sardinia and the Adriatic came back as an open bay, since a piece is 1,400 km an
 
 | | the truth | the round before | now |
 |---|---|---|---|
-| coast, km | 122,820 | 82.9 % | **86.4 %** (84 to 90 in five runs of the builder as it grew) |
+| coast, km | 122,820 | 82.9 % | **86.4 %** (84 to 90 in six runs of the builder as it grew) |
 | the coast as read at 80 km | 65,500 | 76.0 % | **86.2 %** |
 | islands | 188 | 72.9 % | **118 %** |
 | islands by size: 100 km², to 500, to 5,000, to 40,000 | 75, 56, 44, 13 | | 98, 55, 56, 13 |

@@ -181,7 +181,10 @@ for step 4A.
 `heights.mts` and a Node picture of the place, `../step1/view.mts`); a rule of the coasts with `coasts.mts` (the mark moves
 by some three points from run to run as the order of choices shifts: judge on the five regions with much coast). Then
 one whole build of planets 11 and 7 and the app's pictures. **Build from a copy of the sources** when the working ones are
-being edited (a build reads them when it starts).
+being edited (a build reads them when it starts). **A small change to a rule changes a planet's whole dress** (D4063):
+one range tried less on one line moves that line's lot, and every later piece with it; the kind of land stays, the
+places do not. So after the last change every planet is built and photographed again, and a single place is never
+judged from one build.
 
 ## Tried and not kept
 

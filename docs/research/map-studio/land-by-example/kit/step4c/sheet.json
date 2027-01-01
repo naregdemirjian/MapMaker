@@ -1,0 +1,1965 @@
+{
+ "title": "Land built from the real Earth, the fourth round: the mountains’ last faults, then coasts, islands and joins",
+ "lead": "The app’s own pictures, 1,916 × 1,118, the plain terrain view. The places and numbers are the round before’s. In every picture “the round before” is cut from its own sheet, and “now” is the same place at the same scale. First the great ranges whose edges were cuts, then planet 7 and its massif, the weak coast, then the coasts and islands (108 to 113 are new: a coast of planet 11 beside a real coast at the same scale and about the same latitude), the planets whole, then every other picture of the round before. Every fault I can see is named where it shows; the list is at the end. <b>In short:</b> the cut-out plateaus are gone, and the price is lower high land; planet 7 has its massif; islands are whole real islands and the coasts follow the planet’s own outline closer; the coast’s mark is not reached, a cold coast is far too plain, and the joins on land are hardly better.\n",
+ "parts": [
+  {
+   "title": "The great ranges whose edges were cuts: the round before beside now",
+   "text": "Fault 1 of the round before: a great range’s high land was a cut-out block or wedge.",
+   "pictures": [
+    {
+     "n": 58,
+     "of": [
+      [
+       "old:58:1",
+       "the round before"
+      ],
+      [
+       "p11/real-r3-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 11’s greatest system, 5,200 km across. The round before: a cut-out block of plateau in the south. Now the block is gone: there stand the Altai with Mongolia’s lake basin behind it and, east of it, the Rockies, each from one real place across its whole breadth. The price: some 3,000 m where the lines ask 4,100 and 4,600 m; and the Altai’s ranges round their basin can read as a ring again. The knot in the north is white, but its north half is a smooth high plain with one straight scarp: a new fault.",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 77,
+     "of": [
+      [
+       "old:77:0",
+       "the round before"
+      ],
+      [
+       "p11/real-ga-z2.png",
+       "now"
+      ],
+      [
+       "old:77:1",
+       "the real Earth, the same scale: the Karakoram, the Kunlun and Tibet"
+      ]
+     ],
+     "caption": "The same system from afar (five lines, size 1,939; the Andes’ system on the Earth comes to 2,100), 10,400 km across, beside the Karakoram, the Kunlun and Tibet. No pale block any more; the high land is lower and more broken."
+    },
+    {
+     "n": 78,
+     "of": [
+      [
+       "old:78:0",
+       "the round before"
+      ],
+      [
+       "p11/real-ga-z3.png",
+       "now"
+      ],
+      [
+       "old:78:1",
+       "the real Earth, the same scale: the Hindu Kush and the Karakoram"
+      ]
+     ],
+     "caption": "The same, 5,200 km across, beside the Hindu Kush and the Karakoram."
+    },
+    {
+     "n": 81,
+     "of": [
+      [
+       "old:81:0",
+       "the round before"
+      ],
+      [
+       "p11/real-gas-z4.png",
+       "now"
+      ],
+      [
+       "old:81:1",
+       "the real Earth, the same scale: the Kunlun and northern Tibet"
+      ]
+     ],
+     "caption": "Where the plateau block stood, 2,600 km across, beside northern Tibet and the Kunlun. Now: the Altai (lifted by 1.25, the most allowed) with the lake basin that lies behind it in Mongolia. No cut edge, no blurred patch. It is real ground, but no longer a plateau: this line’s cause (strength 0.74, the real Kunlun’s 0.75) asks for 4,100 m and gets some 3,000."
+    },
+    {
+     "n": 91,
+     "of": [
+      [
+       "old:91:0",
+       "the round before"
+      ],
+      [
+       "p3/real-g-z2.png",
+       "now"
+      ],
+      [
+       "old:91:1",
+       "the real Earth, the same scale: the Karakoram, the Kunlun and Tibet"
+      ]
+     ],
+     "caption": "Planet 3’s one great range (four lines, size 1,533), far in the south, 10,400 km across. The white wedge is gone: the line takes the Himalaya with Tibet behind it across its whole breadth (from the Himalaya’s front to the Kunlun’s, 960 km), unlifted. The place lies at 60° south, where the flat map stretches everything sideways by two: the real panel beside it lies at 35° north and is not stretched."
+    },
+    {
+     "n": 68,
+     "of": [
+      [
+       "old:68:1",
+       "the round before"
+      ],
+      [
+       "p5/real-r1-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 5’s second great system from its west side, 5,200 km across. The round before: a knot and south of it a white wedge of plateau with straight edges. Now the wedge is gone: the Altai’s ranges with a basin of lakes between them (lifted by 1.25) and, north of them, the Hindu Kush and the Karakoram (by 1.2). Rugged all over, real edges. Lower: the line asks for 5,200 m and gets some 3,000 (the Earth has no third range so high with edges all round).",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 101,
+     "of": [
+      [
+       "old:101:0",
+       "the round before"
+      ],
+      [
+       "p5/real-g3-z2.png",
+       "now"
+      ],
+      [
+       "old:101:1",
+       "the real Earth, the same scale: the Karakoram, the Kunlun and Tibet"
+      ]
+     ],
+     "caption": "Planet 5’s second great system (four lines, size 1,002), 10,400 km across, beside the Karakoram and Tibet. The white wedge is gone; a broad rugged massif stands in its place."
+    },
+    {
+     "n": 102,
+     "of": [
+      [
+       "old:102:0",
+       "the round before"
+      ],
+      [
+       "p5/real-g3-z3.png",
+       "now"
+      ],
+      [
+       "old:102:1",
+       "the real Earth, the same scale: the Hindu Kush and the Karakoram"
+      ]
+     ],
+     "caption": "The same, 5,200 km across, beside the Hindu Kush and the Karakoram. Now: the Altai’s ranges round a basin with lakes, and the Hindu Kush and the Karakoram at the north. No wedge, no cut edge. Faults: a patch of blurred ground in the middle, where pieces are eased into one another; the ranges round the basin may read as a ring; and the massif is lower than its line asks."
+    },
+    {
+     "n": 103,
+     "of": [
+      [
+       "old:103:0",
+       "the round before"
+      ],
+      [
+       "p5/real-g3-z4.png",
+       "now"
+      ],
+      [
+       "old:103:1",
+       "the real Earth, the same scale: the Kunlun and northern Tibet"
+      ]
+     ],
+     "caption": "Where the wedge stood, 2,600 km across, beside northern Tibet: rugged ranges and a basin with lakes."
+    }
+   ]
+  },
+  {
+   "title": "Planet 7 whole, and its massif",
+   "text": "No hard bar for “great” any more: a sliding scale by the size of the cause.",
+   "pictures": [
+    {
+     "n": 31,
+     "of": [
+      [
+       "old:31:0",
+       "the real Earth"
+      ],
+      [
+       "old:31:1",
+       "planet 7, its own land"
+      ],
+      [
+       "old:31:3",
+       "the round before"
+      ],
+      [
+       "p7/real-world.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 7 whole. The round before it had no great range (its strongest systems come to 939 and 856, the bar was 1,000). Now the scale slides: the near-polar system (939) takes the Himalaya at nearly its full height (the white belt at the top, stretched by the flat map), and the system of 856 a high massif (right of the middle, at the continent’s north tip): where the planet’s own land has its white massif.",
+     "grid": true
+    },
+    {
+     "n": 74,
+     "of": [
+      [
+       "p7/real-world.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 7 now, large."
+    },
+    {
+     "n": 95,
+     "of": [
+      [
+       "old:95:0",
+       "the round before"
+      ],
+      [
+       "p7/real-g-z3.png",
+       "now"
+      ],
+      [
+       "old:95:1",
+       "the real Earth, the same scale: the Tian Shan"
+      ]
+     ],
+     "caption": "Planet 7’s massif (two lines of strength 0.61 and 0.45, system 856: “nearly great”, 0.72 of the way), 5,200 km across, beside the Tian Shan. The round before: middling ranges of the Tian Shan. Now the Hengduan Mountains (lifted by 1.25) with deep valleys, and along the coast two stretches of the Andes. A fault: the massif’s west side ends at a straight edge, north to south."
+    },
+    {
+     "n": 96,
+     "of": [
+      [
+       "old:96:0",
+       "the round before"
+      ],
+      [
+       "p7/real-g-z4.png",
+       "now"
+      ],
+      [
+       "old:96:1",
+       "the real Earth, the same scale: the Tian Shan"
+      ]
+     ],
+     "caption": "The same, 2,600 km across. The straight west edge shows at the left of the white ground."
+    },
+    {
+     "n": 114,
+     "of": [
+      [
+       "p7/real-g-z5.png",
+       "planet 7, now"
+      ]
+     ],
+     "caption": "The same massif now, 1,300 km across: the Hengduan’s ground, a coast range before it in the north."
+    }
+   ]
+  },
+  {
+   "title": "The weak coast above a trench",
+   "text": "A weak coast gets the modest real range of a weak coast.",
+   "pictures": [
+    {
+     "n": 49,
+     "of": [
+      [
+       "old:49:1",
+       "the round before"
+      ],
+      [
+       "p11/real-r1-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 11’s west coast above a trench, from afar. Much as the round before on the mainland (see 51); off the coast the planet’s own islands are back, as whole real islands.",
+     "at": [
+      0.42,
+      0.42
+     ]
+    },
+    {
+     "n": 50,
+     "of": [
+      [
+       "old:50:1",
+       "the round before"
+      ],
+      [
+       "p11/real-r1-z2.png",
+       "now"
+      ],
+      [
+       "old:50:2",
+       "the real Earth: the Andes"
+      ]
+     ],
+     "caption": "The same, beside the Andes.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 51,
+     "of": [
+      [
+       "old:51:1",
+       "the round before"
+      ],
+      [
+       "p11/real-r1-z3.png",
+       "now"
+      ],
+      [
+       "old:51:2",
+       "the real Earth: the Andes"
+      ]
+     ],
+     "caption": "Planet 11’s west coast above a trench, beside the Andes. By the planet’s history this coast is weak (strength 0.19; it asks for some 1,300 m). It gets the same real places as the round before (Sumatra’s coast in the north, then the Great Dividing Range), a slightly higher stretch, lifted by 1.25 where it was 1.4: some 800 m. Still hills, not a range: the real coast ranges of so weak a cause are this low. What the mended refusal changed is elsewhere: of the 29 places on the planet’s weakest coast lines, 9 had no range at all; now 4.",
+     "at": [
+      0.42,
+      0.42,
+      0.5
+     ]
+    },
+    {
+     "n": 52,
+     "of": [
+      [
+       "old:52:1",
+       "the round before"
+      ],
+      [
+       "p11/real-r1-z4.png",
+       "now"
+      ],
+      [
+       "old:52:2",
+       "the real Earth: the Andes"
+      ]
+     ],
+     "caption": "The same coast closer. Low hills by the shore; the long island off the south is new (a whole real island where the planet has one); the sea floor round it is paler in patches.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 53,
+     "of": [
+      [
+       "old:53:1",
+       "the round before"
+      ],
+      [
+       "p11/real-r1-z5.png",
+       "now"
+      ],
+      [
+       "old:53:2",
+       "the real Earth: the Andes"
+      ]
+     ],
+     "caption": "The same coast, 1,300 km across: low hills, a more broken shore with small islets.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 54,
+     "of": [
+      [
+       "old:54:1",
+       "the round before"
+      ],
+      [
+       "p11/real-r5-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "A southern coast above a trench, the planet’s weakest line (strength 0.14). The round before: nothing. Now one of its four places gets a low highland (the Drakensberg, lowered); three still get nothing: no real range fits so weak a line there. Off the coast the planet’s own island chain is back, as whole real islands.",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 55,
+     "of": [
+      [
+       "old:55:1",
+       "the round before"
+      ],
+      [
+       "p11/real-r5-z4.png",
+       "now"
+      ],
+      [
+       "old:55:2",
+       "the real Earth: New Guinea"
+      ]
+     ],
+     "caption": "The same coast closer, beside New Guinea. The islands are real islands of about the planet’s islands’ sizes, turned to lie as they do.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Coasts, islands and joins",
+   "text": "The round’s main work. The new pictures (108 on) stand beside a real coast at the same scale and about the same latitude.",
+   "pictures": [
+    {
+     "n": 4,
+     "of": [
+      [
+       "old:4:1",
+       "the round before"
+      ],
+      [
+       "p11/real-w2.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 11, the middle, 10,400 km across. Coasts follow the planet’s own outline closer and are more broken; more islands (the planet’s own, as whole real islands). The land’s share: its own 29.3 %, the round before 28.5, now 29.1.",
+     "at": [
+      0.36,
+      0.36
+     ]
+    },
+    {
+     "n": 5,
+     "of": [
+      [
+       "old:5:1",
+       "the round before"
+      ],
+      [
+       "p11/real-w1.png",
+       "now"
+      ]
+     ],
+     "caption": "The west. A fault in the island at the top: a bay with square corners cut into it. At the right the round before’s archipelago is more solid land now, closer to the planet’s own outline; the great land’s north-west coast has inlets with straight sides.",
+     "at": [
+      0.56,
+      0.56
+     ]
+    },
+    {
+     "n": 12,
+     "of": [
+      [
+       "old:12:1",
+       "the round before"
+      ],
+      [
+       "p11/real-b-z2.png",
+       "now"
+      ],
+      [
+       "old:12:2",
+       "the real Earth"
+      ]
+     ],
+     "caption": "Step 1’s coast with islands, far, beside western North America. Off the coast: the planet’s own island chains, which the round before lost under a piece’s sea, as whole real islands (one of them a hook).",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 13,
+     "of": [
+      [
+       "old:13:1",
+       "the round before"
+      ],
+      [
+       "p11/real-b-z35.png",
+       "now"
+      ],
+      [
+       "old:13:2",
+       "the real Earth: British Columbia"
+      ]
+     ],
+     "caption": "A region, beside British Columbia. The straits of the round before are gone: the outline follows the planet’s own now (17 shows it).",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 14,
+     "of": [
+      [
+       "old:14:1",
+       "the round before"
+      ],
+      [
+       "p11/real-b-z5.png",
+       "now"
+      ],
+      [
+       "old:14:2",
+       "the real Earth: British Columbia"
+      ]
+     ],
+     "caption": "1,300 km across, beside British Columbia. A plainer coast than the round before’s, and far plainer than a real cold coast.",
+     "at": [
+      0.2,
+      0.2,
+      0.5
+     ]
+    },
+    {
+     "n": 15,
+     "of": [
+      [
+       "old:15:1",
+       "the round before"
+      ],
+      [
+       "p11/real-b2-z7.png",
+       "now"
+      ],
+      [
+       "old:15:2",
+       "the real Earth: British Columbia"
+      ]
+     ],
+     "caption": "330 km across, the place where two rounds ago a fjord coast stood. Not mended: the same ground as the round before, a plain coast. The coast’s kind goes by latitude now, but this place lies at 15° south, where a fjord coast would be wrong; the earlier fjords were chance.",
+     "at": [
+      0.72,
+      0.72,
+      0.5
+     ]
+    },
+    {
+     "n": 16,
+     "of": [
+      [
+       "old:16:1",
+       "the round before"
+      ],
+      [
+       "p11/real-b2-z9.png",
+       "now"
+      ],
+      [
+       "old:16:2",
+       "the real Earth: British Columbia"
+      ]
+     ],
+     "caption": "80 km across, the same place: unchanged.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 17,
+     "of": [
+      [
+       "old:17:0",
+       "its own land"
+      ],
+      [
+       "old:17:2",
+       "the round before"
+      ],
+      [
+       "p11/real-b-z5.png",
+       "now"
+      ]
+     ],
+     "caption": "1,300 km across: the planet’s own land, the round before, now. The outline is nearer the planet’s own (the strait and the two islands at the bottom); the round before had made straits of its own.",
+     "at": [
+      0.5,
+      0.2,
+      0.2
+     ]
+    },
+    {
+     "n": 34,
+     "of": [
+      [
+       "old:34:1",
+       "the round before"
+      ],
+      [
+       "p11/real-m2.png",
+       "now"
+      ]
+     ],
+     "caption": "Step 1’s “ranges and high plains”. Now: a coast range in the north, folded ground in the middle, and smooth, dark, flat ground at the right with a sharp edge against the folds: ground without grain beside ground with it (fault 5 of the round before: not mended).",
+     "at": [
+      0.45,
+      0.45
+     ]
+    },
+    {
+     "n": 38,
+     "of": [
+      [
+       "old:38:1",
+       "the round before"
+      ],
+      [
+       "p11/real-x2.png",
+       "now"
+      ]
+     ],
+     "caption": "A coast above a trench with a middling cause. The round before: a coast range with white peaks and a west shore in two straight runs. Now the range stands as before, and the west shore is one long smooth run with a soft bend: the straight shore is softened, not mended.",
+     "at": [
+      0.42,
+      0.42
+     ]
+    },
+    {
+     "n": 39,
+     "of": [
+      [
+       "old:39:1",
+       "the round before"
+      ],
+      [
+       "p11/real-x4.png",
+       "now"
+      ]
+     ],
+     "caption": "A large island (some 700,000 km²: too large to be laid as one real island, so built of pieces as before). The ring of hills round a lake is gone. Left: two lakes and a bay nearly shut in; in the north-east the fjord-cut mountains of Scandinavia, laid along a weak coast line at 12° north, where they do not belong (the cold counts for coasts and islands, not yet for ranges along lines).",
+     "at": [
+      0.55,
+      0.55
+     ]
+    },
+    {
+     "n": 61,
+     "of": [
+      [
+       "old:61:1",
+       "the round before"
+      ],
+      [
+       "p7/real-r2-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 7, a north coast above a trench. The coast range stands much as before but ends in a round knob at its east. Off the coast the planet’s own islands, as whole real islands; a fault: the pale sea floor that comes with an island ends at hard edges in the deep sea (the island at the top).",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 59,
+     "of": [
+      [
+       "old:59:1",
+       "the round before"
+      ],
+      [
+       "p7/real-r1-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 7, a collision inland with a middling cause. Lower and smoother than the round before: the sharp curved ranges are gone. Smooth ground without grain between the ranges (not mended), and at the right edge a strip of finely cut ground beside smooth ground (a range’s strip showing: not mended).",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 60,
+     "of": [
+      [
+       "old:60:1",
+       "the round before"
+      ],
+      [
+       "p7/real-r1-z3.png",
+       "now"
+      ],
+      [
+       "old:60:2",
+       "the real Earth: the Alps"
+      ]
+     ],
+     "caption": "The same beside the Alps.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 108,
+     "of": [
+      [
+       "p11/real-cr-z4.png",
+       "planet 11, 61° north"
+      ],
+      [
+       "earth/earth-norway-z4.png",
+       "the real Earth, the same scale: Norway, 63° north"
+      ]
+     ],
+     "caption": "New: a cold coast on planet 11 at 61° north, 2,600 km across, beside Norway at 63° north, the same scale. The planet’s coast is far too plain: some inlets and islets, no fjords, no skerries. A real fjord coast comes with its mountains; here the planet’s land is low, and low cold coasts (Finland, Hudson Bay) were not preferred."
+    },
+    {
+     "n": 109,
+     "of": [
+      [
+       "p11/real-cr-z5.png",
+       "planet 11, 61° north"
+      ],
+      [
+       "earth/earth-norway-z5.png",
+       "the real Earth, the same scale: Norway, 62° north"
+      ]
+     ],
+     "caption": "The same, 1,300 km across, beside Norway at 62° north."
+    },
+    {
+     "n": 110,
+     "of": [
+      [
+       "p11/real-ci-z4.png",
+       "planet 11, 18° north"
+      ],
+      [
+       "earth/earth-visayas-z4.png",
+       "the real Earth, the same scale: the Philippines, 12° north"
+      ]
+     ],
+     "caption": "New: an island sea on planet 11 at 18° north, 2,600 km across, beside the Philippines at 12° north, the same scale. The planet’s islands are whole real islands now (the upper left one is Hainan, mirrored) and read as islands. But they are few, large and round: the planet’s own land has no small islands here, and none are added."
+    },
+    {
+     "n": 111,
+     "of": [
+      [
+       "p11/real-ci-z5.png",
+       "planet 11, 18° north"
+      ],
+      [
+       "earth/earth-visayas-z5.png",
+       "the real Earth, the same scale: the Visayas, 12° north"
+      ]
+     ],
+     "caption": "The same, 1,300 km across, beside the Visayas."
+    },
+    {
+     "n": 112,
+     "of": [
+      [
+       "p11/real-cs-z4.png",
+       "planet 11, 34° north"
+      ],
+      [
+       "earth/earth-morocco-z4.png",
+       "the real Earth, the same scale: Morocco, 31° north"
+      ]
+     ],
+     "caption": "New: a smooth coast on planet 11 at 34° north, 2,600 km across, beside Morocco at 31° north, the same scale. This reads well: a plain smooth shore, a shelf, a range inland."
+    },
+    {
+     "n": 113,
+     "of": [
+      [
+       "p11/real-cs-z5.png",
+       "planet 11, 34° north"
+      ],
+      [
+       "earth/earth-morocco-z5.png",
+       "the real Earth, the same scale: Morocco, 31° north"
+      ]
+     ],
+     "caption": "The same, 1,300 km across."
+    }
+   ]
+  },
+  {
+   "title": "The planets whole, with the Earth",
+   "text": "The Earth, the planet’s own land, the round before, now.",
+   "pictures": [
+    {
+     "n": 2,
+     "of": [
+      [
+       "old:2:0",
+       "the real Earth"
+      ],
+      [
+       "old:2:1",
+       "planet 11, its own land"
+      ],
+      [
+       "old:2:3",
+       "the round before"
+      ],
+      [
+       "p11/real-world.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 11 whole: the real Earth, the planet’s own land, the round before, now. Fewer white blocks than the round before and more islands. Land above 3,000 m: its own 3.5 %, the round before 1.7, now 1.1 (the Earth 3.2): the cut-out plateaus were much of its high land.",
+     "grid": true
+    },
+    {
+     "n": 73,
+     "of": [
+      [
+       "p11/real-world.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 11 now, large."
+    },
+    {
+     "n": 46,
+     "of": [
+      [
+       "old:46:0",
+       "the real Earth"
+      ],
+      [
+       "old:46:1",
+       "planet 3, its own land"
+      ],
+      [
+       "old:46:3",
+       "the round before"
+      ],
+      [
+       "p3/real-world.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 3 whole. Its great range in the far south-east is the Himalaya with Tibet now (the map stretches it). Land above 3,000 m: its own 2.3 %, the round before 0.9, now 1.0.",
+     "grid": true
+    },
+    {
+     "n": 75,
+     "of": [
+      [
+       "p3/real-world.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 3 now, large."
+    },
+    {
+     "n": 48,
+     "of": [
+      [
+       "old:48:0",
+       "the real Earth"
+      ],
+      [
+       "old:48:1",
+       "planet 5, its own land"
+      ],
+      [
+       "old:48:3",
+       "the round before"
+      ],
+      [
+       "p5/real-world.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 5 whole. By its history the most mountainous of the four: four great systems and a fifth nearly great. In the south the Himalaya with Tibet (white), left of the middle the Altai and the Hindu Kush, at the right the Hengduan Mountains and the Kunlun. Land above 3,000 m: its own 4.0 %, the round before 2.2, now 1.7: the cut-out blocks are gone, and with them a part of the high land.",
+     "grid": true
+    },
+    {
+     "n": 76,
+     "of": [
+      [
+       "p5/real-world.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 5 now, large."
+    }
+   ]
+  },
+  {
+   "title": "The rest of the places, the round before beside now",
+   "text": "Every other picture of the round before’s sheet, under its number.",
+   "pictures": [
+    {
+     "n": 11,
+     "of": [
+      [
+       "old:11:0",
+       "its own land"
+      ],
+      [
+       "old:11:2",
+       "the round before"
+      ],
+      [
+       "p11/real-a-z5.png",
+       "now"
+      ]
+     ],
+     "caption": "The place you named on planet 11, 1,300 km across: its own land (white: very high), the round before, now. Kept, but changed: the south half is the Karakoram’s rugged ground as before; the north half is a smooth high plain now (the Altiplano’s ground, with a lake), and a straight scarp runs down its east side. Land above 3,000 m within 500 km: its own 48 %, the round before 42, now 38. It is still the planet’s greatest piece of high land."
+    },
+    {
+     "n": 71,
+     "of": [
+      [
+       "old:71:0",
+       "step 1"
+      ],
+      [
+       "old:71:1",
+       "the round before"
+      ],
+      [
+       "p11/real-a-z5.png",
+       "now"
+      ]
+     ],
+     "caption": "The same place as step 1 built it, beside now."
+    },
+    {
+     "n": 65,
+     "of": [
+      [
+       "old:65:1",
+       "the round before"
+      ],
+      [
+       "p3/real-r1-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 3, a middling system. The round before: one knot of deeply cut ground (the Hengduan Mountains and the Tian Shan, lifted by 1.4). Now: the Kopet Dag and a stretch of the Rockies (by 1.25 and 1.21): lower and gentler, closer to what these lines ask (2,400 and 3,300 m), but plainer to look at.",
+     "at": [
+      0.55,
+      0.55
+     ]
+    },
+    {
+     "n": 69,
+     "of": [
+      [
+       "old:69:1",
+       "the round before"
+      ],
+      [
+       "p5/real-r2-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 5’s nearly great line (0.85 of the way to great; it asks for 4,900 m). The round before: a lower oval massif of the Zagros, lifted by 1.4. Now: the Zagros (by 1.25) and, white in the middle, a stretch of the Himalaya unlifted. A fault: nearly half of that stretch’s border is a cut (nothing else fitted there): the smooth pale patch at its south-east. It is the one great range on the four planets still laid so.",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 70,
+     "of": [
+      [
+       "old:70:1",
+       "the round before"
+      ],
+      [
+       "p11/real-r2-z3.png",
+       "now"
+      ],
+      [
+       "old:70:2",
+       "the real Earth: the Himalaya and Tibet"
+      ]
+     ],
+     "caption": "Planet 11’s third great range, beside the Himalaya and Tibet: the Tian Shan, two stretches in a row, as the round before, lifted by 1.25 where it was 1.4. The bay north of it keeps its angular shape."
+    },
+    {
+     "n": 72,
+     "of": [
+      [
+       "old:72:0",
+       "the round before"
+      ],
+      [
+       "p11/real-ga-z3.png",
+       "now"
+      ],
+      [
+       "old:72:1",
+       "the real Earth: the Himalaya and Tibet"
+      ]
+     ],
+     "caption": "Planet 11’s greatest range now, beside the Himalaya and Tibet at the same scale (5,200 km across)."
+    },
+    {
+     "n": 56,
+     "of": [
+      [
+       "old:56:1",
+       "the round before"
+      ],
+      [
+       "p11/real-r2-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "The place of 70 from a little farther.",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 57,
+     "of": [
+      [
+       "old:57:1",
+       "the round before"
+      ],
+      [
+       "p11/real-r2-z3.png",
+       "now"
+      ],
+      [
+       "old:57:2",
+       "the real Earth: the Zagros"
+      ]
+     ],
+     "caption": "The same beside the Zagros.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 62,
+     "of": [
+      [
+       "old:62:1",
+       "the round before"
+      ],
+      [
+       "p7/real-r2-z3.png",
+       "now"
+      ],
+      [
+       "old:62:2",
+       "the real Earth: the Atlas"
+      ]
+     ],
+     "caption": "The same as 61 beside the Atlas.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 63,
+     "of": [
+      [
+       "old:63:1",
+       "the round before"
+      ],
+      [
+       "p7/real-r3-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 7, an old join inland, with no cause today. Low hills, as the Urals are; the white range at the upper right is as the round before.",
+     "at": [
+      0.6,
+      0.6
+     ]
+    },
+    {
+     "n": 64,
+     "of": [
+      [
+       "old:64:1",
+       "the round before"
+      ],
+      [
+       "p7/real-r3-z3.png",
+       "now"
+      ],
+      [
+       "old:64:2",
+       "the real Earth: the Urals"
+      ]
+     ],
+     "caption": "The same beside the Urals.",
+     "at": [
+      0.6,
+      0.6,
+      0.5
+     ]
+    },
+    {
+     "n": 66,
+     "of": [
+      [
+       "old:66:1",
+       "the round before"
+      ],
+      [
+       "p3/real-r1-z4.png",
+       "now"
+      ]
+     ],
+     "caption": "The same, closer.",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 67,
+     "of": [
+      [
+       "old:67:1",
+       "the round before"
+      ],
+      [
+       "p3/real-r2-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 3, an old join inland. The round before: a round highland whose rim read as a ring. Now: a fan of ridges above a long lake and a low arc of hills (the Sulaiman, lifted by 1.25, and the ranges of Burma). No ring.",
+     "at": [
+      0.45,
+      0.45
+     ]
+    },
+    {
+     "n": 6,
+     "of": [
+      [
+       "old:6:1",
+       "the round before"
+      ],
+      [
+       "p11/real-a-z2.png",
+       "now"
+      ],
+      [
+       "old:6:2",
+       "the real Earth: Europe"
+      ]
+     ],
+     "caption": "Step 1’s mountain land, far, beside Europe: the place of 58. The pale block in the south is gone.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 7,
+     "of": [
+      [
+       "old:7:1",
+       "the round before"
+      ],
+      [
+       "p11/real-a-z35.png",
+       "now"
+      ],
+      [
+       "old:7:2",
+       "the real Earth: the Alps"
+      ]
+     ],
+     "caption": "The same, a region, beside the Alps: the knot, with the smooth plain on its north half.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 8,
+     "of": [
+      [
+       "old:8:1",
+       "the round before"
+      ],
+      [
+       "p11/real-a-z5.png",
+       "now"
+      ],
+      [
+       "old:8:2",
+       "the real Earth: the Alps"
+      ]
+     ],
+     "caption": "1,300 km across, beside the Alps: the knot of picture 11. The straight scarp in the smooth plain is a fault.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 9,
+     "of": [
+      [
+       "old:9:1",
+       "the round before"
+      ],
+      [
+       "p11/real-a2-z7.png",
+       "now"
+      ],
+      [
+       "old:9:2",
+       "the real Earth: the Alps"
+      ]
+     ],
+     "caption": "330 km across: rugged ground with a north–south grain.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 10,
+     "of": [
+      [
+       "old:10:1",
+       "the round before"
+      ],
+      [
+       "p11/real-a2-z9.png",
+       "now"
+      ],
+      [
+       "old:10:2",
+       "the real Earth: the Alps"
+      ]
+     ],
+     "caption": "80 km across, the same place.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 18,
+     "of": [
+      [
+       "old:18:1",
+       "the round before"
+      ],
+      [
+       "p11/real-c-z2.png",
+       "now"
+      ],
+      [
+       "old:18:2",
+       "the real Earth"
+      ]
+     ],
+     "caption": "Step 1’s lowland, far, beside South America. The islands off the south coast are the planet’s own, as whole real islands.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 19,
+     "of": [
+      [
+       "old:19:1",
+       "the round before"
+      ],
+      [
+       "p11/real-c-z35.png",
+       "now"
+      ],
+      [
+       "old:19:2",
+       "the real Earth: the Amazon"
+      ]
+     ],
+     "caption": "A region, beside the Amazon. A range of hills stands in the lowland now: see 23.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 20,
+     "of": [
+      [
+       "old:20:1",
+       "the round before"
+      ],
+      [
+       "p11/real-c-z5.png",
+       "now"
+      ],
+      [
+       "old:20:2",
+       "the real Earth: the Amazon"
+      ]
+     ],
+     "caption": "1,300 km across, beside the Amazon.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 21,
+     "of": [
+      [
+       "old:21:1",
+       "the round before"
+      ],
+      [
+       "p11/real-c2-z7.png",
+       "now"
+      ],
+      [
+       "old:21:2",
+       "the real Earth: the Amazon"
+      ]
+     ],
+     "caption": "330 km across.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 22,
+     "of": [
+      [
+       "old:22:1",
+       "the round before"
+      ],
+      [
+       "p11/real-c2-z9.png",
+       "now"
+      ],
+      [
+       "old:22:2",
+       "the real Earth: the Amazon"
+      ]
+     ],
+     "caption": "80 km across.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 23,
+     "of": [
+      [
+       "old:23:0",
+       "its own land"
+      ],
+      [
+       "old:23:2",
+       "the round before"
+      ],
+      [
+       "p11/real-c-z5.png",
+       "now"
+      ]
+     ],
+     "caption": "1,300 km across: the planet’s own land, the round before, now. The hills are a low stretch of the Qinling (some 550 m) along an old join of the planet’s history: the round before refused every range here as a known outline. The planet’s own land is a flat lowland with a lake here, so the hills are the rule’s, not the land’s: perhaps too much.",
+     "at": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 27,
+     "of": [
+      [
+       "old:27:1",
+       "the round before"
+      ],
+      [
+       "hand/hand-world.png",
+       "now"
+      ]
+     ],
+     "caption": "A map made by hand, its land built from the real Earth: it works as before (no plate lines, so no ranges along lines); its islands are whole real islands now. Built in 4 minutes.",
+     "grid": true
+    },
+    {
+     "n": 32,
+     "of": [
+      [
+       "old:32:1",
+       "the round before"
+      ],
+      [
+       "p7/real-w2.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 7, the middle. The massif at the top is white now (see 95).",
+     "at": [
+      0.72,
+      0.72
+     ]
+    },
+    {
+     "n": 33,
+     "of": [
+      [
+       "old:33:1",
+       "the round before"
+      ],
+      [
+       "p11/real-m1.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 11’s second great range (the Hengduan Mountains), 2,600 km across: other stretches than the round before, lifted by 1.25 where it was 1.38; a little lower.",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 35,
+     "of": [
+      [
+       "old:35:1",
+       "the round before"
+      ],
+      [
+       "p11/real-b-z5.png",
+       "now"
+      ]
+     ],
+     "caption": "Step 1’s “islands and straits”: the place of 14.",
+     "at": [
+      0.3,
+      0.3
+     ]
+    },
+    {
+     "n": 36,
+     "of": [
+      [
+       "old:36:1",
+       "the round before"
+      ],
+      [
+       "p11/real-l3.png",
+       "now"
+      ]
+     ],
+     "caption": "A lowland between two coasts. A scatter of small lakes in the south-east is new: too many.",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 37,
+     "of": [
+      [
+       "old:37:1",
+       "the round before"
+      ],
+      [
+       "p7/real-w1.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 7: a continent. The coast is a little more broken; new small islands off its coasts.",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 40,
+     "of": [
+      [
+       "old:40:1",
+       "the round before"
+      ],
+      [
+       "p11/real-x7.png",
+       "now"
+      ]
+     ],
+     "caption": "A lowland: not this round’s work.",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 41,
+     "of": [
+      [
+       "old:41:1",
+       "the round before"
+      ],
+      [
+       "p11/real-j1.png",
+       "now"
+      ]
+     ],
+     "caption": "A join in the mountains of step 1: other ground now, smoother; no line shows.",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 42,
+     "of": [
+      [
+       "old:42:1",
+       "the round before"
+      ],
+      [
+       "p11/real-x8.png",
+       "now"
+      ]
+     ],
+     "caption": "The sea floor far from land: unchanged.",
+     "at": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "n": 79,
+     "of": [
+      [
+       "old:79:0",
+       "the round before"
+      ],
+      [
+       "p11/real-ga-z4.png",
+       "now"
+      ],
+      [
+       "old:79:1",
+       "the real Earth, the same scale: the Karakoram"
+      ]
+     ],
+     "caption": "The knot, 2,600 km across, beside the Karakoram."
+    },
+    {
+     "n": 80,
+     "of": [
+      [
+       "old:80:0",
+       "the round before"
+      ],
+      [
+       "p11/real-ga-z5.png",
+       "now"
+      ],
+      [
+       "old:80:1",
+       "the real Earth, the same scale: the Karakoram"
+      ]
+     ],
+     "caption": "The knot, 1,300 km across."
+    },
+    {
+     "n": 82,
+     "of": [
+      [
+       "old:82:0",
+       "the round before"
+      ],
+      [
+       "p11/real-gc-z2.png",
+       "now"
+      ],
+      [
+       "old:82:1",
+       "the real Earth, the same scale: the Hengduan Mountains"
+      ]
+     ],
+     "caption": "Planet 11’s second great range (system C: five lines, size 1,688), 10,400 km across, beside the Hengduan Mountains."
+    },
+    {
+     "n": 83,
+     "of": [
+      [
+       "old:83:0",
+       "the round before"
+      ],
+      [
+       "p11/real-gc-z3.png",
+       "now"
+      ],
+      [
+       "old:83:1",
+       "the real Earth, the same scale: the Hengduan Mountains"
+      ]
+     ],
+     "caption": "The same, 5,200 km across. The southern massif is a little lower than the round before (less lift)."
+    },
+    {
+     "n": 84,
+     "of": [
+      [
+       "old:84:0",
+       "the round before"
+      ],
+      [
+       "p11/real-gc-z4.png",
+       "now"
+      ],
+      [
+       "old:84:1",
+       "the real Earth, the same scale: the Hengduan Mountains"
+      ]
+     ],
+     "caption": "The southern massif, 2,600 km across, beside the Hengduan Mountains that it is built from."
+    },
+    {
+     "n": 85,
+     "of": [
+      [
+       "old:85:0",
+       "the round before"
+      ],
+      [
+       "p11/real-gc-z5.png",
+       "now"
+      ],
+      [
+       "old:85:1",
+       "the real Earth, the same scale: the Hengduan Mountains"
+      ]
+     ],
+     "caption": "The same, 1,300 km across."
+    },
+    {
+     "n": 86,
+     "of": [
+      [
+       "old:86:0",
+       "the round before"
+      ],
+      [
+       "p11/real-gcn-z4.png",
+       "now"
+      ],
+      [
+       "old:86:1",
+       "the real Earth, the same scale: the Andes of Peru"
+      ]
+     ],
+     "caption": "The north of system C: a coast above a trench with a great cause, beside the Andes of Peru that it is built from (2,600 km across). Much as the round before; a small island is new."
+    },
+    {
+     "n": 87,
+     "of": [
+      [
+       "old:87:0",
+       "the round before"
+      ],
+      [
+       "p11/real-gb-z2.png",
+       "now"
+      ],
+      [
+       "old:87:1",
+       "the real Earth, the same scale: the Tian Shan"
+      ]
+     ],
+     "caption": "Planet 11’s third great range (system B: two lines, size 1,083), 10,400 km across, beside the Tian Shan that it is built from."
+    },
+    {
+     "n": 88,
+     "of": [
+      [
+       "old:88:0",
+       "the round before"
+      ],
+      [
+       "p11/real-r2-z3.png",
+       "now"
+      ],
+      [
+       "old:88:1",
+       "the real Earth, the same scale: the Tian Shan"
+      ]
+     ],
+     "caption": "The same, 5,200 km across."
+    },
+    {
+     "n": 89,
+     "of": [
+      [
+       "old:89:0",
+       "the round before"
+      ],
+      [
+       "p11/real-gb-z4.png",
+       "now"
+      ],
+      [
+       "old:89:1",
+       "the real Earth, the same scale: the Tian Shan"
+      ]
+     ],
+     "caption": "2,600 km across."
+    },
+    {
+     "n": 90,
+     "of": [
+      [
+       "old:90:0",
+       "the round before"
+      ],
+      [
+       "p11/real-gb-z5.png",
+       "now"
+      ],
+      [
+       "old:90:1",
+       "the real Earth, the same scale: the Tian Shan"
+      ]
+     ],
+     "caption": "1,300 km across. The lake is the Tian Shan’s Issyk-Kul, turned (as the round before)."
+    },
+    {
+     "n": 92,
+     "of": [
+      [
+       "old:92:0",
+       "the round before"
+      ],
+      [
+       "p3/real-g-z3.png",
+       "now"
+      ],
+      [
+       "old:92:1",
+       "the real Earth, the same scale: the Hindu Kush and the Karakoram"
+      ]
+     ],
+     "caption": "Planet 3’s great range, 5,200 km across, beside the Hindu Kush and the Karakoram (at 60° south the flat map stretches the planet’s panel sideways by two). A fault: a row of dark blurred hollows on the plateau."
+    },
+    {
+     "n": 93,
+     "of": [
+      [
+       "old:93:0",
+       "the round before"
+      ],
+      [
+       "p3/real-g-z4.png",
+       "now"
+      ],
+      [
+       "old:93:1",
+       "the real Earth, the same scale: the Karakoram"
+      ]
+     ],
+     "caption": "2,600 km across: the plateau’s smooth high ground between two rugged ranges, as in Tibet; the dark hollows of 92 at the lower right."
+    },
+    {
+     "n": 94,
+     "of": [
+      [
+       "old:94:0",
+       "the round before"
+      ],
+      [
+       "p3/real-g-z5.png",
+       "now"
+      ],
+      [
+       "old:94:1",
+       "the real Earth, the same scale: the Karakoram"
+      ]
+     ],
+     "caption": "1,300 km across."
+    },
+    {
+     "n": 97,
+     "of": [
+      [
+       "old:97:0",
+       "the round before"
+      ],
+      [
+       "p5/real-g2-z2.png",
+       "now"
+      ],
+      [
+       "old:97:1",
+       "the real Earth, the same scale: the Kunlun and Tibet"
+      ]
+     ],
+     "caption": "Planet 5’s greatest system (two lines, size 1,201), 10,400 km across, beside the Kunlun and Tibet. Its cause: a collision 1,000 km long with the planet’s greatest strength (0.92; it asks for 5,200 m, 950 km broad). The round before: northern Tibet from the Kunlun, its north edge a cut. Now: the Himalaya with Tibet behind it across its whole breadth, to the Kunlun’s front, unlifted (5,200 m)."
+    },
+    {
+     "n": 98,
+     "of": [
+      [
+       "old:98:0",
+       "the round before"
+      ],
+      [
+       "p5/real-g2-z3.png",
+       "now"
+      ],
+      [
+       "old:98:1",
+       "the real Earth, the same scale: the Kunlun and northern Tibet"
+      ]
+     ],
+     "caption": "The same, 5,200 km across. A real range front on both long sides now. From afar it is still a block, as the planet’s own land is there."
+    },
+    {
+     "n": 99,
+     "of": [
+      [
+       "old:99:0",
+       "the round before"
+      ],
+      [
+       "p5/real-g2-z4.png",
+       "now"
+      ],
+      [
+       "old:99:1",
+       "the real Earth, the same scale: the Kunlun and northern Tibet"
+      ]
+     ],
+     "caption": "2,600 km across: the front range, the plateau behind it."
+    },
+    {
+     "n": 100,
+     "of": [
+      [
+       "old:100:0",
+       "the round before"
+      ],
+      [
+       "p5/real-g2-z5.png",
+       "now"
+      ],
+      [
+       "old:100:1",
+       "the real Earth, the same scale: the Kunlun and northern Tibet"
+      ]
+     ],
+     "caption": "1,300 km across: the plateau’s own ground, with Tibet’s lakes."
+    },
+    {
+     "n": 104,
+     "of": [
+      [
+       "old:104:0",
+       "the round before"
+      ],
+      [
+       "p5/real-g1-z2.png",
+       "now"
+      ],
+      [
+       "old:104:1",
+       "the real Earth, the same scale: the Hengduan Mountains"
+      ]
+     ],
+     "caption": "Planet 5’s third great system (three lines, size 1,412), 10,400 km across, beside the Hengduan Mountains. One line 1,550 km long takes the Hengduan Mountains (lifted by 1.2) and a stretch of the Kunlun (by 1.24)."
+    },
+    {
+     "n": 105,
+     "of": [
+      [
+       "old:105:0",
+       "the round before"
+      ],
+      [
+       "p5/real-g1-z3.png",
+       "now"
+      ],
+      [
+       "old:105:1",
+       "the real Earth, the same scale: the Tian Shan"
+      ]
+     ],
+     "caption": "The same, 5,200 km across, beside the Tian Shan. The Hengduan’s deeply cut ground in the middle; north of it a lesser range with a long lake. A fault: at the south a smooth white lobe with soft round edges (the Kunlun’s piece of plateau, 15 % of its border a cut). With the bar at three tenths this whole place was one pale block with straight sides; at a quarter it is this."
+    },
+    {
+     "n": 106,
+     "of": [
+      [
+       "old:106:0",
+       "the round before"
+      ],
+      [
+       "p5/real-g1-z4.png",
+       "now"
+      ],
+      [
+       "old:106:1",
+       "the real Earth, the same scale: the Hengduan Mountains"
+      ]
+     ],
+     "caption": "2,600 km across, beside the Hengduan Mountains: real deep valleys above, the smooth lobe below."
+    },
+    {
+     "n": 107,
+     "of": [
+      [
+       "old:107:0",
+       "the round before"
+      ],
+      [
+       "p5/real-g4-z3.png",
+       "now"
+      ]
+     ],
+     "caption": "Planet 5’s fourth great system, 5,200 km across: three long lines of middling strength (0.45 to 0.54; size 1,237). They take two stretches of the Rockies, the Canadian Rockies and the Qinling, each lifted by 1.25 (1.4 before): broad highlands rather than a great range, and lower than the round before. The Earth’s supply of great ranges has run out (as before)."
+    }
+   ]
+  }
+ ],
+ "after": [
+  "\n<h2>The marks: coasts and islands</h2><p>Eight regions of the real Earth rebuilt without their own ground, beside the truth (10 km cells). The mark set beforehand: 90 % for both.</p><table><tr><th></th><th class=\"n\">The truth</th><th class=\"n\">Step 1</th><th class=\"n\">Round 2</th><th class=\"n\">The round before</th><th class=\"n\">Now</th><th class=\"n\">Reached</th></tr><tr><td>Coast length</td><td class=\"n\">122,800 km</td><td class=\"n\">79 %</td><td class=\"n\">77 %</td><td class=\"n\">83 %</td><td class=\"n\"><b>86 %</b></td><td class=\"n\">no (84 to 90 in six runs as the builder grew: the order of choices moves it by three points)</td></tr><tr><td>The coast as read at 80 km (bays, capes)</td><td class=\"n\">65,500 km</td><td class=\"n\"></td><td class=\"n\"></td><td class=\"n\">76 %</td><td class=\"n\"><b>86 %</b></td><td class=\"n\"></td></tr><tr><td>Islands</td><td class=\"n\">188</td><td class=\"n\">78 %</td><td class=\"n\">70 %</td><td class=\"n\">73 %</td><td class=\"n\"><b>118 %</b></td><td class=\"n\">yes, and over: islets of one cell are a third too many (98 against 75)</td></tr><tr><td>Pools by the sea, % of land (1 km)</td><td class=\"n\">0.20</td><td class=\"n\">0.13</td><td class=\"n\">0.75</td><td class=\"n\">0.22</td><td class=\"n\"><b>0.12</b></td><td class=\"n\">yes on average; over the truth in 2 of 8 regions (read at 10 km: in 4 of 8)</td></tr><tr><td>Valleys with no way out, %</td><td class=\"n\">4.9</td><td class=\"n\">5.0</td><td class=\"n\">5.0</td><td class=\"n\">5.6</td><td class=\"n\"><b>7.3</b></td><td class=\"n\">no: worse (the Alps’, the Rockies’ and the Andes’ regions)</td></tr><tr><td>Steepness within a fifth of the truth (middle, steepest tenth), regions of 8</td><td class=\"n\"></td><td class=\"n\">4 and 3</td><td class=\"n\">5 and 2</td><td class=\"n\">2 and 2</td><td class=\"n\"><b>2 and 1</b></td><td class=\"n\">no: the built land is too gentle (middle slope 1.32° against the truth’s 2.17°; the round before 1.85°)</td></tr></table><p>Coast by region, the truth → now (km): the Alps and Italy 28,550 → 24,500; Norway 31,090 → 27,080; the Zagros and the Gulf 11,770 → 11,700; the Philippines 30,300 → 20,880; West Africa 4,140 → 4,370; the Rockies’ coast 7,270 → 6,450; the Amazon’s 3,550 → 4,090; the Andes’ 6,150 → 7,030. Weakest: the Philippines (the great islands come back fewer and rounder) and the fjord coasts.</p><p><b>On whole planets</b> (coast in km and islands to a million km² of land; the Earth 5,007 and 8.7):</p><table><tr><th>Planet</th><th class=\"n\">Its own land</th><th class=\"n\">The round before</th><th class=\"n\">Now</th><th class=\"n\">The land’s share: own, before, now</th></tr><tr><td>11</td><td class=\"n\">4,865 and 3.3</td><td class=\"n\">5,116 and 7.6</td><td class=\"n\"><b>5,402 and 8.4</b></td><td class=\"n\">29.3, 28.5, 29.1 %</td></tr><tr><td>7</td><td class=\"n\">3,658 and 2.5</td><td class=\"n\">4,122 and 6.4</td><td class=\"n\"><b>4,301 and 6.1</b></td><td class=\"n\">30.8, 30.2, 30.8 %</td></tr></table><p>On planet 11 pools by the sea are 0.10 % of the land (the Earth 0.09), valleys with no way out 5.7 % (5.5).</p>\n",
+  "\n<h2>The marks: how much high land</h2><p>Share of the land above 1,000 / 2,000 / 3,000 / 4,000 m, in %. The Earth: <b>20.8 / 6.0 / 3.2 / 2.0</b>. The mark left open: above 2,000 and 3,000 m not a third below the planet’s own land, never above it.</p><table><tr><th>Planet</th><th class=\"n\">Its own land</th><th class=\"n\">Step 1</th><th class=\"n\">Round 2</th><th class=\"n\">The round before</th><th class=\"n\">Now</th><th class=\"n\">Reached</th></tr><tr><td>11</td><td class=\"n\">12.2 / 6.1 / 3.5 / 1.7</td><td class=\"n\">12.5 / 5.3</td><td class=\"n\">13.0 / 3.7 / 1.0 / 0.2</td><td class=\"n\">12.4 / 4.0 / 1.7 / 0.8</td><td class=\"n\"><b>10.9 / 3.1 / 1.1 / 0.3</b></td><td class=\"n\">no: lower than the round before (its cut-out plateaus were its high land)</td></tr><tr><td>7</td><td class=\"n\">9.9 / 3.5 / 1.4 / 0.5</td><td class=\"n\">9.5 / 2.7</td><td class=\"n\">9.7 / 2.0 / 0.5 / 0.0</td><td class=\"n\">8.8 / 1.8 / 0.4 / 0.1</td><td class=\"n\"><b>8.5 / 1.5 / 0.4 / 0.2</b></td><td class=\"n\">no: as the round before</td></tr><tr><td>3</td><td class=\"n\">12.8 / 4.5 / 2.3 / 1.1</td><td class=\"n\"></td><td class=\"n\">10.8 / 2.3 / 0.7 / 0.1</td><td class=\"n\">10.8 / 2.8 / 0.9 / 0.3</td><td class=\"n\"><b>10.9 / 2.5 / 1.0 / 0.5</b></td><td class=\"n\">no: about as the round before</td></tr><tr><td>5</td><td class=\"n\">18.4 / 7.7 / 4.0 / 2.1</td><td class=\"n\"></td><td class=\"n\">15.3 / 3.5 / 0.8 / 0.2</td><td class=\"n\">16.5 / 5.0 / 2.2 / 1.3</td><td class=\"n\"><b>16.0 / 4.3 / 1.7 / 0.9</b></td><td class=\"n\">no: lower than the round before (its cut-out blocks are gone)</td></tr></table><p>Never higher than the planet’s own. <b>The mark is not reached</b>: a real edge all round was bought with high land. <b>How great a range may be slides now</b> (a system of lines from 500 to 1,000 in size: nothing to wholly great): planet 11 three wholly great; planet 7 two nearly great (0.88 and 0.72 of the way: the Himalaya at 5,100 m unlifted, and its massif); planet 3 one and one at 0.12; planet 5 four and one at 0.85. The Earth by the same rule: two (2,700 and 2,100), the third at 300: nothing. Rebuilt from itself, the Earth’s Himalaya line takes three stretches of the Himalaya unlifted (the region above 1,000 / 2,000 m: 54.5 / 41.3 %; the truth 54.6 / 44.5), the Andes’ lines the Andes (35.1 / 22.8; 42.3 / 31.7).</p><table><tr><th>Planet</th><th class=\"n\">Belt of high land above 1,000 / 2,000 m, km: the round before</th><th class=\"n\">Now</th><th class=\"n\">Pieces above 3,000 m (of 60,000 km² or more), the greatest: the round before</th><th class=\"n\">Now</th></tr><tr><td>11</td><td class=\"n\">365 / 287</td><td class=\"n\">305 / 196</td><td class=\"n\">6, 0.46 million km²</td><td class=\"n\">5, 0.40 (at picture 11’s place)</td></tr><tr><td>7</td><td class=\"n\">268 / 162</td><td class=\"n\">305 / 222</td><td class=\"n\">1, 0.21</td><td class=\"n\">1, 0.40</td></tr><tr><td>3</td><td class=\"n\">290 / 232</td><td class=\"n\">329 / 329</td><td class=\"n\">4, 0.37</td><td class=\"n\">3, 0.81 (the Himalaya with Tibet)</td></tr><tr><td>5</td><td class=\"n\">392 / 330</td><td class=\"n\">399 / 283</td><td class=\"n\">6, 1.25</td><td class=\"n\">7, 0.89</td></tr></table><p>(The Earth’s belts: 515 / 499 km.) <b>The form</b> (how far the ground above 1,000 / 2,000 m lies along the plate lines: 1 all along, 0 by chance; the Earth 0.53 / 0.67), the round before → now: planet 11 0.27 / 0.33 → 0.26 / 0.29; planet 7 0.27 / 0.30 → 0.25 / 0.29; planet 3 0.23 / 0.30 → 0.29 / 0.33; planet 5 0.22 / 0.25 → 0.23 / 0.25. <b>The refusals</b> (a range refused because it would show a known outline), the round before → now: planet 11 108 → 33, planet 7 54 → 7, planet 3 46 → 15, planet 5 20 → 8; places on planet 11’s weak coast lines without any range: 9 of 29 → 4. <b>Lift</b>: no range is lifted by more than 1.25 (1.4 before); on planet 11 46 of 62 ranges stand at that cap.</p>\n",
+  "\n<h2>The times</h2><p>On this session’s computer (4 cores, no graphics card); nothing tuned, as agreed. <b>Building takes three to four times as long as the round before</b>: four times as many pieces (the small ones along coasts and joins).</p><table><tr><th>What</th><th class=\"n\">The round before</th><th class=\"n\">Now</th></tr><tr><td>Building a planet’s land from the real Earth, once, in the app</td><td class=\"n\">3 min 2 s to 4 min 33 s</td><td class=\"n\"><b>12 min 51 s to 13 min 59 s</b> (planet 7: 12 min 51 s; planet 5: 12 min 54 s; planet 3: 13 min 46 s; planet 11, High: 13 min 59 s)</td></tr><tr><td>&nbsp;&nbsp;&nbsp;the Earth’s places, ranges and islands described</td><td class=\"n\">10 to 26 s</td><td class=\"n\">12 to 29 s</td></tr><tr><td>&nbsp;&nbsp;&nbsp;the pieces chosen</td><td class=\"n\">some 550 in 2½ to 3½ min</td><td class=\"n\">2,140 to 2,510 in 11 to 13 min</td></tr><tr><td>&nbsp;&nbsp;&nbsp;the relief laid over the whole planet</td><td class=\"n\">9 to 12 s</td><td class=\"n\">21 to 26 s</td></tr><tr><td>A map made by hand</td><td class=\"n\">2 min 6 s at step 1 (152 pieces); not timed since</td><td class=\"n\">4 min (631 pieces)</td></tr><tr><td>A view once the land is built</td><td class=\"n\">a region 30 s, closer 15 to 80 s</td><td class=\"n\">the same</td></tr></table><p>The app says how long is left while it builds (“about 15 min left”), and the building can be stopped.</p>\n",
+  "\n<h2>Every fault I can see</h2><table><tr><th>Fault</th><th>Pictures</th><th>What it needs</th></tr><tr><td><b>1. Less high land.</b> A great range is laid only with real edges now, so the plateaus that were cut-out blocks are gone, and on planet 11 real ranges of 3,000 m stand where its lines ask for 4,100 and 4,600 m. Land above 3,000 m on planet 11: 1.7 → 1.1 % (its own 3.5)</td><td>58, 77, 78, 81; the tables</td><td>whole real highlands laid as the islands are (the Altiplano, Tibet’s parts, the Pamir, each with its own rim), or a rim range laid along a plateau’s open cut</td></tr><tr><td><b>2. Ranges round a basin at 58 and 102.</b> The Altai comes with Mongolia’s lake basin behind it: real ground from one place, but it can read as a ring again</td><td>58, 78, 81; 102, 103</td><td>your eye: is this a ring? If so, a range is chosen also by how open its inside is</td></tr><tr><td><b>3. Straight edges that are left.</b> A straight scarp in the smooth plain on picture 11’s knot; the west side of planet 7’s massif; smooth pale ground with soft round edges where a piece of plateau is eased into its neighbours on planet 5 (one great range there, a stretch of the Himalaya, is still laid with nearly half its border a cut: nothing else fitted); a row of dark blurred hollows on planet 3’s plateau</td><td>8, 11, 58; 95, 96; 69, 105, 106; 92, 93</td><td>small pieces that close a join of high land are built, but few are laid (13 on planet 11, 7 on planet 7): only where the step is 700 m or more and a real place with such a front fits</td></tr><tr><td><b>4. Picture 11’s place is half smooth now</b>: its north half is a high plain (the Altiplano’s ground), its south half the Karakoram’s rugged ground</td><td>11, 8, 80</td><td>the same as 1</td></tr><tr><td><b>5. A cold coast is far too plain.</b> No fjords, no skerries at 61° north. A coast’s kind goes by latitude now for coasts’ pieces and islands, but a real fjord coast comes with its mountains and the planet’s land is low there</td><td>108, 109; 13 to 16</td><td>a cold low coast’s pieces (Finland, Hudson Bay, southern Chile’s channels) sought first along cold coasts; the fjord coast of 15 and 16 lies at 15° south and stays plain, rightly</td></tr><tr><td><b>6. An island sea has few, large, round islands.</b> The planet’s islands are whole real islands now, but small islands are added only where the planet’s own land has them, and it has few</td><td>110, 111; the Philippines’ region in the test (20,900 of 30,300 km of coast)</td><td>small real islands laid with a great island’s piece (its own skerries and neighbours), also where the planet has none</td></tr><tr><td><b>7. Islets of one cell a third too many</b>, also along smooth coasts where the real coast has none (the Persian Gulf, the Andes’ coast)</td><td>53; the table</td><td>a small piece refused where it would leave islets off a smooth shore</td></tr><tr><td><b>8. A real island can come several times on a planet</b> (up to five times on planet 11, eight on planet 3; never nearer than 5,200 km, turned or mirrored): 153 islands of planet 11 come from 80 real ones</td><td>not on the sheet</td><td>a real island once a planet where the supply allows</td></tr></table>\n",
+  "\n<h2>Every fault I can see (the second half)</h2><table><tr><th>Fault</th><th>Pictures</th><th>What it needs</th></tr><tr><td><b>9. The sea floor by a whole island</b> comes with it: paler patches that end at hard edges in the deep sea</td><td>52, 61, 54</td><td>the island’s own sea faded out wider (the open sea is the next step’s)</td></tr><tr><td><b>10. Odd bays and lakes</b>: a bay with square corners in an island and inlets with straight sides; an angular bay; a scatter of too many small lakes; a large island with two lakes and a nearly shut bay</td><td>5; 70, 88; 36; 39</td><td>the planet’s own outline is angular in places (its 20 km cells): a small piece laid on every corner</td></tr><tr><td><b>11. A fjord-cut range in the tropics.</b> A weak coast line at 12° north took the mountains of Scandinavia: the cold counts for coasts and islands, not yet for ranges along lines</td><td>39</td><td>the cold counted there too</td></tr><tr><td><b>12. Weak coasts: better, not good.</b> The refusals fell to a third and 5 more places of 29 have a range; but the coast of 51 to 53 gets the same low hills (800 m where it asks 1,300), and the weakest line still has three bare places</td><td>49 to 55</td><td>nothing on the Earth: its coast ranges of so weak a cause are this low</td></tr><tr><td><b>13. Hills where the planet has a lowland.</b> An old join of the history now gets a low stretch of the Qinling (550 m) where the planet’s own land is flat</td><td>19, 20, 23</td><td>your word: should an old join with nothing left on the planet’s own land get hills at all?</td></tr><tr><td><b>14. Joins on land hardly better.</b> Smooth ground without grain between ranges; a range’s strip showing beside other ground; a coast range that ends in a knob</td><td>34, 59, 60; 59; 61</td><td>neighbours that agree in kind: a piece of a place chosen also by the grain of the pieces beside it</td></tr><tr><td><b>15. Straight shores softened, not mended</b></td><td>38</td><td>the same as 10</td></tr><tr><td><b>16. The land is too gentle close in on the Earth test</b>: the middle slope fell, and valleys with no way out rose in the mountain regions (many small pieces, each eased into its neighbours)</td><td>the table</td><td>a narrower easing where both sides are steep</td></tr><tr><td><b>17. The Earth’s great ranges run out</b>, as before: planet 5’s nearly great line gets the Zagros and the Qinling lifted; many lesser ranges stand at the cap of the lift; a weak line still mixes real ranges along its length (Scandinavia, Sumatra, the Appalachians on one line)</td><td>107, 69</td><td>nothing on the Earth</td></tr><tr><td><b>18. Slow</b>: 13 to 14 minutes a planet</td><td>the times</td><td>speed is a later step’s; most of the time goes to trying small pieces one by one</td></tr></table>\n",
+  "\n<h2>Not built, and what I would do next</h2><p><b>Built this round:</b> no hard bar for “great” (a sliding scale); no range laid with more than a quarter of its border a cut through open high ground where anything else fits; the refusal mended (a known outline is left out of a strip, the range is kept); less lift; one knot where lines meet; whole real islands for a planet’s islands of 600 to 250,000 km²; small pieces (300 km) along coasts where the outline differs and where a cut made a shore; small pieces that close steps between pieces of high land; a coast’s kind by latitude.</p><p><b>Not built:</b> a plateau with real edges (fault 1: this round only stopped laying cut ones); neighbours on land that agree in kind (fault 14); fjord and skerry coasts (5); small islands where the planet has none (6). Not looked into: why the planet’s own outline is angular at 70 and 88.</p><p><b>Tried and not kept</b> (the records: D4062): a lower weight on open borders (the blocks came back); small pieces judged cell by cell (smooth coasts won); a landmark left out of a strip as an outline is (a hole where a mountain stood).</p><p><b>For you to say:</b> whether the Altai’s ranges round their basin at 58 read as a ring (fault 2); whether an old join should get hills where the planet’s land is flat (13); and whether lower, real-edged great ranges are the right trade for now (1).</p><p><b>Next, as I would do it:</b> whole real highlands laid as the islands are, so that plateaus come back with their own rims (faults 1, 3, 4); then cold coasts and island seas (5, 6, 7, 8); then neighbours that agree in kind (14); then the rivers’ drawing and the open sea, as planned.</p>\n"
+ ]
+}

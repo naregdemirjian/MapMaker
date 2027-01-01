@@ -210,6 +210,40 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
   rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
 
+- 1 January 2027: **land from the real Earth, the fourth round: the cut-out plateaus are gone, islands are whole real
+  islands, coasts follow the outline closer; high land is lower, and the coast's mark and the joins on land are not
+  reached** (D4060 to D4065; the land's version 4; land built before and kept stays as it is).
+  - **The sheet for the user's fourth round**: `docs/research/map-studio/land-by-example/pictures/step4c/SHEET.pdf` (109
+    pages; the same places and numbers, the round before beside now, in the order asked; new: 108 to 113, three coasts of
+    planet 11 beside Norway, the Visayas and Morocco at the same scale and about the same latitude, and 114, planet 7
+    large; the marks, the times and every fault seen on its last pages).
+  - **The mountains (part A), built**: how great a range may be slides with its cause (no bar: planet 7 now has the
+    Himalaya near its pole and its massif; the Earth by the same rule still has two). No range is laid with more than a
+    quarter of its border a cut through open high ground where anything else fits: the block of 58 and the wedges of 91
+    and 68 are gone (the Altai with its lake basin, the Rockies, the Himalaya with Tibet across its whole breadth). The
+    refusal is mended (an outline's part is left out of a strip; planet 11: 108 refusals → 33, bare places on its weak
+    coasts 9 → 4 of 29). No lift above 1.25. One knot where lines meet: picture 11's place is kept.
+  - **Its price**: land above 2,000 / 3,000 m on planet 11 4.0 / 1.7 → **3.1 / 1.1 %** (its own 6.1 / 3.5), on planet 5
+    5.0 / 2.2 → 4.3 / 1.7 (7.7 / 4.0); planets 7 and 3 as before. The mark (not a third below the planet's own) is not
+    reached: the Earth has too few high lands with edges all round.
+  - **Coasts and islands (part B), built**: a planet's islands of 600 to 250,000 km² are whole real islands; small
+    pieces (300 km) mend the outline along coasts and along cuts (some 1,600 a planet); a coast's kind goes by
+    latitude. On the Earth's eight regions: coast 83 → **86 %** of the truth (the mark 90: not reached), the coast as
+    read at 80 km 76 → 86 %, islands 73 → **118 %** (reached, and over), pools by the sea under the truth's on average.
+    On planet 11 coast and islands to a million km² of land: 5,116 and 7.6 → **5,402 and 8.4** (the Earth 5,007
+    and 8.7).
+  - **Faults, plainly** (the list with pictures: D4065 and the sheet's last pages): less high land; the Altai's ranges
+    round a basin may read as a ring (58, 102); a cold coast is far too plain, no fjords (108, 109; the fjord coast of 15
+    and 16 is not back: the place lies at 15° south); an island sea has few, large, round islands (110, 111); islets a
+    third too many; a real island comes up to eight times a planet; straight or soft edges left in places (95, 69, 105);
+    Scandinavia's mountains at 12° north (39); the joins on land (smooth ground, strips: 34, 59, 60) and the straight
+    shore of 38 hardly better; close in the land is gentler than the round before on the Earth test.
+  - **The times**: a planet's land is built in 13 to 14 minutes (the round before 3 to 4½): four times as many pieces.
+  - **For the user to say**: whether 58 reads as a ring; whether an old join should get hills where the planet's own
+    land is flat (23); whether lower great ranges with real edges are the right trade for now.
+  - **Next, as the sub-session sees it**: whole real highlands laid as the islands are, so that plateaus come back with
+    their own rims; cold coasts and island seas; neighbours on land that agree in kind; then the rivers' drawing and
+    the open sea (D4059).
 - 1 January 2027: **land from the real Earth, the third round: mountains by the size of their cause: built; the coasts,
   islands and joins not reached** (D4053 to D4058; the land's version 3; land built before and kept stays as it is).
   - **The sheet for the user's third round**: `docs/research/map-studio/land-by-example/pictures/step4b/SHEET.pdf` (the same
@@ -457,6 +491,13 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   marks in some two minutes: run it before and after every change to the builder. `where.mts` says which real place lies under a
   picture. `app.e2e.ts` photographs the app; a plain view is ready in 1 to 50 s, a planet built in 4 minutes. A build of the same
   planet gives the same pieces every time, so a picture taken before a change can be taken again after it.
+- **Land from the real Earth, step 4C's kit** (D4060 to D4065): `kit/step4c/` there (the README's part on it). `coasts.mts` is the
+  coasts' test on the Earth's eight regions (6 minutes; the mark moves by three points from run to run: judge on the five
+  regions with much coast). A rule of the ranges is tried with `../step4a/build.mts` and `NOSMALL=1 NOISLANDS=1` (4 minutes;
+  whole 15). **One range tried less on one line changes every later piece of a planet** (D4063): after the last change
+  build and photograph every planet again; build from a copy of the sources. `make-sheet.py` makes the sheet's list from
+  the round before's (`captions.json`, `after.html`). In a kept project the land from the real Earth is the relief file
+  whose head says `"land"`.
 - **Land from the real Earth, step 4B's kit** (D4053 to D4058): `kit/step4b/` there (the README's part on it). `facts.mts` says
   what a planet's history keeps of each line and the strength it gets; `heights.mts` the land above 1,000 to 4,000 m and the
   great pieces; `build.mts` with `TELL=1` what every place of a line asked for and got. **The round before's builder on the
