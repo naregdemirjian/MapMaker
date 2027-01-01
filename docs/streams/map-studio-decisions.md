@@ -3,6 +3,166 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4058. Land from the real Earth, the third round: every fault seen, what is not built (1 January 2027)
+
+Seen in the app's own pictures (the sheet of D4057) and in the marks.
+
+1. **The broad high land has a real edge on one side only.** Planet 11's greatest range: its north is a real knot (the Hindu
+   Kush and the Karakoram), its south a block of northern Tibet (from the Kunlun) whose other edges are cuts through the
+   plateau: a rounded, smooth slope (58, 77, 78, 81). On planet 3 a white wedge (91, 92); on planet 5 a wedge with three
+   straight sides (68, 101 to 103) and a block with a real front on two sides (97 to 100).
+2. **Weak coasts lost their range.** Planet 11's west coast (49 to 53): the round before a thin chain from end to end, now low
+   hills (Sumatra's and the Great Dividing Range's ground, 500 m × 1.4): by its history this coast is weak (its own crest
+   680 m). Trench and coast come from one real place, but there is hardly a range to go with them. 54, 55: no range at all.
+   Fourteen places on planet 11's weakest lines get nothing: nearly every low range that fits is refused as a known outline
+   (the Appalachians 34 times, the Dinarides 20).
+3. **A line still takes different real ranges along its length** where its conditions change or the supply runs out (the
+   Zagros, then the Sierra Madre Oriental on one line): "separate ranges put close together" can still be seen (planet 7's
+   west; planet 5's fourth system, 107).
+4. **The Earth's great ranges run out.** The third great system of a planet is built of lesser ranges lifted by 1.4 (planet
+   11's third: the Tian Shan; planet 5's fourth: the Rockies, the Qinling, the Atlas). A real range lifted by 1.4 is steeper
+   than any real one of its height. Pieces of one row can be lifted by different factors.
+5. **Smooth ground between ranges** where the planet's own high land shows without grain (59, 60).
+6. **Planet 7 has no great range**, though its own land has one great massif (0.82 million km² above 3,000 m at 15° E 32° N;
+   built 0.21): its lines there are long but of middling strength (system size 856; the bar 1,000).
+7. Steep ground is a little rarer on the whole planets than the round before (slope at 10 km, the steepest tenth: planet 11
+   0.97° → 0.87°, planet 7 0.67° → 0.64°; the Earth 1.12°): fewer lines carry a rugged range.
+8. The Alps rank low by their cause (D4053): no line of a planet asks for "the Alps" as the user may think of them.
+9. **Single oddities**: an island whose hills stand in a ring round a lake (39); a round highland on planet 3's old join
+   (67); planet 11's third great range bends like a hook where its line bends (70); Issyk-Kul, a lake many know, comes
+   along with the Tian Shan (90); the fjord coast of 15 and 16 is a plain coast now (when the ranges change, every
+   choice after them changes).
+
+**Not built.** The coasts, islands and joins of D4049 (smaller pieces along coasts, straight shores, ranges that stop at a
+line, the lagoon in an island, the islands of the Alps' region): the round did not reach them. A real edge all round a
+plateau. A second source for great ranges (the Earth's are too few for a planet with three).
+
+### D4057. Land from the real Earth, the third round: the marks and the times (1 January 2027)
+
+**The sheet**: `docs/research/map-studio/land-by-example/pictures/step4b/SHEET.pdf` (101 pages; `kit/step4b/sheet.json`, `views.json`).
+
+**Land above 1,000 / 2,000 / 3,000 / 4,000 m, % of the land** (`kit/step4b/heights.mts`; Node builds of the four kept planets;
+the round before = its sources on the same planets, by today's tools). The Earth: 20.8 / 6.0 / 3.2 / 2.0.
+
+| planet | its own land | the round before | now |
+|---|---|---|---|
+| 11 | 12.2 / 6.1 / 3.5 / 1.7 | 13.0 / 3.7 / 1.0 / 0.2 | 12.4 / 4.0 / 1.7 / 0.8 |
+| 7 | 9.9 / 3.5 / 1.4 / 0.5 | 9.7 / 2.0 / 0.5 / 0.0 | 8.8 / 1.8 / 0.4 / 0.1 |
+| 3 | 12.8 / 4.5 / 2.3 / 1.1 | 10.8 / 2.3 / 0.7 / 0.1 | 10.8 / 2.8 / 0.9 / 0.3 |
+| 5 | 18.4 / 7.7 / 4.0 / 2.1 | 15.3 / 3.5 / 0.8 / 0.2 | 16.5 / 5.0 / 2.2 / 1.3 |
+
+**The mark (not a third lower than the planet's own) is not reached**: above 2,000 m a third to a half is missing, above
+3,000 m about half; better than the round before on planets 11, 3 and 5, a little worse on planet 7 (no great system). Never
+higher than the planet's own. **A belt's width** above 1,000 / 2,000 m (the Earth 515 / 499 km; `form.mts`): planet 11
+261 / 149 → 365 / 287; 7: 285 / 146 → 275 / 163; 3: 257 / 152 → 297 / 243; 5: 288 / 142 → 386 / 343. **Great ranges**
+(systems that may ask for a great range): planet 11 three, 7 none, 3 one, 5 four; the Earth two. Pieces above 3,000 m of
+60,000 km² or more: 6, 1, 4, 7 (the planets' own 12, 8, 7, 10; the Earth 2): the greatest 0.46, 0.21, 0.39 and 1.25 million
+km² (Tibet: 2.5).
+
+**The form's mark of the round before is not held** (ground above 1,000 / 2,000 m along its lines, 1 along, 0 chance; the same
+lines before and now): planet 11 0.40 / 0.40 → 0.27 / 0.33; 7: 0.31 / 0.35 → 0.28 / 0.29 (D4048's 0.52 / 0.56 could not be
+made again from its sources); 3: 0.30 / 0.36 → 0.27 / 0.32; 5: 0.24 / 0.29 → 0.22 / 0.22. Lines with a range: 34 / 24 →
+19 / 15 %; 43 / 31 → 35 / 23; 22 / 16 → 16 / 12; 49 / 47 → 31 / 31 (the planets' own 17 to 28 %; the Earth 43 / 25). Why: a
+weak line now gets a low range or none (by its cause), and a great line's broad block lies less along its line than a thin chain.
+
+**Step 1's marks** (`../step1/marks.mts lines=`; eight regions of the Earth rebuilt; step 1, the round before, now): coast
+79, 77, **83 %** of the truth; islands 78, 70, **73 %**; pools 0.13, 0.75, **0.22 %** (the truth 0.20); valleys without a
+way out 5.0, 5.0, 5.6 % (4.9); steepness within a fifth of the truth in 4 and 3, 5 and 2, **2 and 2** of 8 regions (worse:
+the Andes' region, the middle 3.1° real, 0.6° built, and the Rockies', 3.2° and 0.9°: with their own ground left out the
+Earth has no second range of their cause, and the lines now take low ones). **Whole planets** (own, the round before, now;
+the Earth): planet 11: land 28.7, 27.9, 28.0 % (29.1); coast 4,865, 5,079, 5,116 km to a million km² of land (5,007); islands
+3.3, 7.7, 7.6 (8.7); valleys with no way out 1.1, 5.5, 5.5 % (5.5); slope at 10 km, the steepest tenth 1.05°, 0.97°, 0.87°
+(1.12°). Planet 7: land 31.0, 30.2, 30.2; coast 3,710, 4,112, 4,122; islands 2.5, 6.4, 6.4; valleys 1.0, 5.2, 4.5; the steepest
+tenth 0.70°, 0.67°, 0.64°. **Nothing on the coasts' and islands' marks is worse**; the steepest ground is a little rarer. Real ground shown twice (`twice.mts`):
+planet 11 64 → 62 % of the land, planet 7 69 → 66 %.
+
+**The times** (4 cores, nothing tuned): a planet's land built in the app in 3 min 2 s (planet 5, alone) to 4 min 33 s (planet
+11 with the tests running beside it): the Earth described 10 to 26 s, some 550 pieces chosen in 150 to 213 s, laid in 9
+to 12 s. The round before: 4 min 48 s to 5 min 50 s. In Node the choice takes 170 s.
+
+### D4056. Land from the real Earth, the third round: tried and not kept (1 January 2027)
+
+- **A line's range as high as it asks** (the height's weight 0.4 → 0.9, the bar on too great a cause dropped): planet 11
+  above 2,000 m 4.1 → 3.9 %, along its lines 0.27 → 0.21; planet 7 1.8 → 1.6 %; the weak coast of 51 and 52 got the same
+  low ground. The Earth has no middling range above a trench that is not a known outline.
+- **The whole cost under one cap** (likeness of cause with the fit): lines whose cause no real range shares were left bare.
+- **A row judged by its full length** though only part could be laid: ranges came as single pieces. Now whole rows only.
+- **A lesser line's own ground as broad as its real range**: blocks broader than long on short lines. Now no broader than asked.
+- **Lifting by at most 1.25**: the great lines stayed further under what they ask. 1.4 kept, with the fault of D4058, 4.
+- **The great belt's reach** (620 km from the line, not 520): kept, but it hardly changed the plateau's cut edge.
+
+### D4055. Land from the real Earth, the third round: the test on the real Earth, both ways (1 January 2027)
+
+**Why.** The rule "the same conditions, the same range" can be proved on the Earth: told its own plate lines, does each line
+take its own range back? (`kit/step4a/earth-test.mts`; `NEAR=0 FAMOUS=1`: from the whole Earth, itself included.)
+
+**Measured.** From itself: the Himalaya's line (great; asks 1.00, 5,100 m, 790 km) takes three stretches of the Himalaya,
+unlifted: its region's land above 1,000 / 2,000 m 56.0 / 44.0 % (the truth 54.6 / 44.5). The Andes' three coast lines take
+the Andes; a fourth line there (a collision in Bird's model) takes the Zagros lifted by 1.4: 34.5 / 24.5 % (42.3 / 31.7).
+With each region's own ground left out (2,600 km), as step 1 tested: the Andes' region 24.3 / 14.3 % (step 1 41.3 / 14.9:
+massifs, not ranges), the Himalaya's 57.6 / 26.7 % (step 1 52.4 / 29.1): the lines take the Zagros, the Rockies, the Sayan,
+the Sierra Madre: **the Earth has one Andes and one Tibet**, so this test cannot be passed by likeness of cause. The form's
+mark over six regions: along the lines 0.39 / 0.45 (step 1 0.30 / 0.08; the truth 0.49 / 0.46); 114 s.
+
+### D4054. Land from the real Earth, version 3: each range by the size of its cause (1 January 2027)
+
+**Why.** D4052 and D4053: a line's strength is known; the builder is to use it, and to keep great ranges few.
+
+**What** (`src/planet/real-land/choose.ts`, `guide.ts`, `causes.ts`, `ranges.ts`, `famous.ts`; `REAL_LAND_VERSION` 3 in
+`src/ui/real-land.ts`; land kept by versions 1 and 2 stays in use as it is; a planet's history is not touched).
+- **Chosen by the cause.** Every place along a line asks for a strength, a crest height and a breadth, read from the planet's
+  own land there. The strongest lines choose first. A real stretch is judged by how alike its cause, its height, its breadth
+  and its bend are; a line keeps one real range along its length where it can (whole rows only; its own range first).
+- **Few great ranges.** Only a great system's lines (D4053) may ask for more than a middling range (strength 0.6, 3,300 m,
+  650 km). A real stretch of far greater cause or height than asked is never laid. Nothing is asked or lifted above
+  5,200 m; a stretch is lowered or lifted to its line's height by 0.8 to 1.4.
+- **Broad high land by its cause.** A great line's belt is laid whole, to 620 km from the line; within 900 km of a great
+  line the planet's own high land is not pressed under the roof of 1,500 m. Other lines' ground is no broader than they ask.
+- **Known places turned round.** Only outlines known from afar and single landmarks stay out; a range's inside is free (the
+  Alps, the Himalaya with the Ganges plain, western Tibet, the Tarim basin; Luzon, Mindanao, California's valley and Lake
+  Titicaca pass turned round or mirrored). Eight real ranges more in the list (the Alps, the Carpathians, the Dinarides and
+  the Pindus, the Elburz, the Alaska Range, the Saint Elias Mountains, the Hengduan Mountains, the Pyrenees). No stretch
+  twice on a planet; a second line of the same kind takes other stretches.
+- **Trench, coast and range from one real place**: a range above a trench is laid by its own real shore.
+- **One knot where lines meet**: a place within reach of a stronger line's range is taken already; the ring of picture 58 is gone.
+
+**Seen in the app** (1,916 × 1,118, the plain terrain view; the sheet of D4057; the faults: D4058). Planet 11 from afar: three great massifs,
+white on their peaks, and fewer, lower ranges elsewhere. The place of the user's picture 11 is a colossal knot of real
+ground (the Hindu Kush and the Karakoram, lifted by 1.17). Which cause chose each great range: D4057's sheet names them.
+
+### D4053. Land from the real Earth, the third round: a plate line's strength, measured first (1 January 2027)
+
+**Why.** The user's second review (D4052): ranges too thin and low, the really high land lost; the same conditions are to give
+the same range; and not massive ranges everywhere. First: what does a planet's history keep that says how great a range a
+line makes?
+
+**Measured** (`kit/step4b/facts.mts` on four kept planets; `earth-rank.mts` on the Earth). A history is 21 pictures 25 Myr
+apart (per cell: height, plate, kind of crust; of today also the crust's age and thickness, the boundary and its rate).
+**It does not keep** how long a line has gone on, what met what, or how much crust went under: so a line's past is read from
+what it has built. A line's facts: its kind, its closing rate, the land on each side, and across it the planet's own crest
+and the breadth of its high ground. The strength made of them goes with the planet's own highest land (0.83 on planet 11,
+0.71 on 7, 0.78 on 3): the strongest lines all lie at the white land of the planet's own picture. The Earth by the same
+rule (Bird's lines, the real ground): the Himalaya 0.99, the Karakoram 0.74, the Kunlun 0.69, the Andes 0.52 (0.78 at
+most), the Tian Shan 0.52, the Zagros 0.44, the Caucasus 0.30, **the Alps 0.15** (at 50 km they stand 1,400 m and close at
+3 mm a year), old ranges 0. Bird's model has no line through the Alps, the Caucasus, the Tian Shan or the Pyrenees: their
+rates are set in the list (`REAL_RATES`).
+
+**What.** `strengthOf` (`src/planet/real-land/ranges.ts`): 0.65 × what the line has built (its crest, 700 to 4,700 m, and the
+breadth of its high ground, to 700 km) + 0.35 × today (closing rate, land on both sides); an old join has no today. Every
+real range gets its strength by the same rule from the real ground (`strengthsOf`). **Great systems** (`causes.ts`): lines
+of strength 0.42 or more within 900 km of each other are one system; its size is the sum of strength² × km; a system of
+1,000 or more is great (the Earth: the Himalaya's 2,700, the Andes' 2,100, then the Zagros 300). Planet 11 has three,
+planet 7 none, planet 3 one, planet 5 four; the Earth two.
+
+**The marks, set from the Earth before building** (`kit/step4b/heights.mts`): land above 1,000 / 2,000 / 3,000 / 4,000 m
+20.8 / 6.0 / 3.2 / 2.0 %, not a third lower than the planet's own and not higher; belts 515 / 499 km broad; two pieces above
+3,000 m of 60,000 km² or more.
+
+**Not kept.** Lines joined within 450 km (a highland's lines lie farther apart: no system was great). The size as strength ×
+km, before the square (a range's height times its breadth). The bar at 1,400: one great system a planet, half the Earth's; planet 5 (four
+systems of 1,000 to 1,400) kept 4.2 / 1.5 / 0.5 % above 2,000 / 3,000 / 4,000 m where its own land has 7.7 / 4.0 / 2.1
+(now 5.0 / 2.2 / 1.3).
+
 ### D4052. Land from the real Earth: the round of the ranges judged, the user's second review, the third round (1 January 2027)
 
 **The main session's eye on step 4A's sheet**: close up the ranges are a real gain (49 to 53: a thin chain along a coast,

@@ -224,9 +224,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   - **What it shows**: the place of the user's picture 11 is a colossal knot of real ground (the Hindu Kush and the
     Karakoram), white on its peaks; from afar planet 11 has three great massifs and fewer, lower ranges elsewhere; belts
     above 2,000 m are twice as broad as the round before (149 → 287 km; the Earth 499); land above 3,000 m 1.0 → 1.7 % on
-    planet 11 (its own 3.5; the Earth 3.2). A planet's land is built in 3 min 30 s (the round before 4 min 50 s).
+    planet 11 (its own 3.5; the Earth 3.2). A planet's land is built in 3 to 4½ minutes (the round before 4 min 50 s).
   - **Faults, plainly**: (1) a great range's plateau has a real edge on one side only: its other sides are cuts, a rounded
-    smooth block (58, 77, 78, 81); (2) weak coasts lost their range (49 to 55): by their history they are weak, but the
+    smooth block or wedge (58, 68, 77, 78, 81, 91, 101 to 103); (2) weak coasts lost their range (49 to 55): by their history they are weak, but the
     user asked for trench and range as one thing there; (3) the marks on high land are still a third to a half under the
     planets' own, and the form's mark along the lines fell (planet 11: 0.40 → 0.27 above 1,000 m); (4) a line still takes
     different real ranges along its length where the supply runs out: the Earth has too few great ranges for a planet with
