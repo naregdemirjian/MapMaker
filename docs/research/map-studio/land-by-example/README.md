@@ -12,7 +12,7 @@ ranges, is built too** (D4045 to D4051; `STEP4A.md` was its brief; the sheet: `p
 mountains' last faults, then coasts and islands, is built** (1 January 2027, D4060 to D4065; `STEP4C.md` was its brief; the
 sheet: `pictures/step4c/SHEET.pdf`; its kit `kit/step4c/`, below). Of step 4 the coast's mark, the joins on land and a
 plateau's real edge are open (D4065); steps 2, 3 and 5 to 8 are not built. **The fifth round** (1 January 2027, D4067 on;
-`STEP5A.md` was its brief; the sheet: `pictures/step5a/SHEET.html`; its kit `kit/step5a/`, below), **built**: how rivers are
+`STEP5A.md` was its brief; the sheet: `pictures/step5a/SHEET.pdf`, 139 pages, and `SHEET.html`; its kit `kit/step5a/`, below), **built**: how rivers are
 drawn (D4067), a planet's high lands from whole real high lands (D4068; the marks on height not reached), the open
 sea's floor from real sea floor (D4069; hot spots' chains not built). The land's version is 5.
 
@@ -206,7 +206,13 @@ step 4A.
 | `place.mts <heights.i16> <out.png> <lon> <lat> <zoom> [range-lines.json] [w h]` | A Node picture of a place with the planet's range lines (not the app's picture: for a first look only) | seconds |
 | `../step4a/build.mts` with `ONLY=lon,lat,km` (`NOHIGH=1`, `NOBACKS=1`, `NOSEA=1`) | A build of one region alone (15 to 25 s): to try a rule of the high lands or the sea; the switches leave a part of this round out | seconds |
 | `sea.mts <name>=<heights.i16> …` (`EARTH=1`) | What the deep sea is made of: shares by depth, trenches, what stands above its surroundings, the small relief, the smooth share: the Earth's marks and a planet's | seconds |
-| `sheet.json` with `../step4c/sheet.py` and `../pdf.mjs` | The sheet (`python3 -I kit/step4c/sheet.py kit/step5a/sheet.json <the app's pictures> pictures/step5a pictures/step5a/SHEET.html pictures/step4c kit/step4c/sheet.json`) | seconds |
+| `views.json` | The places photographed: for each planet and for the Earth's sea, the app test's `VIEWS` (name, longitude, latitude, zoom) | |
+| `make-sheet.py` with `captions.json` and `plan.json` | Makes `sheet.json`: part A as it stands; for parts B and C and the rest the round before's "now" panel becomes "the round before" beside the new picture; the words by picture number, the parts and the closing tables from `plan.json` | seconds |
+| `sheet.json` with `../step4c/sheet.py` and `../pdf.mjs` | The sheet (`python3 -I kit/step4c/sheet.py kit/step5a/sheet.json <the app's pictures> pictures/step5a pictures/step5a/SHEET.html pictures/step4c kit/step4c/sheet.json`) ; then `node kit/pdf.mjs pictures/step5a/SHEET.html pictures/step5a/SHEET.pdf` (it says which pages overflow) | half a minute |
+
+**The app's pictures of this round** were taken with the Earth's fine ground on (`TILES=<folder> MAPMAKER_TILES_ONLINE=1
+NODE_USE_ENV_PROXY=1`): without it a planet's close views come out blurred. One run builds a planet's land, photographs
+its views and keeps the land in the project at its end (`SAVE=1`).
 
 **Before and after of a change to drawing alone**: the same kept project photographed by two builds of the app (a copy
 of the sources as they were, with its own `dist`, and today's), each on its own `PORT`; the Earth map's pictures

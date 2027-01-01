@@ -1,0 +1,229 @@
+{
+ "lead": "<p>The app’s own pictures, 1,916 × 1,118, the plain terrain view. Three parts: <b>A</b> how rivers are drawn (pictures 201 to 222), <b>B</b> high land back with real edges, <b>C</b> the open sea; then the rest of the places of the round before’s sheet under their old numbers. In parts B and C “the round before” is cut from the round before’s sheet; “now” is the land of this round (the builder’s version 5) in the app.</p>",
+ "parts": [
+  {
+   "title": "Part B. High land back with real edges",
+   "text": "Behind a range the range’s own real land now goes on over the planet’s high land; closed real high lands (the Andes’ high middle, Ethiopia, Iran) where they fit; never a plateau cut out of open high ground. The marks on height are not reached: the table is at the end.",
+   "pictures": [
+    11,
+    8,
+    58,
+    78,
+    81,
+    68,
+    69,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    114,
+    97,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    2,
+    46,
+    48,
+    31
+   ]
+  },
+  {
+   "title": "Part C. The open sea",
+   "text": "Far from land the sea floor is now laid from real sea floor: real trenches along the planet’s trenches, real ridges along its ridges, real deep floor between, at the planet’s own depths. No new land comes of it; coasts and shelves are as they were. Not built: hot spots’ chains.",
+   "pictures": [
+    42,
+    {
+     "n": 223,
+     "of": [
+      [
+       "p11/real-s-x8-z3.png",
+       "planet 11, 15° north"
+      ],
+      [
+       "earth/earth-sea-trench-z3.png",
+       "the real Earth, the same scale: the Pacific east of Tonga, 21° south"
+      ]
+     ]
+    },
+    {
+     "n": 73,
+     "of": [
+      [
+       "p11/real-world.png",
+       "planet 11 whole, now"
+      ]
+     ]
+    },
+    {
+     "n": 74,
+     "of": [
+      [
+       "p7/real-world.png",
+       "planet 7 whole, now"
+      ]
+     ]
+    },
+    {
+     "n": 75,
+     "of": [
+      [
+       "p3/real-world.png",
+       "planet 3 whole, now"
+      ]
+     ]
+    },
+    {
+     "n": 76,
+     "of": [
+      [
+       "p5/real-world.png",
+       "planet 5 whole, now"
+      ]
+     ]
+    },
+    {
+     "n": 224,
+     "of": [
+      [
+       "earth/earth-sea-world.png",
+       "the real Earth whole"
+      ]
+     ]
+    },
+    5,
+    4,
+    {
+     "n": 225,
+     "of": [
+      [
+       "p11/real-w3.png",
+       "planet 11, the east"
+      ],
+      [
+       "earth/earth-sea-w1.png",
+       "the real Earth, the same scale: the eastern Pacific"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.35
+     ]
+    },
+    {
+     "n": 226,
+     "of": [
+      [
+       "p11/real-s-ridge-z3.png",
+       "planet 11: a ridge, 1° south"
+      ],
+      [
+       "earth/earth-sea-ridge-z3.png",
+       "the real Earth, the same scale: the Central Indian Ridge, 10° south"
+      ]
+     ],
+     "at": [
+      0.5,
+      0.62
+     ]
+    },
+    {
+     "n": 227,
+     "of": [
+      [
+       "p11/real-s-ridge-z4.png",
+       "planet 11: the same ridge"
+      ],
+      [
+       "earth/earth-sea-ridge-z4.png",
+       "the real Earth, the same scale: the Central Indian Ridge"
+      ]
+     ]
+    },
+    {
+     "n": 228,
+     "of": [
+      [
+       "p11/real-s-trench-z3.png",
+       "planet 11: a trench at sea, 21° south"
+      ],
+      [
+       "earth/earth-sea-mariana-z3.png",
+       "the real Earth, the same scale: the Mariana Trench, 16° north"
+      ]
+     ]
+    },
+    {
+     "n": 229,
+     "of": [
+      [
+       "p11/real-s-trench-z4.png",
+       "planet 11: the same trench"
+      ],
+      [
+       "earth/earth-sea-mariana-z4.png",
+       "the real Earth, the same scale: the Mariana Trench"
+      ]
+     ]
+    },
+    {
+     "n": 230,
+     "of": [
+      [
+       "p11/real-s-plain-z4.png",
+       "planet 11: open floor, 50° south"
+      ],
+      [
+       "earth/earth-sea-plain-z4.png",
+       "the real Earth, the same scale: the South Pacific, 45° south"
+      ]
+     ]
+    },
+    52,
+    {
+     "n": 231,
+     "of": [
+      [
+       "p11/real-r1-z4.png",
+       "planet 11: a trench by a coast, 8° north"
+      ],
+      [
+       "earth/earth-sea-coast-z4.png",
+       "the real Earth, the same scale: the trench off Peru and Chile, 20° south"
+      ]
+     ],
+     "at": [
+      0.3,
+      0.4
+     ]
+    },
+    61,
+    55,
+    {
+     "n": 232,
+     "of": [
+      [
+       "earth/earth-sea-chain-z4.png",
+       "the real Earth: Hawaii’s chain, 21° north"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "rest": {
+  "title": "The rest of the places, the round before beside now",
+  "text": ""
+ },
+ "after": [
+  "<h2>The marks: how much high land (part B)</h2><p>Share of the land above 1,000 / 2,000 / 3,000 / 4,000 m, in %, and the great ranges. The Earth: <b>20.8 / 6.0 / 3.2 / 2.0</b>, 2 great ranges. The mark: above 2,000 and 3,000 m not a third below the planet’s own land, never above it. Builds without small pieces and islands, as every round.</p><table><tr><th>Planet</th><th class=\"n\">Its own land</th><th class=\"n\">The round before</th><th class=\"n\">Now</th><th class=\"n\">The mark (2,000 / 3,000 m)</th><th class=\"n\">Reached</th><th class=\"n\">Great ranges: own, before, now</th></tr><tr><td>11</td><td class=\"n\">12.2 / 6.1 / 3.5 / 1.7</td><td class=\"n\">11.0 / 3.2 / 1.1 / 0.4</td><td class=\"n\"><b>11.6 / 3.4 / 1.2 / 0.6</b></td><td class=\"n\">4.1 / 2.3</td><td class=\"n\">no: far</td><td class=\"n\">12, 5, 5</td></tr><tr><td>5</td><td class=\"n\">18.4 / 7.7 / 4.0 / 2.1</td><td class=\"n\">15.8 / 4.1 / 1.7 / 0.9</td><td class=\"n\"><b>15.7 / 4.8 / 2.2 / 1.2</b></td><td class=\"n\">5.1 / 2.7</td><td class=\"n\">no: near</td><td class=\"n\">10, 7, 7</td></tr><tr><td>3</td><td class=\"n\">12.7 / 4.5 / 2.3 / 1.1</td><td class=\"n\">11.0 / 2.6 / 1.0 / 0.5</td><td class=\"n\"><b>11.2 / 2.9 / 1.1 / 0.7</b></td><td class=\"n\">3.0 / 1.5</td><td class=\"n\">no: near at 2,000 m</td><td class=\"n\">7, 3, 3</td></tr><tr><td>7</td><td class=\"n\">9.9 / 3.5 / 1.4 / 0.5</td><td class=\"n\">8.8 / 1.7 / 0.4 / 0.2</td><td class=\"n\"><b>9.0 / 2.2 / 0.8 / 0.4</b></td><td class=\"n\">2.3 / 0.9</td><td class=\"n\">no: near</td><td class=\"n\">8, 1, 1</td></tr></table><p><b>The marks on height are not reached, and cannot be with real ground alone.</b> A planet has as much high land as the whole Earth, in a dozen roundish lumps; the Earth’s lies in two (Tibet with its neighbours, and the Andes’ high middle), and almost none of it is closed all round at a lump’s size. The only way to more is the cut-out plateau, which you refused. The other marks: the named place (picture 11) is a knot of real high mountains with no smooth half: reached. No plateau edge that is a cut: reached for the plateaus, but straight edges are left in two places where two pieces of one real land meet (58, 68) and smooth pale lobes stay in four places (58, 69, 95, 104 to 106). Great ranges still few: as the round before. Planet 7’s massif (114): kept.</p>",
+  "<h2>The marks: the open sea (part C)</h2><p>The sea farther than 300 km from any land. Small relief: the middle of the height’s spread within 60 km. Smooth: under 40 m of it. Measured on cells of 20 km, 66° south to north.</p><table><tr><th></th><th class=\"n\">The Earth</th><th class=\"n\">Planet 11, its own</th><th class=\"n\">Planet 11, now</th><th class=\"n\">Planet 7, its own</th><th class=\"n\">Planet 7, now</th></tr><tr><td>Middle depth</td><td class=\"n\">4,428 m</td><td class=\"n\">4,605 m</td><td class=\"n\">4,395 m</td><td class=\"n\">4,583 m</td><td class=\"n\">4,420 m</td></tr><tr><td>Shallower than 3,500 m / 3,500 to 4,500 / 4,500 to 6,000 / deeper</td><td class=\"n\">17.9 / 34.5 / 46.7 / 1.0 %</td><td class=\"n\">10.5 / 37.2 / 51.8 / 0.5</td><td class=\"n\"><b>18.0 / 38.1 / 43.2 / 0.7</b></td><td class=\"n\">11.2 / 34.7 / 53.9 / 0.2</td><td class=\"n\"><b>18.5 / 35.8 / 45.2 / 0.6</b></td></tr><tr><td>Trench floor (1,200 m below the floor round it)</td><td class=\"n\">0.7 %</td><td class=\"n\">0.8 %</td><td class=\"n\">0.9 %</td><td class=\"n\">0.6 %</td><td class=\"n\">0.9 %</td></tr><tr><td>Standing 1,000 m above the floor round it (seamounts, ridges)</td><td class=\"n\">3.4 %</td><td class=\"n\">1.6 %</td><td class=\"n\"><b>2.8 %</b></td><td class=\"n\">1.8 %</td><td class=\"n\"><b>3.0 %</b></td></tr><tr><td>Small relief, the middle (nine tenths under)</td><td class=\"n\">82 m (359)</td><td class=\"n\">10 m (62)</td><td class=\"n\"><b>79 m (342)</b></td><td class=\"n\">9 m (67)</td><td class=\"n\"><b>81 m (354)</b></td></tr><tr><td>Smooth floor</td><td class=\"n\">29.8 %</td><td class=\"n\">83.6 %</td><td class=\"n\"><b>29.7 %</b></td><td class=\"n\">83.3 %</td><td class=\"n\"><b>29.5 %</b></td></tr></table><p>By the numbers the deep sea is the Earth’s now. By the eye (pictures 42, 223, 225 to 231): the floor, the trenches and the seamounts read as real; the ridges are too faint and do not read as lines; the floor’s grain changes from piece to piece; a planet has more and shorter trenches at sea than the Earth (its history, not this round’s work).</p>",
+  "<h2>The times</h2><p>On this session’s computer (4 cores, no graphics card); nothing tuned, as agreed.</p><table><tr><th>What</th><th class=\"n\">The round before</th><th class=\"n\">Now</th></tr><tr><td>Building a planet’s land once, in the app</td><td class=\"n\">12 min 51 s to 13 min 59 s, one planet at a time</td><td class=\"n\"><b>17 min 9 s to 20 min 48 s, four planets building at once</b> (planet 7: 17 min 9 s; planet 3: 20 min 0 s; planet 5: 20 min 12 s; planet 11: 20 min 48 s). One planet alone was not timed with the sea; earlier in this round, before the sea was added, one alone took 15 min 30 s to 16 min 45 s, and four at once some 18 min each.</td></tr><tr><td>The same outside the app, without small pieces and islands</td><td class=\"n\">4 min 15 s to 4 min 56 s</td><td class=\"n\">5 min 17 s to 7 min 18 s (some 1,000 pieces where 600 were: the sea’s are new)</td></tr><tr><td>Drawing a view of the built land</td><td class=\"n\">1 to 50 s</td><td class=\"n\">the same</td></tr></table>",
+  "<h2>Every fault I can see</h2><ol><li><b>The marks on height are not reached</b> (above): planet 11 has a third of its own land above 3,000 m.</li><li><b>Straight edges where two pieces of one real high land meet</b>: the west edge of planet 11’s knot, 500 km north to south (58, 72, 79); the east side of a basin on planet 5 (68).</li><li><b>Smooth pale lobes without grain</b> where real ground is lifted or fades: planet 11’s knot at its south-east (58), planet 5 (69; 104 to 106, as the round before), planet 7’s massif at its west end (95, 96); soft dark spots on planet 3’s plateau (93) and planet 5’s (99).</li><li><b>Ridges at sea are too faint</b> and do not read as lines (226, 227, 73): only the fine relief is the real ridge’s, the swell is the planet’s own and low. A fast ridge can get a slow ridge’s floor and the other way round.</li><li><b>The sea floor’s grain changes from piece to piece</b> (4: a patch of strong north–south grain 900 km across; 225: fracture lines in several directions; 38: a straight step 400 km long; 34 on land: a striped patch).</li><li><b>A real trench is offset a little where two stretches meet</b> (228); the same real trenches and ridges are used several times on one planet (six trenches, six ridges to choose from).</li><li><b>No trench reads along a coast where the sea is shallower than 1,500 m</b> (231): the real floor is laid only in the deep sea; coasts, shelves and the sea near land are the round before’s.</li><li><b>Scatters of small lakes in warm lowlands</b> (56, 88, 63, 64, 19, 32): the Canadian Shield’s lake country laid near a planet’s equator. In more places than the round before. The choice of plain ground does not look at the climate: for the round after.</li><li><b>Another draw, other ground</b>: because high lands and the sea are chosen before and after the plain ground, many plain places got other real ground than the round before (13, 14, 34, 36, 38, 40, 108). One place lost a white coast range by it (38). A planet kept with the round before’s land does not change; only a land built anew does.</li><li><b>Trenches at sea are many and short</b> on every planet (73 to 76): the planet’s history, now with real shapes, so they show more.</li><li>As the round before, not this round’s work: cold coasts far too plain (14 to 16, 108, 109); planet 5’s greatest system a block from afar (97); joins on land; the coast’s marks.</li></ol>",
+  "<h2>Not built</h2><ul><li><b>Hot spots’ chains</b> (232): the planet’s history keeps no hot spots’ places; seamounts come only with the real floor.</li><li><b>More high land</b> than real closed high lands give (the marks above).</li><li><b>Trenches by coasts</b> in shallow sea, and any change to shelves and coasts.</li></ul>"
+ ]
+}

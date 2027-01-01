@@ -12,10 +12,10 @@ as strokes and rings, chains as rows of dots, all on a blank floor.
 
 | | the Earth | planet 11, its own | planet 11, now | planet 7, its own | planet 7, now |
 |---|---|---|---|---|---|
-| Shallower than 3,500 m / to 4,500 / to 6,000 / deeper (%) | 18 / 35 / 47 / 1.0 | 11 / 37 / 52 / 0.5 | 18 / 38 / 44 / 0.7 | 11 / 35 / 54 / 0.2 | 18 / 36 / 46 / 0.7 |
-| Trenches (floor 1,200 m below the floor round it): % and km a million km² | 0.7, 83 | 0.8, 105 | 1.0, 120 | 0.6, 73 | 0.9, 110 |
-| Stands 1,000 m above the floor round it (%) | 3.4 | 1.6 | 2.8 | 1.8 | 2.9 |
-| Small relief at 60 km: the middle; nine tenths under (m) | 82; 359 | 10; 62 | 80; 336 | 9; 67 | 81; 348 |
+| Shallower than 3,500 m / to 4,500 / to 6,000 / deeper (%) | 18 / 35 / 47 / 1.0 | 11 / 37 / 52 / 0.5 | 18 / 38 / 43 / 0.7 | 11 / 35 / 54 / 0.2 | 19 / 36 / 45 / 0.6 |
+| Trenches (floor 1,200 m below the floor round it): % and km a million km² | 0.7, 83 | 0.8, 105 | 0.9, 117 | 0.6, 73 | 0.9, 113 |
+| Stands 1,000 m above the floor round it (%) | 3.4 | 1.6 | 2.8 | 1.8 | 3.0 |
+| Small relief at 60 km: the middle; nine tenths under (m) | 82; 359 | 10; 62 | 79; 342 | 9; 67 | 81; 354 |
 | Smooth floor, under 40 m (%) | 30 | 84 | 30 | 83 | 30 |
 
 So a planet's own deep sea was right in the large (as deep as the Earth's, with as much trench) and wrong in the small:
@@ -40,36 +40,36 @@ the outer part of the shore zone where it shows least. Land kept by versions 1 t
 **Checked.** Unit tests (`test/real-land-seafloor.test.ts`: the stretches in the open sea, a real line laid the right
 way round and the right side, no land from a sunk piece, the recipe keeps the mark). The land is the same to the last
 figure with and without the sea (the marks on height: the same). Time in Node without small pieces and islands: 296 s
-before, some 460 s now (600 pieces, then 981; planet 7: 255 s, then some 390). In the app, four planets building at
-once: some 1,100 s each with the high lands alone, 1,300 to 1,460 s with the sea (one alone, the round before: 930 to
-1,000 s).
+before, 310 to 440 s now (600 pieces, then 1,007; planet 7: 255 s, then 320 to 390). In the app, four planets building
+at once: some 1,100 s each with the high lands alone, 1,030 to 1,250 s with the sea in the last build (planet 7 17 min
+9 s, planet 3 20 min 0 s, planet 5 20 min 12 s, planet 11 20 min 48 s; one planet alone before the sea was added: 930
+to 1,000 s; the round before's record: 12 min 51 s to 13 min 59 s). A planet alone was not timed with the sea.
 
-**Seen in the app and mended** (picture 42's place and the long trench of planet 11, four builds): (1) a trench's stub
-of 350 km was a short gash with a pale square bank (a real arc cut at both ends: a stroke again): no real trench for a
-stretch under 700 km (the floor there is laid as the open floor round it; 5 of planet 11's 13 stretches); (2) a slow
-ridge's rough floor, a deep fracture in it, ended at its belt's straight edge: a line's piece first takes 160 km more
-round its belt, and the floor laid after it fades into the belt's outer part too (before: only on its own side, half
-a step at the edge); (3) a broad real bank by the Aleutian Trench (the arc's platform) lay as a flat pale wedge 250 km
-wide, cut straight where the piece ended: of the real lines that suit, and of a few stretches of each by lot, the one
-with the least real ground above 400 m under the sea in its belt is taken; (4) the straight edge of (2) was still
-there: a Node build made as the app makes it (with islands and small pieces: only then the same pieces) showed it to be
-the piece's own rim, where its ground ends within 80 km: one piece carried 1,200 km of a ridge. So a piece carries at
-most 800 km of a line, and its belt with the room round it ends well inside its reach.
+**Seen in the app and mended** (picture 42's place and planet 11's long trench, four builds): (1) a trench's stub of
+350 km was a short gash with a pale square bank: no real trench under 700 km (5 of planet 11's 13 stretches); (2) a
+ridge's rough floor ended at its belt's straight edge: a line's piece takes 160 km more round its belt, and floor laid
+later fades into the belt's outer part; (3) a broad real bank by the Aleutian Trench lay as a flat pale wedge: of the
+real stretches that suit, the one with the least ground above 400 m under the sea is taken; (4) the edge of (2) was
+the piece's own rim (a Node build made as the app makes it, with islands and small pieces, showed it): a piece carries
+at most 800 km of a line.
+
+**The final pictures** (the sheet's part C, `pictures/step5a/`; the app, 1,916 x 1,118, the Earth's fine ground on).
+Picture 42: real floor, no stroke or ring. A trench at sea (228, 229) and open floor (230) read as the real thing
+beside the Mariana Trench and the South Pacific. Faults seen: ridges are too faint and read as no line (226, 227); a
+patch of strong grain 900 km across stops where its piece ends (4), a straight step 400 km long between two pieces
+(38); a real trench a little offset where two stretches meet (228); no trench along a coast in sea shallower than
+1,500 m (231).
 
 **Tried and not kept.** A piece every 600 km along a line: a real trench's run was offset at each join (two pieces
 for 800 km). One piece to 1,200 km: see (4). Trenches by great lands in the list (the Philippine, Java, Kuril, Puerto Rico Trench): before
 pieces were sunk, the Philippine Trench laid an island the size of Samar into planet 11's open sea; sunk, such a land
 would be a huge bank: left out of the list.
 
-**Not built, known faults.** Hot spots' chains from real seamount chains (the builder is not told the planet's hot
-spots; the planet's own rows of dots are gone with its floor, real seamounts come only by chance with the real floor).
-A planet has more and shorter trenches in the open sea than the Earth (the history's own, CLAUDE.md's open list): from
-afar they read as scattered short gashes where the Earth has a few long arcs by its lands. A planet's ridges do not
-read from afar as the Earth's long pale swells: the swell is the planet's own depth, which is not a ridge's. From afar
-the floor's grain changes its run from piece to piece. A real trench is used several times on one planet (six real
-ones for 8 to 12 stretches), a real ridge too (six for some 45), and where the ridges as fast were used near by a fast
-ridge gets a slow one's rough floor. A real ridge is laid on the planet's line piece by piece: where the planet's line
-bends otherwise than the real one, the ridge's axis is offset at a join.
+**Not built, known faults.** Hot spots' chains (the builder is not told the planet's hot spots; seamounts come only
+with the real floor). A planet has more and shorter trenches at sea than the Earth (its history, CLAUDE.md's open
+list): from afar scattered short gashes. Its ridges are no long pale swells: the swell is the planet's own depth. Six
+real trenches serve 8 to 12 stretches and six real ridges some 45, so they repeat, and a fast ridge can get a slow
+one's rough floor; where the planet's line bends otherwise than the real one, a ridge's axis is offset at a join.
 
 ### D4068. The fifth round, part B: a planet's high lands from whole real high lands (1 January 2027)
 
@@ -107,6 +107,16 @@ is not taken**: it would be a plateau cut out of open high ground.
 real ground alone: a planet has as much high land as the whole Earth in a dozen lumps, the Earth's lies in two, no real
 place is shown twice within 5,200 km, and the only way to more is the cut-out the user refused. The named place is a
 knot of real high mountains with no smooth half (seen in the app). Great ranges are as few as the round before.
+
+**The final pictures** (the sheet's part B, `pictures/step5a/`). Picture 11: rugged all over, deep real valleys at
+330 and 80 km (9, 10). Gone: planet 3's row of pits (91 to 93), planet 5's cut corner (97, 98) and smooth west half
+(102), planet 7's straight west edge (96). Faults seen: a straight edge where two pieces of one real land meet (planet
+11's knot, 500 km along its west side: 58, 72, 79; planet 5: 68); smooth pale lobes where real ground is lifted or
+fades (58, 69, 95, 96; 104 to 106 as the round before). Because the high lands and the sea are chosen before and
+after it, much plain ground is another draw than the round before (13, 14, 34, 36, 38, 40, 108): one place lost a
+white coast range by it (38: New Guinea's highlands before, central Mexico's upland now; not a range line). Scatters
+of small lakes in warm lowlands (56, 63, 64, 88: the Canadian Shield's lake country near a planet's equator) show in
+more places: the choice of plain ground does not look at the climate (for the round after).
 
 **Tried and not kept.** High lands laid before the ranges by the outline alone: low plateaus of the right outline
 (Angola, South Africa lifted a quarter) for lumps 3,700 m high. The same with the height weighed: central Tibet lowered
