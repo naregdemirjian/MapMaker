@@ -283,6 +283,8 @@ const GREAT_BEHIND_KM = 900;
  */
 /** (D4069) The open sea: the land's own shore zone ends where the share of land near by falls to this; a place of open floor with fewer cells still the planet's own than this gets no piece; real floors tried for one place; a floor that deepens less than this (m a km) lies flat: it is turned by lot. */
 const SEA_SHORE = 0.05, SEA_LEAST = 150, SEA_TRIES = 3, SEA_SLOPE = 0.25;
+/** A real stretch for a planet's line: real ground above this depth (m) under its belt is ground to fold (a land or a bank); with more than this share of it another stretch is tried, so many times. */
+const SEA_BANK_M = 400, SEA_BANK_MOST = 0.004, SEA_LINE_TRIES = 8;
 /** The open sea's floor is laid anew only where the planet's own lies deeper than this (m): a shallow sea far from land (a broad shelf, a sea on a continent) stays the planet's own. */
 const SEA_DEEP_M = 1500;
 const HIGH_TRIES = 8, HIGH_CELL_KM = 20, HIGH_ON_KM = 120, HIGH_ROOM_KM = 160, HIGH_OPEN_KM = 80;
@@ -410,6 +412,8 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     return { l, mine, sum };
   };
   /** A tried piece laid for good (after `lookAt` there): cut at the cells themselves, its joins made, and written down. */
+  /** (The open sea: the cells a piece may not take only because they are a line's belt.) */
+  let beltOnly: Uint8Array | null = null;
   const settle = (at: [number, number], c: Candidate, heights: Float32Array, bends: Float32Array, lift: number, run: number, note: Pick<Chosen, 'cut' | 'tries' | 'kind'> & { land: number; range?: string; far?: number }): Piece => {
     costOf(old, heights, must, n, bends, cost);
     const mine = cheapestCut(n, must, cost).mine;
@@ -417,7 +421,8 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     factorsOf(lower, earth, laid(piece, R), piece.land, piece.sea);
     if (lift) piece.land.fill(lift);
     const mask = Float32Array.from(mine, (v, k) => (must[k] === NONE ? nearestOf(mine, must, n, k) : v)), soft = bell(mask, n, 1.2);
-    fadeAtSea(soft, mask, old, heights, must, n, reach);
+    // (D4069: a piece of the open sea fades into a line's belt beside it too: else the belt's ground ends at its straight edge.)
+    fadeAtSea(soft, mask, old, heights, note.kind === 'sea' && beltOnly ? must.map((v, k) => (beltOnly![k] ? FREE : v)) : must, n, reach);
     for (const q of sinkAtShores(soft, mask, mine, old, heights, must, n, reach)) shores.push(dirOfCell[3 * q], dirOfCell[3 * q + 1], dirOfCell[3 * q + 2], laidPieces.length);
     let sumL = 0, sumN = 0;
     for (let k = 0; k < G; k++) { piece.own[k] = must[k] === NONE ? 0 : Math.round(255 * soft[k]); if (mine[k]) { sumN++; if (heights[k] > 0) sumL++; } }
@@ -1131,14 +1136,17 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
       const here: Finder = { laid: laidPieces, near: () => around, reachKm: 0 }, plane = planeCells(frame, R, n, OWN_KM), dir: V3 = [0, 0, 0];
       layHeights(here, plane, raster, old, { own, which: whichAt });
       let fresh0 = 0;
+      beltOnly = beltOnly ?? new Uint8Array(G);
+      beltOnly.fill(0);
       for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
         const x = (i - h) * OWN_KM, y = (h - j) * OWN_KM, r = Math.hypot(x, y);
         if (r > REACH_KM) { must[k] = NONE; continue; }
         plane.dir(i, j, dir);
         dirOfCell[3 * k] = dir[0]; dirOfCell[3 * k + 1] = dir[1]; dirOfCell[3 * k + 2] = dir[2];
         // (Out from the shore zone's outer part the join with the land's pieces may run where it shows least.)
-        const shore = nearLand[ballCell(W, dir)], sea = own(dir) < -SEA_DEEP_M;
-        must[k] = r > REACH_KM - RIM_KM || !sea || shore > SEA_SHORE || belts[ballCell(KEPT_N, dir)] ? OLD : shore > 0 ? FREE : belt ? (belt(x, y) ? NEW : FREE) : whichAt[k] < 0 ? NEW : FREE;
+        const shore = nearLand[ballCell(W, dir)], sea = own(dir) < -SEA_DEEP_M, free = r <= REACH_KM - RIM_KM && sea && shore <= SEA_SHORE, inBelt = belts[ballCell(KEPT_N, dir)] === 1;
+        if (free && inBelt) beltOnly[k] = 1;
+        must[k] = !free || inBelt ? OLD : shore > 0 ? FREE : belt ? (belt(x, y) ? NEW : FREE) : whichAt[k] < 0 ? NEW : FREE;
         if (must[k] === NEW) fresh0++;
       }
       return fresh0;
@@ -1155,13 +1163,32 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
         return { l, lr, v: (run.kind === SEA.ridge ? 1.5 * Math.abs(Math.log(Math.max(8, run.rate) / l.rate)) : 0) + 1.2 * shown + (lr < L ? 0.4 * Math.min(2, (L - lr) / 1000) : 0) + 0.5 * lot() };
       }).sort((a, b) => a.v - b.v);
       if (!reals.length) continue;
-      const { l: real, lr } = reals[0], back = run.kind === SEA.trench && run.side !== 0 ? real.side !== run.side : lot() < 0.5, t0 = lr > L ? lot() * (lr - L) : 0;
+      // (Of the real lines that suit best, and of a few stretches of each by lot: the one with the least ground to fold under
+      // water. A piece of the open sea lays no land: a real land or broad bank by the line would be a flat pale bank, cut where the piece ends.)
+      const half = Math.max(150, L / run.spots.length / 2 - 40);
+      const plan = (real: SeaLine, lr: number) => {
+        const back = run.kind === SEA.trench && run.side !== 0 ? real.side !== run.side : lot() < 0.5, t0 = lr > L ? lot() * (lr - L) : lot() * lr;
+        // (Where the real line ends before the planet's does, it is gone along again from its start.)
+        const pcs = run.spots.map((km) => { const along = (t0 + (km - run.from)) % Math.max(100, lr); return seaPieceAt(run.line, km, R, real.line, back ? lr - along : along, back); });
+        let all = 0, bank = 0;
+        for (const pc of pcs) {
+          const l = laid(pc, R), cw = Math.cos(pc.way), sw = Math.sin(pc.way);
+          for (let y = -half - SEA_ROOM_KM; y <= half + SEA_ROOM_KM; y += 60) for (let x = -SEA_BELT_KM - SEA_ROOM_KM; x <= SEA_BELT_KM + SEA_ROOM_KM; x += 60) {
+            earthOf(l, y * cw - x * sw, y * sw + x * cw, e3);
+            all++;
+            if (earth.mean[ballCell(SHAPE_N, e3)] > -SEA_BANK_M) bank++;
+          }
+        }
+        return { real, lr, back, pcs, bank: bank / Math.max(1, all) };
+      };
+      let chosenPlan = plan(reals[0].l, reals[0].lr);
+      for (let q = 0; q < SEA_LINE_TRIES && chosenPlan.bank > SEA_BANK_MOST; q++) { const c = reals[Math.min(reals.length - 1, q >> 1)], p = plan(c.l, c.lr); if (p.bank < chosenPlan.bank) chosenPlan = p; }
+      const { real, back, pcs } = chosenPlan;
       let laidHere = 0;
-      for (const km of run.spots) {
+      for (let si = 0; si < run.spots.length; si++) {
         await opts.rest?.();
         opts.onProgress?.(told++, total);
-        // (Where the real line ends before the planet's does, it is gone along again from its start.)
-        const along = (t0 + (km - run.from)) % Math.max(100, lr), pc = seaPieceAt(run.line, km, R, real.line, back ? lr - along : along, back), half = Math.max(150, L / run.spots.length / 2 - 40), cw = Math.cos(pc.way), sw = Math.sin(pc.way);
+        const pc = pcs[si], cw = Math.cos(pc.way), sw = Math.sin(pc.way);
         const belt = (x: number, y: number) => Math.abs(x * cw + y * sw) <= half + SEA_ROOM_KM && Math.abs(-x * sw + y * cw) <= SEA_BELT_KM + SEA_ROOM_KM;
         if (lookSea(pc.at, belt) < 40) continue;
         const bends = bendsOf(n, lot), { sum } = cutOf(pc.at, { ...pc, sunk: true }, bends, 0);

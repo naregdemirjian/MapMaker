@@ -12,10 +12,10 @@ as strokes and rings, chains as rows of dots, all on a blank floor.
 
 | | the Earth | planet 11, its own | planet 11, now | planet 7, its own | planet 7, now |
 |---|---|---|---|---|---|
-| Shallower than 3,500 m / to 4,500 / to 6,000 / deeper (%) | 18 / 35 / 47 / 1.0 | 11 / 37 / 52 / 0.5 | 18 / 38 / 44 / 0.8 | 11 / 35 / 54 / 0.2 | 18 / 35 / 46 / 0.7 |
-| Trenches (floor 1,200 m below the floor round it): % and km a million km² | 0.7, 83 | 0.8, 105 | 1.0, 121 | 0.6, 73 | 1.0, 127 |
-| Stands 1,000 m above the floor round it (%) | 3.4 | 1.6 | 2.6 | 1.8 | 2.9 |
-| Small relief at 60 km: the middle; nine tenths under (m) | 82; 359 | 10; 62 | 78; 332 | 9; 67 | 81; 355 |
+| Shallower than 3,500 m / to 4,500 / to 6,000 / deeper (%) | 18 / 35 / 47 / 1.0 | 11 / 37 / 52 / 0.5 | 18 / 38 / 44 / 0.7 | 11 / 35 / 54 / 0.2 | 18 / 36 / 46 / 0.7 |
+| Trenches (floor 1,200 m below the floor round it): % and km a million km² | 0.7, 83 | 0.8, 105 | 1.0, 120 | 0.6, 73 | 0.9, 110 |
+| Stands 1,000 m above the floor round it (%) | 3.4 | 1.6 | 2.8 | 1.8 | 2.9 |
+| Small relief at 60 km: the middle; nine tenths under (m) | 82; 359 | 10; 62 | 80; 336 | 9; 67 | 81; 348 |
 | Smooth floor, under 40 m (%) | 30 | 84 | 30 | 83 | 30 |
 
 So a planet's own deep sea was right in the large (as deep as the Earth's, with as much trench) and wrong in the small:
@@ -27,8 +27,8 @@ After all land is laid, the open sea (farther from land than the land's own shor
 laid from real sea floor by the same machinery (a piece, its cheapest cut, its `sea` factors that bring the real floor
 to the planet's depth from place to place): (1) along the planet's **trenches of today**, real trenches of the open ocean
 (the Mariana, Izu-Bonin, Tonga, Kermadec, Aleutian, South Sandwich), the real line on the planet's line, its arc on the
-side of the plate above, one real trench as far as it reaches, in as few pieces as reach it (one to 1,200 km), a belt
-of 220 km to either side its own; **a trench's stretch under 700 km in the open sea gets none** (see below); (2) along its **ridges**, real ridges that spread about as fast (the East Pacific Rise, the Southeast,
+side of the plate above, one real trench as far as it reaches, a piece to at most 800 km of it, a belt of 220 km to either
+side its own; **a trench's stretch under 700 km in the open sea gets none** (see below); (2) along its **ridges**, real ridges that spread about as fast (the East Pacific Rise, the Southeast,
 Central and Southwest Indian Ridges, the Mid-Atlantic Ridge north and south; the listed lines are laid onto the real
 floor's deepest or shallowest within 150 km); (3) **between them**, every 900 km, real floor about as deep with no land
 within 700 km and no listed line within 350 km, turned so that it deepens the way the planet's floor does, the best
@@ -40,16 +40,24 @@ the outer part of the shore zone where it shows least. Land kept by versions 1 t
 **Checked.** Unit tests (`test/real-land-seafloor.test.ts`: the stretches in the open sea, a real line laid the right
 way round and the right side, no land from a sunk piece, the recipe keeps the mark). The land is the same to the last
 figure with and without the sea (the marks on height: the same). Time in Node without small pieces and islands: 296 s
-before, 463 s now (600 pieces, then 1,027).
+before, some 460 s now (600 pieces, then 981; planet 7: 255 s, then some 390). In the app, four planets building at
+once: some 1,100 s each with the high lands alone, 1,300 to 1,460 s with the sea (one alone, the round before: 930 to
+1,000 s).
 
-**Seen in the app and mended** (picture 42's place, first build): a trench's stub of 350 km was a short gash with a
-pale square bank (a real arc cut at both ends: a stroke again), and a slow ridge's rough floor ended at its belt's
-straight edge. So: no real trench for a stretch under 700 km (the floor there is laid as the open floor round it; 5
-of planet 11's 13 stretches), and a line's piece first takes 160 km more round its belt, which the floor laid after
-it takes back where the two join best.
+**Seen in the app and mended** (picture 42's place and the long trench of planet 11, four builds): (1) a trench's stub
+of 350 km was a short gash with a pale square bank (a real arc cut at both ends: a stroke again): no real trench for a
+stretch under 700 km (the floor there is laid as the open floor round it; 5 of planet 11's 13 stretches); (2) a slow
+ridge's rough floor, a deep fracture in it, ended at its belt's straight edge: a line's piece first takes 160 km more
+round its belt, and the floor laid after it fades into the belt's outer part too (before: only on its own side, half
+a step at the edge); (3) a broad real bank by the Aleutian Trench (the arc's platform) lay as a flat pale wedge 250 km
+wide, cut straight where the piece ended: of the real lines that suit, and of a few stretches of each by lot, the one
+with the least real ground above 400 m under the sea in its belt is taken; (4) the straight edge of (2) was still
+there: a Node build made as the app makes it (with islands and small pieces: only then the same pieces) showed it to be
+the piece's own rim, where its ground ends within 80 km: one piece carried 1,200 km of a ridge. So a piece carries at
+most 800 km of a line, and its belt with the room round it ends well inside its reach.
 
 **Tried and not kept.** A piece every 600 km along a line: a real trench's run was offset at each join (two pieces
-for 800 km). Trenches by great lands in the list (the Philippine, Java, Kuril, Puerto Rico Trench): before
+for 800 km). One piece to 1,200 km: see (4). Trenches by great lands in the list (the Philippine, Java, Kuril, Puerto Rico Trench): before
 pieces were sunk, the Philippine Trench laid an island the size of Samar into planet 11's open sea; sunk, such a land
 would be a huge bank: left out of the list.
 
