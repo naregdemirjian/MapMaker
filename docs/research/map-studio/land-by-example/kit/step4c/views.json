@@ -1,5 +1,5 @@
 {
- "about": "The places of step 4B's sheet: [name, longitude, latitude, zoom], for ../step1/app.e2e.ts's VIEWS; canvas 1916 x 1118, the plain terrain view, natural palette. The round before's places keep their names and numbers (../step4a/views.json, ../step1/views.json); new here: each great range from afar and at zooms 2 to 5 (ga, gas, gb, gc, gcn on planet 11; g on planets 3 and 7; g1 to g4 on planet 5) and the real ranges they are built from at the same zooms (the Earth's views).",
+ "about": "The views of step 4C's sheet (D4064): step 4B's, every one again, and new ones of the coasts (planet 11: cr a ragged cold coast, ci an island sea, cs a smooth coast; the Earth: Norway, the Visayas, Morocco at about the same latitudes). Each is [name, longitude, latitude, zoom]; the pictures are taken by ../step1/app.e2e.ts (VIEWS=<a list of these>), 1,916 x 1,118, the plain terrain view.",
  "planet11": {
   "how": "SEED=11 QUALITY=high; LAND=real SAVE=1 COLOURED=1",
   "views": [

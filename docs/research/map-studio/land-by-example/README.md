@@ -8,8 +8,10 @@ user's words: `REQUEST.md`. **Step 1 is built in the app** (31 December 2026, D4
 sheet of numbered pictures for the user is `pictures/step1/SHEET.pdf`, its kit `kit/step1/` (below). **Step 4A, mountains as
 ranges, is built too** (D4045 to D4051; `STEP4A.md` was its brief; the sheet: `pictures/step4a/SHEET.pdf`; its kit
 `kit/step4a/`, below). **The third round, mountains by the size of their cause, is built** (1 January 2027, D4053 to D4058;
-`STEP4B.md` was its brief; the sheet: `pictures/step4b/SHEET.pdf`; its kit `kit/step4b/`, below). Of step 4 the coasts, the
-joins and the straight shores are open; steps 2, 3 and 5 to 8 are not built.
+`STEP4B.md` was its brief; the sheet: `pictures/step4b/SHEET.pdf`; its kit `kit/step4b/`, below). **The fourth round, the
+mountains' last faults, then coasts and islands, is built** (1 January 2027, D4060 to D4065; `STEP4C.md` was its brief; the
+sheet: `pictures/step4c/SHEET.pdf`; its kit `kit/step4c/`, below). Of step 4 the coast's mark, the joins on land and a
+plateau's real edge are open (D4065); steps 2, 3 and 5 to 8 are not built.
 
 ## The design in short (second version)
 
@@ -163,6 +165,24 @@ Mountains by the size of their cause (D4053 to D4058). Node 22, from the reposit
 "before" (a snapshot of the commit, its own `build.mts`). The bar for a great system (`GREAT_SIZE` in `causes.ts`) is the one
 number that says how many great ranges a planet gets.
 
+## Step 4C's kit (`kit/step4c/`)
+
+The mountains' last faults, then coasts and islands (D4060 to D4065). Node 22, from the repository's folder; kept planets as
+for step 4A.
+
+| Script | What it does | Time |
+|---|---|---|
+| `coasts.mts <earth-lines.json> <out folder> [regions=…]` | The coasts' test: the Earth's eight regions rebuilt without their own ground, beside the truth: coast length, the coast as read at 80 km, islands by size, pools; a picture a region (`TELL=1`: every piece; `AT=lon,lat,halfKm`: one place) | 6 min |
+| `../step4a/build.mts` with `NOSMALL=1 NOISLANDS=1` | A planet's ranges and pieces of places alone, to try a rule of the ranges | 4 min (whole: 13 to 17) |
+| `../step4b/heights.mts`, `../step4a/form.mts`, `../step1/marks.mts lines=` | The marks on high land, the form and step 1's table, as before | |
+| `views.json`, `make-sheet.py`, `captions.json`, `after.html`, `sheet.py`, `../pdf.mjs` | The sheet: `make-sheet.py` makes `sheet.json` from step 4B's list (the same places and numbers; what was "now" there is "the round before" here), `sheet.py` the pictures and the page (a panel of the round before is found in its picture by the dark gaps; a grid's panel can be taken too) | seconds |
+
+**How to judge a change**: a rule of the ranges on planet 11 with `NOSMALL=1 NOISLANDS=1` (look at the lines' `TELL`, then
+`heights.mts` and a Node picture of the place, `../step1/view.mts`); a rule of the coasts with `coasts.mts` (the mark moves
+by some three points from run to run as the order of choices shifts: judge on the five regions with much coast). Then
+one whole build of planets 11 and 7 and the app's pictures. **Build from a copy of the sources** when the working ones are
+being edited (a build reads them when it starts).
+
 ## Tried and not kept
 
 Splitting heights as square roots (coasts smoother, fewer islands: 51,910 km and 47 against 76,610 and 64 on the
@@ -170,4 +190,4 @@ same continent). A sharp kind of land everywhere (lowlands break into pools). `a
 islands where the truth has 75) and `mix` (the range stays continuous, the pools come back). Bringing a planet's
 heights to the Earth's proportions before dressing (they are close already: land over 3 km 7.0 → 5.2 %).
 
-Step 4A's (ranges, coasts, repeats): the decisions' D4047, D4049 and D4051.
+Step 4A's (ranges, coasts, repeats): the decisions' D4047, D4049 and D4051. Step 4B's: D4056. Step 4C's: D4062.

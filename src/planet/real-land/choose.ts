@@ -252,9 +252,10 @@ const OPEN = 2.5;
 /**
  * (D4063) And a border open by more than this share is a block's however well the range fits otherwise (two of four
  * sides cut: the Kunlun with Tibet behind it, cut at both ends of a short line): it counts `OPEN_OVER` more, so that
- * such a range is taken only where nothing else fits at all.
+ * such a range is taken only where nothing else fits at all. A quarter: at three tenths the Kunlun still stood as a
+ * block with straight sides on planet 5 (the sheet's pictures 104 to 106), at a fifth the Hengduan read as a range.
  */
-const OPEN_MOST = 0.3, OPEN_OVER = 3;
+const OPEN_MOST = 0.25, OPEN_OVER = 3;
 const liftFor = (top: number, crest: number) => Math.max(LIFT[0], Math.min(LIFT[1], top / Math.max(1, crest)));
 /** No stretch of a real range is laid twice on a planet as a range: not from within this (km) of one laid already. */
 const RANGE_AGAIN_KM = 600;

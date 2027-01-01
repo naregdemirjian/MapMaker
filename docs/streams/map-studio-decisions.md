@@ -3,6 +3,117 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4063. Land from the real Earth, version 4: no range cut on two sides; one knot where lines meet (1 January 2027)
+
+**Why.** With D4061's weight alone the first pictures from the app still showed the pale block of picture 58: two lines of
+planet 11's greatest system took the Kunlun with Tibet behind it, cut at both ends (45 and 40 % of its border open):
+nothing else fitted as well by cause and height. And picture 11's place, to be kept, had lost its stature.
+
+**What.** (1) `OPEN_MOST`, `OPEN_OVER` (`choose.ts`): a range whose border would be a cut through open high ground on more
+than a quarter of its length counts 3 more, so it is taken only where nothing else fits at all. (2) A line's place is
+taken already where its middle lies in the strip of a range laid before (`strip`), besides the tests before: where lines
+meet, the range of the greater cause goes on whole as one knot.
+
+**Measured** (planet 11, Node). The two lines now take the Altai (0 % open) and the Rockies (10 %), each lifted by 1.25:
+real ranges with basins and real edges where the block stood (58, 77, 78, 81). The price: they stand 3,000 to 3,400 m
+where the lines ask 4,100 and 4,600 m, and the ranges they took are missing for two lesser lines (the Zagros and the
+Sierra Madre instead). **Picture 11's place** (land above 3,000 m within 500 km of it): its own land 48 %, the round
+before 42 %; with D4061 alone 29 %, with (1) 16 %: a line 570 km east of the knot's (an old join, 1,050 km, of the same
+system), taken already the round before, now got a range of its own (the Rockies, then the Zagros at 2,570 m) laid
+over the knot's east half: the change of D4061 to what counts as laid had tipped a close test. With (2) **38 %**, and the
+knot is the planet's greatest piece above 3,000 m again (0.40 million km²). Asking the old way alone (by the strips, in
+`lookAt`) changed nothing; kept beside (2), it costs nothing.
+
+**On planets 3 and 5 the Himalaya is now laid with Tibet across its whole breadth** (own ground from 30 km before the line
+to 930 km behind it: the Himalaya's front on one side, the Kunlun's on the other; 0 and 5 % open), as the brief asked.
+
+**The bar was three tenths first.** The app's pictures then showed one block left, on planet 5 (the sheet's 104 to 106):
+the Kunlun, two pieces along a line of 1,550 km, 30 % of its border open, a pale block with straight sides where the
+round before had the Tian Shan and the Hengduan. At a quarter that line takes the Hengduan Mountains (1 % open, lifted by
+1.2) and one stretch of the Kunlun (15 %): real deep valleys, a smaller smooth lobe left at the south (105). The price on
+planet 5: land above 3,000 m 2.2 → 1.7 % (its own 4.0); and its nearly great line, which had the Zagros and the Qinling,
+now takes the Zagros and a stretch of the Himalaya with 45 % of its border open (69): nothing else fits there, which is
+what the bar allows. Planet 11's Hengduan (19 % open) reads as a range (84, 85).
+
+**One try fewer changes a planet's whole dress.** With either bar planet 7 is built the same byte for byte, and planet 11
+takes the same range on every line. Yet planet 11's land differs after its 342nd piece (36 % of the cells by more than
+50 m): a range that is no longer tried and refused on one line leaves that line's lot, which draws the cuts' bends, one
+draw behind; the cut differs by some cells, and every later choice with it. The kind of land is the same, the places
+are not. So the pictures of planets 11, 5 and 3 were all taken again with the bar at a quarter. (It is also why the
+coast's mark moves by three points from run to run, D4060.)
+
+### D4062. Land from the real Earth, the fourth round: tried and not kept (1 January 2027)
+
+- **The open border at a lower weight** (`OPEN` 1.8 for 2.5): the Kunlun blocks came back on planet 11 at once.
+- **The weight alone, without a bar** (D4061 as first built): in the final order of the lines the Kunlun still won twice
+  (D4063). A weight high enough to stop it would stop the Himalaya everywhere: its ends are open on every short line.
+- **A landmark left out of a strip as an outline is** (D4061): a hole where a single mountain stood (Cotopaxi in the
+  Andes). Landmarks are refused whole as before; only outlines are left out.
+- **Small pieces judged cell by cell against the planet's outline**: smooth coasts won, since a ragged real coast never
+  fits cell by cell. They are judged on the shares of land and the heights at some 70 km instead (D4060).
+- **Not tried, though thought through**: a rim range laid along a plateau's open cut (the Himalaya's front as a rim); whole
+  real highlands laid as islands are. Either could keep the high land that D4063 gives up. See D4065, "next".
+
+### D4061. Land from the real Earth, version 4: the mountains' last faults (1 January 2027)
+
+**Why.** The user accepted the third round's mountains; five faults were left (D4059, `STEP4C.md` part A).
+
+**What** (`causes.ts`, `guide.ts`, `choose.ts`).
+1. **No hard bar for "great".** A system of lines is as great as its size says, sliding from 500 to 1,000
+   (`GREAT_FROM`, `greatness`): what a line may ask (strength, height up to 5,200 m, breadth), how broad its strip lies
+   and how high the land behind it is sought all slide with it. Wholly great systems are laid first.
+2. **No cut through open high ground.** The border of a strip's own ground (both edges, and its ends where it ends) is
+   looked at on the real Earth: where the real land still stands above half the range's height and the planet's own does
+   not, the strip would end in a cut. The share of such border counts against a range (`OPEN`; and D4063).
+3. **The refusal mended, not the list.** Where a strip would show an outline known from afar, the known place's part is
+   left out of the strip if that loses no more than three tenths of it; only then is the range refused. Landmarks as before.
+4. **Less lift.** No range is lifted by more than 1.25 (1.4 before), a lift above 1 counts against a range (`LIFTED`), and
+   the pieces of one row are lifted alike.
+5. **What is laid is asked of the ground itself** (`which` of `layHeights`): where a strip's own ground was left out or
+   the planet's own still shows, the next piece lies; and **small pieces close joins of high land** (a step of 700 m
+   between two pieces: the ground within 60 km laid anew from a real place with such a front).
+
+**Measured** (Node, the four planets; the round before's sources built again on them). Refusals as a known place:
+planet 11 108 → 33, planet 7 54 → 7, planet 3 46 → 15, planet 5 20 → 8; 4 to 10 strips a planet have a known place's
+part left out instead. **Weak coasts above a trench**: planet 11's places without a range 9 of 29 → 4 (its two weakest
+lines; the ranges that fit are used up); they take the low Andes, Central America, the Cascades, the Great Dividing
+Range, the Brooks Range, Sumatra. **Planet 7**: its near-polar system (size 939, greatness 0.88) takes the Himalaya
+(5,100 m, unlifted), its massif's (856; 0.72) the Hengduan Mountains and the Andes. **The Earth by the same rule**: two
+systems far above the rest (2,700 and 2,100; the third 300, greatness 0). Rebuilt from itself its Himalaya line takes
+three stretches of the Himalaya unlifted (land above 1,000 / 2,000 m in the region 54.5 / 41.3 %; the truth 54.6 / 44.5),
+the Andes' lines the Andes (35.1 / 22.8; 42.3 / 31.7). Lifted to the cap: 46 of planet 11's 62 places with a range (the
+round before 47 lifted by 1.25 or more, up to 1.4): a planet's own crests stand higher than the real ranges of like cause.
+
+### D4060. Land from the real Earth, version 4: whole real islands; the outline read finer along coasts (1 January 2027)
+
+**Why.** The third round's marks on the Earth's eight regions: coast 83 %, islands 73 % of the truth (the mark 90); Italy,
+Sardinia and the Adriatic came back as an open bay, since a piece is 1,400 km and the outline was read no finer than 200.
+
+**What** (`islands.ts`, `choose.ts`; `REAL_LAND_VERSION` 4, versions 1 to 3 kept as they are).
+1. **Whole real islands.** Every island of a planet of 600 to 250,000 km² gets one whole real island of about its size
+   and form (0.55 to 1.8 times; the Earth's islands measured the same way), turned to lie as the planet's does, with its
+   own sea round it, and is kept: no later piece lies over it. So no ring of hills round a lake and no lagoon shut in.
+2. **Small pieces** (300 km across) after the pieces of places: where the built outline and the planet's differ at some
+   70 km, or where a cut made a shore, the ground is laid anew from a real coast of like outline (five rings to 240 km).
+   A piece is laid only if it mends more than it breaks. Some 1,500 to 1,750 a planet.
+3. **A coast's kind goes by latitude**: how unlike the cold of the real place and the planet's is (fjord coasts lie beyond
+   some 50°) counts in every choice of a coast, so that a fjord coast does not hang on the order of choices.
+
+**Measured** (`kit/step4c/coasts.mts`: the Earth's eight regions rebuilt without their own ground, 10 km cells).
+
+| | the truth | the round before | now |
+|---|---|---|---|
+| coast, km | 122,820 | 82.9 % | **86.4 %** (84 to 90 in five runs of the builder as it grew) |
+| the coast as read at 80 km | 65,500 | 76.0 % | **86.2 %** |
+| islands | 188 | 72.9 % | **118 %** |
+| islands by size: 100 km², to 500, to 5,000, to 40,000 | 75, 56, 44, 13 | | 98, 55, 56, 13 |
+
+**The islands' mark is reached, the coast's is not** (the mark 90). Fine raggedness to a kilometre of broad coast is the
+truth's (1.86 against 1.875): what is missing is outline at some 80 km. Weakest: the Philippines (20,900 of 30,300 km:
+the great islands come back fewer and rounder) and the Alps' region (24,500 of 28,550). Too many islets of one cell
+where the real coast has none (the Persian Gulf 10 for 2, the Andes' coast 9 for 1). On the planets the land's share
+stays nearer the planet's own (planet 11: 29.3 % own, 28.5 the round before, 29.1 now).
+
 ### D4059. Land from the real Earth: the third round judged, the user's third review; rivers' drawing and the open sea added to the plan (1 January 2027)
 
 **The main session's eye on the third round's sheet**: picture 11's place is a colossal mountain land now, the ring of 58 is
