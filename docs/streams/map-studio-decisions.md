@@ -3,6 +3,28 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4066. Land from the real Earth: the fourth round judged by the main session; the fifth round's order (1 January 2027)
+
+**The main session's eye on the fourth round's sheet** (`pictures/step4c/`; 2, 4, 5, 8, 11, 15, 23, 31, 36, 38, 39, 51 to
+53, 58 to 61, 68 to 70, 78, 81, 95, 97, 101, 108, 110, 112, 114 looked at). **Better**: planet 7's massif is a real great
+range (95, 114); planet 5's plateau has real edges all round (97: the look to reach); islands are real islands (39, 5);
+the coast's mark 83 to 86 % (90 not reached). **Worse**: the user's own named place, picture 11, is half a smooth pale
+plain with a straight scarp (the round before: rugged all over); at 58, 78 and 81 a plateau became low hills round a lake
+basin (a ring again); planet 11's land above 2,000 / 3,000 m 4.0 / 1.7 to 3.1 / 1.1 % (its own 6.1 / 3.5); hills where the
+planet's own land is flat (23); the cold coast plain (108, 15); a planet's land takes 13 to 14 minutes (was 3 to 4½).
+A step sideways on the mountains, a gain on islands; accepted as a step, not as the mountains' end.
+
+**Decided by the main session** (the fourth round's three questions): lower great ranges are not the right trade: the user
+asked for colossal ranges where the cause is great, so the high land comes back with real edges (whole real highlands);
+58's ring is a fault; no hills along an old join where the planet's own land is a flat lowland ("the similar conditions").
+
+**The fifth round** (`STEP5A.md`; a sub-session, the most able model at `xhigh`; started without waiting for the user's
+review of the fourth sheet, since none of it hangs on that review: the user's "continue on to the next step" and "I don't
+really want this project to go on for too much longer"): (A) how rivers are drawn, (B) high land back with real edges,
+(C) the open sea. The user's review of the fourth sheet goes into the running round or the one after. **After it**: rivers
+in their valleys and lakes; cold coasts, island seas and joins on land (D4065's faults 4, 5, 9); the library; the reader's
+rest; close in (speed); the user's tools; the big test.
+
 ### D4065. Land from the real Earth, the fourth round: every fault seen, what is not built (1 January 2027)
 
 **The sheet**: `docs/research/map-studio/land-by-example/pictures/step4c/SHEET.pdf` (109 pages; the same places and

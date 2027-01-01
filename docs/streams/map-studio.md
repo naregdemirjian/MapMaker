@@ -210,6 +210,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
   rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
 
+- 1 January 2027: **the fourth round judged; the fifth round runs as a sub-session** (D4066; the most able model at
+  `xhigh`; its brief: `docs/research/map-studio/land-by-example/STEP5A.md`): (A) how rivers are drawn (thickness by the
+  flow, from afar only the greatest, matched to the Earth map's), (B) high land back with real edges (the user's picture 11
+  is worse than the round before: whole real highlands), (C) the open sea from real sea floor along the plate lines. The
+  fourth sheet is with the user; their review goes into the running round or the one after. **After it**: rivers in their
+  valleys and lakes; cold coasts, island seas, joins on land; the library; the reader's rest; close in; tools; the big test.
 - 1 January 2027: **land from the real Earth, the fourth round: the cut-out plateaus are gone, islands are whole real
   islands, coasts follow the outline closer; high land is lower, and the coast's mark and the joins on land are not
   reached** (D4060 to D4065; the land's version 4; land built before and kept stays as it is).
