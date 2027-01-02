@@ -210,7 +210,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `trialE.py`), where it plugs into the app (the README's "Looked up for the plan"), the marks (the PDF's page 13), and the
   rule that the Earth area's files (`src/terrain/detail.ts`, the tile service) are used, not edited.
 
-- 1 January 2027: **the fifth round judged; the sixth round runs as a sub-session** (D4070; the most able model at
+- 2 January 2027: **the sixth round was stopped from the app at 01:02 UTC, 2 h 13 min in** (its turn interrupted from
+  the interface; no word from the user to either session). **Nothing is running and nothing was restarted: wait for the
+  user's word.** Where it stands: part A (the sea by the size of its cause) half built on `claude/map-studio` at
+  `d0e86ae3` ("version 6, in work"; no entry, no pictures, not joined); parts B and C not begun. The joined copy holds the
+  fifth round whole and version 6's claim only. Checked by the main session on `d0e86ae3`: type check clean, the
+  builder's 28 tests pass. To go on: a new sub-session with the same brief (`STEP5B.md`), told to finish part A from
+  `d0e86ae3`; decisions still from D4071.
+- 1 January 2027: **the fifth round judged; the sixth round ran as a sub-session** (D4070; the most able model at
   `xhigh`; its brief: `docs/research/map-studio/land-by-example/STEP5B.md`): the water finished: (A) the sea's last faults
   (trenches at sea few and by their cause: from afar a planet's oceans still show a score of short dark arcs; ridges that
   read; no patches), (B) lakes by climate, (C) rivers in their valleys close in, lakes in real basins, river mouths. The
