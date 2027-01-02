@@ -12,15 +12,16 @@ import { bell, cheapestCut, FREE, NEW, NONE, OLD } from './cut.ts';
 import { describe, evenPlaces, factorsAt, spotOf, KINDS, RINGS, SHAPE_N, SHAPE_WIDE, SPOKES, SPOTS, type Shape } from './describe.ts';
 import { easeJoins } from './ease.ts';
 import { LANDMARKS, LANDMARK_SHARE, LESSER, OUTLINES, OUTLINE_SHARE, UPRIGHT } from './famous.ts';
-import { faceCellsOf, finder, layHeights, type Cells, type EarthRaster, type Finder, type Recipe } from './lay.ts';
+import { faceCellsOf, finder, layHeights, lonLatCells, type Cells, type EarthRaster, type Finder, type Recipe } from './lay.ts';
 import { earthOf, frameAt, fromPlane, kmBetween, laid, planeRead, sunk, toPlane, EARTH_KM, FACTOR_KM, FACTOR_N, OWN_KM, OWN_N, REACH_KM, type Frame, type Laid, type Piece } from './pieces.ts';
 import { dirOf, lonLatOf, type V3 } from '../detail/cube.ts';
 import { islandsOf, type Island } from './islands.ts';
-import { floorAt, realSeaLines, seaPieceAt, seaPlacesOf, seaRunsOf, SEA, SEA_ALONG_KM, SEA_BELT_KM, SEA_PLACES_KM, SEA_ROOM_KM, type SeaLine, type SeaPlace } from './seafloor.ts';
+import { chained, chainRunsOf, floorAt, gashAt, gashesOf, openFloorAt, realSeaLines, seaLinePoints, seaPieceAt, seaPlacesOf, seaRunsOf, strongLines, turnAt, SEA, SEA_ALONG_KM, SEA_BELT_KM, SEA_PLACES_KM, SEA_ROOM_KM, type Gashes, type SeaLine, type SeaPlace } from './seafloor.ts';
+import { LINE } from '../tectonics/features.ts';
 import { highLandsOf, likeHighLands, rootsOf, FOOT_M, HIGH_AROUND_KM, HIGH_KM2, HIGH_M } from './highlands.ts';
 import { rangeLinesOf, LESSER_STRENGTH, type PlanetCauses, type RangeLine } from './causes.ts';
 import { markCore, meanAlong, middleOf, pieceOf, runsFor, spotsAlong, turnAlong, type Run } from './guide.ts';
-import { beside as besideOf, lineAt, lineKm, realRanges, RANGE, type BallLine, type Range } from './ranges.ts';
+import { ballLine, beside as besideOf, lineAt, lineKm, realRanges, RANGE, type BallLine, type Range } from './ranges.ts';
 import { underIce } from '../../terrain/detail.ts';
 
 /** How far apart the places are that get a piece (km), and how far from land (km) the sea floor is still laid from pieces. */
@@ -125,7 +126,7 @@ export function planeCells(f: Frame, radiusKm: number, n: number, km: number): C
 }
 
 /** The Earth's places a piece can be taken from, described; and how the Earth looks at every place (`seen` of its heights, about 12 km a cell). */
-export interface Library { /** (D4069) The real sea floor's lines and open places (seafloor.ts). */ seas: { lines: SeaLine[]; places: SeaPlace[] }; places: Array<[number, number]>; about: Float32Array; /** Its rings' means (which no turning changes). */ rings: Float32Array; land: Float32Array; looks: CubeMap; /** The real ranges, by their causes (ranges.ts). */ ranges: Range[]; /** (D4060) How cold each place counts (`coldOf`); the Earth's islands of middling size; and its places by a coast (every 75 km), described finer. */ cold: Float32Array; islands: Island[]; small: { places: Array<[number, number]>; about: Float32Array; rings: Float32Array; cold: Float32Array }; /** (D4068) The Earth's high places (every 80 km), and its land heights' roots (highlands.ts). */ highs: { places: Array<[number, number]>; roots: Float32Array } }
+export interface Library { /** (D4069) The real sea floor's lines and open places (seafloor.ts); (D4071) its gashes, and where its lines lie. */ seas: { lines: SeaLine[]; places: SeaPlace[]; gashes: Gashes; linePts: Array<[number, number]> }; places: Array<[number, number]>; about: Float32Array; /** Its rings' means (which no turning changes). */ rings: Float32Array; land: Float32Array; looks: CubeMap; /** The real ranges, by their causes (ranges.ts). */ ranges: Range[]; /** (D4060) How cold each place counts (`coldOf`); the Earth's islands of middling size; and its places by a coast (every 75 km), described finer. */ cold: Float32Array; islands: Island[]; small: { places: Array<[number, number]>; about: Float32Array; rings: Float32Array; cold: Float32Array }; /** (D4068) The Earth's high places (every 80 km), and its land heights' roots (highlands.ts). */ highs: { places: Array<[number, number]>; roots: Float32Array } }
 export function libraryOf(earth: Shape, raster: EarthRaster, km = 190): Library {
   const all = evenPlaces(EARTH_KM, km, 0.37), places: Array<[number, number]> = [], one = new Float32Array(SPOTS * KINDS), about: Float32Array[] = [], land: number[] = [];
   for (const [lon, lat] of all) {
@@ -154,8 +155,8 @@ export function libraryOf(earth: Shape, raster: EarthRaster, km = 190): Library 
   const SA = new Float32Array(coast.length * SMALL_SPOTS * SMALL_KINDS), SR = new Float32Array(coast.length * SMALL_RINGS.length);
   coast.forEach((c, i) => { describeSmall(earth, frameAt(...c), EARTH_KM, SA, i * SMALL_SPOTS * SMALL_KINDS); smallRings(SA, i * SMALL_SPOTS * SMALL_KINDS, SR, i * SMALL_RINGS.length); });
   const roots = rootsOf(earth), highs = evenPlaces(EARTH_KM, 80, 0.53).filter(([lon, lat]) => free(lon, lat) && roots[ballCell(SHAPE_N, dirOf(lon, lat, d3))] >= Math.sqrt(FOOT_M));
-  const seaLines = realSeaLines(earth);
-  return { seas: { lines: seaLines, places: seaPlacesOf(earth, seaLines) }, places, about: A, rings: R, land: Float32Array.from(land), looks, ranges: realRanges(height, EARTH_KM, earth), cold: Float32Array.from(places, (q) => coldOf(q[1])), islands, small: { places: coast, about: SA, rings: SR, cold: Float32Array.from(coast, (q) => coldOf(q[1])) }, highs: { places: highs, roots } };
+  const seaLines = realSeaLines(earth), gashes = gashesOf((lon, lat) => height(dirOf(lon, lat, d3)));
+  return { seas: { lines: seaLines, places: seaPlacesOf(earth, seaLines, gashes), gashes, linePts: seaLinePoints(seaLines) }, places, about: A, rings: R, land: Float32Array.from(land), looks, ranges: realRanges(height, EARTH_KM, earth), cold: Float32Array.from(places, (q) => coldOf(q[1])), islands, small: { places: coast, about: SA, rings: SR, cold: Float32Array.from(coast, (q) => coldOf(q[1])) }, highs: { places: highs, roots } };
 }
 const smallOne = new Float32Array(2), smallDir = new Float64Array(3);
 /** (D4060) A place described for a small piece: at each spot the land's share (as the cells of some 40 km have it) and how high the land stands. */
@@ -284,9 +285,29 @@ const GREAT_BEHIND_KM = 900;
 /** (D4069) The open sea: the land's own shore zone ends where the share of land near by falls to this; a place of open floor with fewer cells still the planet's own than this gets no piece; real floors tried for one place; a floor that deepens less than this (m a km) lies flat: it is turned by lot. */
 const SEA_SHORE = 0.05, SEA_LEAST = 150, SEA_TRIES = 3, SEA_SLOPE = 0.25;
 /** A real stretch for a planet's line: real ground above this depth (m) under its belt is ground to fold (a land or a bank); with more than this share of it another stretch is tried, so many times. */
-const SEA_BANK_M = 400, SEA_BANK_MOST = 0.004, SEA_LINE_TRIES = 8;
+const SEA_BANK_M = 400, SEA_BANK_MOST = 0.004, SEA_LINE_TRIES = 8, BEND_WEIGHT = 4;
 /** The open sea's floor is laid anew only where the planet's own lies deeper than this (m): a shallow sea far from land (a broad shelf, a sea on a continent) stays the planet's own. */
 const SEA_DEEP_M = 1500;
+/**
+ * (D4071) A trench only where the planet has a cause for one (seafloor.ts: `strongLines`). How far from such a line
+ * (km), out to the plate going down and in over the plate above, a real gash counts as that line's own (an island arc's
+ * or a coast range's real trench lies where the real one does from its land, not where the planet's line is); the
+ * planet's floor by the line must lie deeper than this (m) for a trench to be laid; a piece of floor that would lay more
+ * cells of gash than this where the planet has no cause is not laid; by land a trench's belt is this narrow (km to
+ * either side, and the room round it); gashes fewer than this many cells (of some 20 km) together are left; and a
+ * gash's spots to mend lie this far apart at most (km).
+ */
+const WANT_SEA_KM = 200, WANT_LAND_KM = 450, TRENCH_FLOOR_M = 2000, GASH_MOST = 30, LAND_BELT_KM = 110, LAND_ROOM_KM = 60, MEND_LEAST = 10, MEND_KM = 400;
+/** (D4071) A real trench or ridge is laid whole, by one factor for its depths: the far floor's beside the planet's line against the real line's (no less and no more than these): a factor from place to place flattened a ridge's swell to the planet's own low one, and deepened a trench to 11 km. A ridge's belt is this broad (km to either side): the real swell. */
+const LINE_DEEP: readonly [number, number] = [0.7, 1.25], TRENCH_DEEP_MOST = 1, RIDGE_BELT_KM = 400;
+/** (D4071) A hot spot's chain's belt to either side of its line (km): the volcanoes and the swell they stand on. */
+const CHAIN_BELT_KM = 150;
+/** (D4071) At its two ends a trench's stretch goes over into the floor under it within this (km). */
+const TAPER_KM = 250;
+/** (D4071) A piece of open floor that would lay more cells than this of real ground above `SHOAL_M` (m under the sea) where the planet's own floor lies deeper than `SHOAL_OWN_M` is not laid. */
+const SHOAL_M = 700, SHOAL_OWN_M = 2500, SHOAL_MOST = 40;
+/** (D4071) A place of open floor goes on from the floor laid beside it where the real floor there is open floor too, about as deep (the logarithm of the two depths no farther apart than this): the same real floor from piece to piece, with no join at all. */
+const ON_DEEP = 0.5;
 const HIGH_TRIES = 8, HIGH_CELL_KM = 20, HIGH_ON_KM = 120, HIGH_ROOM_KM = 160, HIGH_OPEN_KM = 80;
 /** What counts for a real place for a high land beside how alike the heights lie (in the measure of how unlike two places are): against it, the share of the ring round the high land where the real land is high and the planet's is not (its edge there would be a cut through open high ground); for it, rough ground (mountains, not a plateau's smooth top: for each 5 of `rough`). */
 const HIGH_OPEN = 4, HIGH_ROUGH = 1, HIGH_OPEN_MOST = 0.5;
@@ -327,9 +348,12 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
   const highs = opts.noHighlands ? [] : highLandsOf(planet).filter((i) => !opts.only || opts.only(...i.at));
   // (D4069) The open sea: what is far from any land; the planet's trenches and ridges there, and the places between them.
   const openSea = (p: ArrayLike<number>) => !wanted(p) && own(p) < -SEA_DEEP_M;
-  const seaRuns = opts.noSea || !opts.causes ? [] : seaRunsOf(opts.causes, R, openSea).map((r) => ({ ...r, spots: r.spots.filter((km) => { if (!opts.only) return true; lineAt(r.line, km, d3); const ll = lonLatOf(d3); return opts.only(ll[0], ll[1]); }) })).filter((r) => r.spots.length > 0);
+  // (D4071) A real trench or ridge only along the lines of the planet's long systems; where along a trench is known once the land is laid: here only how many, about.
+  const seaCauses = opts.noSea || !opts.causes ? null : chained(opts.causes, R), strong = seaCauses ? strongLines(seaCauses, R) : null;
+  const onlyRuns = <T extends { line: BallLine; spots: number[] }>(runs: T[]): T[] => runs.map((r) => ({ ...r, spots: r.spots.filter((km) => { if (!opts.only) return true; lineAt(r.line, km, d3); const ll = lonLatOf(d3); return opts.only(ll[0], ll[1]); }) })).filter((r) => r.spots.length > 0);
+  const seaRuns0 = strong ? onlyRuns(seaRunsOf(seaCauses!, R, (p, _d, l) => strong[l] === 1 && openSea(p))) : [];
   const seaSpots = opts.noSea ? [] : evenPlaces(R, SEA_PLACES_KM, 3.1 + (opts.seed % 83) * 0.29).filter(([lon, lat]) => openSea(dirOf(lon, lat, d3)) && (!opts.only || opts.only(lon, lat)));
-  const total = seaRuns.reduce((s, r) => s + r.spots.length, 0) + seaSpots.length + highs.length + open.size + spotsOf.reduce((s, l) => s + l.length, 0) + isles.length + smalls.length;
+  const total = seaRuns0.reduce((s, r) => s + r.spots.length, 0) + seaSpots.length + highs.length + open.size + spotsOf.reduce((s, l) => s + l.length, 0) + isles.length + smalls.length;
   let bare = 0, told = 0;
   const laidPieces: Laid[] = [], used: Array<{ from: [number, number]; at: [number, number]; laid: Laid; run: number; /** Within this (km) of its real middle no other piece is taken from near it on the planet. */ far: number }> = [];
   /** How often each real place of the library is on the planet already (a piece from within 850 km of it). */
@@ -345,6 +369,8 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
   /** (D4060) The ground that is a whole island's own (cells of `KEPT_N`): no later piece takes it. How far the piece being laid reaches (km). */
   const kept = new Uint8Array(6 * KEPT_N * KEPT_N);
   let reach = REACH_KM;
+  /** (D4071) The sea's depths of the piece being laid all by this one factor (a real trench or ridge laid whole); 0: by the planet's own depths from place to place. */
+  let seaAll = 0;
   /** (D4060) Where a cut between two pieces has itself become a shore: the place (three numbers) and the piece that was laid then. */
   const shores: number[] = [];
   const P = new Float32Array(SPOTS * KINDS), PR = new Float32Array(RINGS.length * KINDS), Q = new Float32Array(SPOTS * KINDS);
@@ -395,6 +421,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     const land = new Float32Array(FACTOR_N * FACTOR_N), sea = new Float32Array(FACTOR_N * FACTOR_N);
     factorsOf(lower, earth, l, land, sea);
     if (lift) land.fill(lift);
+    if (seaAll) sea.fill(seaAll);
     for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
       if (must[k] === NONE) { fresh[k] = 0; continue; }
       const x = (i - h) * OWN_KM, y = (h - j) * OWN_KM;
@@ -420,6 +447,7 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     const piece: Piece = { at, from: c.from, turn: c.turn, mirror: c.mirror, ...(note.kind === 'sea' ? { sunk: true } : {}), own: new Uint8Array(G), land: new Float32Array(FACTOR_N * FACTOR_N), sea: new Float32Array(FACTOR_N * FACTOR_N) };
     factorsOf(lower, earth, laid(piece, R), piece.land, piece.sea);
     if (lift) piece.land.fill(lift);
+    if (seaAll) piece.sea.fill(seaAll);
     const mask = Float32Array.from(mine, (v, k) => (must[k] === NONE ? nearestOf(mine, must, n, k) : v)), soft = bell(mask, n, 1.2);
     // (D4069: a piece of the open sea fades into a line's belt beside it too: else the belt's ground ends at its straight edge.)
     fadeAtSea(soft, mask, old, heights, note.kind === 'sea' && beltOnly ? must.map((v, k) => (beltOnly![k] ? FREE : v)) : must, n, reach);
@@ -1125,12 +1153,49 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
     opts.tell?.(`small ${q} at ${at.map((v) => v.toFixed(1)).join(', ')}: ${need} cells to mend${fronts ? ` (${fronts} at a join of high land)` : ''}, from ${pick.c.from.map((v) => v.toFixed(1)).join(', ')}${pick.c.mirror ? ', mirrored' : ''}: outline unlike by ${pick.c.match.toFixed(2)}, fits by ${pick.c.meet.toFixed(2)}`);
   }
   // (D4069) The open sea last: its floor from real sea floor (seafloor.ts). Near land nothing changes: there the land's
-  // own pieces lie, with their own shelves and slopes.
-  if (seaRuns.length || seaSpots.length) {
+  // own pieces lie, with their own shelves and slopes. (D4071) But for trenches: one is laid by land too where the planet
+  // has a cause for it and none lies yet, and a real gash the planet has no cause for is laid over with open floor.
+  if (!opts.noSea && (seaSpots.length || strong)) {
     reach = REACH_KM;
-    const belts = new Uint8Array(6 * KEPT_N * KEPT_N), seaUsed: Array<{ from: [number, number]; at: [number, number] }> = [], fl = { deep: 0, way: 0, slope: 0 };
-    /** What lies at a place of the open sea before its piece, and what each cell must be: the open floor that is still the planet's own (or `belt`: a line's own belt) the piece's, other open floor either's, all else as it is. */
-    const lookSea = (at: [number, number], belt?: (x: number, y: number) => boolean): number => {
+    const belts = new Uint8Array(6 * KEPT_N * KEPT_N), seaUsed: Array<{ from: [number, number]; at: [number, number]; group: number }> = [], fl = { deep: 0, way: 0, slope: 0 };
+    const gashes = lib.seas.gashes, causes = seaCauses, pd: V3 = [0, 0, 0], dd: V3 = [0, 0, 0], qd: V3 = [0, 0, 0];
+    // Where the planet has a cause for a trench: by the lines of its strong systems.
+    const want = new Uint8Array(6 * SHAPE_N * SHAPE_N);
+    if (causes && strong) for (let l = 0; l + 1 < causes.lineStart.length; l++) {
+      if (causes.lineKind[l] !== LINE.trench || !strong[l] || causes.lineStart[l + 1] - causes.lineStart[l] < 2) continue;
+      const pts: V3[] = [];
+      for (let i = causes.lineStart[l]; i < causes.lineStart[l + 1]; i++) pts.push([causes.lineXyz[3 * i], causes.lineXyz[3 * i + 1], causes.lineXyz[3 * i + 2]]);
+      const line = ballLine(pts, R), side = causes.lineSide[l];
+      for (let km = 0; km <= lineKm(line); km += 20) {
+        lineAt(line, km, pd, dd);
+        for (let off = side ? -WANT_SEA_KM : -WANT_LAND_KM; off <= WANT_LAND_KM; off += 20) { besideOf(pd, dd, side || 1, off, R, qd); want[ballCell(SHAPE_N, qd)] = 1; }
+      }
+    }
+    /** What is laid, on cells of some 20 km: where a real gash lies that the planet has a cause for (1) or none (2). */
+    const SW = 2048, SH = 1024, scanCells = lonLatCells(-180, 90, 360 / SW, 180 / SH, SW, SH, R), scanZ = new Float32Array(SW * SH), scanWhich = new Int32Array(SW * SH), scanXY = new Float64Array(2);
+    const ridgePieces = new Set<number>();
+    const scan = (): Uint8Array => {
+      const f = finder(recipe), out = new Uint8Array(SW * SH);
+      layHeights(f, scanCells, raster, scanZ, { own, which: scanWhich });
+      for (let j = 0, k = 0; j < SH; j++) for (let i = 0; i < SW; i++, k++) {
+        const w = scanWhich[k];
+        if (w < 0 || !(scanZ[k] < -SEA_DEEP_M)) continue;
+        scanCells.dir(i, j, qd);
+        const l = f.laid[w];
+        toPlane(l.at, R, qd[0], qd[1], qd[2], scanXY); earthOf(l, scanXY[0], scanXY[1], e3);
+        // (A ridge's own deep valleys and cross faults are its form: a slow real ridge's count as gashes, and laid over they were a patch of smooth floor in a ridge.)
+        if (gashAt(gashes, e3)) out[k] = want[ballCell(SHAPE_N, qd)] ? 1 : ridgePieces.has(w) ? 0 : 2;
+      }
+      return out;
+    };
+    const scanCell = (p: ArrayLike<number>) => Math.min(SH - 1, Math.max(0, Math.floor((0.5 - Math.asin(Math.max(-1, Math.min(1, p[2]))) / Math.PI) * SH))) * SW + Math.min(SW - 1, Math.max(0, Math.floor(((Math.atan2(p[1], p[0]) / Math.PI + 1) / 2) * SW)));
+    /**
+     * What lies at a place of the sea before its piece, and what each cell must be. `how` 0, the open sea alone: the open
+     * floor that is still the planet's own (or `belt`: a line's own belt) the piece's, other open floor either's, all else
+     * as it is. (D4071) 1, a trench's belt by land too: whatever is laid deep there and is no island's or range's own.
+     * 2, gashes to mend (`bad`: where they lie): those the piece's, other deep floor either's.
+     */
+    const lookSea = (at: [number, number], belt?: (x: number, y: number) => boolean, how = 0, bad?: Uint8Array): number => {
       const frame = frameAt(...at);
       const around = laidPieces.map((_, i) => i).filter((i) => { const c = laidPieces[i].at.c; return c[0] * frame.c[0] + c[1] * frame.c[1] + c[2] * frame.c[2] > Math.cos(Math.min(Math.PI, (2 * REACH_KM + 60) / R)); });
       const here: Finder = { laid: laidPieces, near: () => around, reachKm: 0 }, plane = planeCells(frame, R, n, OWN_KM), dir: V3 = [0, 0, 0];
@@ -1144,89 +1209,252 @@ export async function choosePieces(planet: Shape, own: (p: ArrayLike<number>) =>
         plane.dir(i, j, dir);
         dirOfCell[3 * k] = dir[0]; dirOfCell[3 * k + 1] = dir[1]; dirOfCell[3 * k + 2] = dir[2];
         // (Out from the shore zone's outer part the join with the land's pieces may run where it shows least.)
-        const shore = nearLand[ballCell(W, dir)], sea = own(dir) < -SEA_DEEP_M, free = r <= REACH_KM - RIM_KM && sea && shore <= SEA_SHORE, inBelt = belts[ballCell(KEPT_N, dir)] === 1;
+        const shore = nearLand[ballCell(W, dir)], open = own(dir) < -SEA_DEEP_M && shore <= SEA_SHORE, inBelt = belts[ballCell(KEPT_N, dir)] === 1;
+        const deep = how > 0 && old[k] < -SEA_DEEP_M && (how === 2 || kept[ballCell(KEPT_N, dir)] !== 1) && !(core && core[ballCell(SHAPE_N, dir)] === 1 && whichAt[k] >= 0 && whichAt[k] < ranged);
+        const free = r <= REACH_KM - RIM_KM && (open || deep);
         if (free && inBelt) beltOnly[k] = 1;
-        must[k] = !free || inBelt ? OLD : shore > 0 ? FREE : belt ? (belt(x, y) ? NEW : FREE) : whichAt[k] < 0 ? NEW : FREE;
+        must[k] = !free || inBelt ? OLD : how === 2 ? (bad![scanCell(dir)] === 2 ? NEW : FREE) : belt ? (belt(x, y) && (how === 1 || shore <= 0) ? NEW : FREE) : shore > 0 ? FREE : whichAt[k] < 0 ? NEW : FREE;
         if (must[k] === NEW) fresh0++;
       }
       return fresh0;
     };
-    const nearUsed = (from: readonly [number, number], at: [number, number], km: number) => seaUsed.some((u) => Math.abs(u.from[1] - from[1]) < 9 && kmBetween(u.from, from as [number, number], EARTH_KM) < km && kmBetween(u.at, at, R) < AGAIN_KM);
-    // Along the planet's trenches and ridges: real trenches and ridges, each real line as far as it reaches.
-    for (let ri = 0; ri < seaRuns.length; ri++) {
-      const run = seaRuns[ri], lot = mulberry(opts.seed * 7919 + 9001 + 331 * ri), L = run.to - run.from, mid: V3 = [0, 0, 0];
+    const nearUsed = (from: readonly [number, number], at: [number, number], km: number, group = -1) => seaUsed.some((u) => u.group !== group && Math.abs(u.from[1] - from[1]) < 9 && kmBetween(u.from, from as [number, number], EARTH_KM) < km && kmBetween(u.at, at, R) < AGAIN_KM);
+    /** How many cells of a cut piece would lay a real gash where the planet has no cause for one. */
+    const gashOf = (l: Laid, mine: Uint8Array): number => {
+      let c = 0;
+      for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+        if (!mine[k] || must[k] === NONE || must[k] === OLD) continue;
+        earthOf(l, (i - h) * OWN_KM, (h - j) * OWN_KM, e3);
+        if (gashAt(gashes, e3) && !want[ballCell(SHAPE_N, [dirOfCell[3 * k], dirOfCell[3 * k + 1], dirOfCell[3 * k + 2]])]) c++;
+      }
+      return c;
+    };
+    /** (D4071) How many cells of a cut piece would lay a bank (real ground above `SHOAL_M`) where the planet's own floor lies deep: a drowned plateau's pale top, ending at hard edges where its piece does. */
+    const shoalOf = (mine: Uint8Array): number => {
+      let c = 0;
+      for (let k = 0; k < G; k++) if (mine[k] && must[k] !== NONE && must[k] !== OLD && fresh[k] > -SHOAL_M && own([dirOfCell[3 * k], dirOfCell[3 * k + 1], dirOfCell[3 * k + 2]]) < -SHOAL_OWN_M) c++;
+      return c;
+    };
+    /** The far floor's depth beside a line's place (m, as the wide fields have it): to one side (1 left, −1 right), or both (0). */
+    const one1 = new Float32Array(1), farFloor = (s: Shape, line: BallLine, km: number, side: number, offs: readonly number[]): number => {
+      let sum = 0, c = 0;
+      lineAt(line, km, pd, dd);
+      for (const g of side ? [side] : [1, -1]) for (const off of offs) { besideOf(pd, dd, g, off, s.radiusKm, qd); ballRead(SHAPE_WIDE, [s.deep], qd, one1); if (one1[0] > 0) { sum += one1[0]; c++; } }
+      return c ? sum / c : 0;
+    };
+    // Along the planet's trenches and ridges: real trenches and ridges, each real line as far as it reaches. A ridge where
+    // its line lies in the open sea; a trench wherever the planet's floor going down lies deep and no real trench lies yet
+    // (an island arc's or a coast range's own).
+    let laidGash: Uint8Array | null = null;
+    const onLine = (p: V3, d: V3, l: number): boolean => {
+      if (!strong![l]) return false;
+      if (causes!.lineKind[l] !== LINE.trench) return false;
+      const side = causes!.lineSide[l];
+      let deep = false;
+      for (let off = side ? -150 : 0; off <= 0 && !deep; off += 50) { besideOf(p, d, side || 1, off, R, qd); if (own(qd) < -TRENCH_FLOOR_M) deep = true; }
+      if (!deep) return false;
+      laidGash = laidGash ?? scan();
+      for (let off = side ? -WANT_SEA_KM : -WANT_LAND_KM; off <= WANT_LAND_KM; off += 20) { besideOf(p, d, side || 1, off, R, qd); if (laidGash[scanCell(qd)]) return false; }
+      return true;
+    };
+    /** The floor's pieces laid, for the floor beside them to go on from: each with the real floor it is one with (its group). */
+    const floors: Array<{ at: [number, number]; laid: Laid; group: number }> = [];
+    let groups = 0, lines = 0;
+    const chains = new Map<BallLine, { real: SeaLine; lr: number; back: boolean; t0: number }>();
+    /** Whether a real trench lies on beyond a stretch's end (`way` −1: before its start, 1: past its end; 150 and 250 km on along the line): an arc's or a coast range's own, which the stretch runs up to. */
+    const goesOn = (run: ReturnType<typeof seaRunsOf>[number], way: number): boolean => {
+      for (const more of [150, 250]) {
+        const km = way < 0 ? run.from - more : run.to + more;
+        if (km < 0 || km > lineKm(run.line) || !laidGash) continue;
+        lineAt(run.line, km, pd, dd);
+        for (let off = run.side ? -WANT_SEA_KM : -WANT_LAND_KM; off <= WANT_LAND_KM; off += 20) { besideOf(pd, dd, run.side || 1, off, R, qd); if (laidGash[scanCell(qd)]) return true; }
+      }
+      return false;
+    };
+    const layRuns = async (seaRuns: ReturnType<typeof seaRunsOf>, first: number): Promise<void> => { for (let ri = 0; ri < seaRuns.length; ri++) {
+      const run = seaRuns[ri], lot = mulberry(opts.seed * 7919 + 9001 + 331 * (first + ri)), L = run.to - run.from, mid: V3 = [0, 0, 0];
       lineAt(run.line, (run.from + run.to) / 2, mid);
       const midAt = lonLatOf(mid) as [number, number];
       // (The real line: of its kind; a ridge that spreads about as fast; one not shown near already; long enough if any is.)
-      const reals = lib.seas.lines.filter((l) => l.kind === run.kind).map((l) => {
+      // (D4071: a trench along a coast from the real trenches at a great land's foot, a trench at sea from those of the open ocean.)
+      // (By a coast: land on the plate above within 320 km of the line, along most of the stretch. An arc's small islands are not that.)
+      const landAbove = (km: number): boolean => { lineAt(run.line, km, pd, dd); let sh = 0; for (const off of [80, 160, 240, 320]) { besideOf(pd, dd, run.side || 1, off, R, qd); sh += planet.share[ballCell(SHAPE_N, qd)]; } return sh / 4 >= 0.25; };
+      const landRun = run.kind === SEA.trench && run.side !== 0 && run.spots.filter(landAbove).length * 2 > run.spots.length;
+      const reals = lib.seas.lines.filter((l) => l.kind === run.kind && (run.kind !== SEA.trench || l.byLand === landRun)).map((l) => {
         const lr = lineKm(l.line), shown = seaUsed.filter((u) => kmBetween(u.at, midAt, R) < AGAIN_KM && nearLine(l.line, u.from)).length;
-        return { l, lr, v: (run.kind === SEA.ridge ? 1.5 * Math.abs(Math.log(Math.max(8, run.rate) / l.rate)) : 0) + 1.2 * shown + (lr < L ? 0.4 * Math.min(2, (L - lr) / 1000) : 0) + 0.5 * lot() };
+        return { l, lr, v: (run.kind === SEA.ridge ? 1.5 * Math.abs(Math.log(Math.max(8, run.rate) / l.rate)) : 0) + 1.2 * shown + (lr < L ? (run.kind === SEA.trench ? 1.5 : 0.4) * Math.min(2, (L - lr) / 1000) : 0) + 0.5 * lot() };
       }).sort((a, b) => a.v - b.v);
       if (!reals.length) continue;
       // (Of the real lines that suit best, and of a few stretches of each by lot: the one with the least ground to fold under
       // water. A piece of the open sea lays no land: a real land or broad bank by the line would be a flat pale bank, cut where the piece ends.)
-      const half = Math.max(150, L / run.spots.length / 2 - 40);
+      const half = Math.max(150, L / run.spots.length / 2 - 40), ridge = run.kind === SEA.ridge, chain = run.kind === SEA.chain;
+      // (By land a trench's belt is narrow: the trench and its walls, not its arc.)
+      const byLand = run.spots.map((km) => { lineAt(run.line, km, pd); return !ridge && !chain && wanted(pd); }), beltOf = (si: number) => (ridge ? RIDGE_BELT_KM : chain ? CHAIN_BELT_KM : byLand[si] || landRun ? LAND_BELT_KM : SEA_BELT_KM), roomOf = (si: number) => (byLand[si] || landRun ? LAND_ROOM_KM : SEA_ROOM_KM);
+      // (D4071: a planet's line laid in several stretches, between an arc's own trenches, is one real trench all along: each stretch the part of it that belongs there.)
+      const before = ridge ? undefined : chains.get(run.line);
       const plan = (real: SeaLine, lr: number) => {
-        const back = run.kind === SEA.trench && run.side !== 0 ? real.side !== run.side : lot() < 0.5, t0 = lr > L ? lot() * (lr - L) : lot() * lr;
+        const back = before ? before.back : chain ? false : run.kind === SEA.trench && run.side !== 0 ? real.side !== run.side : lot() < 0.5, t0 = before ? before.t0 : (lr > L ? lot() * (lr - L) : lot() * lr) - run.from;
         // (Where the real line ends before the planet's does, it is gone along again from its start.)
-        const pcs = run.spots.map((km) => { const along = (t0 + (km - run.from)) % Math.max(100, lr); return seaPieceAt(run.line, km, R, real.line, back ? lr - along : along, back); });
+        const kms = run.spots.map((km) => { const lap = Math.max(100, lr), along = (((t0 + km) % lap) + lap) % lap; return back ? lr - along : along; });
+        const pcs = run.spots.map((km, si) => seaPieceAt(run.line, km, R, real.line, kms[si], back));
+        // (D4071) How unlike the two lines bend, place by place (radians): a real arc laid along a straight line, or the other way, is a row of scallops.
+        let bend = 0;
+        run.spots.forEach((km, si) => { bend += Math.abs(turnAt(run.line, km, R) - (back ? -1 : 1) * turnAt(real.line, kms[si], EARTH_KM)); });
+        bend /= run.spots.length;
         let all = 0, bank = 0;
-        for (const pc of pcs) {
-          const l = laid(pc, R), cw = Math.cos(pc.way), sw = Math.sin(pc.way);
-          for (let y = -half - SEA_ROOM_KM; y <= half + SEA_ROOM_KM; y += 60) for (let x = -SEA_BELT_KM - SEA_ROOM_KM; x <= SEA_BELT_KM + SEA_ROOM_KM; x += 60) {
+        pcs.forEach((pc, si) => {
+          const l = laid(pc, R), cw = Math.cos(pc.way), sw = Math.sin(pc.way), wide = beltOf(si) + roomOf(si);
+          for (let y = -half - roomOf(si); y <= half + roomOf(si); y += 60) for (let x = -wide; x <= wide; x += 60) {
             earthOf(l, y * cw - x * sw, y * sw + x * cw, e3);
             all++;
             if (earth.mean[ballCell(SHAPE_N, e3)] > -SEA_BANK_M) bank++;
           }
-        }
-        return { real, lr, back, pcs, bank: bank / Math.max(1, all) };
+        });
+        // (And how many of its pieces lie at the real line's own ends, where the real trench turns away or stops.)
+        const atEnds = kms.filter((km) => km < 150 || km > lr - 150).length / kms.length;
+        return { real, lr, back, t0, pcs, kms, bend: bend + 0.25 * atEnds, bank: bank / Math.max(1, all) };
       };
-      let chosenPlan = plan(reals[0].l, reals[0].lr);
-      for (let q = 0; q < SEA_LINE_TRIES && chosenPlan.bank > SEA_BANK_MOST; q++) { const c = reals[Math.min(reals.length - 1, q >> 1)], p = plan(c.l, c.lr); if (p.bank < chosenPlan.bank) chosenPlan = p; }
-      const { real, back, pcs } = chosenPlan;
+      let chosenPlan = before ? plan(before.real, before.lr) : plan(reals[0].l, reals[0].lr);
+      if (!before) {
+        // (Of every real line of its kind, a few stretches by lot: the one that suits and bends most alike, with no ground to fold under water.)
+        let best = Infinity;
+        for (const c of reals) for (let q = 0; q < SEA_LINE_TRIES; q++) {
+          const p = plan(c.l, c.lr), v = c.v + BEND_WEIGHT * p.bend + (p.bank > SEA_BANK_MOST ? 2 + 50 * p.bank : 0);
+          if (v < best) { best = v; chosenPlan = p; }
+        }
+      }
+      const { real, back, pcs, kms } = chosenPlan;
+      if (!ridge && !before) chains.set(run.line, { real, lr: chosenPlan.lr, back, t0: chosenPlan.t0 });
       let laidHere = 0;
       for (let si = 0; si < run.spots.length; si++) {
         await opts.rest?.();
-        opts.onProgress?.(told++, total);
-        const pc = pcs[si], cw = Math.cos(pc.way), sw = Math.sin(pc.way);
-        const belt = (x: number, y: number) => Math.abs(x * cw + y * sw) <= half + SEA_ROOM_KM && Math.abs(-x * sw + y * cw) <= SEA_BELT_KM + SEA_ROOM_KM;
-        if (lookSea(pc.at, belt) < 40) continue;
+        opts.onProgress?.(Math.min(total - 1, told++), total);
+        const pc = pcs[si], cw = Math.cos(pc.way), sw = Math.sin(pc.way), wide = beltOf(si), room = roomOf(si);
+        const belt = (x: number, y: number) => Math.abs(x * cw + y * sw) <= half + room && Math.abs(-x * sw + y * cw) <= wide + room;
+        if (lookSea(pc.at, belt, ridge || chain ? 0 : 1) < 40) continue;
+        // (The whole real form by one factor: the far floor of the plate going down, or of both a ridge's sides.)
+        const offs = ridge ? [500, 650] : chain ? [300, 400] : [300, 400, 500], mine = farFloor(planet, run.line, run.spots[si], ridge || chain ? 0 : -(run.side || 0), offs), theirs = farFloor(earth, real.line, kms[si], ridge || chain ? 0 : -(real.side || 0), offs);
+        seaAll = mine > 0 && theirs > 0 ? Math.max(LINE_DEEP[0], Math.min(ridge || chain ? LINE_DEEP[1] : TRENCH_DEEP_MOST, (mine + 300) / (theirs + 300))) : 1;
         const bends = bendsOf(n, lot), { sum } = cutOf(pc.at, { ...pc, sunk: true }, bends, 0);
-        settle(pc.at, { ...pc, match: 0, meet: 0, cost: 0 }, fresh.slice(), bends, 0, -4, { cut: sum / n, tries: 1, land: 0, kind: 'sea', far: 400 });
-        seaUsed.push({ from: pc.from, at: pc.at });
+        const piece = settle(pc.at, { ...pc, match: 0, meet: 0, cost: 0 }, fresh.slice(), bends, 0, -4, { cut: sum / n, tries: 1, land: 0, kind: 'sea', far: 400 });
+        seaAll = 0;
+        seaUsed.push({ from: pc.from, at: pc.at, group: groups });
+        if (ridge) { floors.push({ at: pc.at, laid: laidPieces[laidPieces.length - 1], group: groups }); ridgePieces.add(recipe.pieces.length - 1); }
+        // (A trench ends as a real one does, shallower and shallower: at a stretch's two ends its piece goes over into the floor under it. Cut off, it is a stroke.)
+        const ends = [si === 0 && (chain || !goesOn(run, -1)), si === run.spots.length - 1 && (chain || !goesOn(run, 1))];
+        if (!ridge && (ends[0] || ends[1])) {
+          const end = half + room, taper = Math.min(TAPER_KM, 0.6 * end);
+          for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) {
+            if (!piece.own[k]) continue;
+            const x = (i - h) * OWN_KM, y = (h - j) * OWN_KM, u = x * cw + y * sw, t = Math.max(0, Math.min(1, Math.min(ends[0] ? (u + end) / taper : 1, ends[1] ? (end - u) / taper : 1)));
+            if (t < 1) piece.own[k] = Math.round(piece.own[k] * t * t * (3 - 2 * t));
+          }
+        }
         // (Its belt is its own from now on.)
         const f = frameAt(...pc.at);
-        for (let y = -half; y <= half; y += 8) for (let x = -SEA_BELT_KM; x <= SEA_BELT_KM; x += 8) { fromPlane(f, R, y * cw - x * sw, y * sw + x * cw, d3); if (openSea(d3)) belts[ballCell(KEPT_N, d3)] = 1; }
+        for (let y = -half; y <= half; y += 8) for (let x = -wide; x <= wide; x += 8) { fromPlane(f, R, y * cw - x * sw, y * sw + x * cw, d3); if (byLand[si] || openSea(d3)) belts[ballCell(KEPT_N, d3)] = 1; }
         laidHere++;
       }
-      opts.tell?.(`sea line ${ri} (${run.kind === SEA.trench ? 'a trench' : `a ridge, ${Math.round(run.rate)} mm a year`}, ${Math.round(L)} km in the open sea) at ${midAt.map((v) => v.toFixed(1)).join(', ')}: ${laidHere} of ${real.name}${back ? ', the other way' : ''}`);
-    }
-    // Between them: real floor that lies about as deep, turned to deepen the planet's floor's way.
-    let floors = 0, none = 0;
-    for (let q = 0; q < seaSpots.length; q++) {
-      await opts.rest?.();
-      opts.onProgress?.(told++, total);
-      const at = seaSpots[q], lot = mulberry(opts.seed * 7919 + 12007 + 173 * q);
-      if (lookSea(at) < SEA_LEAST) continue;
+      groups++; lines++;
+      opts.tell?.(`sea line ${first + ri} (${chain ? 'a hot spot\'s chain' : run.kind === SEA.trench ? `a trench, ${Math.round(run.rate)} mm a year` : `a ridge, ${Math.round(run.rate)} mm a year`}, ${Math.round(L)} km${byLand.some(Boolean) ? ', by land too' : ''}) at ${midAt.map((v) => v.toFixed(1)).join(', ')}: ${laidHere} of ${real.name}${back ? ', the other way' : ''}`);
+    } };
+    // The ridges first: the floor beside a ridge goes on from it.
+    const ridges = causes && strong ? onlyRuns(seaRunsOf(causes, R, (p, _d, l) => strong[l] === 1 && causes.lineKind[l] === LINE.ridge && openSea(p))) : [];
+    await layRuns(ridges, 0);
+    /** (D4071) The piece that goes on from a laid one at another place: the same way from the planet to the Earth (on a planet of the Earth's size the very same). */
+    const onwards = (from: Laid, at: [number, number]): { from: [number, number]; turn: number; mirror: boolean } => {
+      const f = frameAt(...at);
+      toPlane(from.at, R, f.c[0], f.c[1], f.c[2], px); earthOf(from, px[0], px[1], e3);
+      const there = lonLatOf(e3) as [number, number], m = from.piece.mirror ? -1 : 1;
+      fromPlane(f, R, 10, 0, d3); toPlane(from.at, R, d3[0], d3[1], d3[2], px); earthOf(from, px[0], px[1], e3);
+      toPlane(frameAt(...there), EARTH_KM, e3[0], e3[1], e3[2], px);
+      return { from: there, turn: Math.atan2(-px[1], m * px[0]), mirror: !!from.piece.mirror };
+    };
+    /** A place of floor laid: going on from the floor beside it where that is open floor too, else real floor about as deep, turned to deepen the planet's floor's way. `how`, `bad`: see `lookSea`. */
+    let floorsLaid = 0, none = 0, onward = 0;
+    const layFloor = (at: [number, number], lot: () => number, how: number, bad: Uint8Array | undefined, least: number): boolean => {
+      if (lookSea(at, undefined, how, bad) < least) return false;
       floorAt(planet, at, fl);
       const deep = fl.deep, way = fl.way, slope = fl.slope;
-      // (The real places about as deep, not shown near already: a few by lot, the one that joins best.)
-      let pool: SeaPlace[] = [];
-      for (let wide = 0.1; wide <= 0.6 && pool.length < 6; wide += 0.1) pool = lib.seas.places.filter((c) => Math.abs(Math.log((deep + 300) / (c.deep + 300))) < wide && !nearUsed(c.at, at, 900) && !(opts.without && opts.without(c.at[0], c.at[1])));
-      if (!pool.length) { none++; continue; }
-      let pick: { c: { from: [number, number]; turn: number; mirror: boolean }; sum: number; heights: Float32Array; bends: Float32Array } | null = null;
-      for (let t = 0; t < SEA_TRIES && pool.length; t++) {
-        const c = pool.splice(Math.floor(lot() * pool.length), 1)[0], mirror = lot() < 0.5;
-        // (Turned so that its floor deepens the way the planet's does; where either lies flat, by lot.)
-        const turn = slope > SEA_SLOPE && c.slope > SEA_SLOPE ? (mirror ? way - Math.PI + c.way : way - c.way) : lot() * 2 * Math.PI, pc = { from: c.at, turn, mirror }, bends = bendsOf(n, lot), { sum } = cutOf(at, { ...pc, sunk: true }, bends, 0);
-        if (!pick || sum < pick.sum) pick = { c: pc, sum, heights: fresh.slice(), bends };
+      let pick: { c: { from: [number, number]; turn: number; mirror: boolean }; sum: number; heights: Float32Array; bends: Float32Array; group: number } | null = null;
+      // (The floor beside it, the nearest first.)
+      const beside = floors.map((f) => ({ f, km: kmBetween(f.at, at, R) })).filter((f) => f.km < 1.5 * SEA_PLACES_KM).sort((a, b) => a.km - b.km).slice(0, 4);
+      for (const { f } of beside) {
+        const c = onwards(f.laid, at);
+        if ((opts.without && opts.without(c.from[0], c.from[1])) || !openFloorAt(earth, lib.seas.linePts, c.from) || nearUsed(c.from, at, 900, f.group)) continue;
+        floorAt(earth, c.from, fl);
+        if (Math.abs(Math.log((deep + 300) / (fl.deep + 300))) > ON_DEEP) continue;
+        const bends = bendsOf(n, lot), { l, mine, sum } = cutOf(at, { ...c, sunk: true }, bends, 0);
+        if (gashOf(l, mine) > GASH_MOST || shoalOf(mine) > SHOAL_MOST) continue;
+        pick = { c, sum, heights: fresh.slice(), bends, group: f.group };
+        onward++;
+        break;
       }
-      if (!pick) { none++; continue; }
+      if (!pick) {
+        // (The real places about as deep, not shown near already: a few by lot, the one that joins best.)
+        let pool: SeaPlace[] = [];
+        for (let wide = 0.1; wide <= 0.6 && pool.length < 6; wide += 0.1) pool = lib.seas.places.filter((c) => Math.abs(Math.log((deep + 300) / (c.deep + 300))) < wide && !nearUsed(c.at, at, 900) && !(opts.without && opts.without(c.at[0], c.at[1])));
+        for (let t = 0; t < SEA_TRIES && pool.length; t++) {
+          const c = pool.splice(Math.floor(lot() * pool.length), 1)[0], mirror = lot() < 0.5;
+          // (Turned so that its floor deepens the way the planet's does; where either lies flat, by lot.)
+          const turn = slope > SEA_SLOPE && c.slope > SEA_SLOPE ? (mirror ? way - Math.PI + c.way : way - c.way) : lot() * 2 * Math.PI, pc = { from: c.at, turn, mirror }, bends = bendsOf(n, lot), { l, mine, sum } = cutOf(at, { ...pc, sunk: true }, bends, 0);
+          if (gashOf(l, mine) > GASH_MOST || shoalOf(mine) > SHOAL_MOST) continue;
+          if (!pick || sum < pick.sum) pick = { c: pc, sum, heights: fresh.slice(), bends, group: groups };
+        }
+        if (pick) groups++;
+      }
+      if (!pick) { none++; return false; }
       settle(at, { ...pick.c, match: 0, meet: 0, cost: 0 }, pick.heights, pick.bends, 0, -4, { cut: pick.sum / n, tries: SEA_TRIES, land: 0, kind: 'sea', far: 400 });
-      seaUsed.push({ from: pick.c.from, at });
-      floors++;
+      seaUsed.push({ from: pick.c.from, at, group: pick.group });
+      floors.push({ at, laid: laidPieces[laidPieces.length - 1], group: pick.group });
+      floorsLaid++;
+      return true;
+    };
+    // Between the lines: each place after a place beside it, so that one real floor goes on as far as it is open floor.
+    const state = new Uint8Array(seaSpots.length), queue: number[] = [];
+    for (let first = 0; ;) {
+      if (!queue.length) { while (first < seaSpots.length && state[first]) first++; if (first >= seaSpots.length) break; state[first] = 1; queue.push(first); }
+      const q = queue.shift()!;
+      await opts.rest?.();
+      opts.onProgress?.(Math.min(total - 1, told++), total);
+      layFloor(seaSpots[q], mulberry(opts.seed * 7919 + 12007 + 173 * q), 0, undefined, SEA_LEAST);
+      for (let m = 0; m < seaSpots.length; m++) if (!state[m] && kmBetween(seaSpots[m], seaSpots[q], R) < 1.45 * SEA_PLACES_KM) { state[m] = 1; queue.push(m); }
     }
-    opts.tell?.(`the open sea: ${seaRuns.length} stretches of trench and ridge, ${floors} places of open floor of ${seaSpots.length} (${none} with no real floor as deep)`);
+    const open0 = floorsLaid;
+    // (D4071) Then the trenches, over the floor: each of a strong system's stretches that has no real trench yet.
+    // (D4071) The hot spots' chains, over the floor: where the planet's history has a long one in the open sea.
+    const chainRuns = causes ? onlyRuns(chainRunsOf(causes, R, (p) => openSea(p))) : [];
+    await layRuns(chainRuns, ridges.length);
+    await layRuns(causes && strong ? onlyRuns(seaRunsOf(causes, R, onLine)) : [], ridges.length + chainRuns.length);
+    // (D4071) Last, the real gashes the planet has no cause for (a trench that came with a real island, a real coast, a
+    // stretch of real floor): laid over with open floor, the land and its shelves as they are.
+    let mended = 0, gashesLeft = 0;
+    if (strong) {
+      const found = scan(), bad = new Uint8Array(SW * SH), zone = new Int32Array(SW * SH).fill(-1);
+      for (let j = 0, k = 0; j < SH; j++) for (let i = 0; i < SW; i++, k++) if (found[k] === 2) for (let b = Math.max(0, j - 2); b <= Math.min(SH - 1, j + 2); b++) for (let a = -2; a <= 2; a++) bad[b * SW + ((i + a + SW) % SW)] = 2;
+      for (let k0 = 0, zones = 0; k0 < SW * SH; k0++) {
+        if (bad[k0] !== 2 || zone[k0] >= 0) continue;
+        const cells = [k0]; zone[k0] = zones;
+        let own2 = 0;
+        for (let head = 0; head < cells.length; head++) {
+          const k = cells[head], i = k % SW, j = (k / SW) | 0;
+          if (found[k] === 2) own2++;
+          for (let b = Math.max(0, j - 1); b <= Math.min(SH - 1, j + 1); b++) for (let a = -1; a <= 1; a++) { const m = b * SW + ((i + a + SW) % SW); if (bad[m] === 2 && zone[m] < 0) { zone[m] = zones; cells.push(m); } }
+        }
+        zones++;
+        if (own2 < MEND_LEAST) continue;
+        // (Its places: each cell of it within `MEND_KM` of one.)
+        const spots: Array<[number, number]> = [];
+        for (const k of cells) {
+          if (found[k] !== 2) continue;
+          const at: [number, number] = [((k % SW) + 0.5) * (360 / SW) - 180, 90 - (((k / SW) | 0) + 0.5) * (180 / SH)];
+          if (Math.abs(at[1]) > 86 || (opts.only && !opts.only(at[0], at[1])) || spots.some((q) => kmBetween(q, at, R) < MEND_KM)) continue;
+          spots.push(at);
+        }
+        for (let q = 0; q < spots.length; q++) { await opts.rest?.(); if (layFloor(spots[q], mulberry(opts.seed * 7919 + 15013 + 211 * (zones * 7 + q)), 2, bad, MEND_LEAST)) mended++; else gashesLeft++; }
+      }
+    }
+    opts.tell?.(`the open sea: ${lines} stretches of trench and ridge, ${open0} places of open floor of ${seaSpots.length} (${onward} going on from the floor beside them; ${none} with no real floor as deep), ${mended} places of gashes without a cause laid over (${gashesLeft} not)`);
   }
   reach = REACH_KM;
   easeJoins(recipe, earth);

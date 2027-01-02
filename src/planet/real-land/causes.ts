@@ -21,11 +21,14 @@ export interface PlanetCauses {
   lineStart: Int32Array; lineXyz: Float32Array; lineKind: Uint8Array; lineRate: Float32Array; lineSide: Int8Array;
   /** The crust's cells: where they lie (x y z each), their kind of crust and what happened to them. */
   cellXyz?: Float64Array | Float32Array; cellKind?: Uint8Array; cellTags?: Uint8Array;
+  /** (D4071) Its volcanoes away from plate lines, as tectonics/features.ts lists them: where each stands today, its kind (`POINT` there), its age (Myr) and which plume made it. */
+  pointXyz?: Float32Array; pointKind?: Uint8Array; pointAge?: Float32Array; pointPlume?: Int16Array;
 }
 
 /** What the builder is told, from a planet's lines (tectonics/features.ts) and, where it has one, its history (the crust's kinds through time, the last today's; what happened to each cell) on its mesh's cells (`cellXyz`). */
-export function causesOf(lines: Pick<PlanetCauses, 'lineStart' | 'lineXyz' | 'lineKind' | 'lineRate' | 'lineSide'>, history: { times: ArrayLike<number>; kinds: Uint8Array; tags: Uint8Array } | null, cellXyz: Float64Array | Float32Array): PlanetCauses {
+export function causesOf(lines: Pick<PlanetCauses, 'lineStart' | 'lineXyz' | 'lineKind' | 'lineRate' | 'lineSide' | 'pointXyz' | 'pointKind' | 'pointAge' | 'pointPlume'>, history: { times: ArrayLike<number>; kinds: Uint8Array; tags: Uint8Array } | null, cellXyz: Float64Array | Float32Array): PlanetCauses {
   const out: PlanetCauses = { lineStart: lines.lineStart, lineXyz: lines.lineXyz, lineKind: lines.lineKind, lineRate: lines.lineRate, lineSide: lines.lineSide };
+  if (lines.pointXyz && lines.pointKind && lines.pointAge && lines.pointPlume) { out.pointXyz = lines.pointXyz; out.pointKind = lines.pointKind; out.pointAge = lines.pointAge; out.pointPlume = lines.pointPlume; }
   const n = cellXyz.length / 3;
   if (history && history.tags.length === n && history.kinds.length === n * history.times.length) { out.cellXyz = cellXyz; out.cellKind = history.kinds.slice((history.times.length - 1) * n); out.cellTags = history.tags; }
   return out;
